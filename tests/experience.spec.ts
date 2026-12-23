@@ -223,7 +223,7 @@ test.describe("no preview or free-plan notices", () => {
       await expect(page.locator(".brief-notice")).toHaveCount(0);
     }
     await page.goto("/faq");
-    await expect(page.getByRole("navigation", { name: "Footer navigation" }).getByRole("link", { name: "Status & speed" })).toHaveAttribute("href", "/status");
+    await expect(page.getByRole("link", { name: "Status & speed" })).toHaveAttribute("href", "/status");
   });
 
   test("signed in: no preview card, and the footer has no preview label", async ({ page }) => {

@@ -10,12 +10,10 @@ import { useReactionCounts, type ReactionSummary } from "../components/updates/r
 import usePublicMotion from "../components/usePublicMotion";
 import PublicHeader from "../components/PublicHeader";
 import PublicFooter from "../components/PublicFooter";
-import BackButton from "../components/ui/BackButton";
 import "../components/updates/updates.css";
 import "./landing.css";
 import "./faq.css";
 import "../components/updates/updates-glass.css";
-import "../components/updates/updates-public.css";
 import { fmt } from "../appTime";
 
 /** "November 2026" groups for the timeline, newest first, keeping the feed's order. */
@@ -266,15 +264,23 @@ function PublicUpdates() {
       </a>
       <PublicHeader />
       <main className="faq-main up-public" id="updates-main">
-        <BackButton className="public-back" signedIn={false} />
-        <header className="faq-intro">
-          <h1 className="pg-title">Updates</h1>
-          <p className="pg-lede">
-            What's new on Stayblz, newest first. <Link to="/signup">Create an account</Link> to react to posts and read
-            the ones for members.
-          </p>
-        </header>
         <div className="up-public-body up-glass">
+          <header className="up-hero">
+            <span className="up-hero-mark" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 10v4h3l7 4.5v-13L7 10z" />
+                <path d="M17.5 8.5a5 5 0 0 1 0 7M20 6a8.5 8.5 0 0 1 0 12" />
+              </svg>
+            </span>
+            <div className="up-hero-text">
+              <div className="eyebrow">Releases, news &amp; notices</div>
+              <h1>Updates</h1>
+              <p className="sub">
+                What's new on Stayblz, newest first. <Link to="/signup">Create an account</Link> to use new features,
+                react to posts and read members-only posts.
+              </p>
+            </div>
+          </header>
           <Feed seenAt={null} />
         </div>
       </main>

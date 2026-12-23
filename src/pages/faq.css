@@ -1,133 +1,247 @@
-/* Help & FAQ and the legal pages share this layout: page title, a section list on the left, reading on the right.
-   Shared look: components/public-glass.css + design/tokens.css. */
+/* Help & FAQ and the legal pages, on the glass look (they share this layout: intro card, a section list, content cards).
+   Tokens come from .gx-public (components/public-glass.css). Plain surfaces, no backdrop blur: long reading pages
+   scroll smoothly on phones that way. */
 .faq-main {
-  width: min(1120px, 100% - 2 * var(--pg-gutter, 18px));
+  width: min(100%, 1180px);
   margin: 0 auto;
-  padding-top: 14px;
-  color: var(--gx-text);
-}
-.faq-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  padding: 10px var(--pg-gutter, 16px) 8px;
 }
 .faq-intro {
-  padding: clamp(18px, 4vw, 44px) 0 clamp(28px, 4vw, 48px);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: clamp(22px, 3.4vw, 40px);
+  border: 1px solid var(--gx-border);
+  border-radius: calc(var(--gx-radius) + 4px);
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--gx-accent-soft), transparent 60%),
+    var(--gx-surface);
+  box-shadow: var(--gx-shadow);
+}
+.faq-intro h1 {
+  margin: 10px 0 10px;
+  font: 800 clamp(30px, 4.6vw, 54px) / 1.04 "Archivo", system-ui, sans-serif;
+  letter-spacing: -0.035em;
+  color: var(--gx-text);
+  text-wrap: balance;
+}
+.faq-intro h1 em {
+  font-style: normal;
+  background: linear-gradient(120deg, var(--gx-accent), var(--gx-accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.faq-intro p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--gx-text-2);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.faq-monogram {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(72px, 9vw, 112px);
+  aspect-ratio: 1;
+  border-radius: 28%;
+  background: linear-gradient(140deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  font: 800 clamp(40px, 5vw, 64px) / 1 "Archivo", system-ui, sans-serif;
+  box-shadow: var(--gx-shadow);
+}
+.faq-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 14px 0 6px;
+}
+.faq-index {
+  position: sticky;
+  top: 96px;
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 12px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: var(--gx-radius);
+  background: var(--gx-surface);
+  box-shadow: var(--gx-shadow);
+}
+.faq-index .ld-kicker {
+  display: block;
+  padding: 0 8px 8px;
+}
+.faq-index > a,
+.legal-index-group > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  color: var(--gx-text-2);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background 0.14s ease-out,
+    color 0.14s ease-out;
+}
+.faq-index > a span:first-child,
+.legal-index-group > a span:first-child {
+  flex: none;
+  min-width: 18px;
+  color: var(--gx-accent);
+  font: 600 10.5px var(--gx-mono, monospace);
+}
+.faq-index > a span:last-child:not(:first-child) {
+  margin-left: auto;
+  color: var(--gx-muted);
+  transition: transform 0.16s ease-out;
+}
+.faq-index > a:hover,
+.legal-index-group > a:hover {
+  background: var(--gx-hover, var(--gx-accent-soft));
+  color: var(--gx-text);
+}
+.faq-index > a:active,
+.legal-index-group > a:active {
+  background: var(--gx-accent-soft);
+}
+.faq-index > a:hover span:last-child:not(:first-child) {
+  transform: translate(2px, -2px);
+}
+.faq-account {
+  margin: 12px 0 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--gx-accent-soft);
+}
+.faq-account h2 {
+  margin: 0;
+  font: 800 16px/1.25 "Archivo", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  color: var(--gx-text);
+}
+.faq-account p {
+  margin: 6px 0 10px;
+  color: var(--gx-text-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.faq-account a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--gx-accent);
+  font-size: 14.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.faq-answers {
+  min-width: 0;
 }
 .faq-search {
-  position: relative;
-  display: block;
-  max-width: 620px;
-  margin-top: 26px;
-  color: var(--gx-muted);
-}
-.faq-search svg {
-  position: absolute;
-  top: 18px;
-  left: 17px;
-  pointer-events: none;
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 6px;
+  border: 1px solid var(--gx-border);
+  border-bottom: 0;
+  border-radius: var(--gx-radius) var(--gx-radius) 0 0;
+  background: var(--gx-surface);
+  color: var(--gx-text-2);
+  font-size: 13.5px;
+  font-weight: 600;
 }
 .faq-search input {
   width: 100%;
-  height: 56px;
-  padding: 0 16px 0 48px;
+  min-height: 48px;
+  padding: 10px 16px;
   border: 1px solid var(--gx-border-strong);
-  border-radius: var(--gx-radius-sm);
-  background: var(--gx-field-strong);
+  border-radius: 14px;
+  background: var(--gx-field-strong, var(--gx-surface-solid));
   color: var(--gx-text);
-  font: 500 17px/1.2 "Archivo", system-ui, sans-serif;
-  box-sizing: border-box;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  transition:
+    border-color 0.14s,
+    box-shadow 0.14s;
 }
 .faq-search input::placeholder {
   color: var(--gx-muted);
-  opacity: 1;
-}
-.faq-search input:hover {
-  border-color: var(--gx-muted);
 }
 .faq-search input:focus {
   border-color: var(--gx-accent);
   outline: none;
-  box-shadow: 0 0 0 1px var(--gx-accent);
+  box-shadow: 0 0 0 3px var(--gx-accent-soft);
 }
 .faq-count {
-  margin: 10px 0 0 !important;
-  color: var(--gx-text-2);
-  font-size: 15px;
+  margin: 0 0 14px !important;
+  padding: 6px 16px 14px;
+  border: 1px solid var(--gx-border);
+  border-top: 0;
+  border-radius: 0 0 var(--gx-radius) var(--gx-radius);
+  background: var(--gx-surface);
+  box-shadow: var(--gx-shadow);
+  color: var(--gx-muted);
+  font-size: 13.5px;
 }
-.faq-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(28px, 6vw, 88px);
+.faq-topic {
+  margin-bottom: 14px;
+  padding: 18px clamp(14px, 2vw, 22px) 6px;
+  border: 1px solid var(--gx-border);
+  border-radius: var(--gx-radius);
+  background: var(--gx-surface);
+  box-shadow: var(--gx-shadow);
 }
-
-/* The section list: words on a line, no boxes. */
-.faq-index {
-  position: sticky;
-  top: 88px;
-  display: grid;
-  max-height: calc(100dvh - 104px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.faq-index a {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 6px 0;
-  color: var(--gx-text-2);
-  font-size: 15.5px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-decoration: none;
-}
-.faq-index a:hover {
-  color: var(--gx-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.faq-answers {
-  min-width: 0;
-}
-.faq-topic + .faq-topic {
-  margin-top: 48px;
-}
-/* Clear of the header when opened from the topic list or a link like /faq#your-account.
+/* Clear of the floating header when opened from the topic list or a link like /faq#your-account.
    ".faq-answers …" on purpose: it must beat landing.css's 24px for every section[id] whatever order the files load in. */
 .faq-answers .faq-topic {
   scroll-margin-top: 92px;
 }
-.faq-topic h2,
-.faq-empty h2 {
-  margin: 0 0 8px;
-  font: 700 clamp(26px, 2.8vw, 32px) / 1.08 var(--gx-display);
-  letter-spacing: -0.008em;
+.faq-topic h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--gx-border);
+  color: var(--gx-text);
+  font: 800 clamp(18px, 2vw, 22px) / 1.25 "Archivo", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.faq-topic h2::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(var(--gx-accent), var(--gx-accent-2));
 }
 .faq-topic details {
-  border-top: 1px solid var(--gx-border);
-}
-.faq-topic details:last-child {
   border-bottom: 1px solid var(--gx-border);
 }
-.faq-topic h2 + details {
-  border-top: 2px solid var(--gx-text);
+.faq-topic details:last-child {
+  border-bottom: 0;
 }
 .faq-topic summary {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  min-height: 58px;
+  gap: 16px;
+  min-height: 56px;
   padding: 12px 0;
-  font-size: 17px;
-  font-weight: 600;
+  color: var(--gx-text);
+  font-size: 16.5px;
+  font-weight: 650;
   line-height: 1.35;
   cursor: pointer;
   list-style: none;
@@ -139,109 +253,135 @@
 .faq-topic summary:hover {
   color: var(--gx-accent);
 }
-/* A plus that becomes a minus. */
+.faq-topic summary:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
 .faq-topic summary > span {
-  position: relative;
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin-right: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    transform 0.18s ease-out,
+    background 0.14s;
 }
-.faq-topic summary > span::before,
-.faq-topic summary > span::after {
-  content: "";
-  position: absolute;
-  top: 7px;
-  left: 0;
-  width: 16px;
-  height: 2px;
-  background: currentColor;
-  transition: transform 160ms ease;
-}
-.faq-topic summary > span::after {
-  transform: rotate(90deg);
-}
-.faq-topic details[open] summary > span::after {
-  transform: none;
+.faq-topic details[open] summary > span {
+  transform: rotate(45deg);
 }
 .faq-answer {
-  max-width: 68ch;
-  padding: 0 36px 20px 0;
+  max-width: 78ch;
+  padding: 0 44px 16px 0;
   color: var(--gx-text-2);
-  font-size: 16.5px;
-  line-height: 1.65;
-  animation: faq-reveal 0.16s ease-out;
+  font-size: 16px;
+  line-height: 1.7;
+  animation: faq-reveal 0.18s ease-out;
 }
 .faq-answer p {
   margin: 0;
-  text-wrap: pretty;
 }
 .faq-empty {
-  padding: 8px 0 24px;
+  padding: 28px clamp(16px, 2vw, 24px);
+  border: 1px dashed var(--gx-border-strong);
+  border-radius: var(--gx-radius);
+  background: var(--gx-surface);
+  text-align: center;
+}
+.faq-empty h2 {
+  margin: 0;
+  font: 800 20px/1.25 "Archivo", system-ui, sans-serif;
+  color: var(--gx-text);
 }
 .faq-empty p {
-  margin: 0 0 18px;
-  color: var(--gx-text-2);
-}
-.faq-answers > .faq-more {
-  margin: 36px 0 0;
-  color: var(--gx-text-2);
-  font-size: 16px;
-}
-.faq-more a {
-  color: var(--gx-accent);
-  font-weight: 600;
+  margin: 8px 0 16px;
+  color: var(--gx-muted);
 }
 @keyframes faq-reveal {
   from {
     opacity: 0;
     transform: translateY(-4px);
   }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-@media (max-width: 860px) {
+@media (max-width: 800px) {
+  .faq-main {
+    padding-top: 6px;
+  }
+  .faq-monogram {
+    display: none;
+  }
   .faq-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 26px;
+    gap: 12px;
+    padding-top: 12px;
   }
-  /* Phones: one row of links you swipe sideways, pinned under the header and as wide as the screen. */
+  /* Phones: the section list becomes one row of chips you swipe sideways, pinned under the header. */
   .faq-index {
-    top: calc(58px + env(safe-area-inset-top, 0px));
+    position: sticky;
+    top: 84px;
     z-index: 5;
+    max-height: none;
     display: flex;
     align-items: center;
-    gap: 22px;
-    max-height: none;
-    margin-inline: calc(-1 * var(--pg-gutter, 18px));
-    padding: 0 var(--pg-gutter, 18px);
-    border-block: 1px solid var(--gx-border);
-    background: var(--gx-bg);
+    gap: 6px;
+    padding: 8px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    background: var(--gx-surface-strong, var(--gx-surface-solid));
+    -webkit-backdrop-filter: var(--gx-blur);
+    backdrop-filter: var(--gx-blur);
   }
   .faq-index::-webkit-scrollbar {
     display: none;
   }
-  .faq-index a,
-  .faq-index .legal-both {
+  .faq-index .ld-kicker,
+  .faq-account {
+    display: none;
+  }
+  .legal-index-group {
+    display: contents;
+  }
+  .faq-index > a,
+  .legal-index-group > a {
     flex: none;
-    min-height: 48px;
-    margin: 0;
+    min-height: 40px;
+    padding: 6px 14px;
+    border: 1px solid var(--gx-border);
+    border-radius: 999px;
+    font-size: 14.5px;
     white-space: nowrap;
+    scroll-snap-align: start;
+  }
+  .faq-index > a span:last-child:not(:first-child) {
+    display: none;
   }
   .faq-answers .faq-topic {
-    scroll-margin-top: 128px;
+    scroll-margin-top: 150px;
   }
   .faq-answer {
-    padding-right: 0;
+    padding-right: 8px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .faq-answer {
     animation: none;
   }
-  .faq-topic summary > span::before,
-  .faq-topic summary > span::after {
+  .faq-topic summary > span,
+  .faq-index > a,
+  .faq-index > a span:last-child {
     transition: none;
   }
 }

@@ -18,7 +18,6 @@ import "../components/updates/updates.css";
 import "./landing.css";
 import "./faq.css";
 import "../components/updates/updates-glass.css";
-import "../components/updates/updates-public.css";
 
 type Neighbour = { slug: string; title: string } | null;
 type Loaded = { update: Post; newer: Neighbour; older: Neighbour };

@@ -169,7 +169,7 @@ test("the hero Follow control fits phone and desktop in light and dark", async (
         return { color: style.color, background: style.backgroundImage };
       });
       expect(colors.background, `${theme} ${width}px gradient`).toContain("linear-gradient");
-      if (theme === "dark") expect(colors.color, `${theme} ${width}px follow ink`).toBe("rgb(6, 35, 26)");
+      if (theme === "dark") expect(colors.color, `${theme} ${width}px follow ink`).toBe("rgb(6, 32, 22)");
     }
   }
 });

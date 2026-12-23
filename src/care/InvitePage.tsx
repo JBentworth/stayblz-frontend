@@ -1,7 +1,9 @@
-import AuthLayout from "../components/auth/AuthLayout";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
+import PublicHeader from "../components/PublicHeader";
+import PublicFooter from "../components/PublicFooter";
+import usePublicMotion from "../components/usePublicMotion";
 import { errorText } from "../components/community/api";
 import { care, type PublicInvite } from "./api";
 import "./care.css";
@@ -44,7 +46,7 @@ export default function InvitePage() {
   const card = (
     <section className="care-card gx-glass care-invite">
       {error && <p className="cm-error" role="alert">{error}</p>}
-      {!invite && !error && <p role="status">Opening the invitation…</p>}
+      {!invite && !error && <p role="status">Loading…</p>}
       {invite && (
         <>
           <p className="care-kicker">{invite.senderFirstName} sent you a horse</p>
@@ -68,11 +70,13 @@ export default function InvitePage() {
   return <Guest>{card}</Guest>;
 }
 
-/** Signed out, an invitation looks like the log in page it leads to. */
 function Guest({ children }: { children: ReactNode }) {
+  const pageRef = usePublicMotion();
   return (
-    <AuthLayout>
-      <div className="au-solo au-invite">{children}</div>
-    </AuthLayout>
+    <div className="landing gx-layer gx-public" ref={pageRef}>
+      <PublicHeader />
+      <main className="faq-main">{children}</main>
+      <PublicFooter />
+    </div>
   );
 }

@@ -39,26 +39,36 @@ export default function Legal({ kind }: { kind: LegalKind }) {
       <PublicHeader />
       <main className="faq-main legal-main" id="legal-main">
         <BackButton className="legal-back" signedIn={!!user} />
-        <header className="faq-intro">
-          <h1 className="pg-title">{title}</h1>
-          <p className="pg-lede">Last updated {TERMS_UPDATED}. Written in plain English.</p>
-        </header>
+        <div className="faq-intro">
+          <div>
+            <span className="ld-kicker">STAYBLZ / {kind === "all" ? "TERMS & PRIVACY" : kind === "terms" ? "TERMS" : "PRIVACY"}</span>
+            <h1>{title}</h1>
+            <p>
+              Last updated {TERMS_UPDATED}. Written in plain English.
+            </p>
+          </div>
+        </div>
         <div className="faq-layout">
           <aside className="faq-index" aria-label="Sections">
             {docs.map((doc) => (
               <div key={doc.key} className="legal-index-group">
-                {kind === "all" && <strong>{doc.title}</strong>}
-                {doc.sections.map((section) => (
+                <span className="ld-kicker">{kind === "all" ? doc.title.toUpperCase() : "ON THIS PAGE"}</span>
+                {doc.sections.map((section, i) => (
                   <a href={`#${section.id}`} key={section.id}>
+                    <span>0{i + 1}</span>
                     {section.heading}
                   </a>
                 ))}
               </div>
             ))}
             {kind !== "all" && (
-              <Link className="legal-both" to="/legal">
-                Read with the {kind === "terms" ? "Privacy Notice" : "Terms of Use"}
-              </Link>
+              <div className="faq-account">
+                <h2>{kind === "terms" ? "Privacy Notice" : "Terms of Use"}</h2>
+                <p>{kind === "terms" ? "How we handle your information." : "The rules for using Stayblz."}</p>
+                <Link to="/legal">
+                  Read both on one page <span aria-hidden="true">↗</span>
+                </Link>
+              </div>
             )}
           </aside>
           <div className="legal-body">

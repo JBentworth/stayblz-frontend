@@ -6,8 +6,6 @@ import { AuthProvider } from './auth';
 import './styles.css';
 import './themes/dark.css';
 import './components/ui/ui.css';
-import './design/tokens.css';
-import './design/frame.css';
 import './confirmation';
 import ErrorBoundary from './components/status/ErrorBoundary';
 import ConnectionNotice from './components/status/ConnectionNotice';

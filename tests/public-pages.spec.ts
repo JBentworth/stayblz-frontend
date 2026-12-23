@@ -132,7 +132,7 @@ test("FAQ remains accessible to signed-in members with long account names", asyn
   );
   await page.goto("/faq");
   await expect(
-    page.getByRole("heading", { name: "Frequently asked questions" }),
+    page.getByRole("heading", { name: "Frequently asked questions." }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Continue to dashboard" }),

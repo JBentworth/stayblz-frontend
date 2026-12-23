@@ -95,7 +95,7 @@ test("Barn office clients: member badge, message, and invite stay inside every w
   await page.goto("/workspace/billing/clients");
   await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
   await expect(page.locator(".bl-head .bl-kicker")).toHaveText("CANALES RACING STAYBLZ · BILLING");
-  await expect(page.locator(".bl-head .bl-kicker")).toHaveCSS("color", "rgb(91, 103, 101)"); // --gx-muted, second edition (2026-12-22)
+  await expect(page.locator(".bl-head .bl-kicker")).toHaveCSS("color", "rgb(100, 116, 139)");
   const invoice = page.getByRole("link", { name: "New invoice" }).first();
   expect(await invoice.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("gradient");
   const neu = page.getByRole("button", { name: "New client" });

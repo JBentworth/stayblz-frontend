@@ -170,30 +170,55 @@ export default function FAQ() {
       <PublicHeader />
       <main className="faq-main" id="faq-main">
         <BackButton className="legal-back public-back" signedIn={signedIn} />
-        <header className="faq-intro">
-          <h1 className="pg-title">Frequently asked questions</h1>
-          <p className="pg-lede">Short answers about accounts, racing records, calls, chat and finding your way around.</p>
-          <label className="faq-search">
-            <span className="faq-sr">Find a question</span>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="10.5" cy="10.5" r="6.5" />
-              <path d="m15.5 15.5 5 5" />
-            </svg>
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Try “password”" />
-          </label>
-          <p className={query ? "faq-count" : "faq-sr"} role="status" aria-live="polite">
-            {query ? `${count} ${count === 1 ? "answer" : "answers"} found` : "Frequently asked questions"}
-          </p>
-        </header>
+        <div className="faq-intro">
+          <div>
+            <span className="ld-kicker">THE HELP DESK / STAYBLZ</span>
+            <h1>
+              Frequently asked <em>questions.</em>
+            </h1>
+            <p>Short answers about accounts, racing records, calls, chat and finding your way around.</p>
+          </div>
+          <span className="faq-monogram" aria-hidden="true">
+            ?
+          </span>
+        </div>
         <div className="faq-layout">
           <aside className="faq-index" aria-label="Question topics">
-            {topics.map((topic) => (
-              <a href={`#${topic.id}`} key={topic.id} onClick={() => setSearch("")}>
+            <span className="ld-kicker">IN THIS GUIDE</span>
+            {topics.map((topic, i) => (
+              <a
+                href={`#${topic.id}`}
+                key={topic.id}
+                onClick={() => setSearch("")}
+              >
+                <span>0{i + 1}</span>
                 {topic.name}
+                <span aria-hidden="true">↗</span>
               </a>
             ))}
+            <div className="faq-account">
+              <h2>Ready to get started?</h2>
+              <p>Log in, or create a free account in a minute.</p>
+              <Link to="/login">
+                Go to Stayblz <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
           </aside>
           <div className="faq-answers">
+            <label className="faq-search">
+              Find a question
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Try ‘password’ or ‘results’"
+              />
+            </label>
+            <p className="faq-count" role="status" aria-live="polite">
+              {query
+                ? `${count} ${count === 1 ? "answer" : "answers"} found`
+                : "Frequently asked questions"}
+            </p>
             {filtered.length ? (
               filtered.map((topic) => (
                 <section
@@ -210,7 +235,7 @@ export default function FAQ() {
                     >
                       <summary>
                         {item.question}
-                        <span aria-hidden="true" />
+                        <span aria-hidden="true">+</span>
                       </summary>
                       <div className="faq-answer">
                         <p>{item.answer}</p>
@@ -231,15 +256,6 @@ export default function FAQ() {
                 </button>
               </div>
             )}
-            <p className="faq-more">
-              Something not loading? <Link to="/status">Status &amp; speed</Link> shows whether it's your connection or Stayblz.
-              {!signedIn && (
-                <>
-                  {" "}
-                  New here? <Link to="/signup">Create a free account</Link>.
-                </>
-              )}
-            </p>
           </div>
         </div>
       </main>

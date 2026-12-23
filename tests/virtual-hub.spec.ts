@@ -99,7 +99,7 @@ test("Virtual Stayblz is the one hub for horses, families, and people", async ({
   const deco = await link.evaluate((el) => getComputedStyle(el).textDecorationLine);
   expect(deco).not.toContain("underline");
   const ink = await link.evaluate((el) => getComputedStyle(el).color);
-  expect(ink).toBe("rgb(18, 24, 26)"); // --gx-text, second edition (2026-12-22)
+  expect(ink).toBe("rgb(11, 19, 36)");
   const border = await page.getByRole("button", { name: "Horses 3" }).evaluate((el) => getComputedStyle(el).borderTopColor);
   expect(border).not.toBe("rgb(13, 159, 116)");
   const taps = await page.locator(".vs-kind, .vs-hub-card .vs-hub-btn, .vs-hub-name, .vs-hub-pill").evaluateAll((els) =>
