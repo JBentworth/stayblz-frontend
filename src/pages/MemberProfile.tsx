@@ -175,7 +175,7 @@ function PostsTab({ person, canPost, meUser }: { person: Person; canPost: boolea
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [myHorses, setMyHorses] = useState<{ id: string; name: string }[]>([]);
+  const [myHorses, setMyHorses] = useState<{ id: string; name: string; sire?: string; dam?: string }[]>([]);
   useEffect(() => {
     let live = true;
     community
@@ -186,7 +186,7 @@ function PostsTab({ person, canPost, meUser }: { person: Person; canPost: boolea
         setNext(r.next);
       })
       .catch(() => live && setPosts([]));
-    if (canPost) void community.personHorses(person.id).then((r) => live && setMyHorses(r.horses.map((h) => ({ id: h.id, name: h.name })))).catch(() => undefined);
+    if (canPost) void community.personHorses(person.id).then((r) => live && setMyHorses(r.horses.map((h) => ({ id: h.id, name: h.name, sire: h.sire, dam: h.dam })))).catch(() => undefined);
     return () => {
       live = false;
     };
