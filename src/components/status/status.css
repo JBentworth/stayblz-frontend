@@ -1,48 +1,41 @@
-/* Status pages (404, errors, offline, not answering, unavailable) on the glass look, and connection notices. */
+/* Status pages (404, errors, offline, not answering, unavailable): the code on a saddlecloth, plain words beside it.
+   Alone they are a whole page (design/tokens.css); inside the signed-in app they sit in the content area. */
 .status-shell {
+  --ld-forest: var(--gx-bg);
   position: relative;
   min-height: 100vh;
   min-height: -webkit-fill-available;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--gx-bg-gradient, var(--gx-bg, var(--bg)));
-  color: var(--gx-text, var(--ink));
+  background: var(--gx-bg);
+  color: var(--gx-text);
   font-family: Archivo, system-ui, -apple-system, sans-serif;
-  isolation: isolate;
-}
-.status-shell > .gx-ambient {
-  z-index: -1;
 }
 .status-head {
-  padding: calc(16px + var(--safe-top, env(safe-area-inset-top, 0px))) 18px 0;
+  padding: calc(10px + var(--safe-top, env(safe-area-inset-top, 0px))) clamp(18px, 4vw, 48px) 0;
 }
 .status-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-height: 44px;
   color: inherit;
   text-decoration: none;
 }
-.status-brand svg,
-.status-brand img {
+.status-brand svg {
   width: 34px;
   height: 34px;
 }
-/* The ink crest + plain wordmark, as in the app header. */
 .status-brand strong {
-  font: 800 16px Archivo, system-ui, sans-serif;
-  letter-spacing: 0.2em;
-}
-.status-brand strong span {
-  display: none;
+  font: 800 18px Archivo, system-ui, sans-serif;
+  letter-spacing: 0.04em;
 }
 .status-main {
   flex: 1;
   display: grid;
   place-items: center;
-  padding: 24px 16px calc(32px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding: 24px clamp(18px, 4vw, 48px) calc(72px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .status-inline {
   display: grid;
@@ -50,116 +43,118 @@
   padding: clamp(16px, 5vw, 56px) 0;
 }
 .status-card {
-  width: min(100%, 540px);
-  padding: clamp(24px, 5vw, 40px) clamp(18px, 4.5vw, 36px);
-  border-radius: var(--gx-radius, 20px);
-  text-align: center;
-  animation: status-in 260ms var(--ease-out, ease-out) backwards;
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 64px);
+  width: min(100%, 860px);
+  animation: status-in 220ms ease-out backwards;
 }
-/* Outside the glass theme's own containers the card still needs a surface. */
-.status-card:not(.gx-glass) {
-  border: 1px solid var(--gx-border, var(--line));
-  background: var(--gx-surface, var(--surface));
+.status-inline .status-card {
+  padding: clamp(24px, 4vw, 44px);
 }
-.status-badge {
-  display: inline-grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 14px;
-  border-radius: 20px;
-  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
-  color: var(--gx-accent, #0d9f74);
-}
-.status-offline .status-badge,
-.status-server .status-badge,
-.status-error .status-badge {
-  background: color-mix(in srgb, var(--gx-warn, #c77a12) 15%, transparent);
-  color: var(--gx-warn, #c77a12);
-}
-.status-code {
+.status-cloth {
   display: block;
-  margin-bottom: 8px;
-  color: var(--gx-muted, inherit);
-  font: 700 11px/1 var(--gx-mono, "JetBrains Mono", ui-monospace, monospace);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 0;
+  animation: status-settle 700ms ease-out;
+}
+.status-cloth text {
+  font-family: "Archivo Condensed", Archivo, "Arial Narrow", sans-serif;
+  font-weight: 800;
 }
 .status-card h1 {
-  margin: 0 0 10px;
-  font: 750 clamp(22px, 4.2vw, 30px) / 1.2 Archivo, system-ui, sans-serif;
-  letter-spacing: -0.01em;
+  margin: 0 0 12px;
+  font: 700 clamp(33px, 5vw, 50px) / 1.04 "Archivo Condensed", Archivo, "Arial Narrow", system-ui, sans-serif;
+  letter-spacing: -0.012em;
   text-wrap: balance;
 }
 .status-card p {
-  margin: 0 auto 20px;
-  max-width: 46ch;
+  margin: 0 0 22px;
+  max-width: 48ch;
   color: var(--gx-text-2, inherit);
-  line-height: 1.65;
+  font-size: 16.5px;
+  line-height: 1.55;
   text-wrap: pretty;
 }
 .status-card .status-live {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 18px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--gx-surface-2, rgba(15, 23, 42, 0.05));
-  font-size: 14px;
+  gap: 9px;
+  color: var(--gx-text, inherit);
+  font-size: 15.5px;
   font-weight: 600;
 }
 .status-live-dot {
-  width: 8px;
-  height: 8px;
+  flex: none;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--gx-warn, #c77a12);
-  animation: status-pulse 1.2s ease-in-out infinite;
+  animation: status-pulse 1.4s ease-in-out infinite;
 }
 .status-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
 }
 .status-actions .btn {
+  width: auto;
   min-height: 44px;
   text-decoration: none;
 }
-.status-actions .status-primary {
-  width: auto;
-}
 .status-card .status-ref {
-  margin: 18px auto 0;
+  margin: 20px 0 0;
   color: var(--gx-muted, inherit);
-  font-size: 13px;
-  opacity: 0.85;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 @keyframes status-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(8px);
+  }
+}
+@keyframes status-settle {
+  0% {
+    transform: rotate(-5deg);
+  }
+  40% {
+    transform: rotate(3deg);
+  }
+  70% {
+    transform: rotate(-1.5deg);
   }
 }
 @keyframes status-pulse {
   50% {
     opacity: 0.35;
-    transform: scale(0.8);
   }
 }
-@media (max-width: 480px) {
-  .status-actions {
-    flex-direction: column;
+@media (max-width: 680px) {
+  .status-main {
+    place-items: start center;
+    padding-top: 28px;
   }
-  .status-actions .btn,
-  .status-actions .status-primary {
-    width: 100%;
+  .status-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .status-cloth {
+    width: min(210px, 62%);
+  }
+  .status-actions .btn {
+    flex: 1 1 140px;
     justify-content: center;
+  }
+  .status-actions .status-primary {
+    flex-basis: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .status-card,
+  .status-cloth,
   .status-live-dot {
     animation: none;
   }
@@ -331,17 +326,10 @@
 .sb-startup-status {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  margin-top: 12px;
-  padding: 0 14px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
+  min-height: 44px;
+  margin-top: 6px;
   color: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 650;
-  text-decoration: none;
-  opacity: 0.85;
-}
-.sb-startup-status:hover {
-  opacity: 1;
+  text-underline-offset: 3px;
 }

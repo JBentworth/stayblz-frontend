@@ -14,6 +14,7 @@ import { inboxFor, passwordRules } from "./inbox";
 import { attributionFromSearch } from "../../share/links";
 import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../../realPersonName";
 import OtherSignIn from "./OtherSignIn";
+import { useNameTag } from "../../design/Silks";
 import "../../pages/legal.css";
 
 /** What people type is kept on this device until the account exists (never passwords). */
@@ -28,6 +29,8 @@ interface Props {
   onModeChange: (mode: "login" | "signup") => void;
   destination: string;
   intent: string;
+  /** Said once when the page opens, e.g. after a password change signed you out. */
+  firstNotice?: string;
   /** Set when Google sent the person back with ?google=error. */
   googleProblem?: string;
 }
@@ -36,7 +39,7 @@ interface Props {
  * The Stayblz account card: log in, sign up (name, email, password, one agreement), forgot password, and
  * "Check your inbox" after we email a link. Verification and password resets work by link only (no codes).
  */
-export default function AuthForm({ mode, onModeChange, destination, intent, googleProblem = "" }: Props) {
+export default function AuthForm({ mode, onModeChange, destination, intent, googleProblem = "", firstNotice = "" }: Props) {
   const { login, finishSignIn, restoreError } = useAuth();
   const navigate = useNavigate();
   const { key: navigationKey, search: locationSearch } = useLocation();
@@ -56,9 +59,13 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   const [resetEmail, setResetEmail] = useState("");
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(firstNotice);
   const [busy, setBusy] = useState(false);
   const [altBusy, setAltBusy] = useState(false);
+  // Google confirmed a new person's email and asks for a name and the agreement: only that form shows then.
+  const [finishing, setFinishing] = useState(false);
+  // The name on the silks wall: what's typed while signing up, and still there on "Check your inbox".
+  const [signedUpAs, setSignedUpAs] = useState("");
   const [retryUntil, setRetryUntil] = useState(0);
   const [retrySeconds, setRetrySeconds] = useState(0);
   const bodyRef = useQuickTransition(`${view}:${inbox.kind}`);
@@ -66,6 +73,12 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   const viewRef = useRef(view);
   viewRef.current = view;
   const held = busy || altBusy;
+  useNameTag(view === "signup" ? signup.firstName : view === "inbox" && signedUpAs ? signedUpAs : null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  // Google and device sign-in sit under the form, the message above it: bring it into view on phones.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
 
   // A new mode or a new visit to /login or /signup starts clean.
   useEffect(() => {
@@ -73,7 +86,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     setView(mode);
     setError("");
     setNameError("");
-    setNotice("");
+    setNotice(firstNotice);
     setPassword("");
     setConfirmPassword("");
     setBusy(false);
@@ -82,7 +95,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     return () => {
       ++operation.current;
     };
-  }, [mode, navigationKey, googleProblem]);
+  }, [mode, navigationKey, googleProblem, firstNotice]);
   // After the person switches screens, focus goes to that screen's first field.
   useEffect(() => {
     if (!moved.current) return;
@@ -198,6 +211,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
       if (!answer.requiresVerification) throw new Error("Registration could not be confirmed. Please try again.");
       setPassword("");
       setConfirmPassword("");
+      setSignedUpAs(signup.firstName);
       // The account exists now: forget what was typed on this device (shared computers).
       clearSignup();
       setAgreed(false);
@@ -260,7 +274,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     inbox: "Check your inbox",
   }[view];
   const lede = {
-    login: "Log in to your Stayblz account.",
+    login: "",
     signup: "It takes a minute. You can add your racing details after.",
     forgot: "Enter your account email and we'll send you a link to choose a new password.",
     inbox: "",
@@ -277,14 +291,14 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
           <button type="button" role="tab" aria-selected={view === "signup"} onClick={() => view !== "signup" && go("signup")}>
             Sign up
           </button>
-          <span className={`au-tabs-pill${view === "signup" ? " is-right" : ""}`} aria-hidden="true" />
         </div>
       )}
       <div className="au-body" ref={bodyRef}>
         {view !== "inbox" && (
           <header className="au-head">
-            <h1>{title}</h1>
-            <p>{lede}</p>
+            {/* On log in and sign up the two big words above are the title; this one is for screen readers. */}
+            <h1 className={view === "forgot" ? undefined : "au-sr"}>{title}</h1>
+            {lede && <p>{lede}</p>}
           </header>
         )}
         {intent && view !== "inbox" && (
@@ -298,37 +312,9 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
           </p>
         )}
         {error && (
-          <p className="au-msg is-error" role="alert">
+          <p className="au-msg is-error" role="alert" ref={errorRef}>
             {error}
           </p>
-        )}
-        {(view === "login" || view === "signup") && (
-          <OtherSignIn
-            mode={view}
-            destination={destination}
-            remember={remember}
-            agreed={agreed}
-            firstName={signup.firstName}
-            lastName={signup.lastName}
-            busy={held}
-            search={locationSearch}
-            onBusy={setAltBusy}
-            onError={(message) => {
-              if (viewRef.current !== "login" && viewRef.current !== "signup") return;
-              setNotice("");
-              if (message === REAL_PERSON_NAME_MESSAGE) {
-                setNameError(message);
-                setError("");
-                return;
-              }
-              setError(message);
-            }}
-            onSignedIn={(user, token) => {
-              finishSignIn(user, token);
-              clearAuthReturn();
-              navigate(destination, { replace: true });
-            }}
-          />
         )}
         {notice && (
           <p className="au-msg is-ok" role="status">
@@ -336,7 +322,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
           </p>
         )}
 
-        {view === "login" && (
+        {view === "login" && !finishing && (
           <form className="au-form" onSubmit={submitLogin} aria-label="Log in to Stayblz">
             <label className="au-field">
               <span>Email</span>
@@ -389,7 +375,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
           </form>
         )}
 
-        {view === "signup" && (
+        {view === "signup" && !finishing && (
           <form className="au-form" onSubmit={submitSignup} aria-label="Create your Stayblz account">
             {signupRestored && (signup.firstName || signup.lastName || signup.email) && (
               <p className="au-kept" role="status">
@@ -532,14 +518,6 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
 
         {view === "inbox" && (
           <div className="au-inbox">
-            <span className="au-envelope" aria-hidden="true">
-              <svg viewBox="0 0 64 64" width="64" height="64" fill="none">
-                <rect x="8" y="16" width="48" height="34" rx="7" className="au-env-back" />
-                <path d="m10 20 22 16 22-16" className="au-env-flap" />
-                <circle cx="50" cy="16" r="8" className="au-env-dot" />
-                <path d="m46.5 16 2.4 2.4 4.6-4.8" className="au-env-tick" />
-              </svg>
-            </span>
             <h1 className="au-inbox-title" tabIndex={-1}>
               {inbox.kind === "unverified" ? "Verify your email first" : "Check your inbox"}
             </h1>
@@ -576,6 +554,36 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
               <span aria-hidden="true">←</span> Back to log in
             </button>
           </div>
+        )}
+
+        {(view === "login" || view === "signup") && (
+          <OtherSignIn
+            mode={view}
+            destination={destination}
+            remember={remember}
+            agreed={agreed}
+            firstName={signup.firstName}
+            lastName={signup.lastName}
+            busy={held}
+            search={locationSearch}
+            onBusy={setAltBusy}
+            onFinishing={setFinishing}
+            onError={(message) => {
+              if (viewRef.current !== "login" && viewRef.current !== "signup") return;
+              setNotice("");
+              if (message === REAL_PERSON_NAME_MESSAGE) {
+                setNameError(message);
+                setError("");
+                return;
+              }
+              setError(message);
+            }}
+            onSignedIn={(user, token) => {
+              finishSignIn(user, token);
+              clearAuthReturn();
+              navigate(destination, { replace: true });
+            }}
+          />
         )}
 
         {(view === "login" || view === "signup") && (

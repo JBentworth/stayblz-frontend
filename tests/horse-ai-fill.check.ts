@@ -8,7 +8,7 @@ import {
   parseHorseAiFill,
   planHorseAiFillWrites,
   undoHorseAiFillWrites,
-} from "../src/horses/horseAiFill.ts";
+} from "../src/horses/horseAiFillRules.ts";
 
 const blank: HorseInput = {
   name: "Perfect Practice",

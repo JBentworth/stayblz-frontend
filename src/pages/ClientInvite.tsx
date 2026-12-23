@@ -1,10 +1,8 @@
+import AuthLayout from "../components/auth/AuthLayout";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
-import PublicHeader from "../components/PublicHeader";
-import PublicFooter from "../components/PublicFooter";
-import usePublicMotion from "../components/usePublicMotion";
 import { readPublicInvite } from "../components/billing/stable/clientStayblz";
 import "../components/billing/billing.css";
 
@@ -59,7 +57,7 @@ export default function ClientInvite() {
             {invite ? `${invite.barnName} invited you to Stayblz` : missing ? "Join Stayblz" : "Opening your invite"}
           </h1>
           {invite?.clientName ? <p className="bl-invite-who">{invite.clientName}</p> : null}
-          {!invite && !missing && !error ? <p className="bl-muted" role="status">Loading…</p> : null}
+          {!invite && !missing && !error ? <p className="bl-muted" role="status">Opening the invitation…</p> : null}
           {error ? (
             <p className="bl-error" role="alert">
               {error}
@@ -100,13 +98,11 @@ export default function ClientInvite() {
   return <Guest>{card}</Guest>;
 }
 
+/** Signed out, an invitation looks like the log in page it leads to. */
 function Guest({ children }: { children: ReactNode }) {
-  const pageRef = usePublicMotion();
   return (
-    <div className="landing gx-layer gx-public" ref={pageRef}>
-      <PublicHeader />
-      <main className="bl-invite-land">{children}</main>
-      <PublicFooter />
-    </div>
+    <AuthLayout>
+      <div className="au-solo au-invite">{children}</div>
+    </AuthLayout>
   );
 }

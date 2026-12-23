@@ -3,11 +3,12 @@
    Stayblz Paddock: calls and meetings; "alert": every other feature — stables, Community, security, news… — worded by
    the server, so new kinds need no change here), opens the exact chat/message when one is tapped, and keeps this device
    registered when the browser renews its push address. A ringing call stays until answered (Join / Decline). */
-/* v12: /h/ horse pages keep their own link-preview HTML and are not saved as the offline shell. */
-const VERSION = "stayblz-v12";
+/* v13: new first-load screen and look (docs/design.md); the condensed headline font is in the shell.
+   v12: /h/ horse pages keep their own link-preview HTML and are not saved as the offline shell. */
+const VERSION = "stayblz-v13";
 /* Each page is its own small file since v0.32, so one release is about 90 files. Room for two releases. */
 const MAX_ASSETS = 220;
-const SHELL = ["/", "/startup.css", "/boot.js", "/fonts/archivo-latin.woff2", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
+const SHELL = ["/", "/startup.css", "/boot.js", "/fonts/archivo-latin.woff2", "/fonts/archivo-condensed-latin.woff2", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
 const PICTURE_MAX_BYTES = 1_500_000;
 
 /* Apple's push service (Safari, iPhone/iPad Home Screen apps) cancels a device's registration when pushes arrive

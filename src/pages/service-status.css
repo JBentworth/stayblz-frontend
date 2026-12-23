@@ -1,299 +1,383 @@
-/* /status: live check card, message guide, "Still stuck?" steps. Glass tokens (the page carries gx-layer). */
+/* /status: the answer in big type, the way a request travels, then the speed check, message guide and steps.
+   Shared look: components/public-glass.css + design/tokens.css. */
 .svc-main {
-  width: min(100%, 880px);
+  width: min(1120px, 100% - 2 * var(--pg-gutter, 18px));
   margin: 0 auto;
-  padding: 0 var(--ld-gutter, 16px) clamp(40px, 6vw, 80px);
-  display: grid;
-  gap: 16px;
-}
-.svc-intro {
-  padding: clamp(24px, 4vw, 56px) 0 8px;
-}
-.svc-intro h1 {
-  margin: 8px 0 10px;
-  font: 800 clamp(30px, 5vw, 48px) / 1.1 Archivo, system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  padding-top: 14px;
   color: var(--gx-text);
 }
-.svc-intro p {
-  margin: 0;
-  max-width: 56ch;
+.svc-main .svc-question {
+  margin: clamp(18px, 4vw, 44px) 0 6px;
   color: var(--gx-muted);
-  line-height: 1.6;
+  font: 600 17.5px/1.4 Archivo, system-ui, sans-serif;
 }
-.svc-card {
-  padding: clamp(16px, 3vw, 24px);
-  border: 1px solid var(--gx-border);
-  border-radius: var(--gx-radius, 20px);
-  background: var(--gx-surface);
-  -webkit-backdrop-filter: var(--gx-blur);
-  backdrop-filter: var(--gx-blur);
-  box-shadow: var(--gx-shadow);
-  color: var(--gx-text);
-  min-width: 0;
+.svc-live,
+.svc-line > div {
+  --tone: var(--gx-muted);
 }
-.svc-card h2 {
-  margin: 0 0 12px;
-  font: 750 19px / 1.3 Archivo, system-ui, sans-serif;
+.svc-main .is-good {
+  --tone: var(--gx-accent);
 }
-.svc-verdict {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  min-height: 112px;
+.svc-main .is-warn {
+  --tone: var(--gx-warn);
 }
-.spd-verdict {
-  min-height: 128px;
+.svc-main .is-bad {
+  --tone: var(--gx-danger);
 }
-.svc-verdict h2 {
-  margin: 0 0 4px;
-  font-size: 23px;
+.svc-live.is-bad .pg-title,
+.svc-live.is-warn .pg-title {
+  color: var(--tone);
 }
-.svc-verdict p {
-  margin: 0;
-  color: var(--gx-muted);
+.svc-verdict > p {
+  margin: 12px 0 0;
+  max-width: 60ch;
+  /* Two lines on a phone, so the page doesn't jump when the answer changes. */
+  min-height: 3.1em;
+  color: var(--gx-text-2);
+  font-size: 17px;
   line-height: 1.55;
 }
-.svc-light {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 6px;
-  border-radius: 50%;
-  background: var(--gx-muted);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gx-muted) 18%, transparent);
-}
-.svc-live.is-good .svc-light {
-  background: var(--gx-accent);
-  box-shadow: 0 0 0 5px var(--gx-accent-soft);
-}
-.svc-live.is-warn .svc-light {
-  background: var(--gx-warn);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gx-warn) 20%, transparent);
-}
-.svc-live.is-bad .svc-light {
-  background: var(--gx-danger);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gx-danger) 20%, transparent);
-}
-.svc-live.is-wait .svc-light {
-  animation: svc-pulse 1.2s ease-in-out infinite;
-}
-.svc-notice {
-  margin: 16px 0 0;
-  padding: 10px 12px;
-  border-radius: var(--gx-radius-sm, 12px);
-  background: var(--gx-field-strong);
-  border: 1px solid var(--gx-border);
+.svc-main .svc-notice {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--gx-radius-sm);
+  background: var(--gx-warn-soft);
   line-height: 1.55;
 }
 .svc-rows {
+  margin-top: clamp(24px, 4vw, 44px);
+}
+
+/* The way a request travels: you, our server, the database. Each stop is a post; the rail takes its colour. */
+.svc-line,
+.svc-extra {
+  margin: 0;
+}
+.svc-line {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 18px 0 0;
 }
-.svc-rows > div {
-  padding: 12px;
-  border-radius: var(--gx-radius-sm, 12px);
-  background: var(--gx-field);
-  border: 1px solid var(--gx-border);
+.svc-line > div {
+  position: relative;
   min-width: 0;
+  padding: 34px 20px 0 0;
 }
-.svc-rows dt {
-  font-size: 13px;
+.svc-line > div::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: color-mix(in srgb, var(--tone) 34%, var(--gx-bg));
+}
+.svc-line > div:last-child::before {
+  right: auto;
+  width: 20px;
+}
+.svc-line > div::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border: 5px solid var(--tone);
+  border-radius: 50%;
+  background: var(--gx-bg);
+  box-sizing: border-box;
+}
+.svc-line > .is-good::after {
+  background: var(--tone);
+}
+.svc-line dt,
+.svc-extra dt {
   color: var(--gx-muted);
-  margin-bottom: 4px;
+  font-size: 15px;
 }
-.svc-rows dd {
-  margin: 0;
-  font-weight: 700;
+.svc-line dd {
+  margin: 2px 0 0;
+  font: 700 clamp(21px, 2.4vw, 28px) / 1.15 var(--gx-display);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.svc-rows dd.is-good {
+.svc-line .is-warn dd,
+.svc-line .is-bad dd {
+  color: var(--tone);
+}
+/* While a check runs, a light goes down the line. */
+.svc-rows .svc-line::after {
+  content: "";
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: start;
+  width: 12%;
+  height: 4px;
+  margin-top: 8px;
+  background: linear-gradient(90deg, transparent, var(--gx-text));
+  opacity: 0;
+}
+.svc-rows.is-checking .svc-line::after {
+  animation: svc-run 1s linear infinite;
+}
+.svc-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 40px;
+  margin-top: 26px;
+}
+.svc-extra > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.svc-extra dd {
+  margin: 0;
+  color: var(--gx-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+.svc-extra .is-good dd {
   color: var(--gx-accent);
 }
-.svc-rows dd.is-warn {
+.svc-extra .is-warn dd {
   color: var(--gx-warn);
-}
-.svc-rows dd.is-bad {
-  color: var(--gx-danger);
 }
 .svc-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 14px;
-  font-size: 14px;
+  gap: 10px 18px;
+  margin-top: 22px;
   color: var(--gx-muted);
+  font-size: 15px;
 }
-.svc-foot .btn,
-.svc-steps .btn {
-  width: auto;
-  min-height: 40px;
+.svc-foot .btn {
+  order: -1;
+}
+
+/* ---------- The parts below: heading on the left, content on the right ---------- */
+.svc-part {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 20px clamp(28px, 5vw, 72px);
+  margin-top: clamp(40px, 6vw, 72px);
+  padding-top: 24px;
+  border-top: 1px solid var(--gx-border-strong);
+}
+.svc-part > h2 {
+  margin: 0;
+  font: 700 clamp(26px, 2.8vw, 32px) / 1.08 var(--gx-display);
+  letter-spacing: -0.008em;
+  text-wrap: balance;
 }
 .svc-guide {
-  display: grid;
-  gap: 0;
   margin: 0;
 }
 .svc-guide > div {
-  display: grid;
-  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
-  gap: 6px 18px;
-  padding: 12px 0;
+  padding: 16px 0;
   border-top: 1px solid var(--gx-border);
+  scroll-margin-top: 84px;
 }
 .svc-guide > div:first-child {
-  border-top: 0;
   padding-top: 0;
+  border-top: 0;
 }
 .svc-guide > div:target {
   background: var(--gx-accent-soft);
-  border-radius: 10px;
-  padding-inline: 10px;
+  box-shadow: 0 0 0 12px var(--gx-accent-soft);
 }
 .svc-guide dt {
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 650;
 }
 .svc-guide dd {
-  margin: 0;
+  margin: 4px 0 0;
 }
 .svc-guide p {
-  margin: 0 0 4px;
+  margin: 0;
+  max-width: 66ch;
+  color: var(--gx-text-2);
   line-height: 1.55;
-}
-.svc-todo {
-  color: var(--gx-muted);
 }
 .svc-todo span {
   color: var(--gx-text);
-  font-weight: 650;
+  font-weight: 600;
 }
 .svc-steps {
-  margin: 0;
-  padding-left: 20px;
   display: grid;
-  gap: 12px;
+  gap: 20px;
+  max-width: 66ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--gx-text-2);
   line-height: 1.55;
+}
+.svc-steps strong {
+  color: var(--gx-text);
 }
 .svc-steps li .btn {
   display: flex;
-  margin-top: 8px;
+  width: max-content;
+  margin-top: 10px;
 }
-.svc-steps a,
-.svc-card a {
+.svc-steps a {
   color: var(--gx-accent);
-  font-weight: 650;
+  font-weight: 600;
 }
-.svc-version {
-  margin: 16px 0 0;
-  font: 13px var(--gx-mono, monospace);
+.svc-main .svc-version {
+  margin: 26px 0 0;
   color: var(--gx-muted);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
-@media (max-width: 640px) {
-  .svc-rows {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .svc-guide > div {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@keyframes svc-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .svc-live.is-wait .svc-light {
-    animation: none;
-  }
-}
 
-/* Speed check (components/status/SpeedCheck.tsx): your side beside Stayblz's side. */
-.spd.is-good .svc-light { background: var(--gx-accent); box-shadow: 0 0 0 5px var(--gx-accent-soft); }
-.spd.is-warn .svc-light { background: var(--gx-warn); box-shadow: 0 0 0 5px color-mix(in srgb, var(--gx-warn) 20%, transparent); }
-.spd.is-bad .svc-light { background: var(--gx-danger); box-shadow: 0 0 0 5px color-mix(in srgb, var(--gx-danger) 20%, transparent); }
-.spd.is-wait .svc-light { animation: svc-pulse 1.2s ease-in-out infinite; }
+/* ---------- Speed check: your side beside Stayblz's side ---------- */
+.spd-verdict {
+  min-height: 84px;
+}
 .spd-verdict h3 {
   margin: 0 0 4px;
-  font: 750 18px / 1.3 Archivo, system-ui, sans-serif;
+  color: var(--gx-text);
+  font: 650 19px/1.3 Archivo, system-ui, sans-serif;
   text-wrap: balance;
+}
+.spd.is-good .spd-verdict h3,
+.spd.is-warn .spd-verdict h3,
+.spd.is-bad .spd-verdict h3 {
+  color: var(--tone);
+}
+.spd-verdict p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--gx-text-2);
+  line-height: 1.55;
 }
 .spd-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 18px;
+  gap: 24px 40px;
+  margin-top: 16px;
 }
 .spd-group {
-  margin: 0 0 8px;
-  font: 700 11px / 1 var(--gx-mono, monospace);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gx-muted);
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--gx-text);
+  font: 700 16px/1.3 Archivo, system-ui, sans-serif;
 }
 .spd-rows {
-  display: grid;
-  gap: 8px;
   margin: 0;
 }
 .spd-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--gx-radius-sm, 12px);
-  background: var(--gx-field);
-  border: 1px solid var(--gx-border);
+  gap: 16px;
   min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--gx-border);
 }
 .spd-row dt {
   min-width: 0;
-  font-weight: 650;
+  font-weight: 600;
 }
 .spd-row dt small {
   display: block;
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: 1px;
+  color: var(--gx-muted);
+  font-size: 14px;
   font-weight: 400;
   line-height: 1.4;
-  color: var(--gx-muted);
 }
 .spd-row dd {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  display: grid;
+  justify-items: end;
   margin: 0;
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.spd-row dd b {
+  font: 700 21px/1.2 var(--gx-display);
+}
 .spd-chip {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--gx-field-strong);
   color: var(--gx-muted);
-}
-.spd-row dd.is-good .spd-chip { background: var(--gx-accent-soft); color: var(--gx-accent); }
-.spd-row dd.is-ok .spd-chip { background: color-mix(in srgb, var(--gx-warn) 16%, transparent); color: var(--gx-warn); }
-.spd-row dd.is-bad .spd-chip { background: color-mix(in srgb, var(--gx-danger) 16%, transparent); color: var(--gx-danger); }
-.spd-note {
-  margin: 10px 0 0;
   font-size: 14px;
-  line-height: 1.5;
-  color: var(--gx-muted);
+  font-weight: 650;
 }
-.spd-note.is-bad { color: var(--gx-danger); }
-@media (max-width: 720px) {
-  .spd-groups { grid-template-columns: minmax(0, 1fr); }
+.spd-row dd.is-good .spd-chip {
+  color: var(--gx-accent);
+}
+.spd-row dd.is-ok .spd-chip {
+  color: var(--gx-warn);
+}
+.spd-row dd.is-bad .spd-chip {
+  color: var(--gx-danger);
+}
+.svc-main .spd-note {
+  margin: 12px 0 0;
+  color: var(--gx-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.svc-main .spd-note.is-bad {
+  color: var(--gx-danger);
+}
+
+@media (max-width: 860px) {
+  .svc-part {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Phones: the line runs down instead of across. */
+@media (max-width: 640px) {
+  .svc-line,
+  .spd-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .svc-line > div {
+    padding: 0 0 26px 36px;
+  }
+  .svc-line > div:last-child {
+    padding-bottom: 0;
+  }
+  .svc-line > div::before,
+  .svc-line > div:last-child::before {
+    top: 4px;
+    bottom: -4px;
+    left: 8px;
+    right: auto;
+    width: 4px;
+    height: auto;
+  }
+  .svc-line > div:last-child::before {
+    display: none;
+  }
+  .svc-line > div::after {
+    top: 2px;
+  }
+  .svc-rows .svc-line::after {
+    display: none;
+  }
+  .svc-extra {
+    display: grid;
+    gap: 12px;
+  }
+  .svc-foot .btn {
+    width: 100%;
+  }
+}
+@keyframes svc-run {
+  0% {
+    opacity: 0.8;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0.8;
+    transform: translateX(560%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spd.is-wait .svc-light { animation: none; }
+  .svc-rows.is-checking .svc-line::after {
+    animation: none;
+  }
 }
