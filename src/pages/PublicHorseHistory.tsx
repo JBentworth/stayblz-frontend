@@ -180,7 +180,15 @@ export default function PublicHorseHistory({
     setChartRaceId(null);
     setChart(null);
     setChartLoading(false);
-  }, [history]);
+  }, [horseName, code]);
+
+  useEffect(() => {
+    if (!chartRaceId) return;
+    if (races.some((race) => race.id === chartRaceId)) return;
+    setChartRaceId(null);
+    setChart(null);
+    setChartLoading(false);
+  }, [chartRaceId, races]);
 
   async function openChart(race: HorseHistoryRace) {
     if (!historyPage) return;
@@ -293,7 +301,7 @@ export default function PublicHorseHistory({
           )
         ) : null}
       </header>
-      {loading ? (
+      {loading && !(historyPage && races.length > 0) ? (
         historyPage ? (
           <StayblzBriefLoader compact steps={["Loading full career history…"]} compactLabel="Loading full career history…" />
         ) : (
@@ -303,12 +311,8 @@ export default function PublicHorseHistory({
       {backfillBusy ? <p className="ph-quiet-note" role="status">Searching public career records…</p> : null}
       {backfillNotice ? <p className="ph-quiet-note" role="status">{backfillNotice}</p> : null}
       {backfillError ? <p className="ph-follow-error" role="alert">{backfillError}</p> : null}
-      {history?.historyRefreshing ? (
-        historyPage ? (
-          <StayblzBriefLoader compact steps={["Loading full career history…"]} compactLabel="Loading full career history…" />
-        ) : (
-          <p className="ph-refresh-pill" role="status">Loading full career history…</p>
-        )
+      {!historyPage && history?.historyRefreshing ? (
+        <p className="ph-refresh-pill" role="status">Loading full career history…</p>
       ) : null}
       {upcoming ? <UpcomingEntry entry={upcoming} /> : null}
       {!upcoming && entered[0] ? (

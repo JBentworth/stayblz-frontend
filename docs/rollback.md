@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse page chart, header starts, and history loading
+
+Added 2026-12-23 on top of main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`. Flagged `/h/ff_…` pages keep an open race chart across a history refetch, use the loaded race list for header Starts, and hide the career-history spinner once races are listed. Polling stops after 4 tries. The change stays off unless `/api/features` sends `horsePageHistory1223` or `VITE_FLAG_HORSE_PAGE_HISTORY_1223` is on. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`.
+
 ## Alert sheet push-first framing
 
 Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`. The follow and entry alert sheet keeps push as the primary button and offers email as a smaller second choice. Horse names in that sheet stay exactly as stored. The change stays off unless `/api/features` sends `alertPromptPushFirst1223` or `VITE_FLAG_ALERT_PROMPT_PUSH_FIRST_1223` is on. Leave the flag off to keep the earlier sheet. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `347bb405aae3fb2c42e829bbe4821b049c75ea5f`.
