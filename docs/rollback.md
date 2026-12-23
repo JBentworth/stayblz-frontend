@@ -2,7 +2,7 @@
 
 ## Horse entry facts, Follow pending state, and search empty flash
 
-Added 2026-12-23 on top of main `6febfa6fd8314bd6fcc4b72a691996bbc3a7b81d`. Horse pages fill blank entered-race fields from the loaded race card, Follow pills wait for the follow check, and Entries & Results horse search keeps the empty-state copy off while any search source is still loading. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6febfa6fd8314bd6fcc4b72a691996bbc3a7b81d`.
+Added 2026-12-23 on top of main `6febfa6fd8314bd6fcc4b72a691996bbc3a7b81d`, then rebased onto main `9c77c7c1519312649385145c5e80fb32f215e093`. Horse pages fill blank entered-race fields from the loaded race card, Follow pills wait for the follow check, and Entries & Results horse search keeps the empty-state copy off while any search source is still loading. There is no frontend schema. To take it down, revert this pull request. Pre-merge rollback SHA is `6febfa6fd8314bd6fcc4b72a691996bbc3a7b81d`.
 
 ## Frosted-glass look restored
 

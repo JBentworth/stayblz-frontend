@@ -28,6 +28,8 @@ test("a shared race-data horse previews without the API and keeps the referral",
 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(follow).toBeVisible();
+    await follow.scrollIntoViewIfNeeded();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
     const box = await cta.boundingBox();
