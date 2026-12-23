@@ -14,7 +14,7 @@ import {
   listingDraftText,
   type ListingDraftFacts,
   type ListingDraftKind,
-} from "./listingDraft";
+} from "./listingDraftRules";
 import StayblzAiIcon from "./StayblzAiIcon";
 import "./ai.css";
 

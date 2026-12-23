@@ -42,8 +42,15 @@ test("every screen fits from small phones to wide screens, in both themes", asyn
         expect(card!.x).toBeGreaterThanOrEqual(0);
         expect(card!.x + card!.width).toBeLessThanOrEqual(width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        // The photo panel is for wide screens only.
-        await expect(page.locator(".au-visual")).toBeVisible({ visible: width > 880 });
+        // The silks: a wall beside the form on computers, one row above it on phones and tablets.
+        const wall = (await page.locator(".au-visual").boundingBox())!;
+        if (width >= 900) {
+          expect(wall.x).toBeGreaterThanOrEqual(card!.x + card!.width);
+          expect(wall.height).toBeGreaterThanOrEqual(900);
+        } else {
+          expect(wall.height).toBeLessThan(150);
+          expect(wall.y + wall.height).toBeLessThanOrEqual(card!.y);
+        }
       }
       await page.getByRole("tab", { name: "Log in" }).click();
       await page.getByRole("button", { name: "Forgot password?" }).click();
@@ -72,11 +79,26 @@ test("signed-in visitors skip the log in pages and go straight into Stayblz", as
   await expect(page.getByRole("banner").getByRole("link", { name: /Continue to dashboard/ })).toBeVisible();
 });
 
-test("reduced motion turns off the card's entrance and the tab slide", async ({ page }) => {
+test("with reduced motion the silks hang still and nothing on the page is animated", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/login");
-  expect(await page.locator(".au-split").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  expect(await page.locator(".au-tabs-pill").evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
+  await expect(page.locator(".au-visual svg").first()).toBeAttached();
+  const wall = () => page.locator(".au-visual").evaluate((el) => el.innerHTML);
+  const before = await wall();
+  await page.waitForTimeout(3200); // longer than the 2.6 s between changes
+  expect(await wall()).toBe(before);
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+});
+
+test("the name typed on sign up goes on a tag on the wall, and the wall is decoration only", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/signup");
+  const wall = page.locator(".au-visual");
+  await expect(wall).toHaveAttribute("aria-hidden", "true");
+  await page.getByLabel("First name", { exact: true }).fill("Dana");
+  await expect(wall).toContainText("Dana");
+  await page.getByLabel("First name", { exact: true }).fill("");
+  await expect(wall).not.toContainText("Dana");
 });
 
 test("Get the app shows directions for this device, and for iPhone explains notifications need the Home Screen", async ({ browser }) => {

@@ -7,9 +7,17 @@ const listeners = new Set<() => void>();
 function read(): Theme {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
+/** The signed-in header (design/frame.css: --gx-surface), which sits right under the status bar. */
+const APP_BARS: Record<Theme, string> = { dark: "#141d1a", light: "#ffffff" };
+let bars = APP_BARS;
 /** The phone's status bar / browser bar follows the app's background. */
 function paintBars(theme: Theme) {
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#08170f" : "#eef2f9");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bars[theme]);
+}
+/** A page with its own background colour (components/usePublicBars.ts); null = the app's again. */
+export function setBarColours(colours: Record<Theme, string> | null) {
+  bars = colours ?? APP_BARS;
+  paintBars(read());
 }
 function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme;

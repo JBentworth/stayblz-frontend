@@ -9,7 +9,7 @@ import {
   listingDraftFromPayload,
   listingDraftText,
   type ListingDraftFacts,
-} from "../../ai/listingDraft";
+} from "../../ai/listingDraftRules";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import "../../ai/ai.css";
 
