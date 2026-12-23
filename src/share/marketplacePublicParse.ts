@@ -98,7 +98,7 @@ export function parsePublicMarketplaceListing(id: string, body: unknown): Public
         })
         .filter((item): item is { id: string; name: string; size: number } => !!item)
     : [];
-  const verifiedRaw = listing.verified ?? listing.verifiedDetails ?? root.verified;
+  const verifiedRaw = listing.verified ?? listing.verifiedFacts ?? listing.verifiedDetails ?? root.verified ?? root.verifiedFacts;
   const verified = Array.isArray(verifiedRaw)
     ? verifiedRaw.map((item) => (typeof item === "string" ? item.trim() : asString(asRecord(item)?.label))).filter(Boolean)
     : documents.length
