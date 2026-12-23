@@ -33,6 +33,10 @@ const MyRacing = page(() => import("./pages/MyRacing"));
 const Profile = page(() => import("./pages/Profile"));
 const MyHorses = page(() => import("./pages/MyHorses"));
 const Marketplace = page(() => import("./pages/Marketplace"));
+const PublicMarketplaceListing = page(() => import("./pages/PublicMarketplaceListing"));
+const MarketplaceShareRedirect = page(() =>
+  import("./pages/PublicMarketplaceListing").then((m) => ({ default: m.MarketplaceShareRedirect })),
+);
 const StableWorkspace = page(() => import("./pages/StableWorkspace"));
 const Stables = page(() => import("./pages/Stables"));
 const Inventory = page(() => import("./pages/Inventory"));
@@ -227,6 +231,9 @@ export default function App() {
         {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        {/* A Marketplace listing shared outside Stayblz. Signed-out visitors can read it. */}
+        <Route path="/marketplace/:id" element={<PublicMarketplaceListing />} />
+        <Route path="/share/marketplace/:id" element={<MarketplaceShareRedirect />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
@@ -309,6 +316,8 @@ export default function App() {
         <Route path="/community/posts/:id" element={<CommunityPost />} />
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        <Route path="/marketplace/:id" element={<PublicMarketplaceListing />} />
+        <Route path="/share/marketplace/:id" element={<MarketplaceShareRedirect />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         {/* Admin tools for posts live inside Updates (one menu entry). The API checks the role again. */}

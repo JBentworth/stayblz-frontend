@@ -557,7 +557,8 @@
   color: var(--gx-accent-ink);
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
 }
-.mp-card-actions { display: flex; gap: 6px; flex: none; }
+.mp-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; max-width: 100%; }
+.mp-card-actions .mp-btn { min-height: 44px; }
 
 /* List view: picture left, details right */
 .mp-grid.is-list .mp-card {
