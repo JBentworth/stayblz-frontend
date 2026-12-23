@@ -10,7 +10,7 @@ import {
   sortRaceEntries,
   RACE_WINDOW_DAYS,
   type RaceEntriesQuery,
-} from "../src/claim-game/raceEntries.ts";
+} from "../src/claim-game/raceEntryRules.ts";
 
 function horse(extra: Record<string, unknown>) {
   return {

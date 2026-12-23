@@ -11,7 +11,7 @@ import {
   listingDraftTimedOut,
   LISTING_DRAFT_TIMEOUT_COPY,
   LISTING_DRAFT_TIMEOUT_MS,
-} from "../src/ai/listingDraft.ts";
+} from "../src/ai/listingDraftRules.ts";
 
 test("listing drafts wait 35 seconds and send every populated horse fact", () => {
   assert.equal(LISTING_DRAFT_TIMEOUT_MS, 35_000);

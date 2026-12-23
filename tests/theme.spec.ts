@@ -22,7 +22,7 @@ test("header logo toggles the shared theme and preserves the setting", async ({
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("public pages have the app's light/dark switch and use the glass colours in both themes", async ({
+test("public pages have the app's light/dark switch and use the same colours in both themes", async ({
   page,
 }) => {
   await page.route("**/api/**", (route) =>
@@ -34,20 +34,18 @@ test("public pages have the app's light/dark switch and use the glass colours in
   await expect(card).toBeVisible();
   const color = (selector: string, prop: "backgroundColor" | "color" = "backgroundColor") =>
     page.locator(selector).first().evaluate((el, p) => getComputedStyle(el)[p as "color"], prop);
-  // Light (the default): cool slate page, white glass card, ink text.
+  // Light (the default): white page, ink text (design/tokens.css).
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  expect(await color(".au-page")).toBe("rgb(238, 242, 249)");
-  expect(await color(".au-split")).toBe("rgba(255, 255, 255, 0.58)");
-  expect(await color(".au-head h1", "color")).toBe("rgb(11, 19, 36)");
-  expect(await page.getByLabel("Email", { exact: true }).evaluate((el) => getComputedStyle(el).color)).toBe("rgb(11, 19, 36)");
+  expect(await color(".au-page")).toBe("rgb(255, 255, 255)");
+  expect(await color(".au-page", "color")).toBe("rgb(18, 24, 26)");
+  expect(await page.getByLabel("Email", { exact: true }).evaluate((el) => getComputedStyle(el).color)).toBe("rgb(18, 24, 26)");
   // The header switch turns dark mode on, and it's remembered.
   const toggle = page.getByRole("banner").getByRole("switch", { name: "Dark mode" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await toggle.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await color(".au-page")).toBe("rgb(8, 23, 15)");
-  expect(await color(".au-split")).toBe("rgba(6, 22, 14, 0.55)");
-  expect(await color(".au-head h1", "color")).toBe("rgb(236, 245, 239)");
+  expect(await color(".au-page")).toBe("rgb(20, 29, 26)");
+  expect(await color(".au-page", "color")).toBe("rgb(237, 242, 239)");
   await page.reload();
   await expect(page.getByRole("banner").getByRole("switch", { name: "Dark mode" })).toHaveAttribute("aria-checked", "true");
 });

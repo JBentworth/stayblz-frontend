@@ -6,7 +6,7 @@ import { community, errorText, horseImageUrl, type Horse, type Visibility } from
 import { Icon } from "./ui";
 import { TopLayer } from "./HorseShare";
 import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
-import { listingCueNotes } from "../../ai/listingDraft";
+import { listingCueNotes } from "../../ai/listingDraftRules";
 import type { AiResult } from "../../ai/contract";
 
 /**

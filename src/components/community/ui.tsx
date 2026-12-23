@@ -35,7 +35,7 @@ import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 import { fmtDateTime, fmtDayOrDate } from "../../appTime";
 import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
-import { listingCueNotes } from "../../ai/listingDraft";
+import { listingCueNotes } from "../../ai/listingDraftRules";
 import type { AiResult } from "../../ai/contract";
 
 /* ============================== Icons ============================== */

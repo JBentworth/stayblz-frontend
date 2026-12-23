@@ -169,59 +169,57 @@ export default function ServiceStatus() {
       <PublicHeader />
       <main className="svc-main" id="status-main">
         <BackButton className="legal-back public-back" signedIn={!!user} />
-        <header className="svc-intro">
-          <span className="ld-kicker">SERVICE STATUS / STAYBLZ</span>
-          <h1>Is Stayblz working?</h1>
-          <p>A live check between you and Stayblz, a speed check that tells whether it's your internet or us, and what each message on the site means.</p>
-        </header>
+        <h1 className="svc-question">Is Stayblz working?</h1>
 
-        <section className={`svc-card svc-live is-${overall.tone}`} aria-labelledby="svc-now">
+        <section className={`svc-live is-${overall.tone}`} aria-labelledby="svc-now">
           <div className="svc-verdict" role="status" aria-live="polite">
-            <span className="svc-light" aria-hidden="true" />
-            <div>
-              <h2 id="svc-now">{overall.title}</h2>
-              <p>{overall.text}</p>
-            </div>
+            <h2 id="svc-now" className="pg-title">
+              {overall.title}
+            </h2>
+            <p>{overall.text}</p>
           </div>
           {check.notice && (
             <p className="svc-notice">
               <strong>From the Stayblz team:</strong> {check.notice}
             </p>
           )}
-          <dl className="svc-rows">
-            <div>
-              <dt>Your connection</dt>
-              <dd className={online ? "is-good" : "is-bad"}>{online ? "Online" : "Offline"}</dd>
-            </div>
-            <div>
-              <dt>Stayblz server</dt>
-              <dd className={check.server === "up" ? "is-good" : check.server === "slow" ? "is-warn" : check.server === "down" ? "is-bad" : ""}>
-                {serverText}
-              </dd>
-            </div>
-            <div>
-              <dt>Database</dt>
-              <dd className={check.database === "ok" && check.server !== "down" ? "is-good" : check.database === "slow" ? "is-warn" : check.database === "down" ? "is-bad" : ""}>
-                {databaseText}
-              </dd>
-            </div>
-            {check.pushAlerts && check.server !== "down" && (
-              <div>
-                <dt>Alerts while Stayblz is closed</dt>
-                <dd className={check.pushAlerts === "on" ? "is-good" : "is-warn"}>
-                  {check.pushAlerts === "on" ? "Working" : "Paused: alerts still show in the bell and while Stayblz is open"}
-                </dd>
+          <div className={`svc-rows${busy ? " is-checking" : ""}`}>
+            {/* The way a request travels, so the place where it stops is easy to see. */}
+            <dl className="svc-line">
+              <div className={online ? "is-good" : "is-bad"}>
+                <dt>Your connection</dt>
+                <dd>{online ? "Online" : "Offline"}</dd>
               </div>
-            )}
-            {check.callRelay && check.server !== "down" && (
-              <div>
-                <dt>Paddock calls on any network</dt>
-                <dd className={check.callRelay === "on" ? "is-good" : "is-warn"}>
-                  {check.callRelay === "on" ? "Working" : "Limited: calls between some phone or office networks may not connect"}
-                </dd>
+              <div className={check.server === "up" ? "is-good" : check.server === "slow" ? "is-warn" : check.server === "down" ? "is-bad" : ""}>
+                <dt>Stayblz server</dt>
+                <dd>{serverText}</dd>
               </div>
+              <div
+                className={
+                  check.database === "ok" && check.server !== "down" ? "is-good" : check.database === "slow" ? "is-warn" : check.database === "down" ? "is-bad" : ""
+                }
+              >
+                <dt>Database</dt>
+                <dd>{databaseText}</dd>
+              </div>
+            </dl>
+            {check.server !== "down" && (check.pushAlerts || check.callRelay) && (
+              <dl className="svc-extra">
+                {check.pushAlerts && (
+                  <div className={check.pushAlerts === "on" ? "is-good" : "is-warn"}>
+                    <dt>Alerts while Stayblz is closed</dt>
+                    <dd>{check.pushAlerts === "on" ? "Working" : "Paused: alerts still show in the bell and while Stayblz is open"}</dd>
+                  </div>
+                )}
+                {check.callRelay && (
+                  <div className={check.callRelay === "on" ? "is-good" : "is-warn"}>
+                    <dt>Paddock calls on any network</dt>
+                    <dd>{check.callRelay === "on" ? "Working" : "Limited: calls between some phone or office networks may not connect"}</dd>
+                  </div>
+                )}
+              </dl>
             )}
-          </dl>
+          </div>
           <div className="svc-foot">
             <span>
               {check.at ? `Checked at ${fmtTime(check.at, { hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })}` : "Not checked yet"}
@@ -235,7 +233,7 @@ export default function ServiceStatus() {
 
         <SpeedCheck online={online} server={check.side} serverKnown={check.server === "up" || check.server === "slow"} />
 
-        <section className="svc-card" aria-labelledby="svc-guide">
+        <section className="svc-part" aria-labelledby="svc-guide">
           <h2 id="svc-guide">What the messages mean</h2>
           <dl className="svc-guide">
             {ERROR_GUIDE.map((entry) => (
@@ -252,8 +250,9 @@ export default function ServiceStatus() {
           </dl>
         </section>
 
-        <section className="svc-card" aria-labelledby="svc-stuck">
+        <section className="svc-part" aria-labelledby="svc-stuck">
           <h2 id="svc-stuck">Still stuck?</h2>
+          <div className="svc-part-body">
           <ol className="svc-steps">
             <li>
               <strong>Reload the page.</strong> It fixes most one-off problems.
@@ -285,6 +284,7 @@ export default function ServiceStatus() {
             Stayblz {VERSION_LABEL} · app build {APP_BUILD}
             {apiBuild ? ` · API build ${apiBuild}` : ""}
           </p>
+          </div>
         </section>
       </main>
       <PublicFooter />

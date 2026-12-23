@@ -115,7 +115,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     <div className="bl-pay-page">
       <header className="bl-head">
         <div>
-          <span className="bl-kicker">PAY A BILL</span>
+          {invoice && <span className="bl-kicker">Pay a bill</span>}
           <h1>{invoice ? `${invoice.from?.name ?? invoice.stableName ?? "Your stable"}` : "Pay a bill"}</h1>
           {invoice && <p>{invoice.number} · secure payment through Stayblz</p>}
         </div>
