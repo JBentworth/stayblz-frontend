@@ -1,4 +1,6 @@
 .pf-dialog { max-width: 480px; }
+/* Horse editor sheets sit at z-index 80; keep the $0.10 approval sheet above them. */
+.modal-overlay:has(.pf-dialog) { z-index: 90; }
 .pf-price {
   margin: 0 0 12px;
   font-size: 23px;
