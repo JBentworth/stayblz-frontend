@@ -112,6 +112,7 @@
   overflow: hidden;
   background: #0d2318;
 }
+.au-visual picture,
 .au-visual img {
   position: absolute;
   inset: 0;

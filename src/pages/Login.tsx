@@ -49,7 +49,12 @@ export default function Login() {
     <AuthLayout>
       <div className="au-split gx-glass">
         <aside className="au-visual" aria-hidden="true">
-          {showHero ? <img src="/images/racing-editorial.jpg" alt="" fetchPriority="high" /> : null}
+          {showHero ? (
+            <picture>
+              <source srcSet="/images/racing-editorial.webp" type="image/webp" />
+              <img src="/images/racing-editorial.jpg" alt="" fetchPriority="high" />
+            </picture>
+          ) : null}
           <div className="au-visual-copy">
             <Brand />
             <p>

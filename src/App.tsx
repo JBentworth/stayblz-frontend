@@ -234,6 +234,8 @@ export default function App() {
         {/* A Marketplace listing shared outside Stayblz. Signed-out visitors can read it. */}
         <Route path="/marketplace/:id" element={<PublicMarketplaceListing />} />
         <Route path="/share/marketplace/:id" element={<MarketplaceShareRedirect />} />
+        <Route path="/my-horses" element={<Navigate to="/account/horses" replace />} />
+        <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
@@ -298,6 +300,7 @@ export default function App() {
         <Route path="/members/:id" element={<MemberAlertLink />} />
         <Route path="/stayblz-tv/live/:videoId" element={<StayblzTvLiveLink />} />
         <Route path="/account/horses" element={<MyHorses />} />
+        <Route path="/my-horses" element={<Navigate to="/account/horses" replace />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />
         <Route path="/nominations/calendar" element={<NominationsOn><NominationsCalendar /></NominationsOn>} />
@@ -391,6 +394,7 @@ export default function App() {
         <Route path="/auctions/*" element={<Auctions />} />
         <Route path="/auction/hips/:id" element={<CatalogPage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
+        <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/auction/catalog/hip/:hipId" element={<CatalogLookupRoute />} />
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />

@@ -1,5 +1,8 @@
 import { netStatus } from "./netStatus";
 import { markPass } from "./passClock";
+import { apiGetCacheKey, clearApiGetCache, shareApiGet, shouldCacheGet } from "./apiGetCache";
+
+export { clearApiGetCache };
 
 const TOKEN_KEY = "stayblz.token";
 let memoryToken: string | null = null;
@@ -392,39 +395,74 @@ export async function apiUpload<T>(
   return details as T;
 }
 
+function abortError() {
+  return new DOMException("Aborted", "AbortError");
+}
+
+function waitForSharedGet<T>(pending: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return pending;
+  if (signal.aborted) return Promise.reject(abortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortError());
+    signal.addEventListener("abort", onAbort, { once: true });
+    pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
+async function mutate<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } finally {
+    clearApiGetCache();
+  }
+}
+
 export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
     options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache },
-  ) => request<T>(path, options),
+  ) => {
+    if (options?.longPoll || options?.cache === "no-store" || options?.cache === "reload" || !shouldCacheGet(path)) {
+      return request<T>(path, options);
+    }
+    const key = apiGetCacheKey(path, options?.headers);
+    const pending = shareApiGet(key, path, () => request<T>(path, { ...options, signal: undefined }));
+    return waitForSharedGet(pending, options?.signal);
+  },
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(
     path: string,
     body?: unknown,
     options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number },
   ) =>
-    request<T>(path, {
-      method: "POST",
-      ...options,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+    mutate(() =>
+      request<T>(path, {
+        method: "POST",
+        ...options,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    ),
   patch: <T>(
     path: string,
     body: unknown,
     options?: { headers?: Record<string, string> },
   ) =>
-    request<T>(path, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-      ...options,
-    }),
+    mutate(() =>
+      request<T>(path, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+        ...options,
+      }),
+    ),
   put: <T>(path: string, body: unknown, options?: { headers?: Record<string, string> }) =>
-    request<T>(path, { method: "PUT", body: JSON.stringify(body), ...options }),
+    mutate(() => request<T>(path, { method: "PUT", body: JSON.stringify(body), ...options })),
   delete: <T>(path: string, options?: { headers?: Record<string, string>; body?: unknown }) =>
-    request<T>(path, {
-      method: "DELETE",
-      headers: options?.headers,
-      body: options?.body === undefined ? undefined : JSON.stringify(options.body),
-    }),
+    mutate(() =>
+      request<T>(path, {
+        method: "DELETE",
+        headers: options?.headers,
+        body: options?.body === undefined ? undefined : JSON.stringify(options.body),
+      }),
+    ),
 };

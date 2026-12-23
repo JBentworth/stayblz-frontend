@@ -2,7 +2,7 @@
 // fails to load ("Failed to fetch dynamically imported module"). Reload once to pick up the new version instead of
 // showing an error; the reload is skipped when offline, or when we already reloaded a moment ago (no loops).
 
-const KEY = "stayblz.reloadedForUpdate";
+const KEY = `stayblz.reloadedForUpdate.${typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "local"}`;
 
 export function isStaleBuildError(error: unknown): boolean {
   const text = String((error as { message?: unknown } | null)?.message ?? error ?? "");
@@ -11,12 +11,11 @@ export function isStaleBuildError(error: unknown): boolean {
   );
 }
 
-/** Reloads the page and returns true, unless offline or it already reloaded in the last 30 seconds. */
+/** Reloads the page and returns true, unless offline or this build already reloaded in this tab. */
 export function reloadForUpdate(): boolean {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   try {
-    const last = Number(sessionStorage.getItem(KEY) || 0);
-    if (Date.now() - last < 30_000) return false;
+    if (sessionStorage.getItem(KEY)) return false;
     sessionStorage.setItem(KEY, String(Date.now()));
   } catch {
     return false;
