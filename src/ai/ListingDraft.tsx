@@ -54,6 +54,22 @@ export default function ListingDraft({
   sire,
   dam,
   horseId,
+  breed,
+  sex,
+  gender,
+  color,
+  age,
+  foaledYear,
+  price,
+  location,
+  category,
+  type,
+  discipline,
+  trainer,
+  status,
+  notes,
+  description,
+  height,
   max,
   disabled,
   onDraft,
@@ -66,6 +82,22 @@ export default function ListingDraft({
   sire?: string;
   dam?: string;
   horseId?: string;
+  breed?: string;
+  sex?: string;
+  gender?: string;
+  color?: string;
+  age?: string | number;
+  foaledYear?: string | number;
+  price?: string | number;
+  location?: string;
+  category?: string;
+  type?: string;
+  discipline?: string;
+  trainer?: string;
+  status?: string;
+  notes?: string;
+  description?: string;
+  height?: string | number;
   max: number;
   disabled?: boolean;
   onDraft: (text: string, result: AiResult) => void;
@@ -134,10 +166,36 @@ export default function ListingDraft({
 
     try {
       const raw = await Promise.race([
-        api.post<unknown>("/api/ai/listing", listingDraftBody({ horse: name, sire, dam, horseId, kind }), {
-          timeoutMs: LISTING_DRAFT_TIMEOUT_MS,
-          signal: controller.signal,
-        }),
+        api.post<unknown>(
+          "/api/ai/listing",
+          listingDraftBody({
+            horse: name,
+            sire,
+            dam,
+            horseId,
+            kind,
+            breed,
+            sex,
+            gender,
+            color,
+            age,
+            foaledYear,
+            price,
+            location,
+            category,
+            type,
+            discipline,
+            trainer,
+            status,
+            notes,
+            description,
+            height,
+          }),
+          {
+            timeoutMs: LISTING_DRAFT_TIMEOUT_MS,
+            signal: controller.signal,
+          },
+        ),
         watchdog,
       ]);
       if (!alive.current || id !== runId.current) return;

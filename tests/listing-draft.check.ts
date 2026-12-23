@@ -11,10 +11,11 @@ import {
   LISTING_DRAFT_TIMEOUT_MS,
 } from "../src/ai/listingDraft.ts";
 
-test("listing drafts wait 35 seconds and send only known horse facts", () => {
+test("listing drafts wait 35 seconds and send the form facts the writer needs", () => {
   assert.equal(LISTING_DRAFT_TIMEOUT_MS, 35_000);
   assert.deepEqual(listingDraftBody({ horse: " Sample Mare ", sire: " Into Mischief ", dam: "", kind: "listing" }), {
     horse: "Sample Mare",
+    name: "Sample Mare",
     sire: "Into Mischief",
     dam: "",
     kind: "listing",
@@ -23,10 +24,42 @@ test("listing drafts wait 35 seconds and send only known horse facts", () => {
     listingDraftBody({ horse: "Sample Mare", sire: "Into Mischief", dam: "Leslie's Lady", horseId: "horse-1", kind: "syndicate" }),
     {
       horse: "Sample Mare",
+      name: "Sample Mare",
       sire: "Into Mischief",
       dam: "Leslie's Lady",
       horseId: "horse-1",
       kind: "syndicate",
+    },
+  );
+  assert.deepEqual(
+    listingDraftBody({
+      horse: "Bold Horizon",
+      kind: "listing",
+      breed: "thoroughbred",
+      gender: "gelding",
+      color: "bay",
+      age: "5",
+      price: "18,000",
+      location: "Lehi, Utah",
+      type: "racehorse",
+      discipline: "flat-racing",
+    }),
+    {
+      horse: "Bold Horizon",
+      name: "Bold Horizon",
+      sire: "",
+      dam: "",
+      kind: "listing",
+      breed: "thoroughbred",
+      sex: "gelding",
+      gender: "gelding",
+      color: "bay",
+      age: "5",
+      price: "18,000",
+      location: "Lehi, Utah",
+      category: "racehorse",
+      type: "racehorse",
+      discipline: "flat-racing",
     },
   );
 });

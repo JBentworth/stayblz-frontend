@@ -1,5 +1,9 @@
 # Rollback
 
+## Stayblz AI listing and Feed form fields
+
+Updated 2026-12-23. Marketplace **Write description with Stayblz AI** sends the filled listing fields. Feed **Draft update with Stayblz AI** sends the tagged horse facts and the current note. There is no frontend schema. To take it down, revert this pull request. Main before this update is `317612f4124fcb3289fc621fcc3e89f5b4e5492a`.
+
 ## Horse profile sale catalog match card
 
 Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `171a32e35544b5a898895f2582884473417e5486`.

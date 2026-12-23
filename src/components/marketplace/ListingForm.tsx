@@ -457,6 +457,16 @@ export default function ListingForm({
               horse={fields.name}
               sire={lookup.found?.profile.fields.sire}
               dam={lookup.found?.profile.fields.dam}
+              breed={fields.breed}
+              gender={fields.gender}
+              color={fields.color}
+              age={fields.age}
+              price={fields.price}
+              location={fields.location}
+              type={fields.type}
+              discipline={fields.discipline}
+              height={fields.heightIn}
+              description={fields.description}
               max={DESCRIPTION_MAX}
               disabled={busy || media.loading}
               onDraft={(text) => set("description")(text)}

@@ -22,7 +22,30 @@ export type ListingDraftRequest = {
   dam?: string;
   horseId?: string;
   kind: ListingDraftKind;
+  name?: string;
+  breed?: string;
+  sex?: string;
+  gender?: string;
+  color?: string;
+  age?: string | number;
+  foaledYear?: string | number;
+  price?: string | number;
+  location?: string;
+  category?: string;
+  type?: string;
+  discipline?: string;
+  trainer?: string;
+  status?: string;
+  notes?: string;
+  description?: string;
+  height?: string | number;
 };
+
+function put(body: Record<string, string>, key: string, value: unknown) {
+  if (value == null) return;
+  const text = String(value).trim();
+  if (text) body[key] = text;
+}
 
 export function listingDraftBody(input: ListingDraftRequest): Record<string, string> {
   const body: Record<string, string> = {
@@ -33,6 +56,23 @@ export function listingDraftBody(input: ListingDraftRequest): Record<string, str
   };
   const horseId = (input.horseId ?? "").trim();
   if (horseId) body.horseId = horseId;
+  put(body, "name", input.name ?? input.horse);
+  put(body, "breed", input.breed);
+  put(body, "sex", input.sex ?? input.gender);
+  put(body, "gender", input.gender ?? input.sex);
+  put(body, "color", input.color);
+  put(body, "age", input.age);
+  put(body, "foaledYear", input.foaledYear);
+  put(body, "price", input.price);
+  put(body, "location", input.location);
+  put(body, "category", input.category ?? input.type);
+  put(body, "type", input.type ?? input.category);
+  put(body, "discipline", input.discipline);
+  put(body, "trainer", input.trainer);
+  put(body, "status", input.status);
+  put(body, "notes", input.notes);
+  put(body, "description", input.description);
+  put(body, "height", input.height);
   return body;
 }
 

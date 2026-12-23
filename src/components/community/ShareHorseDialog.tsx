@@ -97,6 +97,13 @@ export default function ShareHorseDialog({
                 sire={horse.sire}
                 dam={horse.dam}
                 horseId={horse.id}
+                breed={horse.breed}
+                sex={horse.sex}
+                color={horse.color}
+                foaledYear={horse.foaledYear ?? undefined}
+                trainer={horse.trainer}
+                status={horse.status}
+                notes={body}
                 max={2000}
                 disabled={busy}
                 onDraft={(text) => setBody(text)}

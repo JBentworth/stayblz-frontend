@@ -683,7 +683,18 @@ export function Composer({
   onPosted,
 }: {
   me: { id: string; name: string };
-  horses: { id: string; name: string; sire?: string; dam?: string }[];
+  horses: {
+    id: string;
+    name: string;
+    sire?: string;
+    dam?: string;
+    breed?: string;
+    sex?: string;
+    color?: string;
+    foaledYear?: number | null;
+    trainer?: string;
+    status?: string;
+  }[];
   isStaff?: boolean;
   presetHorseId?: string;
   onPosted: (post: Post) => void;
@@ -804,6 +815,13 @@ export function Composer({
           sire={tagged.sire}
           dam={tagged.dam}
           horseId={tagged.id}
+          breed={tagged.breed}
+          sex={tagged.sex}
+          color={tagged.color}
+          foaledYear={tagged.foaledYear ?? undefined}
+          trainer={tagged.trainer}
+          status={tagged.status}
+          notes={body}
           max={2000}
           disabled={busy}
           onDraft={(text) => {
