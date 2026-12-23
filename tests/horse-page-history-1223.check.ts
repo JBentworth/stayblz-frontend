@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { finishSpoken, parseHorseHistory } from "../src/share/horseHistory.ts";
+import { finishSpoken, parseHorseHistory, resolveHeaderStats } from "../src/share/horseHistory.ts";
 import { parseRaceChart } from "../src/share/horseChartParse.ts";
 import { horseSexLabel } from "../src/share/horseDisplay.ts";
 
@@ -59,4 +59,23 @@ test("horse page history helpers spell finishes and keep racing sexes", () => {
   assert.equal(fromBackend?.runners.length, 2);
   assert.equal(fromBackend?.runners[1]?.name, "Chiringo");
   assert.equal(fromBackend?.field, 12);
+});
+
+test("flagged horse header starts use the loaded race list", () => {
+  const history = parseHorseHistory({
+    careerStats: { starts: 32, wins: 5, places: 3, shows: 5, earnings: 411622 },
+    races: Array.from({ length: 34 }, (_, index) => ({
+      date: `2026-11-${String((index % 28) + 1).padStart(2, "0")}`,
+      track: "Oaklawn Park",
+      raceNumber: index + 1,
+      finish: 3,
+      fieldSize: 12,
+    })),
+  });
+  const horse = { starts: 24, wins: 5, earnings: "$411,622", statsWindow: "career" as const, careerStats: history?.careerStats ?? null };
+  const before = resolveHeaderStats(horse, null, { starts: 24, wins: 5, places: 3, shows: 5, earnings: "$411,622", record: "24 sts" }, { preferLoadedHistory: true });
+  const after = resolveHeaderStats(horse, history, { starts: 24, wins: 5, places: 3, shows: 5, earnings: "$411,622", record: "24 sts" }, { preferLoadedHistory: true });
+  assert.equal(before.starts, "24");
+  assert.equal(after.starts, "34");
+  assert.equal(after.wins, "5");
 });
