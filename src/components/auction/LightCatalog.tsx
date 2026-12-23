@@ -38,6 +38,7 @@ import {
   CATALOG_PAGE_SIZES,
   catalogPageCount,
   catalogPageSlice,
+  catalogHydrateLabel,
   catalogShowingLabel,
   clampCatalogPage,
   readCatalogPageSize,
@@ -478,6 +479,9 @@ export function LightCatalog({
             onClear={() => applyFilters(clearCatalogFilters(filters))}
           />
           {shown.length === 0 && onlyStars && <p className="auc-empty">Star a hip to keep it on your light shortlist for this sale.</p>}
+          {!catalogComplete && hips.length > 0 && (
+            <p className="lc-hydrate gx-glass" role="status">{catalogHydrateLabel(hips.length, listedCount)}</p>
+          )}
           {shown.length > 0 && (
             <CatalogPagerBar
               showing={catalogShowingLabel(currentPage, pageSize, showingTotal || filteredTotal)}
@@ -485,12 +489,15 @@ export function LightCatalog({
               onPageSize={choosePageSize}
             />
           )}
-          {shown.length === 0 && !onlyStars && hips.length > 0 && (
+          {shown.length === 0 && !onlyStars && hips.length > 0 && !catalogComplete && searching && (
+            <p className="auc-empty" role="status">Still loading the rest of this catalog. No match in the hips loaded so far.</p>
+          )}
+          {shown.length === 0 && !onlyStars && hips.length > 0 && (catalogComplete || !searching) && (
             <p className="auc-empty">
               {filterCount ? "Nothing in this catalog matches that filter. Clear a filter chip to see the hips." : "No hips match that search."}
             </p>
           )}
-          {shown.length === 0 && !onlyStars && hips.length === 0 && searching && (
+          {shown.length === 0 && !onlyStars && hips.length === 0 && searching && catalogComplete && (
             <p className="auc-empty">No hips match that search.</p>
           )}
           {shown.length === 0 && !onlyStars && hips.length === 0 && !searching && (

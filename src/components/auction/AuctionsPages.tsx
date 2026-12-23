@@ -5,7 +5,7 @@ import { StayblzLoading } from "../StartupLoader";
 import { LightCatalog } from "./LightCatalog";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
-import { MEETINGS_TIMEOUT_MS, runTimed, useTimedLoad } from "../load/useTimedLoad";
+import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import { auctionApi } from "./api";
 import { exampleSales } from "./fixtures";
 import { catalogBreed, consignedLabel, saleSpan, textOf, uniqueSales } from "./format";
@@ -262,7 +262,7 @@ export function AuctionsBrowse() {
   );
 }
 
-/** One sale's hips. The full catalog is cached, then search and filters run in the browser. */
+/** One sale's hips. Sale detail and hips page 0 paint first; later pages hydrate gently. */
 export function SaleHips() {
   const { saleId = "" } = useParams();
   const listReadable = useFeatures().auctionListReadable;
@@ -278,46 +278,95 @@ export function SaleHips() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let live = true;
+    let saleReady = false;
+    let hipsReady = false;
     setLoading(true);
     setError("");
+    setSale(null);
     setHips([]);
     setCatalogTotal(null);
     setCatalogComplete(false);
-    runTimed(
-      (signal) =>
-        Promise.all([
-          auctionApi.sales(signal),
-          auctionApi.sale(saleId, signal),
-          auctionApi.saleHipIndex(saleId, signal, (chunk, meta) => {
-            if (!live || signal.aborted) return;
-            setHips(chunk);
-            setCatalogTotal(meta.total);
-            setCatalogComplete(meta.done);
-            if (chunk.length) setLoading(false);
-          }),
-        ]),
-      MEETINGS_TIMEOUT_MS,
-    )
-      .then(([sales, single, list]) => {
-        if (!live) return;
-        const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
-        const found = single ?? sales.sales.find((item) => item.id === saleId) ?? sample;
-        setSale(found);
+    setExample(false);
+
+    const markReady = () => {
+      if (saleReady && hipsReady) window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(() => {
+      if (!live || (saleReady && hipsReady)) return;
+      setError("This is taking too long to load.");
+      setLoading(false);
+      if (!hipsReady) controller.abort();
+    }, MEETINGS_TIMEOUT_MS);
+
+    const loadSale = async () => {
+      try {
+        const single = await auctionApi.sale(saleId, controller.signal);
+        if (!live || controller.signal.aborted) return;
+        if (single) {
+          setSale(single);
+          saleReady = true;
+          markReady();
+          return;
+        }
+        const sales = await auctionApi.sales(controller.signal);
+        if (!live || controller.signal.aborted) return;
+        const sample = sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
+        setSale(sales.sales.find((item) => item.id === saleId) ?? sample);
+        if (sales.example) setExample(true);
+        saleReady = true;
+        markReady();
+      } catch (reason) {
+        if (!live || controller.signal.aborted) return;
+        saleReady = true;
+        markReady();
+        if (!hipsReady) setError(reason instanceof Error ? reason.message : "This sale could not be loaded.");
+      }
+    };
+
+    const loadHips = async () => {
+      try {
+        const list = await auctionApi.saleHipIndex(saleId, controller.signal, (chunk, meta) => {
+          if (!live || controller.signal.aborted) return;
+          setHips(chunk);
+          setCatalogTotal(meta.total);
+          setCatalogComplete(meta.done);
+          if (chunk.length || meta.done) {
+            hipsReady = true;
+            setLoading(false);
+            markReady();
+          }
+        });
+        if (!live || controller.signal.aborted) return;
         setHips(list.hips);
         setCatalogTotal(list.total);
-        setCatalogComplete(true);
-        setExample(list.example || sales.example);
-        setError(found ? "" : list.error);
+        setCatalogComplete(!list.error);
+        if (list.example) setExample(true);
+        if (list.error) setError(list.error);
+        hipsReady = true;
         setLoading(false);
-      })
-      .catch((reason) => {
+        markReady();
+      } catch (reason) {
         if (!live) return;
+        hipsReady = true;
+        markReady();
+        if (controller.signal.aborted) {
+          setError("This is taking too long to load.");
+          setLoading(false);
+          return;
+        }
         setError(reason instanceof Error ? reason.message : "Hips could not be loaded.");
         setLoading(false);
-      });
+      }
+    };
+
+    void loadSale();
+    void loadHips();
     return () => {
       live = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, [saleId, attempt]);
 

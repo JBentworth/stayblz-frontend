@@ -131,13 +131,13 @@ test("marketplace listing form drafts a description and never publishes it", asy
   await page.goto("/marketplace");
   await page.getByRole("button", { name: "List a horse" }).first().click();
   const dialog = page.getByRole("dialog", { name: "List a horse" });
-  const write = dialog.getByRole("button", { name: "Write description with Stayblz AI" });
+  const write = dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" });
   await expect(write).toBeVisible();
   await expect(write).not.toContainText("$");
   await dialog.getByLabel("Horse name").fill("Sample Mare");
   await expect(dialog.getByText("No public records found yet")).toBeVisible();
   await write.click();
-  await expect(dialog.getByText("Writing description…").first()).toBeVisible();
+  await expect(dialog.getByText("Writing a Fasig-Tipton–style catalog description…").first()).toBeVisible();
   await expect(dialog.getByLabel(/^Description/)).toHaveValue("Sample Mare is a Thoroughbred by Into Mischief.");
   await expect(dialog.getByText("Draft only — review before posting")).toBeVisible();
   await expect(dialog.getByText("Stayblz").first()).toBeVisible();
@@ -154,7 +154,7 @@ test("a listing 404 for a missing horse shows the server error", async ({ page }
   const dialog = page.getByRole("dialog", { name: "List a horse" });
   await dialog.getByLabel("Horse name").fill("Sample Mare");
   await expect(dialog.getByText("No public records found yet")).toBeVisible();
-  await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).click();
+  await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
   await expect(dialog.getByText("That horse was not found.")).toBeVisible();
   await expect(dialog.getByText("This Stayblz AI workflow isn't on this server yet")).toHaveCount(0);
   await expect(dialog.getByLabel(/^Description/)).toHaveValue("");
@@ -167,7 +167,7 @@ test("a missing listing route still says the workflow is not on this server", as
   const dialog = page.getByRole("dialog", { name: "List a horse" });
   await dialog.getByLabel("Horse name").fill("Sample Mare");
   await expect(dialog.getByText("No public records found yet")).toBeVisible();
-  await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).click();
+  await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
   await expect(dialog.getByText("This Stayblz AI workflow isn't on this server yet. Nothing was generated.")).toBeVisible();
 });
 
@@ -208,7 +208,7 @@ test("marketplace listing form fills the full multi-paragraph description", asyn
   const dialog = page.getByRole("dialog", { name: "List a horse" });
   await dialog.getByLabel("Horse name").fill("Go Marfa Go");
   await expect(dialog.getByText("No public records found yet")).toBeVisible();
-  await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).click();
+  await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
   await expect(dialog.getByLabel(/^Description/)).toHaveValue(FULL_DESCRIPTION);
   await expect(dialog.getByLabel(/^Description/)).not.toHaveValue("Go Marfa Go (Wyoming Bred)");
   expect(api.runs[0]).toMatchObject({ horse: "Go Marfa Go", kind: "listing" });
@@ -221,10 +221,10 @@ test("marketplace listing form does not fill only a headline", async ({ page }) 
   const dialog = page.getByRole("dialog", { name: "List a horse" });
   await dialog.getByLabel("Horse name").fill("Go Marfa Go");
   await expect(dialog.getByText("No public records found yet")).toBeVisible();
-  await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).click();
-  await expect(dialog.getByText("Stayblz AI returned no draft.")).toBeVisible();
+  await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
+  await expect(dialog.getByText("Stayblz AI returned no catalog draft.")).toBeVisible();
   await expect(dialog.getByLabel(/^Description/)).toHaveValue("");
-  await expect(dialog.getByRole("button", { name: "Write description with Stayblz AI" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" })).toBeEnabled();
 });
 
 test("share horse feed draft posts the listing request and recovers after a timeout", async ({ page }) => {
@@ -274,10 +274,10 @@ test("listing draft controls fit phone and desktop", async ({ page }) => {
     const dialog = page.getByRole("dialog", { name: "List a horse" });
     await dialog.getByLabel("Horse name").fill("Sample Mare");
     await expect(dialog.getByText("No public records found yet")).toBeVisible();
-    await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).click();
+    await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).click();
     await expect(dialog.getByLabel(/^Description/)).toHaveValue("Sample Mare is a Thoroughbred by Into Mischief.");
     expect(await overflow(page), `marketplace ${width}`).toBeLessThanOrEqual(1);
-    const tap = await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).boundingBox();
+    const tap = await dialog.getByRole("button", { name: "1-Click Enhance with Stayblz AI" }).boundingBox();
     expect(tap!.height).toBeGreaterThanOrEqual(44);
     expect(tap!.width).toBeGreaterThanOrEqual(44);
   }

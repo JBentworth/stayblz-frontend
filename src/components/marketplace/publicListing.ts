@@ -11,32 +11,45 @@ export type { PublicMarketplaceListing, PublicMarketplacePhoto } from "../../sha
 export { parsePublicMarketplaceListing };
 
 function listingFromMember(listing: Listing): PublicMarketplaceListing {
-  const photos = (listing.media ?? (listing.cover ? [listing.cover] : [])).flatMap((item) => {
-    const url = pictureUrl(item);
-    return url ? [{ id: item.id, url }] : [];
+  const photos = (listing.media ?? (listing.cover ? [listing.cover] : [])).map((item) => {
+    if (item.kind === "video") {
+      const poster = pictureUrl(item) ?? "";
+      return {
+        id: item.id,
+        kind: "video" as const,
+        url: poster,
+        posterUrl: poster || undefined,
+        videoUrl: mediaUrl(item.id),
+      };
+    }
+    return { id: item.id, kind: "photo" as const, url: pictureUrl(item) || mediaUrl(item.id) };
   });
   const pedigree = parsePedigreeFromText(listing.description ?? "");
+  const extra = listing as Listing & Record<string, unknown>;
   return {
     id: listing.id,
     name: listing.name,
-    sire: pedigree.sire,
-    dam: pedigree.dam,
+    sire: (typeof extra.sire === "string" && extra.sire) || pedigree.sire,
+    dam: (typeof extra.dam === "string" && extra.dam) || pedigree.dam,
     breed: listing.breed,
     discipline: listing.discipline,
     type: listing.type,
     gender: listing.gender,
     color: listing.color,
     age: listing.age,
+    foaledYear: typeof extra.foaledYear === "number" ? extra.foaledYear : undefined,
     heightIn: listing.heightIn,
     location: listing.location,
     description: listing.description ?? "",
-    photoUrl: photos[0]?.url ?? null,
+    photoUrl: photos.find((item) => item.url)?.url ?? null,
     price: listing.price,
     photos,
     documents: listing.documents ?? [],
     sellerName: listing.sellerName,
     mine: listing.mine,
-    verified: listing.documents?.length ? ["Papers on file"] : [],
+    verified: listing.documents?.length ? ["Registry papers on file"] : [],
+    catalog: extra,
+    media: photos,
   };
 }
 
@@ -76,11 +89,9 @@ export async function loadPublicMarketplaceListing(
       }
     }
   }
-  const attempts = [
-    `/api/share/marketplace/${encodeURIComponent(id)}`,
-    `/api/public/marketplace/${encodeURIComponent(id)}`,
-    `/api/public/marketplace/listings/${encodeURIComponent(id)}`,
-  ];
+  // Signed-out reads use the public JSON listing. `/api/share/marketplace/:id` is Open Graph HTML
+  // for Facebook crawlers and must never be requested by this page.
+  const attempts = [`/api/public/marketplace/listings/${encodeURIComponent(id)}`];
   for (const path of attempts) {
     const body = await readJson(path, options.signal);
     const parsed = body ? parsePublicMarketplaceListing(id, body) : null;

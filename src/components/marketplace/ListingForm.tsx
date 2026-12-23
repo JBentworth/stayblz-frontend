@@ -18,16 +18,30 @@ import {
   type ListingInput,
 } from "./options";
 import { DocumentManager, MediaManager, savedDocument, savedMedia, type MediaItem } from "./ListingMedia";
-import { getListing, removeUpload } from "./media";
+import { getListing, removeUpload, uploadDocument, uploadPhoto } from "./media";
 import MarketDisclaimer from "./MarketDisclaimer";
 import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
 import { ageFromYear, matchChoice, sexCode, yearFrom } from "../../horses/publicProfile";
 import { usePublicHorseLookup } from "../../horses/usePublicHorseLookup";
 import { SEX_LABELS, type HorseSex } from "../community/api";
-import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
+import { ListingDraftMeta } from "../../ai/ListingDraft";
 import type { AiResult } from "../../ai/contract";
 import ListingSelect from "./ListingSelect";
+import CatalogEnhance from "./CatalogEnhance";
+import HorsePickRow from "./HorsePickRow";
+import { importPrefillPhoto, listMyHorses, prefillListingFromHorse, type PrefillHorse } from "./catalogPrefill";
+import {
+  catalogFromListing,
+  emptyCatalogFacts,
+  stripCatalogAppendix,
+  writeCatalogAppendix,
+  type BreedingStatus,
+  type CatalogFacts,
+  type CatalogVideoRole,
+  type OfferTerms,
+} from "./catalogParse";
 import "./marketplace-media.css";
+import "./catalog.css";
 
 /** The listing's details; photos, videos and documents are added separately. */
 type Basics = Omit<ListingInput, "mediaIds" | "documentIds">;
@@ -60,7 +74,7 @@ const fromListing = (l: Listing): Fields => ({
   age: String(l.age),
   heightIn: String(l.heightIn),
   location: l.location,
-  description: l.description ?? "",
+  description: stripCatalogAppendix(l.description ?? ""),
 });
 const digits = (value: string) => value.replace(/[^\d]/g, "");
 
@@ -159,8 +173,26 @@ export default function ListingForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draftResult, setDraftResult] = useState<AiResult | null>(null);
+  const [horses, setHorses] = useState<PrefillHorse[]>([]);
+  const [pickedId, setPickedId] = useState("");
+  const [prefillNote, setPrefillNote] = useState("");
+  const [prefillBusy, setPrefillBusy] = useState(false);
+  const [catalog, setCatalog] = useState<CatalogFacts>(() =>
+    editing ? catalogFromListing({ description: editing.description ?? "", sire: "", dam: "" }) : emptyCatalogFacts(),
+  );
+  const [videoRole, setVideoRole] = useState<CatalogVideoRole>("walk");
+  const [videoUrl, setVideoUrl] = useState("");
   // New listings only: the seller ticks the Marketplace rules (MarketDisclaimer) before publishing. Not saved on the server yet.
   const [agreed, setAgreed] = useState(false);
+
+  useEffect(() => {
+    if (editing) return;
+    const controller = new AbortController();
+    void listMyHorses(controller.signal).then((rows) => {
+      if (!controller.signal.aborted) setHorses(rows);
+    });
+    return () => controller.abort();
+  }, [editing]);
   const lookup = usePublicHorseLookup({
     enabled: !editing,
     name: fields.name,
@@ -263,7 +295,8 @@ export default function ListingForm({
         setPhotos((listing.media ?? []).map(savedMedia));
         setDocuments((listing.documents ?? []).map(savedDocument));
         // Cards don't carry the description: take the saved one from the full listing.
-        setEdit((current) => ({ ...current, description: listing.description ?? "" }));
+        setEdit((current) => ({ ...current, description: stripCatalogAppendix(listing.description ?? "") }));
+        setCatalog(catalogFromListing({ ...listing, description: listing.description ?? "" }));
         setMedia({ loading: false, error: "" });
       })
       .catch((e) => {
@@ -287,6 +320,100 @@ export default function ListingForm({
     [],
   );
   const uploading = [...photos, ...documents].some((i) => i.status === "uploading");
+
+  async function pickHorse(horse: PrefillHorse) {
+    if (prefillBusy || busy) return;
+    setPickedId(horse.id);
+    setPrefillBusy(true);
+    setPrefillNote("Reading this horse's stored details…");
+    try {
+      const prefill = await prefillListingFromHorse(horse.id);
+      const fill = (key: keyof Fields, value: string) => {
+        if (!value) return;
+        (editing ? setEdit : setDraft)((current) => (current[key] ? current : { ...current, [key]: value }));
+      };
+      fill("name", prefill.name);
+      fill("breed", prefill.breed);
+      fill("gender", prefill.gender);
+      fill("color", prefill.color);
+      fill("age", prefill.age);
+      fill("location", prefill.location);
+      fill("type", prefill.type);
+      fill("discipline", prefill.discipline);
+      fill("description", prefill.description);
+      setCatalog(prefill.facts);
+      const imported: MediaItem[] = [];
+      for (const photo of prefill.photos.filter((item) => item.kind === "photo" && item.url).slice(0, 8)) {
+        const file = await importPrefillPhoto(photo.url, prefill.name);
+        if (!file) continue;
+        try {
+          const uploaded = await uploadPhoto(file);
+          imported.push({
+            key: uploaded.id,
+            id: uploaded.id,
+            kind: "photo",
+            status: "ready",
+            preview: photo.url,
+            name: file.name,
+            size: file.size,
+            fresh: true,
+          });
+        } catch {
+          /* A photo that cannot be copied stays off the listing. */
+        }
+      }
+      if (imported.length) setPhotos((current) => [...imported, ...current].slice(0, 8));
+      setPrefillNote(
+        prefill.source === "prefill"
+          ? "Filled from the listing prefill for this horse. Review every field before you publish."
+          : "Filled from this horse's Stayblz record. Review every field before you publish.",
+      );
+    } catch (reason) {
+      setPrefillNote(reason instanceof Error ? reason.message : "This horse's details couldn't be read. You can still type the listing.");
+    } finally {
+      setPrefillBusy(false);
+    }
+  }
+
+  async function addRepositoryFile(file: File, kind: "registry" | "coggins" | "ppe" | "xrays" | "scope") {
+    try {
+      const uploaded = await uploadDocument(file);
+      setDocuments((current) => [
+        ...current,
+        { key: uploaded.id, id: uploaded.id, kind: "document", status: "ready", name: uploaded.name || file.name, size: uploaded.size, fresh: true },
+      ]);
+      setCatalog((current) => ({
+        ...current,
+        repository: {
+          ...current.repository,
+          papersOnFile: kind === "registry" ? true : current.repository.papersOnFile,
+          coggins: kind === "coggins" ? true : current.repository.coggins,
+          ppe: kind === "ppe" ? true : current.repository.ppe,
+          xrays: kind === "xrays" ? true : current.repository.xrays,
+          scope: kind === "scope" ? true : current.repository.scope,
+        },
+      }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "That document couldn't be uploaded.");
+    }
+  }
+
+  function applyAiFacts(result: AiResult) {
+    setCatalog((current) => {
+      const next = { ...current, pedigree: { ...current.pedigree }, race: { ...current.race, stakes: [...current.race.stakes] } };
+      for (const fact of result.facts ?? []) {
+        const label = fact.label.toLowerCase();
+        const value = fact.value.trim();
+        if (!value) continue;
+        if (!next.pedigree.sire && /sire/.test(label) && !/dam|broodmare/.test(label)) next.pedigree.sire = value;
+        if (!next.pedigree.dam && /^dam$/.test(label)) next.pedigree.dam = value;
+        if (!next.pedigree.damSire && /broodmare|dam sire|dam's sire/.test(label)) next.pedigree.damSire = value;
+        if (!next.stateBred && /state/.test(label)) next.stateBred = value;
+        if (!next.race.stakes.includes(value) && /stakes|black.?type/.test(label)) next.race.stakes.push(value);
+      }
+      return next;
+    });
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -315,7 +442,12 @@ export default function ListingForm({
     const mediaIds = photos.filter((p) => p.status === "ready" && p.id).map((p) => p.id!);
     const documentIds = documents.filter((d) => d.status === "ready" && d.id).map((d) => d.id!);
     // Photos and videos are optional (MIN_MEDIA is 0): a listing can be published without any.
-    const body: ListingInput = { ...input, mediaIds, documentIds };
+    const body: ListingInput = {
+      ...input,
+      description: writeCatalogAppendix(input.description, catalog, DESCRIPTION_MAX),
+      mediaIds,
+      documentIds,
+    };
     setBusy(true);
     setError("");
     try {
@@ -342,6 +474,19 @@ export default function ListingForm({
             We kept what you typed last time.
           </p>
         )}
+        {!editing ? (
+          <section className="mkm-section" aria-labelledby="mk-pick-horse">
+            <p className="mc-kicker" id="mk-pick-horse">
+              1. Pick from My Horses
+            </p>
+            <HorsePickRow horses={horses} busy={busy || prefillBusy} selectedId={pickedId} onPick={(horse) => void pickHorse(horse)} />
+            {prefillNote ? (
+              <p className="mc-note" role="status">
+                {prefillNote}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
         {media.loading ? (
           <div className="mkm-section mkm-loading" role="status">
             <span className="mkm-spinner" aria-hidden="true" /> Loading photos, videos and documents…
@@ -445,18 +590,179 @@ export default function ListingForm({
           </label>
         </div>
         {!media.loading && !media.error && <DocumentManager items={documents} setItems={setDocuments} disabled={busy} />}
+        <section className="mkm-section" aria-labelledby="mk-quick-add">
+          <p className="mc-kicker" id="mk-quick-add">
+            Quick add
+          </p>
+          <div className="mc-chip-row" role="group" aria-label="Video links">
+            {(["walk", "breeze", "race"] as CatalogVideoRole[]).map((role) => (
+              <button
+                key={role}
+                type="button"
+                className={`mc-chip${videoRole === role ? " is-on" : ""}`}
+                aria-pressed={videoRole === role}
+                onClick={() => setVideoRole(role)}
+              >
+                {role === "walk" ? "Walk" : role === "breeze" ? "Breeze" : "Race replay"}
+              </button>
+            ))}
+          </div>
+          <label className="mc-drop">
+            {videoRole === "walk" ? "Walk video link" : videoRole === "breeze" ? "Breeze video link" : "Race replay link"}
+            <input
+              value={videoUrl}
+              disabled={busy}
+              placeholder="https://"
+              onChange={(event) => setVideoUrl(event.target.value)}
+              onBlur={() => {
+                const url = videoUrl.trim();
+                if (!/^https?:\/\//i.test(url)) return;
+                setCatalog((current) => ({
+                  ...current,
+                  videoLinks: [...current.videoLinks.filter((item) => item.role !== videoRole), { role: videoRole, url }],
+                }));
+              }}
+            />
+          </label>
+          <div className="mc-chip-row" role="group" aria-label="Repository papers">
+            {(
+              [
+                ["registry", "Registry papers"],
+                ["coggins", "Coggins"],
+                ["ppe", "PPE / Vet"],
+                ["xrays", "X-rays"],
+                ["scope", "Scope"],
+              ] as const
+            ).map(([kind, label]) => {
+              const on =
+                kind === "registry"
+                  ? catalog.repository.papersOnFile
+                  : kind === "coggins"
+                    ? catalog.repository.coggins
+                    : kind === "ppe"
+                      ? catalog.repository.ppe
+                      : kind === "xrays"
+                        ? catalog.repository.xrays
+                        : catalog.repository.scope;
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  className={`mc-chip${on ? " is-on" : ""}`}
+                  aria-pressed={on}
+                  onClick={() =>
+                    setCatalog((current) => ({
+                      ...current,
+                      repository: {
+                        ...current.repository,
+                        papersOnFile: kind === "registry" ? !current.repository.papersOnFile : current.repository.papersOnFile,
+                        coggins: kind === "coggins" ? !current.repository.coggins : current.repository.coggins,
+                        ppe: kind === "ppe" ? !current.repository.ppe : current.repository.ppe,
+                        xrays: kind === "xrays" ? !current.repository.xrays : current.repository.xrays,
+                        scope: kind === "scope" ? !current.repository.scope : current.repository.scope,
+                      },
+                    }))
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mc-chip-row">
+            {(
+              [
+                ["registry", "Drop registry papers"],
+                ["coggins", "Drop Coggins"],
+                ["ppe", "Drop PPE / vet report"],
+                ["xrays", "Drop X-rays"],
+                ["scope", "Drop scope report"],
+              ] as const
+            ).map(([kind, label]) => (
+              <label key={kind} className="mc-drop">
+                {label}
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void addRepositoryFile(file, kind);
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <div className="mc-chip-row" role="group" aria-label="In-foal status">
+            {(
+              [
+                ["open", "Open"],
+                ["in-foal", "In foal"],
+                ["not-bred", "Not bred"],
+              ] as [BreedingStatus, string][]
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`mc-chip${catalog.repository.breeding === value ? " is-on" : ""}`}
+                aria-pressed={catalog.repository.breeding === value}
+                onClick={() =>
+                  setCatalog((current) => ({
+                    ...current,
+                    repository: { ...current.repository, breeding: current.repository.breeding === value ? "" : value },
+                  }))
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {catalog.repository.breeding === "in-foal" ? (
+            <label className="mc-drop">
+              Covering sire
+              <input
+                value={catalog.repository.coveringSire}
+                disabled={busy}
+                onChange={(event) =>
+                  setCatalog((current) => ({
+                    ...current,
+                    repository: { ...current.repository, coveringSire: event.target.value },
+                  }))
+                }
+              />
+            </label>
+          ) : null}
+          <div className="mc-chip-row" role="group" aria-label="Price and offer terms">
+            {(
+              [
+                ["asking", "Asking price"],
+                ["offers", "Offers invited"],
+                ["private", "Private treaty"],
+              ] as [OfferTerms, string][]
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`mc-chip${catalog.offerTerms === value ? " is-on" : ""}`}
+                aria-pressed={catalog.offerTerms === value}
+                onClick={() => setCatalog((current) => ({ ...current, offerTerms: current.offerTerms === value ? "" : value }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
         <div className="mk-description">
           <div className="mk-label-row">
             <label htmlFor="mk-description">
               Description <small>Optional</small>
             </label>
-            <ListingDraft
-              label="Write description with Stayblz AI"
-              loadingLabel="Writing description…"
-              kind="listing"
+            <CatalogEnhance
               horse={fields.name}
-              sire={lookup.found?.profile.fields.sire}
-              dam={lookup.found?.profile.fields.dam}
+              sire={catalog.pedigree.sire || lookup.found?.profile.fields.sire}
+              dam={catalog.pedigree.dam || lookup.found?.profile.fields.dam}
+              horseId={catalog.horseId}
               breed={fields.breed}
               gender={fields.gender}
               color={fields.color}
@@ -470,7 +776,10 @@ export default function ListingForm({
               max={DESCRIPTION_MAX}
               disabled={busy || media.loading}
               onDraft={(text) => set("description")(text)}
-              onResult={setDraftResult}
+              onFacts={(result) => {
+                setDraftResult(result);
+                applyAiFacts(result);
+              }}
             />
           </div>
           <textarea

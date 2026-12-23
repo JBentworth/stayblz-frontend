@@ -2,7 +2,15 @@
 
 ## Stayblz AI listing and Feed form fields
 
-Updated 2026-12-23. Marketplace **Write description with Stayblz AI** sends the filled listing fields. Feed **Draft update with Stayblz AI** sends the tagged horse facts and the current note. There is no frontend schema. To take it down, revert this pull request. Main before this update is `317612f4124fcb3289fc621fcc3e89f5b4e5492a`.
+Updated 2026-12-23. Marketplace **1-Click Enhance with Stayblz AI** sends the filled listing fields. Feed **Draft update with Stayblz AI** sends the tagged horse facts and the current note. There is no frontend schema. To take it down, revert this pull request. Main before this update is `72eed67801b76a9cada16c941fd1fedb2850c6b2`.
+
+## Auction sale page first paint
+
+Added 2026-12-23 on top of main `127dc81b691c2fd6b1c6642c34498c4515ab8993`. `/auctions/:id` shows the sale header and the first hips page as soon as those two requests return. Later hip pages load two at a time. The full sales list is requested only if `sales/:id` fails. There is no frontend schema. To take it down, revert this pull request. Main before this update is `127dc81b691c2fd6b1c6642c34498c4515ab8993`.
+
+## Marketplace catalog page and 1-click seller composer
+
+Added 2026-12-23 on top of main `13afe1e5879c45ad4e515701ae705ed883771115`, then rebased onto main `317612f4124fcb3289fc621fcc3e89f5b4e5492a`. `/marketplace/:id` is a catalog page for signed-out and signed-in visitors. List a horse can pick a barn horse, prefill stored facts, and enhance the catalog description. Signed-out reads use `GET /api/public/marketplace/listings/:id`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `317612f4124fcb3289fc621fcc3e89f5b4e5492a`.
 
 ## Horse profile sale catalog match card
 

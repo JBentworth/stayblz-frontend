@@ -3,7 +3,15 @@ import {
   type MarketplaceShareListing,
 } from "./marketplaceShare";
 
-export type PublicMarketplacePhoto = { id?: string; url: string; alt?: string };
+export type PublicMarketplacePhoto = {
+  id?: string;
+  url: string;
+  alt?: string;
+  kind?: "photo" | "video";
+  posterUrl?: string;
+  videoUrl?: string;
+  label?: string;
+};
 
 export type PublicMarketplaceListing = MarketplaceShareListing & {
   photos: PublicMarketplacePhoto[];
@@ -14,6 +22,8 @@ export type PublicMarketplaceListing = MarketplaceShareListing & {
   discipline: string;
   type: string;
   description: string;
+  catalog?: Record<string, unknown>;
+  media?: PublicMarketplacePhoto[];
 };
 
 type Loose = Record<string, unknown>;
@@ -40,17 +50,29 @@ function photosFrom(body: Loose, listing: Loose): PublicMarketplacePhoto[] {
   const photos: PublicMarketplacePhoto[] = [];
   if (Array.isArray(raw)) {
     for (const item of raw) {
+      const row = asRecord(item);
+      const kind = asString(row?.kind) === "video" ? "video" : "photo";
+      const id = asString(row?.id) || undefined;
       const url = photoUrlFrom(item);
-      if (url) photos.push({ id: asString(asRecord(item)?.id) || undefined, url });
-      else {
-        const id = asString(asRecord(item)?.id);
-        const kind = asString(asRecord(item)?.kind);
-        if (id && kind !== "video") photos.push({ id, url: `/api/public/marketplace/photos/${id}` });
+      const poster = photoUrlFrom(row?.posterUrl ?? row?.poster);
+      if (kind === "video") {
+        const posterUrl = poster || (id ? `/api/public/marketplace/photos/${id}` : "");
+        photos.push({
+          id,
+          kind: "video",
+          url: posterUrl,
+          posterUrl: posterUrl || undefined,
+          videoUrl: url && url !== posterUrl ? url : id ? `/api/marketplace/media/${id}` : undefined,
+          label: asString(row?.label ?? row?.caption) || undefined,
+        });
+        continue;
       }
+      if (url) photos.push({ id, kind: "photo", url, label: asString(row?.label ?? row?.caption) || undefined });
+      else if (id) photos.push({ id, kind: "photo", url: `/api/public/marketplace/photos/${id}` });
     }
   }
   const cover = photoUrlFrom(listing.photoUrl ?? listing.coverUrl ?? body.photoUrl);
-  if (cover && !photos.some((photo) => photo.url === cover)) photos.unshift({ url: cover });
+  if (cover && !photos.some((photo) => photo.url === cover)) photos.unshift({ kind: "photo", url: cover });
   return photos;
 }
 
@@ -104,5 +126,7 @@ export function parsePublicMarketplaceListing(id: string, body: unknown): Public
     sellerName: asString(listing.sellerName) || undefined,
     mine: listing.mine === true,
     verified,
+    catalog: asRecord(listing.catalog) ?? asRecord(root.catalog) ?? listing,
+    media: photos,
   };
 }
