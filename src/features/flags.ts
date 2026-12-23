@@ -75,6 +75,8 @@ export type FeatureFlags = {
   hipAiPaywall: boolean;
   /** Paid Gemini AI Fill on the horse editor. A missing key stays off. */
   horseAiFill: boolean;
+  /** Horse-page sex, full career history, spoken finishes, and in-app charts. Off unless /api/features says horsePageHistory1223, or VITE_FLAG_HORSE_PAGE_HISTORY_1223 is on. */
+  horsePageHistory1223: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -118,6 +120,7 @@ const OFF: FeatureFlags = {
   uxPolish1222: false,
   hipAiPaywall: false,
   horseAiFill: false,
+  horsePageHistory1223: false,
 };
 
 function flagOn(value: unknown) {
@@ -192,6 +195,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.hipAnalysisGemini = flagOn(source.hipAnalysisGemini) || viteHipAnalysisGeminiOn();
   next.uxPolish1222 = flagOn(source.uxPolish1222) || viteUxPolish1222On();
   next.hipAiPaywall = flagOn(source.hipAiPaywall) || viteHipAiPaywallOn();
+  next.horsePageHistory1223 = flagOn(source.horsePageHistory1223) || viteHorsePageHistory1223On();
   return next;
 }
 
@@ -231,6 +235,12 @@ function viteHipAiPaywallOn() {
   return raw === "on" || raw === "true" || raw === "1";
 }
 
+/** Preview switch for horse-page sex, career history, spoken finishes, and in-app charts. A missing value stays off. */
+function viteHorsePageHistory1223On() {
+  const raw = String(import.meta.env.VITE_FLAG_HORSE_PAGE_HISTORY_1223 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
@@ -245,7 +255,7 @@ export function loadFeatures(): Promise<FeatureFlags> {
         alertsOnServer = false;
         failed = true;
         pending = null;
-        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn(), uxPolish1222: viteUxPolish1222On(), hipAiPaywall: viteHipAiPaywallOn() };
+        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn(), uxPolish1222: viteUxPolish1222On(), hipAiPaywall: viteHipAiPaywallOn(), horsePageHistory1223: viteHorsePageHistory1223On() };
       });
   }
   return pending;
