@@ -1,5 +1,9 @@
 # Rollback
 
+## Jockey Club discard confirmation and registration photo tiles
+
+Added 2026-12-23 on top of main `7af9ad73b896c6e653b855646bf858808eb16c19`. Discarding a Jockey Club filing draft now shows the confirmation above the wizard, and confirming it clears both the local draft and the "In progress at the Jockey Club" banner. Registration photo tiles use hairline angle marks. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7af9ad73b896c6e653b855646bf858808eb16c19`.
+
 ## Horse editor AI Fill
 
 Updated 2026-12-23. The Add Horse and edit header shows **AI Fill** only when `/api/features` sends `horseAiFill` true. A missing key hides the button. Leave the flag off to keep the earlier form. The lookup uses the existing `horse_web_lookup` Stayblz price and consent sheet. There is no frontend schema. To take it down, leave `horseAiFill` off or revert this pull request. Guided-sheet typing keeps focus in the active field, and the header button uses the shared Stayblz AI pill.

@@ -109,7 +109,7 @@ export default function BreedConfirm({
         </button>
       )}
       {open && createPortal(
-        <Modal label={`Confirm ${horseName}'s breed`} className="breed-sheet" onClose={() => setOpen(false)}>
+        <Modal label={`Confirm ${horseName}'s breed`} className="gx-layer gx-glass breed-sheet" onClose={() => setOpen(false)}>
           <div className="breed-sheet-body">
             <div>
               <p className="care-kicker">{horseName}</p>
