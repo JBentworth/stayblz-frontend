@@ -19,6 +19,41 @@ export function hipsApiPageForIndex(index: number): number {
   return Math.floor(index) + 1;
 }
 
+/** Remaining catalog pages hydrate after first paint, with at most this many requests in flight. */
+export const HIPS_HYDRATE_IN_FLIGHT = 2;
+
+export function catalogHydrateLabel(loaded: number, total: number | null | undefined): string {
+  const have = Number.isFinite(loaded) && loaded > 0 ? Math.floor(loaded) : 0;
+  if (typeof total === "number" && Number.isFinite(total) && total > 0) {
+    return `Loaded ${have.toLocaleString("en-US")} of ${Math.floor(total).toLocaleString("en-US")} hips. Search and filters keep updating as the rest of this catalog arrives.`;
+  }
+  return `Loaded ${have.toLocaleString("en-US")} hips. The rest of this catalog is still loading.`;
+}
+
+/** Runs `count` jobs with at most `concurrency` in flight. Aborts before starting the next job. */
+export async function runWithConcurrency<T>(
+  count: number,
+  concurrency: number,
+  worker: (index: number) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const total = Math.max(0, Math.floor(count) || 0);
+  const results: T[] = new Array(total);
+  if (!total) return results;
+  const limit = Math.max(1, Math.min(Math.floor(concurrency) || 1, total));
+  let next = 0;
+  const run = async () => {
+    while (next < total) {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      const index = next;
+      next += 1;
+      results[index] = await worker(index);
+    }
+  };
+  await Promise.all(Array.from({ length: limit }, () => run()));
+  return results;
+}
+
 export function isCatalogPageSize(value: unknown): value is CatalogPageSize {
   return CATALOG_PAGE_SIZES.includes(Number(value) as CatalogPageSize);
 }
