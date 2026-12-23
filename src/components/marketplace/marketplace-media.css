@@ -328,31 +328,52 @@
   font: inherit;
   cursor: pointer;
 }
-.mkm-card-media.has-photo { height: 180px; }
+.mkm-card-media.has-photo {
+  height: 200px;
+  background: color-mix(in srgb, #0b1324 78%, var(--gx-bg-solid, #0b1324));
+}
+:root[data-theme="light"] .mkm-card-media.has-photo {
+  background: color-mix(in srgb, #e2e8f0 82%, #f8fafc);
+}
+.mkm-card-blur {
+  position: absolute;
+  inset: -18px;
+  width: calc(100% + 36px);
+  height: calc(100% + 36px);
+  object-fit: cover;
+  filter: blur(18px) saturate(1.15);
+  opacity: 0.55;
+  transform: scale(1.08);
+  pointer-events: none;
+}
 .mkm-card-img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  inset: 10px 10px 28px;
+  width: calc(100% - 20px);
+  height: calc(100% - 38px);
+  object-fit: contain;
+  object-position: center;
+  z-index: 1;
   transition: transform 0.35s ease;
 }
-.mkm-card-media:hover .mkm-card-img { transform: scale(1.04); }
+.mkm-card-media:hover .mkm-card-img { transform: scale(1.02); }
 .mkm-card-media.has-photo::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(4, 12, 8, 0.55), transparent 45%);
+  z-index: 1;
+  background: linear-gradient(to top, rgba(4, 12, 8, 0.42), transparent 42%);
   pointer-events: none;
 }
+.mkm-card-media .mp-media-badges,
 .mkm-card-media .mp-type,
-.mkm-card-media .mp-mine { z-index: 1; }
+.mkm-card-media .mp-mine { z-index: 2; }
 .mkm-card-media:focus-visible { outline: 2px solid var(--mkm-accent); outline-offset: -2px; }
 .mkm-card-counts {
   position: absolute;
   right: 10px;
   bottom: 10px;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   gap: 6px;
 }
@@ -508,7 +529,7 @@
   .mkm-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .mkm-photo.is-cover { grid-column: 1 / -1; grid-row: auto; aspect-ratio: 16 / 10; }
   .mkm-tool { width: 28px; height: 28px; }
-  .mkm-card-media.has-photo { height: 200px; }
+  .mkm-card-media.has-photo { height: 220px; }
   .mkm-stage { border-radius: 12px; }
   .mkm-nav { width: 34px; height: 34px; margin-top: -17px; }
   .mkm-add-zone .mkm-add-row { width: 100%; }
@@ -593,7 +614,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 46px;

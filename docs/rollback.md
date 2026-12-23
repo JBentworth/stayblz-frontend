@@ -1,5 +1,9 @@
 # Rollback
 
+## Marketplace browse card layout
+
+Added 2026-12-23 on top of main `9be98a3836ee5ac4cbda3d6d6e0e7d90b18a0c7e`. `/marketplace` cards keep seller details, share, and owner actions on separate rows, show uncropped cover photos, and use glass filter lists. There is no frontend schema. To take it down, revert this pull request. Main before this update is `9be98a3836ee5ac4cbda3d6d6e0e7d90b18a0c7e`.
+
 ## Stayblz AI listing payload and Feed horse picker
 
 Added 2026-12-23 on top of main `aa68598999a633e261e20510bf1ab79b40c4355a`. Marketplace **1-Click Enhance with Stayblz AI** sends the filled listing facts to `/api/ai/listing`. Feed **Draft update with Stayblz AI** sends the tagged horse facts and keeps the 35 second wait. The Feed horse picker list sits above the feed so a click can tag a horse. There is no frontend schema. To take it down, revert this pull request. Main before this update is `aa68598999a633e261e20510bf1ab79b40c4355a`.

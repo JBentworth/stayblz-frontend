@@ -1,7 +1,7 @@
 // Horse marketplace choice lists. The keys must match the server's lists
 // (stayblz-backend src/lib/marketplaceInput.ts); the labels are only shown here.
 
-export type Option = { value: string; label: string };
+export type Option = { value: string; label: string; disabled?: boolean };
 
 export const BREEDS: Option[] = [
   { value: "thoroughbred", label: "Thoroughbred" },
