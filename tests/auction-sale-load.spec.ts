@@ -131,32 +131,24 @@ test("sale header paints from sales/:id while hips page 0 is still in flight", a
 });
 
 test("sale catalog paints after sales/:id and hips page 0 without a sales-list fallback or a five-page burst", async ({ page }) => {
-  let releaseLater = () => undefined;
-  const holdLaterHips = new Promise<void>((resolve) => {
-    releaseLater = resolve;
-  });
-  const log = await mockSaleLoad(page, { holdLaterHips });
+  const log = await mockSaleLoad(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/auctions/${SALE}`);
   await expect(page.getByRole("heading", { name: "Winter Mixed Sale", level: 1 })).toBeVisible();
   await expect(page.getByText("Catalog Horse 1", { exact: true })).toBeVisible();
   await expect(page.getByText("Showing 1–20 of 1,052")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Loaded 200 of 1,052 hips" })).toBeVisible();
   expect(log.salesList).toBe(0);
   expect(log.saleDetail).toBeGreaterThan(0);
   expect(log.hipPages[0] === 0 || log.hipPages[0] === 1).toBe(true);
-
-  await expect.poll(() => new Set(log.hipPages.filter((pageNo) => pageNo > 1)).size).toBeGreaterThan(0);
-  const laterPages = [...new Set(log.hipPages.filter((pageNo) => pageNo > 1))];
-  expect(laterPages.length).toBeLessThanOrEqual(2);
-  expect(laterPages.length).toBeLessThan(5);
+  await page.waitForTimeout(500);
+  expect([...new Set(log.hipPages.filter((pageNo) => pageNo > 1))].length).toBe(0);
+  expect(log.hipPages.length).toBeLessThan(5);
   expect(log.salesList).toBe(0);
 
-  releaseLater();
-  await expect(page.getByRole("status").filter({ hasText: "Loaded 200 of 1,052 hips" })).toHaveCount(0);
   await page.getByLabel("Search hips").fill("Catalog Horse 900");
   await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Catalog Horse 900", { exact: true })).toBeVisible();
+  expect([...new Set(log.hipPages.filter((pageNo) => pageNo > 1))].length).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(page.getByText("Showing 1–20 of 1,052")).toBeVisible();
 

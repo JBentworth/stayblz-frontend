@@ -91,7 +91,7 @@ export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Prom
       .catch((reason) => {
         if (!live) return;
         if (controller.signal.aborted) setError(loadError(reason, true));
-        else setError(reason instanceof Error && reason.message ? reason.message : loadError(reason, false));
+        else setError(loadError(reason, false));
       })
       .finally(() => {
         window.clearTimeout(timer);

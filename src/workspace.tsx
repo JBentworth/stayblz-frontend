@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
-import { api } from "./api";
+import { api, clearApiGetCache } from "./api";
 import { useAuth } from "./auth";
 export interface Stable {
   id: string;
@@ -95,6 +95,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const select = useCallback(
     (id: string) => {
       if (!stables.some((s) => s.id === id)) return;
+      clearApiGetCache();
       setActiveId(id);
       try {
         localStorage.setItem(key, id);

@@ -16,7 +16,20 @@ export default defineConfig({
     __AUCTION_EXAMPLES__: JSON.stringify(auctionExamples),
   },
   // Keep the browser support of the existing Vite 5 build.
-  build: { target: ['chrome87', 'edge88', 'firefox78', 'safari14'] },
+  build: {
+    target: ['chrome87', 'edge88', 'firefox78', 'safari14'],
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('pdfjs-dist') || id.includes('pdf-lib') || id.includes('hls.js')) return;
+          if (id.includes('@stripe') || id.includes('/stripe-js/')) return 'stripe';
+          if (id.includes('react-router')) return 'router';
+          if (id.includes('react-dom') || id.includes('/react/')) return 'react';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

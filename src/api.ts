@@ -1,5 +1,8 @@
 import { netStatus } from "./netStatus";
 import { markPass } from "./passClock";
+import { apiGetCacheKey, clearApiGetCache, releaseApiGet, shareApiGet, shouldCacheGet } from "./apiGetCache";
+
+export { clearApiGetCache };
 
 const TOKEN_KEY = "stayblz.token";
 let memoryToken: string | null = null;
@@ -392,39 +395,98 @@ export async function apiUpload<T>(
   return details as T;
 }
 
+function abortError() {
+  return new DOMException("Aborted", "AbortError");
+}
+
+function waitForSharedGet<T>(pending: Promise<T>, key: string, signal?: AbortSignal): Promise<T> {
+  if (!signal) {
+    return pending.finally(() => releaseApiGet(key, false));
+  }
+  if (signal.aborted) {
+    releaseApiGet(key, true);
+    return Promise.reject(abortError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const finish = (aborted: boolean) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", onAbort);
+      releaseApiGet(key, aborted);
+    };
+    const onAbort = () => {
+      finish(true);
+      reject(abortError());
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    pending.then(
+      (value) => {
+        finish(false);
+        resolve(value);
+      },
+      (error) => {
+        finish(false);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function mutate<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } finally {
+    clearApiGetCache();
+  }
+}
+
 export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
     options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache },
-  ) => request<T>(path, options),
+  ) => {
+    if (options?.longPoll || options?.cache === "no-store" || options?.cache === "reload" || !shouldCacheGet(path)) {
+      return request<T>(path, options);
+    }
+    const key = apiGetCacheKey(path, options?.headers);
+    const shared = shareApiGet(key, path, (signal) => request<T>(path, { ...options, signal }));
+    return waitForSharedGet(shared.promise, key, options?.signal);
+  },
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(
     path: string,
     body?: unknown,
     options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number },
   ) =>
-    request<T>(path, {
-      method: "POST",
-      ...options,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+    mutate(() =>
+      request<T>(path, {
+        method: "POST",
+        ...options,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    ),
   patch: <T>(
     path: string,
     body: unknown,
     options?: { headers?: Record<string, string> },
   ) =>
-    request<T>(path, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-      ...options,
-    }),
+    mutate(() =>
+      request<T>(path, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+        ...options,
+      }),
+    ),
   put: <T>(path: string, body: unknown, options?: { headers?: Record<string, string> }) =>
-    request<T>(path, { method: "PUT", body: JSON.stringify(body), ...options }),
+    mutate(() => request<T>(path, { method: "PUT", body: JSON.stringify(body), ...options })),
   delete: <T>(path: string, options?: { headers?: Record<string, string>; body?: unknown }) =>
-    request<T>(path, {
-      method: "DELETE",
-      headers: options?.headers,
-      body: options?.body === undefined ? undefined : JSON.stringify(options.body),
-    }),
+    mutate(() =>
+      request<T>(path, {
+        method: "DELETE",
+        headers: options?.headers,
+        body: options?.body === undefined ? undefined : JSON.stringify(options.body),
+      }),
+    ),
 };

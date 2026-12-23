@@ -94,8 +94,10 @@ export function LightCatalog({
   catalogUrl,
   listedCount,
   catalogComplete = true,
+  catalogHydrating = false,
   initialQuery = "",
   onQueryChange,
+  onNeedCatalog,
 }: {
   saleId: string;
   saleName?: string;
@@ -103,8 +105,10 @@ export function LightCatalog({
   catalogUrl?: string | null;
   listedCount?: number | null;
   catalogComplete?: boolean;
+  catalogHydrating?: boolean;
   initialQuery?: string;
   onQueryChange?: (query: string) => void;
+  onNeedCatalog?: (need: number | "all") => void;
 }) {
   const { user } = useAuth();
   const flags = useFeatures();
@@ -273,11 +277,22 @@ export function LightCatalog({
   const pageCount = catalogPageCount(Math.max(shown.length, showingTotal), pageSize);
   const currentPage = clampCatalogPage(page, pageCount);
   const pageRows = catalogPageSlice(shown, currentPage, pageSize);
-  const nextBlocked = currentPage * pageSize >= shown.length && !catalogComplete;
+  const nextBlocked = currentPage * pageSize >= shown.length && !catalogComplete && catalogHydrating;
 
   useEffect(() => {
     setPage(1);
   }, [filters, onlyStars, sort, pageSize, saleId]);
+
+  useEffect(() => {
+    if (catalogComplete || !onNeedCatalog) return;
+    const needsAll = searching || onlyStars || sort !== "hip" || pageSize >= 1000 || filtersOpen;
+    if (needsAll) {
+      onNeedCatalog("all");
+      return;
+    }
+    const need = currentPage * pageSize;
+    if (need > hips.length) onNeedCatalog(need);
+  }, [catalogComplete, currentPage, filtersOpen, hips.length, onNeedCatalog, onlyStars, pageSize, searching, sort]);
 
   function applyFilters(next: CatalogFilterState) {
     setFilters(next);
@@ -479,8 +494,11 @@ export function LightCatalog({
             onClear={() => applyFilters(clearCatalogFilters(filters))}
           />
           {shown.length === 0 && onlyStars && <p className="auc-empty">Star a hip to keep it on your light shortlist for this sale.</p>}
-          {!catalogComplete && hips.length > 0 && (
+          {!catalogComplete && catalogHydrating && hips.length > 0 && (
             <p className="lc-hydrate gx-glass" role="status">{catalogHydrateLabel(hips.length, listedCount)}</p>
+          )}
+          {!catalogComplete && !catalogHydrating && hips.length > 0 && currentPage * pageSize > shown.length && (
+            <p className="lc-hydrate gx-glass" role="status">Loading more hips…</p>
           )}
           {shown.length > 0 && (
             <CatalogPagerBar
