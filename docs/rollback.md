@@ -1,5 +1,9 @@
 # Rollback
 
+## Unavailable race chart message
+
+Added 2026-12-23 on top of main `da34818`. When the public chart route returns 404 `chart_unavailable`, the flagged horse page says “Chart not available for this race” and does not fall back to a one-runner chart. There is no frontend schema. To take it down, revert this pull request.
+
 ## Marketplace List a horse file-upload rows
 
 Added 2026-12-23 on top of main `1ca997191da44a1a0038420fd66626e6d72a7a59`. The List a horse repository rows (registry papers, Coggins, PPE / vet report, X-rays, and scope report) use frosted-glass drop surfaces with a hidden native PDF picker, click-to-browse, drag-and-drop, the chosen filename, and Remove. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1ca997191da44a1a0038420fd66626e6d72a7a59`. Work started from `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`.
