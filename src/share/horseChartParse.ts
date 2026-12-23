@@ -87,7 +87,7 @@ function runnersFrom(value: unknown): RaceChartRunner[] {
     Array.isArray(value)
       ? value
       : root
-        ? pick(root, ["runners", "finishingOrder", "finishing_order", "placings", "results", "order", "horses", "chart"])
+        ? pick(root, ["finishOrder", "finish_order", "runners", "finishingOrder", "finishing_order", "placings", "results", "order", "horses", "chart"])
         : [],
   );
   return rows.map((row, index) => parseChartRunner(row, index)).filter((row): row is RaceChartRunner => !!row);

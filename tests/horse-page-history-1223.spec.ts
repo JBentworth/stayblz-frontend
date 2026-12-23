@@ -8,7 +8,8 @@ const history = {
   code: "gallops",
   name: "Chiringo",
   sex: "stallion",
-  careerStats: { starts: 32, wins: 5, earningsUsd: 411622 },
+  formfavCareer: { runnerId: "chiringo", sex: "stallion", starts: 32, wins: 5, places: 3, shows: 5, sire: "Bolt Doro", dam: "Street Love" },
+  careerStats: { starts: 32, wins: 5, places: 3, shows: 5, earnings: 411622, source: "formfav" },
   races: [
     {
       date: "2026-12-18",
@@ -25,6 +26,19 @@ const history = {
       winnerTime: "1m 9.41s",
       rating: 86,
       chartUrl: "https://www.sportinglife.com/racing/results/example",
+      chartPath: "/api/public/racing-horses/history/chart?code=gallops&name=Chiringo&date=2026-12-18&track=Oaklawn%20Park&race=10",
+      chart: {
+        date: "2026-12-18",
+        track: "Oaklawn Park",
+        raceNumber: 10,
+        code: "gallops",
+        horseName: "Chiringo",
+        finishPosition: 3,
+        fieldSize: 12,
+        finishOrder: [{ finish: 3, name: "Chiringo", margin: null, odds: "13/2", jockey: "Amir Mendoza", trainer: "Genaro Garcia" }],
+        horse: { finish: 3, name: "Chiringo", odds: "13/2", jockey: "Amir Mendoza" },
+        source: "history",
+      },
     },
     {
       date: "2026-12-02",
@@ -73,9 +87,10 @@ async function mock(page: Page, flagOn: boolean) {
           trainer: "Genaro Garcia",
           sire: "Bolt Doro",
           dam: "Street Love",
-          starts: 2,
-          wins: 0,
-          statsWindow: "30-day",
+          starts: flagOn ? 32 : 2,
+          wins: flagOn ? 5 : 0,
+          statsWindow: flagOn ? "career" : "30-day",
+          careerStats: flagOn ? { starts: 32, wins: 5, places: 3, shows: 5, earnings: 411622, source: "formfav" } : null,
           code: "gallops",
         },
       });
@@ -89,11 +104,29 @@ async function mock(page: Page, flagOn: boolean) {
     if (url.pathname.includes("/chart")) {
       return route.fulfill({
         json: {
-          finishingOrder: [
-            { finish: 1, name: "Fast Horse", margin: "", odds: "2/1", jockey: "A Rider", time: "1m 9.41s" },
-            { finish: 2, name: "Place Horse", margin: "1", odds: "4/1", jockey: "B Rider" },
-            { finish: 3, name: "Chiringo", margin: "2 1/4", odds: "13/2", jockey: "Amir Mendoza" },
+          date: "2026-12-18",
+          track: "Oaklawn Park",
+          raceNumber: 10,
+          code: "gallops",
+          horseName: "Chiringo",
+          finishPosition: 3,
+          fieldSize: 12,
+          distance: "1207m",
+          surface: "DIRT",
+          condition: "Fast",
+          raceClass: "CLAIMING",
+          purse: "30000",
+          finalTime: "1:09.41",
+          winnerTime: "1m 9.41s",
+          fractions: ["22.10", "45.20"],
+          finishOrder: [
+            { finish: 1, name: "Fast Horse", post: 2, program: "4", margin: null, odds: "2/1", jockey: "A Rider", trainer: "A Trainer", weight: "122", time: "1m 9.41s" },
+            { finish: 2, name: "Place Horse", post: 5, program: "6", margin: "1", odds: "4/1", jockey: "B Rider", trainer: "B Trainer", weight: "120", time: null },
+            { finish: 3, name: "Chiringo", post: 1, program: "1", margin: "2 1/4", odds: "13/2", jockey: "Amir Mendoza", trainer: "Genaro Garcia", weight: "122", time: null },
           ],
+          horse: { finish: 3, name: "Chiringo", margin: "2 1/4", odds: "13/2", jockey: "Amir Mendoza", trainer: "Genaro Garcia" },
+          source: "results_archive",
+          chartUrl: "https://www.sportinglife.com/racing/results/example",
         },
       });
     }

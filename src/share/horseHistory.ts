@@ -75,6 +75,7 @@ export type HorseHistoryRace = {
   source: string;
   video: HorseRaceVideo | null;
   chart: unknown;
+  chartPath: string;
 };
 
 export type HorseHistory = {
@@ -382,7 +383,8 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     replayUrl,
     source: text(pick(row, ["source"])),
     video,
-    chart: row.chart && typeof row.chart === "object" ? row.chart : pick(row, ["raceChart", "race_chart", "finishingOrder", "finishing_order", "runners", "results"]) ?? null,
+    chart: row.chart && typeof row.chart === "object" ? row.chart : pick(row, ["raceChart", "race_chart", "finishOrder", "finish_order", "finishingOrder", "finishing_order", "runners", "results"]) ?? null,
+    chartPath: text(pick(row, ["chartPath", "chart_path"])),
   };
 }
 
@@ -431,7 +433,10 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
     sources: parseHistorySources(root.sources ?? horse.sources),
     canBackfillWithWeb: root.canBackfillWithWeb === true || root.can_backfill_with_web === true || horse.canBackfillWithWeb === true,
     webBackfillPriceCents: parseWebBackfillPriceCents(root.webBackfillPriceCents ?? root.web_backfill_price_cents ?? horse.webBackfillPriceCents),
-    sex: text(pick(horse, ["sexLabel", "sex_label", "sex"])) || text(pick(root, ["sexLabel", "sex_label", "sex"])),
+    sex:
+      text(pick(horse, ["sexLabel", "sex_label", "sex"])) ||
+      text(pick(root, ["sexLabel", "sex_label", "sex"])) ||
+      text(pick(rec(root.formfavCareer) ?? rec(root.formfav_career) ?? {}, ["sex"])),
   };
 }
 

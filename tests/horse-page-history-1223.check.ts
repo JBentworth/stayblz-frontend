@@ -22,4 +22,41 @@ test("horse page history helpers spell finishes and keep racing sexes", () => {
   });
   assert.equal(chart?.runners[0]?.name, "Alpha");
   assert.equal(chart?.runners[0]?.jockey, "J");
+  const paired = parseHorseHistory({
+    sex: "stallion",
+    formfavCareer: { runnerId: "1", sex: "stallion", starts: 32, wins: 5, places: 3, shows: 5, sire: "Bolt Doro", dam: "Street Love" },
+    races: [
+      {
+        date: "2026-12-18",
+        track: "Oaklawn Park",
+        raceNumber: 10,
+        finish: 3,
+        fieldSize: 12,
+        chartPath: "/api/public/racing-horses/history/chart?code=gallops&name=Chiringo&date=2026-12-18&track=Oaklawn%20Park&race=10",
+        chart: {
+          date: "2026-12-18",
+          track: "Oaklawn Park",
+          raceNumber: 10,
+          finishOrder: [{ finish: 3, name: "Chiringo", margin: "1.5", odds: "13/2", jockey: "Amir Mendoza" }],
+        },
+      },
+    ],
+  });
+  assert.equal(paired?.sex, "stallion");
+  assert.equal(paired?.races[0]?.chartPath.includes("history/chart"), true);
+  const fromBackend = parseRaceChart({
+    date: "2026-12-18",
+    track: "Oaklawn Park",
+    raceNumber: 10,
+    fieldSize: 12,
+    finishOrder: [
+      { finish: 1, name: "Fast Horse", margin: null, odds: "2/1", jockey: "A Rider" },
+      { finish: 3, name: "Chiringo", margin: "1.5", odds: "13/2", jockey: "Amir Mendoza" },
+    ],
+    horse: { finish: 3, name: "Chiringo", margin: "1.5", odds: "13/2", jockey: "Amir Mendoza" },
+    source: "results_archive",
+  });
+  assert.equal(fromBackend?.runners.length, 2);
+  assert.equal(fromBackend?.runners[1]?.name, "Chiringo");
+  assert.equal(fromBackend?.field, 12);
 });

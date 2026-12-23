@@ -79,10 +79,11 @@ export async function loadRaceChart(input: {
   if (fallback.runners.length > 1) return fallback;
   const query = chartQuery(input.code, input.name, input.race);
   const paths = [
-    `/api/public/racing-horses/chart?${query}`,
+    input.race.chartPath,
     `/api/public/racing-horses/history/chart?${query}`,
+    `/api/public/racing-horses/chart?${query}`,
     `/api/public/racing-horses/races/chart?${query}`,
-  ];
+  ].filter((path): path is string => !!path && path.startsWith("/api/"));
   for (const path of paths) {
     if (input.signal?.aborted) return fallback;
     const parsed = parseRaceChart(await quietGet(path, input.signal), input.race);
