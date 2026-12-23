@@ -6,7 +6,7 @@ import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
 import { useFeatures } from "../features/flags";
-import { clearEmptyDrafts, isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizardUtils";
+import { clearEmptyDrafts, clearJcProgress, isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizardUtils";
 import {
   VAULT_TYPES,
   documentCenterApi,
@@ -135,7 +135,7 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
       {!needBreed && !open && groups && groups.length > 0 && flags.filingWizard && (
         <>
           <JcProgress horseId={horse.id} tick={jcTick} forms={groups.flatMap((group) => (Array.isArray(group.documents) ? group.documents : []).map((doc) => ({ ...doc, category: group.category })))} onConfirm={(doc) => {
-            localStorage.removeItem(jcProgressKey(horse.id, doc.key));
+            clearJcProgress(horse.id, doc.key);
             setJcTick((value) => value + 1);
             void documentCenterApi.setStatus(horse.id, doc.key, { status: "submitted", method: "online" }).then(() => load());
           }} />
@@ -188,7 +188,10 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
       <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
       {wizard && (
         <Suspense fallback={<p role="status">Opening the filing…</p>}>
-          <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} onJcOpened={() => {
+          <FilingWizard horse={horse} doc={wizard} registry={registry} onClose={() => setWizard(null)} onSubmitted={() => load()} onDiscarded={() => {
+            clearJcProgress(horse.id, wizard.key);
+            setJcTick((value) => value + 1);
+          }} onJcOpened={() => {
             localStorage.setItem(jcProgressKey(horse.id, wizard.key), "1");
             setWizard(null);
             setJcTick((value) => value + 1);
