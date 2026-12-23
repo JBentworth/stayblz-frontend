@@ -3,7 +3,7 @@ import { useAuth } from "../../auth";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
 import {
-  dedupeEntryHits,
+  hideRowsCoveredByEntries,
   raceSearchPath,
   searchMyVirtual,
   searchOlderHorses,
@@ -170,17 +170,13 @@ export function useQuickSearch(query: string, enabled: boolean) {
     for (const p of results?.people ?? []) items.push({ kind: "person", id: p.id, to: `/community/people/${p.id}`, label: p.name });
     for (const h of results?.horses ?? []) items.push({ kind: "horse", id: h.id, to: `/community/horses/${h.id}`, label: h.name });
     for (const h of results?.virtual ?? []) items.push({ kind: "virtual", id: h.id, to: h.to, label: h.name });
-    for (const h of results?.raceHorses ?? []) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
-    for (const h of results?.older ?? []) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });
-    for (const h of results?.published ?? []) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
-    const taken = [
-      ...(results?.horses ?? []).map((h) => h.name),
-      ...(results?.virtual ?? []).map((h) => h.name),
-      ...(results?.raceHorses ?? []).map((h) => h.name),
-      ...(results?.older ?? []).map((h) => h.name),
-      ...(results?.published ?? []).map((h) => h.name),
-    ];
-    const entries = entriesOn ? dedupeEntryHits(results?.entries ?? [], taken).slice(0, 8) : [];
+    const entries = entriesOn ? (results?.entries ?? []).slice(0, 8) : [];
+    const raceHorses = entriesOn ? hideRowsCoveredByEntries(results?.raceHorses ?? [], entries) : (results?.raceHorses ?? []);
+    const older = entriesOn ? hideRowsCoveredByEntries(results?.older ?? [], entries) : (results?.older ?? []);
+    const published = entriesOn ? hideRowsCoveredByEntries(results?.published ?? [], entries) : (results?.published ?? []);
+    for (const h of raceHorses) items.push({ kind: "race-horse", id: raceId(h), to: h.to, label: h.name });
+    for (const h of older) items.push({ kind: "older-horse", id: h.key, to: h.to, label: h.name });
+    for (const h of published) items.push({ kind: "published-horse", id: h.id, to: h.to, label: h.name });
     for (const h of entries) items.push({ kind: "entry-horse", id: h.id, to: h.to, label: h.name });
     if (entriesOn && entries.length > 0) {
       items.push({ kind: "all-results", id: "all-results", to: raceSearchPath(text), label: "See all race entries" });
@@ -251,11 +247,10 @@ export function SearchSuggestions({
   const people = results?.people ?? [];
   const horses = results?.horses ?? [];
   const virtual = results?.virtual ?? [];
-  const raceHorses = results?.raceHorses ?? [];
-  const older = results?.older ?? [];
-  const published = results?.published ?? [];
-  const takenNames = [...horses.map((h) => h.name), ...virtual.map((h) => h.name), ...raceHorses.map((h) => h.name), ...older.map((h) => h.name), ...published.map((h) => h.name)];
-  const entries = entriesOn ? dedupeEntryHits(results?.entries ?? [], takenNames).slice(0, 8) : [];
+  const entries = entriesOn ? (results?.entries ?? []).slice(0, 8) : [];
+  const raceHorses = entriesOn ? hideRowsCoveredByEntries(results?.raceHorses ?? [], entries) : (results?.raceHorses ?? []);
+  const older = entriesOn ? hideRowsCoveredByEntries(results?.older ?? [], entries) : (results?.older ?? []);
+  const published = entriesOn ? hideRowsCoveredByEntries(results?.published ?? [], entries) : (results?.published ?? []);
   const horseHits = horses.length + virtual.length + raceHorses.length + older.length + published.length + entries.length;
   const catalog = catalogOn ? (results?.catalog ?? []).slice(0, 3) : [];
   const total = people.length + horseHits + catalog.length;
@@ -369,7 +364,7 @@ export function SearchSuggestions({
                   </small>
                 </span>
                 <span className="gx-suggest-meta">
-                  {h.starts} start{h.starts === 1 ? "" : "s"} · {h.wins} win{h.wins === 1 ? "" : "s"}
+                  Last 30 days · {h.starts} start{h.starts === 1 ? "" : "s"} · {h.wins} win{h.wins === 1 ? "" : "s"}
                 </span>
               </div>
             );
@@ -472,6 +467,7 @@ export function SearchSuggestions({
                     {h.badge ? <span className="gx-suggest-entry-badge">{h.badge}</span> : null}
                   </strong>
                   {h.subtitle ? <small>{h.subtitle}</small> : null}
+                  {h.lastLine ? <small>{h.lastLine}</small> : null}
                   {h.pedigree || h.trainer ? <small>{[h.pedigree, h.trainer].filter(Boolean).join(" · ")}</small> : null}
                 </span>
                 <SearchFollowButton hit={h} />

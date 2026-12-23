@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { mockWorkspace } from "./workspace-fixture";
 
 const classic = {
-  horseName: "Classic Legacy",
+  horseName: "Classic Legacy (KY)",
   horseKey: "gallops|classic legacy",
   code: "gallops",
   sex: null,
@@ -210,6 +210,53 @@ test("horses page card opens the profile and keeps Follow independent", async ({
   await expect(page).toHaveURL(/\/h\/ff_/);
 });
 
+test("Chiringo stays in Race entries when the 30-day race horse row matches", async ({ page }) => {
+  const chiringo = {
+    horseName: "Chiringo",
+    code: "gallops",
+    sire: "Bolt d'Oro",
+    dam: "Street Love",
+    trainer: "Genaro Garcia",
+    nextEntry: { track: "Oaklawn Park", raceDate: "2026-12-27", raceNumber: 5, postPosition: 14 },
+    lastRace: { track: "oaklawn-park", raceDate: "2026-12-18", raceNumber: 10, finishPosition: 3 },
+    when: "Entered",
+    profilePath: "/h/gallops%7Cchiringo",
+    follow: { formfavName: "Chiringo", formfavCode: "gallops" },
+  };
+  await mock(page, true, { query: "Chiringo", partial: true, total: 1, hasMore: false, results: [chiringo] });
+  await page.route("**/api/stayblz-data/formfav/horses**", (route) =>
+    route.fulfill({
+      json: {
+        records: [{ name: "Chiringo", code: "gallops", countries: ["us"], starts: 2, wins: 0, places: 1 }],
+        total: 1,
+        offset: 0,
+        limit: 20,
+        building: false,
+        coverage: { from: "2026-11-24", to: "2026-12-25" },
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Notifications" })).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Open search" });
+  if (await toggle.isVisible()) await toggle.click();
+  const box = page.getByRole("combobox", { name: "Search members, horses and racing records" });
+  await expect(box).toBeVisible();
+  await box.fill("Chiringo");
+  const row = page.getByRole("option", { name: /Chiringo/ });
+  await expect(page.getByRole("group", { name: "Race entries" })).toBeVisible();
+  await expect(row).toContainText("Oaklawn Park · Sun Dec 27 · Race 5 · Post 14");
+  await expect(row).toContainText("Last ran Oaklawn Park · Dec 18, 2026 · Finished 3rd");
+  await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Race horses, US and Canada" })).toHaveCount(0);
+  const name = row.locator("strong").first();
+  const clipped = await name.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(clipped).toBeLessThanOrEqual(1);
+  await mkdir("/opt/cursor/artifacts", { recursive: true });
+  await page.screenshot({ path: "/opt/cursor/artifacts/search-chiringo-390.png" });
+});
+
 test("horses page stays honest while entries load and in dark mode", async ({ page }) => {
   await mock(page, true);
   await page.route("**/api/search/upcoming-entries**", async (route) => {
@@ -223,8 +270,21 @@ test("horses page stays honest while entries load and in dark mode", async ({ pa
   const card = page.getByRole("article").filter({ hasText: "Classic Legacy" });
   await expect(card).toBeVisible();
   await card.scrollIntoViewIfNeeded();
+  const post = page.getByText("Oaklawn Park · Sat Dec 26 · Race 7 · Post 7");
+  await expect(post).toBeVisible();
+  const postBox = await post.boundingBox();
+  const tab = page.locator(".gx-tabbar");
+  const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
+  const tabBox = (await tab.count()) ? await tab.boundingBox() : null;
+  const askBox = (await ask.count()) ? await ask.boundingBox() : null;
+  if (postBox && tabBox) expect(postBox.y + postBox.height).toBeLessThanOrEqual(tabBox.y + 1);
+  if (postBox && askBox) {
+    const overlaps = postBox.x < askBox.x + askBox.width && postBox.x + postBox.width > askBox.x && postBox.y < askBox.y + askBox.height && postBox.y + postBox.height > askBox.y;
+    expect(overlaps).toBe(false);
+  }
   await mkdir("/opt/cursor/artifacts", { recursive: true });
-  await card.screenshot({ path: "/opt/cursor/artifacts/horses-classic-legacy-390.png" });
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "/opt/cursor/artifacts/horses-classic-legacy-390.png" });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   await card.scrollIntoViewIfNeeded();

@@ -105,7 +105,7 @@
   .sd-results { padding-right: 64px; }
   .sd-ff-race-panel { padding-right: 0; padding-bottom: 88px; }
 }
-.cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 168px + env(safe-area-inset-bottom, 0px)); }
+.cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 220px + env(safe-area-inset-bottom, 0px)); }
 html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 24px); }
 .sd-num { font-variant-numeric: tabular-nums; }
 .sd-micro {
@@ -402,7 +402,11 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 /* Horses / Stats A–Z lists (FormFavLists.tsx) */
 .sd-ff-coverage { margin: 0; font-size: 0.8rem; color: var(--gx-muted); }
 .sd-card.sd-ff-row { gap: 4px; }
-.sd-entry-matches { display: grid; gap: 8px; margin: 0 0 12px; }
+.sd-entry-matches { display: grid; gap: 8px; margin: 0 0 12px; padding-bottom: 24px; }
+@media (max-width: 900px) {
+  .sd-entry-matches { padding-right: 72px; padding-bottom: 96px; }
+}
+.sd-entry-row .sd-facts { white-space: normal; }
 .sd-card.sd-entry-row {
   flex-direction: row;
   align-items: center;
@@ -441,7 +445,7 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
   font-size: 0.72rem;
   font-weight: 650;
 }
-.sd-entry-row .sd-title { color: var(--gx-text); }
+.sd-entry-row .sd-title { color: var(--gx-text); white-space: normal; }
 .sd-entry-row .gx-suggest-follow {
   min-width: 44px;
   min-height: 44px;

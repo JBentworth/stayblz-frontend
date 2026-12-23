@@ -14,7 +14,7 @@ import {
 } from "../../share/horseHistory";
 import { horseSharePath, loadHorsePublicProfile, loadRaceCardFacts, type HorsePublicProfile } from "../../share/horseProfile";
 import { mergeFacts } from "../../share/horseCardFacts";
-import { displayDistance, displaySex, formatSales, resolveBreed } from "../../share/horseDisplay";
+import { displayDistance, displaySex, formatSales, registeredPedigreeName, resolveBreed } from "../../share/horseDisplay";
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
 import { Table, clock } from "./formfavUi";
@@ -119,9 +119,9 @@ export default function HorseProfileBody({
   const claim = profile?.claim;
   const history = profile?.history ?? null;
   const facts = { ...mergeFacts(card, raceFacts), raceDate: raceFacts?.raceDate || card?.raceDate || null };
-  const sire = known(facts.sire) || known(share?.sire) || known(claim?.sire);
-  const dam = known(facts.dam) || known(share?.dam) || known(claim?.dam);
-  const damSire = known(facts.damSire) || known(share?.damSire) || known(claim?.damSire);
+  const sire = registeredPedigreeName(known(claim?.sire), known(facts.sire), known(share?.sire));
+  const dam = registeredPedigreeName(known(claim?.dam), known(facts.dam), known(share?.dam));
+  const damSire = registeredPedigreeName(known(claim?.damSire), known(facts.damSire), known(share?.damSire));
   const trainer = known(horse?.trainer) || known(facts.trainer) || known(share?.trainer);
   const jockey = known(horse?.jockey) || known(facts.jockey);
   const owner = known(facts.owner);
@@ -196,12 +196,15 @@ export default function HorseProfileBody({
       </header>
 
       {statsKnown ? (
-        <dl className="hp-stats" aria-label="Career figures">
+        <>
+          {history?.careerStats || claim?.career ? <p className="hp-note">Career</p> : null}
+          <dl className="hp-stats" aria-label={history?.careerStats || claim?.career ? "Career figures" : "Race figures"}>
           {stats.starts !== "Not on file" ? <div><dt>Starts</dt><dd>{stats.starts}</dd></div> : null}
           {stats.wins !== "Not on file" ? <div><dt>Wins</dt><dd>{stats.wins}</dd></div> : null}
           {stats.places !== "Not on file" ? <div><dt>Top 3</dt><dd>{stats.places}</dd></div> : null}
           {stats.earnings !== "Not on file" ? <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div> : null}
-        </dl>
+          </dl>
+        </>
       ) : null}
       {logLabel(past.length) ? <p className="hp-note">{logLabel(past.length)}</p> : loading && !history ? <p className="hp-note">Checking stored races…</p> : null}
 

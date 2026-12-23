@@ -6,7 +6,7 @@ import { virtualHorsePath } from "../virtual/api";
 import { entryPageFromBody, type EntryHit, type EntrySearchPage } from "./entrySearch";
 
 export type { EntryHit, EntrySearchPage };
-export { dedupeEntryHits, entryHitsFromBody, entryPageFromBody, entrySubtitle } from "./entrySearch";
+export { dedupeEntryHits, entryHitsFromBody, entryPageFromBody, entrySubtitle, hideRowsCoveredByEntries, horseNameKey } from "./entrySearch";
 
 /**
  * The header search's extra places (boss, 2026-11-29: "one search … it should pull up where the horse is in the data"):

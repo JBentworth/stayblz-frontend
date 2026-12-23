@@ -306,6 +306,7 @@ function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: E
             </span>
             <strong className="sd-title">{hit.name}</strong>
             {hit.subtitle ? <span className="sd-facts">{hit.subtitle}</span> : null}
+            {hit.lastLine ? <span className="sd-facts">{hit.lastLine}</span> : null}
             {hit.pedigree ? <span className="sd-facts">{hit.pedigree}</span> : null}
             {hit.trainer ? <span className="sd-facts">Trainer {hit.trainer}</span> : null}
           </button>
@@ -331,7 +332,7 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
       </span>
       <strong className="sd-title">{horse.name}</strong>
       <span className="sd-facts">
-        {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"} · {horse.places} top 3
+        Last 30 days: {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"} · {horse.places} top 3
       </span>
       {last && (
         <span className="sd-facts">

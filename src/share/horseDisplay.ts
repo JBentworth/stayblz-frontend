@@ -97,6 +97,15 @@ export function resolveBreed(input: {
   return stored;
 }
 
+/** Prefer the spelling that keeps a registered apostrophe, such as Bolt d'Oro over Bolt Doro. */
+export function registeredPedigreeName(...candidates: Array<string | null | undefined>): string {
+  const names = candidates.map((value) => (value ?? "").trim()).filter(Boolean);
+  const key = (value: string) => value.toLowerCase().replace(/['’]/g, "");
+  const marked = names.find((value) => /['’]/.test(value));
+  if (!marked) return names[0] ?? "";
+  return names.find((value) => key(value) === key(marked) && /['’]/.test(value)) ?? marked;
+}
+
 /** "Sex: GELDING — NO BREEDING FUTURE." → "Gelding". */
 export function displaySex(value: string | null | undefined): string {
   const raw = (value ?? "").replace(/^sex:\s*/i, "").trim();

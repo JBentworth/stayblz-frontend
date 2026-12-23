@@ -1105,7 +1105,7 @@ export function catalogReasonLabel(reason: CatalogMatchReason): string {
   if (reason === "title") return "Title";
   if (reason === "consignor") return "Consignor";
   if (reason === "sale") return "Sale";
-  return "Name";
+  return "Horse name";
 }
 
 export type CatalogResolve = "pending" | "ready" | "miss" | "error" | "off" | "";
