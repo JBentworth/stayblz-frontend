@@ -2,7 +2,7 @@ import { ApiError, api } from "../../api";
 import { exampleHip, exampleHipsForSale, exampleHistory, exampleMatches, exampleSales } from "./fixtures";
 import { historyForBreed, safeHttp, textOf } from "./format";
 import { mergeSaleMedia, saleMediaFrom } from "./saleMedia";
-import { HIPS_BACKEND_PAGE_CAP, hipsApiPage, hipsApiPageForIndex } from "./hipsPage";
+import { HIPS_BACKEND_PAGE_CAP, HIPS_HYDRATE_IN_FLIGHT, hipsApiPage, hipsApiPageForIndex, runWithConcurrency } from "./hipsPage";
 import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, HipMedia, IngestInput, SaleHip, SaleRef, SalesHistoryRow } from "./types";
 
 /**
@@ -14,6 +14,8 @@ import type { AuctionSale, CatalogBreed, DamProduceRow, HipDetail, HipMatch, Hip
  * The hips route caps pageSize at 200. A 1,000-hip catalog page is several of those requests.
  * Dedicated sire, dam, consignor, session, and status queries are not on that route, so the
  * sale page loads the unfiltered catalog in 200-hip batches and filters in the browser.
+ * `/auctions/:id` asks for the sale and hips page 0 first, then hydrates later hip pages
+ * with at most two requests in flight. The full sales list is only a fallback.
  * Superadmin: GET /api/admin/auction/matches?status=pending
  *             POST /api/admin/auction/matches/:id/confirm|reject
  *             POST /api/admin/auction/ingest
@@ -477,47 +479,60 @@ export const auctionApi = {
   ): Promise<HipsCatalogResult> {
     const first = await saleHipsByApiPage(saleId, query, 0, signal, sex, HIPS_BACKEND_PAGE_CAP);
     if (first.error && !first.hips.length) return { hips: [], total: first.total, example: first.example, error: first.error };
-    const hips = [...first.hips];
-    const seen = new Set(hips.map((hip) => hip.id));
+    const pageHips: Array<SaleHip[] | undefined> = [first.hips];
     const filtered = Boolean(query.trim() || sex.trim());
     const reportedTotal = filtered ? null : first.total;
-    onChunk?.(hips, { total: reportedTotal ?? (first.more ? null : hips.length), done: !first.more });
-    if (!first.more) return { hips, total: reportedTotal ?? hips.length, example: first.example, error: "" };
+    let example = first.example;
+    const publish = (done: boolean, total: number | null) => {
+      const hips = contiguousSaleHips(pageHips);
+      onChunk?.(hips.slice(), { total, done });
+      return hips;
+    };
+    publish(!first.more, reportedTotal ?? (first.more ? null : first.hips.length));
+    if (!first.more) return { hips: first.hips.slice(), total: reportedTotal ?? first.hips.length, example, error: "" };
 
     const knownPages = reportedTotal != null ? Math.ceil(reportedTotal / HIPS_BACKEND_PAGE_CAP) : null;
     if (knownPages && knownPages > 1) {
-      const rest = await Promise.all(
-        Array.from({ length: knownPages - 1 }, (_, offset) =>
-          saleHipsByApiPage(saleId, query, hipsApiPageForIndex(offset + 1), signal, sex, HIPS_BACKEND_PAGE_CAP),
-        ),
+      let pageError = "";
+      await runWithConcurrency(
+        knownPages - 1,
+        HIPS_HYDRATE_IN_FLIGHT,
+        async (offset) => {
+          const index = offset + 1;
+          const page = await saleHipsByApiPage(saleId, query, hipsApiPageForIndex(index), signal, sex, HIPS_BACKEND_PAGE_CAP);
+          if (page.error && !page.hips.length) {
+            pageError = page.error;
+            return;
+          }
+          example = example || page.example;
+          pageHips[index] = page.hips;
+          const loaded = contiguousSaleHips(pageHips);
+          const done = pageHips.filter(Boolean).length >= knownPages;
+          onChunk?.(loaded.slice(), { total: reportedTotal, done });
+        },
+        signal,
       );
-      for (const page of rest) {
-        if (page.error && !page.hips.length) return { hips, total: reportedTotal, example: first.example || page.example, error: page.error };
-        for (const hip of page.hips) {
-          if (seen.has(hip.id)) continue;
-          seen.add(hip.id);
-          hips.push(hip);
-        }
-      }
-      onChunk?.(hips, { total: reportedTotal ?? hips.length, done: true });
-      return { hips, total: reportedTotal ?? hips.length, example: first.example, error: "" };
+      const hips = contiguousSaleHips(pageHips);
+      if (pageError) return { hips, total: reportedTotal, example, error: pageError };
+      onChunk?.(hips.slice(), { total: reportedTotal ?? hips.length, done: true });
+      return { hips, total: reportedTotal ?? hips.length, example, error: "" };
     }
 
     let index = 1;
     let more = true;
     while (more && index < 100) {
       const page = await saleHipsByApiPage(saleId, query, hipsApiPageForIndex(index), signal, sex, HIPS_BACKEND_PAGE_CAP);
-      if (page.error && !page.hips.length) return { hips, total: hips.length, example: first.example || page.example, error: page.error };
-      for (const hip of page.hips) {
-        if (seen.has(hip.id)) continue;
-        seen.add(hip.id);
-        hips.push(hip);
-      }
+      const hips = contiguousSaleHips(pageHips);
+      if (page.error && !page.hips.length) return { hips, total: hips.length, example: example || page.example, error: page.error };
+      example = example || page.example;
+      pageHips[index] = page.hips;
       more = page.more && page.hips.length > 0;
       index += 1;
-      onChunk?.(hips, { total: more ? null : hips.length, done: !more });
+      const next = contiguousSaleHips(pageHips);
+      onChunk?.(next.slice(), { total: more ? null : next.length, done: !more });
     }
-    return { hips, total: hips.length, example: first.example, error: "" };
+    const hips = contiguousSaleHips(pageHips);
+    return { hips, total: hips.length, example, error: "" };
   },
 
   /**
@@ -531,18 +546,23 @@ export const auctionApi = {
   ): Promise<HipsCatalogResult> {
     const cached = hipIndexCache.get(saleId);
     if (cached && !cached.error) {
-      onChunk?.(cached.hips, { total: cached.total, done: true });
+      onChunk?.(cached.hips.slice(), { total: cached.total, done: true });
       return cached;
     }
     const pending = hipIndexInflight.get(saleId);
     if (pending) {
-      const result = await pending;
-      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-      onChunk?.(result.hips, { total: result.total, done: !result.error });
-      return result;
+      try {
+        const result = await pending;
+        if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+        onChunk?.(result.hips.slice(), { total: result.total, done: !result.error });
+        return result;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+      }
     }
     const load = auctionApi.saleHipCatalog(saleId, "", signal, "", onChunk).then((result) => {
-      if (!result.error) hipIndexCache.set(saleId, result);
+      if (!result.error && !signal?.aborted) hipIndexCache.set(saleId, result);
       hipIndexInflight.delete(saleId);
       return result;
     }).catch((error) => {
@@ -585,6 +605,20 @@ function substituteHip(id: string, missing: boolean, error: string): HipResult {
 
 const hipIndexCache = new Map<string, HipsCatalogResult>();
 const hipIndexInflight = new Map<string, Promise<HipsCatalogResult>>();
+
+function contiguousSaleHips(pageHips: Array<SaleHip[] | undefined>): SaleHip[] {
+  const hips: SaleHip[] = [];
+  const seen = new Set<string>();
+  for (const page of pageHips) {
+    if (!page) break;
+    for (const hip of page) {
+      if (seen.has(hip.id)) continue;
+      seen.add(hip.id);
+      hips.push(hip);
+    }
+  }
+  return hips;
+}
 
 function clampHipsPageSize(pageSize: number): number {
   if (!Number.isFinite(pageSize)) return HIPS_BACKEND_PAGE_CAP;
