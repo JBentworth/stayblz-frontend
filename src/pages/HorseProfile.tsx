@@ -309,11 +309,6 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               )}
             </div>
           )}
-          {ownerActions && (
-            <SectionBoundary label="Sale catalog">
-              <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} mine={horse.mine} />
-            </SectionBoundary>
-          )}
           {flags.ownershipStates && (
             <>
               <p className={badgeClass(claimStatusFromHorse(horse))}>{CLAIM_LABEL[claimStatusFromHorse(horse)]}</p>
@@ -324,6 +319,13 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             </>
           )}
         </div>
+        {ownerActions && (
+          <div className="cm-horse-hero-catalog">
+            <SectionBoundary label="Sale catalog">
+              <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} mine={horse.mine} />
+            </SectionBoundary>
+          </div>
+        )}
         {!quietStats && (
           <div className="cm-horse-hero-metrics">
             <dl className="cm-big-stats">

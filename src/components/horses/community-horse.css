@@ -38,7 +38,7 @@
   letter-spacing: -0.04em;
 }
 @media (min-width: 1025px) {
-  .ch-profile .cm-gallery:has(.ch-gallery-empty) { min-height: 100%; }
+  .ch-profile .cm-gallery:has(.ch-gallery-empty) { align-self: stretch; min-height: 100%; }
   .ch-gallery-empty {
     flex: 1 1 auto;
     aspect-ratio: auto;

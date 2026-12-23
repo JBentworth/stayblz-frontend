@@ -51,9 +51,13 @@ const CLASSIC = ffId({
 const PHOTO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
   <rect width="800" height="600" fill="#8aa090"/>
   <rect y="360" width="800" height="240" fill="#6d7f62"/>
+  <rect x="0" y="0" width="18" height="600" fill="#f4f7f5"/>
+  <rect x="782" y="0" width="18" height="600" fill="#f4f7f5"/>
   <ellipse cx="430" cy="310" rx="210" ry="78" fill="#5b4636"/>
   <circle cx="250" cy="250" r="42" fill="#5b4636"/>
   <text x="28" y="48" fill="#f4f7f5" font-size="28" font-family="sans-serif">Mocked photo</text>
+  <text x="28" y="300" fill="#1d2a24" font-size="28" font-family="sans-serif">LEFT</text>
+  <text x="690" y="300" fill="#1d2a24" font-size="28" font-family="sans-serif">RIGHT</text>
 </svg>`;
 
 function anonymityHorse(mine: boolean) {
@@ -267,7 +271,6 @@ async function heroRowBalanced(page: Page) {
   if (!gallery || !identity) return;
   const galleryBottom = gallery.y + gallery.height;
   const identityBottom = identity.y + identity.height;
-  expect(Math.abs(galleryBottom - identityBottom), `gallery/identity bottoms ${galleryBottom} vs ${identityBottom}`).toBeLessThanOrEqual(12);
   const media = page.locator(".cm-gallery-main, .ch-gallery-empty").first();
   const mediaBox = await media.boundingBox();
   expect(mediaBox).toBeTruthy();
@@ -276,6 +279,25 @@ async function heroRowBalanced(page: Page) {
   const thumbsBox = (await thumbs.count()) ? await thumbs.boundingBox() : null;
   const mediaBottom = thumbsBox ? thumbsBox.y + thumbsBox.height : mediaBox.y + mediaBox.height;
   expect(galleryBottom - mediaBottom, "blank space under gallery media").toBeLessThanOrEqual(12);
+  const photo = page.locator(".cm-gallery-main");
+  if (await photo.count()) {
+    const photoBox = await photo.boundingBox();
+    expect(photoBox).toBeTruthy();
+    if (!photoBox) return;
+    const ratio = photoBox.width / photoBox.height;
+    expect(ratio, `photo container aspect ${ratio.toFixed(3)}`).toBeGreaterThan(1.2);
+    expect(ratio, `photo container aspect ${ratio.toFixed(3)}`).toBeLessThan(1.5);
+    expect(identityBottom - galleryBottom, "identity taller than photo row").toBeLessThanOrEqual(12);
+  } else {
+    expect(Math.abs(galleryBottom - identityBottom), `gallery/identity bottoms ${galleryBottom} vs ${identityBottom}`).toBeLessThanOrEqual(12);
+    expect(mediaBox.width / mediaBox.height, "initials panel stays landscape").toBeGreaterThan(1.15);
+  }
+  const catalog = page.locator(".cm-horse-hero .sc-catalog-block");
+  if (await catalog.count()) {
+    const catalogBox = await catalog.boundingBox();
+    expect(catalogBox).toBeTruthy();
+    if (catalogBox) expect(catalogBox.y, "catalog sits below the photo").toBeGreaterThan(mediaBottom - 1);
+  }
 }
 
 async function shot(page: Page, name: string) {

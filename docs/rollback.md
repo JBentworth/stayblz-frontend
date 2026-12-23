@@ -2,7 +2,7 @@
 
 ## Horse profile hero layout
 
-Added 2026-12-23 on top of main `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`. Community horse profiles keep the photo gallery beside the horse name, then show career figures and In the money across the bottom of the hero card. The gallery fills that top row, and a horse with no photo uses a compact initials panel. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`.
+Added 2026-12-23 on top of main `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`. Community horse profiles keep the photo gallery beside the horse name at a 4:3 landscape frame. Sale catalog sits below that row, then career figures and In the money span the bottom of the hero card. A horse with no photo uses a compact initials panel. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`.
 
 ## Community horse profile for signed-in search and racing pages
 

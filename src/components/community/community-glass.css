@@ -746,10 +746,11 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 
 /* ---------- Horse profile page ---------- */
 .cm-horse-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; padding: 16px; border-radius: calc(var(--gx-radius) + 4px); }
-.cm-horse-hero:not(.cm-horse-skel) { align-items: stretch; gap: 16px 22px; }
-.cm-horse-hero:not(.cm-horse-skel) > .cm-gallery { grid-column: 1; grid-row: 1; align-self: stretch; }
+.cm-horse-hero:not(.cm-horse-skel) { align-items: start; gap: 16px 22px; }
+.cm-horse-hero:not(.cm-horse-skel) > .cm-gallery { grid-column: 1; grid-row: 1; align-self: start; }
 .cm-horse-hero:not(.cm-horse-skel) > .cm-horse-identity { grid-column: 2; grid-row: 1; }
 .cm-horse-hero:not(.cm-horse-skel) > .cm-horse-hero-metrics,
+.cm-horse-hero:not(.cm-horse-skel) > .cm-horse-hero-catalog,
 .cm-horse-hero:not(.cm-horse-skel) > .cm-horse-hero-listed,
 .cm-horse-hero:not(.cm-horse-skel) > .ch-source { grid-column: 1 / -1; }
 .cm-gallery { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -769,6 +770,8 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-horse-identity h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; overflow-wrap: anywhere; }
 .cm-horse-sub { font-size: 0.95rem; color: var(--gx-text-2); }
 .cm-horse-hero-metrics { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cm-horse-hero-catalog { min-width: 0; }
+.cm-horse-hero-catalog .sc-catalog-block { margin: 0; }
 .cm-horse-hero-listed { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cm-horse-hero-listed .cm-owner { margin-top: 0; }
 .cm-big-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -970,12 +973,13 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
   .cm-horse-hero:not(.cm-horse-skel) > .cm-gallery,
   .cm-horse-hero:not(.cm-horse-skel) > .cm-horse-identity,
   .cm-horse-hero:not(.cm-horse-skel) > .cm-horse-hero-metrics,
+  .cm-horse-hero:not(.cm-horse-skel) > .cm-horse-hero-catalog,
   .cm-horse-hero:not(.cm-horse-skel) > .cm-horse-hero-listed,
   .cm-horse-hero:not(.cm-horse-skel) > .ch-source { grid-column: 1; grid-row: auto; }
   .cm-horse-identity { padding: 4px; }
 }
 @media (min-width: 1025px) {
-  .cm-horse-hero:not(.cm-horse-skel) .cm-gallery-main { flex: 1 0 auto; min-height: 0; }
+  .cm-horse-hero:not(.cm-horse-skel) .cm-gallery-main { flex: none; aspect-ratio: 4 / 3; height: auto; max-height: none; }
   .cm-horse-hero-metrics .cm-big-stats:has(.is-wide) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .cm-horse-hero-metrics .cm-big-stats > div.is-wide { grid-column: auto; }
 }
