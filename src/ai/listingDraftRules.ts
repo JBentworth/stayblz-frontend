@@ -61,6 +61,12 @@ function putText(body: ListingDraftPayload, key: string, value: unknown) {
   if (text) body[key] = text;
 }
 
+/** Trim a Feed or share cue. Blank or whitespace-only text is omitted so `/api/ai/listing` does not see empty notes. */
+export function listingCueNotes(value: string | undefined | null): string | undefined {
+  const notes = String(value ?? "").trim();
+  return notes || undefined;
+}
+
 function putNumber(body: ListingDraftPayload, key: string, value: unknown) {
   const next = whole(value);
   if (next != null) body[key] = next;

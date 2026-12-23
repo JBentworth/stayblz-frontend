@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { zoneDateInput } from "../../appTime";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { StayblzLoading } from "../StartupLoader";
@@ -272,6 +272,8 @@ export function SaleHips() {
   const [hips, setHips] = useState<SaleHip[]>([]);
   const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
   const [catalogComplete, setCatalogComplete] = useState(false);
+  const [catalogHydrating, setCatalogHydrating] = useState(false);
+  const hipsAbort = useRef<AbortController | null>(null);
   const [example, setExample] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -288,7 +290,9 @@ export function SaleHips() {
     setHips([]);
     setCatalogTotal(null);
     setCatalogComplete(false);
+    setCatalogHydrating(false);
     setExample(false);
+    hipsAbort.current = controller;
 
     const markReady = () => {
       if (saleReady && hipsReady) window.clearTimeout(timer);
@@ -341,7 +345,7 @@ export function SaleHips() {
         if (!live || controller.signal.aborted) return;
         setHips(list.hips);
         setCatalogTotal(list.total);
-        setCatalogComplete(!list.error);
+        setCatalogComplete(list.complete && !list.error);
         if (list.example) setExample(true);
         if (list.error) setError(list.error);
         hipsReady = true;
@@ -367,8 +371,33 @@ export function SaleHips() {
       live = false;
       window.clearTimeout(timer);
       controller.abort();
+      hipsAbort.current = null;
     };
   }, [saleId, attempt]);
+
+  const needCatalog = useCallback((need: number | "all") => {
+    const controller = hipsAbort.current;
+    if (!controller || controller.signal.aborted) return;
+    setCatalogHydrating(true);
+    void auctionApi.saleHipIndexEnsure(saleId, need, controller.signal, (chunk, meta) => {
+      if (controller.signal.aborted) return;
+      setHips(chunk);
+      setCatalogTotal(meta.total);
+      setCatalogComplete(meta.done);
+    }).then((list) => {
+      if (controller.signal.aborted) return;
+      setHips(list.hips);
+      setCatalogTotal(list.total);
+      setCatalogComplete(list.complete && !list.error);
+      if (list.error) setError(list.error);
+    }).catch((reason) => {
+      if (controller.signal.aborted) return;
+      if (reason instanceof DOMException && reason.name === "AbortError") return;
+      setError(reason instanceof Error ? reason.message : "Hips could not be loaded.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setCatalogHydrating(false);
+    });
+  }, [saleId]);
 
   const title = textOf(sale?.name) || "Sale";
   const missing = !loading && !error && !sale && hips.length === 0;
@@ -416,6 +445,8 @@ export function SaleHips() {
           catalogUrl={sale?.catalog_url}
           listedCount={catalogTotal ?? sale?.hip_count}
           catalogComplete={catalogComplete}
+          catalogHydrating={catalogHydrating}
+          onNeedCatalog={needCatalog}
           initialQuery={q}
           onQueryChange={(next) => {
             setParams((current) => {

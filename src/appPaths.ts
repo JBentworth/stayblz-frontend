@@ -44,6 +44,8 @@ const prefixes = [
   "/notifications",
   "/settings",
   "/horses",
+  "/my-horses",
+  "/sale-catalogs",
   "/members",
   "/stayblz-tv",
 ];
