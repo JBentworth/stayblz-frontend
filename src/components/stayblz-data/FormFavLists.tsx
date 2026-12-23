@@ -300,9 +300,9 @@ function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: E
       {hits.map((hit) => (
         <article key={hit.id} className="sd-card gx-glass sd-ff-row sd-entry-row">
           <button type="button" className="sd-entry-open" onClick={() => navigate(hit.to)}>
-            <span className="sd-card-top">
+            <span className="sd-entry-kicker">
               <span className="sd-track">{hit.code === "harness" ? "Harness" : "Thoroughbred"}</span>
-              <span className="sd-pill sd-ff-next">{hit.badge}</span>
+              <span className="sd-pill sd-entry-badge">{hit.badge}</span>
             </span>
             <strong className="sd-title">{hit.name}</strong>
             {hit.subtitle ? <span className="sd-facts">{hit.subtitle}</span> : null}

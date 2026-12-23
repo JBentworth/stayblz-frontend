@@ -183,25 +183,28 @@ export function useQuickSearch(query: string, enabled: boolean) {
     const entries = entriesOn ? dedupeEntryHits(results?.entries ?? [], taken).slice(0, 8) : [];
     for (const h of entries) items.push({ kind: "entry-horse", id: h.id, to: h.to, label: h.name });
     if (entriesOn && entries.length > 0) {
-      items.push({ kind: "all-results", id: "all-results", to: raceSearchPath(text), label: `See all results for "${text}"` });
+      items.push({ kind: "all-results", id: "all-results", to: raceSearchPath(text), label: "See all race entries" });
     }
     if (catalogOn) {
       for (const h of (results?.catalog ?? []).slice(0, 3)) items.push({ kind: "catalog", id: `${h.catalogPageId}:${h.matchReason}`, to: catalogHitPath(h, "/"), label: h.displayName });
     }
     items.push({ kind: "all-members", id: "all-members", to: `/community?tab=members&q=${encodeURIComponent(text)}`, label: "See all matching members" });
-    items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
+    // When race-entry matches already offer the Horses list, the second race-horse footer is the same destination.
+    if (!(entriesOn && entries.length > 0)) {
+      items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
+    }
   }
   return { results, items, loading, failed, catalogStatus, entriesPending, entriesFailed };
 }
 
 /** Wraps the matched part of a name in <mark>. */
-function Highlight({ text, query }: { text: string; query: string }) {
+function Highlight({ text, query, plain = false }: { text: string; query: string; plain?: boolean }) {
   const i = text.toLowerCase().indexOf(query.toLowerCase());
   if (!query || i < 0) return <>{text}</>;
   return (
     <>
       {text.slice(0, i)}
-      <mark>{text.slice(i, i + query.length)}</mark>
+      <mark className={plain ? "is-plain" : undefined}>{text.slice(i, i + query.length)}</mark>
       {text.slice(i + query.length)}
     </>
   );
@@ -462,9 +465,12 @@ export function SearchSuggestions({
             const i = indexOf("entry-horse", h.id);
             return (
               <div key={h.id} {...row(i)}>
-                <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Trophy /></span>
+                <span className="gx-suggest-thumb is-empty is-slate" aria-hidden="true"><Icon.Trophy /></span>
                 <span className="gx-suggest-text">
-                  <strong><Highlight text={h.name} query={text} /></strong>
+                  <strong>
+                    <Highlight text={h.name} query={text} plain />
+                    {h.badge ? <span className="gx-suggest-entry-badge">{h.badge}</span> : null}
+                  </strong>
                   {h.subtitle ? <small>{h.subtitle}</small> : null}
                   {h.pedigree || h.trainer ? <small>{[h.pedigree, h.trainer].filter(Boolean).join(" · ")}</small> : null}
                 </span>
@@ -480,7 +486,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-icon" aria-hidden="true"><Icon.Search /></span>
                 <span className="gx-suggest-text">
                   <strong>{items[i]?.label}</strong>
-                  <small>Open every match</small>
+                  <small>Opens Entries &amp; Results → Horses</small>
                 </span>
                 <span className="gx-suggest-go" aria-hidden="true"><Icon.Arrow /></span>
               </div>
@@ -490,14 +496,21 @@ export function SearchSuggestions({
       )}
 
       <div className="gx-suggest-foot" role="group" aria-label="More results">
-        {(["all-members", "records"] as const).map((kind) => {
+        {(entries.length > 0 ? (["all-members"] as const) : (["all-members", "records"] as const)).map((kind) => {
           const i = indexOf(kind, kind);
+          if (i < 0) return null;
           return (
             <div key={kind} {...row(i)}>
               <span className="gx-suggest-icon" aria-hidden="true">{kind === "records" ? <Icon.Flag /> : <Icon.Search />}</span>
               <span className="gx-suggest-text">
                 <strong>{items[i]?.label}</strong>
-                <small>for “{text}”</small>
+                <small>
+                  {kind === "records"
+                    ? entriesOn
+                      ? "Opens Entries & Results → Horses"
+                      : `for “${text}”`
+                    : "Opens the Members directory"}
+                </small>
               </span>
               <span className="gx-suggest-go" aria-hidden="true"><Icon.Arrow /></span>
             </div>

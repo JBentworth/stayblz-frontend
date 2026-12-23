@@ -40,11 +40,15 @@ const liveClassic = {
 test("entry search labels future and past rows and keeps one row per horse", () => {
   assert.equal(
     entrySubtitle({ when: "future", track: "Oaklawn Park", raceDate: "2026-12-26", raceNumber: 7 }),
-    "Entered Oaklawn Park · Sat Dec 26 · R7",
+    "Oaklawn Park · Sat Dec 26 · Race 7",
   );
   assert.equal(
     entrySubtitle({ when: "past", track: "Oaklawn Park", raceDate: "2026-12-12", raceNumber: 3 }),
-    "Last ran Oaklawn Park · Dec 12, 2026",
+    "Oaklawn Park · Dec 12, 2026",
+  );
+  assert.equal(
+    entrySubtitle({ when: "future", track: "Oaklawn Park", raceDate: "", raceNumber: 7, postPosition: 7 }),
+    "Oaklawn Park · Race 7 · Post 7",
   );
   const hits = entryHitsFromBody([
     { horseName: "Classic Legacy", track: "Oaklawn Park", raceDate: "2026-12-12", raceNumber: 3, when: "past", trainer: "Kenneth McPeek" },
@@ -53,7 +57,7 @@ test("entry search labels future and past rows and keeps one row per horse", () 
     { horseName: "Offsite", track: "Oaklawn Park", raceDate: "2026-12-26", raceNumber: 7, when: "future", link: "https://www.equibase.com/horse" },
   ]);
   assert.equal(hits[0]?.name, "Classic Legacy");
-  assert.equal(hits[0]?.subtitle, "Entered Oaklawn Park · Sat Dec 26 · R7");
+  assert.equal(hits[0]?.subtitle, "Oaklawn Park · Sat Dec 26 · Race 7");
   assert.equal(hits[0]?.to.startsWith("/h/ff_"), true);
   assert.equal(hits.some((hit) => hit.to.includes("equibase")), false);
   assert.equal(hits.filter((hit) => hit.name === "Classic Legacy").length, 1);
@@ -68,7 +72,7 @@ test("live upcoming-entries payload keeps nested entry facts and a working horse
   assert.equal(page.hits.length, 1);
   const hit = page.hits[0];
   assert.equal(hit?.name, "Classic Legacy");
-  assert.equal(hit?.subtitle, "Entered Oaklawn Park · Sat Dec 26 · R7 · PP 7");
+  assert.equal(hit?.subtitle, "Oaklawn Park · Sat Dec 26 · Race 7 · Post 7");
   assert.equal(hit?.pedigree, "Into Mischief × Distorted Legacy");
   assert.equal(hit?.trainer, "Cipriano Contreras");
   assert.equal(hit?.badge, "Entered");

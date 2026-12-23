@@ -80,7 +80,7 @@ function entryWhen(value: unknown, raceDate: string, hasNext: boolean, hasLast: 
   return raceDate && raceDate >= today ? "future" : "past";
 }
 
-/** Future: Entered Oaklawn Park · Sat Dec 26 · R7. Past: Last ran Oaklawn Park · Dec 26, 2026. */
+/** Future: Oaklawn Park · Sat Dec 26 · Race 7 · Post 7. Past: Oaklawn Park · Dec 26, 2026. Status sits on the badge. */
 export function entrySubtitle(hit: {
   when: "future" | "past";
   track: string;
@@ -89,14 +89,15 @@ export function entrySubtitle(hit: {
   postPosition?: number | null;
 }): string {
   const track = hit.track.trim();
-  if (!hit.raceDate) return track;
-  const parts = dayParts(hit.raceDate);
+  const parts = hit.raceDate ? dayParts(hit.raceDate) : null;
   if (hit.when === "future") {
-    const race = hit.raceNumber != null ? `R${hit.raceNumber}` : "";
-    const post = hit.postPosition != null && hit.postPosition > 0 ? `PP ${hit.postPosition}` : "";
-    return [`Entered ${track}`.trim(), `${parts.weekday} ${parts.month} ${parts.day}`, race, post].filter(Boolean).join(" · ");
+    const day = parts ? `${parts.weekday} ${parts.month} ${parts.day}` : "";
+    const race = hit.raceNumber != null && hit.raceNumber > 0 ? `Race ${hit.raceNumber}` : "";
+    const post = hit.postPosition != null && hit.postPosition > 0 ? `Post ${hit.postPosition}` : "";
+    return [track, day, race, post].filter(Boolean).join(" · ");
   }
-  return [`Last ran ${track}`.trim(), `${parts.month} ${parts.day}, ${parts.year}`].filter(Boolean).join(" · ");
+  const day = parts ? `${parts.month} ${parts.day}, ${parts.year}` : "";
+  return [track, day].filter(Boolean).join(" · ");
 }
 
 export function entryPedigree(sire: string, dam: string): string {

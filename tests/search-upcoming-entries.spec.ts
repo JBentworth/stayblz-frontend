@@ -115,7 +115,7 @@ test("flag off leaves upcoming entry search out of the header", async ({ page })
   const box = page.getByRole("combobox", { name: "Search members, horses and racing records" });
   await expect(box).toBeVisible();
   await box.fill("classic legacy");
-  await expect(page.getByText("Entered Oaklawn Park")).toHaveCount(0);
+  await expect(page.getByText("Oaklawn Park · Sat Dec 26")).toHaveCount(0);
 });
 
 for (const width of [390, 768, 1280, 1440]) {
@@ -124,10 +124,14 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await openSearch(page);
     const row = page.getByRole("option", { name: /Classic Legacy/ });
-    await expect(row).toContainText("Entered Oaklawn Park · Sat Dec 26 · R7 · PP 7");
+    await expect(row).toContainText("Oaklawn Park · Sat Dec 26 · Race 7 · Post 7");
     await expect(row).toContainText("Into Mischief × Distorted Legacy");
+    await expect(row.getByText("Entered", { exact: true })).toBeVisible();
     await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
-    await expect(page.getByText('See all results for "classic legacy"')).toBeVisible();
+    await expect(page.getByText("See all race entries")).toBeVisible();
+    await expect(page.getByText("Opens Entries & Results → Horses")).toBeVisible();
+    await expect(page.getByText("Search all race horses")).toHaveCount(0);
+    await expect(page.getByText("Opens the Members directory")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
     const box = await row.boundingBox();
@@ -164,11 +168,11 @@ test("see all results opens the race horse search with the entry", async ({ page
   await mock(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await openSearch(page);
-  await page.getByText('See all results for "classic legacy"').click();
+  await page.getByText("See all race entries").click();
   await expect(page).toHaveURL(/tab=horses/);
   await expect(page).toHaveURL(/q=classic(\+|%20)legacy/i);
   await expect(page.getByRole("button", { name: /Classic Legacy/ })).toBeVisible();
-  await expect(page.getByText("Entered Oaklawn Park · Sat Dec 26 · R7 · PP 7")).toBeVisible();
+  await expect(page.getByText("Oaklawn Park · Sat Dec 26 · Race 7 · Post 7")).toBeVisible();
   await expect(page.getByText("Into Mischief × Distorted Legacy")).toBeVisible();
   await expect(page.getByText("Trainer Cipriano Contreras")).toBeVisible();
   await expect(page.getByText("No horses match")).toHaveCount(0);
