@@ -9,7 +9,7 @@ import {
   parsePedigreeFromText,
   stripCommerceWords,
 } from "../src/share/marketplaceShare.ts";
-import { askingPriceFrom, parsePublicMarketplaceListing } from "../src/share/marketplacePublicParse.ts";
+import { askingPriceFrom, dedupeMarketplacePhotos, parsePublicMarketplaceListing } from "../src/share/marketplacePublicParse.ts";
 
 const listing = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -81,6 +81,36 @@ test("public listing parser keeps photos, pedigree and description", () => {
   assert.equal(parsed?.photos[0]?.url, "/api/public/marketplace/photos/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
   assert.equal(stripCommerceWords("Buy now for $12,000"), "for");
   assert.equal(containsCommerceWords(stripCommerceWords("Buy now for $12,000")), false);
+});
+
+test("public listing parser collapses a repeated cover photo and keeps gallery order", () => {
+  const flyer = "ff82ece5-4a81-4325-b768-1c135a5756d7";
+  const pedigree = "552fa830-acba-42c1-9ca0-da555a353a72";
+  const parsed = parsePublicMarketplaceListing("abadfd80-83ac-4712-95d0-4f54cac3807c", {
+    listing: {
+      id: "abadfd80-83ac-4712-95d0-4f54cac3807c",
+      name: "Foal In Utero",
+      photoUrl: `https://stayblz-app.com/api/public/marketplace/photos/${flyer}`,
+      photos: [
+        { id: flyer, url: `https://stayblz-app.com/api/public/marketplace/photos/${flyer}` },
+        { id: flyer, url: `/api/public/marketplace/photos/${flyer}` },
+        { id: pedigree, url: `https://stayblz-app.com/api/public/marketplace/photos/${pedigree}` },
+      ],
+    },
+  });
+  assert.deepEqual(
+    parsed?.photos.map((photo) => photo.url),
+    [`/api/public/marketplace/photos/${flyer}`, `/api/public/marketplace/photos/${pedigree}`],
+  );
+  assert.equal(parsed?.photos.length, 2);
+  assert.equal(
+    dedupeMarketplacePhotos([
+      { kind: "photo", url: `https://stayblz-app.com/api/public/marketplace/photos/${flyer}` },
+      { id: flyer, kind: "photo", url: `/api/public/marketplace/photos/${flyer}` },
+      { id: pedigree, kind: "photo", url: `/api/public/marketplace/photos/${pedigree}` },
+    ]).length,
+    2,
+  );
 });
 
 test("public listing parser reads every asking-price field name", () => {

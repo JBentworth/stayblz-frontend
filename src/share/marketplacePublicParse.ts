@@ -87,15 +87,49 @@ export function askingPriceFrom(listing: Loose, root: Loose = listing): number |
   return display ?? undefined;
 }
 
+/** Same-origin listing photos, including the absolute stayblz-app.com URLs the public API sends. */
+export function normalizeMarketplacePhotoUrl(value: string): string {
+  const url = value.trim();
+  if (!url) return "";
+  if (url.startsWith("https://stayblz-app.com/")) return url.slice("https://stayblz-app.com".length);
+  if (url.startsWith("http://stayblz-app.com/")) return url.slice("http://stayblz-app.com".length);
+  return url;
+}
+
 function photoUrlFrom(value: unknown): string {
-  if (typeof value === "string" && value.trim()) {
-    const url = value.trim();
-    if (url.startsWith("/api/") || url.startsWith("https://stayblz-app.com/api/")) return url.replace("https://stayblz-app.com", "");
-    return url;
-  }
+  if (typeof value === "string" && value.trim()) return normalizeMarketplacePhotoUrl(value);
   const row = asRecord(value);
   if (!row) return "";
   return photoUrlFrom(row.url ?? row.photoUrl ?? row.src);
+}
+
+function photoKeys(photo: PublicMarketplacePhoto): string[] {
+  const keys: string[] = [];
+  if (photo.id) keys.push(`id:${photo.id}`);
+  if (photo.kind === "video") {
+    if (photo.videoUrl) keys.push(`video:${normalizeMarketplacePhotoUrl(photo.videoUrl)}`);
+    else {
+      const poster = normalizeMarketplacePhotoUrl(photo.posterUrl || photo.url || "");
+      if (poster) keys.push(`url:${poster}`);
+    }
+    return keys;
+  }
+  const url = normalizeMarketplacePhotoUrl(photo.url || photo.posterUrl || "");
+  if (url) keys.push(`url:${url}`);
+  return keys;
+}
+
+/** Keep the first copy of a photo when the API repeats a cover, poster, or the same file twice. */
+export function dedupeMarketplacePhotos(photos: PublicMarketplacePhoto[]): PublicMarketplacePhoto[] {
+  const seen = new Set<string>();
+  const unique: PublicMarketplacePhoto[] = [];
+  for (const photo of photos) {
+    const keys = photoKeys(photo);
+    if (!keys.length || keys.some((key) => seen.has(key))) continue;
+    for (const key of keys) seen.add(key);
+    unique.push(photo);
+  }
+  return unique;
 }
 
 function photosFrom(body: Loose, listing: Loose): PublicMarketplacePhoto[] {
@@ -125,8 +159,10 @@ function photosFrom(body: Loose, listing: Loose): PublicMarketplacePhoto[] {
     }
   }
   const cover = photoUrlFrom(listing.photoUrl ?? listing.coverUrl ?? body.photoUrl);
-  if (cover && !photos.some((photo) => photo.url === cover)) photos.unshift({ kind: "photo", url: cover });
-  return photos;
+  if (cover && !photos.some((photo) => photoKeys(photo).includes(`url:${cover}`) || (photo.id && cover.endsWith(`/${photo.id}`)))) {
+    photos.unshift({ kind: "photo", url: cover });
+  }
+  return dedupeMarketplacePhotos(photos);
 }
 
 export function parsePublicMarketplaceListing(id: string, body: unknown): PublicMarketplaceListing | null {

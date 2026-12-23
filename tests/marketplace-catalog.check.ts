@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   PAPERS_ON_FILE,
   catalogFromListing,
+  mediaFromUnknown,
   classifyDocument,
   honestPapersCopy,
   raceHasRecord,
@@ -58,6 +59,36 @@ test("catalog appendix round-trips stored facts and stays out of the buyer descr
   assert.equal(catalog.pedigree.sire, "Into Mischief");
   assert.equal(catalog.race.starts, 4);
   assert.equal(catalog.repository.papersOnFile, true);
+});
+
+test("gallery media collapses a cover photo that repeats photos[0] under another URL form", () => {
+  const flyer = "ff82ece5-4a81-4325-b768-1c135a5756d7";
+  const pedigree = "552fa830-acba-42c1-9ca0-da555a353a72";
+  const media = mediaFromUnknown(
+    [
+      { id: flyer, url: `/api/public/marketplace/photos/${flyer}` },
+      { id: pedigree, url: `/api/public/marketplace/photos/${pedigree}` },
+    ],
+    `https://stayblz-app.com/api/public/marketplace/photos/${flyer}`,
+  );
+  assert.equal(media.length, 2);
+  assert.deepEqual(
+    media.map((item) => item.url),
+    [`/api/public/marketplace/photos/${flyer}`, `/api/public/marketplace/photos/${pedigree}`],
+  );
+  const catalog = catalogFromListing({
+    description: "Foal In Utero",
+    photoUrl: `https://stayblz-app.com/api/public/marketplace/photos/${flyer}`,
+    photos: [
+      { id: flyer, url: `/api/public/marketplace/photos/${flyer}` },
+      { id: pedigree, url: `/api/public/marketplace/photos/${pedigree}` },
+    ],
+    media: [
+      { id: flyer, url: `/api/public/marketplace/photos/${flyer}` },
+      { id: pedigree, url: `/api/public/marketplace/photos/${pedigree}` },
+    ],
+  });
+  assert.equal(catalog.media.length, 2);
 });
 
 test("gallery media keeps videos without a poster instead of dropping a blank slot", () => {
