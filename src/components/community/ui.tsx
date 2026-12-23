@@ -35,6 +35,7 @@ import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 import { fmtDateTime, fmtDayOrDate } from "../../appTime";
 import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
+import { listingCueNotes } from "../../ai/listingDraft";
 import type { AiResult } from "../../ai/contract";
 
 /* ============================== Icons ============================== */
@@ -841,6 +842,7 @@ export function Composer({
   onPosted: (post: Post) => void;
 }) {
   const [body, setBody] = useState("");
+  const [typedCue, setTypedCue] = useState("");
   const [horseId, setHorseId] = useState(presetHorseId ?? "");
   const [announcement, setAnnouncement] = useState(false);
   const [photos, setPhotos] = useState<Pending[]>([]);
@@ -894,6 +896,7 @@ export function Composer({
       });
       photos.forEach((p) => URL.revokeObjectURL(p.preview));
       setBody("");
+      setTypedCue("");
       setPhotos([]);
       setAnnouncement(false);
       setDraftResult(null);
@@ -922,7 +925,10 @@ export function Composer({
           placeholder={horses.length ? "Share a horse update…" : "Share an update…"}
           aria-label="Write a post"
           onFocus={() => setOpen(true)}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            setBody(e.target.value);
+            setTypedCue(e.target.value);
+          }}
         />
       </div>
       {photos.length > 0 && (
@@ -944,7 +950,7 @@ export function Composer({
           kind="syndicate"
           horse={tagged.name}
           horseId={tagged.id}
-          facts={horseDraftFacts(tagged)}
+          facts={{ ...horseDraftFacts(tagged), notes: listingCueNotes(typedCue) }}
           max={2000}
           disabled={busy}
           onDraft={(text) => {

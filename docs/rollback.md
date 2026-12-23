@@ -1,5 +1,9 @@
 # Rollback
 
+## Feed and share AI drafts keep the typed cue
+
+Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`. Feed **Draft update with Stayblz AI** and Share horse send the typed update or caption as `notes` on `POST /api/ai/listing`. Blank cues are omitted. Marketplace **1-Click Enhance with Stayblz AI** still sends the listing description as `notes`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `347bb405aae3fb2c42e829bbe4821b049c75ea5f`.
+
 ## Horse page sex, career history, spoken finishes, and in-app charts
 
 Added 2026-12-23 on top of main `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`. `/h/ff_…` shows racing sex next to the name, loads full career history from the FormFav token, spells each finish, highlights wins, and opens Chart inside the app from backend #282 `finishOrder` and `chartPath`. The change stays off unless `/api/features` sends `horsePageHistory1223` or `VITE_FLAG_HORSE_PAGE_HISTORY_1223` is on. Leave the flag off to keep the earlier horse page. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `fa9f67f48d22460aa5d4a1bb4c1a6492ab8c1bb3`.

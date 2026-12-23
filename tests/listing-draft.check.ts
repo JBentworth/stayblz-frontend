@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { parseResult } from "../src/ai/contract.ts";
 import {
   foaledYearFromAge,
+  listingCueNotes,
   listingDraftBody,
   listingDraftError,
   listingDraftFromPayload,
@@ -80,6 +81,42 @@ test("listing drafts wait 35 seconds and send every populated horse fact", () =>
       year: 2020,
       price: 25000,
     },
+  );
+});
+
+test("a Feed cue is trimmed and blank notes are omitted from the listing body", () => {
+  assert.equal(listingCueNotes("  Morning gallop went well  "), "Morning gallop went well");
+  assert.equal(listingCueNotes("   "), undefined);
+  assert.equal(listingCueNotes(""), undefined);
+  assert.equal(listingCueNotes(undefined), undefined);
+  assert.deepEqual(
+    listingDraftBody({
+      horse: "Contrarian V",
+      horseId: "horse-1",
+      kind: "syndicate",
+      breed: "Quarter Horse",
+      status: "Racing",
+      notes: listingCueNotes("  Morning gallop went well  "),
+    }),
+    {
+      horse: "Contrarian V",
+      name: "Contrarian V",
+      horseName: "Contrarian V",
+      horseId: "horse-1",
+      kind: "syndicate",
+      breed: "Quarter Horse",
+      status: "Racing",
+      notes: "Morning gallop went well",
+    },
+  );
+  assert.equal(
+    "notes" in
+      listingDraftBody({
+        horse: "Contrarian V",
+        kind: "syndicate",
+        notes: listingCueNotes("   "),
+      }),
+    false,
   );
 });
 

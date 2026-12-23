@@ -6,6 +6,7 @@ import { community, errorText, horseImageUrl, type Horse, type Visibility } from
 import { Icon } from "./ui";
 import { TopLayer } from "./HorseShare";
 import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
+import { listingCueNotes } from "../../ai/listingDraft";
 import type { AiResult } from "../../ai/contract";
 
 /**
@@ -29,6 +30,7 @@ export default function ShareHorseDialog({
   const level: Visibility = !horse.visibility || horse.visibility === "inherit" ? inventoryVisibility : horse.visibility;
   const isPrivate = level === "private";
   const [body, setBody] = useState("");
+  const [typedCue, setTypedCue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -107,6 +109,7 @@ export default function ShareHorseDialog({
                   description: horse.description,
                   trainer: horse.trainer,
                   status: horse.status,
+                  notes: listingCueNotes(typedCue),
                 }}
                 max={2000}
                 disabled={busy}
@@ -120,7 +123,10 @@ export default function ShareHorseDialog({
               maxLength={2000}
               rows={3}
               placeholder={`Say something about ${horse.name}…`}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                setBody(e.target.value);
+                setTypedCue(e.target.value);
+              }}
               data-autofocus
             />
             <ListingDraftMeta result={draftResult} />
