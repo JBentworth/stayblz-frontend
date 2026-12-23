@@ -150,7 +150,7 @@ test("flag on shows sex, full career finishes, and an in-app chart", async ({ pa
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Chiringo" })).toBeVisible();
   await expect(page.locator(".ph-sex-near")).toHaveText("Stallion");
-  await expect(page.getByText("32")).toBeVisible();
+  await expect(page.locator(".ph-stats").getByText("3", { exact: true })).toBeVisible();
   const cards = page.locator(".ph-rh-card");
   await expect(cards.first().getByText("Finished 3rd of 12")).toBeVisible();
   await expect(cards.nth(1).getByText("Finished 5th of 7")).toBeVisible();
@@ -179,4 +179,66 @@ test("flag on shows sex, full career finishes, and an in-app chart", async ({ pa
   await page.screenshot({ path: "/opt/cursor/artifacts/chiringo-horse-390.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "/opt/cursor/artifacts/chiringo-horse-1440.png", fullPage: true });
+});
+
+test("flag on keeps an open chart when history refetches, and hides the loading banner once races are listed", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    if (url.pathname === "/api/features") return route.fulfill({ json: { horsePageHistory1223: true } });
+    if (url.pathname === `/api/public/horses/${ID}/share` || url.pathname === "/api/public/racing-horses/share") {
+      return route.fulfill({
+        json: {
+          id: ID,
+          name: "Chiringo",
+          source: "race_data",
+          sex: "stallion",
+          starts: 24,
+          wins: 5,
+          statsWindow: "career",
+          careerStats: { starts: 32, wins: 5, places: 3, shows: 5, earnings: 411622, source: "formfav" },
+          code: "gallops",
+        },
+      });
+    }
+    if (url.pathname === `/api/public/horses/${ID}/claim-value`) {
+      return route.fulfill({ json: { stored: true, record: "24 sts: 5-3-5", starts: 24, wins: 5, places: 3, shows: 5, earningsUsd: 411622 } });
+    }
+    if (url.pathname === "/api/public/racing-horses/history") {
+      calls += 1;
+      return route.fulfill({ json: { ...history, historyRefreshing: true } });
+    }
+    if (url.pathname.includes("/chart")) {
+      return route.fulfill({
+        json: {
+          date: "2026-12-18",
+          track: "Oaklawn Park",
+          raceNumber: 10,
+          finishOrder: [
+            { finish: 1, name: "Fast Horse", odds: "2/1", jockey: "A Rider" },
+            { finish: 3, name: "Chiringo", odds: "13/2", jockey: "Amir Mendoza" },
+          ],
+          source: "results_archive",
+        },
+      });
+    }
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${ID}`);
+  await expect(page.locator(".ph-rh-card").first().getByText("Finished 3rd of 12")).toBeVisible();
+  await expect(page.getByText("Loading full career history…")).toHaveCount(0);
+  await expect(page.locator(".ph-stats").getByText("3", { exact: true })).toBeVisible();
+  await page.locator(".ph-rh-card").first().getByRole("button", { name: /Chart for Oaklawn Park/ }).click();
+  const chart = page.getByRole("region", { name: /Chart for Oaklawn Park/ });
+  await expect(chart.getByText("Fast Horse")).toBeVisible();
+  const callsWhenOpened = calls;
+  await expect.poll(() => calls, { timeout: 9000 }).toBeGreaterThan(callsWhenOpened);
+  await expect(chart).toBeVisible();
+  await expect(chart.getByText("Fast Horse")).toBeVisible();
+  expect(calls).toBeLessThanOrEqual(4);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
 });

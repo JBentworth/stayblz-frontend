@@ -123,10 +123,14 @@ export default function PublicHorse() {
     }
     const controller = new AbortController();
     let refreshTimer = 0;
+    let polls = 0;
+    const pollCap = 4;
     setHistory(null);
     setHistoryLoading(true);
     const params = new URLSearchParams({ code, name });
-    const load = (again: boolean) => {
+    const load = () => {
+      polls += 1;
+      setHistoryLoading(true);
       api
         .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal })
         .then((body) => {
@@ -134,17 +138,17 @@ export default function PublicHorse() {
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
           setHistoryLoading(false);
-          if (!again && parsed?.historyRefreshing) {
-            refreshTimer = window.setTimeout(() => load(true), 4000);
+          if (parsed?.historyRefreshing && polls < pollCap) {
+            refreshTimer = window.setTimeout(() => load(), 4000);
           }
         })
         .catch(() => {
           if (controller.signal.aborted) return;
-          if (!again) setHistory(null);
+          if (polls === 1) setHistory(null);
           setHistoryLoading(false);
         });
     };
-    load(false);
+    load();
     return () => {
       controller.abort();
       window.clearTimeout(refreshTimer);
@@ -319,7 +323,7 @@ function HorseCard({
     : displaySex(horse.sex);
   const facts = [breed, historyPage ? "" : sex, horse.age, horse.color].filter(Boolean).join(" · ");
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
-  const stats = resolveHeaderStats(horse, history, claimCareer);
+  const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
   const logCount = history ? careerRaceCount(history) : horse.logCount;
   const photo = history?.photo ?? horse.photo ?? (horse.photoUrl ? { url: horse.photoUrl, credit: "", sourceUrl: "", verifiedMatch: true } : null);
