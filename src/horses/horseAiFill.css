@@ -1,21 +1,14 @@
-.haf-head-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.haf-head-btn.ai-launch,
+.haf-btn.ai-launch {
   min-height: 44px;
   min-width: 44px;
   max-width: 100%;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--gx-border-strong);
-  background: color-mix(in srgb, var(--gx-surface-strong) 78%, transparent);
-  color: var(--gx-text);
-  font: inherit;
-  font-weight: 650;
   white-space: nowrap;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
+}
+.haf-head-btn .stayblz-ai-icon,
+.haf-btn.ai-launch .stayblz-ai-icon {
+  width: 22px;
+  height: 22px;
 }
 .haf-head-btn:focus-visible,
 .haf-pop-close:focus-visible {
@@ -186,6 +179,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-height: 44px;
   min-width: 44px;
   max-width: 100%;
@@ -201,7 +195,13 @@
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
-.haf-btn:disabled {
+.haf-btn.ai-launch {
+  border-radius: 999px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.haf-btn:disabled,
+.haf-btn.ai-launch:disabled {
   opacity: 0.62;
   cursor: default;
 }
@@ -241,7 +241,7 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
-  .haf-head-btn { padding: 8px 10px; }
+  .haf-head-btn.ai-launch { padding: 0 10px; }
   .haf-btn,
   .haf-switch { width: 100%; justify-content: flex-start; }
   .haf-btn { justify-content: center; }

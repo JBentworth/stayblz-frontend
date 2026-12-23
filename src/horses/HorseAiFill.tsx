@@ -6,6 +6,8 @@ import { askPaidFeature, billingMethodsHref, paidFeatureBlock } from "../compone
 import { SEX_LABELS, STATUS_LABELS, type HorseInput, type HorseSex, type HorseStatus } from "../components/community/api";
 import { foalingStateLabel } from "../components/community/foalingStates";
 import { useFeatures } from "../features/flags";
+import StayblzAiIcon from "../ai/StayblzAiIcon";
+import "../ai/ai.css";
 import {
   AI_FILL_BUTTON,
   aiFillHint,
@@ -76,6 +78,7 @@ export default function HorseAiFill({
   const nameRef = useRef<HTMLInputElement>(null);
   const sireRef = useRef<HTMLInputElement>(null);
   const damRef = useRef<HTMLInputElement>(null);
+  const focusedSheet = useRef(false);
   formRef.current = form;
   const ready = aiFillReady(form, unregistered);
   const missing = aiFillMissingLabels(form, unregistered);
@@ -139,10 +142,22 @@ export default function HorseAiFill({
   }, [open, busy, awaitingConsent]);
 
   useEffect(() => {
-    if (!open || busy || awaitingConsent || ready) return;
-    const first = unregistered ? (!form.sire.trim() ? sireRef.current : damRef.current) : !form.name.trim() ? nameRef.current : sireRef.current;
+    if (!open) {
+      focusedSheet.current = false;
+      return;
+    }
+    if (busy || awaitingConsent || focusedSheet.current) return;
+    focusedSheet.current = true;
+    const current = formRef.current;
+    const first = unregistered
+      ? !current.sire.trim()
+        ? sireRef.current
+        : damRef.current
+      : !current.name.trim()
+        ? nameRef.current
+        : sireRef.current;
     first?.focus();
-  }, [open, busy, awaitingConsent, ready, unregistered, form.name, form.sire, form.dam]);
+  }, [open, busy, awaitingConsent, unregistered]);
 
   if (!flags.horseAiFill) return null;
 
@@ -288,11 +303,12 @@ export default function HorseAiFill({
   const headerButton = (
     <button
       type="button"
-      className="haf-head-btn"
+      className="ai-launch haf-head-btn"
       aria-expanded={open}
       aria-controls="haf-pop"
       onClick={onHeaderClick}
     >
+      <StayblzAiIcon size={22} />
       AI Fill
     </button>
   );
@@ -334,60 +350,60 @@ export default function HorseAiFill({
           </button>
         </div>
         <p className="haf-hint">{aiFillHint(unregistered)}</p>
-        {!ready ? (
-          <div className="haf-needed">
-            <p className="haf-ready" role="status">
-              {unregistered
+        <div className="haf-needed">
+          <p className="haf-ready" role="status">
+            {ready
+              ? unregistered
+                ? `Ready to look up sire ${form.sire.trim()} and dam ${form.dam.trim()}.`
+                : `Ready to look up ${form.name.trim()} by ${form.sire.trim()}.`
+              : unregistered
                 ? `Add ${missing.join(" and ") || "sire and dam"} to run AI Fill. You can also type them in the form.`
                 : `Add ${missing.join(" and ") || "horse name and sire"} to run AI Fill. You can also type them in the form.`}
-            </p>
-            {!unregistered ? (
-              <label className="haf-field">
-                <span>Horse name</span>
-                <input
-                  ref={nameRef}
-                  id="haf-field-name"
-                  value={form.name}
-                  maxLength={80}
-                  autoComplete="off"
-                  onChange={(event) => patch({ name: event.target.value })}
-                />
-              </label>
-            ) : null}
+          </p>
+          {!unregistered ? (
             <label className="haf-field">
-              <span>Sire</span>
+              <span>Horse name</span>
               <input
-                ref={sireRef}
-                id="haf-field-sire"
-                value={form.sire}
+                ref={nameRef}
+                id="haf-field-name"
+                value={form.name}
                 maxLength={80}
                 autoComplete="off"
-                onChange={(event) => patch({ sire: event.target.value })}
+                disabled={busy || awaitingConsent}
+                onChange={(event) => patch({ name: event.target.value })}
               />
             </label>
-            {unregistered ? (
-              <label className="haf-field">
-                <span>Dam</span>
-                <input
-                  ref={damRef}
-                  id="haf-field-dam"
-                  value={form.dam}
-                  maxLength={80}
-                  autoComplete="off"
-                  onChange={(event) => patch({ dam: event.target.value })}
-                />
-              </label>
-            ) : null}
-          </div>
-        ) : (
-          <p className="haf-note">
-            {unregistered
-              ? `Ready to look up sire ${form.sire.trim()} and dam ${form.dam.trim()}.`
-              : `Ready to look up ${form.name.trim()} by ${form.sire.trim()}.`}
-          </p>
-        )}
+          ) : null}
+          <label className="haf-field">
+            <span>Sire</span>
+            <input
+              ref={sireRef}
+              id="haf-field-sire"
+              value={form.sire}
+              maxLength={80}
+              autoComplete="off"
+              disabled={busy || awaitingConsent}
+              onChange={(event) => patch({ sire: event.target.value })}
+            />
+          </label>
+          {unregistered ? (
+            <label className="haf-field">
+              <span>Dam</span>
+              <input
+                ref={damRef}
+                id="haf-field-dam"
+                value={form.dam}
+                maxLength={80}
+                autoComplete="off"
+                disabled={busy || awaitingConsent}
+                onChange={(event) => patch({ dam: event.target.value })}
+              />
+            </label>
+          ) : null}
+        </div>
         <div className="haf-row">
-          <button type="button" className="haf-btn" disabled={busy || awaitingConsent || !ready} onClick={() => void runFill()}>
+          <button type="button" className="ai-launch haf-btn" disabled={busy || awaitingConsent || !ready} onClick={() => void runFill()}>
+            <StayblzAiIcon size={22} />
             {AI_FILL_BUTTON}
           </button>
           {filled.length ? (

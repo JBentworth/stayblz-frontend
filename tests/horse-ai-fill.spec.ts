@@ -178,6 +178,60 @@ test("flag off hides AI Fill controls", async ({ page }) => {
   expect(api.fillCalls()).toBe(0);
 });
 
+async function typeKeepingFocus(page: Page, selector: string, text: string) {
+  const field = page.locator(selector);
+  await field.click();
+  await expect(field).toBeFocused();
+  for (const character of text) {
+    await page.keyboard.type(character);
+    await expect(field, `focus stayed on ${selector} after typing ${character}`).toBeFocused();
+  }
+  await expect(field).toHaveValue(text);
+}
+
+test("typing horse details keeps focus in the main form and the guided AI Fill sheet", async ({ page }) => {
+  await install(page, "on");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/account/horses?edit=new");
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await expect(dialog.getByLabel("Registered name")).toBeVisible();
+
+  await typeKeepingFocus(page, "#horse-field-name", "Midnight Ledger");
+  await typeKeepingFocus(page, "#horse-field-sire", "Tapit");
+  await typeKeepingFocus(page, "#horse-field-dam", "Leslie's Lady");
+  await typeKeepingFocus(page, "#horse-field-breed", "Thoroughbred");
+  await typeKeepingFocus(page, "#horse-field-color", "Bay");
+  await expect(dialog.getByLabel("Registered name")).toHaveValue("Midnight Ledger");
+  await expect(dialog.locator("#horse-field-sire")).toHaveValue("Tapit");
+  await expect(dialog.locator("#horse-field-dam")).toHaveValue("Leslie's Lady");
+
+  await dialog.getByLabel("Registered name").fill("");
+  await dialog.locator("#horse-field-sire").fill("");
+  await dialog.locator("#horse-field-dam").fill("");
+  await headerFill(page).click();
+  const pop = page.locator("#haf-pop");
+  await expect(pop).toBeVisible();
+  await typeKeepingFocus(page, "#haf-field-name", "Midnight Ledger");
+  await expect(dialog.getByLabel("Registered name")).toHaveValue("Midnight Ledger");
+  await expect(pop.locator("#haf-field-sire")).toBeVisible();
+  await typeKeepingFocus(page, "#haf-field-sire", "Tapit");
+  await expect(dialog.locator("#horse-field-sire")).toHaveValue("Tapit");
+  await expect(pop.locator("#haf-field-name")).toHaveValue("Midnight Ledger");
+  await expect(pop.locator("#haf-field-sire")).toHaveValue("Tapit");
+  await expect(pop.getByRole("button", { name: "AI Fill", exact: true })).toBeEnabled();
+
+  await pop.locator("#haf-field-name").fill("");
+  await pop.locator("#haf-field-sire").fill("");
+  await pop.getByRole("switch", { name: "Not registered yet" }).click();
+  await typeKeepingFocus(page, "#haf-field-sire", "Tapit");
+  await expect(pop.locator("#haf-field-dam")).toBeVisible();
+  await typeKeepingFocus(page, "#haf-field-dam", "Leslie's Lady");
+  await expect(dialog.locator("#horse-field-sire")).toHaveValue("Tapit");
+  await expect(dialog.locator("#horse-field-dam")).toHaveValue("Leslie's Lady");
+  await expect(pop.locator("#haf-field-sire")).toHaveValue("Tapit");
+  await expect(pop.locator("#haf-field-dam")).toHaveValue("Leslie's Lady");
+});
+
 test("header AI Fill is visible immediately and guides missing required fields", async ({ page }) => {
   const api = await install(page, "on");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -332,6 +386,7 @@ test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow"
     const dialog = page.getByRole("dialog", { name: "Add a horse" });
     const header = headerFill(page);
     await expect(header).toBeVisible();
+    await expect(header.locator(".stayblz-ai-icon")).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Add a horse" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
     const headerBox = await header.boundingBox();
@@ -359,7 +414,17 @@ test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow"
   await page.goto("/account/horses?edit=new");
   const dark = page.getByRole("dialog", { name: "Add a horse" });
   await expect(headerFill(page)).toBeVisible();
-  await headerFill(page).click();
+  await expect(headerFill(page).locator(".stayblz-ai-icon")).toBeVisible();
   expect(await overflow(page), "overflow dark 390").toBeLessThanOrEqual(1);
+  await page.screenshot({ path: `${ART}/horse-ai-fill-header-390-dark.png` });
+  await headerFill(page).click();
+  expect(await overflow(page), "overflow dark 390 sheet").toBeLessThanOrEqual(1);
   await dark.screenshot({ path: `${ART}/horse-ai-fill-390-dark.png` });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/account/horses?edit=new");
+  await expect(headerFill(page)).toBeVisible();
+  await expect(headerFill(page).locator(".stayblz-ai-icon")).toBeVisible();
+  expect(await overflow(page), "overflow dark 1280").toBeLessThanOrEqual(1);
+  await page.screenshot({ path: `${ART}/horse-ai-fill-header-1280-dark.png` });
 });
