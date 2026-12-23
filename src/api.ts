@@ -171,6 +171,13 @@ async function request<T>(
   };
   // Long-polls are held up to 15 s by the server; everything else should answer well inside the limit.
   const limit = timeoutSignal(timeoutMs ?? REQUEST_TIMEOUT_MS, options.signal);
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    limit.done();
+    settle();
+  };
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -184,6 +191,7 @@ async function request<T>(
       },
     });
   } catch (error) {
+    finish();
     if (limit.timedOut()) {
       try {
         const retried = await again();
@@ -205,75 +213,80 @@ async function request<T>(
     }
     if (!quiet) netStatus.unreachable();
     throw new ApiError(0, friendly.network, "network");
-  } finally {
-    limit.done();
-    settle();
   }
-  if ([502, 503, 504].includes(res.status)) {
-    try {
-      const retried = await again();
-      if (retried) return retried;
-    } catch (retryError) {
-      if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
-    }
-    if (!quiet) netStatus.unreachable();
-  } else if (!quiet) netStatus.reachable();
-  if (
-    res.status === 401 &&
-    !path.startsWith("/api/auth/") &&
-    !renewed &&
-    !options.signal?.aborted
-  ) {
-    if (await renewPass()) return request<T>(path, { ...options, longPoll, timeoutMs, background }, true);
-  }
-  let data: unknown;
   try {
-    data = await res.json();
-  } catch {
-    // Not our JSON: a proxy page, a sleeping server, or a missing route.
-    throw new ApiError(
-      res.status,
-      res.ok ? friendly.server : wordsFor(res.status, 60),
-      [502, 503, 504].includes(res.status) ? "server_unavailable" : res.status === 429 ? "rate_limited" : undefined,
-      res.status === 503 ? 15 : res.status === 429 ? 60 : 0,
-    );
+    if ([502, 503, 504].includes(res.status)) {
+      try {
+        const retried = await again();
+        if (retried) return retried;
+      } catch (retryError) {
+        if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
+      }
+      if (!quiet) netStatus.unreachable();
+    } else if (!quiet) netStatus.reachable();
+    if (
+      res.status === 401 &&
+      !path.startsWith("/api/auth/") &&
+      !renewed &&
+      !options.signal?.aborted
+    ) {
+      finish();
+      if (await renewPass()) return request<T>(path, { ...options, longPoll, timeoutMs, background }, true);
+    }
+    let data: unknown;
+    try {
+      data = await res.json();
+    } catch {
+      if (limit.timedOut() || options.signal?.aborted) {
+        throw new ApiError(0, friendly.timeout, "timeout");
+      }
+      // Not our JSON: a proxy page, a sleeping server, or a missing route.
+      throw new ApiError(
+        res.status,
+        res.ok ? friendly.server : wordsFor(res.status, 60),
+        [502, 503, 504].includes(res.status) ? "server_unavailable" : res.status === 429 ? "rate_limited" : undefined,
+        res.status === 503 ? 15 : res.status === 429 ? 60 : 0,
+      );
+    }
+    if (!res.ok) {
+      const details =
+        data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+      const rawRetryHeader = res.headers.get("Retry-After");
+      const retryHeader =
+        rawRetryHeader && !/^\d+$/.test(rawRetryHeader.trim())
+          ? (Date.parse(rawRetryHeader) - Date.now()) / 1000
+          : Number(rawRetryHeader);
+      const retryBody =
+        typeof details.retryAfterSeconds === "number"
+          ? details.retryAfterSeconds
+          : 0;
+      const told = Math.max(0, Number.isFinite(retryHeader) ? retryHeader : 0, Number.isFinite(retryBody) ? retryBody : 0);
+      // "Too many" without a wait from the server: a minute.
+      const retry = Math.min(86400, told || (res.status === 429 ? 60 : 0));
+      const serverWords = typeof details.error === "string" ? details.error.trim() : "";
+      // The API's own words, except its general "too many" line: then say how long to wait.
+      const message =
+        res.status === 429 && (!serverWords || serverWords === "Too many attempts. Please try again later.")
+          ? friendly.busy(Math.ceil(retry))
+          : serverWords || wordsFor(res.status, Math.ceil(retry));
+      throw new ApiError(
+        res.status,
+        message,
+        typeof details.code === "string"
+          ? details.code
+          : res.status === 402
+            ? "feature_unavailable"
+            : res.status === 429
+              ? "rate_limited"
+              : undefined,
+        Math.ceil(retry),
+        details,
+      );
+    }
+    return data as T;
+  } finally {
+    finish();
   }
-  if (!res.ok) {
-    const details =
-      data && typeof data === "object" ? (data as Record<string, unknown>) : {};
-    const rawRetryHeader = res.headers.get("Retry-After");
-    const retryHeader =
-      rawRetryHeader && !/^\d+$/.test(rawRetryHeader.trim())
-        ? (Date.parse(rawRetryHeader) - Date.now()) / 1000
-        : Number(rawRetryHeader);
-    const retryBody =
-      typeof details.retryAfterSeconds === "number"
-        ? details.retryAfterSeconds
-        : 0;
-    const told = Math.max(0, Number.isFinite(retryHeader) ? retryHeader : 0, Number.isFinite(retryBody) ? retryBody : 0);
-    // "Too many" without a wait from the server: a minute.
-    const retry = Math.min(86400, told || (res.status === 429 ? 60 : 0));
-    const serverWords = typeof details.error === "string" ? details.error.trim() : "";
-    // The API's own words, except its general "too many" line: then say how long to wait.
-    const message =
-      res.status === 429 && (!serverWords || serverWords === "Too many attempts. Please try again later.")
-        ? friendly.busy(Math.ceil(retry))
-        : serverWords || wordsFor(res.status, Math.ceil(retry));
-    throw new ApiError(
-      res.status,
-      message,
-      typeof details.code === "string"
-        ? details.code
-        : res.status === 402
-          ? "feature_unavailable"
-          : res.status === 429
-            ? "rate_limited"
-            : undefined,
-      Math.ceil(retry),
-      details,
-    );
-  }
-  return data as T;
 }
 
 /**
@@ -383,7 +396,7 @@ export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean },
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache },
   ) => request<T>(path, options),
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(

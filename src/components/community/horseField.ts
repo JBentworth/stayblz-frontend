@@ -23,6 +23,8 @@ const ALIASES: Record<string, string> = {
   location: "location",
   trainer: "trainer",
   name: "name",
+  description: "description",
+  about: "description",
 };
 
 export function horseFieldDomId(field: string): string {

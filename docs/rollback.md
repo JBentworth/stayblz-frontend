@@ -2,7 +2,15 @@
 
 ## Horse profile sale catalog match card
 
-Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `13afe1e5879c45ad4e515701ae705ed883771115`.
+Updated 2026-12-23. A horse profile Sale catalog card reads saved matches from `suggestions` on `GET /api/horses/:id/catalog-pages`, and confirm, dismiss, and unlink send the horse id. Exact matches no longer ask "Is this {name}?", possible matches use Link / Not this horse for the owner, and a linked hip shows a slate Linked badge. There is no frontend schema. To take it down, revert this pull request. Main before this update is `171a32e35544b5a898895f2582884473417e5486`.
+
+## Stayblz AI writer timeout and full description fill
+
+Updated 2026-12-23 on top of main `4740bef6cdd00c1fc2f00faeb48caa1e471788ea`. Feed and Share horse **Draft update with Stayblz AI** now abort after 35 seconds, show an inline error, and re-enable the button. Marketplace **Write description with Stayblz AI** fills the full `description` / `body` / `draft` text. There is no frontend schema. To take it down, revert this pull request. Main before this update is `4740bef6cdd00c1fc2f00faeb48caa1e471788ea`.
+
+## My horses refresh and About length
+
+Added 2026-12-23 on top of main `13afe1e5879c45ad4e515701ae705ed883771115`. Creating, editing, or removing a horse updates the My horses list and stats without a full reload. The Add Horse About field keeps a multi-sentence bio up to 4,000 characters. There is no frontend schema. To take it down, revert this pull request. Main before this update is `13afe1e5879c45ad4e515701ae705ed883771115`.
 
 ## Marketplace Facebook Share Pack
 

@@ -24,9 +24,18 @@ const horse = {
   mine: true,
 };
 
-async function install(page: Page, listing: "ok" | "missing-horse" | "missing-route" | "slow" = "ok") {
+const FULL_DESCRIPTION = [
+  "Go Marfa Go is a Wyoming-bred runner with a steady work pattern.",
+  "He has trained forwardly and is offered as a race prospect.",
+].join("\n\n");
+
+async function install(
+  page: Page,
+  listing: "ok" | "missing-horse" | "missing-route" | "slow" | "hang" | "fail-then-ok" | "headline-only" | "full-description" = "ok",
+  theme: "light" | "dark" = "light",
+) {
   const runs: unknown[] = [];
-  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.addInitScript((nextTheme) => localStorage.setItem("stayblz.theme", nextTheme), theme);
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -57,8 +66,27 @@ async function install(page: Page, listing: "ok" | "missing-horse" | "missing-ro
       if (listing === "missing-route") {
         return route.fulfill({ status: 404, json: { error: "Route not found.", code: "route_not_found" } });
       }
+      if (listing === "hang") {
+        await new Promise(() => undefined);
+        return;
+      }
+      if (listing === "fail-then-ok" && runs.length === 1) {
+        return route.fulfill({ status: 500, json: { error: "Stayblz AI couldn't finish that. Try again." } });
+      }
       if (listing === "slow") await new Promise((resolve) => setTimeout(resolve, 400));
       const body = route.request().postDataJSON() as { kind?: string };
+      if (listing === "full-description" || listing === "headline-only") {
+        return route.fulfill({
+          json: {
+            title: "Go Marfa Go (Wyoming Bred)",
+            headline: "Go Marfa Go (Wyoming Bred)",
+            summary: "Go Marfa Go (Wyoming Bred)",
+            description: listing === "full-description" ? FULL_DESCRIPTION : undefined,
+            highlights: ["Wyoming Bred"],
+            sources: ["Stayblz"],
+          },
+        });
+      }
       return route.fulfill({
         json: {
           title: body.kind === "syndicate" ? "Syndicate update" : "Sale listing",
@@ -168,6 +196,68 @@ test("share horse to feed drafts a caption without posting it", async ({ page })
   await expect(dialog.getByLabel("Caption (optional)")).toHaveValue("Sample Mare worked well this morning.");
   expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", horseId: HORSE, kind: "syndicate" });
   await expect(dialog.getByRole("button", { name: "Share to Feed" })).toBeVisible();
+});
+
+test("marketplace listing form fills the full multi-paragraph description", async ({ page }) => {
+  const api = await install(page, "full-description");
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  await dialog.getByLabel("Horse name").fill("Go Marfa Go");
+  await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).click();
+  await expect(dialog.getByLabel(/^Description/)).toHaveValue(FULL_DESCRIPTION);
+  await expect(dialog.getByLabel(/^Description/)).not.toHaveValue("Go Marfa Go (Wyoming Bred)");
+  expect(api.runs[0]).toMatchObject({ horse: "Go Marfa Go", kind: "listing" });
+});
+
+test("marketplace listing form does not fill only a headline", async ({ page }) => {
+  await install(page, "headline-only");
+  await page.goto("/marketplace");
+  await page.getByRole("button", { name: "List a horse" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "List a horse" });
+  await dialog.getByLabel("Horse name").fill("Go Marfa Go");
+  await dialog.getByRole("button", { name: "Write description with Stayblz AI" }).click();
+  await expect(dialog.getByText("Stayblz AI returned no draft.")).toBeVisible();
+  await expect(dialog.getByLabel(/^Description/)).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Write description with Stayblz AI" })).toBeEnabled();
+});
+
+test("share horse feed draft posts the listing request and recovers after a timeout", async ({ page }) => {
+  test.setTimeout(60_000);
+  const api = await install(page, "hang");
+  await page.clock.install();
+  await page.goto("/account/horses");
+  await page.getByRole("button", { name: "Share Sample Mare", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Share Sample Mare" });
+  await sheet.getByRole("button", { name: "Post to the Feed" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Sample Mare to the Feed" });
+  const draft = dialog.getByRole("button", { name: "Draft update with Stayblz AI" });
+  await draft.click();
+  await expect(dialog.getByRole("button", { name: "Drafting update…" })).toBeDisabled();
+  expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", horseId: HORSE, kind: "syndicate" });
+  await page.clock.fastForward(35_000);
+  await expect(dialog.getByText("Stayblz AI took too long to draft this. Try again.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Draft update with Stayblz AI" })).toBeEnabled();
+  await expect(dialog.getByLabel("Caption (optional)")).toHaveValue("");
+});
+
+test("share horse feed draft recovers after an error and can retry", async ({ page }) => {
+  const api = await install(page, "fail-then-ok", "dark");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/account/horses");
+  await page.getByRole("button", { name: "Share Sample Mare", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Share Sample Mare" });
+  await sheet.getByRole("button", { name: "Post to the Feed" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share Sample Mare to the Feed" });
+  await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Draft update with Stayblz AI" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).click();
+  await expect(dialog.getByLabel("Caption (optional)")).toHaveValue("Sample Mare worked well this morning.");
+  expect(api.runs).toHaveLength(2);
+  expect(api.runs[0]).toMatchObject({ horse: "Sample Mare", sire: "Into Mischief", dam: "Leslie's Lady", horseId: HORSE, kind: "syndicate" });
+  const tap = await dialog.getByRole("button", { name: "Draft update with Stayblz AI" }).boundingBox();
+  expect(tap!.height).toBeGreaterThanOrEqual(44);
 });
 
 test("listing draft controls fit phone and desktop", async ({ page }) => {

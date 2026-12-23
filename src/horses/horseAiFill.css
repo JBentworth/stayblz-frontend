@@ -220,6 +220,7 @@
 }
 .haf-filled strong {
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
   font-variant-numeric: tabular-nums;
 }
 .haf-sources {

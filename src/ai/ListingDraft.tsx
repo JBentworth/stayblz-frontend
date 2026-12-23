@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAiOptional } from "./context";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { hasSuite, parseResult, type AiResult } from "./contract";
 import {
   LISTING_DRAFT_NOTE,
+  LISTING_DRAFT_TIMEOUT_COPY,
   LISTING_DRAFT_TIMEOUT_MS,
   LISTING_UNLOCK_COPY,
   listingDraftBody,
   listingDraftError,
+  listingDraftFromPayload,
   listingDraftText,
   type ListingDraftKind,
 } from "./listingDraft";
@@ -73,12 +75,24 @@ export default function ListingDraft({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [unlock, setUnlock] = useState(false);
+  const busyRef = useRef(false);
+  const runId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   if (!ai || ai.live !== true) return null;
   const access = ai;
 
   async function draft() {
-    if (busy || disabled) return;
+    if (busyRef.current || disabled) return;
     const name = horse.trim();
     if (!name) {
       setUnlock(false);
@@ -97,29 +111,53 @@ export default function ListingDraft({
       onResult?.(null);
       return;
     }
+
+    const id = ++runId.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     setUnlock(false);
     onResult?.(null);
+
+    let timedOut = false;
+    let timer = 0;
+    const watchdog = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+        reject(new ApiError(0, LISTING_DRAFT_TIMEOUT_COPY, "timeout"));
+      }, LISTING_DRAFT_TIMEOUT_MS);
+    });
+
     try {
-      const next = parseResult(
-        await api.post<unknown>("/api/ai/listing", listingDraftBody({ horse: name, sire, dam, horseId, kind }), {
+      const raw = await Promise.race([
+        api.post<unknown>("/api/ai/listing", listingDraftBody({ horse: name, sire, dam, horseId, kind }), {
           timeoutMs: LISTING_DRAFT_TIMEOUT_MS,
+          signal: controller.signal,
         }),
-      );
-      if (!next) {
-        setError("Stayblz AI returned no draft.");
-        return;
-      }
-      const text = listingDraftText(next, max);
+        watchdog,
+      ]);
+      if (!alive.current || id !== runId.current) return;
+      const next = parseResult(raw);
+      const text = listingDraftFromPayload(raw, max) || (next ? listingDraftText(next, max) : "");
       if (!text) {
         setError("Stayblz AI returned no draft.");
         return;
       }
-      onDraft(text, next);
-      onResult?.(next);
-      access.noteUsage(next.usage);
+      const result = next ?? parseResult({ body: text });
+      onDraft(text, result ?? next ?? parseResult({ summary: text })!);
+      onResult?.(result);
+      if (result) access.noteUsage(result.usage);
     } catch (reason) {
+      if (!alive.current || id !== runId.current) return;
+      if (timedOut || controller.signal.aborted) {
+        setUnlock(false);
+        setError(LISTING_DRAFT_TIMEOUT_COPY);
+        return;
+      }
       const failed = listingDraftError(reason);
       if (failed.payment) {
         access.goToBilling();
@@ -128,7 +166,11 @@ export default function ListingDraft({
       setUnlock(failed.unlock);
       setError(failed.unlock ? "" : failed.message);
     } finally {
-      setBusy(false);
+      window.clearTimeout(timer);
+      if (id === runId.current) {
+        busyRef.current = false;
+        if (alive.current) setBusy(false);
+      }
     }
   }
 
