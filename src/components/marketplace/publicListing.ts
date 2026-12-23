@@ -3,6 +3,7 @@ import { getListing, mediaUrl, pictureUrl } from "./media";
 import type { Listing } from "./options";
 import { isMarketplaceListingId, parsePedigreeFromText } from "../../share/marketplaceShare";
 import {
+  askingPriceFrom,
   parsePublicMarketplaceListing,
   type PublicMarketplaceListing,
 } from "../../share/marketplacePublicParse";
@@ -42,7 +43,7 @@ function listingFromMember(listing: Listing): PublicMarketplaceListing {
     location: listing.location,
     description: listing.description ?? "",
     photoUrl: photos.find((item) => item.url)?.url ?? null,
-    price: listing.price,
+    price: askingPriceFrom(extra) ?? (listing.price > 0 ? listing.price : undefined),
     photos,
     documents: listing.documents ?? [],
     sellerName: listing.sellerName,

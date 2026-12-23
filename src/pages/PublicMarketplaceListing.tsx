@@ -4,7 +4,6 @@ import { useAuth } from "../auth";
 import usePublicMotion from "../components/usePublicMotion";
 import PublicHeader from "../components/PublicHeader";
 import PublicFooter from "../components/PublicFooter";
-import BackButton from "../components/ui/BackButton";
 import FacebookSharePack from "../components/marketplace/FacebookSharePack";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
 import CatalogGallery from "../components/marketplace/CatalogGallery";
@@ -189,9 +188,28 @@ export default function PublicMarketplaceListing() {
   const papersLine = catalog?.repository.papersOnFile
     ? PAPERS_ON_FILE
     : (listing?.verified ?? []).map(honestPapersCopy).find((item) => /papers/i.test(item)) || "";
+  const askingPrice =
+    listing && typeof listing.price === "number" && Number.isFinite(listing.price) && listing.price > 0
+      ? formatPrice(listing.price)
+      : "";
+  const glance = listing
+    ? [
+        fact("Foaled", year ? String(year) : formatAge(listing.age)),
+        fact("Sex", labelOf(GENDERS, listing.gender)),
+        fact("Color", labelOf(COLORS, listing.color)),
+        fact("Breed", labelOf(BREEDS, listing.breed)),
+        fact("Location", listing.location),
+        fact("Consignor", catalog?.consignor || listing.sellerName || ""),
+      ].filter((item): item is { label: string; value: string } => !!item)
+    : [];
+  const listingType = listing?.type ? labelOf(TYPES, listing.type) : "";
+  const backTo = user ? "/marketplace" : "/";
 
   const body = (
     <div className={`pm mc mc-page${user ? " pm-signed-in gx-layer" : ""}`}>
+      <Link className="mc-back" to={backTo}>
+        Marketplace
+      </Link>
       {phase === "loading" && (
         <p className="mc-note" role="status">
           Loading this listing…
@@ -219,28 +237,30 @@ export default function PublicMarketplaceListing() {
             <div className="mc-hero">
               <CatalogGallery name={listing.name} media={catalog.media} />
               <div className="mc-title">
-                <p className="mc-kicker">Marketplace catalog</p>
+                <div className="mc-title-top">
+                  <p className="mc-kicker">Marketplace catalog</p>
+                  <div className="mc-badges">
+                    {listingType ? <span className="mc-badge">{listingType}</span> : null}
+                    {catalog.stateBred ? <span className="mc-badge">{catalog.stateBred}-bred</span> : null}
+                  </div>
+                </div>
                 <h1>{listing.name}</h1>
-                {catalog.stateBred ? <span className="mc-badge">{catalog.stateBred}-bred</span> : null}
                 {pedigree ? <p className="mc-pedigree">{pedigree}</p> : null}
                 {catalog.pedigree.damSire ? <p className="mc-meta">Broodmare sire {catalog.pedigree.damSire}</p> : null}
-                <p className="mc-meta">
-                  {[
-                    year ? `Foaled ${year}` : "",
-                    labelOf(GENDERS, listing.gender),
-                    labelOf(COLORS, listing.color),
-                    listing.heightIn ? formatHands(listing.heightIn) : "",
-                    listing.location,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                <p className={`mc-price${askingPrice ? "" : " is-inquiry"}`}>
+                  {askingPrice || "Price on inquiry"}
+                  {askingPrice && catalog.offerTerms ? <span> · {offerTermsLabel(catalog.offerTerms)}</span> : null}
                 </p>
-                {user && typeof listing.price === "number" && listing.price > 0 && (
-                  <p className="mc-meta">
-                    {formatPrice(listing.price)}
-                    {catalog.offerTerms ? ` · ${offerTermsLabel(catalog.offerTerms)}` : ""}
-                  </p>
-                )}
+                {glance.length ? (
+                  <dl className="mc-glance">
+                    {glance.map((item) => (
+                      <div key={item.label}>
+                        <dt>{item.label}</dt>
+                        <dd>{item.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
                 <div className="mc-actions">
                   {!listing.mine && (
                     <button
@@ -263,6 +283,11 @@ export default function PublicMarketplaceListing() {
                     Share to Facebook
                   </button>
                 </div>
+                <aside className="mc-consignor">
+                  <p className="mc-kicker">Consignor</p>
+                  <strong>{catalog.consignor || listing.sellerName || "Listed on Stayblz"}</strong>
+                  {papersLine ? <p className="mc-note">{papersLine}</p> : <p className="mc-note">Ask the seller for papers and viewing details.</p>}
+                </aside>
               </div>
             </div>
           </article>
@@ -503,7 +528,6 @@ function GuestShell({ children }: { children: ReactNode }) {
       </a>
       <PublicHeader />
       <main className="faq-main" id="listing-main">
-        <BackButton className="legal-back public-back" signedIn={false} />
         {children}
       </main>
       <PublicFooter />

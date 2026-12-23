@@ -1,5 +1,9 @@
 # Rollback
 
+## Marketplace listing gallery and asking price
+
+Added 2026-12-23 on top of main `72eed67801b76a9cada16c941fd1fedb2850c6b2`. `/marketplace/:id` shows uncropped listing photos, the asking price for signed-out visitors, and a Marketplace back link. There is no frontend schema. To take it down, revert this pull request. Main before this update is `72eed67801b76a9cada16c941fd1fedb2850c6b2`.
+
 ## Auction sale page first paint
 
 Added 2026-12-23 on top of main `127dc81b691c2fd6b1c6642c34498c4515ab8993`. `/auctions/:id` shows the sale header and the first hips page as soon as those two requests return. Later hip pages load two at a time. The full sales list is requested only if `sales/:id` fails. There is no frontend schema. To take it down, revert this pull request. Main before this update is `127dc81b691c2fd6b1c6642c34498c4515ab8993`.
