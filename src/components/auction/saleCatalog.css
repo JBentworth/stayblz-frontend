@@ -1336,6 +1336,69 @@ a.sc-entry-name {
   padding: 14px;
   border-radius: 16px;
 }
+.sc-match-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+  background: var(--gx-surface, rgba(255, 255, 255, 0.72));
+  color: var(--gx-text, #0b1324);
+}
+.sc-match-kicker,
+.sc-linked-badge {
+  margin: 0;
+  justify-self: start;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gx-muted, #64748b);
+}
+.sc-linked-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: color-mix(in srgb, var(--gx-surface-strong, rgba(255, 255, 255, 0.82)) 88%, transparent);
+  color: var(--gx-text-2, #334155);
+  box-shadow: inset 0 1px 0 var(--gx-highlight, rgba(255, 255, 255, 0.9));
+}
+.sc-find-hip,
+.sc-find-foaled,
+.sc-find-stats,
+.sc-hip-badge,
+.sc-suggest-year {
+  font-variant-numeric: tabular-nums;
+}
+.sc-find-hip { margin: 0; font-weight: 750; letter-spacing: 0.04em; }
+.sc-match-actions { display: grid; gap: 8px; }
+.sc-quiet-link {
+  justify-self: start;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--gx-muted, #64748b);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.sc-quiet-link:disabled { opacity: 0.6; cursor: default; }
+.sc-match-card .sc-open {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  color: var(--gx-accent-ink, #fff);
+  border-color: transparent;
+}
+.sc-catalog-block .sc-hip-badge {
+  background: color-mix(in srgb, var(--gx-text, #0b1324) 6%, transparent);
+  color: var(--gx-text-2, #334155);
+}
 .sc-find-card h3, .sc-find-sub, .sc-find-cross, .sc-find-foaled, .sc-find-stats, .sc-find-note { margin: 0; }
 .sc-find-card h3 { font-size: 1.15rem; }
 .sc-find-stats, .sc-find-note, .sc-source-link { font-size: 0.9rem; }

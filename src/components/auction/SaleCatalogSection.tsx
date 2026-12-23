@@ -11,11 +11,14 @@ import {
   catalogHousesForBreed,
   catalogMatchTitle,
   catalogNamesSelf,
+  catalogProfileExact,
   catalogSearchBreed,
   confirmCatalogHip,
+  dismissCatalogHip,
   dollars,
   followCatalogSearch,
   loadHorseCatalog,
+  unlinkCatalogHip,
   type CatalogQuery,
   type CatalogSearchHit,
   type CatalogSuggestion,
@@ -24,6 +27,11 @@ import {
 import "./saleCatalog.css";
 
 type CatalogState = { pages: SaleCatalogPage[]; suggested: CatalogSuggestion[]; example: boolean };
+type MatchKind = "exact" | "possible" | "linked";
+
+function hipKey(hit: { hipIndexId?: string; catalogPageId?: string; id?: string }): string {
+  return hit.hipIndexId || hit.id || hit.catalogPageId || "";
+}
 
 /** One card per sale catalog, newest first. Suggested index matches appear when catalog lookup is on. */
 export default function SaleCatalogSection({
@@ -33,6 +41,7 @@ export default function SaleCatalogSection({
   dam = "",
   year = "",
   breed = "",
+  mine = false,
 }: {
   horseId: string;
   horseName?: string;
@@ -40,12 +49,14 @@ export default function SaleCatalogSection({
   dam?: string;
   year?: string;
   breed?: string;
+  mine?: boolean;
 }) {
   const flags = useFeatures();
   const on = catalogScreensOn(flags);
   const [state, setState] = useState<CatalogState | null>(null);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  const [showHidden, setShowHidden] = useState(false);
 
   useEffect(() => {
     if (!on) {
@@ -54,6 +65,7 @@ export default function SaleCatalogSection({
     }
     const controller = new AbortController();
     setState(null);
+    setShowHidden(false);
     loadHorseCatalog(horseId, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setState(result);
@@ -66,24 +78,29 @@ export default function SaleCatalogSection({
 
   if (!on || !state) return null;
   const pages = Array.isArray(state.pages) ? state.pages : [];
-  const suggested = flags.catalogLookup
+  const saved = flags.catalogLookup
     ? (Array.isArray(state.suggested) ? state.suggested : []).filter((item) => !catalogNamesSelf(horseName, item.sire, item.dam))
     : [];
-  if (!flags.catalogLookup && pages.length === 0 && suggested.length === 0) return null;
-  const lookupEmpty = flags.catalogLookup && suggested.length === 0;
+  const hidden = saved.filter((item) => item.status === "dismissed");
+  const suggested = saved.filter((item) => item.status !== "dismissed" || (mine && showHidden));
+  if (!flags.catalogLookup && pages.length === 0 && saved.length === 0) return null;
+  const lookupEmpty = flags.catalogLookup && saved.length === 0;
 
-  async function decide(item: CatalogSuggestion, accept: boolean) {
+  async function decide(item: CatalogSuggestion, action: "confirm" | "dismiss" | "unlink") {
     if (busy) return;
     setBusy(item.id);
     setNote("");
     try {
-      await confirmCatalogHip(item.id, accept);
+      if (action === "confirm") await confirmCatalogHip(horseId, item.id);
+      else if (action === "dismiss") await dismissCatalogHip(horseId, item.id);
+      else await unlinkCatalogHip(horseId, item.id);
       setState((cur) => {
         if (!cur) return cur;
-        const next = accept
-          ? cur.suggested.map((row) => (row.id === item.id ? { ...row, status: "confirmed" as const, canConfirm: false } : row))
-          : cur.suggested.filter((row) => row.id !== item.id);
-        return { ...cur, suggested: next };
+        const nextStatus = action === "confirm" ? "confirmed" : action === "dismiss" ? "dismissed" : "suggested";
+        return {
+          ...cur,
+          suggested: cur.suggested.map((row) => (row.id === item.id ? { ...row, status: nextStatus, canConfirm: action !== "confirm" } : row)),
+        };
       });
     } catch (error) {
       setNote(error instanceof Error ? error.message : "That match could not be saved.");
@@ -109,10 +126,15 @@ export default function SaleCatalogSection({
           <li key={item.id}>
             <SuggestionCard
               horseId={horseId}
+              horseName={horseName}
+              sire={sire}
+              dam={dam}
               item={item}
+              mine={mine}
               busy={busy === item.id}
-              onConfirm={() => void decide(item, true)}
-              onReject={() => void decide(item, false)}
+              onConfirm={() => void decide(item, "confirm")}
+              onDismiss={() => void decide(item, "dismiss")}
+              onUnlink={() => void decide(item, "unlink")}
             />
           </li>
         ))}
@@ -131,12 +153,52 @@ export default function SaleCatalogSection({
           );
         })}
       </ul>
-      {lookupEmpty && pages.length === 0 && <CatalogAutoFind name={horseName} sire={sire} dam={dam} year={year} breed={breed} qhCatalogs={flags.qhCatalogs} />}
+      {!lookupEmpty && suggested.length === 0 && pages.length === 0 && (
+        <p className="sc-find-empty">No catalog page found yet</p>
+      )}
+      {lookupEmpty && pages.length === 0 && (
+        <CatalogAutoFind
+          horseId={horseId}
+          name={horseName}
+          sire={sire}
+          dam={dam}
+          year={year}
+          breed={breed}
+          mine={mine}
+          qhCatalogs={flags.qhCatalogs}
+          saved={saved}
+        />
+      )}
+      {mine && hidden.length > 0 && lookupEmpty === false && (
+        <button type="button" className="sc-quiet-link" onClick={() => setShowHidden((open) => !open)}>
+          {showHidden ? "Hide hidden matches" : "Show hidden matches"}
+        </button>
+      )}
     </section>
   );
 }
 
-function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: string; sire: string; dam: string; year: string; breed: string; qhCatalogs: boolean }) {
+function CatalogAutoFind({
+  horseId,
+  name,
+  sire,
+  dam,
+  year,
+  breed,
+  mine,
+  qhCatalogs,
+  saved,
+}: {
+  horseId: string;
+  name: string;
+  sire: string;
+  dam: string;
+  year: string;
+  breed: string;
+  mine: boolean;
+  qhCatalogs: boolean;
+  saved: CatalogSuggestion[];
+}) {
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -148,7 +210,17 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
   const [alertError, setAlertError] = useState("");
   const [checking, setChecking] = useState(false);
   const [trouble, setTrouble] = useState(false);
+  const [statusById, setStatusById] = useState<Record<string, CatalogSuggestion["status"]>>({});
+  const [showHidden, setShowHidden] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [acting, setActing] = useState("");
   const searchAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const next: Record<string, CatalogSuggestion["status"]> = {};
+    for (const item of saved) next[item.id] = item.status;
+    setStatusById(next);
+  }, [saved]);
 
   async function search(next: CatalogQuery, signal?: AbortSignal) {
     const text = [next.name, next.sire, next.dam].map((part) => part?.trim() ?? "").join("");
@@ -201,8 +273,35 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
     }
   }
 
-  const best = hits?.[0];
-  const rest = hits?.slice(1) ?? [];
+  async function decide(hit: CatalogSearchHit, action: "confirm" | "dismiss" | "unlink") {
+    const id = hipKey(hit);
+    if (acting) return;
+    if (!id) {
+      if (action === "dismiss") setHits((cur) => (cur ?? []).filter((row) => row !== hit));
+      return;
+    }
+    setActing(id);
+    setActionError("");
+    try {
+      if (action === "confirm") await confirmCatalogHip(horseId, id);
+      else if (action === "dismiss") await dismissCatalogHip(horseId, id);
+      else await unlinkCatalogHip(horseId, id);
+      setStatusById((cur) => ({ ...cur, [id]: action === "confirm" ? "confirmed" : action === "dismiss" ? "dismissed" : "suggested" }));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "That match could not be saved.");
+    } finally {
+      setActing("");
+    }
+  }
+
+  const visibleHits = (hits ?? []).filter((hit) => {
+    const status = statusById[hipKey(hit)];
+    return status !== "dismissed" || (mine && showHidden);
+  });
+  const hiddenCount = (hits ?? []).filter((hit) => statusById[hipKey(hit)] === "dismissed").length;
+  const best = visibleHits[0];
+  const rest = visibleHits.slice(1);
+  const exactShown = !!best && (statusById[hipKey(best)] === "confirmed" || catalogProfileExact(best, name, sire, dam));
   const closeNames = manual ? closeCatalogNames(suggestions, [draftName, draftSire, draftDam]) : [];
   return (
     <div className="sc-auto">
@@ -213,18 +312,44 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
         searchAbort.current = next;
         void search({ name: manual ? draftName : name, sire: manual ? draftSire : sire, dam: manual ? draftDam : dam }, next.signal);
       }}>Try again</button>}
+      {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
       {best && (
         <div className="sc-find-list-wrap">
-          <p className="sc-find-lead">{best.identity === "exact" ? "Found on the sale catalog." : "A match is a suggestion, not a confirmed pedigree."}</p>
           <ul className="sc-find-list">
-            <li><MatchLink hit={best} horseName={name} /></li>
+            <li>
+              <MatchLink
+                hit={best}
+                horseName={name}
+                sire={sire}
+                dam={dam}
+                mine={mine}
+                status={statusById[hipKey(best)] ?? "suggested"}
+                busy={!!hipKey(best) && acting === hipKey(best)}
+                onConfirm={() => void decide(best, "confirm")}
+                onDismiss={() => void decide(best, "dismiss")}
+                onUnlink={() => void decide(best, "unlink")}
+              />
+            </li>
           </ul>
           {rest.length > 0 && (
             <details className="sc-more-hits">
               <summary>Other possible pages</summary>
               <ul className="sc-find-list">
                 {rest.map((hit) => (
-                  <li key={hit.catalogPageId}><MatchLink hit={hit} horseName={name} /></li>
+                  <li key={hit.catalogPageId || hit.hipIndexId}>
+                    <MatchLink
+                      hit={hit}
+                      horseName={name}
+                      sire={sire}
+                      dam={dam}
+                      mine={mine}
+                      status={statusById[hipKey(hit)] ?? "suggested"}
+                      busy={!!hipKey(hit) && acting === hipKey(hit)}
+                      onConfirm={() => void decide(hit, "confirm")}
+                      onDismiss={() => void decide(hit, "dismiss")}
+                      onUnlink={() => void decide(hit, "unlink")}
+                    />
+                  </li>
                 ))}
               </ul>
             </details>
@@ -248,9 +373,14 @@ function CatalogAutoFind({ name, sire, dam, year, breed, qhCatalogs }: { name: s
           {alertError && <p className="form-error" role="alert">{alertError}</p>}
         </div>
       )}
-      {hits && (
+      {hits && !exactShown && (
         <button type="button" className="sc-wrong" onClick={() => setManual((open) => !open)}>
-          {manual ? "Hide correction" : "Wrong horse?"}
+          {manual ? "Hide catalog search" : "Search different catalog details"}
+        </button>
+      )}
+      {mine && hiddenCount > 0 && (
+        <button type="button" className="sc-quiet-link" onClick={() => setShowHidden((open) => !open)}>
+          {showHidden ? "Hide hidden matches" : "Show hidden matches"}
         </button>
       )}
       {manual && (
@@ -311,51 +441,73 @@ function sourceHouse(url: string): string {
   }
 }
 
-function MatchLink({ hit, horseName = "" }: { hit: CatalogSearchHit; horseName?: string }) {
-  const [confirmed, setConfirmed] = useState("");
-  const [confirmError, setConfirmError] = useState("");
-  async function confirm() {
-    const id = hit.hipIndexId || (hit.source === "index" ? hit.catalogPageId : "");
-    setConfirmError("");
-    if (!id) {
-      setConfirmed(horseName ? `Yes, this is ${horseName}.` : "Yes.");
-      return;
-    }
-    try {
-      await confirmCatalogHip(id, true);
-      setConfirmed(horseName ? `Yes, this is ${horseName}.` : "Saved.");
-    } catch (error) {
-      setConfirmError(error instanceof Error ? error.message : "That match could not be saved.");
-    }
-  }
+function matchKind(status: CatalogSuggestion["status"], exact: boolean): MatchKind {
+  if (status === "confirmed") return "linked";
+  return exact ? "exact" : "possible";
+}
+
+function MatchLink({
+  hit,
+  horseName = "",
+  sire = "",
+  dam = "",
+  mine = false,
+  status = "suggested",
+  busy = false,
+  onConfirm,
+  onDismiss,
+  onUnlink,
+}: {
+  hit: CatalogSearchHit;
+  horseName?: string;
+  sire?: string;
+  dam?: string;
+  mine?: boolean;
+  status?: CatalogSuggestion["status"];
+  busy?: boolean;
+  onConfirm: () => void;
+  onDismiss: () => void;
+  onUnlink: () => void;
+}) {
   const loc = useLocation();
   const from = loc.pathname + loc.search;
   const year = hit.foalingYear || "";
-  const found = hit.identity === "exact";
+  const exact = catalogProfileExact(hit, horseName, sire, dam);
+  const kind = matchKind(status, exact);
   const price = lineValue(hit, "Price");
   const buyer = lineValue(hit, "Buyer");
   const covering = lineValue(hit, "In foal to");
-  const note = hit.note || (!found ? lineValue(hit, "Why") : "");
+  const note = hit.note || (kind === "possible" ? lineValue(hit, "Why") : "");
   const fetched = fetchedOn(hit);
-  const subtitle = [hit.sale, hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : ""].filter(Boolean).join(" · ");
+  const hip = hit.hip && hit.hip !== "—" ? `Hip ${hit.hip}` : "";
   const foaled = /^\d{4}$/.test(year) ? `Foaled ${year}` : "";
   const stats = [price, buyer, covering ? `In foal to ${covering}` : ""].filter(Boolean).join(" · ");
+  const openTo = catalogHitPath(hit, from);
   return (
-    <article className="sc-find-card gx-glass">
-      <p className="sc-suggest-flag">{found ? "Found" : "Suggested match · Not verified"}</p>
+    <article className="sc-find-card sc-match-card gx-glass" data-match={kind}>
+      {kind === "linked" ? <p className="sc-linked-badge">Linked</p> : null}
+      {kind === "possible" ? <p className="sc-match-kicker">Possible catalog match</p> : null}
+      {kind === "exact" ? <p className="sc-match-kicker">Sale catalog</p> : null}
       <h3>{catalogMatchTitle(hit, horseName)}</h3>
-      {subtitle ? <p className="sc-find-sub">{subtitle}</p> : null}
+      {hit.sale ? <p className="sc-find-sub">{hit.sale}</p> : null}
+      {hip ? <p className="sc-find-hip">{hip}</p> : null}
       {(hit.sire || hit.dam) ? <p className="sc-find-cross">{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</p> : null}
       {foaled ? <p className="sc-find-foaled">{foaled}</p> : null}
       {stats ? <p className="sc-find-stats">{stats}</p> : null}
       {note ? <p className="sc-find-note">{note}</p> : null}
-      {horseName ? (
-        <button type="button" className="sc-tap is-quiet" onClick={() => void confirm()}>
-          {confirmed || `Is this ${horseName}?`}
-        </button>
+      {mine && kind === "possible" && horseName ? (
+        <div className="sc-match-actions">
+          <button type="button" className="sc-tap" disabled={busy} onClick={onConfirm}>{busy ? "Saving…" : `Link to ${horseName}`}</button>
+          <button type="button" className="sc-quiet-link" disabled={busy} onClick={onDismiss}>Not this horse</button>
+        </div>
       ) : null}
-      {confirmError ? <p className="form-error" role="alert">{confirmError}</p> : null}
-      <Link className="sc-tap sc-open" to={catalogHitPath(hit, from)} state={hit.built && catalogHitPath(hit, from).startsWith("/auction/catalog/built") ? { built: hit.built } : undefined}>Open catalog page</Link>
+      {mine && kind === "exact" ? (
+        <button type="button" className="sc-quiet-link" disabled={busy} onClick={onDismiss}>Not this horse</button>
+      ) : null}
+      {mine && kind === "linked" ? (
+        <button type="button" className="sc-quiet-link" disabled={busy} onClick={onUnlink}>Unlink</button>
+      ) : null}
+      <Link className="sc-tap sc-open" to={openTo} state={hit.built && openTo.startsWith("/auction/catalog/built") ? { built: hit.built } : undefined}>Open catalog page</Link>
       {hit.officialCatalogUrl ? (
         <a className="sc-source-link" href={hit.officialCatalogUrl} target="_blank" rel="noreferrer">
           Source: {sourceHouse(hit.officialCatalogUrl)}{fetched ? ` · fetched ${fetched}` : ""}
@@ -367,44 +519,65 @@ function MatchLink({ hit, horseName = "" }: { hit: CatalogSearchHit; horseName?:
 
 function SuggestionCard({
   horseId,
+  horseName,
+  sire,
+  dam,
   item,
+  mine,
   busy,
   onConfirm,
-  onReject,
+  onDismiss,
+  onUnlink,
 }: {
   horseId: string;
+  horseName: string;
+  sire: string;
+  dam: string;
   item: CatalogSuggestion;
+  mine: boolean;
   busy: boolean;
   onConfirm: () => void;
-  onReject: () => void;
+  onDismiss: () => void;
+  onUnlink: () => void;
 }) {
   const price = dollars(item.priceCents, item.currency);
   const hipId = /^https?:\/\//i.test(item.id) ? "" : item.id;
   const open = hipId ? `/auction/catalog/hip/${encodeURIComponent(hipId)}?horse=${encodeURIComponent(horseId)}` : "";
+  const exact = catalogProfileExact({ horseName: item.horseName, sire: item.sire, dam: item.dam }, horseName, sire, dam);
+  const kind = matchKind(item.status === "dismissed" ? "suggested" : item.status, exact);
   return (
-    <article className="sc-suggest gx-glass">
-      {item.status === "suggested" ? (
-        <p className="sc-suggest-flag">Suggested match · Not verified</p>
-      ) : item.purchased ? (
-        <p className="sc-suggest-flag">Yours to keep</p>
-      ) : null}
+    <article className="sc-suggest sc-match-card gx-glass" data-match={kind}>
+      {kind === "linked" ? <p className="sc-linked-badge">Linked</p> : null}
+      {kind === "possible" && item.status !== "dismissed" ? <p className="sc-match-kicker">Possible catalog match</p> : null}
+      {kind === "exact" ? <p className="sc-match-kicker">Sale catalog</p> : null}
+      {item.status === "dismissed" ? <p className="sc-match-kicker">Hidden match</p> : null}
+      {item.purchased ? <p className="sc-match-kicker">Yours to keep</p> : null}
       <p className="sc-suggest-sale">{item.saleName}</p>
       <p className="sc-hip-badge">Hip {item.hip}</p>
       <p className="sc-suggest-cross">{item.sire} × {item.dam}</p>
-      {item.year ? <p className="sc-suggest-year">{item.year}</p> : null}
-      {item.status === "suggested" && item.canConfirm && (
-        <div className="sc-suggest-actions">
-          <button type="button" className="sc-tap" disabled={busy} onClick={onConfirm}>{busy ? "Saving…" : "Confirm"}</button>
-          <button type="button" className="sc-tap is-quiet" disabled={busy} onClick={onReject}>Not this horse</button>
+      {item.year ? <p className="sc-suggest-year">Foaled {item.year}</p> : null}
+      {mine && item.status === "suggested" && kind === "possible" && horseName ? (
+        <div className="sc-match-actions">
+          <button type="button" className="sc-tap" disabled={busy} onClick={onConfirm}>{busy ? "Saving…" : `Link to ${horseName}`}</button>
+          <button type="button" className="sc-quiet-link" disabled={busy} onClick={onDismiss}>Not this horse</button>
         </div>
-      )}
+      ) : null}
+      {mine && item.status === "suggested" && kind === "exact" ? (
+        <button type="button" className="sc-quiet-link" disabled={busy} onClick={onDismiss}>Not this horse</button>
+      ) : null}
+      {mine && item.status === "confirmed" ? (
+        <button type="button" className="sc-quiet-link" disabled={busy} onClick={onUnlink}>Unlink</button>
+      ) : null}
+      {mine && item.status === "dismissed" && horseName ? (
+        <button type="button" className="sc-tap" disabled={busy} onClick={onConfirm}>{busy ? "Saving…" : `Link to ${horseName}`}</button>
+      ) : null}
       {open && price && !item.purchased ? (
         <>
           <Link className="sc-tap" to={open}>Unlock catalog page · {price}</Link>
           <p className="sc-pay-note">You're only charged if the page is found.</p>
         </>
       ) : open ? (
-        <Link className="sc-tap" to={open}>Open catalog page</Link>
+        <Link className="sc-tap sc-open" to={open}>Open catalog page</Link>
       ) : null}
       {item.officialCatalogUrl && (
         <a className="sc-source-link" href={item.officialCatalogUrl} target="_blank" rel="noreferrer">Source</a>

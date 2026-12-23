@@ -1232,7 +1232,7 @@ export async function followCatalogSearch(
   }
 }
 
-export type CatalogMatchStatus = "suggested" | "confirmed";
+export type CatalogMatchStatus = "suggested" | "confirmed" | "dismissed";
 
 /** A past-sale hip matched to a horse by sire, dam, and foaling year. */
 export interface CatalogSuggestion {
@@ -1349,23 +1349,30 @@ export function catalogProvenance(input: {
   return { line: parts.join(" · "), url };
 }
 
+function matchStatusOf(bag: Record<string, unknown>): CatalogMatchStatus {
+  const raw = str(bag.status ?? bag.match).toLowerCase();
+  if (raw === "confirmed" || raw === "linked") return "confirmed";
+  if (raw === "dismissed" || raw === "rejected" || raw === "hidden") return "dismissed";
+  return "suggested";
+}
+
 /** A suggested match needs both parents. A hip the reader opened needs only one (some sale lists print no dam). */
 function suggestionFrom(value: unknown, canConfirm: boolean, needsBoth = true): CatalogSuggestion | null {
   const bag = record(value);
   if (!bag) return null;
-  if (bag.status === "rejected" || bag.match === "rejected") return null;
   const id = catalogRecordId(bag.hipIndexId ?? bag.hip_index_id) || catalogRecordId(bag.id) || catalogRecordId(bag.hipId ?? bag.hip_id);
   const sire = str(bag.sire);
   const dam = str(bag.dam);
   if (!id || (needsBoth ? !sire || !dam : !sire && !dam)) return null;
   const sale = record(bag.sale);
+  const saleName = str(bag.saleName ?? bag.sale_name) || (typeof bag.sale === "string" ? bag.sale.trim() : "") || str(sale?.name) || "Sale";
   return {
     id,
-    status: bag.status === "confirmed" || bag.match === "confirmed" ? "confirmed" : "suggested",
-    saleName: str(bag.saleName ?? bag.sale_name ?? sale?.name) || "Sale",
+    status: matchStatusOf(bag),
+    saleName,
     saleDate: str(bag.saleDate ?? bag.sale_date ?? sale?.date),
     hip: str(bag.hip ?? bag.hipNo ?? bag.hip_no) || "—",
-    horseName: str(bag.title) || str(record(bag.header)?.name),
+    horseName: str(bag.title ?? bag.horseName ?? bag.horse_name ?? bag.displayName ?? bag.display_name ?? bag.name) || str(record(bag.header)?.name),
     sire,
     dam,
     year: str(bag.year ?? bag.foalingYear ?? bag.foaling_year),
@@ -1380,9 +1387,32 @@ function suggestionFrom(value: unknown, canConfirm: boolean, needsBoth = true): 
 
 export function suggestionsFrom(body: unknown): CatalogSuggestion[] {
   const bag = record(body);
-  const list = Array.isArray(bag?.suggested) ? bag.suggested : [];
+  const list = Array.isArray(bag?.suggestions)
+    ? bag.suggestions
+    : Array.isArray(bag?.suggested)
+      ? bag.suggested
+      : [];
   const canConfirm = bag?.canConfirm === true || bag?.can_confirm === true;
   return list.map((item) => suggestionFrom(item, canConfirm)).filter((item): item is CatalogSuggestion => !!item);
+}
+
+function missingRoute(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 405);
+}
+
+async function postHorseHip(horseId: string, hipId: string, action: "confirm" | "dismiss" | "unlink"): Promise<void> {
+  const horse = encodeURIComponent(horseId);
+  const hip = encodeURIComponent(hipId);
+  try {
+    await api.post(`/api/horses/${horse}/catalog-hips/${hip}/${action}`, {});
+  } catch (error) {
+    if (!missingRoute(error)) throw error;
+    if (action === "confirm") {
+      await api.post(`/api/catalog-hips/${hip}/confirm`, { horseId });
+      return;
+    }
+    await api.post(`/api/catalog-hips/${hip}/${action}`, { horseId });
+  }
 }
 
 /** Stayblz card fee: 3.9% of the page price plus 30¢, rounded to the nearest cent. */
@@ -1443,8 +1473,34 @@ export async function loadCatalogHip(id: string, signal?: AbortSignal): Promise<
   return suggestionFrom(record(bag?.hip) ?? record(bag?.preview) ?? body, false, false);
 }
 
-export async function confirmCatalogHip(id: string, accept: boolean): Promise<void> {
-  await api.post(`/api/catalog-hips/${encodeURIComponent(id)}/confirm`, { accept });
+export async function confirmCatalogHip(horseId: string, hipId: string): Promise<void> {
+  if (!horseId || !hipId) throw new Error("Choose the horse this catalog belongs to.");
+  await postHorseHip(horseId, hipId, "confirm");
+}
+
+export async function dismissCatalogHip(horseId: string, hipId: string): Promise<void> {
+  if (!horseId || !hipId) throw new Error("Choose the horse this catalog belongs to.");
+  await postHorseHip(horseId, hipId, "dismiss");
+}
+
+export async function unlinkCatalogHip(horseId: string, hipId: string): Promise<void> {
+  if (!horseId || !hipId) throw new Error("Choose the horse this catalog belongs to.");
+  await postHorseHip(horseId, hipId, "unlink");
+}
+
+/** Name, sire, and dam all agree with this profile. An unnamed catalog title is not an exact name match. */
+export function catalogProfileExact(
+  hit: { displayName?: string; horseName?: string; sire?: string; dam?: string; identity?: string },
+  horseName: string,
+  sire: string,
+  dam: string,
+): boolean {
+  if (hit.identity === "exact") return true;
+  const asked = catalogNameKey(horseName);
+  const given = catalogNameKey(hit.displayName || hit.horseName || "");
+  const sireOk = !!catalogNameKey(sire) && catalogNameKey(hit.sire || "") === catalogNameKey(sire);
+  const damOk = !!catalogNameKey(dam) && catalogNameKey(hit.dam || "") === catalogNameKey(dam);
+  return !!asked && !!given && asked === given && sireOk && damOk;
 }
 
 export function unlockQuoteFrom(body: unknown): UnlockQuote | null {

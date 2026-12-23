@@ -116,20 +116,39 @@ async function mockApi(page: Page) {
         },
       });
     }
+    if (path === `/api/community/horses/${HORSE}`) {
+      return route.fulfill({
+        json: {
+          horse: {
+            id: HORSE, ownerId: member.id, name: "Sota Summers", breed: "Thoroughbred", sex: "filly", foaledYear: 2022,
+            color: "Bay", sire: "Omaha Beach", dam: "Blenheim Palace", status: "active", trainer: "", location: "",
+            description: "", owned: false, registryDocumented: false, mine: true, role: "lead", visibility: "members",
+            coverImageId: "", stats: null, images: [], records: [],
+            owner: { id: member.id, name: "Member User", headline: "Owner", isFollowing: false, me: true },
+          },
+        },
+      });
+    }
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path.includes("/sales-history")) return route.fulfill({ json: { rows: [] } });
     if (path === `/api/horses/${HORSE}/catalog-pages`) {
       return route.fulfill({
         json: {
           pages: [],
           canConfirm: true,
-          suggested: [
+          suggestions: [
             { ...preview, status: script.status },
             { ...preview, id: "hip-self", hip: "999", sire: "Tapit", dam: "Sota Summers", saleName: "Not this mare" },
           ],
         },
       });
     }
-    if (path === `/api/catalog-hips/${HIP}/confirm` && request.method() === "POST") {
+    if ((path === `/api/horses/${HORSE}/catalog-hips/${HIP}/confirm` || path === `/api/catalog-hips/${HIP}/confirm`) && request.method() === "POST") {
       script.status = "confirmed";
+      return route.fulfill({ json: { ok: true } });
+    }
+    if ((path === `/api/horses/${HORSE}/catalog-hips/${HIP}/unlink` || path === `/api/catalog-hips/${HIP}/unlink`) && request.method() === "POST") {
+      script.status = "suggested";
       return route.fulfill({ json: { ok: true } });
     }
     if (path === `/api/catalog-hips/${HIP}` && request.method() === "GET") {
@@ -171,7 +190,7 @@ async function mockApi(page: Page) {
     }
     if (path === "/api/community/search") return route.fulfill({ json: { people: [], horses: [] } });
     if (path === "/api/search/alerts" && request.method() === "POST") return route.fulfill({ status: 201, json: { ok: true } });
-    return route.fulfill({ status: 404, json: { error: "Not found" } });
+    return route.fulfill({ json: {} });
   });
 }
 
@@ -182,7 +201,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
 
   async function profile(width: number) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
-    await page.goto(`/racing/horses/${HORSE}`);
+    await page.goto(`/community/horses/${HORSE}`);
     await expect(page.getByRole("region", { name: "Sale catalog" })).toBeVisible();
     await noOverflow(page);
   }
@@ -190,14 +209,14 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   script.paywall = true;
   script.status = "suggested";
   await profile(390);
-  await expect(page.getByText("Suggested match · Not verified")).toBeVisible();
+  await expect(page.getByText("Possible catalog match")).toBeVisible();
   await expect(page.getByText("Fasig-Tipton Kentucky October Yearlings")).toBeVisible();
   await expect(page.getByText("Omaha Beach × Blenheim Palace")).toBeVisible();
   await expect(page.getByText("Hip 999")).toHaveCount(0);
   await expect(page.getByText("Not this mare")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unlock catalog page · $15" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Source" })).toHaveAttribute("href", OFFICIAL);
-  const confirm = page.getByRole("button", { name: "Confirm" });
+  const confirm = page.getByRole("button", { name: "Link to Sota Summers" });
   await expect(confirm).toBeVisible();
   expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator("select")).toHaveCount(0);
@@ -208,8 +227,9 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await fullPageShot(page, "catalog-lookup-suggested-1280.png");
   await profile(1440);
 
-  await page.getByRole("button", { name: "Confirm" }).click();
-  await expect(page.getByText("Suggested match · Not verified")).toHaveCount(0);
+  await page.getByRole("button", { name: "Link to Sota Summers" }).click();
+  await expect(page.getByText("Possible catalog match")).toHaveCount(0);
+  await expect(page.getByText("Linked")).toBeVisible();
   await fullPageShot(page, "catalog-lookup-confirmed-1280.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#sc-section-title").evaluate((el) => el.scrollIntoView({ block: "center" }));
