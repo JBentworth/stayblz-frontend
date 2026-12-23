@@ -2,7 +2,11 @@
 
 ## Feed and share AI drafts keep the typed cue
 
-Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`, then merged with main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`. Feed **Draft update with Stayblz AI** and Share horse send the typed update or caption as `notes` on `POST /api/ai/listing`. Blank cues are omitted. Marketplace **1-Click Enhance with Stayblz AI** still sends the listing description as `notes`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`.
+Added 2026-12-23 on top of main `347bb405aae3fb2c42e829bbe4821b049c75ea5f`, then merged with main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f` and `7ff1af806f8a4872e9c641c255432e6991bea905`. Feed **Draft update with Stayblz AI** and Share horse send the typed update or caption as `notes` on `POST /api/ai/listing`. Blank cues are omitted. Marketplace **1-Click Enhance with Stayblz AI** still sends the listing description as `notes`. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7ff1af806f8a4872e9c641c255432e6991bea905`.
+
+## Horse page chart, header starts, and history loading
+
+Added 2026-12-23 on top of main `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`. Flagged `/h/ff_…` pages keep an open race chart across a history refetch, use the loaded race list for header Starts, and hide the career-history spinner once races are listed. Polling stops after 4 tries. The change stays off unless `/api/features` sends `horsePageHistory1223` or `VITE_FLAG_HORSE_PAGE_HISTORY_1223` is on. There is no frontend schema. To take it down, leave the flag off or revert this pull request. Main before this update is `d9c0caeb034afa8787c71ca0afd5ac0018c1474f`.
 
 ## Alert sheet push-first framing
 
