@@ -47,6 +47,16 @@ export function marketplaceSharePath(id: string): string {
   return `/share/marketplace/${encodeURIComponent(id.trim())}`;
 }
 
+/** Public JSON for a signed-out listing page. Never the Open Graph HTML share route. */
+export function publicMarketplaceListingApiPath(id: string): string {
+  return `/api/public/marketplace/listings/${encodeURIComponent(id.trim())}`;
+}
+
+/** Public Marketplace catalog used when a listing id is missing from the detail route. */
+export function publicMarketplaceListApiPath(page = 0): string {
+  return `/api/public/marketplace?page=${page}`;
+}
+
 /** Canonical Open Graph URL Facebook should crawl. */
 export function marketplaceShareUrl(id: string): string {
   const clean = id.trim();

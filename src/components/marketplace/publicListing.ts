@@ -1,7 +1,12 @@
 import { api, ApiError } from "../../api";
 import { getListing, mediaUrl, pictureUrl } from "./media";
 import type { Listing } from "./options";
-import { isMarketplaceListingId, parsePedigreeFromText } from "../../share/marketplaceShare";
+import {
+  isMarketplaceListingId,
+  parsePedigreeFromText,
+  publicMarketplaceListApiPath,
+  publicMarketplaceListingApiPath,
+} from "../../share/marketplaceShare";
 import {
   parsePublicMarketplaceListing,
   type PublicMarketplaceListing,
@@ -64,7 +69,7 @@ async function readJson(path: string, signal?: AbortSignal): Promise<unknown | n
 
 async function fromPublicCatalog(id: string, signal?: AbortSignal): Promise<PublicMarketplaceListing | null> {
   for (let page = 0; page < 8; page++) {
-    const body = await readJson(`/api/public/marketplace?page=${page}`, signal);
+    const body = await readJson(publicMarketplaceListApiPath(page), signal);
     const root = body && typeof body === "object" ? (body as { listings?: unknown; more?: unknown }) : null;
     const listings = Array.isArray(root?.listings) ? root.listings : [];
     const found = listings.find((item) => item && typeof item === "object" && (item as { id?: string }).id === id);
@@ -91,12 +96,9 @@ export async function loadPublicMarketplaceListing(
   }
   // Signed-out reads use the public JSON listing. `/api/share/marketplace/:id` is Open Graph HTML
   // for Facebook crawlers and must never be requested by this page.
-  const attempts = [`/api/public/marketplace/listings/${encodeURIComponent(id)}`];
-  for (const path of attempts) {
-    const body = await readJson(path, options.signal);
-    const parsed = body ? parsePublicMarketplaceListing(id, body) : null;
-    if (parsed) return parsed;
-  }
+  const body = await readJson(publicMarketplaceListingApiPath(id), options.signal);
+  const parsed = body ? parsePublicMarketplaceListing(id, body) : null;
+  if (parsed) return parsed;
   const fallback = await fromPublicCatalog(id, options.signal);
   if (fallback) return fallback;
   throw new Error("This listing is no longer available.");

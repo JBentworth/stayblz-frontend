@@ -135,7 +135,12 @@ export default function FacebookSharePack({
             <span>Share link</span>
             <a href={shareUrl}>{shareUrl}</a>
           </p>
-          <button type="button" className="fsp-btn fsp-btn-primary" onClick={() => void copyPost()}>
+          <button
+            type="button"
+            className="fsp-btn fsp-btn-primary"
+            onClick={() => void copyPost()}
+            aria-live="polite"
+          >
             {copied ? "Copied" : "Copy post & link"}
           </button>
           {copyError && (

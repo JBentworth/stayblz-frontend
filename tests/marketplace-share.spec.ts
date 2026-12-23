@@ -14,14 +14,24 @@ const listing = {
   gender: "colt",
   color: "chestnut",
   age: 2,
+  foaledYear: 2024,
   heightIn: 62,
   location: "Lexington, Kentucky",
+  price: 45000,
   description: "A balanced colt with a quiet mind.",
   photoUrl: `/api/public/marketplace/photos/${PHOTO}`,
   photos: [{ id: PHOTO, url: `/api/public/marketplace/photos/${PHOTO}` }],
   documents: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Coggins.pdf", size: 12000 }],
-  verified: ["Papers reviewed"],
+  repository: { papersOnFile: true },
+  verifiedFacts: ["Papers reviewed"],
+  sellerName: "Bluegrass Farm",
+  sellerHandle: "bluegrass",
+  featured: false,
+  createdAt: "2026-12-23T00:00:00.000Z",
+  shareUrl: `https://stayblz-app.com/share/marketplace/${ID}`,
 };
+
+const SHARE_HTML = `<!doctype html><html><head><title>Gold Furlong</title></head><body>Open Graph preview</body></html>`;
 
 async function mockGuest(page: Page) {
   const requested: string[] = [];
@@ -33,11 +43,7 @@ async function mockGuest(page: Page) {
       return route.fulfill({ status: 401, json: { error: "Sign in" } });
     }
     if (path === `/api/share/marketplace/${ID}`) {
-      return route.fulfill({
-        status: 200,
-        contentType: "text/html",
-        body: "<html><body>Open Graph preview</body></html>",
-      });
+      return route.fulfill({ status: 200, contentType: "text/html", body: SHARE_HTML });
     }
     if (path === `/api/public/marketplace/listings/${ID}`) {
       return route.fulfill({ json: { listing } });
@@ -73,13 +79,33 @@ test("signed-out visitors can read a marketplace listing without being sent to l
   await expect(page.getByText("Registry papers on file")).toBeVisible();
   await expect(page.getByText("Verified owner")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /Gold Furlong photo/ })).toBeVisible();
+  expect(requested).toContain(`/api/public/marketplace/listings/${ID}`);
+  expect(requested.filter((path) => path.startsWith("/api/share/marketplace/"))).toEqual([]);
+});
+
+test("signed-out listing never calls the Open Graph HTML share route", async ({ page }) => {
+  const requested = await mockGuest(page);
+  await page.goto(`/marketplace/${ID}`);
+  await expect(page.getByRole("heading", { name: "Gold Furlong" })).toBeVisible();
+  await expect(page.getByText("This listing couldn't be loaded")).toHaveCount(0);
+  expect(requested).toContain(`/api/public/marketplace/listings/${ID}`);
+  expect(requested.some((path) => path.includes("/api/share/marketplace/"))).toBe(false);
 });
 
 test("signed-out listing actions go to login with returnTo", async ({ page }) => {
   await mockGuest(page);
+  const login = new RegExp(`/login\\?returnTo=${encodeURIComponent(`/marketplace/${ID}`)}`);
   await page.goto(`/marketplace/${ID}`);
   await page.getByRole("button", { name: "Message seller" }).click();
-  await expect(page).toHaveURL(new RegExp(`/login\\?returnTo=${encodeURIComponent(`/marketplace/${ID}`)}`));
+  await expect(page).toHaveURL(login);
+
+  await page.goto(`/marketplace/${ID}`);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(login);
+
+  await page.goto(`/marketplace/${ID}`);
+  await page.getByRole("button", { name: "Make offer / Inquire" }).click();
+  await expect(page).toHaveURL(login);
 });
 
 test("Share to Facebook pack copies group-safe text and offers the photo card", async ({ page, context }) => {
@@ -97,7 +123,9 @@ test("Share to Facebook pack copies group-safe text and offers the photo card", 
   await expect(post).not.toHaveValue(/\$/);
   await pack.getByRole("button", { name: "Copy post & link" }).click();
   await expect(pack.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(pack.getByText("Copied", { exact: true })).toHaveCount(1);
   await expect(pack.getByRole("status").filter({ hasText: /^Copied$/ })).toHaveCount(0);
+  await expect(pack.locator(".fsp-ok")).toHaveCount(0);
   await expect(pack.getByRole("img", { name: /Stayblz photo card preview/ })).toBeVisible();
   await expect(pack.getByRole("button", { name: "Download graphic (PNG)" })).toBeEnabled();
   await expect(pack.getByRole("link", { name: "Share to Facebook" })).toHaveAttribute(
