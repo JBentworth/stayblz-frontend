@@ -323,7 +323,9 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
             </>
           )}
-          {!quietStats && (
+        </div>
+        {!quietStats && (
+          <div className="cm-horse-hero-metrics">
             <dl className="cm-big-stats">
               <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
               <div><dt>Record</dt><dd>{stats.wins}-{stats.places}-{stats.shows}</dd></div>
@@ -332,16 +334,16 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                 <div className="is-wide"><dt>Earnings</dt><dd>{money(earningsCents)}</dd></div>
               )}
             </dl>
-          )}
-          {stats.starts > 0 && (
-            <div className="cm-itm" aria-label={`In the money ${itm}% of starts`}>
-              <span>In the money</span>
-              <span className="cm-meter"><span style={{ width: `${itm}%` }} /></span>
-              <strong>{itm}%</strong>
-            </div>
-          )}
-          {!trainer && listedBy}
-        </div>
+            {stats.starts > 0 && (
+              <div className="cm-itm" aria-label={`In the money ${itm}% of starts`}>
+                <span>In the money</span>
+                <span className="cm-meter"><span style={{ width: `${itm}%` }} /></span>
+                <strong>{itm}%</strong>
+              </div>
+            )}
+          </div>
+        )}
+        {!trainer && <div className="cm-horse-hero-listed">{listedBy}</div>}
       </section>
 
       {barn && !trainer && <BarnCard barn={barn} />}

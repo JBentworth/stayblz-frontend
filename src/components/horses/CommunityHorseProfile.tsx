@@ -79,6 +79,8 @@ export default function CommunityHorseProfile({
           {actions ? <div className="ch-actions">{actions}</div> : null}
           <p className="care-badge is-muted">Unverified</p>
           <p className="care-note">{OWNERSHIP_DISCLAIMER}</p>
+        </div>
+        <div className="cm-horse-hero-metrics">
           <dl className="cm-big-stats">
             <div>
               <dt>Starts</dt>
@@ -106,10 +108,10 @@ export default function CommunityHorseProfile({
           ) : view.starts === 0 || view.starts == null ? (
             <p className="cm-muted">In the money —</p>
           ) : null}
-          <div className="ch-source">
-            <small>{view.sourceLabel}</small>
-            <strong>{view.sourceName}</strong>
-          </div>
+        </div>
+        <div className="ch-source">
+          <small>{view.sourceLabel}</small>
+          <strong>{view.sourceName}</strong>
         </div>
       </section>
 
