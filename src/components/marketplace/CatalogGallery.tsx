@@ -1,5 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { videoRoleLabel, type CatalogMedia } from "./catalogParse";
+
+function pageTheme() {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
 
 function PlayMark() {
   return (
@@ -61,23 +66,41 @@ export default function CatalogGallery({
   const [index, setIndex] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const [broken, setBroken] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const countRef = useRef(items.length);
+  countRef.current = items.length;
   const current = items[Math.min(index, Math.max(items.length - 1, 0))];
+  const go = (step: number) => {
+    const count = countRef.current;
+    if (!count) return;
+    setIndex((value) => (value + step + count) % count);
+    setBroken(false);
+  };
 
   useEffect(() => {
     setIndex(0);
     setBroken(false);
+    setLightbox(false);
   }, [name, items.length]);
 
   useEffect(() => {
     if (!lightbox) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setLightbox(false);
-      if (event.key === "ArrowRight") setIndex((value) => (items.length ? (value + 1) % items.length : 0));
-      if (event.key === "ArrowLeft") setIndex((value) => (items.length ? (value - 1 + items.length) % items.length : 0));
+      if (event.key === "ArrowRight") go(1);
+      if (event.key === "ArrowLeft") go(-1);
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [lightbox, items.length]);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus();
+    };
+  }, [lightbox]);
 
   if (!items.length) {
     return (
@@ -107,18 +130,23 @@ export default function CatalogGallery({
       ) : (
         <span className="mc-stage-fallback">{current.kind === "video" ? "Video preview unavailable" : "Photo unavailable"}</span>
       )}
-      {current.label ? <span className="mc-stage-label">{current.label}</span> : null}
-      {items.length > 1 ? (
-        <span className="mc-stage-count" aria-live="polite">
-          {index + 1} / {items.length}
-        </span>
+      {picture && !broken && current.kind !== "video" ? (
+        <button type="button" className="mc-stage-expand" onClick={() => setLightbox(true)} aria-label={`Expand ${name} photo`}>
+          Expand
+        </button>
       ) : null}
+      {current.label ? <span className="mc-stage-label">{current.label}</span> : null}
     </div>
   );
 
   return (
     <div className="mc-gallery">
       {stage}
+      {items.length > 1 ? (
+        <span className="mc-stage-count" aria-live="polite">
+          {index + 1} / {items.length}
+        </span>
+      ) : null}
       {items.length > 1 ? (
         <div className="mc-thumbs" role="tablist" aria-label="Listing photos and videos">
           {items.map((item, itemIndex) => (
@@ -135,14 +163,45 @@ export default function CatalogGallery({
           ))}
         </div>
       ) : null}
-      {lightbox && current.kind !== "video" && picture && !broken ? (
-        <div className="mc-lightbox" role="dialog" aria-modal="true" aria-label={`${name} photo`}>
-          <button type="button" className="mc-lightbox-close" onClick={() => setLightbox(false)}>
-            Close
-          </button>
-          <img src={picture} alt={`${name} ${current.label || `photo ${index + 1}`}`} />
-        </div>
-      ) : null}
+      {lightbox && picture && !broken
+        ? createPortal(
+            <div
+              className="mc-lightbox gx-layer"
+              data-theme={pageTheme()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${name} photo ${index + 1} of ${items.length}`}
+              onClick={(event) => event.target === event.currentTarget && setLightbox(false)}
+            >
+              <button
+                ref={closeRef}
+                type="button"
+                className="mc-lightbox-close"
+                onClick={() => setLightbox(false)}
+                aria-label="Close"
+              >
+                Close
+              </button>
+              {items.length > 1 ? (
+                <>
+                  <button type="button" className="mc-lightbox-nav is-prev" onClick={() => go(-1)} aria-label="Previous photo">
+                    ‹
+                  </button>
+                  <button type="button" className="mc-lightbox-nav is-next" onClick={() => go(1)} aria-label="Next photo">
+                    ›
+                  </button>
+                </>
+              ) : null}
+              <img src={picture} alt={`${name} ${current.label || `photo ${index + 1}`}`} />
+              {items.length > 1 ? (
+                <span className="mc-lightbox-count" aria-live="polite">
+                  {index + 1} / {items.length}
+                </span>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

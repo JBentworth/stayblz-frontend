@@ -21,6 +21,7 @@ const listing = {
   photos: [{ id: PHOTO, url: `/api/public/marketplace/photos/${PHOTO}` }],
   documents: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Coggins.pdf", size: 12000 }],
   verified: ["Papers reviewed"],
+  price: 45000,
 };
 
 async function mockGuest(page: Page) {
@@ -65,14 +66,16 @@ test("signed-out visitors can read a marketplace listing without being sent to l
   expect(requested).toContain(`/api/public/marketplace/listings/${ID}`);
   expect(requested.some((path) => path.startsWith("/api/share/marketplace/"))).toBe(false);
   await expect(page.getByText("Into Mischief × Leslie's Lady")).toBeVisible();
-  await expect(page.getByText("Thoroughbred", { exact: true })).toBeVisible();
-  await expect(page.getByText("Colt", { exact: true })).toBeVisible();
-  await expect(page.getByText("Chestnut", { exact: true })).toBeVisible();
+  await expect(page.getByText("Thoroughbred", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Colt", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Chestnut", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Lexington, Kentucky").first()).toBeVisible();
   await expect(page.getByText("A balanced colt with a quiet mind.")).toBeVisible();
-  await expect(page.getByText("Registry papers on file")).toBeVisible();
+  await expect(page.getByText("Registry papers on file").first()).toBeVisible();
   await expect(page.getByText("Verified owner")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /Gold Furlong photo/ })).toBeVisible();
+  await expect(page.getByText("$45,000")).toBeVisible();
+  await expect(page.locator("a.mc-back")).toHaveAttribute("href", "/");
 });
 
 test("signed-out listing actions go to login with returnTo", async ({ page }) => {

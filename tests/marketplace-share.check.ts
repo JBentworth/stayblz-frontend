@@ -9,7 +9,7 @@ import {
   parsePedigreeFromText,
   stripCommerceWords,
 } from "../src/share/marketplaceShare.ts";
-import { parsePublicMarketplaceListing } from "../src/share/marketplacePublicParse.ts";
+import { askingPriceFrom, parsePublicMarketplaceListing } from "../src/share/marketplacePublicParse.ts";
 
 const listing = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -81,4 +81,18 @@ test("public listing parser keeps photos, pedigree and description", () => {
   assert.equal(parsed?.photos[0]?.url, "/api/public/marketplace/photos/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
   assert.equal(stripCommerceWords("Buy now for $12,000"), "for");
   assert.equal(containsCommerceWords(stripCommerceWords("Buy now for $12,000")), false);
+});
+
+test("public listing parser reads every asking-price field name", () => {
+  assert.equal(askingPriceFrom({ price: 100000 }), 100000);
+  assert.equal(askingPriceFrom({ price: "100000" }), 100000);
+  assert.equal(askingPriceFrom({ askingPrice: 6500 }), 6500);
+  assert.equal(askingPriceFrom({ asking_price: "$25,000" }), 25000);
+  assert.equal(askingPriceFrom({ priceCents: 12500000 }), 125000);
+  assert.equal(askingPriceFrom({ price_cents: "4500000" }), 45000);
+  assert.equal(askingPriceFrom({ price_display: "$100,000" }), 100000);
+  const parsed = parsePublicMarketplaceListing(listing.id, {
+    listing: { id: listing.id, name: "Gold Furlong", price_cents: 10000000 },
+  });
+  assert.equal(parsed?.price, 100000);
 });

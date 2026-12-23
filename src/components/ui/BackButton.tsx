@@ -42,6 +42,7 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (pathname.startsWith("/tv/")) return { to: "/tv", label: "Stayblz TV" };
   if (pathname.startsWith("/community/")) return { to: "/community", label: "Feeds" };
   if (pathname.startsWith("/pps/")) return { to: "/pps", label: "Past performances" };
+  if (/^\/marketplace\/[^/]+$/.test(pathname)) return signedIn ? { to: "/marketplace", label: "Marketplace" } : { to: "/", label: "Marketplace" };
   return home;
 }
 

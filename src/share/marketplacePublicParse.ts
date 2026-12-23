@@ -34,6 +34,59 @@ const asRecord = (value: unknown): Loose | null =>
 const asString = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const asNumber = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
+function asFiniteNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string") return null;
+  const cleaned = value.trim().replace(/[$,\s]/g, "");
+  if (!cleaned) return null;
+  const next = Number(cleaned);
+  return Number.isFinite(next) ? next : null;
+}
+
+function firstPositive(values: unknown[]): number | null {
+  for (const value of values) {
+    const next = asFiniteNumber(value);
+    if (next != null && next > 0) return next;
+  }
+  return null;
+}
+
+/** Asking price in dollars from every public field name the listing APIs have used. */
+export function askingPriceFrom(listing: Loose, root: Loose = listing): number | undefined {
+  const dollars = firstPositive([
+    listing.price,
+    listing.askingPrice,
+    listing.asking_price,
+    listing.priceDollars,
+    listing.price_dollars,
+    root.price,
+    root.askingPrice,
+    root.asking_price,
+  ]);
+  if (dollars != null) return dollars;
+  const cents = firstPositive([
+    listing.priceCents,
+    listing.price_cents,
+    listing.askingPriceCents,
+    listing.asking_price_cents,
+    root.priceCents,
+    root.price_cents,
+    root.askingPriceCents,
+    root.asking_price_cents,
+  ]);
+  if (cents != null) return cents / 100;
+  const display = firstPositive([
+    listing.priceDisplay,
+    listing.price_display,
+    listing.priceFormatted,
+    listing.askingPriceDisplay,
+    root.priceDisplay,
+    root.price_display,
+    root.priceFormatted,
+  ]);
+  return display ?? undefined;
+}
+
 function photoUrlFrom(value: unknown): string {
   if (typeof value === "string" && value.trim()) {
     const url = value.trim();
@@ -98,7 +151,7 @@ export function parsePublicMarketplaceListing(id: string, body: unknown): Public
         })
         .filter((item): item is { id: string; name: string; size: number } => !!item)
     : [];
-  const verifiedRaw = listing.verified ?? listing.verifiedDetails ?? root.verified;
+  const verifiedRaw = listing.verified ?? listing.verifiedDetails ?? listing.verifiedFacts ?? root.verified ?? root.verifiedFacts;
   const verified = Array.isArray(verifiedRaw)
     ? verifiedRaw.map((item) => (typeof item === "string" ? item.trim() : asString(asRecord(item)?.label))).filter(Boolean)
     : documents.length
@@ -120,7 +173,7 @@ export function parsePublicMarketplaceListing(id: string, body: unknown): Public
     location: asString(listing.location),
     description,
     photoUrl: photos[0]?.url ?? photoUrlFrom(listing.photoUrl) ?? null,
-    price: asNumber(listing.price) ?? undefined,
+    price: askingPriceFrom(listing, root),
     photos,
     documents,
     sellerName: asString(listing.sellerName) || undefined,
