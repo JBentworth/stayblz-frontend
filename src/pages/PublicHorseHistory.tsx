@@ -13,7 +13,6 @@ import {
   raceTypeLabel,
   timeFigLabel,
   tripLabel,
-  webBackfillPriceLabel,
   type HorseHistory,
   type HorseHistoryRace,
   type HorsePhoto,
@@ -154,8 +153,7 @@ export default function PublicHorseHistory({
   const cardOpen = Boolean(card?.raceNumber) && !raceHasResult(history, card?.raceDate, card?.track, card?.raceNumber ?? null);
   const playingRace = visible.find((race) => race.id === playing) ?? races.find((race) => race.id === playing) ?? null;
   const showBackfill = Boolean(backfill && history?.canBackfillWithWeb);
-  const priceLabel = webBackfillPriceLabel(history?.webBackfillPriceCents ?? 10);
-  const backfillLabel = `Search full career (${priceLabel})`;
+  const backfillLabel = "Search full career";
 
   useEffect(() => {
     if (!playing) return;

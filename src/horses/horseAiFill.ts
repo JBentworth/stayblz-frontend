@@ -11,8 +11,7 @@ const STATUS_LABELS: Record<HorseStatus, string> = {
 };
 import { foalingStateCode, sexCode, yearFrom } from "./publicProfile";
 
-export const AI_FILL_PRICE_LABEL = "$0.10";
-export const AI_FILL_BUTTON = `AI Fill (${AI_FILL_PRICE_LABEL})`;
+export const AI_FILL_BUTTON = "AI Fill";
 
 export const AI_FILL_FIELD_LABEL: Record<string, string> = {
   name: "Horse name",
@@ -218,9 +217,9 @@ export function aiFillReady(form: Pick<HorseInput, "name" | "sire" | "dam">, unr
 
 export function aiFillHint(unregistered: boolean): string {
   if (unregistered) {
-    return "Enter sire + dam to AI Fill ($0.10). For unregistered horses, AI Fill pulls verified pedigree and parent details, such as breed and the dam's sire, and leaves unknown fields blank.";
+    return "Enter sire + dam to AI Fill. For unregistered horses, AI Fill pulls verified pedigree and parent details, such as breed and the dam's sire, and leaves unknown fields blank.";
   }
-  return "Enter horse name + sire to AI Fill ($0.10).";
+  return "Enter horse name + sire to AI Fill.";
 }
 
 function currentValue(form: HorseInput, field: keyof HorseInput): string {

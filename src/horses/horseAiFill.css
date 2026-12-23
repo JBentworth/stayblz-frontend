@@ -22,7 +22,6 @@
   outline: 2px solid var(--gx-accent);
   outline-offset: 2px;
 }
-.haf-head-price { color: var(--gx-muted); font-weight: 700; }
 .haf-pop-layer {
   position: absolute;
   inset: 0;
@@ -242,7 +241,6 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
-  .haf-head-price { display: none; }
   .haf-head-btn { padding: 8px 10px; }
   .haf-btn,
   .haf-switch { width: 100%; justify-content: flex-start; }

@@ -441,8 +441,11 @@ async function mockSignedInHorse(
         },
       });
     }
-    if (path === "/api/workspace/billing/feature-consents") {
+    if (path === "/api/workspace/billing/feature-consents" && request.method() === "GET") {
       return route.fulfill({ json: { hasPaymentMethod: true, features: [{ ...lookupOffer, approved: false, acceptedAt: null, acceptedByUserId: null }] } });
+    }
+    if (path === "/api/workspace/billing/feature-consents" && request.method() === "POST") {
+      return route.fulfill({ status: 201, json: { id: "consent-1", ...(request.postDataJSON() as object), priceSummary: lookupOffer.priceSummary } });
     }
     return route.fulfill({ status: 404, json: { error: "missing" } });
   });
@@ -456,7 +459,7 @@ test("the career search button stays hidden when web backfill is not offered", a
   await expect(page.getByRole("link", { name: /Search full career/ })).toHaveCount(0);
 });
 
-test("the career search button shows the Stayblz $0.10 price when web backfill is offered", async ({ page }) => {
+test("the career search button stays unpriced when web backfill is offered", async ({ page }) => {
   await mockHorse(page, {
     careerStats: { starts: 2, wins: 0 },
     races: [careerRace(0), careerRace(1)],
@@ -466,16 +469,68 @@ test("the career search button shows the Stayblz $0.10 price when web backfill i
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/h/${ID}`);
-  const button = page.getByRole("link", { name: "Search full career ($0.10)" });
+  const button = page.getByRole("link", { name: "Search full career" });
   await expect(button).toBeVisible();
+  await expect(page.getByText("$0.10")).toHaveCount(0);
   const box = await button.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.getByRole("link", { name: "Search full career ($0.10)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Search full career" })).toBeVisible();
+  await expect(page.getByText("$0.10")).toHaveCount(0);
   const desktop = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(desktop).toBeLessThanOrEqual(1);
+});
+
+test("FEATURE_CONSENT_REQUIRED shows the Stayblz $0.10 price only on the approval sheet", async ({ page }) => {
+  let calls = 0;
+  await mockSignedInHorse(page, {
+    historyBody: {
+      careerStats: { starts: 2, wins: 0 },
+      races: [careerRace(0), careerRace(1)],
+      canBackfillWithWeb: true,
+      webBackfillPriceCents: 10,
+      sources: ["formfav"],
+    },
+    backfill: (route) => {
+      calls += 1;
+      if (calls === 1) {
+        return route.fulfill({
+          status: 402,
+          json: {
+            error: "Approve Stayblz Horse Web Lookup before a live web horse lookup.",
+            code: "FEATURE_CONSENT_REQUIRED",
+            featureKey: "horse_web_lookup",
+            title: lookupOffer.title,
+            description: lookupOffer.description,
+            priceSummary: lookupOffer.priceSummary,
+            priceCents: 10,
+            billingUnit: "per_lookup",
+            termsVersion: lookupOffer.termsVersion,
+          },
+        });
+      }
+      return route.fulfill({
+        json: {
+          careerStats: { starts: 2, wins: 0 },
+          races: [careerRace(0), careerRace(1)],
+          canBackfillWithWeb: false,
+          webBackfillPriceCents: 10,
+          sources: ["formfav"],
+        },
+      });
+    },
+  });
+  await page.goto(`/h/${ID}`);
+  await expect(page.getByRole("button", { name: "Search full career" })).toBeVisible();
+  await expect(page.getByText("$0.10")).toHaveCount(0);
+  await page.getByRole("button", { name: "Search full career" }).click();
+  await expect(page.getByText("Stayblz Horse Web Lookup — $0.10 per live web lookup").first()).toBeVisible();
+  await expect(page.getByText(/pass-through/i)).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /I understand this feature costs/ }).click();
+  await page.getByRole("button", { name: "Approve & continue" }).click();
+  await expect.poll(() => calls).toBe(2);
 });
 
 test("a missing payment method sends the signed-in search to billing methods", async ({ page }) => {
@@ -505,7 +560,7 @@ test("a missing payment method sends the signed-in search to billing methods", a
       }),
   });
   await page.goto(`/h/${ID}`);
-  await page.getByRole("button", { name: "Search full career ($0.10)" }).click();
+  await page.getByRole("button", { name: "Search full career" }).click();
   await expect(page).toHaveURL(new RegExp(`/billing/methods\\?returnTo=${encodeURIComponent(`/h/${ID}`)}`));
   await expect(page.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
 });
@@ -542,7 +597,7 @@ test("a successful career search updates the race history table in place", async
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/h/${ID}`);
   await expect(page.getByText("2 races in the log")).toBeVisible();
-  await page.getByRole("button", { name: "Search full career ($0.10)" }).click();
+  await page.getByRole("button", { name: "Search full career" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Searching public career records…" })).toBeVisible();
   await expect(page.getByText("4 races in the log")).toBeVisible();
   await expect(page.locator(".ph-rh-table").getByText("Santa Anita")).toBeVisible();

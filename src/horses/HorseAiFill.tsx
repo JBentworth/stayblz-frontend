@@ -8,7 +8,6 @@ import { foalingStateLabel } from "../components/community/foalingStates";
 import { useFeatures } from "../features/flags";
 import {
   AI_FILL_BUTTON,
-  AI_FILL_PRICE_LABEL,
   aiFillHint,
   aiFillMissingLabels,
   aiFillReady,
@@ -24,7 +23,7 @@ import "./horseAiFill.css";
 
 const SLOT_ID = "horse-ai-fill-slot";
 const LOADING = "Looking up verified horse details…";
-const CONSENT_WAIT = `Approve the ${AI_FILL_PRICE_LABEL} lookup to continue.`;
+const CONSENT_WAIT = "Approve the lookup to continue.";
 
 function showValue(write: HorseAiFillWrite): string {
   if (write.field === "sex") return SEX_LABELS[write.value as HorseSex] || write.value;
@@ -294,8 +293,7 @@ export default function HorseAiFill({
       aria-controls="haf-pop"
       onClick={onHeaderClick}
     >
-      <span>AI Fill</span>
-      <span className="haf-head-price">{AI_FILL_PRICE_LABEL}</span>
+      AI Fill
     </button>
   );
 
