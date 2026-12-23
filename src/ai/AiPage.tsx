@@ -18,7 +18,7 @@ export default function AiPage() {
   const ai = useAi();
   const [params, setParams] = useSearchParams();
   const requested = toolById(params.get("tool"))?.id ?? null;
-  const selected = requested;
+  const selected = requested === "listing" ? null : requested;
   const status = ai.status;
   const entitled = hasSuite(status);
   const showPending = Boolean(status && !status.available && !status.complimentary);

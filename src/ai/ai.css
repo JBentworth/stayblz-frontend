@@ -201,6 +201,26 @@
   justify-content: center;
   gap: 8px;
 }
+.ai-draft {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ai-draft .ai-launch {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.ai-draft-meta {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-draft .ai-status a {
+  color: var(--gx-accent-2, var(--gx-accent));
+  font-weight: 650;
+}
 .ai-ask.is-compact {
   width: 48px;
   min-width: 48px;
