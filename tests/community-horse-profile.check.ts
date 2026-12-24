@@ -64,9 +64,10 @@ test("community horse stats use real starts, wins, and career earnings", () => {
 });
 
 test("ISO post times render as a clock time with a zone, never the raw instant", () => {
-  assert.equal(formatPostTime("2026-12-26T21:25:00.000Z", { track: "Oaklawn Park" }), "3:25 PM CST");
-  assert.equal(formatPostTime("2026-12-26T21:26:00.000Z", { track: "Oaklawn Park", timeZone: "America/Chicago" }), "3:26 PM CST");
+  assert.equal(formatPostTime("2026-12-26T21:25:00.000Z", { track: "Oaklawn Park" }), "2:25 PM MST");
+  assert.equal(formatPostTime("2026-12-26T21:26:00.000Z", { track: "Oaklawn Park", timeZone: "America/Chicago" }), "2:26 PM MST");
   assert.equal(formatPostTime("2026-12-26T21:25:00.000Z"), "2:25 PM MST");
+  assert.equal(formatPostTime("2026-12-24T16:05:00.000Z", { track: "Parx Racing" }), "9:05 AM MST");
   assert.equal(formatPostTime("3:40 PM"), "3:40 PM");
   assert.equal(formatPostTime("3:25 PM CT"), "3:25 PM CT");
   assert.equal(formatPostTime(""), "");
@@ -83,7 +84,7 @@ test("ISO post times render as a clock time with a zone, never the raw instant",
     card: { post: "2026-12-26T21:25:00.000Z", track: "Oaklawn Park" },
     workouts: [],
   });
-  assert.equal(view.upcoming.find((row) => row.label === "Post time")?.value, "3:25 PM CST");
+  assert.equal(view.upcoming.find((row) => row.label === "Post time")?.value, "2:25 PM MST");
   assert.equal(view.upcoming.some((row) => row.value.includes("2026-12-26T")), false);
 });
 
@@ -165,7 +166,7 @@ test("FormFav nextEntry fills Race data without treating starts 0 as a career re
   assert.equal(view.races.length, 0);
   assert.equal(view.upcoming.find((row) => row.label === "Track")?.value, "Oaklawn Park");
   assert.equal(view.upcoming.find((row) => row.label === "Race")?.value, "Race 7");
-  assert.equal(view.upcoming.find((row) => row.label === "Post time")?.value, "3:26 PM CST");
+  assert.equal(view.upcoming.find((row) => row.label === "Post time")?.value, "2:26 PM MST");
   assert.equal(view.upcoming.some((row) => row.value.includes("2026-12-26T")), false);
   assert.notEqual(view.earnings, "$60,000");
 });
