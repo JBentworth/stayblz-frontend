@@ -215,6 +215,8 @@ export interface AnnaOffer {
   yearlySummary: string;
   foundingSummary: string;
   plusSummary: string;
+  /** False when the barn has not approved Anna yet. Missing means the API did not say. */
+  approved?: boolean;
 }
 export interface AnnaStatus {
   name: string;

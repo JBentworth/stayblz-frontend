@@ -4,7 +4,10 @@
 Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` true.
 
 ## Anna Barn Office assistant
-Before merge, `main` was `b28431b36de45f8f9e92195088be11c89c29d43f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
+Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
+
+## Pay link card processing fee
+Before merge, `main` was `f9fad4ec810ad7b95861fa0fd860d688149c7183`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous pay-link payment and receipt. No schema or flag change.
 
 ## Race times and margins
 Before merge, `main` was `0178082f36b58d228737ec2f98fa7c1b03d4d523`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page post times and result margins. No schema or flag change.

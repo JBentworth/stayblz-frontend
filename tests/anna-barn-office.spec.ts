@@ -14,14 +14,15 @@ const overviewData = {
   recentPayments: [],
 };
 
-async function openBarn(page: Page, { approved = true, confirm = false } = {}) {
+async function openBarn(page: Page, { approved = true, confirm = false, features = { barnAssistant: true, quickbooksImport: true } as Record<string, unknown> } = {}) {
+  const seen = { confirm: 0, cancel: 0 };
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route: Route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" } });
-    if (path === "/api/features") return json({ barnAssistant: true, quickbooksImport: true });
+    if (path === "/api/features") return json(features);
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] });
     if (path === "/api/workspace/billing/overview") return json(overviewData);
     if (path === "/api/workspace/billing/feature-consents") {
@@ -56,9 +57,18 @@ async function openBarn(page: Page, { approved = true, confirm = false } = {}) {
         speaker: "Anna",
       });
     }
+    if (path === "/api/workspace/billing/assistant/actions/a1111111-1111-4111-8111-111111111111/confirm") {
+      seen.confirm += 1;
+      return json({ ok: true, kind: "send_reminders", result: {} });
+    }
+    if (path === "/api/workspace/billing/assistant/actions/a1111111-1111-4111-8111-111111111111/cancel") {
+      seen.cancel += 1;
+      return json({ ok: true });
+    }
     if (path.startsWith("/api/workspace/billing/")) return json({ invoices: [], clients: [], horses: [], charges: [], payments: [] });
     return json({});
   });
+  return seen;
 }
 
 test("Anna opens on Barn Office with suggested prompts and a confirm card", async ({ page }) => {
@@ -99,6 +109,50 @@ test("barns without Anna see the upgrade showcase", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".anna-log").evaluate((node) => { node.scrollTop = 0; });
   await page.locator(".anna-panel").screenshot({ path: "/opt/cursor/artifacts/anna-mobile-showcase.png" });
+});
+
+test("flags missing or false hide Ask Anna, Ask Anna how, and the Anna panel", async ({ page }) => {
+  await openBarn(page, { features: {} });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/billing");
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask Anna", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ask Anna how" })).toHaveCount(0);
+  await expect(page.locator(".anna-panel")).toHaveCount(0);
+  await expect(page.locator(".anna-launch")).toHaveCount(0);
+
+  await openBarn(page, { features: { barnAssistant: false, FEATURE_BARN_ASSISTANT: "off" } });
+  await page.goto("/workspace/billing");
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask Anna", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ask Anna how" })).toHaveCount(0);
+  await expect(page.locator(".anna-panel")).toHaveCount(0);
+});
+
+test("Not now cancels a pending Anna action and does not confirm it", async ({ page }) => {
+  const seen = await openBarn(page, { confirm: true });
+  await page.goto("/workspace/billing");
+  await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+  await page.getByRole("button", { name: "Who owes me money?" }).click();
+  await expect(page.getByRole("group", { name: "Confirm with Anna" })).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByText("Cancelled. Nothing was sent.")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Confirm with Anna" })).toHaveCount(0);
+  expect(seen.cancel).toBe(1);
+  expect(seen.confirm).toBe(0);
+});
+
+test("Confirm posts the pending Anna action and clears the card", async ({ page }) => {
+  const seen = await openBarn(page, { confirm: true });
+  await page.goto("/workspace/billing");
+  await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+  await page.getByRole("button", { name: "Who owes me money?" }).click();
+  await expect(page.getByRole("button", { name: "Send reminders" })).toBeVisible();
+  await page.getByRole("button", { name: "Send reminders" }).click();
+  await expect(page.getByText("Done. I saved that after you confirmed.")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Confirm with Anna" })).toHaveCount(0);
+  expect(seen.confirm).toBe(1);
+  expect(seen.cancel).toBe(0);
 });
 
 test("QuickBooks import shows a review card before anything is written", async ({ page }) => {

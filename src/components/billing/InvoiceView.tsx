@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { categoryLabel, channelLabel, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
+import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
@@ -147,7 +147,9 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
         <section className="bl-invoice-payments" aria-label="Payments">
           <h3>Payments</h3>
           <ul>
-            {payments.map((p) => (
+            {payments.map((p) => {
+              const fee = p.status === "succeeded" ? clientCardFee(p) : null;
+              return (
               <li key={p.id}>
                 <span>
                   {dateText(p.createdAt)} · {p.channel === "offline" ? offlineLabel[p.offlineKind ?? ""] ?? "Recorded" : `${channelLabel[p.channel]}${methodLabel(p.method) ? ` · ${methodLabel(p.method)}` : ""}`}
@@ -158,10 +160,16 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                   {p.status === "failed" && p.failureMessage ? `: ${p.failureMessage}` : ""}
                 </span>
                 <strong>{money(p.amount)}</strong>
+                {fee && (
+                  <small>
+                    Invoice {money(fee.invoiceAmount)} · Card processing fee {money(fee.fee)} · Total {money(fee.total)}
+                  </small>
+                )}
                 {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       )}

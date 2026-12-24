@@ -18,8 +18,18 @@ function money(cents: number) {
 }
 
 /** Upgrade screen for barns that do not have Anna yet. Prices come from the API when it answers. */
-export default function AnnaShowcase({ offer, onApprove }: { offer?: AnnaOffer | null; onApprove: () => void }) {
-  const price = offer ?? FALLBACK;
+export default function AnnaShowcase({
+  offer,
+  statusFailed = false,
+  onApprove,
+}: {
+  offer?: AnnaOffer | null;
+  /** True when GET /assistant failed. Fallback prices show only in that case. */
+  statusFailed?: boolean;
+  onApprove: () => void;
+}) {
+  const price = offer ?? (statusFailed ? FALLBACK : null);
+  const proposed = !offer || offer.approved === false || statusFailed;
   return (
     <section className="anna-showcase" aria-labelledby="anna-showcase-h">
       <div className="anna-head">
@@ -41,10 +51,17 @@ export default function AnnaShowcase({ offer, onApprove }: { offer?: AnnaOffer |
         <li>A setup checklist for Stripe, horses, clients, and the first invoice</li>
       </ul>
       <div className="anna-prices">
-        <p><strong>Anna add-on:</strong> {price.monthlySummary || `${money(price.monthlyCents)} per month per barn`} or {price.yearlySummary}</p>
-        <p><strong>Founding barns:</strong> {price.foundingSummary}</p>
-        <p><strong>Anna Plus:</strong> {price.plusSummary} for owner-side Anna, a purse ledger, and year-end owner packets. Plus is not open yet.</p>
-        <p className="bl-muted">These are suggested Stayblz prices. The barn approves the current monthly price before Anna runs.</p>
+        {price ? (
+          <>
+            {proposed ? <p className="bl-muted">Proposed prices. The barn has not approved Anna yet.</p> : null}
+            <p><strong>Anna add-on:</strong> {price.monthlySummary || `${money(price.monthlyCents)} per month per barn`} or {price.yearlySummary}</p>
+            <p><strong>Founding barns:</strong> {price.foundingSummary}</p>
+            <p><strong>Anna Plus:</strong> {price.plusSummary} for owner-side Anna, a purse ledger, and year-end owner packets. Plus is not open yet.</p>
+            <p className="bl-muted">These are suggested Stayblz prices. The barn approves the current monthly price before Anna runs.</p>
+          </>
+        ) : (
+          <p className="bl-muted">Anna's current price will show here when Barn Office can read it. The barn still approves that price before Anna runs.</p>
+        )}
       </div>
       <button type="button" className="btn btn-primary" onClick={onApprove}>
         Approve Anna for this barn
