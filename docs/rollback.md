@@ -1,7 +1,10 @@
 # Rollback
 
 ## Career by track names
-Before merge, `main` was `df83d03c9f792e56517eaa391af58685e2a962f5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous career-by-track rows. No schema or flag change.
+Before merge, `main` was `42599d3e5f62a9cccc3ef28b6683e06c5cebf989`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous career-by-track rows. No schema or flag change.
+
+## Account payment saved card
+Before merge, `main` was `df83d03c9f792e56517eaa391af58685e2a962f5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous payment-method page. No schema or flag change.
 
 ## Horse page About the sire card
 
