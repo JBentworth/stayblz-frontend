@@ -84,7 +84,7 @@ function moneyLabel(cents: number) {
 }
 
 /** Stable inventory in the same card grid as My horses. */
-export default function InventoryCards() {
+export default function InventoryCards({ listVersion = 0 }: { listVersion?: number }) {
   const api = useStableApi();
   const { active: stable } = useWorkspace();
   const [items, setItems] = useState<InventoryItem[] | null>(null);
@@ -98,12 +98,8 @@ export default function InventoryCards() {
   const canEdit = stable?.role === "owner" || stable?.role === "manager";
 
   useEffect(() => {
-    if (params.get("new") !== "1" || !canEdit) return;
-    setEditing("new");
-    const next = new URLSearchParams(params);
-    next.delete("new");
-    setParams(next, { replace: true });
-  }, [params, canEdit, setParams]);
+    if (listVersion) setAttempt((n) => n + 1);
+  }, [listVersion]);
 
   useEffect(() => {
     const controller = new AbortController();
