@@ -293,6 +293,14 @@ html[data-theme="dark"] .gx-layer,
   transition: background-color 0.25s ease, box-shadow 0.25s ease;
 }
 .gx-header.is-scrolled { background: var(--gx-surface-strong); }
+/* Entries & Results: keep the sticky header above the page heading while Stats scrolls. */
+.gx-shell:has(.cm.sd) .gx-header,
+.gx-shell:has(.cm.sd) .gx-header.is-scrolled {
+  z-index: 50;
+  background: var(--gx-surface-solid) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 
 .gx-brand {
   display: flex;

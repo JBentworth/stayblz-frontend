@@ -6,6 +6,9 @@ Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1
 ## Anna Barn Office assistant
 Before merge, `main` was `b28431b36de45f8f9e92195088be11c89c29d43f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
 
+## Stats heading and sticky header
+Before merge, `main` was `19e5c5e3cf983264b1d60f1b3fb3fa7954d5770a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries & Results header overlap. No schema or flag change.
+
 ## Meetings load
 Before merge, `main` was `f448c886a00b523a2646b6932c1698adbbb3cad6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Stayblz Data meetings load. No schema or flag change.
 
