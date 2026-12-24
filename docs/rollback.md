@@ -7,6 +7,9 @@ Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squ
 ## Redo payments setup
 Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Settings without the redo banner. No schema or flag change.
 
+## Stable load retry keeps the last barn
+Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. A failed stable list request keeps the last known barn in the sidebar and offers Try again. It does not claim the account has no stable. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
+
 ## Settings email, fees, and statement name
 Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Settings form. No schema or flag change.
 
