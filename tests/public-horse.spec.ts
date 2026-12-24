@@ -3,6 +3,21 @@ import { expect, test } from "@playwright/test";
 const ID =
   "ff_eyJjb2RlIjoiZ2FsbG9wcyIsIm5hbWUiOiJHdW5zIExvYWRlZCIsImJyZWVkIjoiVGhvcm91Z2hicmVkIiwidHJhaW5lciI6IlNhZmZpZSBBIEpvc2VwaCBKciIsInN0YXJ0cyI6MSwid2lucyI6MSwicGxhY2VzIjoxLCJsb2ciOjF9";
 
+test("a shared race-data horse name appears while the session check is still waiting", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/session") {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      return route.fulfill({ json: { user: null } });
+    }
+    if (path === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+  await page.goto(`/h/${ID}`);
+  await expect(page.getByRole("heading", { name: "Guns Loaded" })).toBeVisible({ timeout: 2500 });
+  await expect(page.getByText("Opening Stayblz")).toHaveCount(0);
+});
+
 test("a shared race-data horse previews without the API and keeps the referral", async ({ page }) => {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
