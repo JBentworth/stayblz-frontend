@@ -37,6 +37,12 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const fields = useRef<FieldsHandle>(null);
   const bankCheck = useBankCheck();
   const processor = useProcessor();
+  // Guests cannot start Stripe bank setup: POST /api/billing/methods/setup needs a signed-in account,
+  // and public pay links have no guest bank endpoint yet. The test processor can still take a bank here.
+  const guestBank = processor.provider === "test";
+  const offerBank = invoice ? invoice.allowBank && (!!user || guestBank) : false;
+  const guestCardOnly = !user && !!invoice && invoice.allowCard && invoice.allowBank && !guestBank;
+  const guestBankOnly = !user && !!invoice && !invoice.allowCard && invoice.allowBank && !guestBank;
 
   const load = useCallback(async () => {
     try {
@@ -170,6 +176,15 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                   Pay them another way (cash or cheque), or try this link again later.
                 </p>
               </div>
+            ) : guestBankOnly ? (
+              <div className="bl-done" role="status">
+                <span className="bl-done-mark" aria-hidden="true">!</span>
+                <p>
+                  <strong>This bill takes bank payments only, and those can't be made online yet.</strong>
+                  <br />
+                  Contact the stable to pay another way, or sign in to use a saved bank account.
+                </p>
+              </div>
             ) : (
               <form
                 className="bl-checkout"
@@ -190,14 +205,15 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                 {user && overview && choice ? (
                   <MethodPicker methods={overview.methods} defaultId={overview.profile?.defaultMethodId} choice={choice} onChange={setChoice} allowCard={invoice.allowCard} allowBank={invoice.allowBank} disabled={busy} errorField={field} fieldsRef={fields} />
                 ) : (
-                  <CardFields ref={fields} purpose="pay" value={card} onChange={setCard} allowCard={invoice.allowCard} allowBank={invoice.allowBank} errorField={field} disabled={busy} />
+                  <CardFields ref={fields} purpose="pay" value={card} onChange={setCard} allowCard={invoice.allowCard} allowBank={offerBank} errorField={field} disabled={busy} />
                 )}
                 {error && <p className="bl-error" role="alert">{error}</p>}
                 <button type="submit" className="btn btn-primary" disabled={busy}>
                   {busy ? "Paying…" : `Pay ${money(invoice.due)}`}
                 </button>
                 <p className="bl-hint">
-                  {invoice.allowBank && takesBanks(processor) ? "Bank transfers cost the stable less. " : ""}The stable never sees your card number.
+                  {offerBank && takesBanks(processor) ? "Bank transfers cost the stable less. " : ""}The stable never sees your card number.
+                  {guestCardOnly ? " Bank payments on this link need a Stayblz account." : ""}
                   {!user && " No Stayblz account needed."}
                 </p>
               </form>
