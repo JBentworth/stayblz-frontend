@@ -219,7 +219,7 @@ export default function BankProfit() {
         <h2>Transactions</h2>
         <div className="bn-filters">
           <input aria-label="Search transactions" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search payee" />
-          <GlassSelect label="Category" value={category} onChange={setCategory} options={categoryOptions(categories, true)} />
+          <GlassSelect portal menuClassName="bn-glass-menu" label="Category" value={category} onChange={setCategory} options={categoryOptions(categories, true)} />
         </div>
         {txns.length === 0 ? <p>Nothing posted in this range yet.</p> : (
           <ul className="bn-txns">
@@ -229,8 +229,8 @@ export default function BankProfit() {
                   <strong>{txn.name || txn.merchantName || "Transaction"}</strong>
                   <span>{txn.bookedOn} · {money(txn.amountCents)}</span>
                 </div>
-                <GlassSelect label="Category" value={txn.category} onChange={(value) => void patch(txn.id, { category: value })} options={categoryOptions(categories, false)} />
-                <GlassSelect label="Horse" value={txn.horseId ?? ""} onChange={(value) => void patch(txn.id, { horseId: value || null })} options={[{ value: "", label: "No horse" }, ...horses.map((horse) => ({ value: horse.id, label: horse.name }))]} />
+                <GlassSelect portal menuClassName="bn-glass-menu" label="Category" value={txn.category} onChange={(value) => void patch(txn.id, { category: value })} options={categoryOptions(categories, false)} />
+                <GlassSelect portal menuClassName="bn-glass-menu" label="Horse" value={txn.horseId ?? ""} onChange={(value) => void patch(txn.id, { horseId: value || null })} options={[{ value: "", label: "No horse" }, ...horses.map((horse) => ({ value: horse.id, label: horse.name }))]} />
                 <button type="button" role="switch" aria-checked={txn.personal} className="bn-switch" onClick={() => void patch(txn.id, { personal: !txn.personal })}>
                   {txn.personal ? "Personal" : "Business"}
                 </button>
