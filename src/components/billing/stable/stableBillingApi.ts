@@ -278,3 +278,9 @@ export function useStableBilling() {
 }
 
 export const payLink = (token: string | null | undefined) => (token ? `${window.location.origin}/pay/${token}` : "");
+
+/** Card and bank invoice payments work only after the processor has switched the stable on. */
+export function paymentsReady(merchant: Merchant | null | undefined) {
+  if (!merchant || merchant.status !== "active") return false;
+  return merchant.charges_enabled !== false;
+}
