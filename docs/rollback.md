@@ -2,7 +2,11 @@
 
 ## Barn Office invoice list paging
 
-Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the first-page-only invoice list. No schema or flag change.
+Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the first-page-only invoice list. No schema or flag change.
+
+## Guest bank payment on pay links
+
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous guest pay-link fields. No schema or flag change.
 
 
 ## Horse profile FormFav entry after empty history
