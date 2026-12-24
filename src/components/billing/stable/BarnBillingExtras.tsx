@@ -4,11 +4,13 @@ import { useStableBilling } from "./stableBillingApi";
 
 type PassThroughLine = { horseName: string; description: string; costCents: number; horseId: string | null };
 
+type LateFeeRow = { invoiceId?: string; number?: string; clientName?: string; amountCents?: number; label?: string };
+
 type PendingWrite =
   | { kind: "day-rate"; title: string; summary: string; confirmLabel: string; dayRateCents: number }
   | { kind: "pass-through"; title: string; summary: string; confirmLabel: string; line: PassThroughLine }
   | { kind: "late-fee"; title: string; summary: string; confirmLabel: string }
-  | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string };
+  | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string; rows: LateFeeRow[]; totalCents: number };
 
 function money(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -51,8 +53,8 @@ export default function BarnBillingExtras() {
       } else if (pending.kind === "late-fee") {
         await billing.saveLateFees({ kind: "flat", amountCents: 2500, graceDays: 5, standingRule: false });
         setNote("Late-fee rule saved. Fees still wait for approval.");
-      } else {
-        await billing.applyLateFees();
+      } else if (pending.kind === "apply-late-fees") {
+        await billing.applyLateFees({ acceptedAmountCents: pending.totalCents, acceptedCount: pending.rows.length });
         setNote("Approved late fees were added as their own invoices.");
       }
       setPending(null);
@@ -129,14 +131,36 @@ export default function BarnBillingExtras() {
       <button
         type="button"
         className="btn btn-quiet"
-        onClick={() =>
-          setPending({
-            kind: "apply-late-fees",
-            title: "Approve late fees?",
-            summary: "Approved late fees become their own invoices. Nothing is saved until you confirm.",
-            confirmLabel: "Approve late fees",
-          })
-        }
+        onClick={() => {
+          void (async () => {
+            setError("");
+            try {
+              const preview = await billing.previewLateFees();
+              const rows = Array.isArray(preview.rows) ? preview.rows : [];
+              const totalCents = rows.reduce((sum, row) => sum + (typeof row.amountCents === "number" ? row.amountCents : 0), 0);
+              setPending({
+                kind: "apply-late-fees",
+                title: "Approve late fees?",
+                summary:
+                  rows.length === 0
+                    ? "No overdue invoices need a late fee right now. Nothing is saved until you confirm."
+                    : `${rows.length} invoice${rows.length === 1 ? "" : "s"} · ${money(totalCents)} total. Approved late fees become their own invoices. Nothing is saved until you confirm.`,
+                confirmLabel: "Approve late fees",
+                rows,
+                totalCents,
+              });
+            } catch {
+              setPending({
+                kind: "apply-late-fees",
+                title: "Approve late fees?",
+                summary: "Approved late fees become their own invoices. Nothing is saved until you confirm.",
+                confirmLabel: "Approve late fees",
+                rows: [],
+                totalCents: 0,
+              });
+            }
+          })();
+        }}
       >
         Approve late fees
       </button>
@@ -144,6 +168,22 @@ export default function BarnBillingExtras() {
         <div className="anna-card" role="group" aria-label="Confirm barn billing change">
           <strong>{pending.title}</strong>
           <p>{pending.summary}</p>
+          {pending.kind === "apply-late-fees" && pending.rows.length > 0 ? (
+            <ul className="bl-list">
+              {pending.rows.map((row, index) => (
+                <li key={row.invoiceId ?? `${row.number ?? "fee"}-${index}`}>
+                  <span className="bl-list-main">
+                    <strong>{row.number || row.label || "Invoice"}</strong>
+                    <small>
+                      {row.clientName || "Client"}
+                      {typeof row.amountCents === "number" ? ` · ${money(row.amountCents)}` : ""}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {pending.kind === "apply-late-fees" && pending.rows.length > 0 ? <p>Total late fees: {money(pending.totalCents)}</p> : null}
           <div className="anna-actions">
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void confirmWrite()}>
               {pending.confirmLabel}

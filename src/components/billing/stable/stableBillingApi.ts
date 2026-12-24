@@ -26,6 +26,9 @@ export interface Merchant {
   default_memo: string;
   accept_card: boolean;
   accept_bank: boolean;
+  /** When true, credit-card processing fees are added for the client. Missing means the API has not sent the toggle yet. */
+  pass_card_fees?: boolean;
+  passCardFees?: boolean;
   test: boolean;
 }
 export interface Rate {
@@ -233,10 +236,29 @@ export interface HorseStatement {
   entries: { raceDate: string; raceNumber: number | null; track: string }[];
   results: { raceDate: string; finish: string; track: string }[];
 }
+export interface AnnaPendingRecipient {
+  name: string;
+  amountCents?: number;
+}
+export interface AnnaPendingInvoice {
+  number?: string;
+  clientName?: string;
+  amountCents?: number;
+}
 export interface AnnaTurn {
   threadId: string;
   reply: string;
-  pendingAction: { id: string; kind: string; title: string; summary: string; confirmLabel: string } | null;
+  pendingAction: {
+    id: string;
+    kind: string;
+    title: string;
+    summary: string;
+    confirmLabel: string;
+    amountCents?: number;
+    feeCents?: number;
+    recipients?: Array<string | AnnaPendingRecipient>;
+    invoices?: AnnaPendingInvoice[];
+  } | null;
   suggestedPrompts: string[];
   navigateTo: string | null;
   highlight: string | null;
@@ -325,7 +347,10 @@ export function useStableBilling() {
       savePassThrough: (body: Record<string, unknown>) => post<{ chargeId: string }>("/pass-through", { ...body, confirm: true }),
       lateFees: () => get<{ explanation: string }>("/late-fees"),
       saveLateFees: (body: Record<string, unknown>) => post("/late-fees", { ...body, confirm: true }),
-      applyLateFees: () => post<{ created: unknown[] }>("/late-fees/apply", { confirm: true }),
+      previewLateFees: () =>
+        post<{ rows?: { invoiceId?: string; number?: string; clientName?: string; amountCents?: number; label?: string }[]; standingRule?: boolean }>("/late-fees/preview", {}),
+      applyLateFees: (body: { acceptedAmountCents?: number; acceptedCount?: number } = {}) =>
+        post<{ created: unknown[] }>("/late-fees/apply", { confirm: true, ...body }),
       statement: (horseId: string, clientId = "") => get<HorseStatement>(`/statements/${horseId}${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
     };
   }, [stableId]);

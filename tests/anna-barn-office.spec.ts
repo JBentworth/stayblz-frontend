@@ -68,8 +68,10 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
       return json({ ok: true });
     }
     if (path === "/api/workspace/billing/assistant/chat") {
-      if (!approved) return json({ error: "Approve Anna", code: "FEATURE_CONSENT_REQUIRED", featureKey: "barn_assistant", title: "Anna, Stayblz Barn Assistant", priceSummary: "Anna — $49.00 per month per barn", termsVersion: "2026-12-17" }, 402);
       const message = typeof req.postDataJSON()?.message === "string" ? req.postDataJSON().message : "";
+      if (!approved && /remind|send|bill owners|create/i.test(message)) {
+        return json({ error: "Approve Anna", code: "FEATURE_CONSENT_REQUIRED", featureKey: "barn_assistant", title: "Anna, Stayblz Barn Assistant", priceSummary: "Anna — $49.00 per month per barn", priceCents: 4900, termsVersion: "2026-12-17" }, 402);
+      }
       if (/set up my barn/i.test(message)) {
         return json({
           threadId: "t1111111-1111-4111-8111-111111111111",
@@ -125,6 +127,12 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
       }
       return json({ explanation: "Late fee: $25.00 after 5 grace days." });
     }
+    if (path === "/api/workspace/billing/late-fees/preview") {
+      return json({
+        rows: [{ invoiceId: "i1", number: "A-1", clientName: "Ada", amountCents: 2500, label: "Late fee for invoice A-1" }],
+        standingRule: false,
+      });
+    }
     if (path === "/api/workspace/billing/late-fees/apply") {
       seen.applyLateFees += 1;
       seen.applyLateFeesConfirm = req.postDataJSON()?.confirm === true;
@@ -172,11 +180,17 @@ test("mobile Barn Office opens Anna from the page button", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
 });
 
-test("barns without Anna see the upgrade showcase", async ({ page }) => {
+test("barns without Anna can still open chat, then see pricing from a quiet link", async ({ page }) => {
   await openBarn(page, { approved: false });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
   await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await expect(page.getByText("Hi, I'm Anna.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Who owes me money?" })).toBeVisible();
+  await page.getByRole("button", { name: "Who owes me money?" }).click();
+  await expect(page.getByText("You're owed $500.00 across 1 owner.")).toBeVisible();
+  await page.getByRole("button", { name: "See Anna pricing and details" }).click();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toBeVisible();
   await expect(page.getByAltText(/barn office manager/i)).toBeVisible();
   await expect(page.getByText("$49.00 per month per barn")).toBeVisible();
@@ -377,6 +391,9 @@ test("extras writes show a confirm card, Cancel writes nothing, Confirm posts co
 
   await page.getByRole("button", { name: "Approve late fees" }).click();
   await expect(page.getByRole("group", { name: "Confirm barn billing change" })).toBeVisible();
+  await expect(page.getByText("A-1")).toBeVisible();
+  await expect(page.getByText("Ada · $25.00")).toBeVisible();
+  await expect(page.getByText("Total late fees: $25.00")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   expect(seen.applyLateFees).toBe(0);
   await page.getByRole("button", { name: "Approve late fees" }).click();

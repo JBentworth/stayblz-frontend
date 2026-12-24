@@ -15,6 +15,7 @@ import LoadNotice from "../components/load/LoadNotice";
 import { runTimed } from "../components/load/useTimedLoad";
 import "../components/billing/billing.css";
 import OwnerAnna from "../components/billing/OwnerAnna";
+import ConsentHistory from "../components/billing/ConsentHistory";
 import { useFeatures } from "../features/flags";
 
 const SECTIONS = [
@@ -118,8 +119,10 @@ export default function Billing() {
             <>
               {back && <p><Link to={back}>Back to your sale</Link></p>}
               <PaymentMethods data={data} onChanged={load} notify={setNotice} />
+              <ConsentHistory />
             </>
           )}
+          {section === "" && <ConsentHistory />}
         </>
       )}
       {checkout && <CheckoutDialog item={checkout} onClose={() => setCheckout(null)} onDone={load} />}

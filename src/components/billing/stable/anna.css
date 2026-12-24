@@ -134,6 +134,9 @@
   display: grid;
   gap: 8px;
 }
+.anna-price-link {
+  margin: 0;
+}
 .anna-help {
   margin: 0 0 12px;
   display: flex;
