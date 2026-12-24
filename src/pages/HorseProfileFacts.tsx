@@ -107,7 +107,7 @@ export default function HorseProfileFacts({ history, loading }: { history: Horse
           label="Career"
           value={
             history?.careerStats?.starts != null && (profile.career?.starts == null || history.careerStats.starts >= profile.career.starts)
-              ? record(history.careerStats.starts, history.careerStats.wins, history.careerStats.places, null)
+              ? record(history.careerStats.starts, history.careerStats.wins, history.careerStats.places, history.careerStats.shows)
               : profile.career
                 ? record(profile.career.starts, profile.career.wins, profile.career.places, profile.career.shows)
                 : "Not on file"

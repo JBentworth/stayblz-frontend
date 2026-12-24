@@ -19,6 +19,7 @@ export type HorseCareerStats = {
   starts: number | null;
   wins: number | null;
   places: number | null;
+  shows: number | null;
   earnings: string | null;
 };
 
@@ -232,13 +233,14 @@ export function parseCareerStats(value: unknown): HorseCareerStats | null {
   const starts = num(pick(row, ["starts", "careerStarts", "career_starts"]));
   const wins = num(pick(row, ["wins", "careerWins", "career_wins"]));
   const places = num(pick(row, ["places", "top3", "careerPlaces"]));
+  const shows = num(pick(row, ["shows", "careerShows", "career_shows"]));
   const earnings = earningsLabel({
     earningsCents: pick(row, ["earningsCents", "earnings_cents"]),
     earnings: pick(row, ["earnings", "earningsUsd", "earnings_usd"]),
     earningsUsd: pick(row, ["earningsUsd", "earnings_usd"]),
   });
-  if (starts == null && wins == null && places == null && !earnings) return null;
-  return { starts, wins, places, earnings };
+  if (starts == null && wins == null && places == null && shows == null && !earnings) return null;
+  return { starts, wins, places, shows, earnings };
 }
 
 function youtubeIdFrom(value: unknown): string {
