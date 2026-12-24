@@ -220,7 +220,7 @@ export default function ClientDetail({ id }: { id: string }) {
             <h2 id="sb-client-horses-h">Horses</h2>
             {horses.length === 0 ? (
               <p className="bl-muted">
-                Not an owner of any horse here. Set owners in <Link to="/workspace/billing/clients">Clients</Link>.
+                Not an owner of any horse here. Add horses in <Link to="/inventory?new=1">Inventory</Link>, then set owners in <Link to="/workspace/billing/clients">Clients</Link>.
               </p>
             ) : (
               <ul className="bl-list">
