@@ -1,8 +1,9 @@
 # Rollback
 
 ## Stable load retry keeps the last barn
-
 Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. A failed stable list request keeps the last known barn in the sidebar and offers Try again. It does not claim the account has no stable. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
+## Guest bank payment on pay links
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous guest pay-link fields. No schema or flag change.
 
 ## Horse profile FormFav entry after empty history
 
