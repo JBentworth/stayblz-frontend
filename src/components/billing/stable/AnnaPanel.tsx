@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "../../../api";
-import { paidFeatureBlock, usePaidFeature } from "../PaidFeature";
+import { paidFeatureBlock, safeReturnTo, usePaidFeature } from "../PaidFeature";
 import AnnaAvatar from "./AnnaAvatar";
 import AnnaShowcase from "./AnnaShowcase";
 import { useStableBilling, type AnnaTurn } from "./stableBillingApi";
@@ -23,6 +23,7 @@ export default function AnnaPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [needPaywall, setNeedPaywall] = useState(false);
+  const [statusFailed, setStatusFailed] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const [listening, setListening] = useState(false);
 
@@ -47,7 +48,7 @@ export default function AnnaPanel() {
     setListening(true);
     rec.onresult = (event) => {
       const said = event.results[0]?.[0]?.transcript ?? "";
-      if (said) void send(said);
+      if (said) setDraft(said);
     };
     rec.onend = () => setListening(false);
     rec.start();
@@ -55,7 +56,17 @@ export default function AnnaPanel() {
 
   useEffect(() => {
     if (!open) return;
-    billing.annaStatus().then(setStatus).catch(() => setStatus(null));
+    setStatusFailed(false);
+    billing
+      .annaStatus()
+      .then((next) => {
+        setStatus(next);
+        setStatusFailed(false);
+      })
+      .catch(() => {
+        setStatus(null);
+        setStatusFailed(true);
+      });
   }, [billing, open]);
 
   useEffect(() => {
@@ -78,7 +89,8 @@ export default function AnnaPanel() {
       setThreadId(turn.threadId);
       setLines((all) => [...all, { role: "anna", text: turn.reply }]);
       setPending(turn.pendingAction);
-      if (turn.navigateTo) navigate(turn.navigateTo);
+      const nextPath = safeReturnTo(turn.navigateTo);
+      if (nextPath) navigate(nextPath);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 402) {
         setNeedPaywall(true);
@@ -138,6 +150,7 @@ export default function AnnaPanel() {
         {needPaywall || (paid.feature && !paid.feature.approved) ? (
           <AnnaShowcase
             offer={status?.offer}
+            statusFailed={statusFailed}
             onApprove={() => {
               void paid.ensure().then((ok) => {
                 if (ok) setNeedPaywall(false);
