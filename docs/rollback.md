@@ -1,9 +1,9 @@
 # Rollback
 
 ## Tracker empty state link
-Before merge, `main` was `15ab966b18b6547e2800ece0b05794ffaf843307`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous tracker empty state. No schema or flag change.
+Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous tracker empty state. No schema or flag change.
 ## Dashboard race data timeout
-Before merge, `main` was `15ab966b18b6547e2800ece0b05794ffaf843307`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous dashboard loading state. No schema or flag change.
+Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous dashboard loading state. No schema or flag change.
 
 ## Stripe fields test update
 
