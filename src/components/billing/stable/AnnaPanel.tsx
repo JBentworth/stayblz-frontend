@@ -50,12 +50,22 @@ export default function AnnaPanel() {
   useEffect(() => {
     const hear = (event: Event) => {
       const question = (event as CustomEvent<string>).detail;
-      setOpen(true);
+      openChat();
       if (question) void send(question);
     };
     window.addEventListener("stayblz-ask-anna", hear);
     return () => window.removeEventListener("stayblz-ask-anna", hear);
   });
+
+  function openChat() {
+    setShowPricing(false);
+    setOpen(true);
+  }
+
+  function closePanel() {
+    setShowPricing(false);
+    setOpen(false);
+  }
 
   function listen() {
     const Speech = (window as unknown as { webkitSpeechRecognition?: new () => { start: () => void; onresult: ((event: { results: { [index: number]: { [index: number]: { transcript: string } } } }) => void) | null; onend: (() => void) | null } }).webkitSpeechRecognition
@@ -90,6 +100,10 @@ export default function AnnaPanel() {
   }, [billing, open]);
 
   useEffect(() => {
+    if (showPricing) {
+      logRef.current?.scrollTo({ top: 0 });
+      return;
+    }
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [lines, pending, open, showPricing]);
 
@@ -184,7 +198,7 @@ export default function AnnaPanel() {
 
   if (!open) {
     return (
-      <button type="button" className="anna-launch" onClick={() => setOpen(true)}>
+      <button type="button" className="anna-launch" onClick={openChat}>
         <AnnaAvatar size={32} />
         Ask Anna
       </button>
@@ -201,7 +215,7 @@ export default function AnnaPanel() {
           <h2>Anna</h2>
           <p>Barn billing, owners, and nominations</p>
         </div>
-        <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)}>
+        <button type="button" className="btn btn-quiet" onClick={closePanel}>
           Close
         </button>
       </header>
@@ -210,6 +224,7 @@ export default function AnnaPanel() {
           <AnnaShowcase
             offer={status?.offer}
             statusFailed={statusFailed}
+            onBack={() => setShowPricing(false)}
             onApprove={() => {
               void paid.ensure().then((ok) => {
                 if (ok) setShowPricing(false);
