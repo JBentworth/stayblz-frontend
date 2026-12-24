@@ -4,6 +4,9 @@
 
 Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous test expectations. No app, schema, or flag change.
 
+## Stripe setup email required
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the optional email label. No schema or flag change.
+
 ## Redo payments setup
 Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Settings without the redo banner. No schema or flag change.
 
