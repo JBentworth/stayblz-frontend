@@ -548,7 +548,12 @@ export const money = (cents: number | null | undefined, compact = false) =>
         notation: compact && cents >= 100_000_00 ? "compact" : "standard",
       }).format(cents / 100);
 
-export const ageOf = (year: number | null) => (year ? `${Math.max(0, new Date().getFullYear() - year)} yrs` : "—");
+export function ageYearsLabel(age: number | null) {
+  if (age === null) return "";
+  return age === 1 ? "1 yr" : `${age} yrs`;
+}
+
+export const ageOf = (year: number | null) => (year ? ageYearsLabel(Math.max(0, new Date().getFullYear() - year)) : "—");
 
 export const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"];
