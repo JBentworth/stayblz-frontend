@@ -6,7 +6,7 @@
     {"source":"/api/((?!og/).*)","destination":"https://api.stayblz-app.com/api/$1"},
     {"source":"/share/marketplace/:id","destination":"https://api.stayblz-app.com/api/share/marketplace/:id"},
     {"source":"/marketplace/:id((?!create$|my-listings$)[A-Za-z0-9_-]{1,80})","has":[{"type":"header","key":"user-agent","value":".*([Ff]acebookexternalhit|[Ff]acebot|[Mm]eta-externalagent|[Tt]witterbot|[Ll]inked[Ii]n[Bb]ot|[Ss]lackbot|[Dd]iscordbot|[Ww]hats[Aa]pp|[Tt]elegram[Bb]ot|[Aa]pplebot|[Pp]interest|[Ee]mbedly|[Ii]framely|[Vv][Kk][Ss]hare|[Rr]edditbot).*"}],"destination":"https://api.stayblz-app.com/api/share/marketplace/:id"},
-    { "source": "/((?!api/|assets/|fonts/|images/|icons/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|fonts/|images/|icons/|media/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -37,6 +37,12 @@
       "source": "/images/(.*)",
       "headers": [
         {"key":"Cache-Control","value":"public, max-age=31536000, immutable"}
+      ]
+    },
+    {
+      "source": "/media/(.*)",
+      "headers": [
+        {"key":"Cache-Control","value":"public, max-age=86400, stale-while-revalidate=604800"}
       ]
     },
     {
