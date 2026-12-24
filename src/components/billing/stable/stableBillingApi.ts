@@ -223,6 +223,14 @@ export interface AnnaStatus {
   checklist?: { steps: { id: string; label: string; done: boolean; path: string }[]; done: number; total: number };
   offer?: AnnaOffer;
 }
+export interface HorseStatement {
+  horse: { id: string; name: string; photoUrl: string | null };
+  partners: { clientId: string; name: string; shareBps: number }[];
+  charges: { id: string; description: string; amountCents: number; ownerCents: number; receiptName: string | null; receiptUrl: string | null }[];
+  invoices: { id: string; number: string | null; status: string; totalCents: number }[];
+  entries: { raceDate: string; raceNumber: number | null; track: string }[];
+  results: { raceDate: string; finish: string; track: string }[];
+}
 export interface AnnaTurn {
   threadId: string;
   reply: string;
@@ -309,6 +317,14 @@ export function useStableBilling() {
       quickbooksPreview: (body: { source: "qbo" | "desktop"; filename?: string; body?: string; bodyBase64?: string }) => post<{ batchId: string; summary: string }>("/quickbooks/preview", body),
       quickbooksImport: (batchId: string) => post<{ ok: true; alreadyImported: boolean }>("/quickbooks/import", { batchId, confirm: true }),
       quickbooksUndo: (batchId: string) => post<{ ok: true }>("/quickbooks/undo", { batchId }),
+      dayRates: () => get<{ explanation: string; rates: { day_rate_cents: number; layup_rate_cents: number | null } | null }>("/day-rates"),
+      saveDayRates: (body: { dayRateCents: number; layupRateCents?: number | null }) => post("/day-rates", { ...body, confirm: true }),
+      readPassThrough: (text: string) => post<{ summary: string; lines: { horseName: string; description: string; costCents: number; horseId: string | null }[] }>("/pass-through/read", { text }),
+      savePassThrough: (body: Record<string, unknown>) => post<{ chargeId: string }>("/pass-through", { ...body, confirm: true }),
+      lateFees: () => get<{ explanation: string }>("/late-fees"),
+      saveLateFees: (body: Record<string, unknown>) => post("/late-fees", { ...body, confirm: true }),
+      applyLateFees: () => post<{ created: unknown[] }>("/late-fees/apply", { confirm: true }),
+      statement: (horseId: string, clientId = "") => get<HorseStatement>(`/statements/${horseId}${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
     };
   }, [stableId]);
 }

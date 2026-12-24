@@ -22,6 +22,7 @@ async function openBarn(page: Page, { approved = true, confirm = false } = {}) {
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" } });
     if (path === "/api/features") return json({ barnAssistant: true, quickbooksImport: true });
+    if (path === "/api/billing/overview") return json({ plans: [], subscriptions: [], invoices: [], methods: [] });
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] });
     if (path === "/api/workspace/billing/overview") return json(overviewData);
     if (path === "/api/workspace/billing/feature-consents") {
@@ -44,6 +45,18 @@ async function openBarn(page: Page, { approved = true, confirm = false } = {}) {
     }
     if (path === "/api/workspace/billing/assistant/chat") {
       if (!approved) return json({ error: "Approve Anna", code: "FEATURE_CONSENT_REQUIRED", featureKey: "barn_assistant", title: "Anna, Stayblz Barn Assistant", priceSummary: "Anna — $49.00 per month per barn", termsVersion: "2026-12-17" }, 402);
+      const message = typeof req.postDataJSON()?.message === "string" ? req.postDataJSON().message : "";
+      if (/set up my barn/i.test(message)) {
+        return json({
+          threadId: "t1111111-1111-4111-8111-111111111111",
+          reply: "Here is what I will create for Bishop Racing. Nothing is saved until you confirm.",
+          pendingAction: { id: "a2222222-2222-4222-8222-222222222222", kind: "apply_setup", title: "Create this barn setup", summary: "Horses: Golden Gate. Owners: Ada. Nothing is saved until you confirm.", confirmLabel: "Create this setup" },
+          suggestedPrompts: ["Set up my barn with Anna"],
+          navigateTo: null,
+          highlight: null,
+          speaker: "Anna",
+        });
+      }
       return json({
         threadId: "t1111111-1111-4111-8111-111111111111",
         reply: confirm ? "I can remind 1 client who is 15+ days late. Review the card and confirm before anything is sent." : "You're owed $500.00 across 1 owner.\nAda: $500.00 on A-1 for Golden Gate (15 days late)",
@@ -54,6 +67,19 @@ async function openBarn(page: Page, { approved = true, confirm = false } = {}) {
         navigateTo: null,
         highlight: null,
         speaker: "Anna",
+      });
+    }
+    if (path === "/api/workspace/billing/day-rates") return json({ explanation: "The day rate is $95.00.", rates: { day_rate_cents: 9500, layup_rate_cents: null } });
+    if (path === "/api/workspace/billing/late-fees") return json({ explanation: "Late fee: $25.00 after 5 grace days." });
+    if (path === "/api/workspace/billing/horses") return json({ horses: [{ id: "h1111111-1111-4111-8111-111111111111", name: "Golden Gate", owners: [], billedBps: 0 }] });
+    if (path.startsWith("/api/workspace/billing/statements/")) {
+      return json({
+        horse: { id: "h1111111-1111-4111-8111-111111111111", name: "Golden Gate", photoUrl: null },
+        partners: [{ clientId: "c1", name: "Ada", shareBps: 5000 }],
+        charges: [{ id: "ch1", description: "December board", amountCents: 80000, ownerCents: 40000, receiptName: "vet.jpg", receiptUrl: null }],
+        invoices: [],
+        entries: [{ raceDate: "2026-12-26", raceNumber: 4, track: "Oaklawn" }],
+        results: [{ raceDate: "2026-11-02", finish: "1", track: "Churchill Downs" }],
       });
     }
     if (path.startsWith("/api/workspace/billing/")) return json({ invoices: [], clients: [], horses: [], charges: [], payments: [] });
@@ -119,4 +145,37 @@ test("QuickBooks import shows a review card before anything is written", async (
   await page.getByRole("button", { name: "Import this QuickBooks batch" }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Import this QuickBooks batch" })).toBeVisible();
   await page.locator(".qb-import").screenshot({ path: "/opt/cursor/artifacts/quickbooks-mobile-review.png" });
+});
+
+test("setup flow, owner statement, and owner Anna render on desktop and phone", async ({ page }) => {
+  await openBarn(page);
+  await page.route("**/api/billing/anna/chat", async (route) => {
+    await route.fulfill({ json: { reply: "You owe $500.00.\nA-1: $500.00", payPath: "/pay/" + "a".repeat(64) } });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/billing");
+  await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+  await page.getByRole("button", { name: "Set up my barn with Anna" }).click();
+  await expect(page.getByRole("button", { name: "Create this setup" })).toBeVisible();
+  await page.locator(".anna-panel").screenshot({ path: "/opt/cursor/artifacts/anna-desktop-setup.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".anna-panel").screenshot({ path: "/opt/cursor/artifacts/anna-mobile-setup.png" });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/billing/statements/h1111111-1111-4111-8111-111111111111");
+  await expect(page.getByRole("heading", { name: "Golden Gate" })).toBeVisible();
+  await expect(page.getByText("Ada: 50%")).toBeVisible();
+  await page.locator(".owner-statement").screenshot({ path: "/opt/cursor/artifacts/owner-statement-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".owner-statement").screenshot({ path: "/opt/cursor/artifacts/owner-statement-mobile.png" });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/billing");
+  await page.getByRole("button", { name: "Ask Anna about my bills" }).click();
+  await page.getByLabel("Ask Anna").fill("What do I owe?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("You owe $500.00.")).toBeVisible();
+  await page.locator(".owner-anna").screenshot({ path: "/opt/cursor/artifacts/owner-anna-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".owner-anna").screenshot({ path: "/opt/cursor/artifacts/owner-anna-mobile.png" });
 });

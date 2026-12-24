@@ -77,6 +77,10 @@ export default function AnnaPanel() {
       const turn = await billing.annaChat({ message, threadId });
       setThreadId(turn.threadId);
       setLines((all) => [...all, { role: "anna", text: turn.reply }]);
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(turn.reply));
+      }
       setPending(turn.pendingAction);
       if (turn.navigateTo) navigate(turn.navigateTo);
     } catch (caught) {

@@ -17,6 +17,8 @@ import StableSetup from "../components/billing/stable/StableSetup";
 import BankProfit from "../components/billing/stable/BankProfit";
 import AnnaPanel from "../components/billing/stable/AnnaPanel";
 import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
+import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
+import HorseStatement from "./HorseStatement";
 import AskAnnaHow from "../components/billing/stable/AskAnnaHow";
 import { useFeatures } from "../features/flags";
 import "../components/billing/billing.css";
@@ -116,6 +118,7 @@ export default function StableBilling() {
         </div>
       ) : null}
       {flags.quickbooksImport ? <QuickbooksImport /> : null}
+      {flags.barnAssistant ? <BarnBillingExtras /> : null}
       <TestModeNotice />
       {overview.error && !data && (
         <div className="bl-card gx-glass" role="alert">
@@ -135,6 +138,8 @@ export default function StableBilling() {
         <Route path="clients/:id" element={<ClientRoute />} />
         <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />} />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
+        <Route path="statements" element={<HorseStatement />} />
+        <Route path="statements/:horseId" element={<HorseStatement />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
       </Routes>
