@@ -497,7 +497,7 @@ Added 2026-12-17 on top of main `d5b584c54f14a6b267e1cbcf7d804c61884c98d8`. `/da
 
 ## Bank linking
 
-Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link stays off until the owner checks the bank-connection consent. That box starts unchecked. The Privacy Policy link opens `/privacy`. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request.
+Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link stays off until the owner checks the bank-connection consent. That box starts unchecked. The Privacy Policy link opens `/privacy`. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The Category and Horse lists portal onto the page so they stay above the Profitability cards. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request. To put the lists back inside the Transactions card, revert the SB-040 leftover pull request.
 
 ## Stable switcher
 
