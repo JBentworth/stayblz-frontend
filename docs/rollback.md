@@ -2,6 +2,8 @@
 
 ## Tracker empty state link
 Before merge, `main` was `7701d1a94e9c5b2e5415bd8feea93f33823af1d8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous tracker empty state. No schema or flag change.
+## Add horse defaults
+Before merge, `main` was `7701d1a94e9c5b2e5415bd8feea93f33823af1d8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Add horse defaults. No schema or flag change.
 ## Inventory add-horse opens immediately
 Before merge, `main` was `e4540f3a1af04f9c70de80ebd6a3a3b8d8af75b6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory `?new=1` wait. No schema or flag change.
 ## Inventory search empty state
