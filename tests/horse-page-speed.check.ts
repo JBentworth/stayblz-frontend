@@ -44,5 +44,6 @@ test("signed-out horse pages skip FormFav race-card lookups", () => {
 
 test("a refreshing horse history is polled again within a second", () => {
   const source = readFileSync("src/pages/PublicHorse.tsx", "utf8");
-  assert.match(source, /setTimeout\(\(\) => load\(\), 750\)/);
+  assert.match(source, /setTimeout\(\(\) => load\(\), (750|HISTORY_POLL_MS)\)/);
+  assert.match(source, /HISTORY_POLL_MS = 750/);
 });

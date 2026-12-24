@@ -21,7 +21,7 @@ import {
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
-import { careerRaceCount, careerSourceLabel, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
+import { careerRaceCount, careerSourceLabel, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
 import type { HorseCardFacts } from "../share/horseCardFacts";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
@@ -36,6 +36,11 @@ import "./faq.css";
 import "./public-horse.css";
 
 const CommunityHorseProfile = lazy(() => import("../components/horses/CommunityHorseProfile"));
+
+/** Horse page share and history stop waiting after this long and offer Try again. */
+export const HORSE_PAGE_TIMEOUT_MS = 15_000;
+const HISTORY_POLL_MS = 750;
+const HISTORY_POLL_CAP = 8;
 
 /**
  * /h/:id — a horse shared outside Stayblz.
@@ -56,6 +61,9 @@ export default function PublicHorse() {
   const [phase, setPhase] = useState<"loading" | "ready" | "missing">(seed?.name ? "ready" : "loading");
   const [history, setHistory] = useState<HorseHistory | null>(null);
   const [historyLoading, setHistoryLoading] = useState(id.startsWith("ff_"));
+  const [historyTimedOut, setHistoryTimedOut] = useState(false);
+  const [profileRefreshing, setProfileRefreshing] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
   const [claimSex, setClaimSex] = useState("");
@@ -85,39 +93,45 @@ export default function PublicHorse() {
       setPhase("ready");
       return true;
     };
-    api
-      .get<unknown>(`/api/public/horses/${encodeURIComponent(id)}/share`, { signal: controller.signal })
-      .then((body) => {
-        if (controller.signal.aborted || apply(body)) return;
-        if (local?.name) {
-          setHorse(local);
-          setPhase("ready");
-          return;
-        }
-        setPhase("missing");
-      })
-      .catch(async (error: unknown) => {
-        if (controller.signal.aborted) return;
-        const missing = error instanceof ApiError && (error.status === 404 || error.status === 501);
-        if (local?.code && (missing || error instanceof ApiError)) {
-          const params = new URLSearchParams({ code: local.code, name: local.name });
-          try {
-            const body = await api.get<unknown>(`/api/public/racing-horses/share?${params.toString()}`, { signal: controller.signal });
-            if (!controller.signal.aborted && apply(body)) return;
-          } catch {
-            /* The id itself is enough for a race-data card. */
+    const finishFromSeed = () => {
+      if (local?.name) {
+        setHorse(local);
+        setPhase("ready");
+        return;
+      }
+      setPhase("missing");
+    };
+    const loadShare = (attempt: number) => {
+      api
+        .get<unknown>(`/api/public/horses/${encodeURIComponent(id)}/share`, { signal: controller.signal, timeoutMs: HORSE_PAGE_TIMEOUT_MS })
+        .then((body) => {
+          if (controller.signal.aborted || apply(body)) return;
+          finishFromSeed();
+        })
+        .catch(async (error: unknown) => {
+          if (controller.signal.aborted) return;
+          const timedOut = error instanceof ApiError && error.code === "timeout";
+          if (timedOut && attempt === 0) {
+            loadShare(1);
+            return;
           }
-        }
-        if (controller.signal.aborted) return;
-        if (local?.name) {
-          setHorse(local);
-          setPhase("ready");
-          return;
-        }
-        setPhase("missing");
-      });
+          const missing = error instanceof ApiError && (error.status === 404 || error.status === 501);
+          if (local?.code && (missing || error instanceof ApiError)) {
+            const params = new URLSearchParams({ code: local.code, name: local.name });
+            try {
+              const body = await api.get<unknown>(`/api/public/racing-horses/share?${params.toString()}`, { signal: controller.signal, timeoutMs: HORSE_PAGE_TIMEOUT_MS });
+              if (!controller.signal.aborted && apply(body)) return;
+            } catch {
+              /* The id itself is enough for a race-data card. */
+            }
+          }
+          if (controller.signal.aborted) return;
+          finishFromSeed();
+        });
+    };
+    loadShare(0);
     return () => controller.abort();
-  }, [id]);
+  }, [id, loadAttempt]);
 
   useEffect(() => {
     const local = previewFromShareId(id);
@@ -135,38 +149,68 @@ export default function PublicHorse() {
     }
     const controller = new AbortController();
     let refreshTimer = 0;
+    let timeoutTimer = 0;
     let polls = 0;
-    const pollCap = 20;
-    setHistory(null);
-    setHistoryLoading(true);
+    let retried = false;
+    let expired = false;
+    setHistoryTimedOut(false);
+    setProfileRefreshing(false);
+    setHistoryLoading((current) => current || !historyRef.current);
     setCardPedigree({});
     setCardLookup("loading");
     const params = new URLSearchParams({ code, name });
+    const stopRefresh = () => {
+      window.clearTimeout(refreshTimer);
+      window.clearTimeout(timeoutTimer);
+      setProfileRefreshing(false);
+    };
+    timeoutTimer = window.setTimeout(() => {
+      if (controller.signal.aborted) return;
+      expired = true;
+      window.clearTimeout(refreshTimer);
+      setHistoryLoading(false);
+      setProfileRefreshing(false);
+      setHistoryTimedOut(true);
+    }, HORSE_PAGE_TIMEOUT_MS);
     const load = () => {
       polls += 1;
       api
-        .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal })
+        .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal, timeoutMs: HORSE_PAGE_TIMEOUT_MS })
         .then((body) => {
           if (controller.signal.aborted) return;
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
           setHistoryLoading(false);
-          if ((parsed?.historyRefreshing || parsed?.profileRefreshing) && polls < pollCap) {
-            refreshTimer = window.setTimeout(() => load(), 750);
+          if (!expired) setHistoryTimedOut(false);
+          const refreshing = !!(parsed?.historyRefreshing || parsed?.profileRefreshing || parsed?.profile?.refreshing);
+          if (refreshing && polls < HISTORY_POLL_CAP && !expired) {
+            setProfileRefreshing(true);
+            refreshTimer = window.setTimeout(() => load(), HISTORY_POLL_MS);
+            return;
           }
+          stopRefresh();
+          if (refreshing) setHistoryTimedOut(true);
         })
         .catch(() => {
           if (controller.signal.aborted) return;
-          if (polls === 1) setHistory(null);
+          if (!retried && polls === 1 && !historyRef.current && !expired) {
+            retried = true;
+            load();
+            return;
+          }
+          if (polls === 1 && !historyRef.current) setHistory(null);
           setHistoryLoading(false);
+          setProfileRefreshing(false);
+          if (!historyRef.current) setHistoryTimedOut(true);
         });
     };
     load();
     return () => {
       controller.abort();
       window.clearTimeout(refreshTimer);
+      window.clearTimeout(timeoutTimer);
     };
-  }, [horse?.code, horse?.name, id]);
+  }, [horse?.code, horse?.name, id, loadAttempt]);
 
   useEffect(() => {
     if (!id.startsWith("ff_")) {
@@ -253,7 +297,7 @@ export default function PublicHorse() {
     return <Navigate to={next} replace />;
   }
 
-  if (user && !featureGate.ready) {
+  if (user && !featureGate.ready && !horse) {
     return <p className="ph-quiet-note" role="status">Loading this horse…</p>;
   }
 
@@ -287,7 +331,18 @@ export default function PublicHorse() {
     return (
       <>
         {raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile}
-        {id.startsWith("ff_") ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
+        {id.startsWith("ff_") ? (
+          <HorseProfileFacts
+            history={history}
+            loading={historyLoading}
+            horse={horse}
+            claim={claimCareer}
+            preferLoadedHistory={historyPage}
+            refreshing={profileRefreshing}
+            timedOut={historyTimedOut}
+            onRetry={() => setLoadAttempt((n) => n + 1)}
+          />
+        ) : null}
       </>
     );
   }
@@ -321,7 +376,18 @@ export default function PublicHorse() {
             search={location.search}
             historyPage={historyPage}
           />
-          {showHistory ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
+          {showHistory ? (
+            <HorseProfileFacts
+              history={history}
+              loading={historyLoading}
+              horse={horse}
+              claim={claimCareer}
+              preferLoadedHistory={historyPage}
+              refreshing={profileRefreshing}
+              timedOut={historyTimedOut}
+              onRetry={() => setLoadAttempt((n) => n + 1)}
+            />
+          ) : null}
           <div className={`ph-board${showHistory ? " is-split" : ""}`}>
             <aside className="ph-secondary ph-card gx-glass">
               <ClaimValuePanel id={horse.id} />
@@ -415,7 +481,7 @@ function HorseCard({
           <h1>{horse.name}</h1>
           {historyPage && sex ? <p className="ph-sex-near">{sex}</p> : null}
           {facts && <p>{facts}</p>}
-          {horse.trainer && <p>Trainer {horse.trainer}</p>}
+          {(currentTrainerName(horse.trainer, history) || horse.trainer) && <p>Trainer {currentTrainerName(horse.trainer, history) || horse.trainer}</p>}
           {parents && <p>{parents}</p>}
         </div>
         <div className="ph-actions">
