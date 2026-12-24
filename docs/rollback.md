@@ -2,7 +2,11 @@
 
 ## Horse page About the sire card
 
-Added 2026-12-24 on top of main `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`.
+Added 2026-12-24 on top of main `e213bf778fb315e9f659dc8ac385459348f3f5fe`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `e213bf778fb315e9f659dc8ac385459348f3f5fe`.
+
+## Stripe fields test update
+
+Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous test expectations. No app, schema, or flag change.
 
 ## Guest bank payment on pay links
 
