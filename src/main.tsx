@@ -14,7 +14,7 @@ import PaymentMethodRequired from './components/billing/PaymentMethodRequired';
 import { registerServiceWorker } from './pwa';
 import { listenForInstall } from './install/installState';
 import { startViewportWatch } from './viewport';
-import { watchStaleBuild } from './staleBuild';
+import { watchDeployedBuild, watchStaleBuild } from './staleBuild';
 
 // Before React starts: the browser can offer "Install app" straight away.
 listenForInstall();
@@ -22,6 +22,8 @@ listenForInstall();
 startViewportWatch();
 // After a release, an old tab reloads once instead of failing to open a page.
 watchStaleBuild();
+// Open tabs keep preloaded page files; the next in-app navigation reloads onto the new build.
+watchDeployedBuild();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
