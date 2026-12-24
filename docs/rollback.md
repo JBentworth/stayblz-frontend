@@ -1,5 +1,8 @@
 # Rollback
 
+## Public horse race-data keys
+Before merge, `main` was `0178082f36b58d228737ec2f98fa7c1b03d4d523`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous `/h/:id` check that accepted only letters, digits, `_` and `-`. No schema or flag change.
+
 ## Horse nominations header and tab
 Before merge, `main` was `3c296e4c02f41373553934d4cb047b2967ab507e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse nominations header and tab. No schema or flag change.
 
