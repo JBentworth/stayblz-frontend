@@ -77,20 +77,17 @@ export default function FormFav({ view }: { view: View }) {
     setParams(next, { replace: true });
   };
 
-  if (statusError)
-    return (
-      <div className="cm-error" role="alert">
-        {statusError}{" "}
-        <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
-          Try again
-        </button>
-      </div>
-    );
-  if (enabled === null) return <Skeletons kind="card" count={6} />;
-
   return (
     <div className="sd-ff">
-      {!enabled && (
+      {statusError ? (
+        <div className="cm-error" role="alert">
+          {statusError}{" "}
+          <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+      {enabled === false && (
         <p className="cm-error" role="status">
           Live Stayblz Racing Data isn't available. Saved racing data is shown when Stayblz has it.
         </p>
@@ -365,7 +362,7 @@ function MeetingsView({
         </label>
       </div>
 
-      <LoadNotice loading={meetings.loading && !data} error={error} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
+      <LoadNotice loading={meetings.loading && !data} error={error || (!meetings.loading && !data ? "Meetings couldn't be loaded." : "")} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
       {!data ? null : (
         <>
           {savedRacingNote(data) && (
