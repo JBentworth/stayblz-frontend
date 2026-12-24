@@ -1,5 +1,8 @@
 # Rollback
 
+## Anna Barn Office assistant
+Before merge, `main` was `b28431b36de45f8f9e92195088be11c89c29d43f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
+
 ## Missing public horse link
 Before merge, `main` was `a7ba10e8516485dbc3f88436b3cd61f30d585b2b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
 

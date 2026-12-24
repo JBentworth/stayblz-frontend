@@ -205,6 +205,34 @@ export interface CollectionDraft {
   clientId: string;
 }
 
+export interface AnnaOffer {
+  monthlyCents: number;
+  yearlyCents: number;
+  foundingMonthlyCents: number;
+  foundingMonths: number;
+  plusMonthlyCents: number;
+  monthlySummary: string;
+  yearlySummary: string;
+  foundingSummary: string;
+  plusSummary: string;
+}
+export interface AnnaStatus {
+  name: string;
+  welcome: string;
+  suggestedPrompts: string[];
+  checklist?: { steps: { id: string; label: string; done: boolean; path: string }[]; done: number; total: number };
+  offer?: AnnaOffer;
+}
+export interface AnnaTurn {
+  threadId: string;
+  reply: string;
+  pendingAction: { id: string; kind: string; title: string; summary: string; confirmLabel: string } | null;
+  suggestedPrompts: string[];
+  navigateTo: string | null;
+  highlight: string | null;
+  speaker: string;
+}
+
 const BASE = "/api/workspace/billing";
 
 export function useStableBilling() {
@@ -273,6 +301,10 @@ export function useStableBilling() {
       collectionTask: (body: { clientId: string; on: string; body: string }) => post<{ ok: true }>("/collections/task", body),
       collectionAsk: (body: { question: string }) => post<{ answer: string }>("/collections/ask", body),
       collectionSettings: (body: CollectionSettings) => put<{ settings: CollectionSettings & { sms: boolean } }>("/collections/settings", body),
+      annaStatus: () => get<AnnaStatus>("/assistant"),
+      annaChat: (body: { message: string; threadId?: string | null }) => post<AnnaTurn>("/assistant/chat", body),
+      annaConfirm: (id: string) => post<{ ok: true; kind: string; result: unknown }>(`/assistant/actions/${id}/confirm`, {}),
+      annaCancel: (id: string) => post<{ ok: true }>(`/assistant/actions/${id}/cancel`, {}),
     };
   }, [stableId]);
 }

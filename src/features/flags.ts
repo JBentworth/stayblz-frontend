@@ -83,6 +83,8 @@ export type FeatureFlags = {
   searchUpcomingEntries1223: boolean;
   /** Signed-in community-style horse profiles on /h/… and /racing/horses/:id. On only when /api/features or VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223 is the exact string "on". */
   communityHorseProfile1223: boolean;
+  /** Anna, the Barn Office assistant. On only when /api/features sends barnAssistant true. */
+  barnAssistant: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -130,6 +132,7 @@ const OFF: FeatureFlags = {
   alertPromptPushFirst1223: false,
   searchUpcomingEntries1223: false,
   communityHorseProfile1223: false,
+  barnAssistant: false,
 };
 
 function flagOn(value: unknown) {

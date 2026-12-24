@@ -6,7 +6,7 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import "./paid-feature.css";
 
-export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail" | "horse_web_lookup";
+export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail" | "horse_web_lookup" | "barn_assistant";
 
 export interface PaidFeatureOffer {
   featureKey: string;
@@ -32,6 +32,7 @@ export const PAID_FEATURE_TITLES: Record<string, string> = {
   ai_collections: "Stayblz Automated Collections",
   postgrid_mail: "Stayblz Mailed Checks & Notices",
   horse_web_lookup: "Stayblz Horse Web Lookup",
+  barn_assistant: "Anna, Stayblz Barn Assistant",
   claim_game: "Claim Game",
 };
 

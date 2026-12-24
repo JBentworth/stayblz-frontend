@@ -15,6 +15,8 @@ import ClientDetail from "../components/billing/stable/ClientDetail";
 import StablePayouts from "../components/billing/stable/StablePayouts";
 import StableSetup from "../components/billing/stable/StableSetup";
 import BankProfit from "../components/billing/stable/BankProfit";
+import AnnaPanel from "../components/billing/stable/AnnaPanel";
+import AskAnnaHow from "../components/billing/stable/AskAnnaHow";
 import { useFeatures } from "../features/flags";
 import "../components/billing/billing.css";
 
@@ -62,7 +64,8 @@ export default function StableBilling() {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const billing = useStableBilling();
-  const bankOn = useFeatures().bankLink;
+  const flags = useFeatures();
+  const bankOn = flags.bankLink;
   const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Bank & profitability" }] : SECTIONS;
   const allowed = active?.role === "owner" || active?.role === "manager";
   const overview = useLoad(() => (allowed ? billing.overview() : Promise.resolve(null)), [billing, allowed]);
@@ -103,6 +106,14 @@ export default function StableBilling() {
         </div>
       </header>
       <SectionNav label="Billing sections" links={sections} />
+      {flags.barnAssistant ? (
+        <div className="anna-help">
+          <AskAnnaHow question="How do I use this Barn Office page?" />
+          <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
+            Ask Anna
+          </button>
+        </div>
+      ) : null}
       <TestModeNotice />
       {overview.error && !data && (
         <div className="bl-card gx-glass" role="alert">
@@ -125,6 +136,7 @@ export default function StableBilling() {
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
       </Routes>
+      {flags.barnAssistant ? <AnnaPanel /> : null}
     </div>
   );
 }
