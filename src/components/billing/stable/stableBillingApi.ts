@@ -310,7 +310,7 @@ export function useStableBilling() {
       quickbooksConnect: () => post<{ url: string }>("/quickbooks/connect", {}),
       quickbooksPreview: (body: { source: "qbo" | "desktop"; filename?: string; body?: string; bodyBase64?: string }) => post<{ batchId: string; summary: string }>("/quickbooks/preview", body),
       quickbooksImport: (batchId: string) => post<{ ok: true; alreadyImported: boolean }>("/quickbooks/import", { batchId, confirm: true }),
-      quickbooksUndo: (batchId: string) => post<{ ok: true }>("/quickbooks/undo", { batchId }),
+      quickbooksUndo: (batchId: string) => post<{ ok: true }>("/quickbooks/undo", { batchId, confirm: true }),
     };
   }, [stableId]);
 }
