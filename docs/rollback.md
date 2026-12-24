@@ -1,5 +1,8 @@
 # Rollback
 
+## QuickBooks import
+Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` true.
+
 ## Anna Barn Office assistant
 Before merge, `main` was `b28431b36de45f8f9e92195088be11c89c29d43f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
 

@@ -85,6 +85,8 @@ export type FeatureFlags = {
   communityHorseProfile1223: boolean;
   /** Anna, the Barn Office assistant. On only when /api/features sends barnAssistant true. */
   barnAssistant: boolean;
+  /** QuickBooks import. On only when /api/features sends quickbooksImport true. */
+  quickbooksImport: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -133,6 +135,7 @@ const OFF: FeatureFlags = {
   searchUpcomingEntries1223: false,
   communityHorseProfile1223: false,
   barnAssistant: false,
+  quickbooksImport: false,
 };
 
 function flagOn(value: unknown) {

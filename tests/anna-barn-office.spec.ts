@@ -21,7 +21,7 @@ async function openBarn(page: Page, { approved = true, confirm = false } = {}) {
     const path = new URL(req.url()).pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" } });
-    if (path === "/api/features") return json({ barnAssistant: true });
+    if (path === "/api/features") return json({ barnAssistant: true, quickbooksImport: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] });
     if (path === "/api/workspace/billing/overview") return json(overviewData);
     if (path === "/api/workspace/billing/feature-consents") {
@@ -38,6 +38,9 @@ async function openBarn(page: Page, { approved = true, confirm = false } = {}) {
         checklist: { steps: [{ id: "stripe", label: "Finish Stripe setup", done: false, path: "/workspace/billing/settings" }], done: 0, total: 1 },
         offer: { monthlyCents: 4900, yearlyCents: 49000, foundingMonthlyCents: 2900, foundingMonths: 3, plusMonthlyCents: 7900, monthlySummary: "$49.00 per month per barn", yearlySummary: "$490.00 per year per barn", foundingSummary: "$29.00 per month for 3 months", plusSummary: "$79.00 per month per barn" },
       });
+    }
+    if (path === "/api/workspace/billing/quickbooks/preview") {
+      return json({ batchId: "b1111111-1111-4111-8111-111111111111", summary: "I found 42 clients, 63 horses, $18,420.00 outstanding across 57 invoices." });
     }
     if (path === "/api/workspace/billing/assistant/chat") {
       if (!approved) return json({ error: "Approve Anna", code: "FEATURE_CONSENT_REQUIRED", featureKey: "barn_assistant", title: "Anna, Stayblz Barn Assistant", priceSummary: "Anna — $49.00 per month per barn", termsVersion: "2026-12-17" }, 402);
@@ -96,4 +99,24 @@ test("barns without Anna see the upgrade showcase", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".anna-log").evaluate((node) => { node.scrollTop = 0; });
   await page.locator(".anna-panel").screenshot({ path: "/opt/cursor/artifacts/anna-mobile-showcase.png" });
+});
+
+test("QuickBooks import shows a review card before anything is written", async ({ page }) => {
+  await openBarn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/billing");
+  await expect(page.getByRole("heading", { name: "Move over from QuickBooks" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect QuickBooks" })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "customers.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Customer,Email\nAda,ada@example.test\n"),
+  });
+  await expect(page.getByText("I found 42 clients, 63 horses, $18,420.00 outstanding across 57 invoices.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import this QuickBooks batch" })).toBeVisible();
+  await page.locator(".qb-import").screenshot({ path: "/opt/cursor/artifacts/quickbooks-desktop-review.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Import this QuickBooks batch" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Import this QuickBooks batch" })).toBeVisible();
+  await page.locator(".qb-import").screenshot({ path: "/opt/cursor/artifacts/quickbooks-mobile-review.png" });
 });

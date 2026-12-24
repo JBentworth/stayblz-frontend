@@ -305,6 +305,10 @@ export function useStableBilling() {
       annaChat: (body: { message: string; threadId?: string | null }) => post<AnnaTurn>("/assistant/chat", body),
       annaConfirm: (id: string) => post<{ ok: true; kind: string; result: unknown }>(`/assistant/actions/${id}/confirm`, {}),
       annaCancel: (id: string) => post<{ ok: true }>(`/assistant/actions/${id}/cancel`, {}),
+      quickbooksConnect: () => post<{ url: string }>("/quickbooks/connect", {}),
+      quickbooksPreview: (body: { source: "qbo" | "desktop"; filename?: string; body?: string; bodyBase64?: string }) => post<{ batchId: string; summary: string }>("/quickbooks/preview", body),
+      quickbooksImport: (batchId: string) => post<{ ok: true; alreadyImported: boolean }>("/quickbooks/import", { batchId, confirm: true }),
+      quickbooksUndo: (batchId: string) => post<{ ok: true }>("/quickbooks/undo", { batchId }),
     };
   }, [stableId]);
 }

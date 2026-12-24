@@ -16,6 +16,7 @@ import StablePayouts from "../components/billing/stable/StablePayouts";
 import StableSetup from "../components/billing/stable/StableSetup";
 import BankProfit from "../components/billing/stable/BankProfit";
 import AnnaPanel from "../components/billing/stable/AnnaPanel";
+import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
 import AskAnnaHow from "../components/billing/stable/AskAnnaHow";
 import { useFeatures } from "../features/flags";
 import "../components/billing/billing.css";
@@ -114,6 +115,7 @@ export default function StableBilling() {
           </button>
         </div>
       ) : null}
+      {flags.quickbooksImport ? <QuickbooksImport /> : null}
       <TestModeNotice />
       {overview.error && !data && (
         <div className="bl-card gx-glass" role="alert">
