@@ -257,7 +257,7 @@ export async function loadRaceCardFacts(
           country: card.country || "us",
         }
       : whereFromHorse(horse, history, code);
-  if (!where) {
+  if (!where && history == null) {
     try {
       const detail = horse ?? (await formFav.horse(name, code));
       where = whereFromHorse(detail, history, code);

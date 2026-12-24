@@ -87,7 +87,8 @@
   font-weight: 650;
 }
 .ch-empty { margin: 0; color: var(--gx-muted); }
-.ch-profile .cm-big-stats dd { overflow-wrap: anywhere; white-space: normal; }
+.ch-profile .cm-big-stats dd { overflow-wrap: anywhere; white-space: normal; font-variant-numeric: tabular-nums; }
+.ch-profile .ch-race-data dd { font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .ch-workout { grid-template-columns: minmax(0, 1fr); }
 }

@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
-import { fmtDay, fmtTime } from "../appTime";
+import { fmtDay } from "../appTime";
+import { formatPostTime } from "../share/postTime";
 import StayblzBriefLoader from "../ai/StayblzBriefLoader";
 import { askPaidFeature, billingMethodsHref, paidFeatureBlock } from "../components/billing/PaidFeature";
 import {
@@ -427,7 +428,7 @@ function UpcomingEntry({ entry }: { entry: NonNullable<HorseHistory["upcoming"]>
     entry.raceNumber != null ? `Race ${entry.raceNumber}` : "",
     entry.distance ? `Distance ${displayDistance(entry.distance)}` : "",
     surfaceLabel(entry.surface),
-    postLabel(entry.post),
+    postLabel(entry.post, entry.track),
     entry.jockey ? `Jockey ${entry.jockey}` : "",
     entry.trainer ? `Trainer ${entry.trainer}` : "",
   ].filter(Boolean);
@@ -739,11 +740,8 @@ function surfaceLabel(value: string): string {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
-function postLabel(value: string): string {
-  if (!value) return "";
-  if (/^\d{4}-\d{2}-\d{2}T/.test(value)) {
-    const time = fmtTime(value);
-    return time ? `Post ${time}` : "";
-  }
-  return value.toLowerCase().startsWith("post") ? value : `Post ${value}`;
+function postLabel(value: string, track = ""): string {
+  const formatted = formatPostTime(value, { track });
+  if (!formatted) return "";
+  return formatted.toLowerCase().startsWith("post") ? formatted : `Post ${formatted}`;
 }

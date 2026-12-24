@@ -197,6 +197,7 @@ export default function PublicHorse() {
       setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "", morningLine: "" });
       return;
     }
+    if (historyLoading) return;
     const controller = new AbortController();
     loadRaceCardFacts(horse.code, horse.name, null, history, null, controller.signal)
       .then((facts) => {
@@ -220,7 +221,7 @@ export default function PublicHorse() {
         if (!controller.signal.aborted) setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "", morningLine: "" });
       });
     return () => controller.abort();
-  }, [history, horse?.code, horse?.name, id]);
+  }, [history, historyLoading, horse?.code, horse?.name, id]);
 
   useEffect(() => {
     if (!communityProfile || !horse?.name) {

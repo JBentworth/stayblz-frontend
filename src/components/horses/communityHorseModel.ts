@@ -8,6 +8,7 @@ import { breedLabels, money as racingMoney, ordinal, raceTypeLabels, surfaceLabe
 import type { HistoryStart, Horse, Start, Stats, Workout } from "../racing/types";
 import { displayDistance, horseSexLabel, resolveBreed } from "../../share/horseDisplay";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
+import { formatPostTime } from "../../share/postTime";
 import {
   enteredRaces,
   openUpcoming,
@@ -99,8 +100,45 @@ function finishLabel(finish: number | null, scratched: boolean): string {
 }
 
 function recordLabel(wins: number | null, places: number | null, shows: number | null): string {
-  if (wins == null && places == null && shows == null) return "—";
-  return `${wins ?? "—"}-${places ?? "—"}-${shows ?? "—"}`;
+  if (wins == null || places == null || shows == null) return "—";
+  return `${wins}-${places}-${shows}`;
+}
+
+function shareWindow(history: HorseHistory | null, horse: HorseSharePreview): HorseSharePreview["statsWindow"] {
+  return history?.statsWindow ?? horse.statsWindow;
+}
+
+/** Career starts only when a stored record, counted finishes, or a positive share figure is on file. Window `none` zeros are unknown. */
+function verifiedStarts(
+  claim: ClaimCareerRecord | null,
+  careerStarts: number | null,
+  countedStarts: number | null,
+  horse: HorseSharePreview,
+  history: HorseHistory | null,
+): number | null {
+  const claimStarts = knownNumber(claim?.starts);
+  if (claimStarts != null) return claimStarts;
+  if (careerStarts != null) return careerStarts;
+  if (countedStarts != null) return countedStarts;
+  const shareStarts = knownNumber(horse.starts);
+  if (shareStarts != null && shareStarts > 0) return shareStarts;
+  if (shareStarts === 0 && shareWindow(history, horse) === "career") return 0;
+  return null;
+}
+
+function verifiedWins(
+  starts: number | null,
+  claim: ClaimCareerRecord | null,
+  careerWins: number | null,
+  countedWins: number | null,
+  horseWins: number | null,
+): number | null {
+  const claimWins = knownNumber(claim?.wins);
+  if (claimWins != null) return claimWins;
+  if (careerWins != null) return careerWins;
+  if (countedWins != null) return countedWins;
+  if (starts == null) return null;
+  return knownNumber(horseWins);
 }
 
 function winRateLabel(starts: number | null, wins: number | null): string {
@@ -162,6 +200,7 @@ function upcomingFacts(input: {
   claimingPrice?: string;
   fieldSize?: number | null;
   post?: string;
+  timeZone?: string;
   jockey?: string;
   weight?: string;
   odds?: string;
@@ -177,7 +216,7 @@ function upcomingFacts(input: {
     ["Purse", input.purse ?? ""],
     ["Claiming price", input.claimingPrice ?? ""],
     ["Field", input.fieldSize != null ? String(input.fieldSize) : ""],
-    ["Post time", input.post ?? ""],
+    ["Post time", formatPostTime(input.post, { track: input.track, timeZone: input.timeZone })],
     ["Jockey", input.jockey ?? ""],
     ["Weight", input.weight ?? ""],
     ["Odds", input.odds ?? ""],
@@ -198,8 +237,8 @@ export function viewFromPublicHorse(input: {
   const past = pastRaces(history);
   const counted = countFinishes(past.map((race) => ({ finish: race.finish, scratched: race.status === "scratched" })));
   const career = history?.careerStats ?? horse.careerStats;
-  const starts = knownNumber(claim?.starts) ?? knownNumber(career?.starts) ?? counted?.starts ?? knownNumber(horse.starts);
-  const wins = knownNumber(claim?.wins) ?? knownNumber(career?.wins) ?? counted?.wins ?? knownNumber(horse.wins);
+  const starts = verifiedStarts(claim, knownNumber(career?.starts), counted?.starts ?? null, horse, history);
+  const wins = verifiedWins(starts, claim, knownNumber(career?.wins), counted?.wins ?? null, horse.wins);
   const places = knownNumber(claim?.places) ?? counted?.places ?? null;
   const shows = knownNumber(claim?.shows) ?? counted?.shows ?? null;
   const earnings = moneyUsd(claim?.earnings) || moneyUsd(career?.earnings) || moneyUsd(horse.earnings);
@@ -233,6 +272,7 @@ export function viewFromPublicHorse(input: {
     claimingPrice: upcoming?.claimingPrice || entered?.claimingPrice || "",
     fieldSize: upcoming?.fieldSize ?? entered?.field ?? null,
     post: upcoming?.post || card?.post || "",
+    timeZone: card?.timezone || "",
     jockey: upcoming?.jockey || entered?.jockey || card?.jockey || "",
     weight: upcoming?.weight || "",
     odds: upcoming?.odds || entered?.odds || "",
