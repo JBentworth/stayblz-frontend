@@ -222,7 +222,7 @@ export default function DashboardStage({
                 })}
               </ul>
             ) : (
-              polish && watch.loading ? <StayblzLoading label="Checking entries…" /> : <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : "No horses are entered yet. Today's race cards are still live below."}</p>
+              polish && watch.loading ? <StayblzLoading label="Checking entries…" /> : <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : featured || upcoming.length ? "No horses are entered yet. Today's race cards are still live below." : "No horses are entered yet."}</p>
             )}
           </article>
         ) : null}
