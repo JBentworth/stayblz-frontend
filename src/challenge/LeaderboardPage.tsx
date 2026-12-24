@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchBarnStanding, fetchLeaderboard, fetchPoolSummary, isAbortError } from "./api";
+import { fetchLeaderboard, fetchMyBarn, fetchPoolSummary, isAbortError } from "./api";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import HorseChallengeDrawer from "./HorseChallengeDrawer";
 import { countdownParts, quarterCloseDate, quarterLabel } from "./quarter";
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
-import type { ChallengeDivision, LeaderboardHorse, LeaderboardResponse, MyBarnStanding, PoolSummary } from "./types";
+import type { BarnDivisionStanding, ChallengeDivision, LeaderboardHorse, LeaderboardResponse, MyBarnResponse, PoolSummary } from "./types";
 import { CHALLENGE_DIVISIONS, DIVISION_LABELS, isChallengeDivision } from "./types";
 import { useCountUp } from "./useCountUp";
 import "./challenge.css";
@@ -98,7 +98,7 @@ export default function LeaderboardPage() {
   const division: ChallengeDivision = isChallengeDivision(divisionParam) ? divisionParam : "2YO_CG";
   const [pool, setPool] = useState<PoolSummary | null>(null);
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
-  const [barn, setBarn] = useState<MyBarnStanding | null>(null);
+  const [barnBoard, setBarnBoard] = useState<MyBarnResponse | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [openHorse, setOpenHorse] = useState<string | null>(null);
@@ -109,15 +109,20 @@ export default function LeaderboardPage() {
       setLoading(true);
       setError("");
       try {
-        const [nextPool, nextBoard, nextBarn] = await Promise.all([
+        const [nextPool, nextBoard] = await Promise.all([
           fetchPoolSummary(signal),
           fetchLeaderboard(division, undefined, signal),
-          fetchBarnStanding(signal),
         ]);
         if (signal?.aborted) return;
         setPool(nextPool);
         setBoard(nextBoard);
-        setBarn(nextBarn);
+        try {
+          const nextBarn = await fetchMyBarn(nextPool.quarter, signal);
+          if (!signal?.aborted) setBarnBoard(nextBarn);
+        } catch (barnError) {
+          if (isAbortError(barnError, signal)) return;
+          setBarnBoard(null);
+        }
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
         setError(reason instanceof Error ? reason.message : "The Supreme Q leaderboard could not be loaded.");
@@ -153,6 +158,12 @@ export default function LeaderboardPage() {
   };
 
   const progressMax = useMemo(() => tenth?.totalPoints || 1, [tenth]);
+  const barn: BarnDivisionStanding | null = useMemo(() => {
+    const inDivision = barnBoard?.divisions.find((row) => row.division === division && row.horseId && row.horseName && row.rank != null);
+    if (inDivision) return inDivision;
+    if (barnBoard?.top?.horseId && barnBoard.top.horseName && barnBoard.top.rank != null) return barnBoard.top;
+    return null;
+  }, [barnBoard, division]);
 
   return (
     <div className="sq-page">
@@ -279,14 +290,16 @@ export default function LeaderboardPage() {
             className="sq-barn"
             onClick={() => {
               if (barn.division !== division) setDivision(barn.division);
-              setOpenHorse(barn.horseId);
+              if (barn.horseId) setOpenHorse(barn.horseId);
             }}
           >
             <span className="sq-barn-kicker">My Barn</span>
             <span className="sq-barn-name">{barn.horseName}</span>
             <span className="sq-barn-meta">
-              {ordinal(barn.rank)} · {pointsLabel(barn.totalPoints)} pts
-              {barn.pointsNeededForTop10 > 0 ? ` · ${pointsLabel(barn.pointsNeededForTop10)} pts to Top 10` : " · In the Top 10"}
+              {barn.rank ? ordinal(barn.rank) : "Unranked"} · {pointsLabel(barn.totalPoints)} pts
+              {(barn.pointsNeededForTop10 ?? 0) > 0
+                ? ` · ${pointsLabel(barn.pointsNeededForTop10 ?? 0)} pts to Top 10`
+                : " · In the Top 10"}
             </span>
           </button>
           <div className="sq-barn-links">

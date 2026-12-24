@@ -1,15 +1,16 @@
 import { currentQuarterId } from "./quarter";
 import type {
+  ChallengeConfig,
   ChallengeFees,
-  MockNominationCatalog,
   NominateCheckout,
   NominateRequest,
   NominateResponse,
+  NominationCatalog,
   PayoutLedger,
   SlotScarcity,
 } from "./types";
 
-/** Spec fee defaults used for cart display. Backend PR #300 has no public fee route. */
+/** Spec fee defaults used until GET /api/challenge/config lands. */
 export const MOCK_FEES: ChallengeFees = {
   stallionAnnualFee: 5000,
   weanlingFee: 700,
@@ -18,28 +19,101 @@ export const MOCK_FEES: ChallengeFees = {
   quarterlySustainingFee: 500,
 };
 
-export function nominationFee(ageCategory: string, fees = MOCK_FEES): number {
+export function nominationFee(ageCategory: string, fees: ChallengeFees = MOCK_FEES): number {
   if (ageCategory === "weanling") return fees.weanlingFee;
   if (ageCategory === "yearling") return fees.yearlingFee;
   return fees.twoYoEntryFee;
+}
+
+export function mockChallengeConfig(quarter = currentQuarterId()): ChallengeConfig {
+  return {
+    maxStallionSlots: 60,
+    stallionAnnualFee: MOCK_FEES.stallionAnnualFee,
+    weanlingFee: MOCK_FEES.weanlingFee,
+    yearlingFee: MOCK_FEES.yearlingFee,
+    twoYoEntryFee: MOCK_FEES.twoYoEntryFee,
+    quarterlySustainingFee: MOCK_FEES.quarterlySustainingFee,
+    pursePoolSplit: 70,
+    adminReserveSplit: 30,
+    ownerPayoutPct: 80,
+    breederPayoutPct: 10,
+    stallionPayoutPct: 10,
+    trainerPayoutPct: 0,
+    jockeyPayoutPct: 0,
+    activeQuarter: quarter,
+  };
 }
 
 export function mockSlotScarcity(): SlotScarcity {
   return { filled: 42, max: 60, open: 18, waitlistCount: 0 };
 }
 
-/** Mock-only picker lists. The live API has no nomination-catalog route. */
-export function mockNominationCatalog(): MockNominationCatalog {
+export function mockNominationCatalog(quarter = currentQuarterId()): NominationCatalog {
   return {
+    quarter,
     slots: [
-      { sireSlotId: "11111111-1111-4111-8111-111111111111", stallionName: "First Moonflash" },
-      { sireSlotId: "22222222-2222-4222-8222-222222222222", stallionName: "Apollitical Jess" },
-      { sireSlotId: "33333333-3333-4333-8333-333333333333", stallionName: "Kiss My Hocks" },
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        sireSlotId: "11111111-1111-4111-8111-111111111111",
+        stallionName: "First Moonflash",
+        equibaseSireId: "QH-SIRE-001",
+        sireId: "QH-SIRE-001",
+        status: "active",
+      },
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        sireSlotId: "22222222-2222-4222-8222-222222222222",
+        stallionName: "Apollitical Jess",
+        equibaseSireId: "QH-SIRE-002",
+        sireId: "QH-SIRE-002",
+        status: "active",
+      },
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        sireSlotId: "33333333-3333-4333-8333-333333333333",
+        stallionName: "Kiss My Hocks",
+        equibaseSireId: "QH-SIRE-003",
+        sireId: "QH-SIRE-003",
+        status: "grace_period",
+      },
     ],
     horses: [
-      { horseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", horseName: "Moonflash Jewel", damName: "Jess Sass Me", foalYear: 2026, ageCategory: "weanling" },
-      { horseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", horseName: "Jess A Cartel", damName: "Dash Ta Fame", foalYear: 2025, ageCategory: "yearling" },
-      { horseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", horseName: "Foose Cartel", damName: "Corona Cartel Queen", foalYear: 2024, ageCategory: "2yo" },
+      {
+        horseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        horseName: "Moonflash Jewel",
+        foalYear: 2026,
+        sex: "filly",
+        registrationNumber: null,
+        damName: "Jess Sass Me",
+        sireName: "First Moonflash",
+        ageCategory: "weanling",
+        alreadyNominated: false,
+        eligibleToNominate: true,
+      },
+      {
+        horseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        horseName: "Jess A Cartel",
+        foalYear: 2025,
+        sex: "colt",
+        registrationNumber: "Q-5588123",
+        damName: "Dash Ta Fame",
+        sireName: "Apollitical Jess",
+        ageCategory: "yearling",
+        alreadyNominated: false,
+        eligibleToNominate: true,
+      },
+      {
+        horseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        horseName: "Foose Cartel",
+        foalYear: 2024,
+        sex: "gelding",
+        registrationNumber: "Q-4412098",
+        damName: "Corona Cartel Queen",
+        sireName: "Foose",
+        ageCategory: "2yo",
+        alreadyNominated: true,
+        eligibleToNominate: false,
+      },
     ],
   };
 }
@@ -107,9 +181,12 @@ export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
     amount: number,
     connectStatus: string,
     w9Status: string,
+    disbursedAmount = 0,
   ) => ({
     role,
     amount,
+    projectedAmount: amount,
+    disbursedAmount,
     userId: role === "trainer" || role === "jockey" ? null : `user-${role}`,
     connectStatus,
     w9Status,
@@ -126,6 +203,8 @@ export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
         horseName: "Flashin The Moon",
         rank: 1,
         totalAward: 85627.5,
+        projectedAmount: 85627.5,
+        disbursedAmount: 0,
         payoutStatus: "provisional",
         stakeholders: [
           stakeholder("owner", 68502, "not_configured", "complete"),

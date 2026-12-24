@@ -63,8 +63,15 @@ test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({
   await page.goto("/challenge/nominate");
   await expect(page.getByText("42 / 60 Slots Filled")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
+  const horsePicker = page.locator("label", { hasText: /^Horse/ }).locator("select");
+  const sirePicker = page.locator("label", { hasText: /^Sire slot/ }).locator("select");
+  await expect(horsePicker).toBeVisible();
+  await expect(sirePicker).toBeVisible();
+  await expect(horsePicker).toContainText("Moonflash Jewel");
+  await expect(sirePicker).toContainText("First Moonflash");
   await page.getByLabel("No papers yet — pending registration").check();
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Weanling $700")).toBeVisible();
   await expect(page.getByText("Nomination cart")).toBeVisible();
   await expect(page.getByText(/Due now/)).toBeVisible();
   await page.getByRole("button", { name: "Submit nomination" }).click();
@@ -82,6 +89,9 @@ test("payout ledger shows stakeholder cards and optional trainer toggle", async 
   await expect(page.getByText("Owner", { exact: true })).toBeVisible();
   await expect(page.getByText("Breeder", { exact: true })).toBeVisible();
   await expect(page.getByText("Stallion Owner", { exact: true })).toBeVisible();
+  await expect(page.getByText("Projected").first()).toBeVisible();
+  await expect(page.getByText("Disbursed").first()).toBeVisible();
+  await expect(page.getByText("$85,627.50").first()).toBeVisible();
   await expect(page.getByText("Trainer", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Show Trainer" }).click();
   await expect(page.getByText("Trainer", { exact: true })).toBeVisible();

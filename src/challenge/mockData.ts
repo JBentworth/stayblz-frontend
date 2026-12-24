@@ -8,7 +8,7 @@ import type {
   LastRace,
   LeaderboardHorse,
   LeaderboardResponse,
-  MyBarnStanding,
+  MyBarnResponse,
   NominationStatus,
   PoolSummary,
   RaceClass,
@@ -411,6 +411,7 @@ function raceLogs(seed: SeedHorse): RaceLogEntry[] {
       officialEarnings: race.earnings,
       speedIndex: race.speed ?? null,
       pointsAwarded: awarded,
+      totalPoints: awarded,
       basePoints: baseFinishPoints(race.finish),
       classMultiplier: classMultiplier(race.raceClass),
       fieldBonus: fieldBonus(race.finish, race.field),
@@ -552,22 +553,37 @@ export function mockLeaderboard(division: ChallengeDivision, quarter = currentQu
   return { quarter, division, bonusPool: BONUS_POOL, horses: horses.slice(0, 50) };
 }
 
-export function mockBarnStanding(): MyBarnStanding | null {
-  const barnSeed = SEEDS.find((seed) => seed.barn);
-  if (!barnSeed) return null;
-  const barnRows = standingsFor(barnSeed.division);
-  const barnIndex = barnRows.findIndex((row) => row.seed.id === barnSeed.id);
-  if (barnIndex < 0) return null;
-  const barn = barnRows[barnIndex];
-  const tenth = barnRows[9]?.points ?? 0;
-  return {
-    horseId: barn.seed.id,
-    horseName: barn.seed.name,
-    rank: barnIndex + 1,
-    totalPoints: barn.points,
-    pointsNeededForTop10: barnIndex < 10 ? 0 : roundPoints(Math.max(0, tenth - barn.points + 0.1)),
-    division: barnSeed.division,
-  };
+export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
+  const divisions = CHALLENGE_DIVISIONS.map((division) => {
+    const barnSeed = SEEDS.find((seed) => seed.barn && seed.division === division);
+    if (!barnSeed) {
+      return {
+        division,
+        horseId: null,
+        horseName: null,
+        rank: null,
+        totalPoints: 0,
+        pointsNeededForTop10: null,
+        pointsToNextTier: null,
+      };
+    }
+    const barnRows = standingsFor(division);
+    const barnIndex = barnRows.findIndex((row) => row.seed.id === barnSeed.id);
+    const barn = barnRows[barnIndex];
+    const tenth = barnRows[9]?.points ?? 0;
+    const nextPoints = barnIndex <= 0 ? barn.points : barnRows[barnIndex - 1].points;
+    return {
+      division,
+      horseId: barn.seed.id,
+      horseName: barn.seed.name,
+      rank: barnIndex + 1,
+      totalPoints: barn.points,
+      pointsNeededForTop10: barnIndex < 10 ? 0 : roundPoints(Math.max(0, tenth - barn.points + 0.1)),
+      pointsToNextTier: barnIndex <= 0 ? 0 : roundPoints(Math.max(0, nextPoints - barn.points)),
+    };
+  });
+  const ranked = divisions.filter((row) => row.rank != null).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+  return { quarter, top: ranked[0] ?? null, divisions };
 }
 
 export function mockHorseProfile(horseId: string, quarter = currentQuarterId()): HorseChallengeProfile | null {
@@ -591,6 +607,7 @@ export function mockHorseProfile(horseId: string, quarter = currentQuarterId()):
     projectedPayout: row?.projectedPayout ?? 0,
     pointsToNextTier: row?.pointsToNextTier ?? 0,
     eligible: seed.nomination === "eligible" && seed.sustaining,
+    nominationFeePaid: seed.nomination !== "pending_reg",
     qtrSustainingPaid: seed.sustaining,
     nominationStatus: seed.nomination,
     races,

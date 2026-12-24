@@ -1,8 +1,8 @@
 import { API_BASE } from "../api";
 
 /**
- * Mock data is the default until the Stayblz backend challenge routes land.
- * Set VITE_CHALLENGE_API=live to call the real GET /api/challenge/* endpoints.
+ * Mock data is the default. Set VITE_CHALLENGE_API=live to call the real
+ * GET /api/challenge/* endpoints from stayblz-backend PR #300.
  * VITE_CHALLENGE_API_BASE optionally points those calls at another host.
  */
 export function challengeUsesMock(): boolean {

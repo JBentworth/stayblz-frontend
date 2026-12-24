@@ -1,13 +1,20 @@
 import { asRaceClass, pointBreakdown } from "./points";
 import type {
+  AgeCategory,
+  BarnDivisionStanding,
   ChallengeBadge,
+  ChallengeConfig,
   ChallengeDivision,
   HorseChallengeProfile,
   LastRace,
   LeaderboardHorse,
   LeaderboardResponse,
+  MyBarnResponse,
   NominateCheckout,
   NominateResponse,
+  NominationCatalog,
+  NominationCatalogHorse,
+  NominationCatalogSlot,
   PayoutHorseRow,
   PayoutLedger,
   PayoutStakeholder,
@@ -124,7 +131,8 @@ function parseRace(value: unknown, index: number): RaceLogEntry | null {
   const finishPosition = num(row.finishPosition);
   const fieldSize = num(row.fieldSize, 10);
   const raceClass = asRaceClass(str(row.raceClass, "Maiden"));
-  const pointsAwarded = num(row.pointsAwarded);
+  const pointsAwarded = row.pointsAwarded == null ? num(row.totalPoints) : num(row.pointsAwarded);
+  const totalPoints = row.totalPoints == null ? pointsAwarded : num(row.totalPoints);
   return {
     id: str(row.id, `race-${index + 1}`),
     trackCode: str(row.trackCode),
@@ -136,6 +144,7 @@ function parseRace(value: unknown, index: number): RaceLogEntry | null {
     officialEarnings: num(row.officialEarnings),
     speedIndex: row.speedIndex == null ? null : num(row.speedIndex),
     pointsAwarded,
+    totalPoints,
     basePoints: num(row.basePoints),
     classMultiplier: num(row.classMultiplier, 1),
     fieldBonus: num(row.fieldBonus),
@@ -147,12 +156,17 @@ function parseRace(value: unknown, index: number): RaceLogEntry | null {
   };
 }
 
-export function parseHorseProfile(body: unknown, fallbackQuarter: string): HorseChallengeProfile | null {
+export function parseHorseProfile(
+  body: unknown,
+  fallbackQuarter: string,
+  fallbackDivision?: ChallengeDivision,
+): HorseChallengeProfile | null {
   const src = rec(body);
   const horseId = str(src.horseId);
   const horseName = str(src.horseName);
   const divisionRaw = str(src.division);
-  if (!horseId || !horseName || !isChallengeDivision(divisionRaw)) return null;
+  const division = isChallengeDivision(divisionRaw) ? divisionRaw : fallbackDivision;
+  if (!horseId || !horseName || !division) return null;
   const races = Array.isArray(src.races) ? src.races.map(parseRace).filter((race): race is RaceLogEntry => !!race) : [];
   const status = str(src.nominationStatus, "eligible");
   return {
@@ -161,7 +175,7 @@ export function parseHorseProfile(body: unknown, fallbackQuarter: string): Horse
     sireName: str(src.sireName),
     damName: str(src.damName),
     quarter: str(src.quarter, fallbackQuarter),
-    division: divisionRaw,
+    division,
     rank: src.rank == null ? null : num(src.rank),
     totalPoints: num(src.totalPoints),
     starts: num(src.starts, races.length),
@@ -170,6 +184,7 @@ export function parseHorseProfile(body: unknown, fallbackQuarter: string): Horse
     projectedPayout: num(src.projectedPayout),
     pointsToNextTier: num(src.pointsToNextTier),
     eligible: bool(src.eligible),
+    nominationFeePaid: bool(src.nominationFeePaid, true),
     qtrSustainingPaid: bool(src.qtrSustainingPaid, true),
     nominationStatus: status === "pending_reg" || status === "lapsed" || status === "late_buy_in" ? status : "eligible",
     races,
@@ -230,9 +245,12 @@ function parseStakeholder(value: unknown): PayoutStakeholder | null {
   const row = rec(value);
   const role = str(row.role);
   if (role !== "owner" && role !== "breeder" && role !== "stallion" && role !== "trainer" && role !== "jockey") return null;
+  const amount = num(row.amount);
   return {
     role,
-    amount: num(row.amount),
+    amount,
+    projectedAmount: row.projectedAmount == null ? amount : num(row.projectedAmount),
+    disbursedAmount: num(row.disbursedAmount),
     userId: str(row.userId) || null,
     connectStatus: str(row.connectStatus, "not_configured"),
     w9Status: str(row.w9Status, "not_started"),
@@ -255,6 +273,8 @@ export function parsePayoutLedger(body: unknown, fallbackQuarter: string): Payou
             horseName: str(row.horseName),
             rank: num(row.rank),
             totalAward: num(row.totalAward),
+            projectedAmount: row.projectedAmount == null ? num(row.totalAward) : num(row.projectedAmount),
+            disbursedAmount: num(row.disbursedAmount),
             payoutStatus: row.payoutStatus === "locked" || row.payoutStatus === "disbursed" ? row.payoutStatus : "provisional",
             stakeholders: Array.isArray(row.stakeholders)
               ? row.stakeholders.map(parseStakeholder).filter((card): card is PayoutStakeholder => !!card)
@@ -266,5 +286,106 @@ export function parsePayoutLedger(body: unknown, fallbackQuarter: string): Payou
   return {
     quarter: str(src.quarter, fallbackQuarter),
     horses,
+  };
+}
+
+export function parseChallengeConfig(body: unknown): ChallengeConfig {
+  const src = rec(body);
+  return {
+    maxStallionSlots: num(src.maxStallionSlots, 60),
+    stallionAnnualFee: num(src.stallionAnnualFee, 5000),
+    weanlingFee: num(src.weanlingFee, 700),
+    yearlingFee: num(src.yearlingFee, 700),
+    twoYoEntryFee: num(src.twoYoEntryFee, 1000),
+    quarterlySustainingFee: num(src.quarterlySustainingFee, 500),
+    pursePoolSplit: num(src.pursePoolSplit, 70),
+    adminReserveSplit: num(src.adminReserveSplit, 30),
+    ownerPayoutPct: num(src.ownerPayoutPct, 80),
+    breederPayoutPct: num(src.breederPayoutPct, 10),
+    stallionPayoutPct: num(src.stallionPayoutPct, 10),
+    trainerPayoutPct: num(src.trainerPayoutPct),
+    jockeyPayoutPct: num(src.jockeyPayoutPct),
+    activeQuarter: str(src.activeQuarter),
+  };
+}
+
+function parseAgeCategory(value: unknown): AgeCategory | null {
+  const raw = str(value);
+  if (raw === "weanling" || raw === "yearling" || raw === "2yo" || raw === "3yo" || raw === "4yo_plus") return raw;
+  return null;
+}
+
+function parseCatalogHorse(value: unknown): NominationCatalogHorse | null {
+  const row = rec(value);
+  const horseId = str(row.horseId);
+  const horseName = str(row.horseName);
+  if (!horseId || !horseName) return null;
+  return {
+    horseId,
+    horseName,
+    foalYear: row.foalYear == null ? null : num(row.foalYear),
+    sex: str(row.sex) || null,
+    registrationNumber: str(row.registrationNumber) || null,
+    damName: str(row.damName) || null,
+    sireName: str(row.sireName) || null,
+    ageCategory: parseAgeCategory(row.ageCategory),
+    alreadyNominated: bool(row.alreadyNominated),
+    eligibleToNominate: bool(row.eligibleToNominate, !bool(row.alreadyNominated)),
+  };
+}
+
+function parseCatalogSlot(value: unknown): NominationCatalogSlot | null {
+  const row = rec(value);
+  const sireSlotId = str(row.sireSlotId) || str(row.id);
+  const stallionName = str(row.stallionName);
+  if (!sireSlotId || !stallionName) return null;
+  return {
+    id: str(row.id, sireSlotId),
+    sireSlotId,
+    stallionName,
+    equibaseSireId: str(row.equibaseSireId) || null,
+    sireId: str(row.sireId) || str(row.equibaseSireId) || null,
+    status: str(row.status, "active"),
+  };
+}
+
+export function parseNominationCatalog(body: unknown, fallbackQuarter: string): NominationCatalog {
+  const src = rec(body);
+  return {
+    quarter: str(src.quarter, fallbackQuarter),
+    horses: Array.isArray(src.horses)
+      ? src.horses.map(parseCatalogHorse).filter((horse): horse is NominationCatalogHorse => !!horse)
+      : [],
+    slots: Array.isArray(src.slots)
+      ? src.slots.map(parseCatalogSlot).filter((slot): slot is NominationCatalogSlot => !!slot)
+      : [],
+  };
+}
+
+function parseBarnRow(value: unknown, fallbackDivision?: ChallengeDivision): BarnDivisionStanding | null {
+  if (!value || typeof value !== "object") return null;
+  const row = rec(value);
+  const divisionRaw = str(row.division, fallbackDivision);
+  if (!isChallengeDivision(divisionRaw)) return null;
+  return {
+    division: divisionRaw,
+    horseId: str(row.horseId) || null,
+    horseName: str(row.horseName) || null,
+    rank: row.rank == null ? null : num(row.rank),
+    totalPoints: num(row.totalPoints),
+    pointsNeededForTop10: row.pointsNeededForTop10 == null ? null : num(row.pointsNeededForTop10),
+    pointsToNextTier: row.pointsToNextTier == null ? null : num(row.pointsToNextTier),
+  };
+}
+
+export function parseMyBarn(body: unknown, fallbackQuarter: string): MyBarnResponse {
+  const src = rec(body);
+  const divisions = Array.isArray(src.divisions)
+    ? src.divisions.map((item) => parseBarnRow(item)).filter((row): row is BarnDivisionStanding => !!row)
+    : [];
+  return {
+    quarter: str(src.quarter, fallbackQuarter),
+    top: parseBarnRow(src.top),
+    divisions,
   };
 }

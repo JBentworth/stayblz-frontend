@@ -9,6 +9,7 @@ import type { ChallengeDivision, HorseChallengeProfile, LeaderboardHorse } from 
 import { DIVISION_LABELS } from "./types";
 
 function statusLabel(profile: HorseChallengeProfile): { text: string; tone: "ok" | "warn" | "bad" } {
+  if (!profile.nominationFeePaid) return { text: "Pending nomination fee", tone: "warn" };
   if (!profile.qtrSustainingPaid) return { text: "Pending Sustaining Fee", tone: "warn" };
   if (profile.eligible || profile.nominationStatus === "eligible") return { text: "Eligible", tone: "ok" };
   if (profile.nominationStatus === "late_buy_in") return { text: "Late buy-in", tone: "ok" };
@@ -32,6 +33,7 @@ function profileFromBoard(horse: LeaderboardHorse, quarter: string, division: Ch
     projectedPayout: horse.projectedPayout,
     pointsToNextTier: horse.pointsToNextTier,
     eligible: horse.eligible,
+    nominationFeePaid: true,
     qtrSustainingPaid: horse.qtrSustainingPaid,
     nominationStatus: horse.eligible ? "eligible" : horse.qtrSustainingPaid ? "pending_reg" : "eligible",
     races: [],
@@ -62,7 +64,7 @@ export default function HorseChallengeDrawer({
     setError("");
     setChartRaceId(null);
     setReplayRaceId(null);
-    fetchHorseProfile(horseId, quarter, controller.signal)
+    fetchHorseProfile(horseId, quarter, controller.signal, division)
       .then((next) => {
         if (controller.signal.aborted) return;
         if (next) {
@@ -165,7 +167,7 @@ export default function HorseChallengeDrawer({
                 ))}
               </ol>
             ) : (
-              <p className="sq-drawer-loading">The live challenge API does not send a quarter race log yet.</p>
+              <p className="sq-drawer-loading">No quarter starts are on file for this horse.</p>
             )}
             {chartRace ? (
               <div className="sq-placeholder" role="region" aria-label="Chart PDF viewer">

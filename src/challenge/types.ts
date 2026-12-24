@@ -83,20 +83,24 @@ export type LeaderboardResponse = {
   horses: LeaderboardHorse[];
 };
 
-/** Frontend-only barn standing. Backend PR #300 does not send myBarn. */
-export type MyBarnStanding = {
-  horseId: string;
-  horseName: string;
-  rank: number;
-  totalPoints: number;
-  pointsNeededForTop10: number;
+/** GET /api/challenge/my-barn divisions[] and top */
+export type BarnDivisionStanding = {
   division: ChallengeDivision;
+  horseId: string | null;
+  horseName: string | null;
+  rank: number | null;
+  totalPoints: number;
+  pointsNeededForTop10: number | null;
+  pointsToNextTier: number | null;
 };
 
-/**
- * Horse race log is a Stage 2 drawer need. Backend PR #300 has no horse-profile route yet,
- * so mock mode serves this camelCase shape and live mode falls back to the leaderboard row.
- */
+export type MyBarnResponse = {
+  quarter: string;
+  top: BarnDivisionStanding | null;
+  divisions: BarnDivisionStanding[];
+};
+
+/** GET /api/challenge/horses/:horseId races[] */
 export type RaceLogEntry = {
   id: string;
   trackCode: string;
@@ -108,6 +112,7 @@ export type RaceLogEntry = {
   officialEarnings: number;
   speedIndex: number | null;
   pointsAwarded: number;
+  totalPoints: number;
   basePoints: number;
   classMultiplier: number;
   fieldBonus: number;
@@ -133,6 +138,7 @@ export type HorseChallengeProfile = {
   projectedPayout: number;
   pointsToNextTier: number;
   eligible: boolean;
+  nominationFeePaid: boolean;
   qtrSustainingPaid: boolean;
   nominationStatus: NominationStatus;
   races: RaceLogEntry[];
@@ -205,19 +211,57 @@ export function isNominateWaitlist(value: NominateResponse): value is NominateWa
   return "waitlisted" in value && value.waitlisted === true;
 }
 
-/** Spec fee defaults. Backend PR #300 has no public fee-config route. */
-export type ChallengeFees = {
+/** GET /api/challenge/config */
+export type ChallengeConfig = {
+  maxStallionSlots: number;
   stallionAnnualFee: number;
   weanlingFee: number;
   yearlingFee: number;
   twoYoEntryFee: number;
   quarterlySustainingFee: number;
+  pursePoolSplit: number;
+  adminReserveSplit: number;
+  ownerPayoutPct: number;
+  breederPayoutPct: number;
+  stallionPayoutPct: number;
+  trainerPayoutPct: number;
+  jockeyPayoutPct: number;
+  activeQuarter: string;
 };
 
-/** Mock-only picker data. The backend has no nomination-catalog route. */
-export type MockNominationCatalog = {
-  slots: Array<{ sireSlotId: string; stallionName: string }>;
-  horses: Array<{ horseId: string; horseName: string; damName: string; foalYear: number; ageCategory: AgeCategory }>;
+export type ChallengeFees = Pick<
+  ChallengeConfig,
+  "stallionAnnualFee" | "weanlingFee" | "yearlingFee" | "twoYoEntryFee" | "quarterlySustainingFee"
+>;
+
+/** GET /api/challenge/nomination-catalog horses[] */
+export type NominationCatalogHorse = {
+  horseId: string;
+  horseName: string;
+  foalYear: number | null;
+  sex: string | null;
+  registrationNumber: string | null;
+  damName: string | null;
+  sireName: string | null;
+  ageCategory: AgeCategory | null;
+  alreadyNominated: boolean;
+  eligibleToNominate: boolean;
+};
+
+/** GET /api/challenge/nomination-catalog slots[] */
+export type NominationCatalogSlot = {
+  id: string;
+  sireSlotId: string;
+  stallionName: string;
+  equibaseSireId: string | null;
+  sireId: string | null;
+  status: string;
+};
+
+export type NominationCatalog = {
+  quarter: string;
+  horses: NominationCatalogHorse[];
+  slots: NominationCatalogSlot[];
 };
 
 export type StakeholderRole = "owner" | "breeder" | "stallion" | "trainer" | "jockey";
@@ -226,6 +270,8 @@ export type StakeholderRole = "owner" | "breeder" | "stallion" | "trainer" | "jo
 export type PayoutStakeholder = {
   role: StakeholderRole;
   amount: number;
+  projectedAmount: number;
+  disbursedAmount: number;
   userId: string | null;
   connectStatus: string;
   w9Status: string;
@@ -240,6 +286,8 @@ export type PayoutHorseRow = {
   horseName: string;
   rank: number;
   totalAward: number;
+  projectedAmount: number;
+  disbursedAmount: number;
   payoutStatus: "provisional" | "locked" | "disbursed";
   stakeholders: PayoutStakeholder[];
 };

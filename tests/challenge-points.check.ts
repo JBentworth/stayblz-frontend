@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { awardedRacePoints, fieldBonus, pointBreakdown, purseShare, rawRacePoints } from "../src/challenge/points.ts";
-import { mockHorseCount, mockHorseProfile, mockLeaderboard, mockPoolSummary } from "../src/challenge/mockData.ts";
-import { parseLeaderboard, parseNominateResponse, parsePayoutLedger, parsePoolSummary, parseSlotScarcity } from "../src/challenge/parse.ts";
+import { mockHorseCount, mockHorseProfile, mockLeaderboard, mockMyBarn, mockPoolSummary } from "../src/challenge/mockData.ts";
+import { mockChallengeConfig, mockNominationCatalog, mockPayoutLedger } from "../src/challenge/mockStage3.ts";
+import {
+  parseChallengeConfig,
+  parseHorseProfile,
+  parseLeaderboard,
+  parseMyBarn,
+  parseNominateResponse,
+  parseNominationCatalog,
+  parsePayoutLedger,
+  parsePoolSummary,
+  parseSlotScarcity,
+} from "../src/challenge/parse.ts";
 import { isNominateWaitlist } from "../src/challenge/types.ts";
 import { CHALLENGE_DIVISIONS } from "../src/challenge/types.ts";
 
@@ -154,12 +165,144 @@ test("slots, nominate, and payout-ledger parsers match backend PR #300", () => {
           horseName: "Fire Moon 9",
           rank: 1,
           totalAward: 22325.63,
+          projectedAmount: 22325.63,
+          disbursedAmount: 0,
           payoutStatus: "provisional",
-          stakeholders: [{ role: "owner", amount: 17860.5, userId: "u1", connectStatus: "not_configured", w9Status: "not_started", stripeAccountId: null }],
+          stakeholders: [
+            {
+              role: "owner",
+              amount: 17860.5,
+              projectedAmount: 17860.5,
+              disbursedAmount: 0,
+              userId: "u1",
+              connectStatus: "not_configured",
+              w9Status: "not_started",
+              stripeAccountId: null,
+            },
+          ],
         },
       ],
     },
     "2027-Q1",
   );
   assert.equal(ledger.horses[0].stakeholders[0].connectStatus, "not_configured");
+  assert.equal(ledger.horses[0].projectedAmount, 22325.63);
+  assert.equal(ledger.horses[0].disbursedAmount, 0);
+  assert.equal(ledger.horses[0].stakeholders[0].projectedAmount, 17860.5);
+});
+
+test("config, catalog, horse profile, and my-barn parsers match backend PR #300", () => {
+  const config = parseChallengeConfig({
+    maxStallionSlots: 60,
+    stallionAnnualFee: 5000,
+    weanlingFee: 700,
+    yearlingFee: 700,
+    twoYoEntryFee: 1000,
+    quarterlySustainingFee: 500,
+    pursePoolSplit: 70,
+    adminReserveSplit: 30,
+    ownerPayoutPct: 80,
+    breederPayoutPct: 10,
+    stallionPayoutPct: 10,
+    trainerPayoutPct: 0,
+    jockeyPayoutPct: 0,
+    activeQuarter: "2027-Q1",
+  });
+  assert.equal(config.twoYoEntryFee, 1000);
+  assert.equal(config.activeQuarter, "2027-Q1");
+
+  const catalog = parseNominationCatalog(
+    {
+      quarter: "2027-Q1",
+      horses: [
+        {
+          horseId: "h1",
+          horseName: "Stub Colt",
+          foalYear: 2025,
+          sex: "colt",
+          registrationNumber: null,
+          damName: "Dashin Follies",
+          sireName: "First Down Dash",
+          ageCategory: "2yo",
+          alreadyNominated: false,
+          eligibleToNominate: true,
+        },
+      ],
+      slots: [{ id: "s1", sireSlotId: "s1", stallionName: "First Down Dash", equibaseSireId: "QH-SIRE-001", sireId: "QH-SIRE-001", status: "active" }],
+    },
+    "2027-Q1",
+  );
+  assert.equal(catalog.horses[0].horseName, "Stub Colt");
+  assert.equal(catalog.slots[0].sireSlotId, "s1");
+
+  const profile = parseHorseProfile(
+    {
+      horseId: "h1",
+      horseName: "Corona Cartel 1",
+      sireName: "First Down Dash",
+      damName: "Dashin Follies",
+      quarter: "2027-Q1",
+      division: "2YO_CG",
+      rank: 3,
+      totalPoints: 33.75,
+      nominationStatus: "eligible",
+      nominationFeePaid: true,
+      qtrSustainingPaid: true,
+      eligible: true,
+      races: [
+        {
+          id: "r1",
+          date: "2027-01-09",
+          trackCode: "LA",
+          trackName: "Los Alamitos",
+          raceClass: "Allowance",
+          finishPosition: 1,
+          fieldSize: 9,
+          basePoints: 10,
+          classMultiplier: 1.25,
+          fieldBonus: 4,
+          totalPoints: 16.5,
+          pointsAwarded: 16.5,
+          chartPdfUrl: null,
+          replayUrl: null,
+          isDisqualified: false,
+          counted: true,
+        },
+      ],
+    },
+    "2027-Q1",
+  );
+  assert.ok(profile);
+  assert.equal(profile?.nominationFeePaid, true);
+  assert.equal(profile?.races[0].basePoints, 10);
+  assert.equal(profile?.races[0].classMultiplier, 1.25);
+  assert.equal(profile?.races[0].fieldBonus, 4);
+  assert.equal(profile?.races[0].totalPoints, 16.5);
+
+  const barn = parseMyBarn(
+    {
+      quarter: "2027-Q1",
+      top: {
+        division: "2YO_CG",
+        horseId: "h1",
+        horseName: "Fire Moon 9",
+        rank: 1,
+        totalPoints: 49.75,
+        pointsNeededForTop10: 0,
+        pointsToNextTier: 0,
+      },
+      divisions: [
+        { division: "2YO_CG", horseId: "h1", horseName: "Fire Moon 9", rank: 1, totalPoints: 49.75, pointsNeededForTop10: 0, pointsToNextTier: 0 },
+      ],
+    },
+    "2027-Q1",
+  );
+  assert.equal(barn.top?.horseName, "Fire Moon 9");
+  assert.equal(barn.divisions[0].rank, 1);
+
+  assert.equal(mockChallengeConfig("2026-Q4").stallionAnnualFee, 5000);
+  assert.equal(mockNominationCatalog("2026-Q4").horses[0].eligibleToNominate, true);
+  assert.equal(mockMyBarn("2026-Q4").top?.horseName, "Foose Cartel");
+  assert.equal(mockPayoutLedger("2026-Q4").horses[0].projectedAmount, 85627.5);
+  assert.equal(mockHorseProfile("sq-2cg-01", "2026-Q4")?.races[0].totalPoints != null, true);
 });

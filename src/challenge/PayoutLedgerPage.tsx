@@ -44,13 +44,13 @@ export default function PayoutLedgerPage() {
       const rows = (ledger?.horses ?? []).flatMap((horse) =>
         horse.stakeholders.filter((item) => item.role === role).map((item) => ({ ...item, payoutStatus: horse.payoutStatus })),
       );
-      const amount = rows.reduce((sum, row) => sum + row.amount, 0);
-      const disbursed = rows.filter((row) => row.payoutStatus === "disbursed").reduce((sum, row) => sum + row.amount, 0);
+      const projected = rows.reduce((sum, row) => sum + row.projectedAmount, 0);
+      const disbursed = rows.reduce((sum, row) => sum + row.disbursedAmount, 0);
       const sample = rows[0];
       return {
         role,
         label: ROLE_LABEL[role],
-        amount,
+        projected,
         disbursed,
         connectStatus: sample?.connectStatus ?? "not_configured",
         w9Status: sample?.w9Status ?? "not_started",
@@ -97,7 +97,7 @@ export default function PayoutLedgerPage() {
               <article key={card.role} className="sq-stake-card">
                 <p className="sq-pool-label">{card.label}</p>
                 <p>
-                  Amount <strong className="sq-emerald">{moneyExact(card.amount)}</strong>
+                  Projected <strong className="sq-emerald">{moneyExact(card.projected)}</strong>
                 </p>
                 <p>
                   Disbursed <strong>{moneyExact(card.disbursed)}</strong>
@@ -116,8 +116,10 @@ export default function PayoutLedgerPage() {
                   {horse.horseName} · {DIVISION_LABELS[horse.division]} · {ordinal(horse.rank)} · {horse.payoutStatus}
                 </strong>
                 <p className="sq-pool-sub">
-                  Award {moneyExact(horse.totalAward)}
-                  {horse.stakeholders.map((item) => ` · ${ROLE_LABEL[item.role]} ${moneyExact(item.amount)}`).join("")}
+                  Projected {moneyExact(horse.projectedAmount)} · Disbursed {moneyExact(horse.disbursedAmount)}
+                  {horse.stakeholders
+                    .map((item) => ` · ${ROLE_LABEL[item.role]} ${moneyExact(item.projectedAmount)} / ${moneyExact(item.disbursedAmount)}`)
+                    .join("")}
                 </p>
               </li>
             ))}
