@@ -348,16 +348,17 @@ test("Stripe's fields that stall offer Try again after 20 seconds, and still sho
   expect(sent.pay).toEqual([]);
 });
 
-for (const { name, processor, hint, add } of [
-  { name: "Stripe", processor: STRIPE, hint: 0, add: "Add a card" },
-  { name: "the test processor", processor: { provider: "test", live: false, label: "Stayblz test processor", publishableKey: null, payoutBankInStayblz: true }, hint: 1, add: "Add a card or bank account" },
+for (const { name, processor, guestHint, signedHint, add } of [
+  { name: "Stripe", processor: STRIPE, guestHint: 0, signedHint: 1, add: "Add a card or bank account" },
+  { name: "the test processor", processor: { provider: "test", live: false, label: "Stayblz test processor", publishableKey: null, payoutBankInStayblz: true }, guestHint: 1, signedHint: 1, add: "Add a card or bank account" },
 ])
   test(`a bill that takes cards and bank payments, with ${name}: only what can be paid online is offered`, async ({ page }) => {
     await fakeStripe(page);
     const token = "n".repeat(64);
     const out = await payLink(page, token, processor);
     await expect(out.box.getByText("The stable never sees your card number.")).toBeVisible();
-    await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(hint);
+    await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(guestHint);
+    if (guestHint === 0) await expect(out.box.getByText("Bank payments on this link need a Stayblz account.")).toBeVisible();
 
     // Signed in, the same bill offers saved cards or a new one.
     await page.route("**/api/auth/me", (route) => route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" } } }));
@@ -370,13 +371,14 @@ for (const { name, processor, hint, add } of [
     await page.goto(`/pay/${token}`);
     await expect(out.box.getByRole("radio", { name: add })).toBeChecked();
     await expect(out.box.getByText(add, { exact: true })).toBeVisible();
-    await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(hint);
+    await expect(out.box.getByText("Bank transfers cost the stable less.")).toHaveCount(signedHint);
   });
 
 test("a bank-only bill with Stripe says bank payments aren't online yet, without loading Stripe", async ({ page }) => {
   const stripe = await fakeStripe(page);
   const { sent, box } = await payLink(page, "q".repeat(64), STRIPE, { allowCard: false });
   await expect(box.getByText("This bill takes bank payments only, and those can't be made online yet.")).toBeVisible();
+  await expect(box.getByRole("button", { name: /Pay / })).toHaveCount(0);
   expect(stripe.loads).toBe(0);
   expect(sent.pay).toEqual([]);
 });
