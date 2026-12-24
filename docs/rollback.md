@@ -1,7 +1,10 @@
 # Rollback
 
 ## Race times and margins
-Before merge, `main` was `3c296e4c02f41373553934d4cb047b2967ab507e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page post times and result margins. No schema or flag change.
+Before merge, `main` was `0178082f36b58d228737ec2f98fa7c1b03d4d523`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page post times and result margins. No schema or flag change.
+
+## Horse nominations header and tab
+Before merge, `main` was `3c296e4c02f41373553934d4cb047b2967ab507e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse nominations header and tab. No schema or flag change.
 
 ## Stats heading and sticky header
 Before merge, `main` was `19e5c5e3cf983264b1d60f1b3fb3fa7954d5770a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries & Results header overlap. No schema or flag change.
