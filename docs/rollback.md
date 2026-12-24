@@ -1,7 +1,7 @@
 # Rollback
 
 ## Add horse defaults
-Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Add horse defaults. No schema or flag change.
+Before merge, `main` was `8308873620da9408f82606ce8e524d936e854e1f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Add horse defaults. No schema or flag change.
 ## Your horses 30-day window
 Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Your horses last-run copy. No schema or flag change.
 ## Dashboard race data timeout
