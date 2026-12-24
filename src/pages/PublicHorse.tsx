@@ -30,6 +30,7 @@ import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
 import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
+import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -274,6 +275,14 @@ export default function PublicHorse() {
             </>
           }
         />
+        <HorseChallengeNominate
+          horseId={horse.id}
+          horseName={horse.name}
+          sireName={horse.sire}
+          canNominate={false}
+          signedIn={!!user}
+          publicPage
+        />
       </Suspense>
     );
     return raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile;
@@ -414,6 +423,14 @@ function HorseCard({
       ) : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       {raceFollow ? <RaceFollowBanner /> : null}
+      <HorseChallengeNominate
+        horseId={horse.id}
+        horseName={horse.name}
+        sireName={sire}
+        canNominate={false}
+        signedIn={signedIn}
+        publicPage
+      />
     </article>
   );
   return raceFollow ? <RaceFollowProvider horse={horse}>{card}</RaceFollowProvider> : card;

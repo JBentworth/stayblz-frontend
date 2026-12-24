@@ -1,0 +1,75 @@
+.hc-nominate {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  min-width: 0;
+  margin: 12px 0;
+}
+.hc-nominate-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gx-accent, #0f766e);
+}
+.hc-nominate h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+.hc-nominate p {
+  margin: 0;
+  color: var(--gx-text-2, var(--gx-muted));
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.hc-nominate-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  width: fit-content;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #065f46;
+  background: color-mix(in srgb, #10b981 18%, transparent);
+  border: 1px solid color-mix(in srgb, #10b981 35%, transparent);
+}
+.hc-nominate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hc-nominate-actions .cm-btn,
+.hc-nominate-actions .ph-cta,
+.hc-nominate-actions a.btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hc-nominate-actions .cm-btn-primary,
+.hc-nominate-actions .ph-cta {
+  flex: 1 1 220px;
+}
+.cm-horse-actions a.cm-btn-primary,
+.cm-horse-actions a.cm-btn {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  text-align: center;
+}
+.ph .hc-nominate,
+.st-page .hc-nominate,
+.inv-page .hc-nominate {
+  margin-top: 4px;
+}
+@media (max-width: 640px) {
+  .hc-nominate-actions .cm-btn,
+  .hc-nominate-actions .ph-cta,
+  .hc-nominate-actions a.btn {
+    width: 100%;
+  }
+}

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { fetchChallengeConfig, fetchNominationCatalog, fetchSlotScarcity, isAbortError, submitNomination } from "./api";
 import { challengeUsesMock } from "./config";
 import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
+import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
 import type { AgeCategory, ChallengeConfig, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
 import { isNominateWaitlist } from "./types";
 import "./challenge.css";
@@ -15,6 +16,8 @@ function firstEligibleHorse(catalog: NominationCatalog | null): NominationCatalo
 }
 
 export default function NominationPage() {
+  const [params] = useSearchParams();
+  const query = useMemo(() => parseNominateQuery(params), [params]);
   const [slots, setSlots] = useState<SlotScarcity | null>(null);
   const [config, setConfig] = useState<ChallengeConfig | null>(null);
   const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
@@ -35,6 +38,9 @@ export default function NominationPage() {
   const [result, setResult] = useState<NominateCheckout | null>(null);
   const [waitlistNote, setWaitlistNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [queryNote, setQueryNote] = useState("");
+  const [nominatedHorse, setNominatedHorse] = useState<NominationCatalogHorse | null>(null);
+  const [preselectedName, setPreselectedName] = useState("");
 
   const fees = config ?? MOCK_FEES;
 
@@ -50,7 +56,47 @@ export default function NominationPage() {
         setSlots(nextSlots);
         setConfig(nextConfig);
         setCatalog(nextCatalog);
-        const horse = firstEligibleHorse(nextCatalog);
+        setQueryNote("");
+        setNominatedHorse(null);
+        setPreselectedName("");
+
+        if (query.kind === "stallion_slot") {
+          setKind("stallion_slot");
+          if (query.stallionName) setStallionName(query.stallionName);
+          const slot = matchCatalogSlot(nextCatalog, query.sireSlotId, query.stallionName);
+          if (slot) {
+            setSireSlotId(slot.sireSlotId);
+            if (!query.stallionName) setStallionName(slot.stallionName);
+            if (slot.equibaseSireId) setEquibaseSireId(slot.equibaseSireId);
+          }
+          setStep(1);
+          return;
+        }
+
+        const requested = query.horseId ? matchCatalogHorse(nextCatalog, query.horseId) : null;
+        if (query.horseId && !requested) {
+          setHorseId("");
+          setQueryNote("This horse is not in your current nomination list. Choose a horse below, or add it to My horses first.");
+          const slot = matchCatalogSlot(nextCatalog, query.sireSlotId) ?? nextCatalog.slots[0] ?? null;
+          if (slot) setSireSlotId(slot.sireSlotId);
+          setKind("offspring");
+          setStep(1);
+          return;
+        }
+        if (requested?.alreadyNominated) {
+          setNominatedHorse(requested);
+          setHorseId(requested.horseId);
+          return;
+        }
+        if (requested && !requested.eligibleToNominate) {
+          setHorseId(requested.horseId);
+          setQueryNote(`${requested.horseName} is not eligible to nominate this quarter.`);
+          setKind("offspring");
+          setStep(1);
+          return;
+        }
+
+        const horse = requested ?? firstEligibleHorse(nextCatalog);
         if (horse) {
           setHorseId(horse.horseId);
           setDamName(horse.damName ?? "");
@@ -58,8 +104,14 @@ export default function NominationPage() {
           setAgeCategory(horse.ageCategory ?? "weanling");
           setRegistrationNumber(horse.registrationNumber ?? "");
           setPendingPapers(!horse.registrationNumber);
+          if (requested) {
+            setPreselectedName(horse.horseName);
+            setKind("offspring");
+            setStep(1);
+          }
         }
-        const slot = nextCatalog.slots[0];
+        const slot =
+          matchCatalogSlot(nextCatalog, query.sireSlotId, horse?.sireName) ?? nextCatalog.slots[0] ?? null;
         if (slot) setSireSlotId(slot.sireSlotId);
       })
       .catch((reason) => {
@@ -67,7 +119,7 @@ export default function NominationPage() {
         setError(reason instanceof Error ? reason.message : "Nomination could not be opened.");
       });
     return () => controller.abort();
-  }, []);
+  }, [query.horseId, query.kind, query.sireSlotId, query.stallionName]);
 
   const selectedHorse = catalog?.horses.find((horse) => horse.horseId === horseId) ?? null;
   const slotsFull = Boolean(slots && slots.filled >= slots.max);
@@ -191,8 +243,20 @@ export default function NominationPage() {
       </ol>
 
       {error ? <p className="sq-error">{error}</p> : null}
+      {queryNote ? <p className="sq-error">{queryNote}</p> : null}
+      {preselectedName ? <p className="sq-mock-pill">Nominating {preselectedName}</p> : null}
 
-      {step === 0 ? (
+      {nominatedHorse ? (
+        <section className="sq-panel">
+          <h2>{nominatedHorse.horseName} is already nominated</h2>
+          <p>This horse is already in the current Supreme Q Racing Challenge quarter.</p>
+          <Link className="sq-primary" to="/challenge">
+            See Challenge standing
+          </Link>
+        </section>
+      ) : null}
+
+      {!nominatedHorse && step === 0 ? (
         <section className="sq-panel">
           <h2>What are you nominating?</h2>
           <div className="sq-choice-row">
@@ -209,7 +273,7 @@ export default function NominationPage() {
         </section>
       ) : null}
 
-      {step === 1 ? (
+      {!nominatedHorse && step === 1 ? (
         <section className="sq-panel">
           <h2>{kind === "stallion_slot" ? "Stallion slot application" : "Offspring details"}</h2>
           {kind === "stallion_slot" ? (
@@ -228,6 +292,7 @@ export default function NominationPage() {
               <label>
                 Horse
                 <select value={horseId} onChange={(event) => pickHorse(event.target.value)}>
+                  {!horseId ? <option value="">Choose a horse</option> : null}
                   {(catalog?.horses ?? []).map((horse) => (
                     <option key={horse.horseId} value={horse.horseId} disabled={!horse.eligibleToNominate}>
                       {horse.horseName}
@@ -292,7 +357,7 @@ export default function NominationPage() {
         </section>
       ) : null}
 
-      {step === 2 ? (
+      {!nominatedHorse && step === 2 ? (
         <section className="sq-panel">
           <h2>Nomination cart</h2>
           {kind === "stallion_slot" ? (
@@ -320,7 +385,7 @@ export default function NominationPage() {
         </section>
       ) : null}
 
-      {step === 3 && result ? (
+      {!nominatedHorse && step === 3 && result ? (
         <section className="sq-panel">
           <h2>E-sign the nomination agreement</h2>
           <p>
@@ -345,7 +410,7 @@ export default function NominationPage() {
         </section>
       ) : null}
 
-      {step === 4 ? (
+      {!nominatedHorse && step === 4 ? (
         <section className="sq-panel">
           <h2>Checkout</h2>
           <p>

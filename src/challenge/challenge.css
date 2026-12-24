@@ -131,6 +131,13 @@
   border-color: var(--sq-cyan);
   font-weight: 700;
 }
+a.sq-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  width: fit-content;
+}
 .sq-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .sq-check { display: flex !important; align-items: center; gap: 8px; color: var(--sq-ink) !important; }
 .sq-cart-total { color: var(--sq-emerald); font-weight: 700; font-size: 1.2rem; }
