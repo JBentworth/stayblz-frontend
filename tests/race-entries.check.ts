@@ -6,8 +6,11 @@ import {
   presentRacePage,
   raceEntriesQuery,
   racePageCount,
+  raceSexesFromQuery,
+  readRaceSexes,
   requirementBadges,
   sortRaceEntries,
+  describeRaceFilters,
   RACE_WINDOW_DAYS,
   type RaceEntriesQuery,
 } from "../src/claim-game/raceEntryRules.ts";
@@ -113,6 +116,8 @@ test("price, sex, signal, and race type narrow a whole window", () => {
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "fm" }).entries.map((entry) => entry.horseName).sort(), ["Bay Mare", "Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "ce" }).entries.map((entry) => entry.horseName).sort(), ["Allowance Star", "Cool Colt"]);
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "gelding" }).entries.map((entry) => entry.horseName), ["Old Gelding"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, sexes: ["fm", "gelding"] }).entries.map((entry) => entry.horseName).sort(), ["Bay Mare", "Hot Filly", "Old Gelding"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, sex: "fm,ce" }).entries.map((entry) => entry.horseName).sort(), ["Allowance Star", "Bay Mare", "Cool Colt", "Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own"] }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["dam"] }).entries.map((entry) => entry.horseName), ["Cool Colt"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["drop"] }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
@@ -127,6 +132,14 @@ test("price, sex, signal, and race type narrow a whole window", () => {
   assert.equal(params.get("claimingOnly"), null);
   assert.equal(params.get("sex"), "fm");
   assert.equal(params.get("signal"), "drop,own");
+  const multi = new URLSearchParams(raceEntriesQuery({ ...base, sexes: ["gelding", "fm"] }));
+  assert.equal(multi.get("sex"), "fm,gelding");
+  assert.deepEqual(readRaceSexes("fm"), ["fm"]);
+  assert.deepEqual(readRaceSexes("fm,ce"), ["fm", "ce"]);
+  assert.deepEqual(readRaceSexes(["ce", "fm"]), ["fm", "ce"]);
+  assert.deepEqual(raceSexesFromQuery({ sex: "gelding" }), ["gelding"]);
+  assert.deepEqual(raceSexesFromQuery({ sexes: ["fm", "gelding"], sex: "ce" }), ["fm", "gelding"]);
+  assert.deepEqual(describeRaceFilters({ ...base, sexes: ["fm", "ce"] }), ["Mares & Fillies", "Colts & Entires"]);
   assert.equal(params.get("minClaim"), "5000");
   assert.equal(params.get("maxClaim"), "50000");
   assert.equal(params.get("sort"), "price");

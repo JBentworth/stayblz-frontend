@@ -9,8 +9,14 @@ export const DEFAULT_RACE_PAGE_SIZE: RacePageSize = 15;
 
 export type RaceSort = "hottest" | "date" | "price";
 export type RaceKind = "" | "claiming" | "open";
-export type RaceSex = "" | "fm" | "ce" | "gelding";
+export type RaceSex = "fm" | "ce" | "gelding";
 export type RaceSignal = "own" | "dam" | "drop" | "breeding";
+
+export const RACE_SEXES: { id: RaceSex; label: string }[] = [
+  { id: "fm", label: "Mares & Fillies" },
+  { id: "ce", label: "Colts & Entires" },
+  { id: "gelding", label: "Geldings" },
+];
 
 export const RACE_SIGNALS: { id: RaceSignal; label: string }[] = [
   { id: "own", label: "Own black type" },
@@ -18,6 +24,26 @@ export const RACE_SIGNALS: { id: RaceSignal; label: string }[] = [
   { id: "drop", label: "Class drop" },
   { id: "breeding", label: "Breeding upside" },
 ];
+
+const RACE_SEX_IDS = RACE_SEXES.map((item) => item.id);
+
+/** Reads a sex filter from an array, a single token, or a comma list such as `fm,ce`. */
+export function readRaceSexes(raw: unknown): RaceSex[] {
+  const tokens = Array.isArray(raw)
+    ? raw.flatMap((item) => String(item ?? "").split(","))
+    : String(raw ?? "").split(",");
+  const seen = new Set<RaceSex>();
+  for (const token of tokens) {
+    const id = token.trim().toLowerCase() as RaceSex;
+    if (RACE_SEX_IDS.includes(id)) seen.add(id);
+  }
+  return RACE_SEX_IDS.filter((id) => seen.has(id));
+}
+
+export function raceSexesFromQuery(query: { sex?: unknown; sexes?: unknown }): RaceSex[] {
+  if (query.sexes != null && query.sexes !== "") return readRaceSexes(query.sexes);
+  return readRaceSexes(query.sex);
+}
 
 export type RaceEntriesQuery = {
   limit: number;
@@ -28,7 +54,9 @@ export type RaceEntriesQuery = {
   date?: string;
   claimingOnly?: boolean;
   race?: RaceKind;
-  sex?: RaceSex;
+  /** Single token or comma list kept for older callers. Prefer `sexes`. */
+  sex?: string;
+  sexes?: RaceSex[];
   signals?: RaceSignal[];
   minClaim?: number | null;
   maxClaim?: number | null;
@@ -75,7 +103,8 @@ export function raceEntriesQuery(query: RaceEntriesQuery): string {
   if (query.date?.trim()) params.set("date", query.date.trim());
   if (query.claimingOnly || query.race === "claiming") params.set("claimingOnly", "1");
   if (query.race === "open") params.set("nonClaiming", "1");
-  if (query.sex) params.set("sex", query.sex);
+  const sexes = raceSexesFromQuery(query);
+  if (sexes.length) params.set("sex", sexes.join(","));
   if (query.signals?.length) params.set("signal", query.signals.join(","));
   if (query.minClaim != null) params.set("minClaim", String(query.minClaim));
   if (query.maxClaim != null) params.set("maxClaim", String(query.maxClaim));
@@ -93,9 +122,10 @@ export function describeRaceFilters(query: RaceEntriesQuery, dateLabel: (day: st
   else if (query.minClaim != null) labels.push(`From ${moneyLabel(query.minClaim)}`);
   else if (query.maxClaim != null) labels.push(`Up to ${moneyLabel(query.maxClaim)}`);
   if (query.sire?.trim()) labels.push(query.sire.trim());
-  if (query.sex === "fm") labels.push("Mares & Fillies");
-  if (query.sex === "ce") labels.push("Colts & Entires");
-  if (query.sex === "gelding") labels.push("Geldings");
+  for (const sex of raceSexesFromQuery(query)) {
+    const label = RACE_SEXES.find((item) => item.id === sex)?.label;
+    if (label) labels.push(label);
+  }
   for (const signal of query.signals ?? []) {
     const label = RACE_SIGNALS.find((item) => item.id === signal)?.label;
     if (label) labels.push(label);
@@ -107,7 +137,7 @@ export function raceFilterCount(query: RaceEntriesQuery): number {
   return describeRaceFilters(query).length;
 }
 
-function sexGroup(entry: ClaimEntry): Exclude<RaceSex, ""> | "" {
+function sexGroup(entry: ClaimEntry): RaceSex | "" {
   const sex = entry.sex.trim().toLowerCase();
   const label = entry.sexLabel.trim().toLowerCase();
   const blob = `${sex} ${label}`.trim();
@@ -154,7 +184,8 @@ export function entryMatchesRaceQuery(entry: ClaimEntry, query: RaceEntriesQuery
   if (query.date && !entry.raceDate.startsWith(query.date)) return false;
   if ((query.claimingOnly || query.race === "claiming") && !entryIsClaiming(entry)) return false;
   if (query.race === "open" && entryIsClaiming(entry)) return false;
-  if (query.sex && sexGroup(entry) !== query.sex) return false;
+  const sexes = raceSexesFromQuery(query);
+  if (sexes.length && !sexes.includes(sexGroup(entry) as RaceSex)) return false;
   if (!signalMatches(entry, query.signals)) return false;
   if (!inClaimRange(entry, query)) return false;
   return true;
