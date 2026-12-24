@@ -1,5 +1,8 @@
 # Rollback
 
+## Dashboard race data timeout
+Before merge, `main` was `15ab966b18b6547e2800ece0b05794ffaf843307`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous dashboard loading state. No schema or flag change.
+
 ## Stripe fields test update
 
 Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous test expectations. No app, schema, or flag change.
