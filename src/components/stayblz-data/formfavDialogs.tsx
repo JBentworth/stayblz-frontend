@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { dateLabel } from "../racing/format";
+import { formatRaceMargin } from "./resultsFormat";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { cachedRaceDetail, formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
@@ -209,7 +210,7 @@ export function RaceDialog({
                           {runner(p.name)}
                           <RunnerClaimTag race={form} runner={runnerPrice(p)} />
                         </>,
-                        p.margin ?? "—",
+                        formatRaceMargin(p.margin) || "—",
                         p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
                         person("jockey", p.jockey),
                       ],
