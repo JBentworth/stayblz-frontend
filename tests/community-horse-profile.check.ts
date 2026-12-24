@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { parseHorseHistory } from "../src/share/horseHistory.ts";
 import { viewFromPublicHorse, viewFromRacingHorse } from "../src/components/horses/communityHorseModel.ts";
 import type { HorseSharePreview } from "../src/share/horseLinks.ts";
+import { formatPostTime } from "../src/share/postTime.ts";
 
 const horse = (partial: Partial<HorseSharePreview> = {}): HorseSharePreview => ({
   id: "ff_classic",
@@ -59,6 +60,62 @@ test("community horse stats use real starts, wins, and career earnings", () => {
   assert.equal(view.races[1]?.earnings, "—");
   assert.notEqual(view.races[1]?.earnings, "$80,000");
   assert.equal(view.about, "");
+});
+
+test("ISO post times render as a clock time with a zone, never the raw instant", () => {
+  assert.equal(formatPostTime("2026-12-26T21:25:00.000Z", { track: "Oaklawn Park" }), "3:25 PM CST");
+  assert.equal(formatPostTime("2026-12-26T21:25:00.000Z"), "2:25 PM MST");
+  assert.equal(formatPostTime("3:40 PM"), "3:40 PM");
+  assert.equal(formatPostTime("3:25 PM CT"), "3:25 PM CT");
+  assert.equal(formatPostTime(""), "");
+  assert.equal(formatPostTime(null), "");
+  const view = viewFromPublicHorse({
+    horse: horse({ starts: 0, wins: 0, places: 0, statsWindow: "none", careerStats: null }),
+    history: parseHorseHistory({
+      statsWindow: "none",
+      races: [{ date: "2026-12-26", track: "Oaklawn Park", raceNumber: 7, status: "entered" }],
+    }),
+    claim: null,
+    claimPedigree: { sire: "", dam: "", damSire: "" },
+    claimSex: "",
+    card: { post: "2026-12-26T21:25:00.000Z", track: "Oaklawn Park" },
+    workouts: [],
+  });
+  assert.equal(view.upcoming.find((row) => row.label === "Post time")?.value, "3:25 PM CST");
+  assert.equal(view.upcoming.some((row) => row.value.includes("2026-12-26T")), false);
+});
+
+test("missing career figures stay blank when the share window is none", () => {
+  const view = viewFromPublicHorse({
+    horse: horse({ starts: 0, wins: 0, places: 0, earnings: null, careerStats: null, statsWindow: "none" }),
+    history: parseHorseHistory({ statsWindow: "none", careerStats: null, races: [{ date: "2026-12-26", track: "Oaklawn Park", raceNumber: 7, status: "entered" }] }),
+    claim: null,
+    claimPedigree: { sire: "", dam: "", damSire: "" },
+    claimSex: "",
+    card: null,
+    workouts: [],
+  });
+  assert.equal(view.starts, null);
+  assert.equal(view.record, "—");
+  assert.equal(view.winRate, "—");
+  assert.equal(view.earnings, "—");
+  assert.equal(view.inTheMoney, null);
+  assert.notEqual(view.record, "0----");
+  assert.notEqual(view.record, "0-—-—");
+});
+
+test("a verified career record with zero starts still shows 0", () => {
+  const view = viewFromPublicHorse({
+    horse: horse({ starts: 0, wins: 0, places: 0, careerStats: { starts: 0, wins: 0, places: 0, earnings: null }, statsWindow: "career" }),
+    history: parseHorseHistory({ statsWindow: "career", careerStats: { starts: 0, wins: 0, places: 0 }, races: [] }),
+    claim: { starts: 0, wins: 0, places: 0, shows: 0, earnings: null, record: "0 sts: 0-0-0" },
+    claimPedigree: { sire: "", dam: "", damSire: "" },
+    claimSex: "",
+    card: null,
+    workouts: [],
+  });
+  assert.equal(view.starts, 0);
+  assert.equal(view.record, "0-0-0");
 });
 
 test("unknown earnings and a zero-start horse stay blank instead of invented figures", () => {

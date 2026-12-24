@@ -331,3 +331,158 @@ test("followed racing horse uses the community profile", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: `${ARTIFACTS}/community-horse-racing-desktop-light.png`, fullPage: true });
 });
+
+const LIVE_CLASSIC = ffId({
+  code: "gallops",
+  name: "Classic Legacy",
+  breed: "",
+  trainer: "",
+  starts: null,
+  wins: null,
+  places: null,
+  log: null,
+});
+
+async function mockLiveClassic(page: Page, theme: "light" | "dark" = "light") {
+  await page.addInitScript((nextTheme) => {
+    localStorage.setItem("stayblz.session", "1");
+    localStorage.setItem("stayblz.theme", nextTheme);
+  }, theme);
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/features") return route.fulfill({ json: { horsePageHistory1223: true, communityHorseProfile1223: "on" } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air" } });
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/share")) {
+      return route.fulfill({
+        json: {
+          id: LIVE_CLASSIC,
+          name: "Classic Legacy",
+          source: "race_data",
+          breed: "Thoroughbred",
+          trainer: "Cipriano Contreras",
+          sire: "Into Mischief",
+          dam: "Distorted Legacy",
+          starts: 0,
+          wins: 0,
+          places: 0,
+          shows: null,
+          earnings: null,
+          statsWindow: "none",
+          code: "gallops",
+        },
+      });
+    }
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/claim-value")) return route.fulfill({ json: { stored: false } });
+    if (path === "/api/public/racing-horses/history") {
+      return route.fulfill({
+        json: {
+          statsWindow: "none",
+          careerStats: null,
+          races: [{ date: "2026-12-26", track: "Oaklawn Park", raceNumber: 7, status: "entered", trainer: "Cipriano Contreras" }],
+        },
+      });
+    }
+    if (path === "/api/public/racing-horses/share") {
+      return route.fulfill({
+        json: { id: LIVE_CLASSIC, name: "Classic Legacy", source: "race_data", starts: 0, wins: 0, places: 0, statsWindow: "none", code: "gallops" },
+      });
+    }
+    if (path === "/api/stayblz-data/formfav/horse") return route.fulfill({ status: 404, json: { error: "Not found." } });
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({
+        json: {
+          form: {
+            date: "2026-12-26",
+            track: "Oaklawn Park",
+            raceNumber: 7,
+            startTime: "2026-12-26T21:25:00.000Z",
+            timezone: "America/Chicago",
+            distance: "6 furlongs",
+            surface: "dirt",
+            runners: [{ name: "Classic Legacy", jockey: "J Rider", trainer: "Cipriano Contreras" }],
+          },
+        },
+      });
+    }
+    if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
+    if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+}
+
+async function shotLiveClassic(page: Page, name: string) {
+  const horsePage = page.locator(".cm-horse-page");
+  if (await horsePage.count()) {
+    await horsePage.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${ARTIFACTS}/${name}.png`, fullPage: true });
+  if (await horsePage.count()) {
+    await page.locator(".cm-big-stats").scrollIntoViewIfNeeded();
+    await horsePage.screenshot({ path: `${ARTIFACTS}/${name}-stats.png` });
+    await page.locator(".ch-race-data").scrollIntoViewIfNeeded();
+    await horsePage.screenshot({ path: `${ARTIFACTS}/${name}-race-data.png` });
+    await horsePage.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+  }
+}
+
+async function assertLiveClassicFigures(page: Page) {
+  await expect(page.getByRole("heading", { name: "Classic Legacy" })).toBeVisible();
+  await expect(page.locator(".cm-horse-hero")).toBeVisible();
+  const stats = page.locator(".cm-big-stats");
+  await expect(stats.locator("div").filter({ hasText: "Starts" }).locator("dd")).toHaveText("—");
+  await expect(stats.locator("div").filter({ hasText: "Record" }).locator("dd")).toHaveText("—");
+  await expect(stats).not.toContainText("0----");
+  await expect(stats).not.toContainText("0-—-—");
+  await expect(page.getByText("In the money —")).toBeVisible();
+  const raceData = page.locator(".ch-race-data");
+  await expect(raceData.getByText("Post time")).toBeVisible();
+  await expect(raceData).toContainText("3:25 PM CST");
+  await expect(raceData).not.toContainText("2026-12-26T21:25:00.000Z");
+  await expect(page.locator("select")).toHaveCount(0);
+  await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
+}
+
+test("live-like Classic Legacy formats post time and keeps missing career figures blank", async ({ page }) => {
+  test.setTimeout(90_000);
+  await mkdir(ARTIFACTS, { recursive: true });
+  await mockLiveClassic(page, "light");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/h/${LIVE_CLASSIC}`);
+  await assertLiveClassicFigures(page);
+  await noOverflow(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await shotLiveClassic(page, "classic-legacy-post-time-1280-light");
+
+  await mockLiveClassic(page, "dark");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/h/${LIVE_CLASSIC}`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await assertLiveClassicFigures(page);
+  await shotLiveClassic(page, "classic-legacy-post-time-1280-dark");
+
+  await mockLiveClassic(page, "light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${LIVE_CLASSIC}`);
+  await assertLiveClassicFigures(page);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await shotLiveClassic(page, "classic-legacy-post-time-390-light");
+
+  await mockLiveClassic(page, "dark");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${LIVE_CLASSIC}`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await assertLiveClassicFigures(page);
+  await shotLiveClassic(page, "classic-legacy-post-time-390-dark");
+});

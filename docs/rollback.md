@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse profile post time and missing career figures
+
+Added 2026-12-24 on top of main `9eebddd041bd9773d9445d968ac6bc6704319a7f`. Community horse profiles show Post time as a clock time with a zone label, and they keep Starts / Record as `—` when career figures were not found. There is no frontend schema. To take it down, revert this pull request. Main before this update is `9eebddd041bd9773d9445d968ac6bc6704319a7f`.
+
 ## Horse profile hero layout
 
 Added 2026-12-23 on top of main `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`. Community horse profiles keep the photo gallery beside the horse name at a 4:3 landscape frame. Sale catalog sits below that row, then career figures and In the money span the bottom of the hero card. A horse with no photo uses a compact initials panel. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1e22f71adfc004cbca4fbc8ecdaba7251fae6f61`.

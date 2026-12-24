@@ -92,8 +92,15 @@ function anonymityHorse(mine: boolean) {
     ],
     records: [
       { id: "r1", raceDate: "2024-06-01", track: "Churchill Downs", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 1, fieldSize: 8, earningsCents: 5400000, notes: "" },
-      { id: "r2", raceDate: "2024-05-01", track: "Keeneland", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 2, fieldSize: 9, earningsCents: 1800000, notes: "" },
-      { id: "r3", raceDate: "2024-04-01", track: "Keeneland", raceName: "Allowance", distance: "6.5f", surface: "dirt", finish: 3, fieldSize: 8, earningsCents: 900000, notes: "" },
+      { id: "r2", raceDate: "2024-05-20", track: "Churchill Downs", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 1, fieldSize: 8, earningsCents: 5400000, notes: "" },
+      { id: "r3", raceDate: "2024-05-01", track: "Keeneland", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 1, fieldSize: 9, earningsCents: 5400000, notes: "" },
+      { id: "r4", raceDate: "2024-04-20", track: "Keeneland", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 2, fieldSize: 9, earningsCents: 1800000, notes: "" },
+      { id: "r5", raceDate: "2024-04-01", track: "Keeneland", raceName: "Allowance", distance: "6.5f", surface: "dirt", finish: 2, fieldSize: 8, earningsCents: 1800000, notes: "" },
+      { id: "r6", raceDate: "2024-03-20", track: "Oaklawn Park", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 2, fieldSize: 8, earningsCents: 1800000, notes: "" },
+      { id: "r7", raceDate: "2024-03-01", track: "Oaklawn Park", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 2, fieldSize: 8, earningsCents: 1800000, notes: "" },
+      { id: "r8", raceDate: "2024-02-20", track: "Oaklawn Park", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 2, fieldSize: 9, earningsCents: 1800000, notes: "" },
+      { id: "r9", raceDate: "2024-02-01", track: "Fair Grounds", raceName: "Allowance", distance: "6f", surface: "dirt", finish: 3, fieldSize: 8, earningsCents: 900000, notes: "" },
+      { id: "r10", raceDate: "2024-01-15", track: "Fair Grounds", raceName: "Allowance", distance: "6.5f", surface: "dirt", finish: 3, fieldSize: 8, earningsCents: 900000, notes: "" },
     ],
     owner: { id: ME, name: "Jason Berry", headline: "Owner", isFollowing: false, me: mine },
   };
@@ -321,6 +328,12 @@ test("owned Anonymity hero stays balanced with photos and catalog links", async 
   await expect(page.locator(".cm-horse-hero")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open catalog page" })).toBeVisible();
   await expect(page.locator(".cm-big-stats")).toContainText("$324,200");
+  await expect(page.locator(".cm-big-stats")).toContainText("10");
+  await expect(page.locator(".cm-big-stats")).toContainText("3-5-2");
+  await expect(page.locator(".cm-big-stats")).toContainText("30%");
+  await expect(page.locator(".cm-itm")).toContainText("100%");
+  await expect(page.locator(".cm-thumbs [role='listitem']")).toHaveCount(6);
+  await expect(page.locator(".sc-catalog-block")).toBeVisible();
   await heroRowBalanced(page);
   await shot(page, "mocked-anonymity-hero-1920-light");
 
