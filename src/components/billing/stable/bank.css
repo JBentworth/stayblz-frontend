@@ -7,6 +7,7 @@
   align-items: flex-start;
   gap: 12px;
   width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 12px;
   border-radius: 14px;
@@ -14,6 +15,12 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.bn-consent > span:last-child {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .bn-consent-box {
   width: 22px;
@@ -43,12 +50,15 @@
 .bn-filters, .bn-ranges, .bn-custom, .bn-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .bn-filters input, .bn-custom input {
   min-height: 44px;
+  min-width: 0;
+  flex: 1 1 180px;
   border-radius: 12px;
   border: 1px solid var(--gx-border-strong);
   background: var(--gx-field);
   color: var(--gx-text);
   padding: 0 12px;
   font: inherit;
+  box-sizing: border-box;
 }
 .bn-ranges button, .bn-switch {
   min-height: 44px;
@@ -67,6 +77,60 @@
 }
 .bn-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .bn-summary p, .bn-break li { margin: 0; display: flex; justify-content: space-between; gap: 8px; }
+.bn-summary p {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+.bn-filters .st-glass-select,
+.bn-txns .st-glass-select {
+  display: grid;
+  gap: 4px;
+  min-width: min(100%, 180px);
+  position: relative;
+}
+.bn-filters .st-glass-select-btn,
+.bn-txns .st-glass-select-btn {
+  min-height: 44px;
+  min-width: 160px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bn-filters .st-glass-menu,
+.bn-txns .st-glass-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-solid, #fff);
+  box-shadow: var(--gx-shadow-lg, 0 12px 30px rgba(15, 23, 42, 0.12));
+}
+.bn-filters .st-glass-menu button,
+.bn-txns .st-glass-menu button {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .bn-chart { width: 100%; height: 140px; }
 .bn-relink { display: grid; gap: 8px; }
 @media (max-width: 700px) {

@@ -118,6 +118,14 @@
 .anna-compose input {
   min-height: 44px;
   width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.18));
+  background: var(--gx-field, #f8fafc);
+  color: var(--gx-text, #0b1324);
+  font: inherit;
+  box-sizing: border-box;
 }
 .anna-showcase {
   display: grid;
@@ -144,24 +152,36 @@
   gap: 8px;
   align-items: center;
 }
+.anna-help .btn,
+.anna-how,
+.anna-open {
+  min-height: 44px;
+  align-items: center;
+}
 .anna-open {
   display: none;
+}
+.bl-page {
+  padding-bottom: 96px;
 }
 .bl-page:has(.anna-launch),
 .bl-page:has(.anna-panel),
 .bl-page:has(.qb-import) {
   padding-bottom: 160px;
 }
-body:has(.qb-import) .ai-ask {
+body:has(.bl-page) .ai-ask {
   visibility: hidden;
 }
 .qb-import .anna-card {
-  margin-top: 12px;
+  margin-top: 0;
 }
 body:has(.anna-panel) .ai-ask {
   visibility: hidden;
 }
 @media (max-width: 720px) {
+  .bl-page {
+    padding-bottom: 148px;
+  }
   .anna-launch {
     display: none;
   }

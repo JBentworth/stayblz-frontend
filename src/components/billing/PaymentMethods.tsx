@@ -56,8 +56,8 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
     <>
       <section className="bl-card gx-glass" aria-labelledby="bl-methods-title">
         {returnTo && featureTitle && data.methods.length > 0 ? (
-          <p className="pf-return">
-            <Link className="pf-go" to={returnTo}>Return to {featureTitle}</Link>
+          <p className="paidf-return">
+            <Link className="paidf-go" to={returnTo}>Return to {featureTitle}</Link>
           </p>
         ) : null}
         <div className="bl-card-head">

@@ -85,7 +85,7 @@ export function PaidFeatureRecord({ feature }: { feature: PaidFeatureOffer | nul
   if (!feature?.approved || !feature.acceptedAt) return null;
   const who = feature.acceptedByUserId ? " · saved on this account" : "";
   return (
-    <p className="pf-record">
+    <p className="paidf-record">
       Approved {approvedOn(feature.acceptedAt)}
       {who} · {feature.priceSummary}
     </p>
@@ -248,29 +248,29 @@ export default function PaidFeatureHost() {
   }
 
   return (
-    <Modal label={feature.title} onClose={busy ? () => undefined : () => close(false)} className="gx-layer gx-glass pf-dialog">
+    <Modal label={feature.title} onClose={busy ? () => undefined : () => close(false)} className="gx-layer gx-glass paidf-dialog">
       <DialogHead kicker="STAYBLZ BILLING" title={feature.title} onClose={busy ? undefined : () => close(false)} />
       <div className="dlg">
-        <p className="pf-price">{feature.priceSummary}</p>
-        {feature.description ? <p className="pf-copy">{feature.description}</p> : null}
+        <p className="paidf-price">{feature.priceSummary}</p>
+        {feature.description ? <p className="paidf-copy">{feature.description}</p> : null}
         {hasMethod ? (
-          <p className="pf-copy">A card or bank account is already on file.</p>
+          <p className="paidf-copy">A card or bank account is already on file.</p>
         ) : (
           <>
-            <p className="pf-copy">Add a card or US bank account before Stayblz can bill this.</p>
-            <p className="pf-actions">
-              <Link className="pf-go" to={addCard}>Add card or bank account</Link>
+            <p className="paidf-copy">Add a card or US bank account before Stayblz can bill this.</p>
+            <p className="paidf-actions">
+              <Link className="paidf-go" to={addCard}>Add card or bank account</Link>
             </p>
           </>
         )}
-        <button type="button" className="pf-check" role="checkbox" aria-checked={checked} onClick={() => setChecked((on) => !on)}>
-          <span className="pf-box" aria-hidden="true" />
-          <span>I understand this feature costs {feature.priceSummary} and approve Stayblz billing my payment method on file. This approval is saved to my account record.</span>
+        <button type="button" className="paidf-check" role="checkbox" aria-checked={checked} onClick={() => setChecked((on) => !on)}>
+          <span className="paidf-box" aria-hidden="true" />
+          <span className="paidf-check-label">I understand this feature costs {feature.priceSummary} and approve Stayblz billing my payment method on file. This approval is saved to my account record.</span>
         </button>
         {error ? <p className="bl-error" role="alert">{error}</p> : null}
-        <div className="pf-actions">
-          <button type="button" className="pf-quiet" onClick={() => close(false)} disabled={busy}>Not now</button>
-          <button type="button" className="pf-go" onClick={() => void approve()} disabled={busy || !checked || !hasMethod}>
+        <div className="paidf-actions">
+          <button type="button" className="paidf-quiet" onClick={() => close(false)} disabled={busy}>Not now</button>
+          <button type="button" className="paidf-go" onClick={() => void approve()} disabled={busy || !checked || !hasMethod}>
             {busy ? "Saving…" : "Approve & continue"}
           </button>
         </div>

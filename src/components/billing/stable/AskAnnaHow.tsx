@@ -5,7 +5,7 @@ export default function AskAnnaHow({ question }: { question: string }) {
   return (
     <button
       type="button"
-      className="btn btn-quiet anna-help"
+      className="btn btn-quiet anna-how"
       onClick={() => {
         window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: question }));
       }}

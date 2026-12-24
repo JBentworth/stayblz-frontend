@@ -61,6 +61,7 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/payouts")) return "Payouts";
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
   if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
+  if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
   return "Barn office";
 }
 
@@ -124,8 +125,6 @@ export default function StableBilling() {
           </button>
         </div>
       ) : null}
-      {flags.quickbooksImport ? <QuickbooksImport /> : null}
-      {flags.barnAssistant ? <BarnBillingExtras /> : null}
       <TestModeNotice />
       {overview.error && !data && (
         <div className="bl-card gx-glass" role="alert">
@@ -136,7 +135,16 @@ export default function StableBilling() {
         </div>
       )}
       <Routes>
-        <Route index element={data ? <FinanceDashboard data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading your books…</p> : null} />
+        <Route
+          index
+          element={
+            <>
+              {flags.quickbooksImport ? <QuickbooksImport /> : null}
+              {flags.barnAssistant ? <BarnBillingExtras /> : null}
+              {data ? <FinanceDashboard data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading your books…</p> : null}
+            </>
+          }
+        />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
         <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} merchant={data?.merchant} role={data?.role ?? active?.role} />} />
