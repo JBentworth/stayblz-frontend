@@ -21,6 +21,7 @@ import {
 import {
   breedLabel,
   countryLabel,
+  formatRaceMargin,
   horseNameWithoutMargin,
   payoutFor,
   raceFacts,
@@ -491,7 +492,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                 <span>
                   <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
                   <small>
-                    {[row.margin, row.odds, row.jockey, row.trainer].filter(Boolean).join(" · ")}
+                    {[formatRaceMargin(row.margin), row.odds, row.jockey, row.trainer].filter(Boolean).join(" · ")}
                   </small>
                 </span>
               </li>
@@ -518,7 +519,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                       <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
                       {row.owner ? <small> {row.owner}</small> : null}
                     </td>
-                    <td>{row.margin ?? "—"}</td>
+                    <td>{formatRaceMargin(row.margin) || "—"}</td>
                     <td className="sd-num">{row.odds ?? "—"}</td>
                     <td>{row.jockey ?? "—"}</td>
                     <td>{row.trainer ?? "—"}</td>
