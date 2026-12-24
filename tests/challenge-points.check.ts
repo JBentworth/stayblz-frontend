@@ -39,56 +39,78 @@ test("top-ten purse weights sum to the division pool", () => {
 test("mock boards cover four divisions and at least forty horses with spec point math", () => {
   assert.ok(mockHorseCount() >= 40);
   const summary = mockPoolSummary(new Date("2026-12-24T12:00:00Z"));
-  assert.equal(summary.bonus_pool, 978_600);
+  assert.equal(summary.bonusPool, 978_600);
   assert.equal(summary.quarter, "2026-Q4");
+  assert.equal(summary.quarterStartsOn, "2026-10-01");
+  assert.equal(summary.quarterEndsOn, "2026-12-31");
   for (const division of CHALLENGE_DIVISIONS) {
     const board = mockLeaderboard(division, summary.quarter);
+    assert.equal(board.bonusPool, 978_600);
     assert.ok(board.horses.length >= 10);
     assert.equal(board.horses[0].rank, 1);
-    assert.ok(board.horses[0].total_points >= board.horses[1].total_points);
-    const profile = mockHorseProfile(board.horses[0].horse_id, summary.quarter);
+    assert.ok(board.horses[0].totalPoints >= board.horses[1].totalPoints);
+    const profile = mockHorseProfile(board.horses[0].horseId, summary.quarter);
     assert.ok(profile);
     assert.ok(profile.races.length >= 1);
     for (const race of profile.races) {
       if (race.counted) {
-        assert.equal(race.points_awarded, rawRacePoints(race.finish_position, race.race_class, race.field_size));
+        assert.equal(race.pointsAwarded, rawRacePoints(race.finishPosition, race.raceClass, race.fieldSize));
       } else {
-        assert.equal(race.points_awarded, 0);
+        assert.equal(race.pointsAwarded, 0);
       }
     }
   }
 });
 
-test("pool-summary and leaderboard parsers accept snake_case and camelCase", () => {
+test("pool-summary and leaderboard parsers read the backend camelCase contract", () => {
   const pool = parsePoolSummary({
     quarter: "2027-Q1",
-    bonusPool: 100,
-    gross_inflows: 200,
-    daysRemaining: 12,
-    activeStallionSlots: 42,
+    grossInflows: 364500,
+    bonusPool: 255150,
+    adminReserve: 109350,
+    pursePoolSplit: 70,
+    adminReserveSplit: 30,
+    activeStallionSlots: 59,
+    maxStallionSlots: 60,
+    daysRemaining: 97,
+    quarterStartsOn: "2027-01-01",
+    quarterEndsOn: "2027-03-31",
   });
-  assert.equal(pool.bonus_pool, 100);
-  assert.equal(pool.days_remaining, 12);
+  assert.equal(pool.bonusPool, 255150);
+  assert.equal(pool.daysRemaining, 97);
+  assert.equal(pool.quarterEndsOn, "2027-03-31");
   const board = parseLeaderboard(
     {
+      quarter: "2027-Q1",
+      division: "2YO_CG",
+      bonusPool: 255150,
       horses: [
         {
-          horseId: "h1",
-          horseName: "Flashin The Moon",
           rank: 1,
           rankDelta: 2,
-          totalPoints: 40.5,
-          starts: 3,
-          wins: 2,
-          projectedPayout: 1000,
+          horseId: "h1",
+          horseName: "Fire Moon 9",
+          sireName: "Freighttrain B",
+          damName: "Painted Wagon",
+          sex: "gelding",
+          foalYear: 2025,
+          totalPoints: 49.75,
+          starts: 5,
+          wins: 1,
+          lastRace: { date: "2027-03-06", trackCode: "ALB", trackName: "Albuquerque Downs", finishPosition: 5, raceClass: "Maiden" },
+          badges: ["Eligible", "Track Record"],
+          projectedPayout: 22325.63,
           pointsToNextTier: 0,
+          eligible: true,
+          qtrSustainingPaid: true,
         },
       ],
     },
     "2YO_CG",
     "2027-Q1",
   );
-  assert.equal(board.horses[0].name, "Flashin The Moon");
-  assert.equal(board.horses[0].rank_delta, 2);
-  assert.equal(board.horses[0].total_points, 40.5);
+  assert.equal(board.horses[0].horseName, "Fire Moon 9");
+  assert.equal(board.horses[0].rankDelta, 2);
+  assert.equal(board.horses[0].totalPoints, 49.75);
+  assert.equal(board.horses[0].lastRace?.trackCode, "ALB");
 });

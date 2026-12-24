@@ -1,5 +1,5 @@
 import { awardedRacePoints, asRaceClass, classMultiplier, fieldBonus, baseFinishPoints, pointBreakdown, purseShare, roundPoints } from "./points";
-import { currentQuarterId, daysRemaining, quarterCloseDate, quarterLabel } from "./quarter";
+import { currentQuarterId, daysRemaining, quarterCloseDate } from "./quarter";
 import type {
   ChallengeBadge,
   ChallengeDivision,
@@ -402,56 +402,51 @@ function raceLogs(seed: SeedHorse): RaceLogEntry[] {
     });
     return {
       id: `${seed.id}-r${index + 1}`,
-      track_code: track.code,
-      track_name: track.name,
-      race_date: race.date,
-      race_class: asRaceClass(race.raceClass),
-      finish_position: race.finish,
-      field_size: race.field,
-      official_earnings: race.earnings,
-      speed_index: race.speed ?? null,
-      points_awarded: awarded,
-      base_points: baseFinishPoints(race.finish),
-      class_multiplier: classMultiplier(race.raceClass),
-      field_bonus: fieldBonus(race.finish, race.field),
+      trackCode: track.code,
+      trackName: track.name,
+      date: race.date,
+      raceClass: asRaceClass(race.raceClass),
+      finishPosition: race.finish,
+      fieldSize: race.field,
+      officialEarnings: race.earnings,
+      speedIndex: race.speed ?? null,
+      pointsAwarded: awarded,
+      basePoints: baseFinishPoints(race.finish),
+      classMultiplier: classMultiplier(race.raceClass),
+      fieldBonus: fieldBonus(race.finish, race.field),
       breakdown: pointBreakdown({
         finish: race.finish,
         raceClass: race.raceClass,
         fieldSize: race.field,
         awarded,
       }),
-      chart_pdf_url: `https://www.equibase.com/premium/chartEmb.cfm?track=${track.code}&raceDate=${race.date}`,
-      replay_url: `https://www.stayblz-app.com/tv?replay=${seed.id}-${index + 1}`,
-      is_disqualified: Boolean(race.dq),
+      chartPdfUrl: `https://www.equibase.com/premium/chartEmb.cfm?track=${track.code}&raceDate=${race.date}`,
+      replayUrl: `https://www.stayblz-app.com/tv?replay=${seed.id}-${index + 1}`,
+      isDisqualified: Boolean(race.dq),
       counted,
     };
   });
 }
 
 function lastRaceOf(races: RaceLogEntry[]): LastRace | null {
-  const last = [...races].sort((a, b) => b.race_date.localeCompare(a.race_date))[0];
+  const last = [...races].sort((a, b) => b.date.localeCompare(a.date))[0];
   if (!last) return null;
   return {
-    track_code: last.track_code,
-    track_name: last.track_name,
-    race_date: last.race_date,
-    race_class: last.race_class,
-    finish_position: last.finish_position,
+    date: last.date,
+    trackCode: last.trackCode,
+    trackName: last.trackName,
+    finishPosition: last.finishPosition,
+    raceClass: last.raceClass,
   };
-}
-
-function lastWinTrack(races: RaceLogEntry[]): string | null {
-  const win = [...races].filter((race) => race.finish_position === 1 && !race.is_disqualified).sort((a, b) => b.race_date.localeCompare(a.race_date))[0];
-  return win?.track_name ?? null;
 }
 
 function badgesFor(seed: SeedHorse, races: RaceLogEntry[]): ChallengeBadge[] {
   const badges: ChallengeBadge[] = [];
-  const wins = races.filter((race) => race.finish_position === 1 && race.counted).length;
-  const recent = [...races].sort((a, b) => b.race_date.localeCompare(a.race_date)).slice(0, 3);
-  if (recent.length >= 2 && recent.every((race) => race.finish_position <= 2 && race.counted)) badges.push("Hot Streak");
-  if (races.some((race) => (race.speed_index ?? 0) >= 100 && race.counted)) badges.push("Track Record");
-  if (races.some((race) => (race.race_class === "Stakes" || race.race_class === "Graded") && race.finish_position === 1 && race.counted)) {
+  const wins = races.filter((race) => race.finishPosition === 1 && race.counted).length;
+  const recent = [...races].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  if (recent.length >= 2 && recent.every((race) => race.finishPosition <= 2 && race.counted)) badges.push("Hot Streak");
+  if (races.some((race) => (race.speedIndex ?? 0) >= 100 && race.counted)) badges.push("Track Record");
+  if (races.some((race) => (race.raceClass === "Stakes" || race.raceClass === "Graded") && race.finishPosition === 1 && race.counted)) {
     badges.push("Stakes Winner");
   }
   if (seed.nomination === "eligible" && seed.sustaining) badges.push("Eligible");
@@ -472,13 +467,13 @@ function standingsFor(division: ChallengeDivision): Standing[] {
   return SEEDS.filter((seed) => seed.division === division)
     .map((seed) => {
       const races = raceLogs(seed);
-      const points = roundPoints(races.reduce((sum, race) => sum + race.points_awarded, 0));
+      const points = roundPoints(races.reduce((sum, race) => sum + race.pointsAwarded, 0));
       return {
         seed,
         races,
         points,
         starts: races.length,
-        wins: races.filter((race) => race.finish_position === 1 && !race.is_disqualified).length,
+        wins: races.filter((race) => race.finishPosition === 1 && !race.isDisqualified).length,
       };
     })
     .sort((a, b) => b.points - a.points || b.wins - a.wins || a.seed.name.localeCompare(b.seed.name));
@@ -486,24 +481,26 @@ function standingsFor(division: ChallengeDivision): Standing[] {
 
 function toLeaderboardHorse(row: Standing, rank: number, tenthPoints: number, nextPoints: number, divisionPool: number): LeaderboardHorse {
   const last = lastRaceOf(row.races);
+  const foalYear = row.seed.division === "2YO_CG" || row.seed.division === "2YO_F" ? 2024 : row.seed.division === "3YO_OPEN" ? 2023 : 2021;
+  const sex = row.seed.division === "2YO_F" ? "filly" : row.seed.division === "2YO_CG" ? "gelding" : "horse";
   return {
-    horse_id: row.seed.id,
-    name: row.seed.name,
-    sire: hashName(row.seed.id, SIRES),
-    dam: hashName(`${row.seed.id}-dam`, DAMS),
     rank,
-    rank_delta: row.seed.rankDelta,
-    total_points: row.points,
+    rankDelta: row.seed.rankDelta,
+    horseId: row.seed.id,
+    horseName: row.seed.name,
+    sireName: hashName(row.seed.id, SIRES),
+    damName: hashName(`${row.seed.id}-dam`, DAMS),
+    sex,
+    foalYear,
+    totalPoints: row.points,
     starts: row.starts,
     wins: row.wins,
-    last_race: last,
-    last_win_track: lastWinTrack(row.races),
+    lastRace: last,
     badges: badgesFor(row.seed, row.races),
-    projected_payout: purseShare(rank, divisionPool),
-    points_to_next_tier: rank === 1 ? 0 : roundPoints(Math.max(0, (rank <= 10 ? nextPoints : tenthPoints) - row.points)),
-    silk: row.seed.silk,
-    nomination_status: row.seed.nomination,
-    qtr_sustaining_paid: row.seed.sustaining,
+    projectedPayout: purseShare(rank, divisionPool),
+    pointsToNextTier: rank === 1 ? 0 : roundPoints(Math.max(0, (rank <= 10 ? nextPoints : tenthPoints) - row.points)),
+    eligible: row.seed.nomination === "eligible" && row.seed.sustaining,
+    qtrSustainingPaid: row.seed.sustaining,
   };
 }
 
@@ -511,21 +508,35 @@ const GROSS_INFLOWS = 1_398_000;
 const BONUS_POOL = 978_600;
 const ADMIN_RESERVE = 419_400;
 
+function quarterBounds(quarter: string): { start: string; end: string } {
+  const match = /^(\d{4})-Q([1-4])$/.exec(quarter);
+  const year = match ? Number(match[1]) : new Date().getFullYear();
+  const q = match ? Number(match[2]) : 1;
+  const startMonth = (q - 1) * 3 + 1;
+  const endMonth = startMonth + 2;
+  const endDate = new Date(Date.UTC(year, endMonth, 0));
+  return {
+    start: `${year}-${String(startMonth).padStart(2, "0")}-01`,
+    end: `${year}-${String(endMonth).padStart(2, "0")}-${String(endDate.getUTCDate()).padStart(2, "0")}`,
+  };
+}
+
 export function mockPoolSummary(now = new Date()): PoolSummary {
   const quarter = currentQuarterId(now);
+  const bounds = quarterBounds(quarter);
   const closes = quarterCloseDate(quarter);
   return {
     quarter,
-    quarter_label: quarterLabel(quarter),
-    quarter_closes_at: closes.toISOString(),
-    days_remaining: daysRemaining(closes, now),
-    gross_inflows: GROSS_INFLOWS,
-    bonus_pool: BONUS_POOL,
-    admin_reserve: ADMIN_RESERVE,
-    purse_pool_split: 70,
-    admin_reserve_split: 30,
-    active_stallion_slots: 42,
-    max_stallion_slots: 60,
+    grossInflows: GROSS_INFLOWS,
+    bonusPool: BONUS_POOL,
+    adminReserve: ADMIN_RESERVE,
+    pursePoolSplit: 70,
+    adminReserveSplit: 30,
+    activeStallionSlots: 42,
+    maxStallionSlots: 60,
+    daysRemaining: daysRemaining(closes, now),
+    quarterStartsOn: bounds.start,
+    quarterEndsOn: bounds.end,
   };
 }
 
@@ -538,51 +549,50 @@ export function mockLeaderboard(division: ChallengeDivision, quarter = currentQu
     const tenthPoints = rows[9]?.points ?? rows[rows.length - 1]?.points ?? 0;
     return toLeaderboardHorse(row, rank, tenthPoints, nextPoints, divisionPool);
   });
+  return { quarter, division, bonusPool: BONUS_POOL, horses: horses.slice(0, 50) };
+}
+
+export function mockBarnStanding(): MyBarnStanding | null {
   const barnSeed = SEEDS.find((seed) => seed.barn);
-  let my_barn: MyBarnStanding | null = null;
-  if (barnSeed) {
-    const barnDivision = barnSeed.division;
-    const barnRows = standingsFor(barnDivision);
-    const barnIndex = barnRows.findIndex((row) => row.seed.id === barnSeed.id);
-    if (barnIndex >= 0) {
-      const barn = barnRows[barnIndex];
-      const tenth = barnRows[9]?.points ?? 0;
-      my_barn = {
-        horse_id: barn.seed.id,
-        name: barn.seed.name,
-        rank: barnIndex + 1,
-        total_points: barn.points,
-        points_needed_for_top_10: barnIndex < 10 ? 0 : roundPoints(Math.max(0, tenth - barn.points + 0.1)),
-        division: barnDivision,
-      };
-    }
-  }
-  return { quarter, division, horses: horses.slice(0, 50), my_barn };
+  if (!barnSeed) return null;
+  const barnRows = standingsFor(barnSeed.division);
+  const barnIndex = barnRows.findIndex((row) => row.seed.id === barnSeed.id);
+  if (barnIndex < 0) return null;
+  const barn = barnRows[barnIndex];
+  const tenth = barnRows[9]?.points ?? 0;
+  return {
+    horseId: barn.seed.id,
+    horseName: barn.seed.name,
+    rank: barnIndex + 1,
+    totalPoints: barn.points,
+    pointsNeededForTop10: barnIndex < 10 ? 0 : roundPoints(Math.max(0, tenth - barn.points + 0.1)),
+    division: barnSeed.division,
+  };
 }
 
 export function mockHorseProfile(horseId: string, quarter = currentQuarterId()): HorseChallengeProfile | null {
   const seed = SEEDS.find((item) => item.id === horseId);
   if (!seed) return null;
   const board = mockLeaderboard(seed.division, quarter);
-  const row = board.horses.find((horse) => horse.horse_id === horseId);
-  const races = raceLogs(seed).sort((a, b) => b.race_date.localeCompare(a.race_date));
+  const row = board.horses.find((horse) => horse.horseId === horseId);
+  const races = raceLogs(seed).sort((a, b) => b.date.localeCompare(a.date));
   return {
-    horse_id: seed.id,
-    name: seed.name,
-    sire: hashName(seed.id, SIRES),
-    dam: hashName(`${seed.id}-dam`, DAMS),
+    horseId: seed.id,
+    horseName: seed.name,
+    sireName: hashName(seed.id, SIRES),
+    damName: hashName(`${seed.id}-dam`, DAMS),
     quarter,
     division: seed.division,
     rank: row?.rank ?? null,
-    total_points: row?.total_points ?? roundPoints(races.reduce((sum, race) => sum + race.points_awarded, 0)),
+    totalPoints: row?.totalPoints ?? roundPoints(races.reduce((sum, race) => sum + race.pointsAwarded, 0)),
     starts: races.length,
-    wins: races.filter((race) => race.finish_position === 1 && !race.is_disqualified).length,
+    wins: races.filter((race) => race.finishPosition === 1 && !race.isDisqualified).length,
     badges: row?.badges ?? badgesFor(seed, races),
-    projected_payout: row?.projected_payout ?? 0,
-    points_to_next_tier: row?.points_to_next_tier ?? 0,
-    silk: seed.silk,
-    nomination_status: seed.nomination,
-    qtr_sustaining_paid: seed.sustaining,
+    projectedPayout: row?.projectedPayout ?? 0,
+    pointsToNextTier: row?.pointsToNextTier ?? 0,
+    eligible: seed.nomination === "eligible" && seed.sustaining,
+    qtrSustainingPaid: seed.sustaining,
+    nominationStatus: seed.nomination,
     races,
   };
 }

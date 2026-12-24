@@ -1,4 +1,4 @@
-/** Supreme Q Racing Challenge — typed contract for pool-summary, leaderboard, and horse profile. */
+/** Supreme Q Racing Challenge — camelCase contract from stayblz-backend PR #300. */
 
 export const CHALLENGE_DIVISIONS = ["2YO_CG", "2YO_F", "3YO_OPEN", "OLDER_3PLUS"] as const;
 export type ChallengeDivision = (typeof CHALLENGE_DIVISIONS)[number];
@@ -23,6 +23,7 @@ export const CHALLENGE_BADGES = [
 export type ChallengeBadge = (typeof CHALLENGE_BADGES)[number];
 
 export type NominationStatus = "pending_reg" | "eligible" | "lapsed" | "late_buy_in";
+export type AgeCategory = "weanling" | "yearling" | "2yo" | "3yo" | "4yo_plus";
 
 export type JockeySilk = {
   primary: string;
@@ -30,103 +31,229 @@ export type JockeySilk = {
   pattern: "solid" | "halves" | "stripes" | "sash" | "hoops";
 };
 
+/** GET /api/challenge/leaderboard horse.lastRace */
 export type LastRace = {
-  track_code: string;
-  track_name: string;
-  race_date: string;
-  race_class: string;
-  finish_position: number;
+  date: string;
+  trackCode: string;
+  trackName: string | null;
+  finishPosition: number;
+  raceClass: string | null;
 };
 
+/** GET /api/challenge/pool-summary */
 export type PoolSummary = {
   quarter: string;
-  quarter_label: string;
-  quarter_closes_at: string;
-  days_remaining: number;
-  gross_inflows: number;
-  bonus_pool: number;
-  admin_reserve: number;
-  purse_pool_split: number;
-  admin_reserve_split: number;
-  active_stallion_slots: number;
-  max_stallion_slots: number;
+  grossInflows: number;
+  bonusPool: number;
+  adminReserve: number;
+  pursePoolSplit: number;
+  adminReserveSplit: number;
+  activeStallionSlots: number;
+  maxStallionSlots: number;
+  daysRemaining: number;
+  quarterStartsOn: string;
+  quarterEndsOn: string;
 };
 
+/** GET /api/challenge/leaderboard horses[] */
 export type LeaderboardHorse = {
-  horse_id: string;
-  name: string;
-  sire: string;
-  dam: string;
   rank: number;
-  rank_delta: number;
-  total_points: number;
+  rankDelta: number;
+  horseId: string;
+  horseName: string;
+  sireName: string;
+  damName: string;
+  sex: string;
+  foalYear: number;
+  totalPoints: number;
   starts: number;
   wins: number;
-  last_race: LastRace | null;
-  last_win_track: string | null;
+  lastRace: LastRace | null;
   badges: ChallengeBadge[];
-  projected_payout: number;
-  points_to_next_tier: number;
-  silk: JockeySilk;
-  nomination_status: NominationStatus;
-  qtr_sustaining_paid: boolean;
-};
-
-export type MyBarnStanding = {
-  horse_id: string;
-  name: string;
-  rank: number;
-  total_points: number;
-  points_needed_for_top_10: number;
-  division: ChallengeDivision;
+  projectedPayout: number;
+  pointsToNextTier: number;
+  eligible: boolean;
+  qtrSustainingPaid: boolean;
 };
 
 export type LeaderboardResponse = {
   quarter: string;
   division: ChallengeDivision;
+  bonusPool: number;
   horses: LeaderboardHorse[];
-  my_barn: MyBarnStanding | null;
 };
 
+/** Frontend-only barn standing. Backend PR #300 does not send myBarn. */
+export type MyBarnStanding = {
+  horseId: string;
+  horseName: string;
+  rank: number;
+  totalPoints: number;
+  pointsNeededForTop10: number;
+  division: ChallengeDivision;
+};
+
+/**
+ * Horse race log is a Stage 2 drawer need. Backend PR #300 has no horse-profile route yet,
+ * so mock mode serves this camelCase shape and live mode falls back to the leaderboard row.
+ */
 export type RaceLogEntry = {
   id: string;
-  track_code: string;
-  track_name: string;
-  race_date: string;
-  race_class: RaceClass;
-  finish_position: number;
-  field_size: number;
-  official_earnings: number;
-  speed_index: number | null;
-  points_awarded: number;
-  base_points: number;
-  class_multiplier: number;
-  field_bonus: number;
+  trackCode: string;
+  trackName: string;
+  date: string;
+  raceClass: RaceClass;
+  finishPosition: number;
+  fieldSize: number;
+  officialEarnings: number;
+  speedIndex: number | null;
+  pointsAwarded: number;
+  basePoints: number;
+  classMultiplier: number;
+  fieldBonus: number;
   breakdown: string;
-  chart_pdf_url: string | null;
-  replay_url: string | null;
-  is_disqualified: boolean;
+  chartPdfUrl: string | null;
+  replayUrl: string | null;
+  isDisqualified: boolean;
   counted: boolean;
 };
 
 export type HorseChallengeProfile = {
-  horse_id: string;
-  name: string;
-  sire: string;
-  dam: string;
+  horseId: string;
+  horseName: string;
+  sireName: string;
+  damName: string;
   quarter: string;
   division: ChallengeDivision;
   rank: number | null;
-  total_points: number;
+  totalPoints: number;
   starts: number;
   wins: number;
   badges: ChallengeBadge[];
-  projected_payout: number;
-  points_to_next_tier: number;
-  silk: JockeySilk;
-  nomination_status: NominationStatus;
-  qtr_sustaining_paid: boolean;
+  projectedPayout: number;
+  pointsToNextTier: number;
+  eligible: boolean;
+  qtrSustainingPaid: boolean;
+  nominationStatus: NominationStatus;
   races: RaceLogEntry[];
+};
+
+/** POST /api/challenge/nominate request — matches backend stubNominate. */
+export type NominateRequest =
+  | {
+      kind: "stallion_slot";
+      stallionName: string;
+      equibaseSireId: string;
+    }
+  | {
+      kind: "offspring";
+      horseId: string;
+      sireSlotId: string;
+      damName: string;
+      foalYear: number;
+      ageCategory: AgeCategory;
+      registrationNumber?: string;
+      autoPaySustaining?: boolean;
+    };
+
+/** POST /api/challenge/nominate response. checkoutUrl is a frontend guess until Stage 3 lands. */
+export type NominateResponse = {
+  stub: boolean;
+  kind: "stallion_slot" | "offspring";
+  applicationId?: string;
+  nominationId?: string;
+  paymentIntentId: string;
+  eSignUrl: string;
+  checkoutUrl?: string;
+  amount: number;
+  maxStallionSlots?: number;
+  sustainingFee?: number;
+  pendingRegistration?: boolean;
+  status: string;
+};
+
+export type WaitlistRequest = {
+  stallionName: string;
+  equibaseSireId: string;
+};
+
+export type WaitlistResponse = {
+  waitlistId: string;
+  status: "waitlisted";
+  position: number;
+};
+
+export type ChallengeFees = {
+  stallionAnnualFee: number;
+  weanlingFee: number;
+  yearlingFee: number;
+  twoYoEntryFee: number;
+  quarterlySustainingFee: number;
+  ownerPayoutPct: number;
+  breederPayoutPct: number;
+  stallionPayoutPct: number;
+  trainerPayoutPct: number;
+  jockeyPayoutPct: number;
+};
+
+export type StallionSlotOption = {
+  sireSlotId: string;
+  stallionName: string;
+  equibaseSireId: string;
+  slotNumber: number;
+  status: "active" | "grace_period" | "inactive";
+};
+
+export type NominationHorseOption = {
+  horseId: string;
+  horseName: string;
+  damName: string;
+  foalYear: number;
+  ageCategory: AgeCategory;
+};
+
+export type NominationCatalog = {
+  fees: ChallengeFees;
+  slots: StallionSlotOption[];
+  horses: NominationHorseOption[];
+  activeStallionSlots: number;
+  maxStallionSlots: number;
+};
+
+export type OnboardingStatus = "not_started" | "pending" | "complete";
+
+export type StakeholderRole = "owner" | "breeder" | "stallion" | "trainer" | "jockey";
+
+export type StakeholderLedgerCard = {
+  role: StakeholderRole;
+  label: string;
+  payoutPct: number;
+  optional: boolean;
+  projectedAmount: number;
+  disbursedAmount: number;
+  w9Status: OnboardingStatus;
+  stripeConnectStatus: OnboardingStatus;
+};
+
+export type PayoutHorseRow = {
+  horseId: string;
+  horseName: string;
+  division: ChallengeDivision;
+  rank: number;
+  totalAward: number;
+  ownerShare: number;
+  breederShare: number;
+  stallionShare: number;
+  trainerShare: number;
+  jockeyShare: number;
+  payoutStatus: "provisional" | "locked" | "disbursed";
+};
+
+export type PayoutLedger = {
+  quarter: string;
+  payoutStatus: "provisional" | "locked" | "disbursed";
+  stakeholders: StakeholderLedgerCard[];
+  horses: PayoutHorseRow[];
 };
 
 export function isChallengeDivision(value: string | null | undefined): value is ChallengeDivision {

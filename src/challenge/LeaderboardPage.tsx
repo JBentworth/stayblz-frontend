@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { fetchLeaderboard, fetchPoolSummary, isAbortError } from "./api";
+import { Link, useSearchParams } from "react-router-dom";
+import { fetchBarnStanding, fetchLeaderboard, fetchPoolSummary, isAbortError } from "./api";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import HorseChallengeDrawer from "./HorseChallengeDrawer";
-import { countdownParts } from "./quarter";
+import { countdownParts, quarterCloseDate, quarterLabel } from "./quarter";
 import SilkDot from "./SilkDot";
-import type { ChallengeDivision, LeaderboardHorse, LeaderboardResponse, PoolSummary } from "./types";
+import { silkFor } from "./silk";
+import type { ChallengeDivision, LeaderboardHorse, LeaderboardResponse, MyBarnStanding, PoolSummary } from "./types";
 import { CHALLENGE_DIVISIONS, DIVISION_LABELS, isChallengeDivision } from "./types";
 import { useCountUp } from "./useCountUp";
 import "./challenge.css";
@@ -46,6 +47,11 @@ function BadgeRow({ badges }: { badges: LeaderboardHorse["badges"] }) {
   );
 }
 
+function lastWinTrack(horse: LeaderboardHorse): string | null {
+  if (horse.lastRace?.finishPosition === 1) return horse.lastRace.trackName;
+  return null;
+}
+
 function PodiumCard({
   horse,
   place,
@@ -55,32 +61,33 @@ function PodiumCard({
   place: 1 | 2 | 3;
   onOpen: (id: string) => void;
 }) {
-  const payout = useCountUp(horse.projected_payout, 900);
+  const payout = useCountUp(horse.projectedPayout, 900);
   const tone = place === 1 ? "gold" : place === 2 ? "silver" : "bronze";
+  const winTrack = lastWinTrack(horse);
   return (
-    <button type="button" className={`sq-podium-card is-${tone}`} onClick={() => onOpen(horse.horse_id)}>
+    <button type="button" className={`sq-podium-card is-${tone}`} onClick={() => onOpen(horse.horseId)}>
       <span className="sq-podium-place">{ordinal(place)}</span>
       <span className="sq-avatar" aria-hidden="true">
-        {horse.name
+        {horse.horseName
           .split(/\s+/)
           .slice(0, 2)
           .map((part) => part[0])
           .join("")}
       </span>
       <span className="sq-podium-name">
-        <SilkDot silk={horse.silk} />
-        {horse.name}
+        <SilkDot silk={silkFor(horse.horseId)} />
+        {horse.horseName}
       </span>
       <span className="sq-podium-line">
-        {horse.sire} × {horse.dam}
+        {horse.sireName} × {horse.damName}
       </span>
-      {horse.last_win_track ? <span className="sq-track-badge">{horse.last_win_track}</span> : null}
-      <span className="sq-podium-points">{pointsLabel(horse.total_points)} pts</span>
+      {winTrack ? <span className="sq-track-badge">{winTrack}</span> : null}
+      <span className="sq-podium-points">{pointsLabel(horse.totalPoints)} pts</span>
       <span className="sq-podium-pay">
         Projected Quarterly Payout
         <strong>{money(payout)}</strong>
       </span>
-      <RankDelta delta={horse.rank_delta} />
+      <RankDelta delta={horse.rankDelta} />
     </button>
   );
 }
@@ -91,6 +98,7 @@ export default function LeaderboardPage() {
   const division: ChallengeDivision = isChallengeDivision(divisionParam) ? divisionParam : "2YO_CG";
   const [pool, setPool] = useState<PoolSummary | null>(null);
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
+  const [barn, setBarn] = useState<MyBarnStanding | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [openHorse, setOpenHorse] = useState<string | null>(null);
@@ -101,10 +109,15 @@ export default function LeaderboardPage() {
       setLoading(true);
       setError("");
       try {
-        const [nextPool, nextBoard] = await Promise.all([fetchPoolSummary(signal), fetchLeaderboard(division, undefined, signal)]);
+        const [nextPool, nextBoard, nextBarn] = await Promise.all([
+          fetchPoolSummary(signal),
+          fetchLeaderboard(division, undefined, signal),
+          fetchBarnStanding(signal),
+        ]);
         if (signal?.aborted) return;
         setPool(nextPool);
         setBoard(nextBoard);
+        setBarn(nextBarn);
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
         setError(reason instanceof Error ? reason.message : "The Supreme Q leaderboard could not be loaded.");
@@ -126,13 +139,12 @@ export default function LeaderboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const poolValue = useCountUp(pool?.bonus_pool ?? 0, 1400);
-  const closeAt = pool ? new Date(pool.quarter_closes_at) : null;
+  const poolValue = useCountUp(pool?.bonusPool ?? 0, 1400);
+  const closeAt = pool ? quarterCloseDate(pool.quarter) : null;
   const clock = closeAt ? countdownParts(closeAt, new Date(now)) : null;
   const podium = board?.horses.slice(0, 3) ?? [];
   const rest = board?.horses.slice(3) ?? [];
   const tenth = board?.horses[9];
-  const barn = board?.my_barn ?? null;
 
   const setDivision = (next: ChallengeDivision) => {
     const copy = new URLSearchParams(params);
@@ -140,7 +152,7 @@ export default function LeaderboardPage() {
     setParams(copy, { replace: true });
   };
 
-  const progressMax = useMemo(() => tenth?.total_points || 1, [tenth]);
+  const progressMax = useMemo(() => tenth?.totalPoints || 1, [tenth]);
 
   return (
     <div className="sq-page">
@@ -151,6 +163,11 @@ export default function LeaderboardPage() {
           Quarterly bonus awards from sanctioned U.S. tracks. Points count when a horse is eligible and the sustaining fee is paid.
         </p>
         {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
+        <nav className="sq-subnav" aria-label="Challenge pages">
+          <Link to="/challenge">Leaderboard</Link>
+          <Link to="/challenge/nominate">Nominate</Link>
+          <Link to="/challenge/payouts">Payout ledger</Link>
+        </nav>
         <div className="sq-hero-grid">
           <div className="sq-pool-card">
             <p className="sq-pool-label">70% Quarterly Bonus Pool</p>
@@ -158,16 +175,16 @@ export default function LeaderboardPage() {
               {money(poolValue)}
             </p>
             <p className="sq-pool-sub">
-              {pool ? `${money(pool.gross_inflows)} gross · ${money(pool.admin_reserve)} Stayblz reserve` : "Loading pool…"}
+              {pool ? `${money(pool.grossInflows)} gross · ${money(pool.adminReserve)} Stayblz reserve` : "Loading pool…"}
             </p>
           </div>
           <div className="sq-count-card">
-            <p className="sq-pool-label">Quarter close · {pool?.quarter_label ?? "—"}</p>
+            <p className="sq-pool-label">Quarter close · {pool ? quarterLabel(pool.quarter) : "—"}</p>
             <p className="sq-count-value">
               {clock ? `${clock.days}d ${String(clock.hours).padStart(2, "0")}h ${String(clock.minutes).padStart(2, "0")}m` : "—"}
             </p>
             <p className="sq-pool-sub">
-              {pool && clock ? `${clock.days} days remaining · ${pool.active_stallion_slots} / ${pool.max_stallion_slots} stallion slots` : ""}
+              {pool ? `${pool.daysRemaining} days remaining · ${pool.activeStallionSlots} / ${pool.maxStallionSlots} stallion slots` : ""}
             </p>
           </div>
         </div>
@@ -210,23 +227,23 @@ export default function LeaderboardPage() {
       {rest.length ? (
         <ol className="sq-rows" start={4}>
           {rest.map((horse) => {
-            const gap = tenth ? Math.max(0, tenth.total_points - horse.total_points) : 0;
-            const width = Math.min(100, (horse.total_points / progressMax) * 100);
+            const gap = tenth ? Math.max(0, tenth.totalPoints - horse.totalPoints) : 0;
+            const width = Math.min(100, (horse.totalPoints / progressMax) * 100);
             return (
-              <li key={horse.horse_id}>
-                <button type="button" className="sq-row" onClick={() => setOpenHorse(horse.horse_id)}>
+              <li key={horse.horseId}>
+                <button type="button" className="sq-row" onClick={() => setOpenHorse(horse.horseId)}>
                   <span className="sq-rank">
                     <strong>{horse.rank}</strong>
-                    <RankDelta delta={horse.rank_delta} />
+                    <RankDelta delta={horse.rankDelta} />
                   </span>
                   <span className="sq-row-main">
                     <span className="sq-row-name">
-                      <SilkDot silk={horse.silk} />
-                      {horse.name}
+                      <SilkDot silk={silkFor(horse.horseId)} />
+                      {horse.horseName}
                     </span>
                     <span className="sq-row-sub">
                       {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"}
-                      {horse.last_race ? ` · ${horse.last_race.track_name} ${shortDate(horse.last_race.race_date)}` : ""}
+                      {horse.lastRace ? ` · ${horse.lastRace.trackName ?? horse.lastRace.trackCode} ${shortDate(horse.lastRace.date)}` : ""}
                     </span>
                     <BadgeRow badges={horse.badges} />
                     {horse.rank > 10 ? (
@@ -237,15 +254,15 @@ export default function LeaderboardPage() {
                     ) : horse.rank > 1 ? (
                       <span className="sq-gap">
                         <span className="sq-gap-bar" style={{ width: `${width}%` }} />
-                        <span>{pointsLabel(horse.points_to_next_tier)} pts to next rank</span>
+                        <span>{pointsLabel(horse.pointsToNextTier)} pts to next rank</span>
                       </span>
                     ) : null}
                   </span>
                   <span className="sq-row-score">
-                    <strong>{pointsLabel(horse.total_points)}</strong>
+                    <strong>{pointsLabel(horse.totalPoints)}</strong>
                     <span>pts</span>
-                    {horse.rank <= 10 && horse.projected_payout > 0 ? (
-                      <span className="sq-row-pay">{money(horse.projected_payout)}</span>
+                    {horse.rank <= 10 && horse.projectedPayout > 0 ? (
+                      <span className="sq-row-pay">{money(horse.projectedPayout)}</span>
                     ) : null}
                   </span>
                 </button>
@@ -256,24 +273,38 @@ export default function LeaderboardPage() {
       ) : null}
 
       {barn ? (
-        <button
-          type="button"
-          className="sq-barn"
-          onClick={() => {
-            if (barn.division !== division) setDivision(barn.division);
-            setOpenHorse(barn.horse_id);
-          }}
-        >
-          <span className="sq-barn-kicker">My Barn</span>
-          <span className="sq-barn-name">{barn.name}</span>
-          <span className="sq-barn-meta">
-            {ordinal(barn.rank)} · {pointsLabel(barn.total_points)} pts
-            {barn.points_needed_for_top_10 > 0 ? ` · ${pointsLabel(barn.points_needed_for_top_10)} pts to Top 10` : " · In the Top 10"}
-          </span>
-        </button>
+        <div className="sq-barn-wrap">
+          <button
+            type="button"
+            className="sq-barn"
+            onClick={() => {
+              if (barn.division !== division) setDivision(barn.division);
+              setOpenHorse(barn.horseId);
+            }}
+          >
+            <span className="sq-barn-kicker">My Barn</span>
+            <span className="sq-barn-name">{barn.horseName}</span>
+            <span className="sq-barn-meta">
+              {ordinal(barn.rank)} · {pointsLabel(barn.totalPoints)} pts
+              {barn.pointsNeededForTop10 > 0 ? ` · ${pointsLabel(barn.pointsNeededForTop10)} pts to Top 10` : " · In the Top 10"}
+            </span>
+          </button>
+          <div className="sq-barn-links">
+            <Link to="/challenge/nominate">Nominate</Link>
+            <Link to="/challenge/payouts">Payouts</Link>
+          </div>
+        </div>
       ) : null}
 
-      {openHorse && pool ? <HorseChallengeDrawer horseId={openHorse} quarter={pool.quarter} onClose={() => setOpenHorse(null)} /> : null}
+      {openHorse && pool ? (
+        <HorseChallengeDrawer
+          horseId={openHorse}
+          quarter={pool.quarter}
+          division={division}
+          fallback={board?.horses.find((horse) => horse.horseId === openHorse) ?? null}
+          onClose={() => setOpenHorse(null)}
+        />
+      ) : null}
     </div>
   );
 }
