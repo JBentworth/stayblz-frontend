@@ -12,8 +12,11 @@ import BackButton from "../components/ui/BackButton";
 import { useVirtualApis } from "../components/virtual/api";
 import { attributionFromSearch, attributionSearch } from "../share/links";
 import {
-  HORSE_SHARE_ID,
+  decodeHorseShareId,
+  horseSharePagePath,
   isHorseProfilePath,
+  isHorseShareId,
+  isRaceDataHorseShareId,
   parseHorseSharePayload,
   previewFromShareId,
   type HorseSharePreview,
@@ -49,24 +52,26 @@ export default function PublicHorse() {
   const featureGate = useFeatureGate();
   const historyPage = flags.horsePageHistory1223;
   const communityProfile = !!user && featureGate.ready && featureGate.flags.communityHorseProfile1223;
-  const { id = "" } = useParams();
+  const { id: rawId = "" } = useParams();
+  const id = decodeHorseShareId(rawId);
+  const raceDataId = isRaceDataHorseShareId(id);
   const location = useLocation();
-  const seed = HORSE_SHARE_ID.test(id) ? previewFromShareId(id) : null;
+  const seed = isHorseShareId(id) ? previewFromShareId(id) : null;
   const [horse, setHorse] = useState<HorseSharePreview | null>(seed && seed.name ? seed : null);
   const [phase, setPhase] = useState<"loading" | "ready" | "missing">(seed?.name ? "ready" : "loading");
   const [history, setHistory] = useState<HorseHistory | null>(null);
-  const [historyLoading, setHistoryLoading] = useState(id.startsWith("ff_"));
+  const [historyLoading, setHistoryLoading] = useState(raceDataId);
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
   const [claimSex, setClaimSex] = useState("");
   const [cardPedigree, setCardPedigree] = useState<HorseCardFacts>({});
-  const [cardLookup, setCardLookup] = useState<"loading" | "done">(id.startsWith("ff_") ? "loading" : "done");
+  const [cardLookup, setCardLookup] = useState<"loading" | "done">(raceDataId ? "loading" : "done");
   const [workouts, setWorkouts] = useState<HorseWorkout[]>([]);
   const historyRef = useRef(history);
   historyRef.current = history;
 
   useEffect(() => {
-    if (!HORSE_SHARE_ID.test(id)) {
+    if (!isHorseShareId(id)) {
       setPhase("missing");
       setHorse(null);
       return;
@@ -122,7 +127,7 @@ export default function PublicHorse() {
   useEffect(() => {
     const local = previewFromShareId(id);
     const name = horse?.name || local?.name || "";
-    if (!id.startsWith("ff_") || !name) {
+    if (!raceDataId || !name) {
       setHistory(null);
       setHistoryLoading(false);
       return;
@@ -166,10 +171,10 @@ export default function PublicHorse() {
       controller.abort();
       window.clearTimeout(refreshTimer);
     };
-  }, [horse?.code, horse?.name, id]);
+  }, [horse?.code, horse?.name, id, raceDataId]);
 
   useEffect(() => {
-    if (!id.startsWith("ff_")) {
+    if (!raceDataId) {
       setClaimCareer(null);
       setClaimPedigree({ sire: "", dam: "", damSire: "" });
       setClaimSex("");
@@ -196,10 +201,10 @@ export default function PublicHorse() {
         setClaimSex("");
       });
     return () => controller.abort();
-  }, [id]);
+  }, [id, raceDataId]);
 
   useEffect(() => {
-    if (!id.startsWith("ff_") || !horse?.name || !horse.code) {
+    if (!raceDataId || !horse?.name || !horse.code) {
       setCardPedigree({});
       setCardLookup("done");
       return;
@@ -229,7 +234,7 @@ export default function PublicHorse() {
         setCardLookup("done");
       });
     return () => controller.abort();
-  }, [historyLoading, horse?.code, horse?.name, id, user]);
+  }, [historyLoading, horse?.code, horse?.name, id, raceDataId, user]);
 
   useEffect(() => {
     if (!communityProfile || !horse?.name) {
@@ -273,7 +278,7 @@ export default function PublicHorse() {
         <CommunityHorseProfile
           view={view}
           loading={false}
-          racePending={id.startsWith("ff_") && (historyLoading || cardLookup !== "done")}
+          racePending={raceDataId && (historyLoading || cardLookup !== "done")}
           banner={raceFollow ? <RaceFollowBanner /> : null}
           actions={
             <>
@@ -287,12 +292,12 @@ export default function PublicHorse() {
     return (
       <>
         {raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile}
-        {id.startsWith("ff_") ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
+        {raceDataId ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
       </>
     );
   }
 
-  const showHistory = id.startsWith("ff_");
+  const showHistory = raceDataId;
   const body = (
     <div className={`ph${user ? " ph-signed-in" : ""}`}>
       {phase === "loading" && <p className="ph-quiet-note" role="status">Loading this horse…</p>}
@@ -341,7 +346,7 @@ export default function PublicHorse() {
                       ? {
                           code: horse.code,
                           name: horse.name,
-                          returnTo: `/h/${id}`,
+                          returnTo: horseSharePagePath(id) || `/h/${encodeURIComponent(id)}`,
                           signedIn: !!user,
                           onUpdated: setHistory,
                         }
@@ -679,7 +684,7 @@ function Join({ destination, search, name }: { destination: string; search: stri
 }
 
 export function horseReturn(id: string, search: string, horse: HorseSharePreview | null): string {
-  const profile = horse && isHorseProfilePath(horse.profilePath) ? horse.profilePath : `/h/${id}`;
+  const profile = horse && isHorseProfilePath(horse.profilePath) ? horse.profilePath : horseSharePagePath(id) || `/h/${encodeURIComponent(id)}`;
   const params = new URLSearchParams(attributionFromSearch(search));
   params.set("promptFollow", "1");
   const bare = profile.split(/[?#]/, 1)[0];

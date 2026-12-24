@@ -1,3 +1,5 @@
+import { horseSharePagePath, isHorseShareId } from "../../share/horseShareId";
+
 export type EntryCode = "gallops" | "harness";
 export type EntryHit = {
   id: string;
@@ -22,8 +24,6 @@ export type EntrySearchPage = {
   hasMore: boolean;
   latestDate: string;
 };
-
-const HORSE_SHARE_ID = /^[A-Za-z0-9_-]{1,480}$/;
 
 function formfavShareId(input: { code: EntryCode; name: string; trainer: string; sire: string; dam: string }): string {
   const payload = {
@@ -151,14 +151,14 @@ function usableProfilePath(value: unknown): string {
   const path = inAppPath(value);
   if (path.startsWith("/racing/horses/") || path.startsWith("/community/horses/")) return path;
   const id = horseShareId(path);
-  return id && HORSE_SHARE_ID.test(id) ? `/h/${id}` : "";
+  return id && isHorseShareId(id) ? horseSharePagePath(id) : "";
 }
 
 function horsePagePath(row: Record<string, unknown>, name: string, code: EntryCode, trainer: string, sire: string, dam: string): string {
   const fromApi = usableProfilePath(row.profilePath) || usableProfilePath(row.link);
   if (fromApi) return fromApi;
   const key = text(row.horseKey);
-  if (key.startsWith("ff_") || key.startsWith("mn_")) return `/h/${key}`;
+  if (key.startsWith("ff_") || key.startsWith("mn_")) return horseSharePagePath(key) || `/h/${encodeURIComponent(key)}`;
   if (name) return `/h/${formfavShareId({ code, name, trainer, sire, dam })}`;
   const track = text(row.track);
   const date = isoDay(row.raceDate ?? row.race_date);
