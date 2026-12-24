@@ -30,6 +30,7 @@ import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
 import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
+import HorseProfileFacts from "./HorseProfileFacts";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -150,7 +151,7 @@ export default function PublicHorse() {
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
           setHistoryLoading(false);
-          if (parsed?.historyRefreshing && polls < pollCap) {
+          if ((parsed?.historyRefreshing || parsed?.profileRefreshing) && polls < pollCap) {
             refreshTimer = window.setTimeout(() => load(), 4000);
           }
         })
@@ -283,7 +284,12 @@ export default function PublicHorse() {
         />
       </Suspense>
     );
-    return raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile;
+    return (
+      <>
+        {raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile}
+        {id.startsWith("ff_") ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
+      </>
+    );
   }
 
   const showHistory = id.startsWith("ff_");
@@ -310,6 +316,7 @@ export default function PublicHorse() {
             search={location.search}
             historyPage={historyPage}
           />
+          {showHistory ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
           <div className={`ph-board${showHistory ? " is-split" : ""}`}>
             <aside className="ph-secondary ph-card gx-glass">
               <ClaimValuePanel id={horse.id} />
@@ -385,9 +392,9 @@ function HorseCard({
     sire,
   });
   const sex = historyPage
-    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(claimSex)
+    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(history?.profile?.sex) || horseSexLabel(claimSex)
     : displaySex(horse.sex);
-  const facts = [breed, historyPage ? "" : sex, horse.age, horse.color].filter(Boolean).join(" · ");
+  const facts = [breed, historyPage ? "" : sex, horse.age || (history?.profile?.age != null ? String(history.profile.age) : ""), horse.color || history?.color || history?.profile?.color].filter(Boolean).join(" · ");
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");

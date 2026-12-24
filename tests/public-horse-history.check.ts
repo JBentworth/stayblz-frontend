@@ -4,6 +4,24 @@ import { careerRaceCount, enteredRaces, finishCompact, finishSpoken, logLabel, p
 import { chartFromRace, parseRaceChart } from "../src/share/horseChartParse.ts";
 import { displayDistance, displaySex, formatSales, horseSexLabel, resolveBreed } from "../src/share/horseDisplay.ts";
 
+test("history parser keeps the stored profile and family analysis", () => {
+  const history = parseHorseHistory({
+    races: [],
+    profile: {
+      sex: "Horse",
+      color: "Bay",
+      foaled: "2020-02-05",
+      breeder: "W. Bruce Lunsford",
+      career: { starts: 29, wins: 3, places: 9, shows: 4, earnings: 440930 },
+      family: { summary: "Classic Legacy is by Into Mischief out of Distorted Legacy.", siblings: ["Art Collector"] },
+    },
+  });
+  assert.equal(history?.profile?.foaled, "2020-02-05");
+  assert.equal(history?.profile?.career?.starts, 29);
+  assert.equal(history?.profile?.family.summary?.includes("Into Mischief"), true);
+  assert.deepEqual(history?.profile?.family.siblings, ["Art Collector"]);
+});
+
 test("history parser keeps pedigree so the horse card can fill before share returns", () => {
   const history = parseHorseHistory({
     sire: "Demarchelier",

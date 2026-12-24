@@ -103,6 +103,46 @@ export type HorseHistory = {
   dam: string;
   damSire: string;
   trainer: string;
+  color: string;
+  foaled: string;
+  profile: HorsePublicProfile | null;
+  profileRefreshing: boolean;
+};
+
+export type HorsePublicProfile = {
+  sex: string;
+  color: string;
+  foaled: string;
+  age: number | null;
+  stateBred: string;
+  country: string;
+  breeder: string;
+  owner: string;
+  trainer: string;
+  jockey: string;
+  sire: string;
+  dam: string;
+  damSire: string;
+  career: { starts: number | null; wins: number | null; places: number | null; shows: number | null; earnings: number | null; bestFigure: number | null } | null;
+  yearStats: Array<{ year: number | "career"; starts: number | null; wins: number | null; places: number | null; shows: number | null; earnings: number | null; bestFigure: number | null }>;
+  surfaceSplits: Array<{ label: string; starts: number | null; wins: number | null; places: number | null; shows: number | null }>;
+  distanceSplits: Array<{ label: string; starts: number | null; wins: number | null; places: number | null; shows: number | null }>;
+  jockeys: string[];
+  workouts: Array<{ date: string; track: string; distance: string; surface: string; time: string; note: string; rank: string }>;
+  sales: string;
+  pedigree: Array<{ name: string; country: string; year: number | null }>;
+  family: {
+    sire: { name: string; record: string; earnings: number | null; blackType: string[]; studNote: string } | null;
+    dam: { name: string; record: string; earnings: number | null; blackType: string[]; studNote: string } | null;
+    damsire: { name: string; record: string; earnings: number | null; blackType: string[]; studNote: string } | null;
+    siblings: string[];
+    inbreeding: string;
+    dosage: string;
+    aptitude: string;
+    summary: string;
+  };
+  sources: string[];
+  refreshing: boolean;
 };
 
 export type ClaimCareerRecord = {
@@ -474,6 +514,112 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
     dam: text(pick(horse, ["dam"])) || text(pick(root, ["dam"])),
     damSire: text(pick(horse, ["damSire", "dam_sire"])) || text(pick(root, ["damSire", "dam_sire"])),
     trainer: text(pick(horse, ["trainer"])) || text(pick(root, ["trainer"])),
+    color: text(pick(horse, ["color"])) || text(pick(root, ["color"])) || text(pick(rec(root.profile) ?? {}, ["color"])),
+    foaled: text(pick(rec(root.profile) ?? {}, ["foaled"])),
+    profile: parsePublicProfile(root.profile ?? horse.profile),
+    profileRefreshing: root.profileRefreshing === true || root.profile_refreshing === true,
+  };
+}
+
+function numOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function parsePublicProfile(value: unknown): HorsePublicProfile | null {
+  const row = rec(value);
+  if (!row) return null;
+  const family = rec(row.family) ?? {};
+  const person = (input: unknown) => {
+    const item = rec(input);
+    if (!item || !text(item.name)) return null;
+    return {
+      name: text(item.name),
+      record: text(item.record),
+      earnings: numOrNull(item.earnings),
+      blackType: list(item.blackType).map(text).filter(Boolean),
+      studNote: text(item.studNote),
+    };
+  };
+  const split = (input: unknown) =>
+    list(input)
+      .map(rec)
+      .filter((item): item is Record<string, unknown> => !!item && !!text(item.label))
+      .map((item) => ({
+        label: text(item.label),
+        starts: numOrNull(item.starts),
+        wins: numOrNull(item.wins),
+        places: numOrNull(item.places),
+        shows: numOrNull(item.shows),
+      }));
+  const career = rec(row.career);
+  return {
+    sex: text(row.sex),
+    color: text(row.color),
+    foaled: text(row.foaled),
+    age: numOrNull(row.age),
+    stateBred: text(row.stateBred ?? row.state_bred),
+    country: text(row.country),
+    breeder: text(row.breeder),
+    owner: text(row.owner),
+    trainer: text(row.trainer),
+    jockey: text(row.jockey),
+    sire: text(row.sire),
+    dam: text(row.dam),
+    damSire: text(row.damSire ?? row.dam_sire),
+    career: career
+      ? {
+          starts: numOrNull(career.starts),
+          wins: numOrNull(career.wins),
+          places: numOrNull(career.places),
+          shows: numOrNull(career.shows),
+          earnings: numOrNull(career.earnings),
+          bestFigure: numOrNull(career.bestFigure ?? career.best_figure),
+        }
+      : null,
+    yearStats: list(row.yearStats ?? row.year_stats)
+      .map(rec)
+      .filter((item): item is Record<string, unknown> => !!item)
+      .map((item) => ({
+        year: item.year === "career" ? "career" : numOrNull(item.year) ?? 0,
+        starts: numOrNull(item.starts),
+        wins: numOrNull(item.wins),
+        places: numOrNull(item.places),
+        shows: numOrNull(item.shows),
+        earnings: numOrNull(item.earnings),
+        bestFigure: numOrNull(item.bestFigure ?? item.best_figure),
+      })),
+    surfaceSplits: split(row.surfaceSplits ?? row.surface_splits),
+    distanceSplits: split(row.distanceSplits ?? row.distance_splits),
+    jockeys: list(row.jockeys).map(text).filter(Boolean),
+    workouts: list(row.workouts)
+      .map(rec)
+      .filter((item): item is Record<string, unknown> => !!item)
+      .map((item) => ({
+        date: text(item.date),
+        track: text(item.track),
+        distance: text(item.distance),
+        surface: text(item.surface),
+        time: text(item.time),
+        note: text(item.note),
+        rank: text(item.rank),
+      })),
+    sales: text(row.sales),
+    pedigree: list(row.pedigree)
+      .map(rec)
+      .filter((item): item is Record<string, unknown> => !!item && !!text(item.name))
+      .map((item) => ({ name: text(item.name), country: text(item.country), year: numOrNull(item.year) })),
+    family: {
+      sire: person(family.sire),
+      dam: person(family.dam),
+      damsire: person(family.damsire),
+      siblings: list(family.siblings).map(text).filter(Boolean),
+      inbreeding: text(family.inbreeding),
+      dosage: text(family.dosage),
+      aptitude: text(family.aptitude),
+      summary: text(family.summary),
+    },
+    sources: list(row.sources).map(text).filter(Boolean),
+    refreshing: row.refreshing === true,
   };
 }
 
