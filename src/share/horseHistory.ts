@@ -351,10 +351,83 @@ function oddsField(value: unknown): string {
 const TRACK_CONDITIONS = /^(fast|good|firm|yielding|soft|heavy|muddy|sloppy|frozen|slow|wet(?:\s+fast)?|sealed)$/i;
 
 function surfaceAndCondition(row: Record<string, unknown>): { surface: string; condition: string } {
-  const surface = text(pick(row, ["surface", "trackSurface", "track_surface"]));
-  const condition = text(pick(row, ["condition", "trackCondition", "track_condition", "going"]));
+  const chart = rec(row.chart) ?? rec(row.raceChart) ?? rec(row.race_chart);
+  const surface =
+    text(pick(row, ["surface", "trackSurface", "track_surface", "course"])) ||
+    text(pick(chart ?? {}, ["surface", "trackSurface", "track_surface", "course"]));
+  const condition =
+    text(pick(row, ["condition", "trackCondition", "track_condition", "going"])) ||
+    text(pick(chart ?? {}, ["condition", "trackCondition", "track_condition", "going"]));
   if (!condition && surface && TRACK_CONDITIONS.test(surface)) return { surface, condition: surface };
   return { surface, condition };
+}
+
+const SURFACE_ALIASES: Record<string, string> = {
+  d: "Dirt",
+  dirt: "Dirt",
+  dt: "Dirt",
+  t: "Turf",
+  turf: "Turf",
+  tf: "Turf",
+  syn: "Synthetic",
+  synthetic: "Synthetic",
+  tapeta: "Synthetic",
+  "all weather": "Synthetic",
+  allweather: "Synthetic",
+  aw: "Synthetic",
+};
+
+/** Display casing for a surface name. Case and common aliases collapse to one label. */
+export function displaySurfaceName(value: string): string {
+  const raw = value.trim();
+  if (!raw) return "";
+  const key = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  if (SURFACE_ALIASES[key]) return SURFACE_ALIASES[key];
+  return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+}
+
+function surfaceSplitKey(label: string): string {
+  return displaySurfaceName(label).toLowerCase();
+}
+
+type SurfaceSplitRow = { label: string; starts: number | null; wins: number | null; places: number | null; shows: number | null };
+
+/** Merge surface splits that differ only by case or a common alias, and keep one display label. */
+export function mergeSurfaceSplits(rows: SurfaceSplitRow[]): SurfaceSplitRow[] {
+  const merged = new Map<string, SurfaceSplitRow>();
+  for (const row of rows) {
+    const label = displaySurfaceName(row.label);
+    if (!label) continue;
+    const key = surfaceSplitKey(row.label);
+    const current = merged.get(key);
+    if (!current) {
+      merged.set(key, { label, starts: row.starts, wins: row.wins, places: row.places, shows: row.shows });
+      continue;
+    }
+    const add = (left: number | null, right: number | null) => (left == null && right == null ? null : (left ?? 0) + (right ?? 0));
+    merged.set(key, {
+      label,
+      starts: add(current.starts, row.starts),
+      wins: add(current.wins, row.wins),
+      places: add(current.places, row.places),
+      shows: add(current.shows, row.shows),
+    });
+  }
+  return [...merged.values()];
+}
+
+function raceClassFromRow(row: Record<string, unknown>, claimingPrice: string): string {
+  const named = text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"]));
+  if (named) return named;
+  const race = pick(row, ["race"]);
+  if (typeof race === "string" && race.trim() && !/^\d+$/.test(race.trim()) && !/^race\s+\d+$/i.test(race.trim())) {
+    return race.trim();
+  }
+  const chart = rec(row.chart) ?? rec(row.raceChart) ?? rec(row.race_chart);
+  const fromChart = text(pick(chart ?? {}, ["raceClass", "race_class", "class", "raceName", "race_name", "race"]));
+  if (fromChart && !/^\d+$/.test(fromChart) && !/^race\s+\d+$/i.test(fromChart)) return fromChart;
+  if (claimingPrice) return "Claiming";
+  return "";
 }
 
 function postLabel(row: Record<string, unknown>): string {
@@ -414,7 +487,8 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
   const raceNumber = num(pick(row, ["raceNumber", "race_number", "race"]));
   if (!date && !track && raceNumber == null) return null;
   const finish = num(pick(row, ["finish", "position", "finishPosition", "finish_position", "place"]));
-  const raceClass = text(pick(row, ["class", "raceClass", "race_class", "raceName", "race_name"]));
+  const claimingPrice = moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]);
+  const raceClass = raceClassFromRow(row, claimingPrice);
   const raceType = text(pick(row, ["raceType", "race_type"])) || raceClass;
   const trip = surfaceAndCondition(row);
   const replayUrl = httpsUrl(pick(row, ["replayUrl", "replay_url"]));
@@ -436,7 +510,7 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     jockey: text(pick(row, ["jockey", "jockeyName", "jockey_name"])),
     trainer: text(pick(row, ["trainer", "trainerName", "trainer_name"])),
     purse: moneyField(row, ["purse", "purseAmount", "purseUsd", "purse_usd"], ["purseCents", "purse_cents"]),
-    claimingPrice: moneyField(row, ["claimingPrice", "claiming_price", "claim"], ["claimingPriceCents", "claiming_price_cents"]),
+    claimingPrice,
     odds: oddsField(pick(row, ["odds", "finalOdds", "final_odds", "oddsDecimal", "odds_decimal"])),
     rating: figureField(pick(row, ["rating", "speed", "speedFigure", "speed_figure", "officialRating", "official_rating", "fig"])),
     winnerTime: figureField(pick(row, ["winnerTime", "winner_time", "winningTime", "winning_time"])),
@@ -590,7 +664,7 @@ function parsePublicProfile(value: unknown): HorsePublicProfile | null {
         earnings: numOrNull(item.earnings),
         bestFigure: numOrNull(item.bestFigure ?? item.best_figure),
       })),
-    surfaceSplits: split(row.surfaceSplits ?? row.surface_splits),
+    surfaceSplits: mergeSurfaceSplits(split(row.surfaceSplits ?? row.surface_splits)),
     distanceSplits: split(row.distanceSplits ?? row.distance_splits),
     jockeys: list(row.jockeys).map(text).filter(Boolean),
     workouts: list(row.workouts)
@@ -743,6 +817,152 @@ function finishedStarts(history: HorseHistory | null): { starts: number; wins: n
   };
 }
 
+function finishedRecord(history: HorseHistory | null): { starts: number; wins: number; places: number; shows: number } | null {
+  const ran = pastRaces(history).filter((race) => race.status !== "scratched" && race.finish != null);
+  if (!ran.length) return null;
+  return {
+    starts: ran.length,
+    wins: ran.filter((race) => race.finish === 1).length,
+    places: ran.filter((race) => race.finish === 2).length,
+    shows: ran.filter((race) => race.finish === 3).length,
+  };
+}
+
+function profileCareerStats(history: HorseHistory | null): HorseCareerStats | null {
+  const career = history?.profile?.career;
+  if (!career) return null;
+  if (career.starts == null && career.wins == null && career.places == null && career.shows == null && career.earnings == null) return null;
+  return {
+    starts: career.starts,
+    wins: career.wins,
+    places: career.places,
+    shows: career.shows,
+    earnings: career.earnings != null ? money(Math.round(career.earnings * 100)) : null,
+  };
+}
+
+function fullerCareer(left: HorseCareerStats | null, right: HorseCareerStats | null): HorseCareerStats | null {
+  if (!left) return right;
+  if (!right) return left;
+  return (right.starts ?? -1) > (left.starts ?? -1) ? right : left;
+}
+
+/** Fullest stored career among history, share, and the stored profile summary. */
+export function resolvedCareerStats(
+  horse: { careerStats: HorseCareerStats | null },
+  history: HorseHistory | null,
+): HorseCareerStats | null {
+  return fullerCareer(fullerCareer(history?.careerStats ?? null, horse.careerStats), profileCareerStats(history));
+}
+
+export type StoredCareerRecord = {
+  starts: number | null;
+  wins: number | null;
+  places: number | null;
+  shows: number | null;
+  earnings: string | null;
+  source: "claim" | "career" | "log" | "window" | null;
+};
+
+/**
+ * One career record for the header and the stored-profile summary.
+ * A short log must not replace a fuller career. A newer public log can replace a shorter stored career.
+ */
+export function resolveStoredCareerRecord(
+  horse: {
+    starts: number | null;
+    wins: number | null;
+    places?: number | null;
+    earnings: string | null;
+    statsWindow: StatsWindow | null;
+    careerStats: HorseCareerStats | null;
+  },
+  history: HorseHistory | null,
+  claim: ClaimCareerRecord | null = null,
+  options?: { preferLoadedHistory?: boolean },
+): StoredCareerRecord {
+  const career = resolvedCareerStats(horse, history);
+  const fromRaces = finishedStarts(history);
+  const logRecord = finishedRecord(history);
+  const window = history?.statsWindow ?? horse.statsWindow;
+  const loadedStarts = options?.preferLoadedHistory && history ? pastRaces(history).length : 0;
+  const careerStarts = career?.starts ?? null;
+  const claimStarts = claim?.starts ?? null;
+  const logBeatsCareer = loadedStarts > 0 && loadedStarts >= (careerStarts ?? 0) && loadedStarts >= (claimStarts ?? 0);
+  const source: StoredCareerRecord["source"] = logBeatsCareer
+    ? "log"
+    : claim
+      ? "claim"
+      : careerStarts != null
+        ? "career"
+        : fromRaces
+          ? "log"
+          : window === "career" || window === "30-day"
+            ? "window"
+            : null;
+  if (source === "claim" && claim) {
+    return { starts: claim.starts, wins: claim.wins, places: claim.places, shows: claim.shows, earnings: claim.earnings, source };
+  }
+  if (source === "career") {
+    return {
+      starts: careerStarts,
+      wins: career?.wins ?? null,
+      places: career?.places ?? null,
+      shows: career?.shows ?? null,
+      earnings: career?.earnings ?? horse.earnings,
+      source,
+    };
+  }
+  if (source === "log") {
+    return {
+      starts: loadedStarts > 0 ? loadedStarts : fromRaces?.starts ?? null,
+      wins: logRecord?.wins ?? fromRaces?.wins ?? null,
+      places: logRecord?.places ?? null,
+      shows: logRecord?.shows ?? null,
+      earnings: career?.earnings ?? horse.earnings,
+      source,
+    };
+  }
+  if (source === "window") {
+    return {
+      starts: horse.starts,
+      wins: horse.wins,
+      places: horse.places ?? null,
+      shows: null,
+      earnings: horse.earnings,
+      source,
+    };
+  }
+  return { starts: null, wins: null, places: null, shows: null, earnings: career?.earnings ?? horse.earnings, source: null };
+}
+
+/** Rewrite a stale "Stored career: N starts" clause so the family summary matches the displayed record. */
+export function reconcileFamilySummary(summary: string, career: Pick<StoredCareerRecord, "starts" | "wins" | "places" | "shows" | "earnings">): string {
+  const textSummary = summary.trim();
+  if (!textSummary || career.starts == null) return textSummary;
+  const record = `${career.wins ?? 0}-${career.places ?? 0}-${career.shows ?? 0}`;
+  const earnings = career.earnings ? `, ${career.earnings}` : "";
+  const replacement = `Career: ${career.starts} start${career.starts === 1 ? "" : "s"}, ${record}${earnings}.`;
+  if (/Stored career:\s*\d+\s*starts?/i.test(textSummary)) {
+    return textSummary.replace(/Stored career:\s*\d+\s*starts?(?:,\s*\d+\s*-\s*\d+\s*-\s*\d+)?(?:,\s*\$[\d,]+)?\.?/i, replacement);
+  }
+  return textSummary;
+}
+
+/** Current trainer from the latest race, then history or share, then the stored profile. */
+export function currentTrainerName(horseTrainer: string, history: HorseHistory | null): string {
+  const upcoming = enteredRaces(history)[0];
+  const last = pastRaces(history).find((race) => race.trainer.trim());
+  return (
+    upcoming?.trainer.trim() ||
+    last?.trainer.trim() ||
+    history?.trainer.trim() ||
+    horseTrainer.trim() ||
+    history?.profile?.trainer.trim() ||
+    ""
+  );
+}
+
 function shownCount(value: number | null): string {
   return value == null ? "Not on file" : value.toLocaleString("en-US");
 }
@@ -771,46 +991,14 @@ export function resolveHeaderStats(
   claim: ClaimCareerRecord | null = null,
   options?: { preferLoadedHistory?: boolean },
 ): { starts: string; wins: string; places: string; earnings: string; logCount: number | null; source: "claim" | "career" | "log" | "window" | null } {
-  const career = history?.careerStats ?? horse.careerStats;
+  const career = resolvedCareerStats(horse, history);
   const fromRaces = finishedStarts(history);
   const window = history?.statsWindow ?? horse.statsWindow;
   const claimTop3 = claim ? claim.wins + claim.places + claim.shows : null;
-  const loadedStarts = options?.preferLoadedHistory && history ? pastRaces(history).length : 0;
-  const careerStarts = career?.starts ?? null;
-  const claimStarts = claim?.starts ?? null;
-  // A short log must not beat a fuller career. A longer log can still supply Starts.
-  const logBeatsCareer = loadedStarts > 0 && loadedStarts >= (careerStarts ?? 0) && loadedStarts >= (claimStarts ?? 0);
-  const source: "claim" | "career" | "log" | "window" | null = logBeatsCareer
-    ? "log"
-    : claim
-      ? "claim"
-      : careerStarts != null
-        ? "career"
-        : fromRaces
-          ? "log"
-          : window === "career" || window === "30-day"
-            ? "window"
-            : null;
-  const starts =
-    source === "claim"
-      ? claim?.starts ?? null
-      : source === "career"
-        ? careerStarts
-        : source === "log"
-          ? (loadedStarts > 0 ? loadedStarts : fromRaces?.starts ?? null)
-          : source === "window"
-            ? horse.starts
-            : null;
-  const wins =
-    source === "claim"
-      ? claim?.wins ?? null
-      : source === "career"
-        ? career?.wins ?? null
-        : source === "log"
-          ? fromRaces?.wins ?? null
-          : source === "window"
-            ? horse.wins
-            : null;
+  const record = resolveStoredCareerRecord(horse, history, claim, options);
+  const source = record.source;
+  const starts = record.starts;
+  const wins = record.wins;
   const places =
     source === "claim"
       ? claimTop3
@@ -821,12 +1009,7 @@ export function resolveHeaderStats(
           : source === "window"
             ? horse.places ?? null
             : null;
-  const earnings =
-    source === "claim"
-      ? claim?.earnings ?? null
-      : source === "career"
-        ? career?.earnings ?? horse.earnings
-        : career?.earnings ?? horse.earnings;
+  const earnings = record.earnings;
   const logCount = history ? pastRaces(history).length : null;
   const usableStarts = starts === 0 && !claim && !career && !fromRaces && window !== "career" && window !== "30-day" ? null : starts;
   const usableWins = wins === 0 && usableStarts == null ? null : wins;
@@ -882,14 +1065,17 @@ export function finishSpoken(race: HorseHistoryRace): string {
 }
 
 export function raceTypeLabel(race: HorseHistoryRace): string {
-  return race.raceType || race.raceClass;
+  const label = race.raceType || race.raceClass;
+  if (!label) return "";
+  if (race.raceNumber != null && new RegExp(`^race\\s+${race.raceNumber}$`, "i").test(label.trim())) return "";
+  return label;
 }
 
 export function tripLabel(race: HorseHistoryRace, distance = race.distance): string {
   const dist = distance.trim();
   const surface = race.surface.trim();
   const condition = race.condition.trim();
-  const surfaceShown = surface && surface.toLowerCase() !== condition.toLowerCase() ? surface.charAt(0).toUpperCase() + surface.slice(1) : "";
+  const surfaceShown = surface && surface.toLowerCase() !== condition.toLowerCase() ? displaySurfaceName(surface) : "";
   const head = [dist, surfaceShown].filter(Boolean).join(" ");
   return [head, condition ? condition.charAt(0).toUpperCase() + condition.slice(1) : ""].filter(Boolean).join(" · ");
 }
