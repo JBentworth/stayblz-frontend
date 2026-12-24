@@ -1,5 +1,8 @@
 # Rollback
 
+## Career by track names
+Before merge, `main` was `247f97be710bef63d34f798675c0c1eb0f0a3d69`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous career-by-track rows. No schema or flag change.
+
 ## Entries country filter
 Before merge, `main` was `6e51b2dbfac6408e3e502ca402e49be473ee94c3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries country list. No schema or flag change.
 
