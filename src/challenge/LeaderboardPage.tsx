@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchMyBarn, fetchPeriodBoards, fetchPoolSummary, fetchYearPoolSummary, flattenBoards, isAbortError } from "./api";
+import ChallengeExplainer from "./ChallengeExplainer";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import HorseChallengeDrawer from "./HorseChallengeDrawer";
@@ -299,6 +300,7 @@ export default function LeaderboardPage() {
             </p>
           </div>
         </div>
+        <ChallengeExplainer />
         <div className="sq-industry" aria-label="Prize pool support for industry participants">
           <p className="sq-pool-label">Investment support this year</p>
           <ul>
