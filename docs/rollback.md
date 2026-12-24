@@ -1,5 +1,8 @@
 # Rollback
 
+## Account payment saved card
+Before merge, `main` was `df83d03c9f792e56517eaa391af58685e2a962f5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous payment-method page. No schema or flag change.
+
 ## Horse page About the sire card
 
 Added 2026-12-24 on top of main `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`.
