@@ -17,6 +17,7 @@ export default function StableSwitcher({
   ariaLabel,
   loadError,
   onRetry,
+  loading,
 }: {
   stables: StableChoice[];
   activeId: string;
@@ -27,6 +28,8 @@ export default function StableSwitcher({
   /** Set when GET /api/workspaces failed. Never treat that as "no stable". */
   loadError?: string;
   onRetry?: () => void;
+  /** True while the first stable list is still on its way. */
+  loading?: boolean;
 }) {
   const active = stables.find((stable) => stable.id === activeId) ?? null;
   const [open, setOpen] = useState(false);
@@ -90,6 +93,17 @@ export default function StableSwitcher({
               Try again
             </button>
           ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (loading && stables.length === 0) {
+    return (
+      <div className="gx-stable-switch" onClick={(event) => event.stopPropagation()}>
+        <div className="gx-stable-full">
+          <p className="gx-stable-only-name">Loading your stable…</p>
+          <p className="gx-stable-only-note">Stayblz is checking which stable you belong to.</p>
         </div>
       </div>
     );
