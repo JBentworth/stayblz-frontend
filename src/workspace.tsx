@@ -35,10 +35,8 @@ function cacheKey(userId: string) {
   return `stayblz.stables.${userId}`;
 }
 
-function readStableCache(userId: string): Stable[] {
-  if (!userId) return [];
+function parseStables(raw: string | null): Stable[] {
   try {
-    const raw = sessionStorage.getItem(cacheKey(userId));
     const parsed = raw ? (JSON.parse(raw) as Stable[]) : [];
     return Array.isArray(parsed) ? parsed.filter((s) => s && typeof s.id === "string" && typeof s.name === "string" && ["owner", "manager", "member"].includes(s.role)) : [];
   } catch {
@@ -46,12 +44,29 @@ function readStableCache(userId: string): Stable[] {
   }
 }
 
+function readStableCache(userId: string): Stable[] {
+  if (!userId) return [];
+  try {
+    const session = parseStables(sessionStorage.getItem(cacheKey(userId)));
+    if (session.length) return session;
+    return parseStables(localStorage.getItem(cacheKey(userId)));
+  } catch {
+    return [];
+  }
+}
+
 function writeStableCache(userId: string, stables: Stable[]) {
   if (!userId) return;
+  const raw = JSON.stringify(stables);
   try {
-    sessionStorage.setItem(cacheKey(userId), JSON.stringify(stables));
+    sessionStorage.setItem(cacheKey(userId), raw);
   } catch {
     /* The last barn is optional across reloads. */
+  }
+  try {
+    localStorage.setItem(cacheKey(userId), raw);
+  } catch {
+    /* A full store still keeps the in-memory list. */
   }
 }
 
@@ -73,11 +88,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const generation = useRef(0);
   const stablesRef = useRef<Stable[]>([]);
   stablesRef.current = stables;
+  const retryTimer = useRef(0);
+  const retries = useRef(0);
+  const autoRetry = useRef(false);
   const key = `stayblz.stable.${user?.id ?? ""}`;
   const reload = useCallback(async () => {
     const request = ++generation.current;
-    if (!stablesRef.current.length) setLoading(true);
-    setError("");
+    const retrying = autoRetry.current;
+    autoRetry.current = false;
+    if (!retrying) retries.current = 0;
+    if (!stablesRef.current.length && !retrying) setLoading(true);
+    if (!retrying) setError("");
     try {
       const response = await api.get<{ stables: Stable[] }>("/api/workspaces");
       if (
@@ -92,6 +113,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       )
         throw Error("The stable list could not be loaded.");
       if (request !== generation.current) return [];
+      retries.current = 0;
+      window.clearTimeout(retryTimer.current);
+      setError("");
       setStables(response.stables);
       writeStableCache(user?.id ?? "", response.stables);
       setActiveId((old) => {
@@ -121,6 +145,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             ? reason.message
             : "Your stables could not be loaded.",
         );
+        if (retries.current < 3) {
+          retries.current += 1;
+          window.clearTimeout(retryTimer.current);
+          retryTimer.current = window.setTimeout(() => {
+            autoRetry.current = true;
+            void reload();
+          }, 700 * retries.current);
+        }
       }
       return stablesRef.current.length ? stablesRef.current : readStableCache(user?.id ?? "");
     } finally {
@@ -131,6 +163,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     void reload();
     return () => {
       ++generation.current;
+      window.clearTimeout(retryTimer.current);
     };
   }, [reload]);
   const select = useCallback(
