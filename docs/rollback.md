@@ -1,5 +1,8 @@
 # Rollback
 
+## Stats heading and sticky header
+Before merge, `main` was `19e5c5e3cf983264b1d60f1b3fb3fa7954d5770a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries & Results header overlap. No schema or flag change.
+
 ## Meetings load
 Before merge, `main` was `f448c886a00b523a2646b6932c1698adbbb3cad6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Stayblz Data meetings load. No schema or flag change.
 
