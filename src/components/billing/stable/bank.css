@@ -97,26 +97,41 @@
   padding: 0 12px;
   border-radius: 12px;
   border: 1px solid var(--gx-border-strong);
-  background: var(--gx-field);
+  background: var(--gx-surface-solid, #fff);
   color: var(--gx-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .bn-filters .st-glass-menu,
-.bn-txns .st-glass-menu {
+.bn-txns .st-glass-menu,
+.bn-filters .st-glass-menu.gx-glass,
+.bn-txns .st-glass-menu.gx-glass {
   position: absolute;
-  z-index: 5;
+  z-index: 20;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
   margin: 0;
   padding: 6px;
   list-style: none;
+  max-height: min(360px, 70vh);
+  overflow: auto;
   border-radius: 12px;
   border: 1px solid var(--gx-border-strong);
   background: var(--gx-surface-solid, #fff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: var(--gx-shadow-lg, 0 12px 30px rgba(15, 23, 42, 0.12));
+}
+.bn-filters .st-glass-group,
+.bn-txns .st-glass-group {
+  padding: 8px 10px 4px;
+  color: var(--gx-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .bn-filters .st-glass-menu button,
 .bn-txns .st-glass-menu button {

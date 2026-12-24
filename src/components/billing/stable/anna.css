@@ -178,6 +178,13 @@ body:has(.bl-page) .ai-ask {
 body:has(.anna-panel) .ai-ask {
   visibility: hidden;
 }
+/* Keep the notifications note off Ask Anna and the Anna composer. */
+html.has-corner-note .anna-launch {
+  bottom: calc(var(--gx-tabbar-space, 0px) + 16px + var(--corner-note-h, 72px) + 12px);
+}
+body:has(.anna-panel) .corner-notes {
+  display: none;
+}
 @media (max-width: 720px) {
   .bl-page {
     padding-bottom: 148px;

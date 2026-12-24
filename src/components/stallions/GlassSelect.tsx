@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 /** A glass list in place of a native select. */
 export default function GlassSelect({
@@ -11,7 +11,7 @@ export default function GlassSelect({
 }: {
   label: string;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; group?: string }[];
   onChange: (value: string) => void;
   disabled?: boolean;
   id?: string;
@@ -19,7 +19,12 @@ export default function GlassSelect({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const current = options.find((option) => option.value === value)?.label ?? "Choose";
+  const currentOption = options.find((option) => option.value === value);
+  const current = currentOption
+    ? currentOption.group
+      ? `${currentOption.group} · ${currentOption.label}`
+      : currentOption.label
+    : "Choose";
 
   useEffect(() => {
     if (!open) return;
@@ -47,21 +52,32 @@ export default function GlassSelect({
       </button>
       {open && (
         <ul id={listId} className="st-glass-menu gx-glass" role="listbox" aria-label={label}>
-          {options.map((option) => (
-            <li key={option.value || "empty"}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={option.value === value}
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-              >
-                {option.label}
-              </button>
-            </li>
-          ))}
+          {options.map((option, index) => {
+            const showGroup = Boolean(option.group) && option.group !== options[index - 1]?.group;
+            return (
+              <Fragment key={option.value || `empty-${index}`}>
+                {showGroup ? (
+                  <li className="st-glass-group" role="presentation">
+                    {option.group}
+                  </li>
+                ) : null}
+                <li>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={option.value === value}
+                    aria-label={option.group ? `${option.group} ${option.label}` : option.label}
+                    onClick={() => {
+                      onChange(option.value);
+                      setOpen(false);
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                </li>
+              </Fragment>
+            );
+          })}
         </ul>
       )}
     </div>

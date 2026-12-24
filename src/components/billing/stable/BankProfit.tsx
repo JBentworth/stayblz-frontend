@@ -65,6 +65,17 @@ function bounds(id: string, custom: { from: string; to: string }) {
 
 const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
+function categoryOptions(categories: Category[], includeAll: boolean) {
+  const grouped = (kind: Category["kind"], group: string) =>
+    categories.filter((row) => row.kind === kind).map((row) => ({ value: row.id, label: row.label, group }));
+  return [
+    ...(includeAll ? [{ value: "", label: "All categories" }] : []),
+    ...grouped("income", "Income"),
+    ...grouped("expense", "Expense"),
+    ...categories.filter((row) => row.kind !== "income" && row.kind !== "expense").map((row) => ({ value: row.id, label: row.label })),
+  ];
+}
+
 export default function BankProfit() {
   const stableApi = useStableApi();
   const { active } = useWorkspace();
@@ -208,7 +219,7 @@ export default function BankProfit() {
         <h2>Transactions</h2>
         <div className="bn-filters">
           <input aria-label="Search transactions" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search payee" />
-          <GlassSelect label="Category" value={category} onChange={setCategory} options={[{ value: "", label: "All categories" }, ...categories.map((row) => ({ value: row.id, label: row.label }))]} />
+          <GlassSelect label="Category" value={category} onChange={setCategory} options={categoryOptions(categories, true)} />
         </div>
         {txns.length === 0 ? <p>Nothing posted in this range yet.</p> : (
           <ul className="bn-txns">
@@ -218,7 +229,7 @@ export default function BankProfit() {
                   <strong>{txn.name || txn.merchantName || "Transaction"}</strong>
                   <span>{txn.bookedOn} · {money(txn.amountCents)}</span>
                 </div>
-                <GlassSelect label="Category" value={txn.category} onChange={(value) => void patch(txn.id, { category: value })} options={categories.map((row) => ({ value: row.id, label: row.label }))} />
+                <GlassSelect label="Category" value={txn.category} onChange={(value) => void patch(txn.id, { category: value })} options={categoryOptions(categories, false)} />
                 <GlassSelect label="Horse" value={txn.horseId ?? ""} onChange={(value) => void patch(txn.id, { horseId: value || null })} options={[{ value: "", label: "No horse" }, ...horses.map((horse) => ({ value: horse.id, label: horse.name }))]} />
                 <button type="button" role="switch" aria-checked={txn.personal} className="bn-switch" onClick={() => void patch(txn.id, { personal: !txn.personal })}>
                   {txn.personal ? "Personal" : "Business"}
