@@ -1,7 +1,10 @@
 # Rollback
 
 ## Missing public horse link
-Before merge, `main` was `6e51b2dbfac6408e3e502ca402e49be473ee94c3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
+Before merge, `main` was `247f97be710bef63d34f798675c0c1eb0f0a3d69`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
+
+## Entries country filter
+Before merge, `main` was `6e51b2dbfac6408e3e502ca402e49be473ee94c3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries country list. No schema or flag change.
 
 ## Virtual yearling age
 Before merge, `main` was `aa018d7ad0100dcd4556d3506a2bbca9edd73749`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Virtual Stayblz age wording. No schema or flag change.
