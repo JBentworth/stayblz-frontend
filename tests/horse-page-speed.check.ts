@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { isLinkPreviewCrawler } from "../src/share/horseOg.ts";
+
+const CHROME =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const FACEBOOK = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+const IPHONE =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+test("people opening a horse page are not treated as link-preview crawlers", () => {
+  assert.equal(isLinkPreviewCrawler(CHROME), false);
+  assert.equal(isLinkPreviewCrawler(IPHONE), false);
+  assert.equal(isLinkPreviewCrawler(""), false);
+});
+
+test("social crawlers still count as link-preview clients", () => {
+  assert.equal(isLinkPreviewCrawler(FACEBOOK), true);
+  assert.equal(isLinkPreviewCrawler("Facebot/1.0"), true);
+  assert.equal(isLinkPreviewCrawler("Twitterbot/1.0"), true);
+  assert.equal(isLinkPreviewCrawler("Slackbot-LinkExpanding 1.0"), true);
+  assert.equal(isLinkPreviewCrawler("WhatsApp/2.0"), true);
+  assert.equal(isLinkPreviewCrawler("Applebot/0.1"), true);
+});
+
+test("horse middleware waits for share data only for crawlers", () => {
+  const source = readFileSync("middleware.ts", "utf8");
+  assert.match(source, /isLinkPreviewCrawler/);
+  assert.match(source, /crawler && HORSE_OG_ID\.test\(id\)/);
+  assert.match(source, /await loadHorseShare\(id\)/);
+});
+
+test("shared horse pages can open before the session check finishes", () => {
+  const source = readFileSync("src/App.tsx", "utf8");
+  assert.match(source, /pathname\.startsWith\("\/h\/"\) && sessionHint\(\) !== "in"/);
+  assert.match(source, /PublicHorse\.preload\(\)/);
+});
+
+test("signed-out horse pages skip FormFav race-card lookups", () => {
+  const source = readFileSync("src/pages/PublicHorse.tsx", "utf8");
+  assert.match(source, /if \(!user\) \{\s*setCardPedigree\(\{\}\);\s*setCardLookup\("done"\);/s);
+});

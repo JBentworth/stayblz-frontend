@@ -154,7 +154,11 @@ async function loadWorkouts(name: string, signal?: AbortSignal): Promise<HorseWo
     found.push(row);
   };
 
-  const search = rec(await quietGet(`/api/public/racing/search?q=${encodeURIComponent(name)}`, signal));
+  const [searchBody, tvBody] = await Promise.all([
+    quietGet(`/api/public/racing/search?q=${encodeURIComponent(name)}`, signal),
+    quietGet("/api/tv/workouts?limit=50", signal),
+  ]);
+  const search = rec(searchBody);
   const horses = Array.isArray(search?.horses) ? search.horses : [];
   const match = horses.map(rec).find((row) => row && nameKey(text(row.name)) === nameKey(name));
   const racingId = text(match?.id);
@@ -164,7 +168,7 @@ async function loadWorkouts(name: string, signal?: AbortSignal): Promise<HorseWo
     workouts.forEach((row) => add(workoutFrom(row)));
   }
 
-  const tv = rec(await quietGet("/api/tv/workouts?limit=50", signal));
+  const tv = rec(tvBody);
   const clips = Array.isArray(tv?.workouts) ? tv.workouts : [];
   for (const clip of clips) {
     const row = rec(clip);

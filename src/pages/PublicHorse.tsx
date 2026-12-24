@@ -207,6 +207,13 @@ export default function PublicHorse() {
       setCardLookup("loading");
       return;
     }
+    // FormFav horse/race routes require a session. Signed-out visitors already get
+    // the same empty race-card facts after those calls 401, so skip the round trips.
+    if (!user) {
+      setCardPedigree({});
+      setCardLookup("done");
+      return;
+    }
     const controller = new AbortController();
     setCardLookup("loading");
     loadRaceCardFacts(horse.code, horse.name, null, historyRef.current, null, controller.signal)
@@ -221,7 +228,7 @@ export default function PublicHorse() {
         setCardLookup("done");
       });
     return () => controller.abort();
-  }, [historyLoading, horse?.code, horse?.name, id]);
+  }, [historyLoading, horse?.code, horse?.name, id, user]);
 
   useEffect(() => {
     if (!communityProfile || !horse?.name) {
