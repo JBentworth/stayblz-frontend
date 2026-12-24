@@ -2,8 +2,10 @@
 
 ## Horse page About the sire card
 
-Added 2026-12-24 on top of main `6a91ce1993681d6ce088ebfaeb670a9c49dc477c`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `6a91ce1993681d6ce088ebfaeb670a9c49dc477c`.
+Added 2026-12-24 on top of main `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`.
 
+## Tracker empty state link
+Before merge, `main` was `6a91ce1993681d6ce088ebfaeb670a9c49dc477c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous tracker empty state. No schema or flag change.
 ## Add horse defaults
 Before merge, `main` was `7701d1a94e9c5b2e5415bd8feea93f33823af1d8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Add horse defaults. No schema or flag change.
 ## Inventory add-horse opens immediately
