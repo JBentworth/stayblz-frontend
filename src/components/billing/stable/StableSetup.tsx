@@ -77,14 +77,24 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
   if (setup.error && !setup.data) return <p className="bl-error" role="alert">{setup.error}</p>;
   if (!setup.data || !form) return <p className="bl-muted" role="status">Loading…</p>;
   const merchant = setup.data.merchant;
+  const needsNewSetup = setup.data.needsNewSetup === true;
   const set = (patch: Partial<NonNullable<typeof form>>) => setForm((f) => (f ? { ...f, ...patch } : f));
 
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-setup-h">
-      <h2 id="sb-setup-h">{merchant ? "Payments settings" : "Set up payments"}</h2>
+      <h2 id="sb-setup-h">{needsNewSetup ? "Redo payments setup" : merchant ? "Payments settings" : "Set up payments"}</h2>
       {!owner && <p className="bl-muted">Only the stable's owner can change these.</p>}
       <TestModeNotice />
-      {merchant && (merchant.status !== "active" || merchant.charges_enabled === false) && (
+      {needsNewSetup && (
+        <div className="bl-card-note" role="status">
+          <strong>Finish payments setup again</strong>
+          <p className="bl-muted">
+            This stable set up payments before Stayblz switched to the current processor. Save these settings, then finish setup with {processor.label} so clients can pay by card or bank.
+            You can still send invoices and record cash and cheques.
+          </p>
+        </div>
+      )}
+      {!needsNewSetup && merchant && (merchant.status !== "active" || merchant.charges_enabled === false) && (
         <div className="bl-card-note" role="status">
           <strong>{merchant.status === "pending" ? "Card and bank payments aren't switched on yet" : "Card and bank payments are paused"}</strong>
           <p className="bl-muted">
@@ -247,7 +257,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
         {owner && (
           <div className="bl-actions">
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? "Saving…" : merchant ? "Save settings" : "Set up payments"}
+              {busy ? "Saving…" : needsNewSetup ? "Save and redo setup" : merchant ? "Save settings" : "Set up payments"}
             </button>
           </div>
         )}
