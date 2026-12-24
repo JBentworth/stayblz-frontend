@@ -1,5 +1,8 @@
 # Rollback
 
+## Results page width at 390px
+Before merge, `main` was `3c296e4c02f41373553934d4cb047b2967ab507e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Results page width. No schema or flag change.
+
 ## Stats heading and sticky header
 Before merge, `main` was `19e5c5e3cf983264b1d60f1b3fb3fa7954d5770a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries & Results header overlap. No schema or flag change.
 
