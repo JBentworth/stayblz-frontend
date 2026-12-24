@@ -2,6 +2,8 @@
 
 ## Tracker empty state link
 Before merge, `main` was `e4540f3a1af04f9c70de80ebd6a3a3b8d8af75b6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous tracker empty state. No schema or flag change.
+## Inventory add-horse opens immediately
+Before merge, `main` was `e4540f3a1af04f9c70de80ebd6a3a3b8d8af75b6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory `?new=1` wait. No schema or flag change.
 ## Inventory search empty state
 Before merge, `main` was `8174cb99d1661b08e1f3c8275e6ce8cd8b3059ad`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory empty state and Filter dialog. No schema or flag change.
 ## Invalid client invite links
