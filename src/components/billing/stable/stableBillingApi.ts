@@ -245,7 +245,10 @@ export function useStableBilling() {
       removeCharge: (id: string) => post<{ ok: true }>(`/charges/${id}/remove`),
       billOwners: (body: { through?: string | null; horseIds?: string[] }) =>
         post<{ invoices: Invoice[]; skipped: { chargeId: string; horseName: string; description: string; amount: number; reason: string }[] }>("/bill-owners", body),
-      invoices: (status = "", clientId = "") => get<{ invoices: Invoice[] }>(`/invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(clientId ? { clientId } : {}) })}`),
+      invoices: (status = "", clientId = "", before = "") =>
+        get<{ invoices: Invoice[]; hasMore?: boolean; nextBefore?: string | null; limit?: number }>(
+          `/invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(clientId ? { clientId } : {}), ...(before ? { before } : {}) })}`,
+        ),
       invoice: (id: string, signal?: AbortSignal) => get<{ invoice: Invoice }>(`/invoices/${id}`, signal),
       createInvoice: (body: Record<string, unknown>) => post<{ invoice: Invoice }>("/invoices", body),
       saveInvoice: (id: string, body: Record<string, unknown>) => put<{ invoice: Invoice }>(`/invoices/${id}`, body),
