@@ -70,7 +70,7 @@ export default function StablePayouts({ role, hasPayoutBank }: { role: string; h
               </button>
             ) : (
               <Link className="btn btn-primary" to="/workspace/billing/settings">
-                Add a payout bank
+                {processor.payoutBankInStayblz ? "Add a payout bank" : "Set up payments"}
               </Link>
             )
           ) : (

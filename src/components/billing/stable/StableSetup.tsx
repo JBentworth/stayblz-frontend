@@ -4,7 +4,8 @@ import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import TestModeNotice from "../TestModeNotice";
 import { rememberProcessor, useProcessor } from "../processor/processor";
 import { useLoad } from "../useLoad";
-import { useStableBilling } from "./stableBillingApi";
+import PaymentsNotice from "./PaymentsNotice";
+import { paymentsReady, useStableBilling } from "./stableBillingApi";
 
 /**
  * Payments setup for the stable (owner only): who the money goes to, how invoices look, the payout bank.
@@ -84,6 +85,13 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
       <h2 id="sb-setup-h">{merchant ? "Payments settings" : "Set up payments"}</h2>
       {!owner && <p className="bl-muted">Only the stable's owner can change these.</p>}
       <TestModeNotice />
+      {setup.data.needsNewSetup && (
+        <div className="bl-card-note" role="status">
+          <strong>Set up payments again</strong>
+          <p className="bl-muted">This barn was set up with a different processor or mode. Save the settings, then finish {processor.label} setup so clients can pay online.</p>
+        </div>
+      )}
+      {!merchant && <PaymentsNotice merchant={null} role={role} showAction={false} />}
       {merchant && (merchant.status !== "active" || merchant.charges_enabled === false) && (
         <div className="bl-card-note" role="status">
           <strong>{merchant.status === "pending" ? "Card and bank payments aren't switched on yet" : "Card and bank payments are paused"}</strong>
@@ -134,13 +142,20 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             payoutToken = check.payload.token;
             payoutHolder = check.payload.holderName;
           }
+          if (!processor.payoutBankInStayblz && !form.email.trim()) return setError(`${processor.label} needs an email address to set up this stable's payments account.`);
           if (!merchant && !terms) return setError("Agree to the payments terms first.");
           const termsDays = Number(form.termsDays);
           if (!Number.isInteger(termsDays) || termsDays < 0 || termsDays > 120) return setError("Payment terms are 0 to 120 days.");
           setBusy(true);
           try {
             await billing.saveSetup({ ...form, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
-            setNotice(merchant ? "Saved." : "Payments are set up. You can send invoices now.");
+            setNotice(
+              merchant
+                ? "Saved."
+                : processor.payoutBankInStayblz
+                  ? "Payments are set up. You can send invoices now."
+                  : `Business details saved. Choose Finish setup with ${processor.label} so clients can pay by card or bank.`,
+            );
             setChangeBank(false);
             setBank(emptyCard("bank"));
             await setup.reload();
@@ -169,8 +184,10 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           </div>
           <div className="bl-row2">
             <label className="bl-field">
-              <span className="ld-label">Email on invoices <em>Optional</em></span>
-              <input type="email" value={form.email} maxLength={254} onChange={(e) => set({ email: e.target.value })} />
+              <span className="ld-label">
+                Email on invoices {processor.payoutBankInStayblz ? <em>Optional</em> : <em>Needed for {processor.label}</em>}
+              </span>
+              <input type="email" value={form.email} maxLength={254} required={!processor.payoutBankInStayblz} onChange={(e) => set({ email: e.target.value })} />
             </label>
             <label className="bl-field">
               <span className="ld-label">Phone on invoices <em>Optional</em></span>
@@ -208,6 +225,9 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             <input type="checkbox" checked={form.acceptBank} onChange={(e) => set({ acceptBank: e.target.checked })} />
             <span>Accept bank transfers (ACH): the lowest fee, best for big bills</span>
           </label>
+          {!paymentsReady(merchant) && (
+            <p className="bl-hint">These choices apply after payments are switched on. Until then, clients cannot pay invoices by card or bank.</p>
+          )}
           <label className="bl-field">
             <span className="ld-label">Note on every invoice <em>Optional</em></span>
             <textarea value={form.defaultMemo} maxLength={1000} onChange={(e) => set({ defaultMemo: e.target.value })} placeholder="Payment is due within 15 days. Thank you for your business." />
@@ -227,7 +247,13 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           ) : processor.payoutBankInStayblz ? (
             <CardFields ref={bankFields} value={bank} onChange={setBank} allowCard={false} errorField={bankField} disabled={!owner || busy} />
           ) : (
-            <p className="bl-muted">The payout bank is added in {processor.label}'s own setup (Finish setup above), so Stayblz never sees the account number.</p>
+            <p className="bl-muted">
+              {!merchant
+                ? `The payout bank is added in ${processor.label}'s own setup after you choose Set up payments. Stayblz never sees the account number.`
+                : merchant.status !== "active" || merchant.charges_enabled === false
+                  ? `The payout bank is added in ${processor.label}'s own setup. Use Finish setup with ${processor.label} above. Stayblz never sees the account number.`
+                  : `The payout bank is held by ${processor.label}. Stayblz never sees the account number.`}
+            </p>
           )}
         </fieldset>
         {!merchant && owner && (
