@@ -40,7 +40,7 @@ export default function YourHorsesPanel({
   query: string;
   onRace: (where: RaceWhere) => void;
 }) {
-  const { data, error, loading, retry } = useRaceWatch(version);
+  const { data, error, loading, retry, buildingTimedOut } = useRaceWatch(version);
   const [filter, setFilter] = useState<Filter>("all");
   const [share, setShare] = useState<WatchHorse | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
@@ -118,7 +118,16 @@ export default function YourHorsesPanel({
             </button>
           </span>
         )}
-        {data?.building && !error && <span role="status">Race data is still loading…</span>}
+        {buildingTimedOut ? (
+          <span role="alert">
+            Race data is taking too long to load.{" "}
+            <button type="button" className="gd-link-btn" onClick={retry}>
+              Retry
+            </button>
+          </span>
+        ) : data?.building && !error ? (
+          <span role="status">Race data is still loading…</span>
+        ) : null}
       </div>}
       {!collapsed && shown.length ? (
         <ul className="gd-yh-list gd-yh-scroll">
