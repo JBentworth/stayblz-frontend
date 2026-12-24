@@ -681,6 +681,11 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 
 /* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page. */
 .cm.sd .cm-hero { overflow: visible; }
+/* The hero glow sits 100px past the card. With overflow visible it widened Results by 87px at 390px. */
+.cm.sd .cm-hero::after {
+  right: 0;
+  width: min(380px, 100%);
+}
 .cm.sd .cm-hero h1 {
   position: sticky;
   top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) * 2);
