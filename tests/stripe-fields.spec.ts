@@ -235,13 +235,12 @@ test("saving a card with Stripe: Stripe checks it first (setup), then only its i
     return route.fulfill({ status: 403, json: { error: "Private workspace" } });
   });
   await page.goto("/billing/methods");
-  // Stripe takes cards only for now, so nothing here promises a bank account.
-  await expect(page.getByRole("heading", { name: "Cards", exact: true })).toBeVisible();
-  await expect(page.getByText("Add a card to subscribe or pay bills.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cards and bank accounts", exact: true })).toBeVisible();
+  await expect(page.getByText("Add a card or bank account to subscribe or pay bills.")).toBeVisible();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add a payment method" });
-  await expect(dialog.getByRole("heading", { name: "Add a card", exact: true })).toBeVisible();
-  await expect(page.getByText(/bank account/i)).toHaveCount(0);
+  await expect(dialog.getByRole("heading", { name: "Add a card or bank account", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Card", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.locator("[data-fake-stripe]")).toBeVisible();
   // Kept for later charges: Stripe's own wording about that stays.
   const [[, , options]] = await callsNamed(page, "create");
@@ -249,8 +248,7 @@ test("saving a card with Stripe: Stripe checks it first (setup), then only its i
   // Light mode: Stripe's light base with Stayblz's own green and text.
   const [[, elements]] = await callsNamed(page, "elements");
   expect(elements).toMatchObject({ appearance: { theme: "stripe", variables: { colorPrimary: "#0d9f74", colorText: "#0b1324", colorBackground: "#ffffff" } } });
-  // Bank accounts aren't offered with Stripe yet.
-  await expect(dialog.getByRole("radio", { name: "Bank account (ACH)" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "US bank account" })).toBeVisible();
 
   await dialog.getByLabel("Name on the card").fill("Racing Member");
   await dialog.getByRole("button", { name: "Save card" }).click();
