@@ -10,11 +10,13 @@ export default function CommunityHorseProfile({
   actions,
   banner,
   loading = false,
+  racePending = false,
 }: {
   view: CommunityHorseView | null;
   actions?: ReactNode;
   banner?: ReactNode;
   loading?: boolean;
+  racePending?: boolean;
 }) {
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState<string | null>(null);
@@ -216,6 +218,8 @@ export default function CommunityHorseProfile({
                   <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
                 ))}
               </dl>
+            ) : racePending ? (
+              <p role="status">Loading race data…</p>
             ) : (
               <p>No upcoming race entry is on file for {view.name}.</p>
             )}
