@@ -94,7 +94,6 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
   const [params, setParams] = useSearchParams();
   const requested = params.get("filter");
   const filter: Filter = FILTERS.some((item) => item.id === requested) ? (requested as Filter) : "all";
-  const [sheet, setSheet] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const canEdit = stable?.role === "owner" || stable?.role === "manager";
 
@@ -146,7 +145,11 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
     });
   }, [filter, items, query]);
 
-  const current = FILTERS.find((item) => item.id === filter)?.label ?? "All";
+  const searching = !!query.trim() || filter !== "all";
+  const clearFilters = () => {
+    setQuery("");
+    choose("all");
+  };
 
   return (
     <div className="cm sg-inventory-cards">
@@ -163,9 +166,6 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
           placeholder="Search by name, breed, status, client…"
           aria-label="Search inventory"
         />
-        <button type="button" className="sg-filter-open" aria-expanded={sheet} onClick={() => setSheet(true)}>
-          Filter · {current}
-        </button>
         {canEdit && (
           <button type="button" className="cm-btn cm-btn-primary" onClick={() => setEditing("new")}>
             <Icon.Plus /> Add horse
@@ -187,13 +187,18 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
       )}
       {items === null && !error ? <p className="loading">Loading inventory…</p> : null}
       {items && !filtered.length ? (
-        <p className="empty">
-          {!items.length
-            ? "No horses registered yet."
-            : query.trim()
-              ? `No records match “${query}”.`
-              : "No horses in this filter."}
-        </p>
+        <div className="empty">
+          {searching ? (
+            <>
+              <p>No horses match your search</p>
+              <button type="button" className="cm-btn" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </>
+          ) : (
+            <p>No horses registered yet.</p>
+          )}
+        </div>
       ) : null}
       <div className="cm-grid">
         {filtered.map((item) => (
@@ -215,31 +220,6 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
           />
         ))}
       </div>
-      {sheet && (
-        <div className="sg-filter-sheet" role="dialog" aria-modal="true" aria-label="Filter horses">
-          <button type="button" className="sg-filter-scrim" aria-label="Close filters" onClick={() => setSheet(false)} />
-          <div className="sg-filter-panel gx-glass">
-            <h2>Filter</h2>
-            <div className="sg-filter-row" role="group" aria-label="Filter horses">
-              {FILTERS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="sg-filter-chip"
-                  aria-pressed={filter === item.id}
-                  onClick={() => {
-                    choose(item.id);
-                    setSheet(false);
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <button type="button" className="cm-btn" onClick={() => setSheet(false)}>Done</button>
-          </div>
-        </div>
-      )}
       {editing && (
         <HorseEditor
           item={editing === "new" ? undefined : editing}

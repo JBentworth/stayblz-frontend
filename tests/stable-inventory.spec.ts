@@ -132,15 +132,14 @@ test("inventory cards, filters, and the horse profile", async ({ page }) => {
   await expect(page.getByText("$25,000")).toBeVisible();
   await expect(page.getByText("Client", { exact: true }).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Filter · All" }).click();
-  await expect(page.getByRole("dialog", { name: "Filter horses" })).toBeVisible();
-  await page.screenshot({ path: `${SHOTS}/stable-inventory-filter-390.png`, animations: "disabled" });
-  await page.getByRole("dialog", { name: "Filter horses" }).getByRole("button", { name: "Client horses" }).click();
+  await expect(page.getByRole("button", { name: "Filter · All" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Filter horses" })).toHaveCount(0);
+  await page.getByRole("group", { name: "Filter horses" }).getByRole("button", { name: "Client horses" }).click();
   await expect(page.getByRole("heading", { name: "Preview Yearling" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Client Mare" })).toBeVisible();
   await expect(page.getByText("1 of 2 records")).toBeVisible();
-  await page.getByRole("button", { name: "Filter · Client horses" }).click();
-  await page.getByRole("dialog", { name: "Filter horses" }).getByRole("button", { name: "All" }).click();
+  await page.screenshot({ path: `${SHOTS}/stable-inventory-filter-390.png`, animations: "disabled" });
+  await page.getByRole("group", { name: "Filter horses" }).getByRole("button", { name: "All" }).click();
 
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(extra).toBe(0);

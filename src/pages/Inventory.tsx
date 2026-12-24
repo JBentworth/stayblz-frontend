@@ -309,13 +309,11 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                 <tr>
                   <td colSpan={8}>
                     <div className="empty">
-                      {!items.length
-                        ? "No horses registered yet."
-                        : query.trim()
-                          ? `No records match “${query}”. Clear the search to see everything.`
-                          : whose === "client"
-                            ? "No client horses yet. Edit a horse and choose “A client's horse”."
-                            : "Every horse here is a client's horse."}
+                      {query.trim() || whose !== "all"
+                        ? "No horses match your search"
+                        : !items.length
+                          ? "No horses registered yet."
+                          : "No horses in this view."}
                     </div>
                   </td>
                 </tr>
