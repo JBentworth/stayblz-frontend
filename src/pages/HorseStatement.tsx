@@ -28,7 +28,9 @@ export default function HorseStatement() {
       <section className="bl-card gx-glass owner-statement">
         <h2>Owner statements</h2>
         {horses.length === 0 ? (
-          <p className="bl-muted">No horses in this stable yet. Add a horse in Inventory to open a statement.</p>
+          <p className="bl-muted">
+            No horses in this stable yet. <Link to="/inventory?new=1">Add a horse in Inventory</Link> to open a statement.
+          </p>
         ) : (
           <ul className="bl-list">
             {horses.map((horse) => (
