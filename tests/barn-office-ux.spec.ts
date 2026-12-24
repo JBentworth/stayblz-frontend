@@ -122,6 +122,7 @@ test("overview: bank linking off explains why, and does not offer a bank connect
   await expect(page.getByText(/Stayblz Bank & Profit Linking reads this barn's balances/)).toBeVisible();
   await expect(page.getByText(/this barn cannot switch it on from here/)).toBeVisible();
   await expect(page.getByText("Connect a bank")).toHaveCount(0);
+  await expect(page.getByText(/connect a bank/i)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Set up payments" }).first()).toHaveAttribute("href", "/workspace/billing/settings");
   await expect(page.getByText("Clients can't pay online yet")).toBeVisible();
 });
@@ -130,9 +131,62 @@ test("nested Barn office pages do not repeat the Barn office title under the Bac
   await page.setViewportSize({ width: 1280, height: 900 });
   await signedIn(page);
   await page.goto("/workspace/billing/settings");
-  await expect(page.locator(".gx-pagebar")).toContainText("Barn office");
+  await expect(page.locator(".gx-pagebar").getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  await expect(page.locator(".gx-pagebar")).not.toContainText("Barn office");
+  await expect(page.locator(".gx-pagebar")).not.toContainText("Workspace overview");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toHaveCount(0);
+  await page.goto("/workspace/billing");
+  await expect(page.locator(".gx-pagebar").getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  await page.goto("/workspace/billing/payouts");
+  await expect(page.locator(".gx-pagebar").getByRole("button", { name: "Back", exact: true })).toBeVisible();
+});
+
+test("payouts: Stripe setup wording replaces Add a payout bank", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/workspace/billing/payouts");
+  await expect(page.getByRole("link", { name: "Set up payments" })).toHaveAttribute("href", "/workspace/billing/settings");
+  await expect(page.getByText("Add a payout bank")).toHaveCount(0);
+
+  await signedIn(page, {
+    merchant: { stable_id: stable, status: "pending", charges_enabled: false, legal_name: "Bishop Racing LLC", business_type: "company", email: "office@bishop.test", phone: "", statement_name: "BISHOP", payout: {}, invoice_prefix: "BR", next_number: 1, terms_days: 15, default_memo: "", accept_card: true, accept_bank: true, test: false },
+  });
+  await page.goto("/workspace/billing/payouts");
+  await expect(page.getByRole("button", { name: "Finish setup with Stripe" })).toBeVisible();
+});
+
+test("new invoice and add charge point to Clients when there is no client yet", async ({ page }) => {
+  await signedIn(page);
+  await page.goto("/workspace/billing/invoices/new");
+  await expect(page.getByRole("link", { name: "Open Clients" })).toHaveAttribute("href", "/workspace/billing/clients");
+  await page.goto("/workspace/billing/charges");
+  await page.getByRole("button", { name: "Add charge" }).click();
+  await page.getByRole("radio", { name: "One client" }).click();
+  await expect(page.getByRole("link", { name: "Add a client" })).toHaveAttribute("href", "/workspace/billing/clients");
+});
+
+test("settings: statement name is trimmed and Stripe setup errors stay on the form", async ({ page }) => {
+  let saved: Record<string, unknown> | null = null;
+  await signedIn(page);
+  await page.route("**/api/workspace/billing/setup", async (route) => {
+    if (route.request().method() === "PUT") {
+      saved = route.request().postDataJSON();
+      return route.fulfill({ status: 400, json: { error: "Stripe refused these payment settings. Check the business details and try again.", code: "stripe_setup_invalid", field: "statementName" } });
+    }
+    return route.fulfill({
+      json: { merchant: null, suggested: { legalName: "Bishop Racing", statementName: "BISHOP RACING", invoicePrefix: "BR" }, processor: stripe },
+    });
+  });
+  await page.goto("/workspace/billing/settings");
+  await page.getByLabel("Name on card statements (up to 22 characters)").fill("  bishop  ");
+  await page.getByLabel("Name on card statements (up to 22 characters)").blur();
+  await expect(page.getByLabel("Name on card statements (up to 22 characters)")).toHaveValue("BISHOP");
+  await page.getByLabel(/Email on invoices/).fill("office@bishop.test");
+  await page.getByRole("checkbox", { name: /I'm allowed to take payments/ }).check();
+  await page.getByRole("button", { name: "Set up payments" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Stripe refused these payment settings. Check the business details and try again.");
+  await expect(page.getByLabel("Name on card statements (up to 22 characters)")).toHaveAttribute("aria-invalid", "true");
+  expect(saved).toMatchObject({ statementName: "BISHOP" });
 });
 
 test("Barn office UX pages fit 390, 1280, and 1440 without sideways overflow", async ({ page }) => {

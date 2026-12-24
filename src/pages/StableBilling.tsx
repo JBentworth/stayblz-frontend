@@ -120,7 +120,7 @@ export default function StableBilling() {
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />
-        <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} />} />
+        <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />} />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />

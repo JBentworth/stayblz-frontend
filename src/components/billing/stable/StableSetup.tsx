@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import TestModeNotice from "../TestModeNotice";
+import { ApiError } from "../../../api";
 import { rememberProcessor, useProcessor } from "../processor/processor";
 import { useLoad } from "../useLoad";
 import PaymentsNotice from "./PaymentsNotice";
@@ -22,6 +23,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [bankField, setBankField] = useState<string>();
+  const [errorField, setErrorField] = useState("");
   const [notice, setNotice] = useState("");
   const [linking, setLinking] = useState(false);
   const bankFields = useRef<FieldsHandle>(null);
@@ -130,6 +132,12 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           e.preventDefault();
           setError("");
           setBankField(undefined);
+          setErrorField("");
+          const statementName = form.statementName.trim();
+          if (statementName.length < 2) {
+            setErrorField("statementName");
+            return setError("Enter a statement name.");
+          }
           let payoutToken: string | undefined;
           let payoutHolder: string | undefined;
           // A real processor collects the payout bank in its own setup; only the test processor takes it here.
@@ -148,7 +156,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           if (!Number.isInteger(termsDays) || termsDays < 0 || termsDays > 120) return setError("Payment terms are 0 to 120 days.");
           setBusy(true);
           try {
-            await billing.saveSetup({ ...form, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
+            await billing.saveSetup({ ...form, statementName, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
             setNotice(
               merchant
                 ? "Saved."
@@ -161,6 +169,8 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             await setup.reload();
             onSaved();
           } catch (err) {
+            const field = err instanceof ApiError && typeof err.details.field === "string" ? err.details.field : err instanceof ApiError && err.code === "billing_email_required" ? "email" : "";
+            setErrorField(field);
             setError(err instanceof Error ? err.message : "The settings couldn't be saved.");
           } finally {
             setBusy(false);
@@ -187,7 +197,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
               <span className="ld-label">
                 Email on invoices {processor.payoutBankInStayblz ? <em>Optional</em> : <em>Needed for {processor.label}</em>}
               </span>
-              <input type="email" value={form.email} maxLength={254} required={!processor.payoutBankInStayblz} onChange={(e) => set({ email: e.target.value })} />
+              <input type="email" value={form.email} maxLength={254} required={!processor.payoutBankInStayblz} aria-invalid={errorField === "email" || undefined} onChange={(e) => set({ email: e.target.value })} />
             </label>
             <label className="bl-field">
               <span className="ld-label">Phone on invoices <em>Optional</em></span>
@@ -196,7 +206,13 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           </div>
           <label className="bl-field">
             <span>Name on card statements (up to 22 characters)</span>
-            <input value={form.statementName} maxLength={22} onChange={(e) => set({ statementName: e.target.value.toUpperCase() })} />
+            <input
+              value={form.statementName}
+              maxLength={22}
+              aria-invalid={errorField === "statementName" || undefined}
+              onChange={(e) => set({ statementName: e.target.value.toUpperCase() })}
+              onBlur={() => set({ statementName: form.statementName.trim() })}
+            />
           </label>
         </fieldset>
         <fieldset className="bl-form" disabled={!owner || busy}>

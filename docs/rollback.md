@@ -2,7 +2,7 @@
 
 ## Barn Office payments, empty states, and header titles
 
-Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. Barn Office Settings names the real setup control, new invoices warn when clients cannot pay online, empty client and horse states link to the next step, Overview explains bank linking is off, and nested pages no longer repeat the Barn office title. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
+Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. Barn Office Settings names the real setup control, new invoices warn when clients cannot pay online, empty client and horse states link to the next step, Overview explains bank linking is off, Payouts uses Stripe setup wording, Barn office Back chips say Back, and Settings shows Stripe setup errors. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
 
 ## Horse profile FormFav entry after empty history
 

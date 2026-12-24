@@ -208,8 +208,9 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 No clients yet.{" "}
                 <button type="button" className="bl-link" onClick={() => setAddingClient(true)} disabled={busy}>
                   Add a client
-                </button>{" "}
-                to bill them.
+                </button>
+                {" · "}
+                <Link to="/workspace/billing/clients">Open Clients</Link>
               </p>
             )}
           </label>
