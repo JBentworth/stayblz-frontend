@@ -30,6 +30,34 @@ export function daysRemaining(closesAt: Date, now = new Date()): number {
   return Math.ceil(ms / 86_400_000);
 }
 
+export function yearFromQuarter(quarterId: string): number {
+  const match = /^(\d{4})-Q([1-4])$/.exec(quarterId);
+  return match ? Number(match[1]) : new Date().getFullYear();
+}
+
+export function quarterNumber(quarterId: string): number {
+  const match = /^(\d{4})-Q([1-4])$/.exec(quarterId);
+  return match ? Number(match[2]) : 1;
+}
+
+export function quartersInYear(year: number, throughQuarter = 4): string[] {
+  const last = Math.min(4, Math.max(1, throughQuarter));
+  return Array.from({ length: last }, (_, index) => `${year}-Q${index + 1}`);
+}
+
+export function periodLabel(period: string): string {
+  if (String(period).trim().toUpperCase() === "YTD") return "Full Year (YTD)";
+  return quarterLabel(period);
+}
+
+export function dateInQuarter(iso: string, quarterId: string): boolean {
+  const match = /^(\d{4})-(\d{2})-/.exec(iso);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return year === yearFromQuarter(quarterId) && Math.floor((month - 1) / 3) + 1 === quarterNumber(quarterId);
+}
+
 export function countdownParts(closesAt: Date, now = new Date()): { days: number; hours: number; minutes: number; seconds: number } {
   const ms = Math.max(0, closesAt.getTime() - now.getTime());
   const days = Math.floor(ms / 86_400_000);

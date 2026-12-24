@@ -1,5 +1,6 @@
 import { awardedRacePoints, asRaceClass, classMultiplier, fieldBonus, baseFinishPoints, pointBreakdown, purseShare, roundPoints } from "./points";
-import { currentQuarterId, daysRemaining, quarterCloseDate } from "./quarter";
+import { currentQuarterId, dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
+import { aggregateHorseBoards } from "./standings";
 import type {
   ChallengeBadge,
   ChallengeDivision,
@@ -13,8 +14,9 @@ import type {
   PoolSummary,
   RaceClass,
   RaceLogEntry,
+  YearPoolSummary,
 } from "./types";
-import { CHALLENGE_DIVISIONS } from "./types";
+import { CHALLENGE_DIVISIONS, YTD_PERIOD, isYtdPeriod } from "./types";
 
 type Track = { code: string; name: string };
 
@@ -57,6 +59,49 @@ const SIRES = [
   "Walk Thru Fire",
   "Tres Seis",
 ];
+
+const OWNERS = [
+  "Moonflash Racing",
+  "Jess Lane Stable",
+  "Cartel Bloodstock",
+  "Red River Partners",
+  "High Desert Ranch",
+  "Gulf Coast Quarter Horses",
+  "Sooner State Stable",
+  "Painted Sky Racing",
+];
+
+const BREEDERS = [
+  "Lazy E Ranch",
+  "Royal Vista Equine",
+  "6666 Ranch",
+  "Burns Ranch",
+  "Bob Moore Farms",
+  "West Texas Breeders",
+];
+
+const TRAINERS = ["Toby Keeton", "Heath Taylor", "Cody Lambert", "Jack Brooks", "Jose Alvarez", "Leticia Camarillo"];
+
+const JOCKEYS = ["G. Garcia", "R. Ramirez", "F. Calderon", "J. Alvarez", "L. Vivanco", "E. Martinez"];
+
+const FARM_BY_SIRE: Record<string, string> = {
+  "First Moonflash": "Lazy E Ranch",
+  "Apollitical Jess": "Lazy E Ranch",
+  "Kiss My Hocks": "Royal Vista Equine",
+  "Tempting Dash": "Royal Vista Equine",
+  "Favorite Cartel": "6666 Ranch",
+  "Valiant Hero": "6666 Ranch",
+  "Freighttrain B": "Burns Ranch",
+  "One Famous Eagle": "Burns Ranch",
+  "PYC Paint Your Wagon": "Bob Moore Farms",
+  Foose: "Bob Moore Farms",
+  "Hes Relentless": "West Texas Stallion Station",
+  "FDD Dynasty": "West Texas Stallion Station",
+  "The Louisiana Cartel": "Louisiana Stallion Station",
+  "Jess Good Candy": "Louisiana Stallion Station",
+  "Walk Thru Fire": "Sunland Stallion Farm",
+  "Tres Seis": "Sunland Stallion Farm",
+};
 
 const DAMS = [
   "Jess Sass Me",
@@ -387,46 +432,101 @@ function hashName(id: string, list: string[]): string {
   return list[n];
 }
 
-function raceLogs(seed: SeedHorse): RaceLogEntry[] {
+function hashInt(id: string, salt: string, mod: number): number {
+  let n = 0;
+  const source = `${id}:${salt}`;
+  for (let i = 0; i < source.length; i++) n = (n + source.charCodeAt(i) * (i + 5)) % 997;
+  return n % mod;
+}
+
+function raceFromSeed(
+  seed: SeedHorse,
+  race: SeedHorse["races"][number],
+  index: number,
+  idPrefix: string,
+): RaceLogEntry {
   const eligible = seed.nomination === "eligible" || seed.nomination === "late_buy_in";
-  return seed.races.map((race, index) => {
-    const track = TRACKS[race.track % TRACKS.length];
-    const counted = eligible && seed.sustaining && !race.dq;
-    const awarded = awardedRacePoints({
+  const track = TRACKS[race.track % TRACKS.length];
+  const counted = eligible && seed.sustaining && !race.dq;
+  const awarded = awardedRacePoints({
+    finish: race.finish,
+    raceClass: race.raceClass,
+    fieldSize: race.field,
+    disqualified: race.dq,
+    eligible,
+    sustainingPaid: seed.sustaining,
+  });
+  return {
+    id: `${idPrefix}-r${index + 1}`,
+    trackCode: track.code,
+    trackName: track.name,
+    date: race.date,
+    raceClass: asRaceClass(race.raceClass),
+    finishPosition: race.finish,
+    fieldSize: race.field,
+    officialEarnings: race.earnings,
+    speedIndex: race.speed ?? null,
+    pointsAwarded: awarded,
+    totalPoints: awarded,
+    basePoints: baseFinishPoints(race.finish),
+    classMultiplier: classMultiplier(race.raceClass),
+    fieldBonus: fieldBonus(race.finish, race.field),
+    breakdown: pointBreakdown({
       finish: race.finish,
       raceClass: race.raceClass,
       fieldSize: race.field,
-      disqualified: race.dq,
-      eligible,
-      sustainingPaid: seed.sustaining,
-    });
-    return {
-      id: `${seed.id}-r${index + 1}`,
-      trackCode: track.code,
-      trackName: track.name,
-      date: race.date,
-      raceClass: asRaceClass(race.raceClass),
-      finishPosition: race.finish,
-      fieldSize: race.field,
-      officialEarnings: race.earnings,
-      speedIndex: race.speed ?? null,
-      pointsAwarded: awarded,
-      totalPoints: awarded,
-      basePoints: baseFinishPoints(race.finish),
-      classMultiplier: classMultiplier(race.raceClass),
-      fieldBonus: fieldBonus(race.finish, race.field),
-      breakdown: pointBreakdown({
-        finish: race.finish,
-        raceClass: race.raceClass,
-        fieldSize: race.field,
-        awarded,
-      }),
-      chartPdfUrl: `https://www.equibase.com/premium/chartEmb.cfm?track=${track.code}&raceDate=${race.date}`,
-      replayUrl: `https://www.stayblz-app.com/tv?replay=${seed.id}-${index + 1}`,
-      isDisqualified: Boolean(race.dq),
-      counted,
-    };
+      awarded,
+    }),
+    chartPdfUrl: `https://www.equibase.com/premium/chartEmb.cfm?track=${track.code}&raceDate=${race.date}`,
+    replayUrl: `https://www.stayblz-app.com/tv?replay=${seed.id}-${index + 1}`,
+    isDisqualified: Boolean(race.dq),
+    counted,
+  };
+}
+
+function raceLogs(seed: SeedHorse): RaceLogEntry[] {
+  return seed.races.map((race, index) => raceFromSeed(seed, race, index, seed.id));
+}
+
+const EARLIER_CLASSES: RaceClass[] = ["Maiden", "Claiming", "Allowance", "Trial", "Stakes"];
+
+function syntheticQuarterRaces(seed: SeedHorse, quarter: string): RaceLogEntry[] {
+  const year = yearFromQuarter(quarter);
+  const q = quarterNumber(quarter);
+  if (year !== 2026 || q >= 4) return [];
+  const count = 1 + hashInt(seed.id, `${quarter}-n`, 2);
+  const month = (q - 1) * 3 + 1;
+  return Array.from({ length: count }, (_, index) => {
+    const finish = 1 + hashInt(seed.id, `${quarter}-f${index}`, 5);
+    const field = 8 + hashInt(seed.id, `${quarter}-fld${index}`, 3);
+    const raceClass = EARLIER_CLASSES[hashInt(seed.id, `${quarter}-c${index}`, EARLIER_CLASSES.length)];
+    const day = 8 + hashInt(seed.id, `${quarter}-d${index}`, 18);
+    const date = `${year}-${String(month + (index % 3)).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    return raceFromSeed(
+      seed,
+      {
+        track: hashInt(seed.id, `${quarter}-t${index}`, TRACKS.length),
+        date,
+        raceClass,
+        finish,
+        field,
+        earnings: finish === 1 ? 14000 + q * 1200 : 2800,
+        speed: 84 + hashInt(seed.id, `${quarter}-s${index}`, 16),
+      },
+      index,
+      `${seed.id}-${quarter}`,
+    );
   });
+}
+
+function racesForPeriod(seed: SeedHorse, period: string): RaceLogEntry[] {
+  if (isYtdPeriod(period)) {
+    const year = yearFromQuarter(currentQuarterId());
+    return quartersInYear(year, quarterNumber(currentQuarterId())).flatMap((quarter) => racesForPeriod(seed, quarter));
+  }
+  const current = raceLogs(seed).filter((race) => dateInQuarter(race.date, period));
+  if (current.length) return current;
+  return syntheticQuarterRaces(seed, period);
 }
 
 function lastRaceOf(races: RaceLogEntry[]): LastRace | null {
@@ -464,10 +564,10 @@ type Standing = {
   wins: number;
 };
 
-function standingsFor(division: ChallengeDivision): Standing[] {
+function standingsFor(division: ChallengeDivision, period = currentQuarterId()): Standing[] {
   return SEEDS.filter((seed) => seed.division === division)
     .map((seed) => {
-      const races = raceLogs(seed);
+      const races = racesForPeriod(seed, period);
       const points = roundPoints(races.reduce((sum, race) => sum + race.pointsAwarded, 0));
       return {
         seed,
@@ -480,16 +580,37 @@ function standingsFor(division: ChallengeDivision): Standing[] {
     .sort((a, b) => b.points - a.points || b.wins - a.wins || a.seed.name.localeCompare(b.seed.name));
 }
 
-function toLeaderboardHorse(row: Standing, rank: number, tenthPoints: number, nextPoints: number, divisionPool: number): LeaderboardHorse {
+function attributionFor(horseId: string): Pick<LeaderboardHorse, "ownerName" | "breederName" | "stallionFarmName" | "trainerName" | "jockeyName" | "sireName"> {
+  const sireName = hashName(horseId, SIRES);
+  return {
+    sireName,
+    ownerName: hashName(`${horseId}-owner`, OWNERS),
+    breederName: hashName(`${horseId}-breeder`, BREEDERS),
+    stallionFarmName: FARM_BY_SIRE[sireName] ?? "Farm not listed",
+    trainerName: hashName(`${horseId}-trainer`, TRAINERS),
+    jockeyName: hashName(`${horseId}-jockey`, JOCKEYS),
+  };
+}
+
+function toLeaderboardHorse(
+  row: Standing,
+  rank: number,
+  tenthPoints: number,
+  nextPoints: number,
+  divisionPool: number,
+  earned: boolean,
+): LeaderboardHorse {
   const last = lastRaceOf(row.races);
   const foalYear = row.seed.division === "2YO_CG" || row.seed.division === "2YO_F" ? 2024 : row.seed.division === "3YO_OPEN" ? 2023 : 2021;
   const sex = row.seed.division === "2YO_F" ? "filly" : row.seed.division === "2YO_CG" ? "gelding" : "horse";
+  const projectedPayout = purseShare(rank, divisionPool);
+  const attr = attributionFor(row.seed.id);
   return {
     rank,
     rankDelta: row.seed.rankDelta,
     horseId: row.seed.id,
     horseName: row.seed.name,
-    sireName: hashName(row.seed.id, SIRES),
+    sireName: attr.sireName,
     damName: hashName(`${row.seed.id}-dam`, DAMS),
     sex,
     foalYear,
@@ -498,16 +619,37 @@ function toLeaderboardHorse(row: Standing, rank: number, tenthPoints: number, ne
     wins: row.wins,
     lastRace: last,
     badges: badgesFor(row.seed, row.races),
-    projectedPayout: purseShare(rank, divisionPool),
+    projectedPayout,
     pointsToNextTier: rank === 1 ? 0 : roundPoints(Math.max(0, (rank <= 10 ? nextPoints : tenthPoints) - row.points)),
     eligible: row.seed.nomination === "eligible" && row.seed.sustaining,
     qtrSustainingPaid: row.seed.sustaining,
+    ownerName: attr.ownerName,
+    breederName: attr.breederName,
+    stallionFarmName: attr.stallionFarmName,
+    trainerName: attr.trainerName,
+    jockeyName: attr.jockeyName,
+    earnedPayout: earned ? projectedPayout : 0,
   };
 }
 
 const GROSS_INFLOWS = 1_398_000;
 const BONUS_POOL = 978_600;
 const ADMIN_RESERVE = 419_400;
+
+const QUARTER_POOLS: Record<string, { grossInflows: number; bonusPool: number; adminReserve: number }> = {
+  "2026-Q1": { grossInflows: 812_000, bonusPool: 568_400, adminReserve: 243_600 },
+  "2026-Q2": { grossInflows: 986_000, bonusPool: 690_200, adminReserve: 295_800 },
+  "2026-Q3": { grossInflows: 1_184_000, bonusPool: 828_800, adminReserve: 355_200 },
+  "2026-Q4": { grossInflows: GROSS_INFLOWS, bonusPool: BONUS_POOL, adminReserve: ADMIN_RESERVE },
+};
+
+function poolForQuarter(quarter: string): { grossInflows: number; bonusPool: number; adminReserve: number } {
+  return QUARTER_POOLS[quarter] ?? { grossInflows: GROSS_INFLOWS, bonusPool: BONUS_POOL, adminReserve: ADMIN_RESERVE };
+}
+
+function quarterIsClosed(quarter: string, now = new Date()): boolean {
+  return quarterCloseDate(quarter).getTime() <= now.getTime();
+}
 
 function quarterBounds(quarter: string): { start: string; end: string } {
   const match = /^(\d{4})-Q([1-4])$/.exec(quarter);
@@ -522,15 +664,16 @@ function quarterBounds(quarter: string): { start: string; end: string } {
   };
 }
 
-export function mockPoolSummary(now = new Date()): PoolSummary {
-  const quarter = currentQuarterId(now);
-  const bounds = quarterBounds(quarter);
-  const closes = quarterCloseDate(quarter);
+export function mockPoolSummary(now = new Date(), quarter = currentQuarterId(now)): PoolSummary {
+  const resolved = isYtdPeriod(quarter) ? currentQuarterId(now) : quarter;
+  const bounds = quarterBounds(resolved);
+  const closes = quarterCloseDate(resolved);
+  const money = poolForQuarter(resolved);
   return {
-    quarter,
-    grossInflows: GROSS_INFLOWS,
-    bonusPool: BONUS_POOL,
-    adminReserve: ADMIN_RESERVE,
+    quarter: resolved,
+    grossInflows: money.grossInflows,
+    bonusPool: money.bonusPool,
+    adminReserve: money.adminReserve,
     pursePoolSplit: 70,
     adminReserveSplit: 30,
     activeStallionSlots: 42,
@@ -541,19 +684,80 @@ export function mockPoolSummary(now = new Date()): PoolSummary {
   };
 }
 
-export function mockLeaderboard(division: ChallengeDivision, quarter = currentQuarterId()): LeaderboardResponse {
-  const rows = standingsFor(division);
-  const divisionPool = BONUS_POOL / CHALLENGE_DIVISIONS.length;
+export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): YearPoolSummary {
+  const currentQuarter = currentQuarterId(now);
+  const year = yearFromQuarter(currentQuarter);
+  const quarters = quartersInYear(year, quarterNumber(currentQuarter));
+  const included = isYtdPeriod(period) ? quarters : [period];
+  const ytd = quarters.reduce(
+    (sum, quarter) => {
+      const pool = poolForQuarter(quarter);
+      const closed = quarterIsClosed(quarter, now);
+      return {
+        gross: sum.gross + pool.grossInflows,
+        bonus: sum.bonus + pool.bonusPool,
+        paid: sum.paid + (closed ? pool.bonusPool : 0),
+        projected: sum.projected + (closed ? 0 : pool.bonusPool),
+      };
+    },
+    { gross: 0, bonus: 0, paid: 0, projected: 0 },
+  );
+  const current = mockPoolSummary(now, currentQuarter);
+  return {
+    year,
+    period: isYtdPeriod(period) ? YTD_PERIOD : period,
+    ytdGrossInflows: ytd.gross,
+    ytdBonusPool: ytd.bonus,
+    ytdPaidBack: ytd.paid,
+    ytdProjectedBack: ytd.projected,
+    currentQuarter,
+    currentQuarterBonusPool: current.bonusPool,
+    currentQuarterGrossInflows: current.grossInflows,
+    currentQuarterAdminReserve: current.adminReserve,
+    activeNominatedHorses: SEEDS.length,
+    activeStallionSlots: current.activeStallionSlots,
+    maxStallionSlots: current.maxStallionSlots,
+    daysRemaining: current.daysRemaining,
+    quarterStartsOn: current.quarterStartsOn,
+    quarterEndsOn: current.quarterEndsOn,
+    ownerPayoutPct: 80,
+    breederPayoutPct: 10,
+    stallionPayoutPct: 10,
+    trainerPayoutPct: 0,
+    jockeyPayoutPct: 0,
+    quartersIncluded: included,
+    pursePoolSplit: 70,
+    adminReserveSplit: 30,
+  };
+}
+
+function boardForQuarter(division: ChallengeDivision, quarter: string, now = new Date()): LeaderboardResponse {
+  const rows = standingsFor(division, quarter);
+  const pool = poolForQuarter(quarter);
+  const divisionPool = pool.bonusPool / CHALLENGE_DIVISIONS.length;
+  const earned = quarterIsClosed(quarter, now);
   const horses = rows.map((row, index) => {
     const rank = index + 1;
     const nextPoints = index === 0 ? row.points : rows[index - 1].points;
     const tenthPoints = rows[9]?.points ?? rows[rows.length - 1]?.points ?? 0;
-    return toLeaderboardHorse(row, rank, tenthPoints, nextPoints, divisionPool);
+    return toLeaderboardHorse(row, rank, tenthPoints, nextPoints, divisionPool, earned);
   });
-  return { quarter, division, bonusPool: BONUS_POOL, horses: horses.slice(0, 50) };
+  return { quarter, division, bonusPool: pool.bonusPool, horses: horses.slice(0, 50) };
+}
+
+export function mockLeaderboard(division: ChallengeDivision, quarter = currentQuarterId(), now = new Date()): LeaderboardResponse {
+  if (isYtdPeriod(quarter)) {
+    const year = yearFromQuarter(currentQuarterId(now));
+    const quarters = quartersInYear(year, quarterNumber(currentQuarterId(now)));
+    const horses = aggregateHorseBoards(quarters.map((item) => boardForQuarter(division, item, now).horses));
+    const ytdPool = quarters.reduce((sum, item) => sum + poolForQuarter(item).bonusPool, 0);
+    return { quarter: YTD_PERIOD, division, bonusPool: ytdPool, horses: horses.slice(0, 50) };
+  }
+  return boardForQuarter(division, quarter, now);
 }
 
 export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
+  const period = isYtdPeriod(quarter) ? currentQuarterId() : quarter;
   const divisions = CHALLENGE_DIVISIONS.map((division) => {
     const barnSeed = SEEDS.find((seed) => seed.barn && seed.division === division);
     if (!barnSeed) {
@@ -567,7 +771,7 @@ export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
         pointsToNextTier: null,
       };
     }
-    const barnRows = standingsFor(division);
+    const barnRows = standingsFor(division, period);
     const barnIndex = barnRows.findIndex((row) => row.seed.id === barnSeed.id);
     const barn = barnRows[barnIndex];
     const tenth = barnRows[9]?.points ?? 0;
@@ -583,7 +787,7 @@ export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
     };
   });
   const ranked = divisions.filter((row) => row.rank != null).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
-  return { quarter, top: ranked[0] ?? null, divisions };
+  return { quarter: period, top: ranked[0] ?? null, divisions };
 }
 
 export function mockHorseProfile(horseId: string, quarter = currentQuarterId()): HorseChallengeProfile | null {
@@ -591,11 +795,12 @@ export function mockHorseProfile(horseId: string, quarter = currentQuarterId()):
   if (!seed) return null;
   const board = mockLeaderboard(seed.division, quarter);
   const row = board.horses.find((horse) => horse.horseId === horseId);
-  const races = raceLogs(seed).sort((a, b) => b.date.localeCompare(a.date));
+  const races = racesForPeriod(seed, quarter).sort((a, b) => b.date.localeCompare(a.date));
+  const attr = attributionFor(seed.id);
   return {
     horseId: seed.id,
     horseName: seed.name,
-    sireName: hashName(seed.id, SIRES),
+    sireName: attr.sireName,
     damName: hashName(`${seed.id}-dam`, DAMS),
     quarter,
     division: seed.division,
@@ -611,6 +816,9 @@ export function mockHorseProfile(horseId: string, quarter = currentQuarterId()):
     qtrSustainingPaid: seed.sustaining,
     nominationStatus: seed.nomination,
     races,
+    ownerName: attr.ownerName,
+    breederName: attr.breederName,
+    stallionFarmName: attr.stallionFarmName,
   };
 }
 

@@ -85,6 +85,14 @@ export function parsePoolSummary(body: unknown): PoolSummary {
   };
 }
 
+function firstStr(row: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const value = str(row[key]).trim();
+    if (value) return value;
+  }
+  return "";
+}
+
 function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
   const row = rec(value);
   const horseId = str(row.horseId);
@@ -108,6 +116,12 @@ function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
     pointsToNextTier: num(row.pointsToNextTier),
     eligible: bool(row.eligible),
     qtrSustainingPaid: bool(row.qtrSustainingPaid),
+    ownerName: firstStr(row, ["ownerName", "owner", "owner_name"]),
+    breederName: firstStr(row, ["breederName", "breeder", "breeder_name"]),
+    stallionFarmName: firstStr(row, ["stallionFarmName", "farmName", "farm", "stallionFarm", "farm_name"]),
+    trainerName: firstStr(row, ["trainerName", "trainer", "trainer_name"]),
+    jockeyName: firstStr(row, ["jockeyName", "jockey", "jockey_name"]),
+    earnedPayout: num(row.earnedPayout ?? row.disbursedAmount),
   };
 }
 
@@ -188,6 +202,9 @@ export function parseHorseProfile(
     qtrSustainingPaid: bool(src.qtrSustainingPaid, true),
     nominationStatus: status === "pending_reg" || status === "lapsed" || status === "late_buy_in" ? status : "eligible",
     races,
+    ownerName: firstStr(src, ["ownerName", "owner", "owner_name"]),
+    breederName: firstStr(src, ["breederName", "breeder", "breeder_name"]),
+    stallionFarmName: firstStr(src, ["stallionFarmName", "farmName", "farm", "stallionFarm", "farm_name"]),
   };
 }
 

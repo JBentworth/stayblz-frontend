@@ -151,7 +151,7 @@ a.sq-primary {
 .sq-stake-pct { margin: 4px 0 8px; font-size: 1.5rem; font-weight: 700; color: var(--sq-gold); }
 .sq-ledger-status { padding: 0 20px; }
 
-.sq-barn-wrap { position: sticky; bottom: 16px; z-index: 8; margin: 18px 20px 0; }
+.sq-barn-wrap { position: relative; z-index: 8; margin: 18px 20px 0; }
 .sq-barn-wrap .sq-barn { position: static; width: 100%; margin: 0; }
 .sq-barn-links { display: flex; gap: 12px; justify-content: flex-end; padding: 6px 8px 0; }
 
@@ -159,6 +159,64 @@ a.sq-primary {
   display: grid;
   grid-template-columns: 1.3fr 1fr;
   gap: 12px;
+}
+
+.sq-hero-grid-year {
+  grid-template-columns: 1fr 1fr;
+}
+
+.sq-live-status {
+  display: inline-flex;
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--sq-emerald);
+  font-size: 12px;
+}
+
+.sq-pool-value-quarter {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+}
+
+.sq-industry {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--sq-card);
+  border: 1px solid var(--sq-line);
+}
+
+.sq-industry ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.sq-industry li {
+  display: grid;
+  gap: 4px;
+}
+
+.sq-industry span {
+  color: var(--sq-muted);
+  font-size: 12px;
+}
+
+.sq-industry strong {
+  color: var(--sq-emerald);
+  font-size: 0.98rem;
+}
+
+.sq-clock-line {
+  margin-top: 10px;
+}
+
+.sq-row-static {
+  cursor: default;
 }
 
 .sq-pool-card,
@@ -475,8 +533,8 @@ a.sq-primary {
 }
 
 .sq-barn {
-  position: sticky;
-  bottom: 16px;
+  position: relative;
+  bottom: auto;
   z-index: 8;
   display: grid;
   grid-template-columns: auto 1fr;
@@ -669,8 +727,12 @@ a.sq-primary {
   .sq-hero h1 { font-size: 1.35rem; }
   .sq-lede { font-size: 14px; }
   .sq-hero-grid,
+  .sq-hero-grid-year,
   .sq-podium {
     grid-template-columns: 1fr;
+  }
+  .sq-industry ul {
+    grid-template-columns: 1fr 1fr;
   }
   .sq-podium { padding: 12px 14px 168px; }
   .sq-podium-card { padding: 12px 10px; }
@@ -688,7 +750,6 @@ a.sq-primary {
     align-items: baseline;
   }
   .sq-barn {
-    bottom: calc(var(--gx-tabbar-space, 86px) + 8px);
     width: calc(100% - 28px);
     margin-left: 14px;
     margin-right: 14px;

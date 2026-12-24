@@ -10,6 +10,18 @@ export const DIVISION_LABELS: Record<ChallengeDivision, string> = {
   OLDER_3PLUS: "Older 3+",
 };
 
+export const CHALLENGE_VIEWS = ["horses", "owners", "stallions", "farms"] as const;
+export type ChallengeView = (typeof CHALLENGE_VIEWS)[number];
+
+export const VIEW_LABELS: Record<ChallengeView, string> = {
+  horses: "Horses",
+  owners: "Owners",
+  stallions: "Stallions",
+  farms: "Stallion Farms",
+};
+
+export const YTD_PERIOD = "YTD";
+
 export const RACE_CLASSES = ["Maiden", "Claiming", "Allowance", "Trial", "Stakes", "Graded"] as const;
 export type RaceClass = (typeof RACE_CLASSES)[number];
 
@@ -74,6 +86,53 @@ export type LeaderboardHorse = {
   pointsToNextTier: number;
   eligible: boolean;
   qtrSustainingPaid: boolean;
+  ownerName: string;
+  breederName: string;
+  stallionFarmName: string;
+  trainerName: string;
+  jockeyName: string;
+  earnedPayout: number;
+};
+
+/** Nationwide owner, stallion, or stallion-farm standing rolled up from nominated horses. */
+export type ConnectionStanding = {
+  rank: number;
+  id: string;
+  name: string;
+  subtitle: string;
+  horseCount: number;
+  starts: number;
+  wins: number;
+  totalPoints: number;
+  projectedPayout: number;
+  earnedPayout: number;
+};
+
+export type YearPoolSummary = {
+  year: number;
+  period: string;
+  ytdGrossInflows: number;
+  ytdBonusPool: number;
+  ytdPaidBack: number;
+  ytdProjectedBack: number;
+  currentQuarter: string;
+  currentQuarterBonusPool: number;
+  currentQuarterGrossInflows: number;
+  currentQuarterAdminReserve: number;
+  activeNominatedHorses: number;
+  activeStallionSlots: number;
+  maxStallionSlots: number;
+  daysRemaining: number;
+  quarterStartsOn: string;
+  quarterEndsOn: string;
+  ownerPayoutPct: number;
+  breederPayoutPct: number;
+  stallionPayoutPct: number;
+  trainerPayoutPct: number;
+  jockeyPayoutPct: number;
+  quartersIncluded: string[];
+  pursePoolSplit: number;
+  adminReserveSplit: number;
 };
 
 export type LeaderboardResponse = {
@@ -142,6 +201,9 @@ export type HorseChallengeProfile = {
   qtrSustainingPaid: boolean;
   nominationStatus: NominationStatus;
   races: RaceLogEntry[];
+  ownerName: string;
+  breederName: string;
+  stallionFarmName: string;
 };
 
 /** GET /api/challenge/slots */
@@ -299,4 +361,12 @@ export type PayoutLedger = {
 
 export function isChallengeDivision(value: string | null | undefined): value is ChallengeDivision {
   return !!value && (CHALLENGE_DIVISIONS as readonly string[]).includes(value);
+}
+
+export function isChallengeView(value: string | null | undefined): value is ChallengeView {
+  return !!value && (CHALLENGE_VIEWS as readonly string[]).includes(value);
+}
+
+export function isYtdPeriod(value: string | null | undefined): boolean {
+  return String(value ?? "").trim().toUpperCase() === YTD_PERIOD;
 }

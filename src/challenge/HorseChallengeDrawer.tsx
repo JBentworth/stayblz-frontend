@@ -37,6 +37,9 @@ function profileFromBoard(horse: LeaderboardHorse, quarter: string, division: Ch
     qtrSustainingPaid: horse.qtrSustainingPaid,
     nominationStatus: horse.eligible ? "eligible" : horse.qtrSustainingPaid ? "pending_reg" : "eligible",
     races: [],
+    ownerName: horse.ownerName,
+    breederName: horse.breederName,
+    stallionFarmName: horse.stallionFarmName,
   };
 }
 
@@ -96,7 +99,7 @@ export default function HorseChallengeDrawer({
     <Modal label={profile ? `${profile.horseName} challenge profile` : "Horse challenge profile"} className="sq-drawer-modal" onClose={onClose}>
       <div className="sq-drawer">
         <DialogHead
-          kicker="Supreme Q Racing Challenge"
+          kicker="Stayblz Racing Challenge"
           title={profile?.horseName ?? "Horse profile"}
           onClose={onClose}
           closeLabel="Close horse profile"
@@ -116,6 +119,11 @@ export default function HorseChallengeDrawer({
               <div>
                 <p className="sq-drawer-line">
                   {profile.sireName} × {profile.damName}
+                </p>
+                <p className="sq-drawer-line">
+                  {profile.ownerName || fallback?.ownerName || "Owner not listed"}
+                  {` · ${profile.stallionFarmName || fallback?.stallionFarmName || "Farm not listed"}`}
+                  {` · ${profile.breederName || fallback?.breederName || "Breeder not listed"}`}
                 </p>
                 <p className="sq-drawer-meta">
                   <SilkDot silk={silkFor(profile.horseId)} size={16} />
@@ -140,7 +148,7 @@ export default function HorseChallengeDrawer({
                 <strong className="sq-emerald">{profile.projectedPayout ? money(profile.projectedPayout) : "—"}</strong>
               </div>
             </div>
-            <h3 className="sq-drawer-h">Quarter race log</h3>
+            <h3 className="sq-drawer-h">{quarter === "YTD" ? "Year race log" : "Quarter race log"}</h3>
             {profile.races.length ? (
               <ol className="sq-race-log">
                 {profile.races.map((race) => (

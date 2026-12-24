@@ -23,9 +23,13 @@ test("Supreme Q leaderboard shows the pool, divisions, podium, and horse drawer"
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
-  await expect(page.getByRole("heading", { name: "Nationwide Quarter Horse leaderboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nationwide year-long challenge" })).toBeVisible();
+  await expect(page.getByText("Year-to-date running pool")).toBeVisible();
   await expect(page.getByText("70% Quarterly Bonus Pool")).toBeVisible();
   await expect(page.getByText("$978,600")).toBeVisible();
+  await expect(page.getByText("Standings update automatically from Stayblz race results throughout the year.")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Full Year (YTD)" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Horses" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "2YO C&G" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /My Barn Foose Cartel/ })).toBeVisible();
@@ -56,6 +60,69 @@ test("Supreme Q leaderboard shows the pool, divisions, podium, and horse drawer"
   await expect(drawer.getByRole("region", { name: "Race replay" })).toBeVisible();
   await drawer.getByRole("button", { name: "Close horse profile" }).click();
   await expect(drawer).toHaveCount(0);
+});
+
+test("YTD and quarter toggle switches nationwide Horses, Owners, Stallions, and Stallion Farms", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/challenge");
+  await expect(page.getByRole("heading", { name: "Nationwide year-long challenge" })).toBeVisible();
+  await expect(page.getByText("Going back to the industry")).toBeVisible();
+  await expect(page.getByText("Active nominated horses")).toBeVisible();
+  await expect(page.getByText("42 / 60 stallion slots filled")).toBeVisible();
+  await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Owners");
+  await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Stallion owners / farms");
+  await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Breeders");
+  await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Trainers");
+  await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Jockeys");
+
+  await page.getByRole("tab", { name: "Q4 2026" }).click();
+  await expect(page.getByRole("tab", { name: "Q4 2026" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Q1 2026" }).click();
+  await expect(page.getByRole("tab", { name: "Q1 2026" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: /Flashin The Moon|Jess A Zoomin|Hecks Yeah/ }).first()).toBeVisible();
+
+  await page.getByRole("tab", { name: "Full Year (YTD)" }).click();
+  await expect(page.getByRole("tab", { name: "Full Year (YTD)" })).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("tab", { name: "Owners" }).click();
+  await expect(page.getByRole("tab", { name: "Owners" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Moonflash Racing").first()).toBeVisible();
+  await expect(page.getByText(/horses ·/).first()).toBeVisible();
+
+  await page.getByRole("tab", { name: "Stallions" }).click();
+  await expect(page.getByRole("tab", { name: "Stallions" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(/nominated horse/).first()).toBeVisible();
+
+  await page.getByRole("tab", { name: "Stallion Farms" }).click();
+  await expect(page.getByRole("tab", { name: "Stallion Farms" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Lazy E Ranch").first()).toBeVisible();
+
+  await page.getByRole("tab", { name: "Horses" }).click();
+  await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
+  await expect(page.locator(".sq-pool-value").first()).toHaveText("$3,066,000");
+  await expect(page.locator(".sq-pool-value-quarter")).toHaveText("$978,600");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: "/opt/cursor/artifacts/challenge_nationwide_dashboard_1280.png", animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/challenge");
+  await expect(page.getByRole("heading", { name: "Nationwide year-long challenge" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Full Year (YTD)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Horses" })).toBeVisible();
+  await expect(page.locator(".sq-pool-value").first()).toHaveText("$3,066,000");
+  await expect(page.locator(".sq-pool-value-quarter")).toHaveText("$978,600");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: "/opt/cursor/artifacts/challenge_nationwide_dashboard_390.png", animations: "disabled" });
+  await page.getByRole("tab", { name: "Horses" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "/opt/cursor/artifacts/challenge_nationwide_standings_390.png", animations: "disabled" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/challenge");
+  await expect(page.getByRole("tab", { name: "Horses" })).toBeVisible();
+  await expect(page.locator(".sq-pool-value").first()).toHaveText("$3,066,000");
+  await page.getByRole("tab", { name: "Horses" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "/opt/cursor/artifacts/challenge_nationwide_standings_1280.png", animations: "disabled" });
 });
 
 test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({ page }) => {
