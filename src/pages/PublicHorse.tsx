@@ -59,7 +59,10 @@ export default function PublicHorse() {
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
   const [claimSex, setClaimSex] = useState("");
   const [cardPedigree, setCardPedigree] = useState<HorseCardFacts>({});
+  const [cardLookup, setCardLookup] = useState<"loading" | "done">(id.startsWith("ff_") ? "loading" : "done");
   const [workouts, setWorkouts] = useState<HorseWorkout[]>([]);
+  const historyRef = useRef(history);
+  historyRef.current = history;
 
   useEffect(() => {
     if (!HORSE_SHARE_ID.test(id)) {
@@ -135,10 +138,11 @@ export default function PublicHorse() {
     const pollCap = 4;
     setHistory(null);
     setHistoryLoading(true);
+    setCardPedigree({});
+    setCardLookup("loading");
     const params = new URLSearchParams({ code, name });
     const load = () => {
       polls += 1;
-      setHistoryLoading(true);
       api
         .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal })
         .then((body) => {
@@ -196,20 +200,28 @@ export default function PublicHorse() {
   useEffect(() => {
     if (!id.startsWith("ff_") || !horse?.name || !horse.code) {
       setCardPedigree({});
+      setCardLookup("done");
       return;
     }
-    if (historyLoading) return;
+    if (historyLoading) {
+      setCardLookup("loading");
+      return;
+    }
     const controller = new AbortController();
-    loadRaceCardFacts(horse.code, horse.name, null, history, null, controller.signal)
+    setCardLookup("loading");
+    loadRaceCardFacts(horse.code, horse.name, null, historyRef.current, null, controller.signal)
       .then((facts) => {
         if (controller.signal.aborted) return;
         setCardPedigree(facts ?? {});
+        setCardLookup("done");
       })
       .catch(() => {
-        if (!controller.signal.aborted) setCardPedigree({});
+        if (controller.signal.aborted) return;
+        setCardPedigree({});
+        setCardLookup("done");
       });
     return () => controller.abort();
-  }, [history, historyLoading, horse?.code, horse?.name, id]);
+  }, [historyLoading, horse?.code, horse?.name, id]);
 
   useEffect(() => {
     if (!communityProfile || !horse?.name) {
@@ -253,6 +265,7 @@ export default function PublicHorse() {
         <CommunityHorseProfile
           view={view}
           loading={false}
+          racePending={id.startsWith("ff_") && (historyLoading || cardLookup !== "done")}
           banner={raceFollow ? <RaceFollowBanner /> : null}
           actions={
             <>

@@ -703,3 +703,181 @@ test("both history and FormFav empty keep the honest upcoming-entry miss", async
   await expect(page.getByText("No upcoming race entry is on file for Classic Legacy (KY).")).toBeVisible();
   await assertBlankCareerStats(page);
 });
+
+test("SPA search click keeps a slow FormFav race-card lookup alive through history refresh", async ({ page }) => {
+  test.setTimeout(90_000);
+  const aborted: string[] = [];
+  const formfavHorse: string[] = [];
+  page.on("requestfailed", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/stayblz-data/formfav/horse" || path === "/api/stayblz-data/formfav/race") aborted.push(`${path}${new URL(request.url()).search}`);
+  });
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/stayblz-data/formfav/horse") formfavHorse.push(url.search);
+  });
+
+  let historyCalls = 0;
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.session", "1");
+    localStorage.setItem("stayblz.theme", "light");
+  });
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/features") {
+      return route.fulfill({
+        json: { horsePageHistory1223: true, communityHorseProfile1223: "on", searchUpcomingEntries1223: true },
+      });
+    }
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air" } });
+    if (path === "/api/community/search") return route.fulfill({ json: { people: [], horses: [] } });
+    if (path === "/api/search/upcoming-entries") {
+      return route.fulfill({
+        json: {
+          query: "classic legacy",
+          total: 1,
+          hasMore: false,
+          results: [
+            {
+              horseName: "Classic Legacy (KY)",
+              horseKey: "gallops|classic legacy",
+              code: "gallops",
+              sire: "Into Mischief",
+              dam: "Distorted Legacy",
+              trainer: "Cipriano Contreras",
+              nextEntry: { track: "Oaklawn Park", raceDate: "2026-12-26", raceNumber: 7, postPosition: 12 },
+              when: "Entered",
+              profilePath: "/h/gallops%7Cclassic%20legacy",
+            },
+          ],
+        },
+      });
+    }
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/share")) {
+      return route.fulfill({
+        json: {
+          id: LIVE_CLASSIC_KY,
+          name: "Classic Legacy (KY)",
+          source: "race_data",
+          breed: "",
+          trainer: "Cipriano Contreras",
+          sire: "Into Mischief",
+          dam: "Distorted Legacy",
+          starts: null,
+          wins: null,
+          places: null,
+          statsWindow: "none",
+          code: "gallops",
+        },
+      });
+    }
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/claim-value")) return route.fulfill({ json: { stored: false } });
+    if (path === "/api/public/racing-horses/history") {
+      historyCalls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return route.fulfill({
+        json: {
+          statsWindow: "none",
+          careerStats: null,
+          formfavCareer: null,
+          races: [],
+          historyRefreshing: historyCalls < 3,
+        },
+      });
+    }
+    if (path === "/api/public/racing-horses/share") {
+      return route.fulfill({
+        json: { id: LIVE_CLASSIC_KY, name: "Classic Legacy (KY)", source: "race_data", starts: 0, wins: 0, places: 0, statsWindow: "none", code: "gallops" },
+      });
+    }
+    if (path === "/api/stayblz-data/formfav/horse") {
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      if (url.searchParams.get("name") === "Classic Legacy (KY)") {
+        return route.fulfill({ status: 404, json: { error: "Not found." } });
+      }
+      return route.fulfill({ json: FORMFAV_CLASSIC });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      return route.fulfill({
+        json: {
+          form: {
+            date: "2026-12-26",
+            track: "Oaklawn Park",
+            raceNumber: 7,
+            startTime: "2026-12-26T21:26:00.000Z",
+            timezone: "America/Chicago",
+            distance: "1 1/16 miles",
+            surface: "dirt",
+            purse: 60000,
+            claimingPrice: 35000,
+            runners: [
+              {
+                name: "Classic Legacy",
+                jockey: "Miguel Fernandez",
+                trainer: "Cipriano Contreras",
+                sire: "Into Mischief",
+                dam: "Distorted Legacy",
+                damSire: "Distorted Humor",
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
+    if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
+    if (path.includes("/formfav/") || path.includes("/older")) {
+      return route.fulfill({ json: { records: [], horses: [], total: 0, offset: 0, limit: 20, building: false } });
+    }
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Notifications" })).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Open search" });
+  if (await toggle.isVisible()) await toggle.click();
+  const box = page.getByRole("combobox", { name: "Search members, horses and racing records" });
+  await expect(box).toBeVisible();
+  await box.fill("classic legacy");
+  const row = page.getByRole("option", { name: /Classic Legacy \(KY\)/ });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page).toHaveURL(/\/h\/ff_/);
+  await expect(page.getByRole("heading", { name: "Classic Legacy (KY)" })).toBeVisible();
+
+  const raceData = page.locator(".ch-race-data");
+  await expect(raceData).toBeVisible();
+  await expect(raceData.getByRole("status")).toHaveText("Loading race data…");
+  await expect(raceData).not.toContainText("No upcoming race entry is on file");
+  await mkdir(ARTIFACTS, { recursive: true });
+  await page.screenshot({ path: `${ARTIFACTS}/classic-legacy-race-loading-1280-light.png`, fullPage: true });
+  await expect.poll(() => historyCalls, { timeout: 10_000 }).toBeGreaterThan(1);
+  await expect(raceData).not.toContainText("No upcoming race entry is on file");
+  expect(aborted, aborted.join("\n")).toEqual([]);
+
+  await expect(raceData.getByText("Oaklawn Park")).toBeVisible({ timeout: 15_000 });
+  await expect(raceData.getByText("Race 7")).toBeVisible();
+  await expect(raceData).toContainText("3:26 PM CST");
+  await expect(page.locator(".cm-facts").getByText("Thoroughbred")).toBeVisible();
+  await expect(page.locator(".cm-facts").getByText("Distorted Humor")).toBeVisible();
+  await expect(raceData).not.toContainText("No upcoming race entry is on file");
+  expect(aborted, aborted.join("\n")).toEqual([]);
+  expect(formfavHorse.length).toBeGreaterThan(0);
+  expect(historyCalls).toBeGreaterThan(1);
+  await page.screenshot({ path: `${ARTIFACTS}/classic-legacy-race-loaded-1280-light.png`, fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await raceData.scrollIntoViewIfNeeded();
+  await expect(raceData.getByText("Oaklawn Park")).toBeVisible();
+  await raceData.screenshot({ path: `${ARTIFACTS}/classic-legacy-race-loaded-390-light.png` });
+});

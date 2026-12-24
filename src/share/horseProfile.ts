@@ -297,7 +297,8 @@ export async function loadRaceCardFacts(
           country: facts.country || "us",
         };
       }
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) throw error;
       where = null;
     }
   }
@@ -305,7 +306,8 @@ export async function loadRaceCardFacts(
   try {
     const race = await formFav.race(where, signal);
     return mergeFacts(facts, factsFromRace(race, name, where));
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error;
     return facts;
   }
 }
