@@ -107,6 +107,7 @@ const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin
 const NominationTrack = page(() => import("./nominations/TrackPage"));
 const ClaimGame = page(() => import("./claim-game/ClaimGamePage"));
 const StayblzAi = page(() => import("./ai/AiPage"));
+const SupremeQChallenge = page(() => import("./challenge/LeaderboardPage"));
 
 // Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
 if (sessionHint() === "in") Dashboard.preload();
@@ -399,6 +400,7 @@ export default function App() {
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />
         <Route path="/claim-game" element={<ClaimGame />} />
+        <Route path="/challenge" element={<SupremeQChallenge />} />
         <Route path="/ai" element={<StayblzAi />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />
