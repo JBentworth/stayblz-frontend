@@ -448,7 +448,7 @@ export const formFav = {
   olderPeople: (kind: "jockey" | "trainer", q: string, signal?: AbortSignal) =>
     api.get<{ query: string; records: OlderPerson[] }>(`${base}/older?${qs({ kind, q })}`, { signal }),
   horses: (p: ListParams, signal?: AbortSignal) => api.get<ListPage<HorseRow>>(`${base}/horses?${listQs(p)}`, { signal }),
-  horse: (name: string, code: IndexCode) => api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`),
+  horse: (name: string, code: IndexCode, signal?: AbortSignal) => api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`, { signal }),
   people: (kind: "jockey" | "trainer", p: ListParams, signal?: AbortSignal) =>
     api.get<ListPage<PersonRow>>(`${base}/people?${qs({ kind })}&${listQs(p)}`, { signal }),
   overview: (q: { track?: string }, signal?: AbortSignal) => api.get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal }),

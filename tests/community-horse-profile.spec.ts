@@ -486,3 +486,220 @@ test("live-like Classic Legacy formats post time and keeps missing career figure
   await assertLiveClassicFigures(page);
   await shotLiveClassic(page, "classic-legacy-post-time-390-dark");
 });
+
+const LIVE_CLASSIC_KY = ffId({
+  code: "gallops",
+  name: "Classic Legacy (KY)",
+  breed: "",
+  trainer: "Cipriano Contreras",
+  sire: "Into Mischief",
+  dam: "Distorted Legacy",
+  damSire: "",
+  starts: null,
+  wins: null,
+  places: null,
+  log: null,
+});
+
+const FORMFAV_CLASSIC = {
+  name: "Classic Legacy",
+  code: "gallops",
+  countries: ["us"],
+  starts: 0,
+  wins: 0,
+  places: 0,
+  lastStart: null,
+  nextEntry: {
+    date: "2026-12-26",
+    track: "Oaklawn Park",
+    slug: "oaklawn-park",
+    country: "us",
+    code: "gallops",
+    timezone: "America/Chicago",
+    raceNumber: 7,
+    startTime: "2026-12-26T21:26:00.000Z",
+    claimingPrice: 35000,
+    purse: "$60,000",
+  },
+  jockey: "Miguel Fernandez",
+  trainer: "Cipriano Contreras",
+  history: [
+    {
+      date: "2026-12-26",
+      code: "gallops",
+      timezone: "America/Chicago",
+      track: "Oaklawn Park",
+      slug: "oaklawn-park",
+      country: "us",
+      raceNumber: 7,
+      raceName: null,
+      distance: "1 1/16M",
+      startTime: "2026-12-26T21:26:00.000Z",
+      status: "pending",
+      position: null,
+      fieldSize: 13,
+      scratched: false,
+      jockey: "Miguel Fernandez",
+      trainer: "Cipriano Contreras",
+    },
+  ],
+};
+
+async function mockEmptyHistoryClassic(
+  page: Page,
+  opts: { theme?: "light" | "dark"; formfav?: "entry" | "empty" | "missing"; requests?: string[] } = {},
+) {
+  const requests = opts.requests ?? [];
+  await page.addInitScript((nextTheme) => {
+    localStorage.setItem("stayblz.session", "1");
+    localStorage.setItem("stayblz.theme", nextTheme);
+  }, opts.theme ?? "light");
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    requests.push(`${path}${url.search}`);
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/features") return route.fulfill({ json: { horsePageHistory1223: true, communityHorseProfile1223: "on" } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
+    if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false } });
+    if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts: [] } });
+    if (path === "/api/tv/status") return route.fulfill({ json: { state: "off_air" } });
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/share")) {
+      return route.fulfill({
+        json: {
+          id: LIVE_CLASSIC_KY,
+          name: "Classic Legacy (KY)",
+          source: "race_data",
+          breed: "Thoroughbred",
+          trainer: "Cipriano Contreras",
+          sire: "Into Mischief",
+          dam: "Distorted Legacy",
+          starts: 0,
+          wins: 0,
+          places: 0,
+          shows: null,
+          earnings: null,
+          statsWindow: "none",
+          code: "gallops",
+        },
+      });
+    }
+    if (path.startsWith("/api/public/horses/") && path.endsWith("/claim-value")) return route.fulfill({ json: { stored: false } });
+    if (path === "/api/public/racing-horses/history") {
+      return route.fulfill({ json: { statsWindow: "none", careerStats: null, formfavCareer: null, races: [] } });
+    }
+    if (path === "/api/public/racing-horses/share") {
+      return route.fulfill({
+        json: { id: LIVE_CLASSIC_KY, name: "Classic Legacy (KY)", source: "race_data", starts: 0, wins: 0, places: 0, statsWindow: "none", code: "gallops" },
+      });
+    }
+    if (path === "/api/stayblz-data/formfav/horse") {
+      if (opts.formfav === "missing") return route.fulfill({ status: 404, json: { error: "Not found." } });
+      if (opts.formfav === "empty") {
+        return route.fulfill({ json: { name: "Classic Legacy", code: "gallops", starts: 0, wins: 0, places: 0, lastStart: null, nextEntry: null, history: [] } });
+      }
+      return route.fulfill({ json: FORMFAV_CLASSIC });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({
+        json: {
+          form: {
+            date: "2026-12-26",
+            track: "Oaklawn Park",
+            raceNumber: 7,
+            startTime: "2026-12-26T21:26:00.000Z",
+            timezone: "America/Chicago",
+            distance: "1 1/16 miles",
+            surface: "dirt",
+            runners: [{ name: "Classic Legacy", jockey: "Miguel Fernandez", trainer: "Cipriano Contreras" }],
+          },
+        },
+      });
+    }
+    if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
+    if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+  return requests;
+}
+
+async function assertBlankCareerStats(page: Page) {
+  const stats = page.locator(".cm-big-stats");
+  await expect(stats.locator("div").filter({ hasText: "Starts" }).locator("dd")).toHaveText("—");
+  await expect(stats.locator("div").filter({ hasText: "Record" }).locator("dd")).toHaveText("—");
+  await expect(stats.locator("div").filter({ hasText: "Win rate" }).locator("dd")).toHaveText("—");
+  await expect(stats.locator("div").filter({ hasText: "Earnings" }).locator("dd")).toHaveText("—");
+  await expect(stats).not.toContainText("0----");
+  await expect(stats).not.toContainText("0-—-—");
+  await expect(page.getByText("In the money —")).toBeVisible();
+  await expect(stats.locator("div").filter({ hasText: "Starts" }).locator("dd")).not.toHaveText("0");
+}
+
+test("empty history still loads FormFav nextEntry for Classic Legacy (KY)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await mkdir(ARTIFACTS, { recursive: true });
+  const requests: string[] = [];
+  await mockEmptyHistoryClassic(page, { theme: "light", formfav: "entry", requests });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/h/${LIVE_CLASSIC_KY}`);
+  await expect(page.getByRole("heading", { name: "Classic Legacy (KY)" })).toBeVisible();
+  await assertBlankCareerStats(page);
+  const raceData = page.locator(".ch-race-data");
+  await expect(raceData.getByText("Oaklawn Park")).toBeVisible();
+  await expect(raceData.getByText("Race 7")).toBeVisible();
+  await expect(raceData.getByText("Post time")).toBeVisible();
+  await expect(raceData).toContainText("3:26 PM CST");
+  await expect(raceData).not.toContainText("2026-12-26T21:26:00.000Z");
+  await expect(raceData).not.toContainText("No upcoming race entry is on file");
+  expect(requests.some((row) => row.startsWith("/api/public/racing-horses/history?") && row.includes("Classic"))).toBe(true);
+  expect(requests.some((row) => row.startsWith("/api/stayblz-data/formfav/horse?") && row.includes("Classic"))).toBe(true);
+  await expect(page.locator(".cm-table")).toHaveCount(0);
+  await expect(page.getByText("No finished races are on the public record")).toBeVisible();
+  await noOverflow(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await shotLiveClassic(page, "classic-legacy-empty-history-1280-light");
+
+  await mockEmptyHistoryClassic(page, { theme: "dark", formfav: "entry" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/h/${LIVE_CLASSIC_KY}`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await assertBlankCareerStats(page);
+  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+  await shotLiveClassic(page, "classic-legacy-empty-history-1280-dark");
+
+  await mockEmptyHistoryClassic(page, { theme: "light", formfav: "entry" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${LIVE_CLASSIC_KY}`);
+  await assertBlankCareerStats(page);
+  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await shotLiveClassic(page, "classic-legacy-empty-history-390-light");
+
+  await mockEmptyHistoryClassic(page, { theme: "dark", formfav: "entry" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/h/${LIVE_CLASSIC_KY}`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await assertBlankCareerStats(page);
+  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+  await shotLiveClassic(page, "classic-legacy-empty-history-390-dark");
+
+  await page.reload();
+  await assertBlankCareerStats(page);
+  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+});
+
+test("both history and FormFav empty keep the honest upcoming-entry miss", async ({ page }) => {
+  await mockEmptyHistoryClassic(page, { formfav: "empty" });
+  await page.goto(`/h/${LIVE_CLASSIC_KY}`);
+  await expect(page.getByRole("heading", { name: "Classic Legacy (KY)" })).toBeVisible();
+  await assertBlankCareerStats(page);
+  await expect(page.getByText("No upcoming race entry is on file for Classic Legacy (KY).")).toBeVisible();
+  await expect(page.locator(".ch-race-data").getByText("Post time")).toHaveCount(0);
+
+  await mockEmptyHistoryClassic(page, { formfav: "missing" });
+  await page.goto(`/h/${LIVE_CLASSIC_KY}`);
+  await expect(page.getByText("No upcoming race entry is on file for Classic Legacy (KY).")).toBeVisible();
+  await assertBlankCareerStats(page);
+});

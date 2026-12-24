@@ -4,6 +4,7 @@ import { parseHorseHistory } from "../src/share/horseHistory.ts";
 import { viewFromPublicHorse, viewFromRacingHorse } from "../src/components/horses/communityHorseModel.ts";
 import type { HorseSharePreview } from "../src/share/horseLinks.ts";
 import { formatPostTime } from "../src/share/postTime.ts";
+import { factsFromFormfavHorse, horseNamesMatch, stripHorseCountrySuffix } from "../src/share/horseCardFacts.ts";
 
 const horse = (partial: Partial<HorseSharePreview> = {}): HorseSharePreview => ({
   id: "ff_classic",
@@ -64,6 +65,7 @@ test("community horse stats use real starts, wins, and career earnings", () => {
 
 test("ISO post times render as a clock time with a zone, never the raw instant", () => {
   assert.equal(formatPostTime("2026-12-26T21:25:00.000Z", { track: "Oaklawn Park" }), "3:25 PM CST");
+  assert.equal(formatPostTime("2026-12-26T21:26:00.000Z", { track: "Oaklawn Park", timeZone: "America/Chicago" }), "3:26 PM CST");
   assert.equal(formatPostTime("2026-12-26T21:25:00.000Z"), "2:25 PM MST");
   assert.equal(formatPostTime("3:40 PM"), "3:40 PM");
   assert.equal(formatPostTime("3:25 PM CT"), "3:25 PM CT");
@@ -116,6 +118,56 @@ test("a verified career record with zero starts still shows 0", () => {
   });
   assert.equal(view.starts, 0);
   assert.equal(view.record, "0-0-0");
+});
+
+test("FormFav nextEntry fills Race data without treating starts 0 as a career record", () => {
+  assert.equal(stripHorseCountrySuffix("Classic Legacy (KY)"), "Classic Legacy");
+  assert.equal(horseNamesMatch("Classic Legacy (KY)", "Classic Legacy"), true);
+  const facts = factsFromFormfavHorse({
+    name: "Classic Legacy",
+    code: "gallops",
+    starts: 0,
+    wins: 0,
+    places: 0,
+    nextEntry: {
+      date: "2026-12-26",
+      track: "Oaklawn Park",
+      slug: "oaklawn-park",
+      country: "us",
+      timezone: "America/Chicago",
+      raceNumber: 7,
+      startTime: "2026-12-26T21:26:00.000Z",
+      claimingPrice: 35000,
+      purse: "$60,000",
+    },
+    history: [{ date: "2026-12-26", track: "Oaklawn Park", raceNumber: 7, status: "pending", distance: "1 1/16M", fieldSize: 13, jockey: "Miguel Fernandez", trainer: "Cipriano Contreras" }],
+  });
+  assert.equal(facts?.track, "Oaklawn Park");
+  assert.equal(facts?.raceNumber, 7);
+  assert.equal(facts?.post, "2026-12-26T21:26:00.000Z");
+  assert.equal(facts?.claimingPrice, "$35,000");
+  assert.equal(facts?.purse, "$60,000");
+  assert.equal(facts?.jockey, "Miguel Fernandez");
+  const view = viewFromPublicHorse({
+    horse: horse({ name: "Classic Legacy (KY)", starts: 0, wins: 0, places: 0, earnings: null, careerStats: null, statsWindow: "none" }),
+    history: parseHorseHistory({ statsWindow: "none", careerStats: null, formfavCareer: null, races: [] }),
+    claim: null,
+    claimPedigree: { sire: "", dam: "", damSire: "" },
+    claimSex: "",
+    card: facts,
+    workouts: [],
+  });
+  assert.equal(view.starts, null);
+  assert.equal(view.record, "—");
+  assert.equal(view.winRate, "—");
+  assert.equal(view.earnings, "—");
+  assert.equal(view.inTheMoney, null);
+  assert.equal(view.races.length, 0);
+  assert.equal(view.upcoming.find((row) => row.label === "Track")?.value, "Oaklawn Park");
+  assert.equal(view.upcoming.find((row) => row.label === "Race")?.value, "Race 7");
+  assert.equal(view.upcoming.find((row) => row.label === "Post time")?.value, "3:26 PM CST");
+  assert.equal(view.upcoming.some((row) => row.value.includes("2026-12-26T")), false);
+  assert.notEqual(view.earnings, "$60,000");
 });
 
 test("unknown earnings and a zero-start horse stay blank instead of invented figures", () => {

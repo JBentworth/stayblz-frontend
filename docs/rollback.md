@@ -1,5 +1,9 @@
 # Rollback
 
+## Horse profile FormFav entry after empty history
+
+Added 2026-12-24 on top of main `1b6f572bffc961811ab427f807e7e826bba7b80d`. `/h/ff_…` loads FormFav `nextEntry` when stored history returns no upcoming race, and Race data shows Post time in track local time. Career figures stay `—` when FormFav has no verified starts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1b6f572bffc961811ab427f807e7e826bba7b80d`.
+
 ## Horse profile post time and missing career figures
 
 Added 2026-12-24 on top of main `9eebddd041bd9773d9445d968ac6bc6704319a7f`. Community horse profiles show Post time as a clock time with a zone label, and they keep Starts / Record as `—` when career figures were not found. There is no frontend schema. To take it down, revert this pull request. Main before this update is `9eebddd041bd9773d9445d968ac6bc6704319a7f`.

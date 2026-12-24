@@ -139,7 +139,7 @@ export default function PublicHorseHistory({
 }: {
   history: HorseHistory | null;
   loading: boolean;
-  card?: { distance: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string } | null;
+  card?: { distance?: string | null; track?: string | null; raceDate?: string | null; raceNumber?: number | null; jockey?: string | null; trainer?: string | null; post?: string | null } | null;
   backfill?: {
     code: string;
     name: string;
@@ -335,14 +335,14 @@ export default function PublicHorseHistory({
         <UpcomingEntry
           entry={{
             status: "Entered",
-            date: card.raceDate,
-            track: card.track,
-            raceNumber: card.raceNumber,
-            distance: card.distance,
+            date: card.raceDate || "",
+            track: card.track || "",
+            raceNumber: card.raceNumber ?? null,
+            distance: card.distance || "",
             surface: "",
-            post: card.post,
-            jockey: card.jockey,
-            trainer: card.trainer,
+            post: card.post || "",
+            jockey: card.jockey || "",
+            trainer: card.trainer || "",
           }}
         />
       ) : null}

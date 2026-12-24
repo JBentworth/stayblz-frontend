@@ -23,6 +23,7 @@ import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
 import { careerRaceCount, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
+import type { HorseCardFacts } from "../share/horseCardFacts";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
@@ -57,7 +58,7 @@ export default function PublicHorse() {
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
   const [claimSex, setClaimSex] = useState("");
-  const [cardPedigree, setCardPedigree] = useState({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null as number | null, jockey: "", trainer: "", post: "", morningLine: "" });
+  const [cardPedigree, setCardPedigree] = useState<HorseCardFacts>({});
   const [workouts, setWorkouts] = useState<HorseWorkout[]>([]);
 
   useEffect(() => {
@@ -194,7 +195,7 @@ export default function PublicHorse() {
 
   useEffect(() => {
     if (!id.startsWith("ff_") || !horse?.name || !horse.code) {
-      setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "", morningLine: "" });
+      setCardPedigree({});
       return;
     }
     if (historyLoading) return;
@@ -202,23 +203,10 @@ export default function PublicHorse() {
     loadRaceCardFacts(horse.code, horse.name, null, history, null, controller.signal)
       .then((facts) => {
         if (controller.signal.aborted) return;
-        setCardPedigree({
-          sire: facts?.sire?.trim() || "",
-          dam: facts?.dam?.trim() || "",
-          damSire: facts?.damSire?.trim() || "",
-          distance: facts?.distance?.trim() || "",
-          raceClass: facts?.raceClass?.trim() || "",
-          track: facts?.track?.trim() || "",
-          raceDate: facts?.raceDate?.trim() || "",
-          raceNumber: facts?.raceNumber ?? null,
-          jockey: facts?.jockey?.trim() || "",
-          trainer: facts?.trainer?.trim() || "",
-          post: facts?.post?.trim() || "",
-          morningLine: facts?.morningLine?.trim() || "",
-        });
+        setCardPedigree(facts ?? {});
       })
       .catch(() => {
-        if (!controller.signal.aborted) setCardPedigree({ sire: "", dam: "", damSire: "", distance: "", raceClass: "", track: "", raceDate: "", raceNumber: null, jockey: "", trainer: "", post: "", morningLine: "" });
+        if (!controller.signal.aborted) setCardPedigree({});
       });
     return () => controller.abort();
   }, [history, historyLoading, horse?.code, horse?.name, id]);
@@ -256,20 +244,7 @@ export default function PublicHorse() {
       claim: claimCareer,
       claimPedigree,
       claimSex,
-      card: {
-        sire: cardPedigree.sire,
-        dam: cardPedigree.dam,
-        damSire: cardPedigree.damSire,
-        distance: cardPedigree.distance,
-        raceClass: cardPedigree.raceClass,
-        track: cardPedigree.track,
-        raceDate: cardPedigree.raceDate,
-        raceNumber: cardPedigree.raceNumber,
-        jockey: cardPedigree.jockey,
-        trainer: cardPedigree.trainer,
-        post: cardPedigree.post,
-        morningLine: cardPedigree.morningLine,
-      },
+      card: cardPedigree,
       workouts,
     });
     const raceFollow = !!horse.code;
@@ -371,15 +346,15 @@ function HorseCard({
   claimCareer: ClaimCareerRecord | null;
   claimPedigree: { sire: string; dam: string; damSire: string };
   claimSex: string;
-  cardPedigree: { sire: string; dam: string; damSire: string; distance: string; raceClass: string; track: string; raceDate: string; raceNumber: number | null; jockey: string; trainer: string; post: string };
+  cardPedigree: HorseCardFacts;
   signedIn: boolean;
   destination: string;
   search: string;
   historyPage: boolean;
 }) {
-  const sire = horse.sire || claimPedigree.sire || cardPedigree.sire;
-  const dam = horse.dam || claimPedigree.dam || cardPedigree.dam;
-  const damSire = claimPedigree.damSire || cardPedigree.damSire;
+  const sire = horse.sire || claimPedigree.sire || cardPedigree.sire || "";
+  const dam = horse.dam || claimPedigree.dam || cardPedigree.dam || "";
+  const damSire = claimPedigree.damSire || cardPedigree.damSire || "";
   const race = enteredRaces(history)[0] ?? pastRaces(history)[0];
   const breed = resolveBreed({
     code: horse.code,

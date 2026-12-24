@@ -4,7 +4,7 @@
  */
 import { api } from "../api";
 import { formFav, type HorseDetail, type IndexCode, type RaceWhere } from "../components/stayblz-data/formfavApi";
-import { factsFromRace, factsNeedRaceCard, mergeFacts, type HorseCardFacts } from "./horseCardFacts";
+import { factsFromFormfavHorse, factsFromRace, factsNeedRaceCard, mergeFacts, stripHorseCountrySuffix, type HorseCardFacts } from "./horseCardFacts";
 import { formfavShareId } from "./horseLinks";
 import { displaySex, formatSales } from "./horseDisplay";
 import {
@@ -192,14 +192,36 @@ export function horseSharePath(
   })}`;
 }
 
+function trackSlug(track: string | null | undefined, slug: string | null | undefined): string {
+  const given = (slug ?? "").trim();
+  if (given) return given;
+  return (track ?? "").trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+async function loadFormfavHorse(name: string, code: IndexCode, signal?: AbortSignal): Promise<HorseDetail | null> {
+  const names = [name.trim()].filter(Boolean);
+  const stripped = stripHorseCountrySuffix(name);
+  if (stripped && stripped !== name.trim()) names.push(stripped);
+  for (const candidate of names) {
+    try {
+      return await formFav.horse(candidate, code, signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+    }
+  }
+  return null;
+}
+
 function whereFromHorse(horse: HorseDetail | null, history: HorseHistory | null, code: IndexCode): RaceWhere | null {
   const next = horse?.nextEntry;
-  if (next?.slug && next.raceNumber != null) {
-    return { date: next.date, code, tz: next.timezone, track: next.slug, race: next.raceNumber, country: next.country };
+  const nextTrack = trackSlug(next?.track, next?.slug);
+  if (next && nextTrack && next.raceNumber != null) {
+    return { date: next.date, code, tz: next.timezone, track: nextTrack, race: next.raceNumber, country: next.country };
   }
   const start = horse?.history.find((row) => row.raceNumber != null && (row.status !== "final" || !row.position));
-  if (start?.slug && start.raceNumber != null) {
-    return { date: start.date, code, tz: start.timezone, track: start.slug, race: start.raceNumber, country: start.country };
+  const startTrack = trackSlug(start?.track, start?.slug);
+  if (start && startTrack && start.raceNumber != null) {
+    return { date: start.date, code, tz: start.timezone, track: startTrack, race: start.raceNumber, country: start.country };
   }
   const entered = enteredRaces(history)[0];
   if (entered?.track && entered.raceNumber != null && entered.date) {
@@ -246,6 +268,8 @@ export async function loadRaceCardFacts(
   signal?: AbortSignal,
 ): Promise<HorseCardFacts | null> {
   if (!factsNeedRaceCard(card) && card?.post) return card ?? null;
+  let detail = horse;
+  let facts = card ?? null;
   let where =
     card?.slug && card.raceDate && card.raceNumber != null
       ? {
@@ -256,21 +280,33 @@ export async function loadRaceCardFacts(
           race: card.raceNumber,
           country: card.country || "us",
         }
-      : whereFromHorse(horse, history, code);
-  if (!where && history == null) {
+      : whereFromHorse(detail, history, code);
+  // History can settle as HTTP 200 with no upcoming entry. Still ask FormFav for nextEntry.
+  if (!where) {
     try {
-      const detail = horse ?? (await formFav.horse(name, code));
+      detail = detail ?? (await loadFormfavHorse(name, code, signal));
+      facts = mergeFacts(facts, factsFromFormfavHorse(detail));
       where = whereFromHorse(detail, history, code);
+      if (!where && facts.slug && facts.raceDate && facts.raceNumber != null) {
+        where = {
+          date: facts.raceDate,
+          code,
+          tz: facts.timezone || "America/Los_Angeles",
+          track: facts.slug,
+          race: facts.raceNumber,
+          country: facts.country || "us",
+        };
+      }
     } catch {
       where = null;
     }
   }
-  if (!where) return card ?? null;
+  if (!where) return facts;
   try {
-    const detail = await formFav.race(where, signal);
-    return mergeFacts(card, factsFromRace(detail, name, where));
+    const race = await formFav.race(where, signal);
+    return mergeFacts(facts, factsFromRace(race, name, where));
   } catch {
-    return card ?? null;
+    return facts;
   }
 }
 
