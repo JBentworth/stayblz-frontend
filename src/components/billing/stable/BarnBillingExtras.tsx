@@ -6,8 +6,10 @@ type PassThroughLine = { horseName: string; description: string; costCents: numb
 
 type LateFeeRow = { invoiceId?: string; number?: string; clientName?: string; amountCents?: number; label?: string };
 
+type DayRateOverride = { scope: string; label: string; rateCents: number };
+
 type PendingWrite =
-  | { kind: "day-rate"; title: string; summary: string; confirmLabel: string; dayRateCents: number }
+  | { kind: "day-rate"; title: string; summary: string; confirmLabel: string; dayRateCents: number; layupRateCents: number | null }
   | { kind: "pass-through"; title: string; summary: string; confirmLabel: string; line: PassThroughLine }
   | { kind: "late-fee"; title: string; summary: string; confirmLabel: string }
   | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string; rows: LateFeeRow[]; totalCents: number };
@@ -16,18 +18,52 @@ function money(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
+function dollarsFromCents(cents: number | null | undefined) {
+  if (cents == null || !Number.isFinite(cents)) return "";
+  return (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
+}
+
+function readOverrides(rates: { overrides?: { scope?: string; label?: string; rateCents?: number; rate_cents?: number }[] } | null): DayRateOverride[] {
+  if (!Array.isArray(rates?.overrides)) return [];
+  return rates.overrides.flatMap((row) => {
+    const rateCents = typeof row.rateCents === "number" ? row.rateCents : typeof row.rate_cents === "number" ? row.rate_cents : null;
+    const label = typeof row.label === "string" ? row.label.trim() : "";
+    if (rateCents == null || !label) return [];
+    return [{ scope: typeof row.scope === "string" && row.scope ? row.scope : "override", label, rateCents }];
+  });
+}
+
+function scopeLabel(scope: string) {
+  if (scope === "service") return "Service";
+  if (scope === "horse") return "Horse";
+  if (scope === "owner") return "Owner";
+  return "Override";
+}
+
 /** Day rates, pass-through bills, and late fees. Writes wait for a confirm card. */
 export default function BarnBillingExtras() {
   const billing = useStableBilling();
-  const [dayRate, setDayRate] = useState("95");
+  const [dayRate, setDayRate] = useState("");
+  const [layupRate, setLayupRate] = useState("");
   const [bill, setBill] = useState("");
+  const [overrides, setOverrides] = useState<DayRateOverride[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState<PendingWrite | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    billing.dayRates().then((data) => setNote(data.explanation)).catch(() => undefined);
+    billing
+      .dayRates()
+      .then((data) => {
+        setNote(data.explanation);
+        if (data.rates) {
+          setDayRate(dollarsFromCents(data.rates.day_rate_cents));
+          setLayupRate(dollarsFromCents(data.rates.layup_rate_cents));
+          setOverrides(readOverrides(data.rates));
+        }
+      })
+      .catch(() => undefined);
     billing.lateFees().then((data) => setNote((current) => current || data.explanation)).catch(() => undefined);
   }, [billing]);
 
@@ -37,8 +73,8 @@ export default function BarnBillingExtras() {
     setError("");
     try {
       if (pending.kind === "day-rate") {
-        await billing.saveDayRates({ dayRateCents: pending.dayRateCents });
-        setNote("Day rate saved.");
+        await billing.saveDayRates({ dayRateCents: pending.dayRateCents, layupRateCents: pending.layupRateCents });
+        setNote("Default day rates saved. Service, horse, and owner rates can still differ.");
       } else if (pending.kind === "pass-through") {
         const line = pending.line;
         await billing.savePassThrough({
@@ -65,6 +101,34 @@ export default function BarnBillingExtras() {
     }
   }
 
+  function previewDayRate() {
+    setError("");
+    const amount = Number(dayRate);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Enter a default day rate in dollars.");
+      return;
+    }
+    let layupRateCents: number | null = null;
+    if (layupRate.trim()) {
+      const layup = Number(layupRate);
+      if (!Number.isFinite(layup) || layup < 0) {
+        setError("Enter a lay-up day rate in dollars, or leave it blank to use the default.");
+        return;
+      }
+      layupRateCents = Math.round(layup * 100);
+    }
+    const dayRateCents = Math.round(amount * 100);
+    const layupCopy = layupRateCents == null ? "Laid-up days use the same default." : `Laid-up days bill ${money(layupRateCents)}.`;
+    setPending({
+      kind: "day-rate",
+      title: "Save these default day rates?",
+      summary: `The default barn day rate becomes ${money(dayRateCents)}. ${layupCopy} A service, horse, or owner can still use a different rate. Nothing is saved until you confirm.`,
+      confirmLabel: "Save default rates",
+      dayRateCents,
+      layupRateCents,
+    });
+  }
+
   async function previewPassThrough() {
     setError("");
     try {
@@ -84,86 +148,110 @@ export default function BarnBillingExtras() {
   }
 
   return (
-    <section className="bl-card gx-glass" aria-labelledby="barn-extras-h">
+    <section className="bl-card gx-glass barn-extras" aria-labelledby="barn-extras-h">
       <h2 id="barn-extras-h">Day rates, bills, and late fees</h2>
-      <p className="bl-muted">{note || "Day rates follow each horse's status. Late fees are a separate invoice line, not a card surcharge."}</p>
-      <label>
-        Day rate
-        <input value={dayRate} onChange={(e) => setDayRate(e.target.value)} inputMode="decimal" />
-      </label>
-      <button
-        type="button"
-        className="btn btn-primary"
-        onClick={() => {
-          const dayRateCents = Math.round(Number(dayRate) * 100);
-          setPending({
-            kind: "day-rate",
-            title: "Save this day rate?",
-            summary: `The barn day rate becomes ${money(dayRateCents)}. Nothing is saved until you confirm.`,
-            confirmLabel: "Save day rate",
-            dayRateCents,
-          });
-        }}
-      >
-        Save day rate
-      </button>
-      <label>
-        Vet, farrier, or shipping bill
-        <textarea value={bill} onChange={(e) => setBill(e.target.value)} rows={3} placeholder="Golden Gate exam $120" />
-      </label>
-      <button type="button" className="btn btn-quiet" onClick={() => void previewPassThrough()}>
-        Save pass-through bill
-      </button>
-      <button
-        type="button"
-        className="btn btn-quiet"
-        onClick={() =>
-          setPending({
-            kind: "late-fee",
-            title: "Save this late-fee rule?",
-            summary: "A $25.00 late fee after 5 days. Fees still wait for approval. Nothing is saved until you confirm.",
-            confirmLabel: "Save late-fee rule",
-          })
-        }
-      >
-        Save $25 late fee after 5 days
-      </button>
-      <button
-        type="button"
-        className="btn btn-quiet"
-        onClick={() => {
-          void (async () => {
-            setError("");
-            try {
-              const preview = await billing.previewLateFees();
-              const rows = Array.isArray(preview.rows) ? preview.rows : [];
-              const totalCents = rows.reduce((sum, row) => sum + (typeof row.amountCents === "number" ? row.amountCents : 0), 0);
+      <p className="bl-muted">
+        {note || "The default day rate is the barn fallback. Laid-up days can use a lower rate. A service, horse, or owner can have a different rate."}
+      </p>
+      <div className="bl-form">
+        <div className="barn-extras-rates">
+          <label className="bl-field">
+            Default day rate ($)
+            <input value={dayRate} onChange={(e) => setDayRate(e.target.value)} inputMode="decimal" placeholder="95" />
+          </label>
+          <label className="bl-field">
+            Lay-up day rate ($)
+            <input value={layupRate} onChange={(e) => setLayupRate(e.target.value)} inputMode="decimal" placeholder="Same as default" />
+          </label>
+          <button type="button" className="btn btn-primary" onClick={previewDayRate}>
+            Save default rates
+          </button>
+        </div>
+        <p className="bl-hint">Leave the lay-up rate blank to bill laid-up days at the default day rate. Days a horse is shipped out, claimed, or sold are not billed.</p>
+        <div className="barn-extras-overrides">
+          <h3>Other day rates</h3>
+          {overrides.length === 0 ? (
+            <p className="bl-muted">No service, horse, or owner day rates are saved yet. Those rates will list here and override the default when they exist.</p>
+          ) : (
+            <ul className="bl-list">
+              {overrides.map((row) => (
+                <li key={`${row.scope}-${row.label}`}>
+                  <span className="bl-list-main">
+                    <strong>{row.label}</strong>
+                    <small>
+                      {scopeLabel(row.scope)} · {money(row.rateCents)}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <label className="bl-field">
+          Vet, farrier, or shipping bill
+          <textarea value={bill} onChange={(e) => setBill(e.target.value)} rows={3} placeholder="Golden Gate exam $120" />
+        </label>
+        <div className="bl-actions">
+          <button type="button" className="btn btn-quiet" onClick={() => void previewPassThrough()}>
+            Save pass-through bill
+          </button>
+        </div>
+        <div className="bl-actions">
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() =>
               setPending({
-                kind: "apply-late-fees",
-                title: "Approve late fees?",
-                summary:
-                  rows.length === 0
-                    ? "No overdue invoices need a late fee right now. Nothing is saved until you confirm."
-                    : `${rows.length} invoice${rows.length === 1 ? "" : "s"} · ${money(totalCents)} total. Approved late fees become their own invoices. Nothing is saved until you confirm.`,
-                confirmLabel: "Approve late fees",
-                rows,
-                totalCents,
-              });
-            } catch {
-              setPending({
-                kind: "apply-late-fees",
-                title: "Approve late fees?",
-                summary: "Approved late fees become their own invoices. Nothing is saved until you confirm.",
-                confirmLabel: "Approve late fees",
-                rows: [],
-                totalCents: 0,
-              });
+                kind: "late-fee",
+                title: "Save this late-fee rule?",
+                summary: "A $25.00 late fee after 5 days. Fees still wait for approval. Nothing is saved until you confirm.",
+                confirmLabel: "Save late-fee rule",
+              })
             }
-          })();
-        }}
-      >
-        Approve late fees
-      </button>
+          >
+            Save $25 late fee after 5 days
+          </button>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              void (async () => {
+                setError("");
+                try {
+                  const preview = await billing.previewLateFees();
+                  const rows = Array.isArray(preview.rows) ? preview.rows : [];
+                  const totalCents = rows.reduce((sum, row) => sum + (typeof row.amountCents === "number" ? row.amountCents : 0), 0);
+                  setPending({
+                    kind: "apply-late-fees",
+                    title: "Approve late fees?",
+                    summary:
+                      rows.length === 0
+                        ? "No overdue invoices need a late fee right now. Nothing is saved until you confirm."
+                        : `${rows.length} invoice${rows.length === 1 ? "" : "s"} · ${money(totalCents)} total. Approved late fees become their own invoices. Nothing is saved until you confirm.`,
+                    confirmLabel: "Approve late fees",
+                    rows,
+                    totalCents,
+                  });
+                } catch {
+                  setPending({
+                    kind: "apply-late-fees",
+                    title: "Approve late fees?",
+                    summary: "Approved late fees become their own invoices. Nothing is saved until you confirm.",
+                    confirmLabel: "Approve late fees",
+                    rows: [],
+                    totalCents: 0,
+                  });
+                }
+              })();
+            }}
+          >
+            Approve late fees
+          </button>
+          <Link className="btn btn-quiet" to="/workspace/billing/statements">
+            Owner statements
+          </Link>
+        </div>
+      </div>
       {pending && (
         <div className="anna-card" role="group" aria-label="Confirm barn billing change">
           <strong>{pending.title}</strong>
@@ -194,9 +282,6 @@ export default function BarnBillingExtras() {
           </div>
         </div>
       )}
-      <p>
-        <Link to="/workspace/billing/statements">Owner statements</Link>
-      </p>
       {error && <p className="bl-error" role="alert">{error}</p>}
     </section>
   );

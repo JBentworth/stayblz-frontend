@@ -27,11 +27,17 @@ export default function HorseStatement() {
     return (
       <section className="bl-card gx-glass owner-statement">
         <h2>Owner statements</h2>
-        <ul>
-          {horses.map((horse) => (
-            <li key={horse.id}><Link to={`/workspace/billing/statements/${horse.id}`}>{horse.name}</Link></li>
-          ))}
-        </ul>
+        {horses.length === 0 ? (
+          <p className="bl-muted">No horses in this stable yet. Add a horse in Inventory to open a statement.</p>
+        ) : (
+          <ul className="bl-list">
+            {horses.map((horse) => (
+              <li key={horse.id}>
+                <Link to={`/workspace/billing/statements/${horse.id}`}>{horse.name}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     );
   }
@@ -44,13 +50,13 @@ export default function HorseStatement() {
       <h2>{statement.horse.name}</h2>
       {statement.horse.photoUrl ? <img src={statement.horse.photoUrl} alt={`${statement.horse.name} photo`} width={160} height={120} /> : <p className="bl-muted">No photo on file.</p>}
       <h3>Partners</h3>
-      <ul>
+      <ul className="bl-list">
         {statement.partners.map((partner) => (
           <li key={partner.clientId}>{partner.name}: {partner.shareBps / 100}%</li>
         ))}
       </ul>
       <h3>Charges and receipts</h3>
-      <ul>
+      <ul className="bl-list">
         {statement.charges.map((charge) => (
           <li key={charge.id}>
             {charge.description}: {money(charge.amountCents)} · owner share {money(charge.ownerCents)}
@@ -59,9 +65,9 @@ export default function HorseStatement() {
         ))}
       </ul>
       <h3>Race entries</h3>
-      <ul>{statement.entries.length ? statement.entries.map((entry) => <li key={`${entry.raceDate}-${entry.raceNumber}`}>{entry.raceDate} {entry.track}</li>) : <li>No entries on file.</li>}</ul>
+      <ul className="bl-list">{statement.entries.length ? statement.entries.map((entry) => <li key={`${entry.raceDate}-${entry.raceNumber}`}>{entry.raceDate} {entry.track}</li>) : <li>No entries on file.</li>}</ul>
       <h3>Results</h3>
-      <ul>{statement.results.length ? statement.results.map((result) => <li key={`${result.raceDate}-${result.track}`}>{result.raceDate} {result.track} {result.finish}</li>) : <li>No results on file.</li>}</ul>
+      <ul className="bl-list">{statement.results.length ? statement.results.map((result) => <li key={`${result.raceDate}-${result.track}`}>{result.raceDate} {result.track} {result.finish}</li>) : <li>No results on file.</li>}</ul>
     </article>
   );
 }

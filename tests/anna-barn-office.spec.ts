@@ -26,6 +26,7 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
     lateFees: 0,
     applyLateFees: 0,
     dayRatesConfirm: false,
+    dayRatesBody: null as Record<string, unknown> | null,
     passThroughConfirm: false,
     lateFeesConfirm: false,
     applyLateFeesConfirm: false,
@@ -107,9 +108,10 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
       if (req.method() === "POST") {
         seen.dayRates += 1;
         seen.dayRatesConfirm = req.postDataJSON()?.confirm === true;
+        seen.dayRatesBody = req.postDataJSON();
         return json({ ok: true });
       }
-      return json({ explanation: "The day rate is $95.00.", rates: { day_rate_cents: 9500, layup_rate_cents: null } });
+      return json({ explanation: "The day rate is $95.00. Laid-up days bill the same day rate.", rates: { day_rate_cents: 9500, layup_rate_cents: 4000 } });
     }
     if (path === "/api/workspace/billing/pass-through/read") {
       return json({ summary: "Golden Gate exam $120.00", lines: [{ horseName: "Golden Gate", description: "exam", costCents: 12000, horseId: "h1111111-1111-4111-8111-111111111111" }] });
@@ -360,15 +362,18 @@ test("extras writes show a confirm card, Cancel writes nothing, Confirm posts co
   await page.goto("/workspace/billing");
   await expect(page.getByRole("heading", { name: "Day rates, bills, and late fees" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Save day rate" }).click();
+  await expect(page.getByLabel("Default day rate ($)")).toHaveValue("95");
+  await expect(page.getByLabel("Lay-up day rate ($)")).toHaveValue("40");
+  await page.getByRole("button", { name: "Save default rates" }).click();
   await expect(page.getByRole("group", { name: "Confirm barn billing change" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   expect(seen.dayRates).toBe(0);
-  await page.getByRole("button", { name: "Save day rate" }).click();
-  await page.getByRole("group", { name: "Confirm barn billing change" }).getByRole("button", { name: "Save day rate" }).click();
-  await expect(page.getByText("Day rate saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Save default rates" }).click();
+  await page.getByRole("group", { name: "Confirm barn billing change" }).getByRole("button", { name: "Save default rates" }).click();
+  await expect(page.getByText("Default day rates saved.")).toBeVisible();
   expect(seen.dayRates).toBe(1);
   expect(seen.dayRatesConfirm).toBe(true);
+  expect(seen.dayRatesBody).toMatchObject({ dayRateCents: 9500, layupRateCents: 4000, confirm: true });
 
   await page.getByLabel("Vet, farrier, or shipping bill").fill("Golden Gate exam $120");
   await page.getByRole("button", { name: "Save pass-through bill" }).click();
