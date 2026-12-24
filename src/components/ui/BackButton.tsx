@@ -75,7 +75,9 @@ export default function BackButton({
   const idx = (window.history.state as { idx?: number } | null)?.idx;
   const hasHistory = typeof idx === "number" ? idx > 0 : location.key !== "default";
   const parent = fallback ?? parentOf(location.pathname, signedIn);
-  const plain = parent.label === "Back";
+  // Barn office pages keep one Back label so the chip never repeats the page title.
+  const barnOffice = location.pathname === "/workspace/billing" || location.pathname.startsWith("/workspace/billing/");
+  const plain = parent.label === "Back" || barnOffice;
   const label = hasHistory || plain ? "Back" : `Back to ${parent.label}`;
   return (
     <button

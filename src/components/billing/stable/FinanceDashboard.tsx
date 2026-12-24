@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { dateText, money, type Invoice, type Payment } from "../billingApi";
 import { api } from "../../../api";
 import { useFeatures } from "../../../features/flags";
-import { useStableBilling, type Client, type StableOverviewData } from "./stableBillingApi";
+import PaymentsNotice from "./PaymentsNotice";
+import { paymentsReady, useStableBilling, type Client, type StableOverviewData } from "./stableBillingApi";
 import { bounds, dayOf, daysLate, inSpan, isoDate, monthKeys, priorBounds, utahToday, type PeriodId } from "./financeMath";
 import "./finance.css";
 
@@ -100,6 +101,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
   const paidCount = (invoices ?? []).filter((row) => row.status === "paid" && inSpan(dayOf(row.paidAt || row.issuedAt || row.createdAt), span.from, span.to)).length;
   const cash = (accounts ?? []).reduce((n, row) => n + (row.current_cents ?? 0), 0);
   const linked = (accounts ?? []).length > 0;
+  const onlineReady = paymentsReady(data.merchant);
   const rows = clientRows(invoices ?? [], payments ?? [], clients ?? [], today).filter((row) => matches(row, filter));
   const books = clientRows(invoices ?? [], payments ?? [], clients ?? [], today);
   const paidShare = books.reduce((n, row) => n + row.paid, 0);
@@ -110,6 +112,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
 
   return (
     <div className="fd">
+      <PaymentsNotice merchant={data.merchant} role={data.role} />
       <div className="fd-periods" role="group" aria-label="Period">
         {PERIODS.map((choice) => (
           <button key={choice.id} type="button" aria-pressed={period === choice.id} onClick={() => setPeriod(choice.id)}>{choice.label}</button>
@@ -126,12 +129,18 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
           <h2>Bank & cash</h2>
           {linked ? <strong>{money(cash)}</strong> : data.balance ? <strong>{money(data.balance.available)}</strong> : <strong>—</strong>}
           <p>{linked ? "Across linked accounts" : data.balance ? "Ready to pay out" : "No cash balance yet"}</p>
-          {!linked ? <Link to={bankOn ? "/workspace/billing/bank" : "/workspace/billing/settings"}>{bankOn ? "Connect a bank" : "Set up payments"}</Link> : null}
+          {!linked ? (
+            bankOn ? (
+              <Link to="/workspace/billing/bank">Connect a bank</Link>
+            ) : !onlineReady ? (
+              <Link to="/workspace/billing/settings">{data.merchant ? "Finish payments setup" : "Set up payments"}</Link>
+            ) : null
+          ) : null}
         </article>
         <article className="fd-kpi gx-glass">
           <h2>Net profit</h2>
           <strong>{net == null ? "—" : money(net)}</strong>
-          <p>{expense == null ? "Expenses aren't on file yet. Connect a bank to finish profit." : margin == null ? "No income in this period." : `${margin}% margin`}</p>
+          <p>{expense == null ? (bankOn ? "Expenses aren't on file yet. Connect a bank to finish profit." : "Profit needs expenses from a linked bank. Bank linking isn't available on this account yet.") : margin == null ? "No income in this period." : `${margin}% margin`}</p>
           {net != null && priorNet != null ? <p>{deltaText(net - priorNet)} vs the previous period</p> : null}
         </article>
         <article className="fd-kpi gx-glass">
@@ -151,7 +160,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
       <section className="fd-card gx-glass" aria-labelledby="fd-pl">
         <h2 id="fd-pl">Profit & loss</h2>
         {chart.length === 0 ? (
-          <p>No invoices or bank activity in this period yet. Send an invoice or connect a bank, and this chart will fill in.</p>
+          <p>{bankOn ? "No invoices or bank activity in this period yet. Send an invoice or connect a bank, and this chart will fill in." : "No invoices in this period yet. Send an invoice and this chart will fill in."}</p>
         ) : (
           <>
             <p className="fd-legend"><i className="is-in" /> Income <i className="is-out" /> Expenses <i className="is-net" /> Net</p>
@@ -167,7 +176,11 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
             <span className="is-open" style={{ width: `${(openShare / shareTotal) * 100}%` }} />
             <span className="is-late" style={{ width: `${(lateShare / shareTotal) * 100}%` }} />
           </div>
-        ) : <p>No client balances yet. Add a client and send an invoice to see who has paid.</p>}
+        ) : (
+          <p>
+            No client balances yet. <Link to="/workspace/billing/clients">Add a client</Link> and send an invoice to see who has paid.
+          </p>
+        )}
         {shareTotal > 0 ? (
           <p className="fd-legend">
             <i className="is-paid" /> Paid {money(paidShare)}
@@ -180,7 +193,17 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
             <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>{name}</button>
           ))}
         </div>
-        {rows.length === 0 ? <p>{filter === "All" ? "No clients to show yet." : `No ${filter.toLowerCase()} clients in the books.`}</p> : (
+        {rows.length === 0 ? (
+          <p>
+            {filter === "All" ? (
+              <>
+                No clients to show yet. <Link to="/workspace/billing/clients">Add a client</Link>
+              </>
+            ) : (
+              `No ${filter.toLowerCase()} clients in the books.`
+            )}
+          </p>
+        ) : (
           <ul className="fd-clients">
             {rows.map((row) => (
               <li key={row.id}>
@@ -207,7 +230,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
         {!bankOn || !linked ? (
           <p>{bankOn
             ? "Connect a bank to bring cash balances and expenses into this profit view. Stayblz only reads balances and transactions."
-            : "Bank linking is off for this account. Card and recorded payments still show in Collected."}</p>
+            : "Bank linking isn't available on this account yet. Stayblz Bank & Profit Linking reads this barn's balances and transactions so profit can include expenses. It stays off until Stayblz turns it on; this barn cannot switch it on from here. Card, bank-transfer, and recorded cash or cheque payments still show in Collected."}</p>
         ) : (
           <>
             {bankNow ? <p>In {money(bankNow.inflow)} · Out {money(bankNow.outflow)} this period</p> : null}

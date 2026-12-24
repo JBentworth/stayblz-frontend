@@ -1,9 +1,13 @@
 # Rollback
 
+## Stripe fields test update
+
+Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous test expectations. No app, schema, or flag change.
+
+## Barn Office payments, empty states, and header titles
+Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. Barn Office Settings names the real setup control, new invoices warn when clients cannot pay online, empty client and horse states link to the next step, Overview explains bank linking is off, Payouts uses Stripe setup wording, Barn office Back chips say Back, and Settings shows Stripe setup errors. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
 ## Guest bank payment on pay links
-
 Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous guest pay-link fields. No schema or flag change.
-
 
 ## Horse profile FormFav entry after empty history
 
