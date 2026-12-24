@@ -177,6 +177,10 @@ async function mockSignedIn(page: Page, opts: { flag?: unknown; kind?: HorseKind
     if (path === "/api/public/racing-horses/share") return route.fulfill({ json: share });
     if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
     if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/public/stallions/by-name") {
+      return route.fulfill({ json: { name: url.searchParams.get("name") ?? "", listed: false, stallion: null, matches: [] } });
+    }
+    if (path === "/api/public/stallions") return route.fulfill({ json: { stallions: [], total: 0, page: 0, more: false } });
     if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
     if (path === `/api/public/racing/horses/${racingId}`) {
       return route.fulfill({
@@ -241,7 +245,8 @@ test("signed-in Classic Legacy uses the community profile when the flag is on", 
   await expect(page.locator(".cm-table")).not.toContainText("$80,000");
   await expect(page.getByRole("link", { name: "Chart" })).toBeVisible();
   await ownerToolsHidden(page);
-  await expect(page.getByRole("heading", { name: /About / })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "About Classic Legacy (KY)" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "About the sire" })).toBeVisible();
   await noOverflow(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: `${ARTIFACTS}/community-horse-classic-desktop-light.png`, fullPage: true });
@@ -411,6 +416,10 @@ async function mockLiveClassic(page: Page, theme: "light" | "dark" = "light") {
     }
     if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
     if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/public/stallions/by-name") {
+      return route.fulfill({ json: { name: url.searchParams.get("name") ?? "", listed: false, stallion: null, matches: [] } });
+    }
+    if (path === "/api/public/stallions") return route.fulfill({ json: { stallions: [], total: 0, page: 0, more: false } });
     if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
     return route.fulfill({ status: 404, json: { error: "missing" } });
   });
@@ -618,6 +627,10 @@ async function mockEmptyHistoryClassic(
     }
     if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
     if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/public/stallions/by-name") {
+      return route.fulfill({ json: { name: url.searchParams.get("name") ?? "", listed: false, stallion: null, matches: [] } });
+    }
+    if (path === "/api/public/stallions") return route.fulfill({ json: { stallions: [], total: 0, page: 0, more: false } });
     if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
     return route.fulfill({ status: 404, json: { error: "missing" } });
   });
@@ -832,6 +845,10 @@ test("SPA search click keeps a slow FormFav race-card lookup alive through histo
     }
     if (path === "/api/my-racing/virtual/state") return route.fulfill({ json: { added: false, id: null } });
     if (path === "/api/public/racing/search") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/public/stallions/by-name") {
+      return route.fulfill({ json: { name: url.searchParams.get("name") ?? "", listed: false, stallion: null, matches: [] } });
+    }
+    if (path === "/api/public/stallions") return route.fulfill({ json: { stallions: [], total: 0, page: 0, more: false } });
     if (path === "/api/tv/workouts") return route.fulfill({ json: { workouts: [] } });
     if (path.includes("/formfav/") || path.includes("/older")) {
       return route.fulfill({ json: { records: [], horses: [], total: 0, offset: 0, limit: 20, building: false } });

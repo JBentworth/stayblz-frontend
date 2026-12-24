@@ -4,7 +4,7 @@ import { DetailShell, DetailState, useDetail } from "./detail";
 import { cachedRaceDetail, formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, Table, clock, label, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, Table, clock, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -262,7 +262,7 @@ export function PersonStatsView({
         <h2>{data?.name ?? target.name}</h2>
         {career && (
           <p className="sd-facts">
-            Career: {n(career.totalStarts)} starts · {n(career.totalWins)} wins · {pct(career.winRate)} win · {pct(career.placeRate)} place
+            FormFav career: {n(career.totalStarts)} {career.totalStarts === 1 ? "start" : "starts"} · {n(career.totalWins)} {career.totalWins === 1 ? "win" : "wins"} · {pct(career.winRate)} win · {pct(career.placeRate)} place
           </p>
         )}
         {savedRacingNote(data) && (
@@ -284,7 +284,7 @@ export function PersonStatsView({
           <h3>Stayblz history (US &amp; Canada)</h3>
           <Facts
             items={[
-              [target.kind === "jockey" ? "Rides" : "Runners", n(data.history.rides)],
+              [target.kind === "jockey" ? "Stayblz history rides" : "Stayblz history runners", n(data.history.rides)],
               ["Wins", n(data.history.wins)],
               ["Top 3", n(data.history.places)],
               ["Tracks", n(data.history.tracks)],
@@ -299,7 +299,7 @@ export function PersonStatsView({
           <h3>US &amp; Canada, last 30 days</h3>
           <Facts
             items={[
-              [target.kind === "jockey" ? "Rides" : "Runners", n(s.rides)],
+              [target.kind === "jockey" ? "Last 30 days rides" : "Last 30 days runners", n(s.rides)],
               ["Wins", n(s.wins)],
               ["Win rate", pct(s.winRate)],
               ["Top 3", n(s.places)],
@@ -311,7 +311,12 @@ export function PersonStatsView({
       )}
       {!data ? (
         s && error ? (
-          <p className="sd-muted">{error === "Not found." ? "No career record is on file under this name." : error}</p>
+          <div className="cm-error" role="alert">
+            {error === "Not found." ? "No career record is on file under this name." : error}{" "}
+            <button type="button" className="cm-link" onClick={retry}>
+              Try again
+            </button>
+          </div>
         ) : (
           <DetailState error={error} retry={retry} />
         )
@@ -320,7 +325,7 @@ export function PersonStatsView({
           <h3>Career by track</h3>
           <Table
             head={["Track", "Starts", "Wins", "Win", "Place"]}
-            rows={(career.tracks ?? []).map((r, i) => ({ key: `${r.venue}-${i}`, cells: [text(r.venue), ...rateCols(r)] }))}
+            rows={mergeCareerTracks(career.tracks).map((r, i) => ({ key: `${r.venue}-${i}`, cells: [text(r.venue), ...rateCols(r)] }))}
             empty="Not enough data."
           />
           {career.conditions && career.conditions.length > 0 && (

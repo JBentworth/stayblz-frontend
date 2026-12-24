@@ -1,5 +1,85 @@
 # Rollback
 
+## Horse nominations header and tab
+Before merge, `main` was `3c296e4c02f41373553934d4cb047b2967ab507e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse nominations header and tab. No schema or flag change.
+
+## Stats heading and sticky header
+Before merge, `main` was `19e5c5e3cf983264b1d60f1b3fb3fa7954d5770a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries & Results header overlap. No schema or flag change.
+
+## Meetings load
+Before merge, `main` was `f448c886a00b523a2646b6932c1698adbbb3cad6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Stayblz Data meetings load. No schema or flag change.
+
+## Jockey modal timeout
+Before merge, `main` was `05f8d0be353ce1a9105ce6619231e3a1d0e14d8f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer modal loading state. No schema or flag change.
+
+## Horse career record
+Before merge, `main` was `4f1827e9da7a46d980ede0594fcb47c30e99586c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page career figures. No schema or flag change.
+
+## Missing public horse link
+Before merge, `main` was `a7ba10e8516485dbc3f88436b3cd61f30d585b2b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
+
+## Career by track names
+Before merge, `main` was `247f97be710bef63d34f798675c0c1eb0f0a3d69`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous career-by-track rows. No schema or flag change.
+
+## Entries country filter
+Before merge, `main` was `6e51b2dbfac6408e3e502ca402e49be473ee94c3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries country list. No schema or flag change.
+
+## Virtual yearling age
+Before merge, `main` was `aa018d7ad0100dcd4556d3506a2bbca9edd73749`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Virtual Stayblz age wording. No schema or flag change.
+
+## Person stats labels
+Before merge, `main` was `42599d3e5f62a9cccc3ef28b6683e06c5cebf989`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer stats copy. No schema or flag change.
+
+## Account payment saved card
+Before merge, `main` was `df83d03c9f792e56517eaa391af58685e2a962f5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous payment-method page. No schema or flag change.
+
+## Horse page About the sire card
+
+Added 2026-12-24 on top of main `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`.
+
+## Tracker empty state link
+Before merge, `main` was `6a91ce1993681d6ce088ebfaeb670a9c49dc477c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous tracker empty state. No schema or flag change.
+## Add horse defaults
+Before merge, `main` was `7701d1a94e9c5b2e5415bd8feea93f33823af1d8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Add horse defaults. No schema or flag change.
+## Inventory add-horse opens immediately
+Before merge, `main` was `e4540f3a1af04f9c70de80ebd6a3a3b8d8af75b6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory `?new=1` wait. No schema or flag change.
+## Inventory search empty state
+Before merge, `main` was `8174cb99d1661b08e1f3c8275e6ce8cd8b3059ad`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory empty state and Filter dialog. No schema or flag change.
+## Invalid client invite links
+Before merge, `main` was `8308873620da9408f82606ce8e524d936e854e1f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous invite landing page. No schema or flag change.
+## Your horses 30-day window
+Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Your horses last-run copy. No schema or flag change.
+## Dashboard race data timeout
+Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous dashboard loading state. No schema or flag change.
+
+## Stripe fields test update
+
+Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous test expectations. No app, schema, or flag change.
+
+## Signed-in invoice Pay now
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Pay now button. No schema or flag change.
+
+## Stripe setup email required
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the optional email label. No schema or flag change.
+
+## Redo payments setup
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Settings without the redo banner. No schema or flag change.
+
+## Stable load retry keeps the last barn
+Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. A failed stable list request keeps the last known barn in the sidebar and offers Try again. It does not claim the account has no stable. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
+
+## Settings email, fees, and statement name
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Settings form. No schema or flag change.
+
+## Barn Office invoice list paging
+
+Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the first-page-only invoice list. No schema or flag change.
+
+## Barn Office payments, empty states, and header titles
+Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. Barn Office Settings names the real setup control, new invoices warn when clients cannot pay online, empty client and horse states link to the next step, Overview explains bank linking is off, Payouts uses Stripe setup wording, Barn office Back chips say Back, and Settings shows Stripe setup errors. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
+## Guest bank payment on pay links
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous guest pay-link fields. No schema or flag change.
+
 ## Horse profile FormFav entry after empty history
 
 Added 2026-12-24 on top of main `1b6f572bffc961811ab427f807e7e826bba7b80d`. `/h/ff_…` loads FormFav `nextEntry` when stored history returns no upcoming race, and Race data shows Post time in track local time. Career figures stay `—` when FormFav has no verified starts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `1b6f572bffc961811ab427f807e7e826bba7b80d`.

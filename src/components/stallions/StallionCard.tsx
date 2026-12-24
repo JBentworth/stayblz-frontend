@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { stallionPicture } from "./api";
 import { isKnownBreed } from "./breeds";
 import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, cspSafeImage, farmLabel, sourcedStallionPhoto } from "./listing";
-import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, feeText, hands, labelOf, recordText, regionLabel } from "./options";
+import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, disciplineLabel, feeText, hands, labelOf, recordText, regionLabel } from "./options";
 import type { StallionCard as Card } from "./types";
 
 export const CrestIcon = ({ size = 34 }: { size?: number }) => (
@@ -68,6 +68,7 @@ export default function StallionCard({
         <span className="st-card-badges">
           {s.featured && <span className="st-tag is-featured">Featured</span>}
           <ListedByBadge listedBy={s.listedBy} />
+          {s.breed === "quarter_horse" && s.discipline && <span className="st-tag is-discipline">{disciplineLabel(s.discipline)}</span>}
           {s.videoCount > 0 && <span className="st-tag is-dark">Video</span>}
         </span>
       </Link>

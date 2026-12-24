@@ -20,6 +20,7 @@ export default function ClientInvite() {
   const tokenOk = TOKEN.test(token);
   const [invite, setInvite] = useState<{ barnName: string; clientName: string; status: string } | null>(null);
   const [missing, setMissing] = useState(false);
+  const [invalid, setInvalid] = useState(false);
   const [error, setError] = useState("");
   const back = `/invite/client/${token}`;
   const search = tokenOk ? `?clientInvite=${encodeURIComponent(token)}&ref=barn` : "?ref=barn";
@@ -30,11 +31,21 @@ export default function ClientInvite() {
     api
       .get<unknown>(`/api/public/client-invites/${encodeURIComponent(token)}`)
       .then((body) => {
-        if (live) setInvite(readPublicInvite(body));
+        if (!live) return;
+        const next = readPublicInvite(body);
+        if (!next.valid) {
+          setInvalid(true);
+          return;
+        }
+        setInvite(next);
       })
       .catch((err) => {
         if (!live) return;
-        if (err instanceof ApiError && (err.status === 404 || err.status === 501 || err.code === "route_not_found")) {
+        if (err instanceof ApiError && err.status === 404) {
+          setInvalid(true);
+          return;
+        }
+        if (err instanceof ApiError && (err.status === 501 || err.code === "route_not_found")) {
           setMissing(true);
           return;
         }
@@ -48,9 +59,9 @@ export default function ClientInvite() {
   const card = (
     <section className="gx-glass bl-invite-card" aria-labelledby="client-invite-h">
       <span className="bl-kicker is-slate">Barn invite</span>
-      {!tokenOk ? (
+      {!tokenOk || invalid ? (
         <>
-          <h1 id="client-invite-h">This invite link isn't valid</h1>
+          <h1 id="client-invite-h">This invite link isn't valid or has expired</h1>
           <p className="bl-muted">Ask the barn to send a new one.</p>
         </>
       ) : (
