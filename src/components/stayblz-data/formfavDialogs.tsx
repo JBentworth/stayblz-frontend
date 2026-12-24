@@ -262,7 +262,7 @@ export function PersonStatsView({
         <h2>{data?.name ?? target.name}</h2>
         {career && (
           <p className="sd-facts">
-            Career: {n(career.totalStarts)} starts · {n(career.totalWins)} wins · {pct(career.winRate)} win · {pct(career.placeRate)} place
+            FormFav career: {n(career.totalStarts)} {career.totalStarts === 1 ? "start" : "starts"} · {n(career.totalWins)} {career.totalWins === 1 ? "win" : "wins"} · {pct(career.winRate)} win · {pct(career.placeRate)} place
           </p>
         )}
         {savedRacingNote(data) && (
@@ -284,7 +284,7 @@ export function PersonStatsView({
           <h3>Stayblz history (US &amp; Canada)</h3>
           <Facts
             items={[
-              [target.kind === "jockey" ? "Rides" : "Runners", n(data.history.rides)],
+              [target.kind === "jockey" ? "Stayblz history rides" : "Stayblz history runners", n(data.history.rides)],
               ["Wins", n(data.history.wins)],
               ["Top 3", n(data.history.places)],
               ["Tracks", n(data.history.tracks)],
@@ -299,7 +299,7 @@ export function PersonStatsView({
           <h3>US &amp; Canada, last 30 days</h3>
           <Facts
             items={[
-              [target.kind === "jockey" ? "Rides" : "Runners", n(s.rides)],
+              [target.kind === "jockey" ? "Last 30 days rides" : "Last 30 days runners", n(s.rides)],
               ["Wins", n(s.wins)],
               ["Win rate", pct(s.winRate)],
               ["Top 3", n(s.places)],
