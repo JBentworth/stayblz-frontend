@@ -136,7 +136,7 @@ export default function PublicHorse() {
     const controller = new AbortController();
     let refreshTimer = 0;
     let polls = 0;
-    const pollCap = 4;
+    const pollCap = 20;
     setHistory(null);
     setHistoryLoading(true);
     setCardPedigree({});
@@ -152,7 +152,7 @@ export default function PublicHorse() {
           setHistory(parsed);
           setHistoryLoading(false);
           if ((parsed?.historyRefreshing || parsed?.profileRefreshing) && polls < pollCap) {
-            refreshTimer = window.setTimeout(() => load(), 4000);
+            refreshTimer = window.setTimeout(() => load(), 750);
           }
         })
         .catch(() => {
