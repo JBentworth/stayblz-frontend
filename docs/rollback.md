@@ -2,7 +2,7 @@
 
 ## Horse page About the sire card
 
-Added 2026-12-24 on top of main `4f9b1fe4b360b61d487400be646250949a795292`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `4f9b1fe4b360b61d487400be646250949a795292`.
+Added 2026-12-24 on top of main `b16df3777952f298ddda375b192aaeabaa28437c`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `b16df3777952f298ddda375b192aaeabaa28437c`.
 
 ## Stripe fields test update
 
