@@ -312,7 +312,12 @@ export function PersonStatsView({
       )}
       {!data ? (
         s && error ? (
-          <p className="sd-muted">{error === "Not found." ? "No career record is on file under this name." : error}</p>
+          <div className="cm-error" role="alert">
+            {error === "Not found." ? "No career record is on file under this name." : error}{" "}
+            <button type="button" className="cm-link" onClick={retry}>
+              Try again
+            </button>
+          </div>
         ) : (
           <DetailState error={error} retry={retry} />
         )

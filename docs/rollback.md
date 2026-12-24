@@ -3,6 +3,9 @@
 ## Race times and margins
 Before merge, `main` was `05f8d0be353ce1a9105ce6619231e3a1d0e14d8f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page post times and result margins. No schema or flag change.
 
+## Jockey modal timeout
+Before merge, `main` was `05f8d0be353ce1a9105ce6619231e3a1d0e14d8f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer modal loading state. No schema or flag change.
+
 ## Horse career record
 Before merge, `main` was `4f1827e9da7a46d980ede0594fcb47c30e99586c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page career figures. No schema or flag change.
 
