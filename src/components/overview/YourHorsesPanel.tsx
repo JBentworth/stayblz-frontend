@@ -40,7 +40,7 @@ export default function YourHorsesPanel({
   query: string;
   onRace: (where: RaceWhere) => void;
 }) {
-  const { data, error, loading, retry } = useRaceWatch(version);
+  const { data, error, loading, retry, buildingTimedOut } = useRaceWatch(version);
   const [filter, setFilter] = useState<Filter>("all");
   const [share, setShare] = useState<WatchHorse | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
@@ -61,7 +61,9 @@ export default function YourHorsesPanel({
   const searched = all.filter(matches);
   const shown = searched.filter((h) => pass(h, filter));
   const visible = shown.slice(0, VISIBLE_CAP);
-  const recentFrom = shiftIso(todayIso(), -2);
+  const today = todayIso();
+  const recentFrom = shiftIso(today, -2);
+  const windowFrom = shiftIso(today, -30);
   const toggleCollapsed = () =>
     setCollapsed((on) => {
       const next = !on;
@@ -118,7 +120,16 @@ export default function YourHorsesPanel({
             </button>
           </span>
         )}
-        {data?.building && !error && <span role="status">Race data is still loading…</span>}
+        {buildingTimedOut ? (
+          <span role="alert">
+            Race data is taking too long to load.{" "}
+            <button type="button" className="gd-link-btn" onClick={retry}>
+              Retry
+            </button>
+          </span>
+        ) : data?.building && !error ? (
+          <span role="status">Race data is still loading…</span>
+        ) : null}
       </div>}
       {!collapsed && shown.length ? (
         <ul className="gd-yh-list gd-yh-scroll">
@@ -126,7 +137,10 @@ export default function YourHorsesPanel({
             const last = h.race?.lastStart ?? null;
             const next = h.race?.nextEntry ?? null;
             const finish = finishOf(last?.position);
-            const isNew = !!last && last.date >= recentFrom;
+            const lastDay = isoDay(last?.date);
+            const isNew = !!lastDay && lastDay >= recentFrom;
+            const lastInWindow = !!lastDay && lastDay >= windowFrom && lastDay <= today;
+            const showLastYear = !!lastDay && lastDay.slice(0, 4) !== today.slice(0, 4);
             const lastWhere: RaceWhere | null =
               last && last.raceNumber && last.code && last.country
                 ? { date: last.date, code: last.code, tz: last.timezone ?? "America/New_York", track: last.slug, race: last.raceNumber, country: last.country }
@@ -177,10 +191,10 @@ export default function YourHorsesPanel({
                       </b>{" "}
                       {lastWhere ? (
                         <button type="button" className="gd-link-btn" onClick={() => onRace(lastWhere)}>
-                          {raceText(last.date, null, last.track, last.raceNumber ?? null)}
+                          {raceText(last.date, null, last.track, last.raceNumber ?? null, showLastYear)}
                         </button>
                       ) : (
-                        raceText(last.date, null, last.track, last.raceNumber ?? null)
+                        raceText(last.date, null, last.track, last.raceNumber ?? null, showLastYear)
                       )}
                     </p>
                   )}
@@ -190,7 +204,7 @@ export default function YourHorsesPanel({
                       <Link to={`/account/horses?edit=${h.lists[0]?.id ?? ""}`}>Link it</Link>
                     </p>
                   )}
-                  {h.race?.fromHistory && <p className="gd-yh-line gd-yh-muted">No runs in the last 30 days (last run from Stayblz history).</p>}
+                  {h.race?.fromHistory && !lastInWindow && <p className="gd-yh-line gd-yh-muted">No runs in the last 30 days (last run from Stayblz history).</p>}
                   {h.linked && !h.race && <p className="gd-yh-line gd-yh-muted">No US or Canada runs since Stayblz started keeping results.</p>}
                 </div>
                 {h.race && (
@@ -252,7 +266,13 @@ function ShareGlyph() {
   );
 }
 
-function raceText(date: string, start: string | null, track: string | null, race: number | null) {
+function isoDay(value: string | null | undefined) {
+  const day = (value ?? "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "";
+}
+
+function raceText(date: string, start: string | null, track: string | null, race: number | null, showYear = false) {
   const time = clock(start);
-  return [dateLabel(date, "short").replace(/,? \d{4}$/, ""), time, [track, race ? `R${race}` : null].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+  const label = dateLabel(isoDay(date) || date, "short");
+  return [showYear ? label : label.replace(/,? \d{4}$/, ""), time, [track, race ? `R${race}` : null].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 }

@@ -69,6 +69,11 @@ export default function StableClients() {
           <div className="bl-empty">
             <strong>No clients yet</strong>
             Add the owners you bill, then give each horse its owners and shares below.
+            <div className="bl-actions">
+              <button type="button" className="btn bl-glass-btn" onClick={() => setEditing("new")}>
+                Add a client
+              </button>
+            </div>
           </div>
         ) : (
           <ul className="bl-list">
@@ -155,13 +160,26 @@ export default function StableClients() {
       <section className="bl-card gx-glass" aria-labelledby="sb-owners-h">
         <h2 id="sb-owners-h">Who pays for each horse</h2>
         <p className="bl-muted">Owner shares split every charge for the horse. Shares under 100% leave the rest unbilled (the stable's own part).</p>
+        {horses.data && horses.data.length > 0 && clients.data && clients.data.length === 0 && (
+          <p className="bl-hint">
+            Add a client before you can set owners.{" "}
+            <button type="button" className="bl-link" onClick={() => setEditing("new")}>
+              Add a client
+            </button>
+          </p>
+        )}
         {horses.error && <p className="bl-error" role="alert">{horses.error}</p>}
         {!horses.data ? (
           !horses.error && <p className="bl-muted" role="status">Loading horses…</p>
         ) : horses.data.length === 0 ? (
           <div className="bl-empty">
             <strong>No horses in this stable</strong>
-            Add them in <Link to="/inventory">Inventory</Link>.
+            Billing needs the horses you care for, so charges can be split by owner.
+            <div className="bl-actions">
+              <Link className="btn btn-quiet" to="/inventory?new=1">
+                Add a horse in Inventory
+              </Link>
+            </div>
           </div>
         ) : (
           <ul className="bl-list">
@@ -172,7 +190,7 @@ export default function StableClients() {
                   <small>{h.owners.length ? h.owners.map((o) => `${o.name} ${percent(o.shareBps)}`).join(" · ") : "No owners yet: its charges wait"}</small>
                 </span>
                 <span className={`bl-pill ${h.billedBps === 10000 ? "is-ok" : h.billedBps ? "is-warn" : "is-danger"}`}>{percent(h.billedBps)} billed</span>
-                <button type="button" className="btn btn-quiet" onClick={() => setOwners(h)} disabled={!clients.data?.length}>
+                <button type="button" className="btn btn-quiet" onClick={() => setOwners(h)} disabled={!clients.data?.length} title={!clients.data?.length ? "Add a client first" : undefined}>
                   Owners
                 </button>
               </li>
