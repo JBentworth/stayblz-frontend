@@ -30,6 +30,8 @@ test("Supreme Q leaderboard shows the pool, divisions, podium, and horse drawer"
   await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /My Barn Foose Cartel/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /My Barn Foose Cartel/ })).toContainText("pts to Top 10");
+  await expect(page.getByRole("link", { name: "Nominate" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Payout ledger" })).toBeVisible();
 
   await page.getByRole("tab", { name: "2YO Fillies" }).click();
   await expect(page.getByRole("tab", { name: "2YO Fillies" })).toHaveAttribute("aria-selected", "true");
@@ -54,6 +56,36 @@ test("Supreme Q leaderboard shows the pool, divisions, podium, and horse drawer"
   await expect(drawer.getByRole("region", { name: "Race replay" })).toBeVisible();
   await drawer.getByRole("button", { name: "Close horse profile" }).click();
   await expect(drawer).toHaveCount(0);
+});
+
+test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/challenge/nominate");
+  await expect(page.getByText("42 / 60 Slots Filled")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("No papers yet — pending registration").check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Nomination cart")).toBeVisible();
+  await expect(page.getByText(/Due now/)).toBeVisible();
+  await page.getByRole("button", { name: "Submit nomination" }).click();
+  await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
+  await page.getByLabel("I signed the Supreme Q nomination agreement").check();
+  await page.getByRole("button", { name: "Continue to checkout" }).click();
+  await expect(page.getByRole("heading", { name: "Checkout handoff" })).toBeVisible();
+});
+
+test("payout ledger shows stakeholder cards and optional trainer toggle", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/challenge/payouts");
+  await expect(page.getByRole("heading", { name: "Payout ledger" })).toBeVisible();
+  await expect(page.getByText("Owner", { exact: true })).toBeVisible();
+  await expect(page.getByText("Breeder", { exact: true })).toBeVisible();
+  await expect(page.getByText("Stallion Owner")).toBeVisible();
+  await expect(page.getByText("Trainer", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show Trainer" }).click();
+  await expect(page.getByText("Trainer", { exact: true })).toBeVisible();
+  await expect(page.getByText(/W-9/).first()).toBeVisible();
+  await expect(page.getByText(/Stripe Connect/).first()).toBeVisible();
 });
 
 test("pending sustaining fee horses show the fee pill on the profile", async ({ page }) => {

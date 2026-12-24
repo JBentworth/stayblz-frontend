@@ -58,6 +58,96 @@
   font-size: 12px;
 }
 
+.sq-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.sq-subnav a,
+.sq-text-link,
+.sq-barn-links a {
+  color: var(--sq-cyan);
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sq-slot-card,
+.sq-panel,
+.sq-stake-card {
+  background: var(--sq-card);
+  border: 1px solid var(--sq-line);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.sq-slot-card { margin-top: 8px; }
+.sq-slot-count { margin: 6px 0; font-size: 1.6rem; font-weight: 700; color: var(--sq-gold); }
+
+.sq-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 8px 20px;
+  color: var(--sq-muted);
+}
+
+.sq-steps .is-on { color: var(--sq-cyan); font-weight: 700; }
+.sq-steps .is-done { color: var(--sq-emerald); }
+
+.sq-panel { margin: 12px 20px; display: grid; gap: 12px; }
+.sq-panel h2 { margin: 0; font-size: 1.15rem; }
+.sq-panel label { display: grid; gap: 6px; color: var(--sq-muted); font-size: 13px; }
+.sq-panel input,
+.sq-panel select {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--sq-line);
+  background: #0b0f17;
+  color: var(--sq-ink);
+  padding: 0 12px;
+}
+
+.sq-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sq-choice,
+.sq-primary {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--sq-line);
+  background: transparent;
+  color: var(--sq-ink);
+  cursor: pointer;
+}
+.sq-choice.is-on,
+.sq-primary {
+  background: var(--sq-cyan);
+  color: #041016;
+  border-color: var(--sq-cyan);
+  font-weight: 700;
+}
+.sq-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.sq-check { display: flex !important; align-items: center; gap: 8px; color: var(--sq-ink) !important; }
+.sq-cart-total { color: var(--sq-emerald); font-weight: 700; font-size: 1.2rem; }
+
+.sq-stake-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  padding: 8px 20px 16px;
+}
+.sq-stake-pct { margin: 4px 0 8px; font-size: 1.5rem; font-weight: 700; color: var(--sq-gold); }
+.sq-ledger-status { padding: 0 20px; }
+
+.sq-barn-wrap { position: sticky; bottom: 16px; z-index: 8; margin: 18px 20px 0; }
+.sq-barn-wrap .sq-barn { position: static; width: 100%; margin: 0; }
+.sq-barn-links { display: flex; gap: 12px; justify-content: flex-end; padding: 6px 8px 0; }
+
 .sq-hero-grid {
   display: grid;
   grid-template-columns: 1.3fr 1fr;
