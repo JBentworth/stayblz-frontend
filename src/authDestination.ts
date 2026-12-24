@@ -1,5 +1,6 @@
 import { isAppPath } from "./appPaths";
 import { isPPDestination } from "./components/pps/catalog";
+import { isHorseShareId } from "./share/horseShareId";
 
 /**
  * Pages we may send people to after they sign in (never an outside address).
@@ -12,12 +13,16 @@ export const allowedDestination = (value: unknown): value is string => {
   if (typeof value !== "string" || value.length < 1 || value.length > 2048) return false;
   if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || /[\u0000-\u001f]/.test(value)) return false;
   const path = value.split(/[?#]/, 1)[0];
+  // Race-data keys such as /h/gallops|classic legacy (and the encoded form) are public horse pages.
+  if (path.startsWith("/h/")) {
+    const id = path.slice(3);
+    return !!id && !id.includes("/") && isHorseShareId(id);
+  }
   if (!/^\/[A-Za-z0-9/_\-.]*$/.test(path)) return false;
   if (isAppPath(path)) return true;
   if (/^\/updates(\/manage(\/[A-Za-z0-9-]{1,80})?|\/[a-z0-9-]{1,80})?$/.test(path)) return true;
   // A shared community post, including its ref and utm query, so sign-in returns there.
   if (/^\/p\/[A-Za-z0-9_-]{1,80}$/.test(path)) return true;
-  if (/^\/h\/[A-Za-z0-9_-]{1,480}$/.test(path)) return true;
   if (/^\/(?:care\/invite|invite)\/[0-9a-f]{64}$/.test(path)) return true;
   if (/^\/invite\/client\/[A-Za-z0-9._~-]{8,120}$/.test(path)) return true;
   return isPPDestination(path);

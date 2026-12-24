@@ -4,28 +4,15 @@
  * records and private data are always fresh from the server.
  * Only registered in production builds (dev and tests run without it).
  */
+import { markAppUpdateAvailable } from "./appUpdate";
+
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  // A worker was already running: when a new one takes over, load the page again so the open
-  // tab picks up the new files instead of keeping the previous dashboard and photo rules.
+  // A worker was already running: when a new one takes over, offer Reload instead of refreshing
+  // under the person. The chunk-mismatch path still reloads once if a page file is gone.
   if (navigator.serviceWorker.controller) {
-    let reloading = false;
-    // A stale-build reload already fetched this release; don't refresh again when its worker takes over.
-    let skipTakeoverReload = false;
-    try {
-      skipTakeoverReload = sessionStorage.getItem("stayblz.skipServiceWorkerReload") === "1";
-      sessionStorage.removeItem("stayblz.skipServiceWorkerReload");
-    } catch {
-      skipTakeoverReload = false;
-    }
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloading) return;
-      if (skipTakeoverReload) {
-        skipTakeoverReload = false;
-        return;
-      }
-      reloading = true;
-      window.location.reload();
+      markAppUpdateAvailable();
     });
   }
   window.addEventListener("load", () => {
