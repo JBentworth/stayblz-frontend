@@ -437,6 +437,13 @@
   color: var(--gx-text);
   margin-bottom: 4px;
 }
+.bl-empty .bl-actions {
+  justify-content: center;
+  margin-top: 12px;
+}
+.bl-empty .btn {
+  min-height: 44px;
+}
 
 /* Filters */
 .bl-chips {
@@ -1080,7 +1087,7 @@ details.bl-card summary {
 .bl-line-remove {
   width: auto;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1320px) {
   .bl-line-row {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
