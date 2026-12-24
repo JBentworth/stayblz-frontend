@@ -127,7 +127,12 @@ export default async function middleware(request: Request): Promise<Response> {
   }
   const url = new URL(request.url);
   if (url.pathname.startsWith("/h/")) {
-    const horseId = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+    let horseId = "";
+    try {
+      horseId = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+    } catch {
+      horseId = url.pathname.replace(/\/+$/, "").split("/")[2] ?? "";
+    }
     try {
       return await horsePreviewResponse(request, horseId);
     } catch {
