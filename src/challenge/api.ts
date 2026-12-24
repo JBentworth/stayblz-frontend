@@ -1,20 +1,13 @@
 import { api, ApiError } from "../api";
 import { challengeApiBase, challengeApiUrl, challengeUsesMock } from "./config";
 import { mockBarnStanding, mockHorseProfile, mockLeaderboard, mockPoolSummary } from "./mockData";
+import { mockNominate, mockPayoutLedger, mockSlotScarcity } from "./mockStage3";
 import {
-  mockNominationCatalog,
-  mockNominate,
-  mockPayoutLedger,
-  mockWaitlist,
-} from "./mockStage3";
-import {
-  parseHorseProfile,
   parseLeaderboard,
   parseNominateResponse,
-  parseNominationCatalog,
   parsePayoutLedger,
   parsePoolSummary,
-  parseWaitlistResponse,
+  parseSlotScarcity,
 } from "./parse";
 import { currentQuarterId } from "./quarter";
 import type {
@@ -24,11 +17,9 @@ import type {
   MyBarnStanding,
   NominateRequest,
   NominateResponse,
-  NominationCatalog,
   PayoutLedger,
   PoolSummary,
-  WaitlistRequest,
-  WaitlistResponse,
+  SlotScarcity,
 } from "./types";
 
 async function readLive(path: string, signal?: AbortSignal): Promise<unknown> {
@@ -81,7 +72,6 @@ export async function fetchLeaderboard(
 export async function fetchBarnStanding(signal?: AbortSignal): Promise<MyBarnStanding | null> {
   if (challengeUsesMock()) return mockBarnStanding();
   void signal;
-  // Backend PR #300 does not send a barn standing. Live mode leaves the pill off.
   return null;
 }
 
@@ -91,32 +81,14 @@ export async function fetchHorseProfile(
   signal?: AbortSignal,
 ): Promise<HorseChallengeProfile | null> {
   if (challengeUsesMock()) return mockHorseProfile(horseId, quarter);
-  const query = new URLSearchParams({ quarter });
-  try {
-    return parseHorseProfile(await readLive(`/api/challenge/horses/${encodeURIComponent(horseId)}?${query}`, signal), quarter);
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 501)) return null;
-    throw error;
-  }
+  void signal;
+  // Backend PR #300 has no GET /api/challenge/horses/:id. Live mode uses the leaderboard row.
+  return null;
 }
 
-export async function fetchNominationCatalog(signal?: AbortSignal): Promise<NominationCatalog> {
-  if (challengeUsesMock()) return mockNominationCatalog();
-  try {
-    return parseNominationCatalog(await readLive("/api/challenge/nomination-catalog", signal));
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 501)) {
-      const pool = await fetchPoolSummary(signal);
-      return {
-        fees: parseNominationCatalog({}).fees,
-        slots: [],
-        horses: [],
-        activeStallionSlots: pool.activeStallionSlots,
-        maxStallionSlots: pool.maxStallionSlots,
-      };
-    }
-    throw error;
-  }
+export async function fetchSlotScarcity(signal?: AbortSignal): Promise<SlotScarcity> {
+  if (challengeUsesMock()) return mockSlotScarcity();
+  return parseSlotScarcity(await readLive("/api/challenge/slots", signal));
 }
 
 export async function submitNomination(body: NominateRequest, signal?: AbortSignal): Promise<NominateResponse> {
@@ -124,15 +96,10 @@ export async function submitNomination(body: NominateRequest, signal?: AbortSign
   return parseNominateResponse(await writeLive("/api/challenge/nominate", body, signal));
 }
 
-export async function joinWaitlist(body: WaitlistRequest, signal?: AbortSignal): Promise<WaitlistResponse> {
-  if (challengeUsesMock()) return mockWaitlist(body);
-  return parseWaitlistResponse(await writeLive("/api/challenge/waitlist", body, signal));
-}
-
 export async function fetchPayoutLedger(quarter = currentQuarterId(), signal?: AbortSignal): Promise<PayoutLedger> {
   if (challengeUsesMock()) return mockPayoutLedger(quarter);
   const query = new URLSearchParams({ quarter });
-  return parsePayoutLedger(await readLive(`/api/challenge/payouts?${query}`, signal), quarter);
+  return parsePayoutLedger(await readLive(`/api/challenge/payout-ledger?${query}`, signal), quarter);
 }
 
 export function isAbortError(error: unknown, signal?: AbortSignal): boolean {

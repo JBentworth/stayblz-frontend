@@ -71,7 +71,8 @@ test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({
   await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
   await page.getByLabel("I signed the Supreme Q nomination agreement").check();
   await page.getByRole("button", { name: "Continue to checkout" }).click();
-  await expect(page.getByRole("heading", { name: "Checkout handoff" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
+  await expect(page.getByText(/Stub checkout/)).toBeVisible();
 });
 
 test("payout ledger shows stakeholder cards and optional trainer toggle", async ({ page }) => {
@@ -80,12 +81,12 @@ test("payout ledger shows stakeholder cards and optional trainer toggle", async 
   await expect(page.getByRole("heading", { name: "Payout ledger" })).toBeVisible();
   await expect(page.getByText("Owner", { exact: true })).toBeVisible();
   await expect(page.getByText("Breeder", { exact: true })).toBeVisible();
-  await expect(page.getByText("Stallion Owner")).toBeVisible();
+  await expect(page.getByText("Stallion Owner", { exact: true })).toBeVisible();
   await expect(page.getByText("Trainer", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Show Trainer" }).click();
   await expect(page.getByText("Trainer", { exact: true })).toBeVisible();
   await expect(page.getByText(/W-9/).first()).toBeVisible();
-  await expect(page.getByText(/Stripe Connect/).first()).toBeVisible();
+  await expect(page.getByText(/Connect/).first()).toBeVisible();
 });
 
 test("pending sustaining fee horses show the fee pill on the profile", async ({ page }) => {

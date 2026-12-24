@@ -1,16 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchPayoutLedger, isAbortError } from "./api";
 import { challengeUsesMock } from "./config";
-import { money, moneyExact, ordinal } from "./format";
+import { moneyExact, ordinal } from "./format";
 import type { PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
 
-function statusLabel(value: string): string {
-  if (value === "complete") return "Complete";
-  if (value === "pending") return "Pending";
-  return "Not started";
+const ROLE_LABEL: Record<StakeholderRole, string> = {
+  owner: "Owner",
+  breeder: "Breeder",
+  stallion: "Stallion Owner",
+  trainer: "Trainer",
+  jockey: "Jockey",
+};
+
+function statusWords(value: string): string {
+  return value.replace(/_/g, " ");
 }
 
 export default function PayoutLedgerPage() {
@@ -32,23 +38,38 @@ export default function PayoutLedgerPage() {
     return () => controller.abort();
   }, []);
 
-  const visible = (ledger?.stakeholders ?? []).filter((card) => {
+  const cards = useMemo(() => {
+    const roles: StakeholderRole[] = ["owner", "breeder", "stallion", "trainer", "jockey"];
+    return roles.map((role) => {
+      const rows = (ledger?.horses ?? []).flatMap((horse) =>
+        horse.stakeholders.filter((item) => item.role === role).map((item) => ({ ...item, payoutStatus: horse.payoutStatus })),
+      );
+      const amount = rows.reduce((sum, row) => sum + row.amount, 0);
+      const disbursed = rows.filter((row) => row.payoutStatus === "disbursed").reduce((sum, row) => sum + row.amount, 0);
+      const sample = rows[0];
+      return {
+        role,
+        label: ROLE_LABEL[role],
+        amount,
+        disbursed,
+        connectStatus: sample?.connectStatus ?? "not_configured",
+        w9Status: sample?.w9Status ?? "not_started",
+      };
+    });
+  }, [ledger]);
+
+  const visible = cards.filter((card) => {
     if (card.role === "trainer") return showTrainer;
     if (card.role === "jockey") return showJockey;
     return true;
   });
-
-  const toggle = (role: StakeholderRole) => {
-    if (role === "trainer") setShowTrainer((value) => !value);
-    if (role === "jockey") setShowJockey((value) => !value);
-  };
 
   return (
     <div className="sq-page">
       <header className="sq-hero">
         <p className="sq-kicker">Supreme Q Racing Challenge</p>
         <h1>Payout ledger</h1>
-        <p className="sq-lede">Projected stakeholder shares for this quarter, with W-9 and Stripe Connect status.</p>
+        <p className="sq-lede">Stakeholder amounts for this quarter, with W-9 and Connect status from the payout ledger.</p>
         {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
         <nav className="sq-subnav" aria-label="Challenge pages">
           <Link to="/challenge">Leaderboard</Link>
@@ -56,10 +77,10 @@ export default function PayoutLedgerPage() {
           <Link to="/challenge/payouts">Payout ledger</Link>
         </nav>
         <div className="sq-choice-row">
-          <button type="button" className={`sq-choice${showTrainer ? " is-on" : ""}`} onClick={() => toggle("trainer")}>
+          <button type="button" className={`sq-choice${showTrainer ? " is-on" : ""}`} onClick={() => setShowTrainer((value) => !value)}>
             {showTrainer ? "Hide Trainer" : "Show Trainer"}
           </button>
-          <button type="button" className={`sq-choice${showJockey ? " is-on" : ""}`} onClick={() => toggle("jockey")}>
+          <button type="button" className={`sq-choice${showJockey ? " is-on" : ""}`} onClick={() => setShowJockey((value) => !value)}>
             {showJockey ? "Hide Jockey" : "Show Jockey"}
           </button>
         </div>
@@ -70,36 +91,33 @@ export default function PayoutLedgerPage() {
 
       {ledger ? (
         <>
-          <p className="sq-pool-sub sq-ledger-status">
-            {ledger.quarter} · {ledger.payoutStatus}
-          </p>
+          <p className="sq-pool-sub sq-ledger-status">{ledger.quarter}</p>
           <div className="sq-stake-grid">
             {visible.map((card) => (
               <article key={card.role} className="sq-stake-card">
                 <p className="sq-pool-label">{card.label}</p>
-                <p className="sq-stake-pct">{card.payoutPct}%</p>
                 <p>
-                  Projected <strong className="sq-emerald">{moneyExact(card.projectedAmount)}</strong>
+                  Amount <strong className="sq-emerald">{moneyExact(card.amount)}</strong>
                 </p>
                 <p>
-                  Disbursed <strong>{money(card.disbursedAmount)}</strong>
+                  Disbursed <strong>{moneyExact(card.disbursed)}</strong>
                 </p>
-                <p className={`sq-status sq-status-${card.w9Status === "complete" ? "ok" : "warn"}`}>W-9 {statusLabel(card.w9Status)}</p>
-                <p className={`sq-status sq-status-${card.stripeConnectStatus === "complete" ? "ok" : "warn"}`}>
-                  Stripe Connect {statusLabel(card.stripeConnectStatus)}
+                <p className={`sq-status sq-status-${card.w9Status === "complete" ? "ok" : "warn"}`}>W-9 {statusWords(card.w9Status)}</p>
+                <p className={`sq-status sq-status-${card.connectStatus === "ready" ? "ok" : "warn"}`}>
+                  Connect {statusWords(card.connectStatus)}
                 </p>
               </article>
             ))}
           </div>
           <ol className="sq-rows">
             {ledger.horses.map((horse) => (
-              <li key={horse.horseId} className="sq-panel">
+              <li key={horse.payoutId || horse.horseId} className="sq-panel">
                 <strong>
-                  {horse.horseName} · {DIVISION_LABELS[horse.division]} · {ordinal(horse.rank)}
+                  {horse.horseName} · {DIVISION_LABELS[horse.division]} · {ordinal(horse.rank)} · {horse.payoutStatus}
                 </strong>
                 <p className="sq-pool-sub">
-                  Award {moneyExact(horse.totalAward)} · Owner {moneyExact(horse.ownerShare)} · Breeder {moneyExact(horse.breederShare)} ·
-                  Stallion {moneyExact(horse.stallionShare)}
+                  Award {moneyExact(horse.totalAward)}
+                  {horse.stakeholders.map((item) => ` · ${ROLE_LABEL[item.role]} ${moneyExact(item.amount)}`).join("")}
                 </p>
               </li>
             ))}

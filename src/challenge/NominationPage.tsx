@@ -1,49 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { fetchNominationCatalog, isAbortError, joinWaitlist, submitNomination } from "./api";
+import { Link } from "react-router-dom";
+import { fetchSlotScarcity, isAbortError, submitNomination } from "./api";
 import { challengeUsesMock } from "./config";
 import { money } from "./format";
-import { nominationFee } from "./mockStage3";
-import type { AgeCategory, NominateResponse, NominationCatalog } from "./types";
+import { MOCK_FEES, mockNominationCatalog, nominationFee } from "./mockStage3";
+import type { AgeCategory, NominateCheckout, SlotScarcity } from "./types";
+import { isNominateWaitlist } from "./types";
 import "./challenge.css";
 
 const STEPS = ["Kind", "Details", "Cart", "E-sign", "Checkout"] as const;
 
 export default function NominationPage() {
-  const [params] = useSearchParams();
-  const checkoutId = params.get("checkout");
-  const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
+  const mockCatalog = challengeUsesMock() ? mockNominationCatalog() : null;
+  const [slots, setSlots] = useState<SlotScarcity | null>(null);
   const [error, setError] = useState("");
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<"offspring" | "stallion_slot">("offspring");
-  const [horseId, setHorseId] = useState("");
-  const [sireSlotId, setSireSlotId] = useState("");
-  const [damName, setDamName] = useState("");
-  const [foalYear, setFoalYear] = useState(2026);
-  const [ageCategory, setAgeCategory] = useState<AgeCategory>("weanling");
+  const [horseId, setHorseId] = useState(mockCatalog?.horses[0]?.horseId ?? "");
+  const [sireSlotId, setSireSlotId] = useState(mockCatalog?.slots[0]?.sireSlotId ?? "");
+  const [damName, setDamName] = useState(mockCatalog?.horses[0]?.damName ?? "");
+  const [foalYear, setFoalYear] = useState(mockCatalog?.horses[0]?.foalYear ?? 2026);
+  const [ageCategory, setAgeCategory] = useState<AgeCategory>(mockCatalog?.horses[0]?.ageCategory ?? "weanling");
   const [pendingPapers, setPendingPapers] = useState(false);
   const [registrationNumber, setRegistrationNumber] = useState("");
   const [stallionName, setStallionName] = useState("");
   const [equibaseSireId, setEquibaseSireId] = useState("");
   const [autoPay, setAutoPay] = useState(true);
   const [signed, setSigned] = useState(false);
-  const [result, setResult] = useState<NominateResponse | null>(null);
+  const [result, setResult] = useState<NominateCheckout | null>(null);
   const [waitlistNote, setWaitlistNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchNominationCatalog(controller.signal)
+    fetchSlotScarcity(controller.signal)
       .then((next) => {
-        if (controller.signal.aborted) return;
-        setCatalog(next);
-        if (next.horses[0]) {
-          setHorseId(next.horses[0].horseId);
-          setDamName(next.horses[0].damName);
-          setFoalYear(next.horses[0].foalYear);
-          setAgeCategory(next.horses[0].ageCategory);
-        }
-        if (next.slots[0]) setSireSlotId(next.slots[0].sireSlotId);
+        if (!controller.signal.aborted) setSlots(next);
       })
       .catch((reason) => {
         if (isAbortError(reason, controller.signal)) return;
@@ -52,17 +44,15 @@ export default function NominationPage() {
     return () => controller.abort();
   }, []);
 
-  const slotsFull = Boolean(catalog && catalog.activeStallionSlots >= catalog.maxStallionSlots);
-  const fees = catalog?.fees;
+  const slotsFull = Boolean(slots && slots.filled >= slots.max);
   const cartTotal = useMemo(() => {
-    if (!fees) return 0;
-    if (kind === "stallion_slot") return fees.stallionAnnualFee;
-    return nominationFee(ageCategory, fees) + (autoPay ? fees.quarterlySustainingFee : 0);
-  }, [fees, kind, ageCategory, autoPay]);
+    if (kind === "stallion_slot") return MOCK_FEES.stallionAnnualFee;
+    return nominationFee(ageCategory) + (autoPay ? MOCK_FEES.quarterlySustainingFee : 0);
+  }, [kind, ageCategory, autoPay]);
 
   const pickHorse = (id: string) => {
     setHorseId(id);
-    const horse = catalog?.horses.find((item) => item.horseId === id);
+    const horse = mockCatalog?.horses.find((item) => item.horseId === id);
     if (!horse) return;
     setDamName(horse.damName);
     setFoalYear(horse.foalYear);
@@ -86,6 +76,10 @@ export default function NominationPage() {
               registrationNumber: pendingPapers ? undefined : registrationNumber || undefined,
               autoPaySustaining: autoPay,
             });
+      if (isNominateWaitlist(next)) {
+        setWaitlistNote(`Waitlisted. ${next.filled} / ${next.max} slots filled, ${next.waitlistCount} on the waitlist.`);
+        return;
+      }
       setResult(next);
       setStep(3);
     } catch (reason) {
@@ -95,29 +89,35 @@ export default function NominationPage() {
     }
   };
 
+  const joinWaitlist = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const next = await submitNomination({
+        kind: "stallion_slot",
+        stallionName: stallionName || "Waitlist stallion",
+        equibaseSireId: equibaseSireId || "pending",
+      });
+      if (isNominateWaitlist(next)) {
+        setWaitlistNote(`Waitlisted. ${next.waitlistCount} on the waitlist.`);
+        return;
+      }
+      setResult(next);
+      setStep(3);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The waitlist request could not be sent.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handoff = () => {
-    const url = result?.checkoutUrl;
-    if (url) {
-      window.location.assign(url);
+    if (result?.checkoutUrl) {
+      window.location.assign(result.checkoutUrl);
       return;
     }
     setStep(4);
   };
-
-  if (checkoutId) {
-    return (
-      <div className="sq-page">
-        <header className="sq-hero">
-          <p className="sq-kicker">Supreme Q Racing Challenge</p>
-          <h1>Checkout handoff</h1>
-          <p className="sq-lede">Mock checkout for nomination {checkoutId}. Live mode redirects to the URL the backend returns.</p>
-          <Link className="sq-text-link" to="/challenge">
-            Back to leaderboard
-          </Link>
-        </header>
-      </div>
-    );
-  }
 
   return (
     <div className="sq-page">
@@ -131,26 +131,21 @@ export default function NominationPage() {
           <Link to="/challenge/nominate">Nominate</Link>
           <Link to="/challenge/payouts">Payout ledger</Link>
         </nav>
-        {catalog ? (
+        {slots ? (
           <div className="sq-slot-card">
             <p className="sq-pool-label">Stallion slots</p>
             <p className="sq-slot-count">
-              {catalog.activeStallionSlots} / {catalog.maxStallionSlots} Slots Filled
+              {slots.filled} / {slots.max} Slots Filled
+            </p>
+            <p className="sq-pool-sub">
+              {slots.open} open · {slots.waitlistCount} waitlisted
             </p>
             {slotsFull ? (
-              <button
-                type="button"
-                className="sq-primary"
-                onClick={() => {
-                  void joinWaitlist({ stallionName: stallionName || "Waitlist stallion", equibaseSireId: equibaseSireId || "pending" }).then(
-                    (row) => setWaitlistNote(`Waitlisted at position ${row.position}.`),
-                  );
-                }}
-              >
+              <button type="button" className="sq-primary" onClick={() => void joinWaitlist()} disabled={busy}>
                 Join the waitlist
               </button>
             ) : (
-              <p className="sq-pool-sub">Slots remain open. A full book shows the waitlist call to action.</p>
+              <p className="sq-pool-sub">Slots remain open. A full book sends stallion applications to the waitlist.</p>
             )}
             {waitlistNote ? <p className="sq-pool-sub">{waitlistNote}</p> : null}
           </div>
@@ -175,7 +170,7 @@ export default function NominationPage() {
               Offspring nomination
             </button>
             <button type="button" className={`sq-choice${kind === "stallion_slot" ? " is-on" : ""}`} onClick={() => setKind("stallion_slot")}>
-              Stallion slot · {money(fees?.stallionAnnualFee ?? 5000)}
+              Stallion slot · {money(MOCK_FEES.stallionAnnualFee)}
             </button>
           </div>
           <button type="button" className="sq-primary" onClick={() => setStep(1)}>
@@ -200,26 +195,43 @@ export default function NominationPage() {
             </>
           ) : (
             <>
-              <label>
-                Horse
-                <select value={horseId} onChange={(event) => pickHorse(event.target.value)}>
-                  {(catalog?.horses ?? []).map((horse) => (
-                    <option key={horse.horseId} value={horse.horseId}>
-                      {horse.horseName}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Sire slot
-                <select value={sireSlotId} onChange={(event) => setSireSlotId(event.target.value)}>
-                  {(catalog?.slots ?? []).map((slot) => (
-                    <option key={slot.sireSlotId} value={slot.sireSlotId}>
-                      {slot.stallionName}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {mockCatalog ? (
+                <>
+                  <p className="sq-pool-sub">Mock-only horse and sire lists. The live API has no nomination catalog.</p>
+                  <label>
+                    Horse
+                    <select value={horseId} onChange={(event) => pickHorse(event.target.value)}>
+                      {mockCatalog.horses.map((horse) => (
+                        <option key={horse.horseId} value={horse.horseId}>
+                          {horse.horseName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Sire slot
+                    <select value={sireSlotId} onChange={(event) => setSireSlotId(event.target.value)}>
+                      {mockCatalog.slots.map((slot) => (
+                        <option key={slot.sireSlotId} value={slot.sireSlotId}>
+                          {slot.stallionName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <>
+                  <p className="sq-pool-sub">The live API has no nomination catalog. Enter the horse id and sire slot id.</p>
+                  <label>
+                    Horse id
+                    <input value={horseId} onChange={(event) => setHorseId(event.target.value)} />
+                  </label>
+                  <label>
+                    Sire slot id
+                    <input value={sireSlotId} onChange={(event) => setSireSlotId(event.target.value)} />
+                  </label>
+                </>
+              )}
               <label>
                 Dam
                 <input value={damName} onChange={(event) => setDamName(event.target.value)} />
@@ -231,9 +243,9 @@ export default function NominationPage() {
               <label>
                 Age category
                 <select value={ageCategory} onChange={(event) => setAgeCategory(event.target.value as AgeCategory)}>
-                  <option value="weanling">Weanling · {money(fees?.weanlingFee ?? 700)}</option>
-                  <option value="yearling">Yearling · {money(fees?.yearlingFee ?? 700)}</option>
-                  <option value="2yo">2YO Entry · {money(fees?.twoYoEntryFee ?? 1000)}</option>
+                  <option value="weanling">Weanling · {money(MOCK_FEES.weanlingFee)}</option>
+                  <option value="yearling">Yearling · {money(MOCK_FEES.yearlingFee)}</option>
+                  <option value="2yo">2YO Entry · {money(MOCK_FEES.twoYoEntryFee)}</option>
                 </select>
               </label>
               <label className="sq-check">
@@ -268,16 +280,15 @@ export default function NominationPage() {
         <section className="sq-panel">
           <h2>Nomination cart</h2>
           {kind === "stallion_slot" ? (
-            <p>Stallion annual fee {money(fees?.stallionAnnualFee ?? 5000)}</p>
+            <p>Stallion annual fee {money(MOCK_FEES.stallionAnnualFee)}</p>
           ) : (
             <>
               <p>
-                {ageCategory === "weanling" ? "Weanling" : ageCategory === "yearling" ? "Yearling" : "2YO Entry"}{" "}
-                {money(nominationFee(ageCategory, fees))}
+                {ageCategory === "weanling" ? "Weanling" : ageCategory === "yearling" ? "Yearling" : "2YO Entry"} {money(nominationFee(ageCategory))}
               </p>
               <label className="sq-check">
                 <input type="checkbox" checked={autoPay} onChange={(event) => setAutoPay(event.target.checked)} />
-                Auto-pay Quarterly Sustaining {money(fees?.quarterlySustainingFee ?? 500)}
+                Auto-pay Quarterly Sustaining {money(MOCK_FEES.quarterlySustainingFee)}
               </label>
             </>
           )}
@@ -299,6 +310,7 @@ export default function NominationPage() {
           <p>
             Status {result.status}. Payment intent {result.paymentIntentId}. Amount {money(result.amount)}.
           </p>
+          {result.sustaining ? <p>Sustaining checkout is included. Amount {money(result.sustaining.amount)}.</p> : null}
           {result.eSignUrl ? (
             <p>
               Agreement link:{" "}
@@ -320,7 +332,11 @@ export default function NominationPage() {
       {step === 4 ? (
         <section className="sq-panel">
           <h2>Checkout</h2>
-          <p>The backend did not return a checkout URL. Payment intent {result?.paymentIntentId ?? "—"} is ready for Stripe Checkout.</p>
+          <p>
+            {result?.stub
+              ? `Stub checkout. Payment intent ${result.paymentIntentId} is ready. Stripe test Checkout appears when the backend has test keys.`
+              : "Checkout URL was empty."}
+          </p>
         </section>
       ) : null}
     </div>

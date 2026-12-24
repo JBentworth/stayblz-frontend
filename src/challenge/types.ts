@@ -138,7 +138,15 @@ export type HorseChallengeProfile = {
   races: RaceLogEntry[];
 };
 
-/** POST /api/challenge/nominate request — matches backend stubNominate. */
+/** GET /api/challenge/slots */
+export type SlotScarcity = {
+  filled: number;
+  max: number;
+  open: number;
+  waitlistCount: number;
+};
+
+/** POST /api/challenge/nominate request — matches backend nominateChallenge. */
 export type NominateRequest =
   | {
       kind: "stallion_slot";
@@ -154,105 +162,90 @@ export type NominateRequest =
       ageCategory: AgeCategory;
       registrationNumber?: string;
       autoPaySustaining?: boolean;
+    }
+  | {
+      kind: "sustaining";
+      nominationId?: string;
+      horseId?: string;
     };
 
-/** POST /api/challenge/nominate response. checkoutUrl is a frontend guess until Stage 3 lands. */
-export type NominateResponse = {
+export type NominateCheckout = {
   stub: boolean;
-  kind: "stallion_slot" | "offspring";
+  kind: "stallion_slot" | "offspring" | "sustaining";
+  slotId?: string;
   applicationId?: string;
   nominationId?: string;
+  paymentId: string;
   paymentIntentId: string;
+  checkoutUrl: string | null;
   eSignUrl: string;
-  checkoutUrl?: string;
+  envelopeId: string;
   amount: number;
   maxStallionSlots?: number;
   sustainingFee?: number;
+  sustaining?: NominateCheckout | null;
   pendingRegistration?: boolean;
+  subscription?: boolean;
   status: string;
 };
 
-export type WaitlistRequest = {
-  stallionName: string;
-  equibaseSireId: string;
-};
-
-export type WaitlistResponse = {
+export type NominateWaitlist = {
+  waitlisted: true;
+  kind: "stallion_slot";
   waitlistId: string;
+  filled: number;
+  max: number;
+  waitlistCount: number;
   status: "waitlisted";
-  position: number;
 };
 
+export type NominateResponse = NominateCheckout | NominateWaitlist;
+
+export function isNominateWaitlist(value: NominateResponse): value is NominateWaitlist {
+  return "waitlisted" in value && value.waitlisted === true;
+}
+
+/** Spec fee defaults. Backend PR #300 has no public fee-config route. */
 export type ChallengeFees = {
   stallionAnnualFee: number;
   weanlingFee: number;
   yearlingFee: number;
   twoYoEntryFee: number;
   quarterlySustainingFee: number;
-  ownerPayoutPct: number;
-  breederPayoutPct: number;
-  stallionPayoutPct: number;
-  trainerPayoutPct: number;
-  jockeyPayoutPct: number;
 };
 
-export type StallionSlotOption = {
-  sireSlotId: string;
-  stallionName: string;
-  equibaseSireId: string;
-  slotNumber: number;
-  status: "active" | "grace_period" | "inactive";
+/** Mock-only picker data. The backend has no nomination-catalog route. */
+export type MockNominationCatalog = {
+  slots: Array<{ sireSlotId: string; stallionName: string }>;
+  horses: Array<{ horseId: string; horseName: string; damName: string; foalYear: number; ageCategory: AgeCategory }>;
 };
-
-export type NominationHorseOption = {
-  horseId: string;
-  horseName: string;
-  damName: string;
-  foalYear: number;
-  ageCategory: AgeCategory;
-};
-
-export type NominationCatalog = {
-  fees: ChallengeFees;
-  slots: StallionSlotOption[];
-  horses: NominationHorseOption[];
-  activeStallionSlots: number;
-  maxStallionSlots: number;
-};
-
-export type OnboardingStatus = "not_started" | "pending" | "complete";
 
 export type StakeholderRole = "owner" | "breeder" | "stallion" | "trainer" | "jockey";
 
-export type StakeholderLedgerCard = {
+/** GET /api/challenge/payout-ledger horses[].stakeholders[] */
+export type PayoutStakeholder = {
   role: StakeholderRole;
-  label: string;
-  payoutPct: number;
-  optional: boolean;
-  projectedAmount: number;
-  disbursedAmount: number;
-  w9Status: OnboardingStatus;
-  stripeConnectStatus: OnboardingStatus;
+  amount: number;
+  userId: string | null;
+  connectStatus: string;
+  w9Status: string;
+  stripeAccountId: string | null;
 };
 
 export type PayoutHorseRow = {
+  payoutId: string;
+  quarter: string;
+  division: ChallengeDivision;
   horseId: string;
   horseName: string;
-  division: ChallengeDivision;
   rank: number;
   totalAward: number;
-  ownerShare: number;
-  breederShare: number;
-  stallionShare: number;
-  trainerShare: number;
-  jockeyShare: number;
   payoutStatus: "provisional" | "locked" | "disbursed";
+  stakeholders: PayoutStakeholder[];
 };
 
 export type PayoutLedger = {
   quarter: string;
-  payoutStatus: "provisional" | "locked" | "disbursed";
-  stakeholders: StakeholderLedgerCard[];
   horses: PayoutHorseRow[];
 };
 

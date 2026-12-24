@@ -2,20 +2,21 @@ import { asRaceClass, pointBreakdown } from "./points";
 import type {
   ChallengeBadge,
   ChallengeDivision,
-  ChallengeFees,
   HorseChallengeProfile,
   LastRace,
   LeaderboardHorse,
   LeaderboardResponse,
+  NominateCheckout,
   NominateResponse,
-  NominationCatalog,
+  PayoutHorseRow,
   PayoutLedger,
+  PayoutStakeholder,
   PoolSummary,
   RaceLogEntry,
-  StakeholderLedgerCard,
-  WaitlistResponse,
+  SlotScarcity,
 } from "./types";
-import { CHALLENGE_BADGES, isChallengeDivision } from "./types";
+import { isChallengeDivision } from "./types";
+import { CHALLENGE_BADGES } from "./types";
 
 function rec(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -175,130 +176,95 @@ export function parseHorseProfile(body: unknown, fallbackQuarter: string): Horse
   };
 }
 
-export function parseNominateResponse(body: unknown): NominateResponse {
+export function parseSlotScarcity(body: unknown): SlotScarcity {
   const src = rec(body);
   return {
+    filled: num(src.filled),
+    max: num(src.max, 60),
+    open: num(src.open),
+    waitlistCount: num(src.waitlistCount),
+  };
+}
+
+function parseCheckout(body: unknown): NominateCheckout {
+  const src = rec(body);
+  const kind = src.kind === "stallion_slot" || src.kind === "sustaining" ? src.kind : "offspring";
+  return {
     stub: bool(src.stub, true),
-    kind: src.kind === "stallion_slot" ? "stallion_slot" : "offspring",
+    kind,
+    slotId: str(src.slotId) || undefined,
     applicationId: str(src.applicationId) || undefined,
     nominationId: str(src.nominationId) || undefined,
+    paymentId: str(src.paymentId),
     paymentIntentId: str(src.paymentIntentId),
+    checkoutUrl: src.checkoutUrl == null || src.checkoutUrl === "" ? null : str(src.checkoutUrl),
     eSignUrl: str(src.eSignUrl),
-    checkoutUrl: str(src.checkoutUrl) || undefined,
+    envelopeId: str(src.envelopeId),
     amount: num(src.amount),
     maxStallionSlots: src.maxStallionSlots == null ? undefined : num(src.maxStallionSlots),
     sustainingFee: src.sustainingFee == null ? undefined : num(src.sustainingFee),
+    sustaining: src.sustaining && typeof src.sustaining === "object" ? parseCheckout(src.sustaining) : null,
     pendingRegistration: src.pendingRegistration == null ? undefined : bool(src.pendingRegistration),
+    subscription: src.subscription == null ? undefined : bool(src.subscription),
     status: str(src.status, "pending_payment"),
   };
 }
 
-export function parseWaitlistResponse(body: unknown): WaitlistResponse {
+export function parseNominateResponse(body: unknown): NominateResponse {
   const src = rec(body);
-  return {
-    waitlistId: str(src.waitlistId),
-    status: "waitlisted",
-    position: num(src.position, 1),
-  };
+  if (bool(src.waitlisted)) {
+    return {
+      waitlisted: true,
+      kind: "stallion_slot",
+      waitlistId: str(src.waitlistId),
+      filled: num(src.filled),
+      max: num(src.max, 60),
+      waitlistCount: num(src.waitlistCount),
+      status: "waitlisted",
+    };
+  }
+  return parseCheckout(body);
 }
 
-export function parseFees(value: unknown): ChallengeFees {
-  const src = rec(value);
-  return {
-    stallionAnnualFee: num(src.stallionAnnualFee, 5000),
-    weanlingFee: num(src.weanlingFee, 700),
-    yearlingFee: num(src.yearlingFee, 700),
-    twoYoEntryFee: num(src.twoYoEntryFee, 1000),
-    quarterlySustainingFee: num(src.quarterlySustainingFee, 500),
-    ownerPayoutPct: num(src.ownerPayoutPct, 80),
-    breederPayoutPct: num(src.breederPayoutPct, 10),
-    stallionPayoutPct: num(src.stallionPayoutPct, 10),
-    trainerPayoutPct: num(src.trainerPayoutPct, 0),
-    jockeyPayoutPct: num(src.jockeyPayoutPct, 0),
-  };
-}
-
-export function parseNominationCatalog(body: unknown): NominationCatalog {
-  const src = rec(body);
-  const slots = Array.isArray(src.slots)
-    ? src.slots.map((item) => {
-        const row = rec(item);
-        return {
-          sireSlotId: str(row.sireSlotId),
-          stallionName: str(row.stallionName),
-          equibaseSireId: str(row.equibaseSireId),
-          slotNumber: num(row.slotNumber),
-          status: row.status === "grace_period" || row.status === "inactive" ? row.status : "active",
-        } as const;
-      }).filter((slot) => slot.sireSlotId && slot.stallionName)
-    : [];
-  const horses = Array.isArray(src.horses)
-    ? src.horses.map((item) => {
-        const row = rec(item);
-        const age = str(row.ageCategory, "2yo");
-        return {
-          horseId: str(row.horseId),
-          horseName: str(row.horseName),
-          damName: str(row.damName),
-          foalYear: num(row.foalYear),
-          ageCategory: age === "weanling" || age === "yearling" || age === "3yo" || age === "4yo_plus" ? age : "2yo",
-        } as const;
-      }).filter((horse) => horse.horseId && horse.horseName)
-    : [];
-  return {
-    fees: parseFees(src.fees),
-    slots,
-    horses,
-    activeStallionSlots: num(src.activeStallionSlots),
-    maxStallionSlots: num(src.maxStallionSlots, 60),
-  };
-}
-
-function parseStakeholder(value: unknown): StakeholderLedgerCard | null {
+function parseStakeholder(value: unknown): PayoutStakeholder | null {
   const row = rec(value);
   const role = str(row.role);
   if (role !== "owner" && role !== "breeder" && role !== "stallion" && role !== "trainer" && role !== "jockey") return null;
-  const onboard = (raw: unknown): StakeholderLedgerCard["w9Status"] =>
-    raw === "pending" || raw === "complete" ? raw : "not_started";
   return {
     role,
-    label: str(row.label, role),
-    payoutPct: num(row.payoutPct),
-    optional: bool(row.optional),
-    projectedAmount: num(row.projectedAmount),
-    disbursedAmount: num(row.disbursedAmount),
-    w9Status: onboard(row.w9Status),
-    stripeConnectStatus: onboard(row.stripeConnectStatus),
+    amount: num(row.amount),
+    userId: str(row.userId) || null,
+    connectStatus: str(row.connectStatus, "not_configured"),
+    w9Status: str(row.w9Status, "not_started"),
+    stripeAccountId: str(row.stripeAccountId) || null,
   };
 }
 
 export function parsePayoutLedger(body: unknown, fallbackQuarter: string): PayoutLedger {
   const src = rec(body);
-  const status = str(src.payoutStatus, "provisional");
-  return {
-    quarter: str(src.quarter, fallbackQuarter),
-    payoutStatus: status === "locked" || status === "disbursed" ? status : "provisional",
-    stakeholders: Array.isArray(src.stakeholders)
-      ? src.stakeholders.map(parseStakeholder).filter((card): card is StakeholderLedgerCard => !!card)
-      : [],
-    horses: Array.isArray(src.horses)
-      ? src.horses.map((item) => {
+  const horses: PayoutHorseRow[] = Array.isArray(src.horses)
+    ? src.horses
+        .map((item) => {
           const row = rec(item);
           const divisionRaw = str(row.division);
           return {
+            payoutId: str(row.payoutId),
+            quarter: str(row.quarter, fallbackQuarter),
+            division: isChallengeDivision(divisionRaw) ? divisionRaw : "2YO_CG",
             horseId: str(row.horseId),
             horseName: str(row.horseName),
-            division: isChallengeDivision(divisionRaw) ? divisionRaw : "2YO_CG",
             rank: num(row.rank),
             totalAward: num(row.totalAward),
-            ownerShare: num(row.ownerShare),
-            breederShare: num(row.breederShare),
-            stallionShare: num(row.stallionShare),
-            trainerShare: num(row.trainerShare),
-            jockeyShare: num(row.jockeyShare),
             payoutStatus: row.payoutStatus === "locked" || row.payoutStatus === "disbursed" ? row.payoutStatus : "provisional",
-          } as const;
-        }).filter((row) => row.horseId && row.horseName)
-      : [],
+            stakeholders: Array.isArray(row.stakeholders)
+              ? row.stakeholders.map(parseStakeholder).filter((card): card is PayoutStakeholder => !!card)
+              : [],
+          } satisfies PayoutHorseRow;
+        })
+        .filter((row) => row.horseId && row.horseName)
+    : [];
+  return {
+    quarter: str(src.quarter, fallbackQuarter),
+    horses,
   };
 }

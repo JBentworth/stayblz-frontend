@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { awardedRacePoints, fieldBonus, pointBreakdown, purseShare, rawRacePoints } from "../src/challenge/points.ts";
 import { mockHorseCount, mockHorseProfile, mockLeaderboard, mockPoolSummary } from "../src/challenge/mockData.ts";
-import { parseLeaderboard, parsePoolSummary } from "../src/challenge/parse.ts";
+import { parseLeaderboard, parseNominateResponse, parsePayoutLedger, parsePoolSummary, parseSlotScarcity } from "../src/challenge/parse.ts";
+import { isNominateWaitlist } from "../src/challenge/types.ts";
 import { CHALLENGE_DIVISIONS } from "../src/challenge/types.ts";
 
 test("allowance win with eight horses beaten matches the spec example", () => {
@@ -113,4 +114,52 @@ test("pool-summary and leaderboard parsers read the backend camelCase contract",
   assert.equal(board.horses[0].rankDelta, 2);
   assert.equal(board.horses[0].totalPoints, 49.75);
   assert.equal(board.horses[0].lastRace?.trackCode, "ALB");
+});
+
+test("slots, nominate, and payout-ledger parsers match backend PR #300", () => {
+  const slots = parseSlotScarcity({ filled: 59, max: 60, open: 1, waitlistCount: 0 });
+  assert.equal(slots.open, 1);
+  const nominated = parseNominateResponse({
+    stub: true,
+    kind: "offspring",
+    nominationId: "nom-1",
+    paymentId: "pay-1",
+    paymentIntentId: "pi_stub_1",
+    checkoutUrl: null,
+    eSignUrl: "https://stayblz-app.com/challenge/esign/stub/1",
+    envelopeId: "env-1",
+    amount: 1000,
+    sustainingFee: 500,
+    status: "pending_reg",
+  });
+  assert.equal(isNominateWaitlist(nominated), false);
+  if (!isNominateWaitlist(nominated)) assert.equal(nominated.checkoutUrl, null);
+  const waitlisted = parseNominateResponse({
+    waitlisted: true,
+    kind: "stallion_slot",
+    waitlistId: "wait-1",
+    filled: 60,
+    max: 60,
+    waitlistCount: 2,
+    status: "waitlisted",
+  });
+  assert.equal(isNominateWaitlist(waitlisted), true);
+  const ledger = parsePayoutLedger(
+    {
+      quarter: "2027-Q1",
+      horses: [
+        {
+          payoutId: "pay-1",
+          horseId: "h1",
+          horseName: "Fire Moon 9",
+          rank: 1,
+          totalAward: 22325.63,
+          payoutStatus: "provisional",
+          stakeholders: [{ role: "owner", amount: 17860.5, userId: "u1", connectStatus: "not_configured", w9Status: "not_started", stripeAccountId: null }],
+        },
+      ],
+    },
+    "2027-Q1",
+  );
+  assert.equal(ledger.horses[0].stakeholders[0].connectStatus, "not_configured");
 });
