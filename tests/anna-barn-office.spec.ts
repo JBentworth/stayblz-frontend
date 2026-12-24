@@ -15,7 +15,21 @@ const overviewData = {
 };
 
 async function openBarn(page: Page, { approved = true, confirm = false, features = { barnAssistant: true, quickbooksImport: true } as Record<string, unknown> } = {}) {
-  const seen = { confirm: 0, cancel: 0, qbImport: 0, qbUndo: 0, qbUndoConfirm: false };
+  const seen = {
+    confirm: 0,
+    cancel: 0,
+    qbImport: 0,
+    qbUndo: 0,
+    qbUndoConfirm: false,
+    dayRates: 0,
+    passThrough: 0,
+    lateFees: 0,
+    applyLateFees: 0,
+    dayRatesConfirm: false,
+    passThroughConfirm: false,
+    lateFeesConfirm: false,
+    applyLateFeesConfirm: false,
+  };
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route: Route) => {
     const req = route.request();
@@ -87,8 +101,35 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
       seen.cancel += 1;
       return json({ ok: true });
     }
-    if (path === "/api/workspace/billing/day-rates") return json({ explanation: "The day rate is $95.00.", rates: { day_rate_cents: 9500, layup_rate_cents: null } });
-    if (path === "/api/workspace/billing/late-fees") return json({ explanation: "Late fee: $25.00 after 5 grace days." });
+    if (path === "/api/workspace/billing/day-rates") {
+      if (req.method() === "POST") {
+        seen.dayRates += 1;
+        seen.dayRatesConfirm = req.postDataJSON()?.confirm === true;
+        return json({ ok: true });
+      }
+      return json({ explanation: "The day rate is $95.00.", rates: { day_rate_cents: 9500, layup_rate_cents: null } });
+    }
+    if (path === "/api/workspace/billing/pass-through/read") {
+      return json({ summary: "Golden Gate exam $120.00", lines: [{ horseName: "Golden Gate", description: "exam", costCents: 12000, horseId: "h1111111-1111-4111-8111-111111111111" }] });
+    }
+    if (path === "/api/workspace/billing/pass-through") {
+      seen.passThrough += 1;
+      seen.passThroughConfirm = req.postDataJSON()?.confirm === true;
+      return json({ chargeId: "ch-pass" });
+    }
+    if (path === "/api/workspace/billing/late-fees") {
+      if (req.method() === "POST") {
+        seen.lateFees += 1;
+        seen.lateFeesConfirm = req.postDataJSON()?.confirm === true;
+        return json({ ok: true });
+      }
+      return json({ explanation: "Late fee: $25.00 after 5 grace days." });
+    }
+    if (path === "/api/workspace/billing/late-fees/apply") {
+      seen.applyLateFees += 1;
+      seen.applyLateFeesConfirm = req.postDataJSON()?.confirm === true;
+      return json({ created: [] });
+    }
     if (path === "/api/workspace/billing/horses") return json({ horses: [{ id: "h1111111-1111-4111-8111-111111111111", name: "Golden Gate", owners: [], billedBps: 0 }] });
     if (path.startsWith("/api/workspace/billing/statements/")) {
       return json({
@@ -286,4 +327,60 @@ test("setup flow, owner statement, and owner Anna render on desktop and phone", 
   await page.locator(".owner-anna").screenshot({ path: "/opt/cursor/artifacts/owner-anna-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".owner-anna").screenshot({ path: "/opt/cursor/artifacts/owner-anna-mobile.png" });
+});
+
+test("barnAssistant false hides extras, owner Anna, and statements", async ({ page }) => {
+  await openBarn(page, { features: { barnAssistant: false, quickbooksImport: true } });
+  await page.goto("/workspace/billing");
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Day rates, bills, and late fees" })).toHaveCount(0);
+  await page.goto("/workspace/billing/statements/h1111111-1111-4111-8111-111111111111");
+  await expect(page).toHaveURL(/\/workspace\/billing$/);
+  await expect(page.getByRole("heading", { name: "Golden Gate" })).toHaveCount(0);
+  await page.goto("/billing");
+  await expect(page.getByRole("button", { name: "Ask Anna about my bills" })).toHaveCount(0);
+});
+
+test("extras writes show a confirm card, Cancel writes nothing, Confirm posts confirm true", async ({ page }) => {
+  const seen = await openBarn(page);
+  await page.goto("/workspace/billing");
+  await expect(page.getByRole("heading", { name: "Day rates, bills, and late fees" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Save day rate" }).click();
+  await expect(page.getByRole("group", { name: "Confirm barn billing change" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(seen.dayRates).toBe(0);
+  await page.getByRole("button", { name: "Save day rate" }).click();
+  await page.getByRole("group", { name: "Confirm barn billing change" }).getByRole("button", { name: "Save day rate" }).click();
+  await expect(page.getByText("Day rate saved.")).toBeVisible();
+  expect(seen.dayRates).toBe(1);
+  expect(seen.dayRatesConfirm).toBe(true);
+
+  await page.getByLabel("Vet, farrier, or shipping bill").fill("Golden Gate exam $120");
+  await page.getByRole("button", { name: "Save pass-through bill" }).click();
+  await expect(page.getByRole("group", { name: "Confirm barn billing change" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(seen.passThrough).toBe(0);
+  await page.getByRole("button", { name: "Save pass-through bill" }).click();
+  await page.getByRole("group", { name: "Confirm barn billing change" }).getByRole("button", { name: "Save pass-through bill" }).click();
+  expect(seen.passThrough).toBe(1);
+  expect(seen.passThroughConfirm).toBe(true);
+
+  await page.getByRole("button", { name: "Save $25 late fee after 5 days" }).click();
+  await expect(page.getByRole("group", { name: "Confirm barn billing change" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(seen.lateFees).toBe(0);
+  await page.getByRole("button", { name: "Save $25 late fee after 5 days" }).click();
+  await page.getByRole("group", { name: "Confirm barn billing change" }).getByRole("button", { name: "Save late-fee rule" }).click();
+  expect(seen.lateFees).toBe(1);
+  expect(seen.lateFeesConfirm).toBe(true);
+
+  await page.getByRole("button", { name: "Approve late fees" }).click();
+  await expect(page.getByRole("group", { name: "Confirm barn billing change" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(seen.applyLateFees).toBe(0);
+  await page.getByRole("button", { name: "Approve late fees" }).click();
+  await page.getByRole("group", { name: "Confirm barn billing change" }).getByRole("button", { name: "Approve late fees" }).click();
+  expect(seen.applyLateFees).toBe(1);
+  expect(seen.applyLateFeesConfirm).toBe(true);
 });

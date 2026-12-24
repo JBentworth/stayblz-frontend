@@ -56,7 +56,7 @@ export default function AnnaShowcase({
             {proposed ? <p className="bl-muted">Proposed prices. The barn has not approved Anna yet.</p> : null}
             <p><strong>Anna add-on:</strong> {price.monthlySummary || `${money(price.monthlyCents)} per month per barn`} or {price.yearlySummary}</p>
             <p><strong>Founding barns:</strong> {price.foundingSummary}</p>
-            <p><strong>Anna Plus:</strong> {price.plusSummary} for owner-side Anna, a purse ledger, and year-end owner packets. Plus is not open yet.</p>
+            <p><strong>Anna Plus:</strong> {price.plusSummary} for a purse ledger and year-end owner packets. Plus is not open yet. Horse owners can already ask Anna about their own bills from Billing when Anna is on.</p>
             <p className="bl-muted">These are suggested Stayblz prices. The barn approves the current monthly price before Anna runs.</p>
           </>
         ) : (

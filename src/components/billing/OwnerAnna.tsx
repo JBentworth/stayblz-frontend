@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../../api";
+import { safeReturnTo } from "./PaidFeature";
 import "./stable/anna.css";
 
 /** Owner-side Anna. A barn client asks only about their own bills, horses, and nomination payments. */
@@ -18,7 +19,7 @@ export default function OwnerAnna() {
     try {
       const turn = await api.post<{ reply: string; payPath: string | null }>("/api/billing/anna/chat", { message });
       setLines((all) => [...all, turn.reply]);
-      setPayPath(turn.payPath);
+      setPayPath(safeReturnTo(turn.payPath));
       if (window.speechSynthesis) window.speechSynthesis.speak(new SpeechSynthesisUtterance(turn.reply));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Anna couldn't answer just now.");

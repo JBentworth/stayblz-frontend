@@ -20,7 +20,7 @@ import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
 import AskAnnaHow from "../components/billing/stable/AskAnnaHow";
-import { useFeatures } from "../features/flags";
+import { useFeatureGate, useFeatures } from "../features/flags";
 import "../components/billing/billing.css";
 
 const SECTIONS = [
@@ -41,6 +41,13 @@ function ClientRoute() {
 function InvoiceRoute({ fees, merchant, role }: { fees?: Parameters<typeof StableInvoiceDetail>[0]["fees"]; merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; role?: string }) {
   const { id = "" } = useParams();
   return <StableInvoiceDetail key={id} id={id} fees={fees} merchant={merchant} role={role} />;
+}
+
+function StatementsRoute() {
+  const { flags, ready } = useFeatureGate();
+  if (!ready) return <p className="bl-muted" role="status">Loading Barn Office…</p>;
+  if (!flags.barnAssistant) return <Navigate to="/workspace/billing" replace />;
+  return <HorseStatement />;
 }
 
 /** Nested Barn office pages use the section name so the Back chip can stay "Barn office". */
@@ -138,8 +145,8 @@ export default function StableBilling() {
         <Route path="clients/:id" element={<ClientRoute />} />
         <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />} />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
-        <Route path="statements" element={<HorseStatement />} />
-        <Route path="statements/:horseId" element={<HorseStatement />} />
+        <Route path="statements" element={<StatementsRoute />} />
+        <Route path="statements/:horseId" element={<StatementsRoute />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
       </Routes>
