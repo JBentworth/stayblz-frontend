@@ -3,6 +3,9 @@
 ## Race times and margins
 Before merge, `main` was `f448c886a00b523a2646b6932c1698adbbb3cad6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page post times and result margins. No schema or flag change.
 
+## Meetings load
+Before merge, `main` was `f448c886a00b523a2646b6932c1698adbbb3cad6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Stayblz Data meetings load. No schema or flag change.
+
 ## Jockey modal timeout
 Before merge, `main` was `05f8d0be353ce1a9105ce6619231e3a1d0e14d8f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer modal loading state. No schema or flag change.
 
