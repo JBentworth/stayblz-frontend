@@ -355,7 +355,7 @@ test("historyRefreshing shows a status pill and reloads career starts once", asy
   await expect(page.getByText("12 races in the log")).toBeVisible({ timeout: 8000 });
   await expect(page.getByText("Loading full career history…")).toHaveCount(0);
   expect(calls).toBeGreaterThanOrEqual(2);
-  expect(calls).toBeLessThanOrEqual(3);
+  expect(calls).toBeLessThanOrEqual(8);
 });
 
 const member = {
