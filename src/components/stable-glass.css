@@ -484,10 +484,7 @@
   background: var(--gx-accent-soft);
   border-color: var(--gx-accent);
 }
-.sg-inventory-cards > .sg-filter-row { display: none; flex-wrap: wrap; gap: 8px; }
-@media (min-width: 768px) {
-  .sg-inventory-cards > .sg-filter-row { display: flex; }
-}
+.sg-inventory-cards > .sg-filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .cm-horse-trainer { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0; color: var(--gx-text-2); font-size: 0.85rem; }
 .sg-filter-sheet { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
 .sg-filter-scrim { position: absolute; inset: 0; border: 0; background: rgba(15, 23, 42, 0.35); }

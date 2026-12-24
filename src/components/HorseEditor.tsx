@@ -41,8 +41,8 @@ export default function HorseEditor({
     : {
         horseName: item?.horseName ?? "",
         breed: item?.breed ?? "Thoroughbred",
-        age: item?.age ?? 0,
-        sex: item?.sex ?? "Not recorded",
+        age: item?.age ? item.age : "",
+        sex: item?.sex?.trim() ? item.sex : "Not recorded",
         status: item?.status ?? "Active",
         // Boss, 2026-11-29: label a horse in the stable as a client's horse.
         ownership: item?.ownership ?? "stable",
@@ -52,7 +52,7 @@ export default function HorseEditor({
         stable: item?.stable ?? active?.name ?? "",
         valueUsd: item?.valueUsd ?? 0,
         acquiredAt: item?.acquiredAt ?? zoneDateInput(),
-        saddlecloth: item?.saddlecloth ?? 0,
+        saddlecloth: item?.saddlecloth ? item.saddlecloth : "",
       };
   const [values, setValues] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -132,10 +132,18 @@ export default function HorseEditor({
     if (busy) return;
     setError("");
     setClientError("");
+    if (!tracking && !String(values.horseName ?? "").trim()) {
+      setError("Enter a horse name.");
+      return;
+    }
     // A stable's own horse never keeps a client; a typed name is never linked to anyone.
-    let body: Record<string, unknown> = values;
+    let body: Record<string, unknown> = {
+      ...values,
+      age: values.age === "" || values.age == null ? 0 : Number(values.age),
+      saddlecloth: values.saddlecloth === "" || values.saddlecloth == null ? 0 : Number(values.saddlecloth),
+    };
     if (!tracking) {
-      if (values.ownership !== "client") body = { ...values, clientName: "", clientUserId: null };
+      if (values.ownership !== "client") body = { ...body, clientName: "", clientUserId: null };
       else if (clientMode === "member") {
         const picked = members.list.find((m) => m.id === values.clientUserId);
         if (!values.clientUserId) {
@@ -307,6 +315,16 @@ export default function HorseEditor({
                   <option value="stable">The stable's own horse</option>
                   <option value="client">A client's horse</option>
                 </select>
+              ) : key === "sex" ? (
+                <select
+                  disabled={busy}
+                  value={String(value || "Not recorded")}
+                  onChange={(e) => setValues((v) => ({ ...v, sex: e.target.value }))}
+                >
+                  {["Not recorded", "Colt", "Filly", "Mare", "Stallion", "Gelding", "Ridgling"].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
               ) : key === "status" ? (
                 <select
                   disabled={busy}
@@ -339,13 +357,13 @@ export default function HorseEditor({
                   disabled={busy}
                   value={value}
                   type={
-                    typeof value === "number"
+                    typeof value === "number" || key === "age" || key === "saddlecloth" || key === "valueUsd" || key === "condition"
                       ? "number"
                       : key === "acquiredAt"
                         ? "date"
                         : "text"
                   }
-                  min={typeof value === "number" ? 0 : undefined}
+                  min={typeof value === "number" || key === "age" || key === "saddlecloth" || key === "valueUsd" || key === "condition" ? 0 : undefined}
                   max={
                     key === "condition"
                       ? 100
@@ -364,9 +382,13 @@ export default function HorseEditor({
                     setValues((v) => ({
                       ...v,
                       [key]:
-                        typeof value === "number"
-                          ? Number(e.target.value)
-                          : e.target.value,
+                        key === "age" || key === "saddlecloth"
+                          ? e.target.value === ""
+                            ? ""
+                            : Number(e.target.value)
+                          : typeof value === "number"
+                            ? Number(e.target.value)
+                            : e.target.value,
                     }));
                   }}
                 />
@@ -383,7 +405,7 @@ export default function HorseEditor({
           <button className="ws-button" type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="ws-button sg-primary" disabled={busy}>
+          <button className="ws-button sg-primary" disabled={busy || (!tracking && !String(values.horseName ?? "").trim())}>
             {busy ? "Saving…" : "Save horse"}
           </button>
         </div>

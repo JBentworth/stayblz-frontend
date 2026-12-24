@@ -21,7 +21,7 @@ import {
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
-import { careerRaceCount, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
+import { careerRaceCount, careerSourceLabel, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
 import type { HorseCardFacts } from "../share/horseCardFacts";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
@@ -30,6 +30,7 @@ import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
 import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
+import HorseProfileFacts from "./HorseProfileFacts";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -150,7 +151,7 @@ export default function PublicHorse() {
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
           setHistoryLoading(false);
-          if (parsed?.historyRefreshing && polls < pollCap) {
+          if ((parsed?.historyRefreshing || parsed?.profileRefreshing) && polls < pollCap) {
             refreshTimer = window.setTimeout(() => load(), 750);
           }
         })
@@ -283,7 +284,12 @@ export default function PublicHorse() {
         />
       </Suspense>
     );
-    return raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile;
+    return (
+      <>
+        {raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile}
+        {id.startsWith("ff_") ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
+      </>
+    );
   }
 
   const showHistory = id.startsWith("ff_");
@@ -294,6 +300,11 @@ export default function PublicHorse() {
         <section className="ph-card gx-glass" aria-labelledby="ph-missing">
           <h1 id="ph-missing">This horse isn't available to preview</h1>
           <p>The link may be old, or the horse isn't public. You can still join Stayblz and follow horses from the racing pages.</p>
+          <p>
+            <Link className="btn btn-primary" to={user ? "/stayblz-data?tab=horses" : "/"}>
+              {user ? "Search horses" : "Back to Stayblz"}
+            </Link>
+          </p>
         </section>
       )}
       {phase === "ready" && horse && (
@@ -310,6 +321,7 @@ export default function PublicHorse() {
             search={location.search}
             historyPage={historyPage}
           />
+          {showHistory ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
           <div className={`ph-board${showHistory ? " is-split" : ""}`}>
             <aside className="ph-secondary ph-card gx-glass">
               <ClaimValuePanel id={horse.id} />
@@ -385,9 +397,9 @@ function HorseCard({
     sire,
   });
   const sex = historyPage
-    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(claimSex)
+    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(history?.profile?.sex) || horseSexLabel(claimSex)
     : displaySex(horse.sex);
-  const facts = [breed, historyPage ? "" : sex, horse.age, horse.color].filter(Boolean).join(" · ");
+  const facts = [breed, historyPage ? "" : sex, horse.age || (history?.profile?.age != null ? String(history.profile.age) : ""), horse.color || history?.color || history?.profile?.color].filter(Boolean).join(" · ");
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
@@ -419,6 +431,7 @@ function HorseCard({
           {stats.earnings !== "Not on file" ? <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div> : null}
         </dl>
       ) : null}
+      {careerSourceLabel(stats.source, logCount, stats.starts) ? <p className="ph-log">{careerSourceLabel(stats.source, logCount, stats.starts)}</p> : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       {raceFollow ? <RaceFollowBanner /> : null}
     </article>

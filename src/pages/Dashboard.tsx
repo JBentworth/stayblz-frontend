@@ -164,18 +164,21 @@ export default function Dashboard() {
     );
   const loading = !data && race.refreshing;
   const disabled = race.enabled === false;
+  const raceTimedOut = race.buildingTimedOut;
 
   const empty = loading
     ? "Loading race data…"
     : disabled && !data
       ? "Race data isn't available right now."
-      : !data && race.error
-        ? "Race data is unavailable. Use Refresh to try again."
-        : data?.building
-          ? "Race data is still loading on the server. This can take a minute."
-          : query
-            ? "Nothing matches your search."
-            : "No races are listed for this view. Open Entries & Results to see every meeting.";
+      : raceTimedOut
+        ? "Race data is taking too long to load."
+        : !data && race.error
+          ? "Race data is unavailable. Use Refresh to try again."
+          : data?.building
+            ? "Race data is still loading on the server. This can take a minute."
+            : query
+              ? "Nothing matches your search."
+              : "No races are listed for this view. Open Entries & Results to see every meeting.";
   const openRace = (r: OverviewRace) => {
     const where = whereOfRace(r);
     if (where) setDialog({ kind: "race", where });
@@ -340,19 +343,21 @@ export default function Dashboard() {
   };
 
   const updated = data?.updatedAt ? fmtTime(data.updatedAt, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : null;
-  const statusError = (!data && !!race.error) || (disabled && !data);
+  const statusError = raceTimedOut || (!data && !!race.error) || (disabled && !data);
   const savedNote = savedRacingNote(data);
   const statusText = savedNote
     ? savedNote
     : disabled
     ? "Race data isn't available right now."
-    : race.error
-      ? `${race.error}${data ? " Showing the last race data loaded." : ""}`
-      : !data
-        ? "Loading US & Canada race data…"
-        : data.building
-          ? "Race data is loading on the server for the first time…"
-          : `US & Canada race data${updated ? ` · Updated ${updated}` : ""}`;
+    : raceTimedOut
+      ? "Race data is taking too long to load."
+      : race.error
+        ? `${race.error}${data ? " Showing the last race data loaded." : ""}`
+        : !data
+          ? "Loading US & Canada race data…"
+          : data.building
+            ? "Race data is loading on the server for the first time…"
+            : `US & Canada race data${updated ? ` · Updated ${updated}` : ""}`;
   const trackOptions = data?.tracks ?? [];
 
   return (
@@ -375,6 +380,11 @@ export default function Dashboard() {
         <div className={`gd-status${statusError ? " is-error" : ""}`} role="status">
           <span className="gd-status-dot" aria-hidden="true" />
           <span>{statusText}</span>
+          {raceTimedOut && (
+            <button type="button" className="gd-link-btn" onClick={refresh}>
+              Retry
+            </button>
+          )}
         </div>
         <div className="gd-toolbar-controls">
           <TrackMenu value={track} tracks={trackOptions} onChange={setTrack} />
