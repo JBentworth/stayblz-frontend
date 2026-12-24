@@ -30,6 +30,7 @@ import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
 import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
+import HorseProfileFacts from "./HorseProfileFacts";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -135,7 +136,7 @@ export default function PublicHorse() {
     const controller = new AbortController();
     let refreshTimer = 0;
     let polls = 0;
-    const pollCap = 4;
+    const pollCap = 20;
     setHistory(null);
     setHistoryLoading(true);
     setCardPedigree({});
@@ -150,8 +151,8 @@ export default function PublicHorse() {
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
           setHistoryLoading(false);
-          if (parsed?.historyRefreshing && polls < pollCap) {
-            refreshTimer = window.setTimeout(() => load(), 4000);
+          if ((parsed?.historyRefreshing || parsed?.profileRefreshing) && polls < pollCap) {
+            refreshTimer = window.setTimeout(() => load(), 750);
           }
         })
         .catch(() => {
@@ -207,6 +208,13 @@ export default function PublicHorse() {
       setCardLookup("loading");
       return;
     }
+    // FormFav horse/race routes require a session. Signed-out visitors already get
+    // the same empty race-card facts after those calls 401, so skip the round trips.
+    if (!user) {
+      setCardPedigree({});
+      setCardLookup("done");
+      return;
+    }
     const controller = new AbortController();
     setCardLookup("loading");
     loadRaceCardFacts(horse.code, horse.name, null, historyRef.current, null, controller.signal)
@@ -221,7 +229,7 @@ export default function PublicHorse() {
         setCardLookup("done");
       });
     return () => controller.abort();
-  }, [historyLoading, horse?.code, horse?.name, id]);
+  }, [historyLoading, horse?.code, horse?.name, id, user]);
 
   useEffect(() => {
     if (!communityProfile || !horse?.name) {
@@ -276,7 +284,12 @@ export default function PublicHorse() {
         />
       </Suspense>
     );
-    return raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile;
+    return (
+      <>
+        {raceFollow ? <RaceFollowProvider horse={horse}>{profile}</RaceFollowProvider> : profile}
+        {id.startsWith("ff_") ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
+      </>
+    );
   }
 
   const showHistory = id.startsWith("ff_");
@@ -308,6 +321,7 @@ export default function PublicHorse() {
             search={location.search}
             historyPage={historyPage}
           />
+          {showHistory ? <HorseProfileFacts history={history} loading={historyLoading} /> : null}
           <div className={`ph-board${showHistory ? " is-split" : ""}`}>
             <aside className="ph-secondary ph-card gx-glass">
               <ClaimValuePanel id={horse.id} />
@@ -370,9 +384,9 @@ function HorseCard({
   search: string;
   historyPage: boolean;
 }) {
-  const sire = horse.sire || claimPedigree.sire || cardPedigree.sire || "";
-  const dam = horse.dam || claimPedigree.dam || cardPedigree.dam || "";
-  const damSire = claimPedigree.damSire || cardPedigree.damSire || "";
+  const sire = horse.sire || history?.sire || claimPedigree.sire || cardPedigree.sire || "";
+  const dam = horse.dam || history?.dam || claimPedigree.dam || cardPedigree.dam || "";
+  const damSire = history?.damSire || claimPedigree.damSire || cardPedigree.damSire || "";
   const race = enteredRaces(history)[0] ?? pastRaces(history)[0];
   const breed = resolveBreed({
     code: horse.code,
@@ -383,9 +397,9 @@ function HorseCard({
     sire,
   });
   const sex = historyPage
-    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(claimSex)
+    ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(history?.profile?.sex) || horseSexLabel(claimSex)
     : displaySex(horse.sex);
-  const facts = [breed, historyPage ? "" : sex, horse.age, horse.color].filter(Boolean).join(" · ");
+  const facts = [breed, historyPage ? "" : sex, horse.age || (history?.profile?.age != null ? String(history.profile.age) : ""), horse.color || history?.color || history?.profile?.color].filter(Boolean).join(" · ");
   const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
