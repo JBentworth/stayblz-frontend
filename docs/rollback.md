@@ -1,7 +1,10 @@
 # Rollback
 
 ## Missing public horse link
-Before merge, `main` was `42599d3e5f62a9cccc3ef28b6683e06c5cebf989`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
+Before merge, `main` was `aa018d7ad0100dcd4556d3506a2bbca9edd73749`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
+
+## Person stats labels
+Before merge, `main` was `42599d3e5f62a9cccc3ef28b6683e06c5cebf989`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer stats copy. No schema or flag change.
 
 ## Account payment saved card
 Before merge, `main` was `df83d03c9f792e56517eaa391af58685e2a962f5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous payment-method page. No schema or flag change.
