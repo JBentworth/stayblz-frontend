@@ -8,6 +8,9 @@ Added 2026-12-24 on top of main `4f9b1fe4b360b61d487400be646250949a795292`. Sign
 
 Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous test expectations. No app, schema, or flag change.
 
+## Settings email, fees, and statement name
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Settings form. No schema or flag change.
+
 ## Barn Office invoice list paging
 
 Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the first-page-only invoice list. No schema or flag change.

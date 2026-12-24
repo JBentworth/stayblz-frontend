@@ -581,6 +581,10 @@
   accent-color: var(--gx-accent);
   flex: none;
 }
+.bl-field small.bl-error {
+  display: block;
+  margin-top: 4px;
+}
 .bl-card-fields {
   display: grid;
   gap: 10px;
