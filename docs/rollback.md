@@ -1,7 +1,10 @@
 # Rollback
 
 ## Results page width at 390px
-Before merge, `main` was `0178082f36b58d228737ec2f98fa7c1b03d4d523`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Results page width. No schema or flag change.
+Before merge, `main` was `f9fad4ec810ad7b95861fa0fd860d688149c7183`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Results page width. No schema or flag change.
+
+## Race times and margins
+Before merge, `main` was `0178082f36b58d228737ec2f98fa7c1b03d4d523`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page post times and result margins. No schema or flag change.
 
 ## Horse nominations header and tab
 Before merge, `main` was `3c296e4c02f41373553934d4cb047b2967ab507e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse nominations header and tab. No schema or flag change.

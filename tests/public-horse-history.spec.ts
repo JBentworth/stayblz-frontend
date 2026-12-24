@@ -608,3 +608,43 @@ test("a successful career search updates the race history table in place", async
   await expect(page.getByText("No results")).toHaveCount(0);
   expect(posted).toEqual({ code: "gallops", name: "Guns Loaded", returnTo: `/h/${ID}` });
 });
+
+test("stored profile facts stay readable on a desktop horse page", async ({ page }) => {
+  await mockHorse(page, {
+    ...history,
+    profile: {
+      sex: "Horse",
+      color: "Bay",
+      foaled: "2020-02-05",
+      age: 6,
+      stateBred: "KY",
+      country: null,
+      breeder: "Not on file",
+      owner: "Contreras Stable",
+      trainer: "Cipriano Contreras",
+      jockey: "Amir Mendoza",
+      sire: "Into Mischief",
+      dam: "Distorted Legacy",
+      damSire: "Distorted Humor",
+      career: { year: "career", starts: 30, wins: 3, places: 9, shows: 5, earnings: 487357, bestFigure: 111 },
+      yearStats: [],
+      surfaceSplits: [],
+      distanceSplits: [],
+      jockeys: [],
+      workouts: [],
+      sales: "not sold via public auction",
+      pedigree: [],
+      family: { sire: null, dam: null, damsire: null, siblings: [], inbreeding: null, dosage: null, aptitude: null, summary: null },
+      sources: [],
+      fetchedAt: null,
+      refreshing: false,
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/h/${ID}`);
+  const sex = page.locator(".ph-fact-grid .ph-fact").filter({ hasText: "Sex" }).locator("strong");
+  await expect(sex).toHaveText("Horse");
+  const box = await sex.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(40);
+  expect(box?.height ?? 99).toBeLessThan(28);
+});

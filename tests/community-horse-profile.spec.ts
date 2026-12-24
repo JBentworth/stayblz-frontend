@@ -456,7 +456,7 @@ async function assertLiveClassicFigures(page: Page) {
   await expect(page.getByText("In the money —")).toBeVisible();
   const raceData = page.locator(".ch-race-data");
   await expect(raceData.getByText("Post time")).toBeVisible();
-  await expect(raceData).toContainText("3:25 PM CST");
+  await expect(raceData).toContainText("2:25 PM MST");
   await expect(raceData).not.toContainText("2026-12-26T21:25:00.000Z");
   await expect(page.locator("select")).toHaveCount(0);
   await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
@@ -662,7 +662,7 @@ test("empty history still loads FormFav nextEntry for Classic Legacy (KY)", asyn
   await expect(raceData.getByText("Oaklawn Park")).toBeVisible();
   await expect(raceData.getByText("Race 7")).toBeVisible();
   await expect(raceData.getByText("Post time")).toBeVisible();
-  await expect(raceData).toContainText("3:26 PM CST");
+  await expect(raceData).toContainText("2:26 PM MST");
   await expect(raceData).not.toContainText("2026-12-26T21:26:00.000Z");
   await expect(raceData).not.toContainText("No upcoming race entry is on file");
   expect(requests.some((row) => row.startsWith("/api/public/racing-horses/history?") && row.includes("Classic"))).toBe(true);
@@ -678,14 +678,14 @@ test("empty history still loads FormFav nextEntry for Classic Legacy (KY)", asyn
   await page.goto(`/h/${LIVE_CLASSIC_KY}`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertBlankCareerStats(page);
-  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+  await expect(page.locator(".ch-race-data")).toContainText("2:26 PM MST");
   await shotLiveClassic(page, "classic-legacy-empty-history-1280-dark");
 
   await mockEmptyHistoryClassic(page, { theme: "light", formfav: "entry" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/h/${LIVE_CLASSIC_KY}`);
   await assertBlankCareerStats(page);
-  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+  await expect(page.locator(".ch-race-data")).toContainText("2:26 PM MST");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await shotLiveClassic(page, "classic-legacy-empty-history-390-light");
@@ -695,12 +695,12 @@ test("empty history still loads FormFav nextEntry for Classic Legacy (KY)", asyn
   await page.goto(`/h/${LIVE_CLASSIC_KY}`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await assertBlankCareerStats(page);
-  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+  await expect(page.locator(".ch-race-data")).toContainText("2:26 PM MST");
   await shotLiveClassic(page, "classic-legacy-empty-history-390-dark");
 
   await page.reload();
   await assertBlankCareerStats(page);
-  await expect(page.locator(".ch-race-data")).toContainText("3:26 PM CST");
+  await expect(page.locator(".ch-race-data")).toContainText("2:26 PM MST");
 });
 
 test("both history and FormFav empty keep the honest upcoming-entry miss", async ({ page }) => {
@@ -882,7 +882,7 @@ test("SPA search click keeps a slow FormFav race-card lookup alive through histo
 
   await expect(raceData.getByText("Oaklawn Park")).toBeVisible({ timeout: 15_000 });
   await expect(raceData.getByText("Race 7")).toBeVisible();
-  await expect(raceData).toContainText("3:26 PM CST");
+  await expect(raceData).toContainText("2:26 PM MST");
   await expect(page.locator(".cm-facts").getByText("Thoroughbred")).toBeVisible();
   await expect(page.locator(".cm-facts").getByText("Distorted Humor")).toBeVisible();
   await expect(raceData).not.toContainText("No upcoming race entry is on file");
