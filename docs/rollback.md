@@ -3,6 +3,9 @@
 ## Anna Barn Office assistant
 Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
 
+## Public horse race-data keys
+Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous `/h/:id` check that accepted only letters, digits, `_` and `-`. No schema or flag change.
+
 ## Pay link card processing fee
 Before merge, `main` was `f9fad4ec810ad7b95861fa0fd860d688149c7183`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous pay-link payment and receipt. No schema or flag change.
 
