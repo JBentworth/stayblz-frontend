@@ -2,11 +2,31 @@
 
 ## Horse page About the sire card
 
-Added 2026-12-24 on top of main `b16df3777952f298ddda375b192aaeabaa28437c`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `b16df3777952f298ddda375b192aaeabaa28437c`.
+Added 2026-12-24 on top of main `7701d1a94e9c5b2e5415bd8feea93f33823af1d8`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7701d1a94e9c5b2e5415bd8feea93f33823af1d8`.
+
+## Inventory add-horse opens immediately
+Before merge, `main` was `e4540f3a1af04f9c70de80ebd6a3a3b8d8af75b6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory `?new=1` wait. No schema or flag change.
+## Inventory search empty state
+Before merge, `main` was `8174cb99d1661b08e1f3c8275e6ce8cd8b3059ad`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory empty state and Filter dialog. No schema or flag change.
+## Invalid client invite links
+Before merge, `main` was `8308873620da9408f82606ce8e524d936e854e1f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous invite landing page. No schema or flag change.
+## Your horses 30-day window
+Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Your horses last-run copy. No schema or flag change.
+## Dashboard race data timeout
+Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous dashboard loading state. No schema or flag change.
 
 ## Stripe fields test update
 
 Before merge, `main` was `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous test expectations. No app, schema, or flag change.
+
+## Signed-in invoice Pay now
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Pay now button. No schema or flag change.
+
+## Stripe setup email required
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the optional email label. No schema or flag change.
+
+## Redo payments setup
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Settings without the redo banner. No schema or flag change.
 
 ## Stable load retry keeps the last barn
 Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. A failed stable list request keeps the last known barn in the sidebar and offers Try again. It does not claim the account has no stable. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
