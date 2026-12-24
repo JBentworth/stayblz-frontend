@@ -58,8 +58,17 @@ function writeStableCache(userId: string, stables: Stable[]) {
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [stables, setStables] = useState<Stable[]>(() => readStableCache(user?.id ?? ""));
-  const [activeId, setActiveId] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [activeId, setActiveId] = useState(() => {
+    const cached = readStableCache(user?.id ?? "");
+    let saved = "";
+    try {
+      saved = localStorage.getItem(`stayblz.stable.${user?.id ?? ""}`) ?? "";
+    } catch {
+      saved = "";
+    }
+    return cached.some((s) => s.id === saved) ? saved : (cached[0]?.id ?? "");
+  });
+  const [loading, setLoading] = useState(() => readStableCache(user?.id ?? "").length === 0);
   const [error, setError] = useState("");
   const generation = useRef(0);
   const stablesRef = useRef<Stable[]>([]);
@@ -67,7 +76,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const key = `stayblz.stable.${user?.id ?? ""}`;
   const reload = useCallback(async () => {
     const request = ++generation.current;
-    setLoading(true);
+    if (!stablesRef.current.length) setLoading(true);
     setError("");
     try {
       const response = await api.get<{ stables: Stable[] }>("/api/workspaces");
