@@ -753,8 +753,10 @@ function shownMoney(value: string | null): string {
 
 /**
  * Header Starts / Wins / Places / Earnings.
- * Prefer the fullest career record on file: Claim Game career, then stored history career,
- * then finished races in that same history, then the share window. Missing figures say Not on file.
+ * One source for the whole record: Claim Game career, then a stored career that is at least
+ * as complete as the race log, then the loaded race log, then the share window.
+ * A short stored log must not replace a fuller career, or Starts and Wins disagree.
+ * Missing figures say Not on file.
  */
 export function resolveHeaderStats(
   horse: {
@@ -768,29 +770,63 @@ export function resolveHeaderStats(
   history: HorseHistory | null,
   claim: ClaimCareerRecord | null = null,
   options?: { preferLoadedHistory?: boolean },
-): { starts: string; wins: string; places: string; earnings: string; logCount: number | null } {
+): { starts: string; wins: string; places: string; earnings: string; logCount: number | null; source: "claim" | "career" | "log" | "window" | null } {
   const career = history?.careerStats ?? horse.careerStats;
   const fromRaces = finishedStarts(history);
   const window = history?.statsWindow ?? horse.statsWindow;
   const claimTop3 = claim ? claim.wins + claim.places + claim.shows : null;
   const loadedStarts = options?.preferLoadedHistory && history ? pastRaces(history).length : 0;
+  const careerStarts = career?.starts ?? null;
+  const claimStarts = claim?.starts ?? null;
+  // A short log must not beat a fuller career. A longer log can still supply Starts.
+  const logBeatsCareer = loadedStarts > 0 && loadedStarts >= (careerStarts ?? 0) && loadedStarts >= (claimStarts ?? 0);
+  const source: "claim" | "career" | "log" | "window" | null = logBeatsCareer
+    ? "log"
+    : claim
+      ? "claim"
+      : careerStarts != null
+        ? "career"
+        : fromRaces
+          ? "log"
+          : window === "career" || window === "30-day"
+            ? "window"
+            : null;
   const starts =
-    (loadedStarts > 0 ? loadedStarts : null) ??
-    claim?.starts ??
-    career?.starts ??
-    fromRaces?.starts ??
-    (window === "career" || window === "30-day" ? horse.starts : null);
+    source === "claim"
+      ? claim?.starts ?? null
+      : source === "career"
+        ? careerStarts
+        : source === "log"
+          ? (loadedStarts > 0 ? loadedStarts : fromRaces?.starts ?? null)
+          : source === "window"
+            ? horse.starts
+            : null;
   const wins =
-    claim?.wins ??
-    career?.wins ??
-    fromRaces?.wins ??
-    (window === "career" || window === "30-day" ? horse.wins : null);
+    source === "claim"
+      ? claim?.wins ?? null
+      : source === "career"
+        ? career?.wins ?? null
+        : source === "log"
+          ? fromRaces?.wins ?? null
+          : source === "window"
+            ? horse.wins
+            : null;
   const places =
-    (claim ? claimTop3 : null) ??
-    career?.places ??
-    fromRaces?.places ??
-    (window === "career" || window === "30-day" ? horse.places ?? null : null);
-  const earnings = claim?.earnings ?? career?.earnings ?? horse.earnings;
+    source === "claim"
+      ? claimTop3
+      : source === "career"
+        ? career?.places ?? null
+        : source === "log"
+          ? fromRaces?.places ?? null
+          : source === "window"
+            ? horse.places ?? null
+            : null;
+  const earnings =
+    source === "claim"
+      ? claim?.earnings ?? null
+      : source === "career"
+        ? career?.earnings ?? horse.earnings
+        : career?.earnings ?? horse.earnings;
   const logCount = history ? pastRaces(history).length : null;
   const usableStarts = starts === 0 && !claim && !career && !fromRaces && window !== "career" && window !== "30-day" ? null : starts;
   const usableWins = wins === 0 && usableStarts == null ? null : wins;
@@ -800,7 +836,19 @@ export function resolveHeaderStats(
     places: shownCount(places === 0 && usableStarts == null ? null : places),
     earnings: shownMoney(earnings),
     logCount,
+    source: usableStarts == null && usableWins == null ? null : source,
   };
+}
+
+/** Short label for the record shown in the header. */
+export function careerSourceLabel(source: "claim" | "career" | "log" | "window" | null, _logCount?: number | null, _starts?: string) {
+  if (source === "claim") return "Career from the claiming record";
+  if (source === "career") {
+    return "Career from Stayblz Racing Data";
+  }
+  if (source === "log") return "Counted from the stored race log";
+  if (source === "window") return "From the recent racing window";
+  return "";
 }
 
 export function finishField(race: HorseHistoryRace): string {
