@@ -8,6 +8,7 @@ import {
   openUpcoming,
   pastRaces,
   raceHasResult,
+  careerSourceLabel,
   resolveHeaderStats,
   type HorseHistoryEntry,
   type HorseHistoryRace,
@@ -139,6 +140,7 @@ export default function HorseProfileBody({
     },
     history,
     claim?.career ?? null,
+    { preferLoadedHistory: true },
   );
   const past = pastRaces(history);
   const upcoming = openUpcoming(history);
@@ -206,6 +208,7 @@ export default function HorseProfileBody({
           </dl>
         </>
       ) : null}
+      {careerSourceLabel(stats.source, past.length, stats.starts) ? <p className="hp-note">{careerSourceLabel(stats.source, past.length, stats.starts)}</p> : null}
       {logLabel(past.length) ? <p className="hp-note">{logLabel(past.length)}</p> : loading && !history ? <p className="hp-note">Checking stored races…</p> : null}
 
       {pedigreeKnown ? (
