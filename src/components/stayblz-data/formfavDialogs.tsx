@@ -4,7 +4,7 @@ import { DetailShell, DetailState, useDetail } from "./detail";
 import { cachedRaceDetail, formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, Table, clock, label, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, Table, clock, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -320,7 +320,7 @@ export function PersonStatsView({
           <h3>Career by track</h3>
           <Table
             head={["Track", "Starts", "Wins", "Win", "Place"]}
-            rows={(career.tracks ?? []).map((r, i) => ({ key: `${r.venue}-${i}`, cells: [text(r.venue), ...rateCols(r)] }))}
+            rows={mergeCareerTracks(career.tracks).map((r, i) => ({ key: `${r.venue}-${i}`, cells: [text(r.venue), ...rateCols(r)] }))}
             empty="Not enough data."
           />
           {career.conditions && career.conditions.length > 0 && (
