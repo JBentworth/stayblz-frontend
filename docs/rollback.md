@@ -1,7 +1,7 @@
 # Rollback
 
 ## Invalid client invite links
-Before merge, `main` was `cf65ce8d309bf0b7ec6eed03923c4f66e1604f5b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous invite landing page. No schema or flag change.
+Before merge, `main` was `15ab966b18b6547e2800ece0b05794ffaf843307`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous invite landing page. No schema or flag change.
 
 ## Stripe fields test update
 
