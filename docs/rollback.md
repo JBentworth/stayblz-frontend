@@ -2,7 +2,11 @@
 
 ## Horse page About the sire card
 
-Added 2026-12-24 on top of main `5fbe407295d58d02f1bd76c1f272e1056478124d`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `5fbe407295d58d02f1bd76c1f272e1056478124d`.
+Added 2026-12-24 on top of main `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `7550cdef4dcfb3fb450a3af8356abe6eb98d7700`.
+
+## Guest bank payment on pay links
+
+Before merge, `main` was `5fbe407295d58d02f1bd76c1f272e1056478124d`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous guest pay-link fields. No schema or flag change.
 
 ## Horse profile FormFav entry after empty history
 
