@@ -9,6 +9,7 @@ import './components/ui/ui.css';
 import './confirmation';
 import ErrorBoundary from './components/status/ErrorBoundary';
 import ConnectionNotice from './components/status/ConnectionNotice';
+import UpdateNotice from './components/status/UpdateNotice';
 import { ConfirmProvider } from './components/ui/Confirm';
 import PaymentMethodRequired from './components/billing/PaymentMethodRequired';
 import { registerServiceWorker } from './pwa';
@@ -22,7 +23,7 @@ listenForInstall();
 startViewportWatch();
 // After a release, an old tab reloads once instead of failing to open a page.
 watchStaleBuild();
-// Open tabs keep preloaded page files; the next in-app navigation reloads onto the new build.
+// Open tabs keep preloaded page files; a later /sw.js check offers Reload when a new build is live.
 watchDeployedBuild();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -34,6 +35,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <App />
             <PaymentMethodRequired />
             <ConnectionNotice />
+            <UpdateNotice />
           </AuthProvider>
         </ConfirmProvider>
       </ErrorBoundary>
