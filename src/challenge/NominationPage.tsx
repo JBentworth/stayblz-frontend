@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchChallengeConfig, fetchNominationCatalog, fetchSlotScarcity, isAbortError, submitNomination } from "./api";
+import { challengeErrorCode, challengeErrorStatus } from "./errors";
 import { challengeUsesMock } from "./config";
 import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
 import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
+import { US_STATES, isExcludedState, stateExcludedMessage } from "./states";
 import type { AgeCategory, ChallengeConfig, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
 import { isNominateWaitlist } from "./types";
 import "./challenge.css";
@@ -41,6 +43,9 @@ export default function NominationPage() {
   const [queryNote, setQueryNote] = useState("");
   const [nominatedHorse, setNominatedHorse] = useState<NominationCatalogHorse | null>(null);
   const [preselectedName, setPreselectedName] = useState("");
+  const [participantState, setParticipantState] = useState("");
+  const [rulesAccepted, setRulesAccepted] = useState(false);
+  const [complianceNote, setComplianceNote] = useState("");
 
   const fees = config ?? MOCK_FEES;
 
@@ -142,10 +147,27 @@ export default function NominationPage() {
   const submit = async () => {
     setBusy(true);
     setError("");
+    setComplianceNote("");
+    if (!participantState) {
+      setComplianceNote("Choose the US state where you participate before checkout.");
+      setBusy(false);
+      return;
+    }
+    if (!rulesAccepted) {
+      setComplianceNote("Accept the official Supreme Q rules before checkout.");
+      setBusy(false);
+      return;
+    }
+    if (isExcludedState(participantState, excludedStates)) {
+      setError(stateExcludedMessage(participantState));
+      setBusy(false);
+      return;
+    }
     try {
+      const compliance = complianceFields();
       const next =
         kind === "stallion_slot"
-          ? await submitNomination({ kind, stallionName, equibaseSireId })
+          ? await submitNomination({ kind, stallionName, equibaseSireId, ...compliance })
           : await submitNomination({
               kind: "offspring",
               horseId,
@@ -155,6 +177,7 @@ export default function NominationPage() {
               ageCategory,
               registrationNumber: pendingPapers ? undefined : registrationNumber || undefined,
               autoPaySustaining: autoPay,
+              ...compliance,
             });
       if (isNominateWaitlist(next)) {
         setWaitlistNote(`Waitlisted. ${next.filled} / ${next.max} slots filled, ${next.waitlistCount} on the waitlist.`);
@@ -163,7 +186,7 @@ export default function NominationPage() {
       setResult(next);
       setStep(3);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The nomination could not be submitted.");
+      setError(nominationError(reason, "The nomination could not be submitted."));
     } finally {
       setBusy(false);
     }
@@ -177,6 +200,7 @@ export default function NominationPage() {
         kind: "stallion_slot",
         stallionName: stallionName || "Waitlist stallion",
         equibaseSireId: equibaseSireId || "pending",
+        ...(participantState && rulesAccepted ? complianceFields() : {}),
       });
       if (isNominateWaitlist(next)) {
         setWaitlistNote(`Waitlisted. ${next.waitlistCount} on the waitlist.`);
@@ -200,6 +224,22 @@ export default function NominationPage() {
   };
 
   const offspringReady = Boolean(selectedHorse?.eligibleToNominate && horseId && sireSlotId && damName);
+  const excludedStates = config?.excludedStates ?? [];
+  const rulesVersion = config?.activeRulesVersion || "2026-v1";
+  const complianceReady = Boolean(participantState && rulesAccepted);
+
+  const complianceFields = () => ({
+    participantState,
+    rulesVersion,
+    rulesAcceptedAt: new Date().toISOString(),
+  });
+
+  const nominationError = (reason: unknown, fallback: string) => {
+    if (challengeErrorCode(reason) === "state_excluded" || challengeErrorStatus(reason) === 403) {
+      return stateExcludedMessage(participantState);
+    }
+    return reason instanceof Error ? reason.message : fallback;
+  };
 
   return (
     <div className="sq-page">
@@ -374,11 +414,43 @@ export default function NominationPage() {
             </>
           )}
           <p className="sq-cart-total">Due now {money(cartTotal)}</p>
+          <label>
+            Participant state
+            <select
+              value={participantState}
+              onChange={(event) => {
+                setParticipantState(event.target.value);
+                setComplianceNote("");
+                setError("");
+              }}
+            >
+              <option value="">Choose a US state</option>
+              {US_STATES.map((state) => (
+                <option key={state.code} value={state.code}>
+                  {state.name} ({state.code})
+                  {isExcludedState(state.code, excludedStates) ? " · not offered" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="sq-check">
+            <input type="checkbox" checked={rulesAccepted} onChange={(event) => setRulesAccepted(event.target.checked)} />
+            I accept the official Supreme Q Racing Challenge rules ({rulesVersion})
+          </label>
+          {complianceNote ? <p className="sq-error">{complianceNote}</p> : null}
+          {participantState && isExcludedState(participantState, excludedStates) ? (
+            <p className="sq-error">{stateExcludedMessage(participantState)}</p>
+          ) : null}
           <div className="sq-choice-row">
             <button type="button" className="sq-choice" onClick={() => setStep(1)}>
               Back
             </button>
-            <button type="button" className="sq-primary" onClick={() => void submit()} disabled={busy}>
+            <button
+              type="button"
+              className="sq-primary"
+              onClick={() => void submit()}
+              disabled={busy || !complianceReady || isExcludedState(participantState, excludedStates)}
+            >
               {busy ? "Submitting…" : "Submit nomination"}
             </button>
           </div>

@@ -15,14 +15,19 @@ import type {
   NominationCatalog,
   NominationCatalogHorse,
   NominationCatalogSlot,
+  OwnershipStatus,
+  OwnershipVerification,
   PayoutHorseRow,
   PayoutLedger,
   PayoutStakeholder,
   PoolSummary,
+  ProofDocumentType,
   RaceLogEntry,
   SlotScarcity,
+  VerificationAuditEvent,
+  VerificationList,
 } from "./types";
-import { isChallengeDivision } from "./types";
+import { isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 
 function rec(value: unknown): Record<string, unknown> {
@@ -258,6 +263,16 @@ export function parseNominateResponse(body: unknown): NominateResponse {
   return parseCheckout(body);
 }
 
+export function parseOwnershipStatus(value: unknown, fallback: OwnershipStatus = "pending_verification"): OwnershipStatus {
+  const raw = str(value);
+  return isOwnershipStatus(raw) ? raw : fallback;
+}
+
+function parsePayoutStatus(value: unknown): PayoutHorseRow["payoutStatus"] {
+  if (value === "locked" || value === "disbursed" || value === "pending_verification") return value;
+  return "provisional";
+}
+
 function parseStakeholder(value: unknown): PayoutStakeholder | null {
   const row = rec(value);
   const role = str(row.role);
@@ -272,6 +287,8 @@ function parseStakeholder(value: unknown): PayoutStakeholder | null {
     connectStatus: str(row.connectStatus, "not_configured"),
     w9Status: str(row.w9Status, "not_started"),
     stripeAccountId: str(row.stripeAccountId) || null,
+    ownershipStatus: parseOwnershipStatus(row.ownershipStatus ?? row.ownership_status),
+    payoutHold: str(row.payoutHold ?? row.payout_hold) || null,
   };
 }
 
@@ -292,7 +309,7 @@ export function parsePayoutLedger(body: unknown, fallbackQuarter: string): Payou
             totalAward: num(row.totalAward),
             projectedAmount: row.projectedAmount == null ? num(row.totalAward) : num(row.projectedAmount),
             disbursedAmount: num(row.disbursedAmount),
-            payoutStatus: row.payoutStatus === "locked" || row.payoutStatus === "disbursed" ? row.payoutStatus : "provisional",
+            payoutStatus: parsePayoutStatus(row.payoutStatus),
             stakeholders: Array.isArray(row.stakeholders)
               ? row.stakeholders.map(parseStakeholder).filter((card): card is PayoutStakeholder => !!card)
               : [],
@@ -323,7 +340,76 @@ export function parseChallengeConfig(body: unknown): ChallengeConfig {
     trainerPayoutPct: num(src.trainerPayoutPct),
     jockeyPayoutPct: num(src.jockeyPayoutPct),
     activeQuarter: str(src.activeQuarter),
+    excludedStates: parseExcludedStates(src.excludedStates ?? src.excluded_states),
+    activeRulesVersion: str(src.activeRulesVersion ?? src.active_rules_version, "2026-v1").trim() || "2026-v1",
   };
+}
+
+export function parseExcludedStates(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const states = new Set<string>();
+  for (const item of value) {
+    const code = str(item).trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(code)) states.add(code);
+  }
+  return [...states];
+}
+
+function parseAuditEvent(value: unknown): VerificationAuditEvent | null {
+  const row = rec(value);
+  const action = str(row.action);
+  if (!action) return null;
+  return {
+    at: str(row.at),
+    actorUserId: str(row.actorUserId ?? row.actor_user_id) || null,
+    action,
+    notes: str(row.notes) || null,
+  };
+}
+
+export function parseOwnershipVerification(value: unknown): OwnershipVerification | null {
+  const row = rec(value);
+  const id = str(row.id);
+  const role = str(row.role);
+  const proof = str(row.proofDocumentType ?? row.proof_document_type);
+  if (!id || !isOwnershipRole(role) || !isProofDocumentType(proof)) return null;
+  const statusRaw = str(row.verificationStatus ?? row.verification_status, "pending_verification");
+  const verificationStatus: OwnershipStatus =
+    statusRaw === "verified" || statusRaw === "rejected" ? statusRaw : "pending_verification";
+  return {
+    id,
+    claimantUserId: str(row.claimantUserId ?? row.claimant_user_id),
+    horseId: str(row.horseId ?? row.horse_id) || null,
+    stallionSlotId: str(row.stallionSlotId ?? row.stallion_slot_id) || null,
+    role,
+    proofDocumentType: proof as ProofDocumentType,
+    documentReference: str(row.documentReference ?? row.document_reference),
+    legalEntityName: str(row.legalEntityName ?? row.legal_entity_name) || null,
+    raceRecordMatchStatus: str(row.raceRecordMatchStatus ?? row.race_record_match_status, "unmatched"),
+    verificationStatus,
+    reviewerId: str(row.reviewerId ?? row.reviewer_id) || null,
+    reviewedAt: str(row.reviewedAt ?? row.reviewed_at) || null,
+    reviewNotes: str(row.reviewNotes ?? row.review_notes) || null,
+    auditTrail: Array.isArray(row.auditTrail ?? row.audit_trail)
+      ? ((row.auditTrail ?? row.audit_trail) as unknown[]).map(parseAuditEvent).filter((item): item is VerificationAuditEvent => !!item)
+      : [],
+    createdAt: str(row.createdAt ?? row.created_at),
+    updatedAt: str(row.updatedAt ?? row.updated_at),
+  };
+}
+
+export function parseVerificationList(body: unknown): VerificationList {
+  const src = rec(body);
+  const rows = Array.isArray(src.verifications) ? src.verifications : Array.isArray(body) ? body : [];
+  return {
+    status: str(src.status) || undefined,
+    verifications: rows.map(parseOwnershipVerification).filter((row): row is OwnershipVerification => !!row),
+  };
+}
+
+export function parseVerificationResult(body: unknown): OwnershipVerification | null {
+  const src = rec(body);
+  return parseOwnershipVerification(src.verification ?? body);
 }
 
 function parseAgeCategory(value: unknown): AgeCategory | null {

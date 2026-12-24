@@ -1,42 +1,54 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchPayoutLedger, isAbortError } from "./api";
+import { useAuth } from "../auth";
+import { canUse } from "../components/account/roles";
+import { fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
+import AdminVerificationReview from "./AdminVerificationReview";
 import { challengeUsesMock } from "./config";
 import { moneyExact, ordinal } from "./format";
-import type { PayoutLedger, StakeholderRole } from "./types";
+import OwnershipVerifyPanel from "./OwnershipVerifyPanel";
+import { ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL, statusWords } from "./ownershipUi";
+import type { NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
 
-const ROLE_LABEL: Record<StakeholderRole, string> = {
-  owner: "Owner",
-  breeder: "Breeder",
-  stallion: "Stallion Owner",
-  trainer: "Trainer",
-  jockey: "Jockey",
-};
-
-function statusWords(value: string): string {
-  return value.replace(/_/g, " ");
+function cardOwnership(statuses: OwnershipStatus[]): OwnershipStatus {
+  if (statuses.includes("rejected")) return "rejected";
+  if (statuses.includes("pending_verification") || statuses.includes("unverified") || statuses.length === 0) return "pending_verification";
+  return "verified";
 }
 
 export default function PayoutLedgerPage() {
+  const { user } = useAuth();
+  const isAdmin = canUse(user, "admin");
+  const mockMode = challengeUsesMock();
   const [ledger, setLedger] = useState<PayoutLedger | null>(null);
+  const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
   const [error, setError] = useState("");
   const [showTrainer, setShowTrainer] = useState(false);
   const [showJockey, setShowJockey] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const adminVisible = isAdmin || (mockMode && showAdmin);
+
+  const reload = () => setReloadKey((value) => value + 1);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchPayoutLedger(undefined, controller.signal)
-      .then((next) => {
-        if (!controller.signal.aborted) setLedger(next);
+    Promise.all([fetchPayoutLedger(undefined, controller.signal), fetchNominationCatalog(controller.signal)])
+      .then(([nextLedger, nextCatalog]) => {
+        if (controller.signal.aborted) return;
+        setLedger(nextLedger);
+        setCatalog(nextCatalog);
       })
       .catch((reason) => {
         if (isAbortError(reason, controller.signal)) return;
         setError(reason instanceof Error ? reason.message : "The payout ledger could not be loaded.");
       });
     return () => controller.abort();
-  }, []);
+  }, [reloadKey]);
 
   const cards = useMemo(() => {
     const roles: StakeholderRole[] = ["owner", "breeder", "stallion", "trainer", "jockey"];
@@ -49,11 +61,12 @@ export default function PayoutLedgerPage() {
       const sample = rows[0];
       return {
         role,
-        label: ROLE_LABEL[role],
+        label: STAKEHOLDER_ROLE_LABEL[role],
         projected,
         disbursed,
         connectStatus: sample?.connectStatus ?? "not_configured",
         w9Status: sample?.w9Status ?? "not_started",
+        ownershipStatus: cardOwnership(rows.map((row) => row.ownershipStatus)),
       };
     });
   }, [ledger]);
@@ -69,8 +82,10 @@ export default function PayoutLedgerPage() {
       <header className="sq-hero">
         <p className="sq-kicker">Supreme Q Racing Challenge</p>
         <h1>Payout ledger</h1>
-        <p className="sq-lede">Stakeholder amounts for this quarter, with W-9 and Connect status from the payout ledger.</p>
-        {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
+        <p className="sq-lede">
+          Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.
+        </p>
+        {mockMode ? <p className="sq-mock-pill">Mock live data</p> : null}
         <nav className="sq-subnav" aria-label="Challenge pages">
           <Link to="/challenge">Leaderboard</Link>
           <Link to="/challenge/nominate">Nominate</Link>
@@ -83,6 +98,14 @@ export default function PayoutLedgerPage() {
           <button type="button" className={`sq-choice${showJockey ? " is-on" : ""}`} onClick={() => setShowJockey((value) => !value)}>
             {showJockey ? "Hide Jockey" : "Show Jockey"}
           </button>
+          <button type="button" className="sq-primary" onClick={() => setVerifyOpen(true)}>
+            Verify ownership / role
+          </button>
+          {mockMode && !isAdmin ? (
+            <button type="button" className={`sq-choice${showAdmin ? " is-on" : ""}`} onClick={() => setShowAdmin((value) => !value)}>
+              {showAdmin ? "Hide admin review" : "Show admin review"}
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -93,39 +116,82 @@ export default function PayoutLedgerPage() {
         <>
           <p className="sq-pool-sub sq-ledger-status">{ledger.quarter}</p>
           <div className="sq-stake-grid">
-            {visible.map((card) => (
-              <article key={card.role} className="sq-stake-card">
-                <p className="sq-pool-label">{card.label}</p>
-                <p>
-                  Projected <strong className="sq-emerald">{moneyExact(card.projected)}</strong>
-                </p>
-                <p>
-                  Disbursed <strong>{moneyExact(card.disbursed)}</strong>
-                </p>
-                <p className={`sq-status sq-status-${card.w9Status === "complete" ? "ok" : "warn"}`}>W-9 {statusWords(card.w9Status)}</p>
-                <p className={`sq-status sq-status-${card.connectStatus === "ready" ? "ok" : "warn"}`}>
-                  Connect {statusWords(card.connectStatus)}
-                </p>
-              </article>
-            ))}
+            {visible.map((card) => {
+              const pill = ownershipPill(card.ownershipStatus);
+              return (
+                <article key={card.role} className="sq-stake-card">
+                  <p className="sq-pool-label">{card.label}</p>
+                  <p>
+                    Projected <strong className="sq-emerald">{moneyExact(card.projected)}</strong>
+                  </p>
+                  <p>
+                    Disbursed <strong>{moneyExact(card.disbursed)}</strong>
+                  </p>
+                  <div className="sq-pill-row">
+                    <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
+                    <span className={`sq-pill sq-pill-${card.w9Status === "complete" || card.w9Status === "verified" ? "ok" : "warn"}`}>
+                      W-9 {statusWords(card.w9Status)}
+                    </span>
+                    <span className={`sq-pill sq-pill-${card.connectStatus === "ready" ? "ok" : "warn"}`}>
+                      Connect {statusWords(card.connectStatus)}
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
           </div>
           <ol className="sq-rows">
             {ledger.horses.map((horse) => (
               <li key={horse.payoutId || horse.horseId} className="sq-panel">
-                <strong>
-                  {horse.horseName} · {DIVISION_LABELS[horse.division]} · {ordinal(horse.rank)} · {horse.payoutStatus}
-                </strong>
+                <div className="sq-pill-row">
+                  <strong>
+                    {horse.horseName} · {DIVISION_LABELS[horse.division]} · {ordinal(horse.rank)}
+                  </strong>
+                  <span className={`sq-pill sq-pill-${horse.payoutStatus === "disbursed" ? "ok" : horse.payoutStatus === "pending_verification" ? "warn" : "warn"}`}>
+                    {payoutStatusLabel(horse.payoutStatus)}
+                  </span>
+                </div>
                 <p className="sq-pool-sub">
                   Projected {moneyExact(horse.projectedAmount)} · Disbursed {moneyExact(horse.disbursedAmount)}
-                  {horse.stakeholders
-                    .map((item) => ` · ${ROLE_LABEL[item.role]} ${moneyExact(item.projectedAmount)} / ${moneyExact(item.disbursedAmount)}`)
-                    .join("")}
                 </p>
+                <ul className="sq-stake-rows">
+                  {horse.stakeholders
+                    .filter((item) => (item.role === "trainer" ? showTrainer : item.role === "jockey" ? showJockey : true))
+                    .map((item) => {
+                      const pill = ownershipPill(item.ownershipStatus);
+                      return (
+                        <li key={`${horse.horseId}-${item.role}`} className="sq-stake-row">
+                          <div className="sq-pill-row">
+                            <strong>{STAKEHOLDER_ROLE_LABEL[item.role]}</strong>
+                            <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
+                            <span className={`sq-pill sq-pill-${item.w9Status === "complete" || item.w9Status === "verified" ? "ok" : "warn"}`}>
+                              W-9 {statusWords(item.w9Status)}
+                            </span>
+                            <span className={`sq-pill sq-pill-${item.connectStatus === "ready" ? "ok" : "warn"}`}>
+                              Connect {statusWords(item.connectStatus)}
+                            </span>
+                          </div>
+                          <p className="sq-pool-sub">
+                            {moneyExact(item.projectedAmount)} projected · {moneyExact(item.disbursedAmount)} disbursed
+                          </p>
+                        </li>
+                      );
+                    })}
+                </ul>
               </li>
             ))}
           </ol>
+          {adminVisible ? <AdminVerificationReview onReviewed={reload} /> : null}
         </>
       ) : null}
+
+      <OwnershipVerifyPanel
+        open={verifyOpen}
+        ledger={ledger}
+        catalog={catalog}
+        onClose={() => setVerifyOpen(false)}
+        onSubmitted={reload}
+      />
     </div>
   );
 }

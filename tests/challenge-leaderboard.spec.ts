@@ -141,6 +141,8 @@ test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({
   await expect(page.getByText("Weanling $700")).toBeVisible();
   await expect(page.getByText("Nomination cart")).toBeVisible();
   await expect(page.getByText(/Due now/)).toBeVisible();
+  await page.getByLabel("Participant state").selectOption("OK");
+  await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
   await page.getByRole("button", { name: "Submit nomination" }).click();
   await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
   await page.getByLabel("I signed the Supreme Q nomination agreement").check();
@@ -153,15 +155,15 @@ test("payout ledger shows stakeholder cards and optional trainer toggle", async 
   await signIn(page);
   await page.goto("/challenge/payouts");
   await expect(page.getByRole("heading", { name: "Payout ledger" })).toBeVisible();
-  await expect(page.getByText("Owner", { exact: true })).toBeVisible();
-  await expect(page.getByText("Breeder", { exact: true })).toBeVisible();
-  await expect(page.getByText("Stallion Owner", { exact: true })).toBeVisible();
+  await expect(page.getByText("Owner", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Breeder", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Stallion Owner", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Projected").first()).toBeVisible();
   await expect(page.getByText("Disbursed").first()).toBeVisible();
   await expect(page.getByText("$85,627.50").first()).toBeVisible();
   await expect(page.getByText("Trainer", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Show Trainer" }).click();
-  await expect(page.getByText("Trainer", { exact: true })).toBeVisible();
+  await expect(page.getByText("Trainer", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/W-9/).first()).toBeVisible();
   await expect(page.getByText(/Connect/).first()).toBeVisible();
 });

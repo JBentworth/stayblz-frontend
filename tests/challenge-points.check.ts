@@ -210,6 +210,8 @@ test("config, catalog, horse profile, and my-barn parsers match backend PR #300"
   });
   assert.equal(config.twoYoEntryFee, 1000);
   assert.equal(config.activeQuarter, "2027-Q1");
+  assert.deepEqual(config.excludedStates, []);
+  assert.equal(config.activeRulesVersion, "2026-v1");
 
   const catalog = parseNominationCatalog(
     {

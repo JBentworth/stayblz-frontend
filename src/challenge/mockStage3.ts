@@ -1,4 +1,7 @@
+import { ChallengeApiError } from "./errors";
+import { MOCK_PAYOUT_HORSE_ID, MOCK_PAYOUT_HORSE_ID_2, applyMockOwnershipToLedger } from "./mockVerification";
 import { currentQuarterId } from "./quarter";
+import { isExcludedState, normalizeParticipantState, stateExcludedMessage } from "./states";
 import type {
   ChallengeConfig,
   ChallengeFees,
@@ -41,6 +44,8 @@ export function mockChallengeConfig(quarter = currentQuarterId()): ChallengeConf
     trainerPayoutPct: 0,
     jockeyPayoutPct: 0,
     activeQuarter: quarter,
+    excludedStates: ["NV", "WA"],
+    activeRulesVersion: "2026-v1",
   };
 }
 
@@ -134,7 +139,24 @@ function checkoutStub(kind: NominateCheckout["kind"], amount: number, extra: Par
   };
 }
 
+function assertMockCompliance(body: NominateRequest): void {
+  const state = normalizeParticipantState(body.participantState);
+  if (body.participantState && !state) {
+    throw new ChallengeApiError(400, "participantState must be a two-letter US state code.", "invalid_state");
+  }
+  const excluded = mockChallengeConfig().excludedStates;
+  if (state && isExcludedState(state, excluded)) {
+    throw new ChallengeApiError(403, stateExcludedMessage(state), "state_excluded");
+  }
+  const version = String(body.rulesVersion ?? "").trim();
+  const active = mockChallengeConfig().activeRulesVersion;
+  if (version && version !== active) {
+    throw new ChallengeApiError(422, `rulesVersion must match the active Supreme Q rules (${active}).`, "rules_version_mismatch");
+  }
+}
+
 export function mockNominate(body: NominateRequest, scarcity = mockSlotScarcity()): NominateResponse {
+  assertMockCompliance(body);
   if (body.kind === "stallion_slot") {
     if (scarcity.filled >= scarcity.max) {
       return {
@@ -181,6 +203,7 @@ export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
     amount: number,
     connectStatus: string,
     w9Status: string,
+    ownershipStatus: PayoutLedger["horses"][number]["stakeholders"][number]["ownershipStatus"],
     disbursedAmount = 0,
   ) => ({
     role,
@@ -191,29 +214,50 @@ export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
     connectStatus,
     w9Status,
     stripeAccountId: connectStatus === "ready" ? `acct_${role}` : null,
+    ownershipStatus,
+    payoutHold: ownershipStatus === "verified" ? (w9Status === "verified" && connectStatus === "ready" ? null : "awaiting_w9_or_connect") : "pending_verification",
   });
-  return {
+  return applyMockOwnershipToLedger({
     quarter,
     horses: [
       {
         payoutId: "payout-flashin",
         quarter,
         division: "2YO_CG",
-        horseId: "sq-2cg-01",
+        horseId: MOCK_PAYOUT_HORSE_ID,
         horseName: "Flashin The Moon",
         rank: 1,
         totalAward: 85627.5,
         projectedAmount: 85627.5,
         disbursedAmount: 0,
+        payoutStatus: "pending_verification",
+        stakeholders: [
+          stakeholder("owner", 68502, "not_configured", "complete", "pending_verification"),
+          stakeholder("breeder", 8562.75, "not_configured", "not_started", "rejected"),
+          stakeholder("stallion", 8562.75, "ready", "complete", "verified"),
+          stakeholder("trainer", 0, "not_configured", "not_started", "pending_verification"),
+          stakeholder("jockey", 0, "not_configured", "not_started", "unverified"),
+        ],
+      },
+      {
+        payoutId: "payout-jess",
+        quarter,
+        division: "2YO_F",
+        horseId: MOCK_PAYOUT_HORSE_ID_2,
+        horseName: "Moonflash Delight",
+        rank: 2,
+        totalAward: 21400,
+        projectedAmount: 21400,
+        disbursedAmount: 0,
         payoutStatus: "provisional",
         stakeholders: [
-          stakeholder("owner", 68502, "not_configured", "complete"),
-          stakeholder("breeder", 8562.75, "not_configured", "not_started"),
-          stakeholder("stallion", 8562.75, "ready", "complete"),
-          stakeholder("trainer", 0, "not_configured", "not_started"),
-          stakeholder("jockey", 0, "not_configured", "not_started"),
+          stakeholder("owner", 17120, "ready", "complete", "verified"),
+          stakeholder("breeder", 2140, "not_configured", "not_started", "pending_verification"),
+          stakeholder("stallion", 2140, "ready", "complete", "verified"),
+          stakeholder("trainer", 0, "not_configured", "not_started", "unverified"),
+          stakeholder("jockey", 0, "not_configured", "not_started", "unverified"),
         ],
       },
     ],
-  };
+  });
 }

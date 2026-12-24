@@ -2,6 +2,7 @@ import { api, ApiError } from "../api";
 import { challengeApiBase, challengeApiUrl, challengeUsesMock } from "./config";
 import { mockHorseProfile, mockLeaderboard, mockMyBarn, mockPoolSummary, mockYearPoolSummary } from "./mockData";
 import { mockChallengeConfig, mockNominate, mockNominationCatalog, mockPayoutLedger, mockSlotScarcity } from "./mockStage3";
+import { mockAdminVerifications, mockMyVerifications, mockReviewVerification, mockSubmitVerification } from "./mockVerification";
 import { aggregateHorseBoards } from "./standings";
 import {
   parseChallengeConfig,
@@ -13,6 +14,8 @@ import {
   parsePayoutLedger,
   parsePoolSummary,
   parseSlotScarcity,
+  parseVerificationList,
+  parseVerificationResult,
 } from "./parse";
 import { currentQuarterId, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
 import type {
@@ -25,9 +28,13 @@ import type {
   NominateRequest,
   NominateResponse,
   NominationCatalog,
+  OwnershipVerification,
   PayoutLedger,
   PoolSummary,
   SlotScarcity,
+  VerificationList,
+  VerificationReviewRequest,
+  VerificationSubmitRequest,
   YearPoolSummary,
 } from "./types";
 import { CHALLENGE_DIVISIONS, YTD_PERIOD, isYtdPeriod } from "./types";
@@ -265,6 +272,40 @@ export async function fetchPayoutLedger(quarter = currentQuarterId(), signal?: A
   if (challengeUsesMock()) return mockPayoutLedger(quarter);
   const query = new URLSearchParams({ quarter });
   return parsePayoutLedger(await readLive(`/api/challenge/payout-ledger?${query}`, signal), quarter);
+}
+
+export async function fetchMyVerifications(signal?: AbortSignal): Promise<VerificationList> {
+  if (challengeUsesMock()) return mockMyVerifications();
+  return parseVerificationList(await readLive("/api/challenge/verifications/mine", signal));
+}
+
+export async function submitOwnershipVerification(
+  body: VerificationSubmitRequest,
+  signal?: AbortSignal,
+): Promise<OwnershipVerification> {
+  const payload = challengeUsesMock() ? mockSubmitVerification(body) : await writeLive("/api/challenge/verifications", body, signal);
+  const verification = parseVerificationResult(payload);
+  if (!verification) throw new Error("The ownership verification could not be saved.");
+  return verification;
+}
+
+export async function fetchAdminVerifications(status = "pending_verification", signal?: AbortSignal): Promise<VerificationList> {
+  if (challengeUsesMock()) return mockAdminVerifications(status);
+  const query = new URLSearchParams({ status });
+  return parseVerificationList(await readLive(`/api/challenge/admin/verifications?${query}`, signal));
+}
+
+export async function reviewOwnershipVerification(
+  id: string,
+  body: VerificationReviewRequest,
+  signal?: AbortSignal,
+): Promise<OwnershipVerification> {
+  const payload = challengeUsesMock()
+    ? mockReviewVerification(id, body)
+    : await writeLive(`/api/challenge/admin/verifications/${encodeURIComponent(id)}/review`, body, signal);
+  const verification = parseVerificationResult(payload);
+  if (!verification) throw new Error("The verification review could not be saved.");
+  return verification;
 }
 
 export function isAbortError(error: unknown, signal?: AbortSignal): boolean {

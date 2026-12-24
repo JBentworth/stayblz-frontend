@@ -214,28 +214,37 @@ export type SlotScarcity = {
   waitlistCount: number;
 };
 
+/** Optional nationwide compliance fields on POST /api/challenge/nominate (backend PR #351). */
+export type NominationComplianceFields = {
+  participantState?: string;
+  rulesVersion?: string;
+  rulesAcceptedAt?: string;
+};
+
 /** POST /api/challenge/nominate request — matches backend nominateChallenge. */
-export type NominateRequest =
-  | {
-      kind: "stallion_slot";
-      stallionName: string;
-      equibaseSireId: string;
-    }
-  | {
-      kind: "offspring";
-      horseId: string;
-      sireSlotId: string;
-      damName: string;
-      foalYear: number;
-      ageCategory: AgeCategory;
-      registrationNumber?: string;
-      autoPaySustaining?: boolean;
-    }
-  | {
-      kind: "sustaining";
-      nominationId?: string;
-      horseId?: string;
-    };
+export type NominateRequest = NominationComplianceFields &
+  (
+    | {
+        kind: "stallion_slot";
+        stallionName: string;
+        equibaseSireId: string;
+      }
+    | {
+        kind: "offspring";
+        horseId: string;
+        sireSlotId: string;
+        damName: string;
+        foalYear: number;
+        ageCategory: AgeCategory;
+        registrationNumber?: string;
+        autoPaySustaining?: boolean;
+      }
+    | {
+        kind: "sustaining";
+        nominationId?: string;
+        horseId?: string;
+      }
+  );
 
 export type NominateCheckout = {
   stub: boolean;
@@ -289,6 +298,8 @@ export type ChallengeConfig = {
   trainerPayoutPct: number;
   jockeyPayoutPct: number;
   activeQuarter: string;
+  excludedStates: string[];
+  activeRulesVersion: string;
 };
 
 export type ChallengeFees = Pick<
@@ -328,6 +339,108 @@ export type NominationCatalog = {
 
 export type StakeholderRole = "owner" | "breeder" | "stallion" | "trainer" | "jockey";
 
+export const OWNERSHIP_ROLES = ["owner", "stallion_owner", "stallion_farm", "breeder", "trainer", "jockey"] as const;
+export type OwnershipRole = (typeof OWNERSHIP_ROLES)[number];
+
+export const PROOF_DOCUMENT_TYPES = [
+  "aqha_registration",
+  "jockey_club_registration",
+  "transfer_papers",
+  "stallion_farm_agreement",
+  "trainer_license",
+  "jockey_license",
+] as const;
+export type ProofDocumentType = (typeof PROOF_DOCUMENT_TYPES)[number];
+
+export const OWNERSHIP_STATUSES = ["unverified", "pending_verification", "verified", "rejected"] as const;
+export type OwnershipStatus = (typeof OWNERSHIP_STATUSES)[number];
+
+export const ROLE_PROOF_DOCUMENTS: Record<OwnershipRole, readonly ProofDocumentType[]> = {
+  owner: ["aqha_registration", "jockey_club_registration", "transfer_papers"],
+  stallion_owner: ["aqha_registration", "jockey_club_registration", "transfer_papers", "stallion_farm_agreement"],
+  stallion_farm: ["stallion_farm_agreement", "aqha_registration", "jockey_club_registration"],
+  breeder: ["aqha_registration", "jockey_club_registration", "transfer_papers"],
+  trainer: ["trainer_license"],
+  jockey: ["jockey_license"],
+};
+
+export const OWNERSHIP_ROLE_LABELS: Record<OwnershipRole, string> = {
+  owner: "Owner",
+  stallion_owner: "Stallion owner",
+  stallion_farm: "Stallion farm",
+  breeder: "Breeder",
+  trainer: "Trainer",
+  jockey: "Jockey",
+};
+
+export const PROOF_DOCUMENT_LABELS: Record<ProofDocumentType, string> = {
+  aqha_registration: "AQHA registration",
+  jockey_club_registration: "Jockey Club registration",
+  transfer_papers: "Transfer papers",
+  stallion_farm_agreement: "Stallion farm agreement",
+  trainer_license: "Trainer license",
+  jockey_license: "Jockey license",
+};
+
+export function isOwnershipRole(value: string | null | undefined): value is OwnershipRole {
+  return !!value && (OWNERSHIP_ROLES as readonly string[]).includes(value);
+}
+
+export function isProofDocumentType(value: string | null | undefined): value is ProofDocumentType {
+  return !!value && (PROOF_DOCUMENT_TYPES as readonly string[]).includes(value);
+}
+
+export function isOwnershipStatus(value: string | null | undefined): value is OwnershipStatus {
+  return !!value && (OWNERSHIP_STATUSES as readonly string[]).includes(value);
+}
+
+/** POST /api/challenge/verifications */
+export type VerificationSubmitRequest = {
+  role: OwnershipRole;
+  horseId?: string;
+  stallionSlotId?: string;
+  proofDocumentType: ProofDocumentType;
+  documentReference: string;
+  legalEntityName?: string;
+};
+
+export type VerificationAuditEvent = {
+  at: string;
+  actorUserId: string | null;
+  action: string;
+  notes: string | null;
+};
+
+/** GET /api/challenge/verifications/mine and admin verification rows */
+export type OwnershipVerification = {
+  id: string;
+  claimantUserId: string;
+  horseId: string | null;
+  stallionSlotId: string | null;
+  role: OwnershipRole;
+  proofDocumentType: ProofDocumentType;
+  documentReference: string;
+  legalEntityName: string | null;
+  raceRecordMatchStatus: string;
+  verificationStatus: OwnershipStatus;
+  reviewerId: string | null;
+  reviewedAt: string | null;
+  reviewNotes: string | null;
+  auditTrail: VerificationAuditEvent[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VerificationList = {
+  status?: string;
+  verifications: OwnershipVerification[];
+};
+
+export type VerificationReviewRequest = {
+  decision: "verified" | "rejected";
+  notes: string;
+};
+
 /** GET /api/challenge/payout-ledger horses[].stakeholders[] */
 export type PayoutStakeholder = {
   role: StakeholderRole;
@@ -338,6 +451,8 @@ export type PayoutStakeholder = {
   connectStatus: string;
   w9Status: string;
   stripeAccountId: string | null;
+  ownershipStatus: OwnershipStatus;
+  payoutHold: string | null;
 };
 
 export type PayoutHorseRow = {
@@ -350,7 +465,7 @@ export type PayoutHorseRow = {
   totalAward: number;
   projectedAmount: number;
   disbursedAmount: number;
-  payoutStatus: "provisional" | "locked" | "disbursed";
+  payoutStatus: "provisional" | "locked" | "disbursed" | "pending_verification";
   stakeholders: PayoutStakeholder[];
 };
 
