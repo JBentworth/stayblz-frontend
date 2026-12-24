@@ -160,7 +160,7 @@ test("follow from a search row and open the in-app horse page", async ({ page })
   await row.getByRole("button", { name: "Follow" }).click();
   await expect(row.getByRole("button", { name: "Following" })).toBeVisible();
   await row.click();
-  await expect(page).toHaveURL(/\/h\/ff_/);
+  await expect(page).toHaveURL(/\/h\/gallops(?:%7C|\|)classic(?:%20|\+)legacy/i);
   await expect(page.getByText("Classic Legacy").first()).toBeVisible();
 });
 
@@ -207,7 +207,7 @@ test("horses page card opens the profile and keeps Follow independent", async ({
   await expect(card.getByRole("button", { name: "Following" })).toBeVisible();
   await expect(page).toHaveURL(/tab=horses/);
   await card.getByRole("button", { name: /Classic Legacy/ }).click();
-  await expect(page).toHaveURL(/\/h\/ff_/);
+  await expect(page).toHaveURL(/\/h\/gallops(?:%7C|\|)classic(?:%20|\+)legacy/i);
 });
 
 test("Chiringo stays in Race entries when the 30-day race horse row matches", async ({ page }) => {
