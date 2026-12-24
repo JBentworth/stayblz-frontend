@@ -137,9 +137,12 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           if (!merchant && !terms) return setError("Agree to the payments terms first.");
           const termsDays = Number(form.termsDays);
           if (!Number.isInteger(termsDays) || termsDays < 0 || termsDays > 120) return setError("Payment terms are 0 to 120 days.");
+          const email = form.email.trim();
+          if (!processor.payoutBankInStayblz && !email) return setError("Enter an email address. Stripe needs it to set up this stable's payments account.");
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("Enter a valid email address.");
           setBusy(true);
           try {
-            await billing.saveSetup({ ...form, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
+            await billing.saveSetup({ ...form, email, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
             setNotice(merchant ? "Saved." : "Payments are set up. You can send invoices now.");
             setChangeBank(false);
             setBank(emptyCard("bank"));
@@ -169,8 +172,10 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           </div>
           <div className="bl-row2">
             <label className="bl-field">
-              <span className="ld-label">Email on invoices <em>Optional</em></span>
-              <input type="email" value={form.email} maxLength={254} onChange={(e) => set({ email: e.target.value })} />
+              <span className="ld-label">
+                Email on invoices {processor.payoutBankInStayblz ? <em>Optional</em> : null}
+              </span>
+              <input type="email" value={form.email} maxLength={254} autoComplete="email" aria-required={!processor.payoutBankInStayblz || undefined} onChange={(e) => set({ email: e.target.value })} />
             </label>
             <label className="bl-field">
               <span className="ld-label">Phone on invoices <em>Optional</em></span>
