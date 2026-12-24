@@ -4,6 +4,8 @@
  * /h/:id  — same shape as /p/:id in links.ts.
  *   • A member or racing-record id is the horse's own id.
  *     GET /api/public/horses/:id/share
+ *   • A search or share race-data key is gallops|<name> or harness|<name>.
+ *     The same GET reads it. The path segment is URL-encoded.
  *   • A Virtual Stayblz race-data horse is ff_<base64url json>.
  *     JSON: { code: "gallops"|"harness", name, breed, trainer, starts, wins, places, log }
  *     The same GET reads it. A second lookup, used when that route is not up yet:
@@ -18,9 +20,12 @@
 import { horseImageUrl, money, racingSexLabel } from "../components/community/api";
 import { SHARE_ORIGIN, type ShareNetwork } from "./links";
 import { earningsLabel, parseCareerStats, parseHorsePhoto, parseStatsWindow, type HorseCareerStats, type HorsePhoto, type StatsWindow } from "./horseHistory";
+import { decodeHorseShareId, horseSharePagePath, isHorseShareId, parseRaceHorseShareId } from "./horseShareId";
 
 const SAFE_TOKEN = /^[A-Za-z0-9._~-]{1,120}$/;
-export const HORSE_SHARE_ID = /^[A-Za-z0-9_-]{1,480}$/;
+export { decodeHorseShareId, horseSharePagePath, isHorseShareId, isRaceDataHorseShareId, parseRaceHorseShareId } from "./horseShareId";
+/** @deprecated Use isHorseShareId. Kept so older call sites can still ask whether an id is safe. */
+export const HORSE_SHARE_ID = { test: isHorseShareId };
 
 export type HorseSharePreview = {
   id: string;
@@ -219,7 +224,7 @@ function blank(partial: Partial<HorseSharePreview> & { id: string; name: string 
     logCount: null,
     statsWindow: null,
     careerStats: null,
-    profilePath: `/h/${partial.id}?promptFollow=1`,
+    profilePath: `${horseSharePagePath(partial.id)}?promptFollow=1`,
     code: null,
     description: "",
     ...partial,
@@ -227,8 +232,9 @@ function blank(partial: Partial<HorseSharePreview> & { id: string; name: string 
 }
 
 /** What the id itself can show, before the API answers. Null when the id is not a horse id. */
-export function previewFromShareId(id: string): HorseSharePreview | null {
-  if (!HORSE_SHARE_ID.test(id)) return null;
+export function previewFromShareId(raw: string): HorseSharePreview | null {
+  const id = decodeHorseShareId(raw);
+  if (!isHorseShareId(id)) return null;
   if (id.startsWith("ff_")) {
     const body = readJson<RacePayload>(id.slice(3));
     const name = text(body?.name);
@@ -247,7 +253,7 @@ export function previewFromShareId(id: string): HorseSharePreview | null {
       wins: num(body?.wins),
       places: num(body?.places),
       logCount: num(body?.log),
-      profilePath: `/h/${id}?promptFollow=1`,
+      profilePath: `${horseSharePagePath(id)}?promptFollow=1`,
     });
   }
   if (id.startsWith("mn_")) {
@@ -261,7 +267,17 @@ export function previewFromShareId(id: string): HorseSharePreview | null {
       trainer: text(body?.trainer),
       sire: text(body?.sire),
       dam: text(body?.dam),
-      profilePath: `/h/${id}?promptFollow=1`,
+      profilePath: `${horseSharePagePath(id)}?promptFollow=1`,
+    });
+  }
+  const race = parseRaceHorseShareId(id);
+  if (race) {
+    return blank({
+      id,
+      name: race.name,
+      raceData: true,
+      code: race.code,
+      profilePath: `${horseSharePagePath(id)}?promptFollow=1`,
     });
   }
   return blank({
@@ -324,7 +340,7 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
       places: shared.places,
       log: shared.logCount,
     });
-    return { ...shared, id, raceData: true, code: raceCode, breed: breedFromCode(raceCode, shared.breed), profilePath: `/h/${id}?promptFollow=1` };
+    return { ...shared, id, raceData: true, code: raceCode, breed: breedFromCode(raceCode, shared.breed), profilePath: `${horseSharePagePath(id)}?promptFollow=1` };
   }
   if (input.racingHorseId) {
     return {
@@ -336,7 +352,7 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
     };
   }
   const id = manualShareId({ name, breed: shared.breed, trainer: shared.trainer, sire: shared.sire, dam: shared.dam });
-  return { ...shared, id, raceData: false, code: null, profilePath: `/h/${id}?promptFollow=1` };
+  return { ...shared, id, raceData: false, code: null, profilePath: `${horseSharePagePath(id)}?promptFollow=1` };
 }
 
 /** A direct horse page, not this preview. */
@@ -352,7 +368,8 @@ export function horseShareUrl(id: string, sharerId: string, source: string, camp
   if (SAFE_TOKEN.test(source)) params.set("utm_source", source);
   params.set("utm_medium", "referral");
   if (SAFE_TOKEN.test(campaign)) params.set("utm_campaign", campaign);
-  return `${SHARE_ORIGIN}/h/${encodeURIComponent(id)}?${params.toString()}`;
+  const path = horseSharePagePath(id);
+  return path ? `${SHARE_ORIGIN}${path}?${params.toString()}` : `${SHARE_ORIGIN}/`;
 }
 
 export function horseShareLine(horse: HorseSharePreview, source: ShareNetwork | string, sharerId: string, campaign?: string): string {
@@ -381,7 +398,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
   const fallback = isHorseProfilePath(profile)
     ? profile
     : raceData
-      ? `/h/${id}?promptFollow=1`
+      ? `${horseSharePagePath(id)}?promptFollow=1`
       : `/community/horses/${text(horse.id) || id}?promptFollow=1`;
   const careerStats = parseCareerStats(horse.careerStats ?? root.careerStats ?? stats.careerStats);
   return {
