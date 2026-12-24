@@ -45,25 +45,43 @@ const usd = new Intl.NumberFormat("en-US", {
 
 export default function Inventory() {
   const { flags, ready } = useFeatureGate();
-  if (!ready) return <div className="loading">Loading inventory…</div>;
-  if (flags.stableInventoryCards) return <InventoryCards />;
-  return <InventoryTable />;
+  const { active: stable } = useWorkspace();
+  const canManage = stable?.role === "owner" || stable?.role === "manager";
+  const [params, setParams] = useSearchParams();
+  const [adding, setAdding] = useState(false);
+  const [listVersion, setListVersion] = useState(0);
+  useEffect(() => {
+    if (params.get("new") !== "1" || !canManage) return;
+    setAdding(true);
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [params, canManage, setParams]);
+  return (
+    <>
+      {!ready ? <div className="loading">Loading inventory…</div> : flags.stableInventoryCards ? <InventoryCards listVersion={listVersion} /> : <InventoryTable listVersion={listVersion} />}
+      {adding && (
+        <HorseEditor
+          onClose={() => setAdding(false)}
+          onSaved={() => {
+            setAdding(false);
+            setListVersion((n) => n + 1);
+          }}
+        />
+      )}
+    </>
+  );
 }
 
-function InventoryTable() {
+function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
   const api = useStableApi();
   const { active: stable } = useWorkspace();
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const [version, setVersion] = useState(0);
   const canManage = stable?.role === "owner" || stable?.role === "manager";
-  const [params, setParams] = useSearchParams();
   useEffect(() => {
-    if (params.get("new") !== "1" || !canManage) return;
-    setEditing("new");
-    const next = new URLSearchParams(params);
-    next.delete("new");
-    setParams(next, { replace: true });
-  }, [params, canManage, setParams]);
+    if (listVersion) setVersion((n) => n + 1);
+  }, [listVersion]);
   const trackerRequest = useRef(0);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [query, setQuery] = useState("");
@@ -291,13 +309,11 @@ function InventoryTable() {
                 <tr>
                   <td colSpan={8}>
                     <div className="empty">
-                      {!items.length
-                        ? "No horses registered yet."
-                        : query.trim()
-                          ? `No records match “${query}”. Clear the search to see everything.`
-                          : whose === "client"
-                            ? "No client horses yet. Edit a horse and choose “A client's horse”."
-                            : "Every horse here is a client's horse."}
+                      {query.trim() || whose !== "all"
+                        ? "No horses match your search"
+                        : !items.length
+                          ? "No horses registered yet."
+                          : "No horses in this view."}
                     </div>
                   </td>
                 </tr>

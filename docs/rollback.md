@@ -1,5 +1,37 @@
 # Rollback
 
+## Missing public horse link
+Before merge, `main` was `a7ba10e8516485dbc3f88436b3cd61f30d585b2b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
+
+## Career by track names
+Before merge, `main` was `247f97be710bef63d34f798675c0c1eb0f0a3d69`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous career-by-track rows. No schema or flag change.
+
+## Entries country filter
+Before merge, `main` was `6e51b2dbfac6408e3e502ca402e49be473ee94c3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Entries country list. No schema or flag change.
+
+## Virtual yearling age
+Before merge, `main` was `aa018d7ad0100dcd4556d3506a2bbca9edd73749`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Virtual Stayblz age wording. No schema or flag change.
+
+## Person stats labels
+Before merge, `main` was `42599d3e5f62a9cccc3ef28b6683e06c5cebf989`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer stats copy. No schema or flag change.
+
+## Account payment saved card
+Before merge, `main` was `df83d03c9f792e56517eaa391af58685e2a962f5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous payment-method page. No schema or flag change.
+
+## Horse page About the sire card
+
+Added 2026-12-24 on top of main `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`. Signed-in community horse profiles and `/community/horses/:id` show an About the sire card under Details. The card uses published Stayblz Stallions data and labels missing facts. There is no frontend schema. To take it down, revert this pull request. Main before this update is `c0ec6aaa8f76a04179db7c7b7684b4f5e95f4f0e`.
+
+## Tracker empty state link
+Before merge, `main` was `6a91ce1993681d6ce088ebfaeb670a9c49dc477c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous tracker empty state. No schema or flag change.
+## Add horse defaults
+Before merge, `main` was `7701d1a94e9c5b2e5415bd8feea93f33823af1d8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Add horse defaults. No schema or flag change.
+## Inventory add-horse opens immediately
+Before merge, `main` was `e4540f3a1af04f9c70de80ebd6a3a3b8d8af75b6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory `?new=1` wait. No schema or flag change.
+## Inventory search empty state
+Before merge, `main` was `8174cb99d1661b08e1f3c8275e6ce8cd8b3059ad`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous inventory empty state and Filter dialog. No schema or flag change.
+## Invalid client invite links
+Before merge, `main` was `8308873620da9408f82606ce8e524d936e854e1f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous invite landing page. No schema or flag change.
 ## Your horses 30-day window
 Before merge, `main` was `6358fc6a5baa844faad36c4c7f583b4b8a143a9c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Your horses last-run copy. No schema or flag change.
 ## Dashboard race data timeout
