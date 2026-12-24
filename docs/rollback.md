@@ -1,5 +1,8 @@
 # Rollback
 
+## Person stats labels
+Before merge, `main` was `42599d3e5f62a9cccc3ef28b6683e06c5cebf989`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer stats copy. No schema or flag change.
+
 ## Account payment saved card
 Before merge, `main` was `df83d03c9f792e56517eaa391af58685e2a962f5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous payment-method page. No schema or flag change.
 
