@@ -175,6 +175,14 @@ export default function BankProfit() {
             <p className="bn-trust">Read-only access. Unlink anytime. Stayblz never moves money from this screen.</p>
             <ConsentLine checked={consent} onChange={setConsent} />
             <PaidFeatureRecord feature={paid.feature} />
+            {paid.loadFailed ? (
+              <p className="bl-error" role="alert">
+                The bank-link approval couldn't be loaded.{" "}
+                <button type="button" className="bl-link" onClick={() => void paid.retry()}>
+                  Try again
+                </button>
+              </p>
+            ) : null}
             <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."))}>
               Link your bank
             </button>

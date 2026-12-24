@@ -68,7 +68,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
   const billing = useStableBilling();
   const setup = useLoad(() => billing.setup(), [billing]);
   const overview = useLoad(() => billing.overview(), [billing]);
-  const [form, setForm] = useState<null | { legalName: string; businessType: "individual" | "company"; email: string; phone: string; statementName: string; invoicePrefix: string; termsDays: string; defaultMemo: string; acceptCard: boolean; acceptBank: boolean }>(null);
+  const [form, setForm] = useState<null | { legalName: string; businessType: "individual" | "company"; email: string; phone: string; statementName: string; invoicePrefix: string; termsDays: string; defaultMemo: string; acceptCard: boolean; acceptBank: boolean; passCardFees: boolean }>(null);
   const [bank, setBank] = useState(emptyCard("bank"));
   const [changeBank, setChangeBank] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -127,6 +127,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
       defaultMemo: m?.default_memo ?? "",
       acceptCard: m?.accept_card ?? true,
       acceptBank: m?.accept_bank ?? true,
+      passCardFees: typeof m?.pass_card_fees === "boolean" ? m.pass_card_fees : typeof (m as { passCardFees?: boolean } | null)?.passCardFees === "boolean" ? !!(m as { passCardFees?: boolean }).passCardFees : true,
     });
     setChangeBank(!m?.payout?.last4);
   }, [setup.data, form]);
@@ -224,7 +225,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           }
           setBusy(true);
           try {
-            await billing.saveSetup({ ...form, email, statementName, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
+            await billing.saveSetup({ ...form, email, statementName, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant, passCardFees: form.passCardFees });
             setNotice(
               merchant
                 ? "Saved."
@@ -347,6 +348,10 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <label className="bl-check">
             <input type="checkbox" checked={form.acceptBank} onChange={(e) => set({ acceptBank: e.target.checked })} />
             <span>Accept bank transfers (ACH): the lowest fee, best for big bills</span>
+          </label>
+          <label className="bl-check">
+            <input type="checkbox" checked={form.passCardFees} onChange={(e) => set({ passCardFees: e.target.checked })} />
+            <span>Pass credit-card processing fees to clients. Debit cards and bank payments stay without that fee. Clients see the fee and the total before they pay.</span>
           </label>
           {!paymentsReady(merchant) && (
             <p className="bl-hint">These choices apply after payments are switched on. Until then, clients cannot pay invoices by card or bank.</p>

@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useStableBilling, type HorseStatement as Statement } from "../components/billing/stable/stableBillingApi";
+
+function money(cents: number) {
+  return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+/** Per-horse owner statement with photo, receipts, races, and partner shares. */
+export default function HorseStatement() {
+  const { horseId = "" } = useParams();
+  const billing = useStableBilling();
+  const [horses, setHorses] = useState<{ id: string; name: string }[]>([]);
+  const [statement, setStatement] = useState<Statement | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    billing.horses().then((data) => setHorses(data.horses.map((horse) => ({ id: horse.id, name: horse.name })))).catch(() => setHorses([]));
+  }, [billing]);
+
+  useEffect(() => {
+    if (!horseId) return;
+    billing.statement(horseId).then(setStatement).catch((caught) => setError(caught instanceof Error ? caught.message : "The statement couldn't load."));
+  }, [billing, horseId]);
+
+  if (!horseId) {
+    return (
+      <section className="bl-card gx-glass owner-statement">
+        <h2>Owner statements</h2>
+        <ul>
+          {horses.map((horse) => (
+            <li key={horse.id}><Link to={`/workspace/billing/statements/${horse.id}`}>{horse.name}</Link></li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
+  if (error) return <p className="bl-error" role="alert">{error}</p>;
+  if (!statement) return <p role="status">Loading statement…</p>;
+
+  return (
+    <article className="bl-card gx-glass owner-statement">
+      <h2>{statement.horse.name}</h2>
+      {statement.horse.photoUrl ? <img src={statement.horse.photoUrl} alt={`${statement.horse.name} photo`} width={160} height={120} /> : <p className="bl-muted">No photo on file.</p>}
+      <h3>Partners</h3>
+      <ul>
+        {statement.partners.map((partner) => (
+          <li key={partner.clientId}>{partner.name}: {partner.shareBps / 100}%</li>
+        ))}
+      </ul>
+      <h3>Charges and receipts</h3>
+      <ul>
+        {statement.charges.map((charge) => (
+          <li key={charge.id}>
+            {charge.description}: {money(charge.amountCents)} · owner share {money(charge.ownerCents)}
+            {charge.receiptName ? ` · receipt ${charge.receiptName}` : ""}
+          </li>
+        ))}
+      </ul>
+      <h3>Race entries</h3>
+      <ul>{statement.entries.length ? statement.entries.map((entry) => <li key={`${entry.raceDate}-${entry.raceNumber}`}>{entry.raceDate} {entry.track}</li>) : <li>No entries on file.</li>}</ul>
+      <h3>Results</h3>
+      <ul>{statement.results.length ? statement.results.map((result) => <li key={`${result.raceDate}-${result.track}`}>{result.raceDate} {result.track} {result.finish}</li>) : <li>No results on file.</li>}</ul>
+    </article>
+  );
+}

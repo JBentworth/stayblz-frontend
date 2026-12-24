@@ -6,7 +6,7 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import "./paid-feature.css";
 
-export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail" | "horse_web_lookup";
+export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail" | "horse_web_lookup" | "barn_assistant";
 
 export interface PaidFeatureOffer {
   featureKey: string;
@@ -32,6 +32,7 @@ export const PAID_FEATURE_TITLES: Record<string, string> = {
   ai_collections: "Stayblz Automated Collections",
   postgrid_mail: "Stayblz Mailed Checks & Notices",
   horse_web_lookup: "Stayblz Horse Web Lookup",
+  barn_assistant: "Anna, Stayblz Barn Assistant",
   claim_game: "Claim Game",
 };
 
@@ -82,7 +83,13 @@ export function approvedOn(iso: string) {
 
 export function PaidFeatureRecord({ feature }: { feature: PaidFeatureOffer | null }) {
   if (!feature?.approved || !feature.acceptedAt) return null;
-  return <p className="pf-record">Approved {approvedOn(feature.acceptedAt)} · {feature.priceSummary}</p>;
+  const who = feature.acceptedByUserId ? " · saved on this account" : "";
+  return (
+    <p className="pf-record">
+      Approved {approvedOn(feature.acceptedAt)}
+      {who} · {feature.priceSummary}
+    </p>
+  );
 }
 
 interface Ask {
@@ -129,29 +136,53 @@ export function paidFeatureBlock(error: unknown): { feature: PaidFeatureOffer; h
 export function usePaidFeature(featureKey: PaidFeatureKey) {
   const { active } = useWorkspace();
   const [list, setList] = useState<ConsentList | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const reload = useCallback(async () => {
     if (!active?.id && featureKey !== "horse_web_lookup") {
       setList(null);
-      return;
+      setLoadState("error");
+      return null;
     }
     try {
       const body = await loadFeatureConsents(active?.id ?? null);
-      if (Array.isArray(body.features)) setList(body);
+      if (Array.isArray(body.features)) {
+        setList(body);
+        setLoadState("ready");
+        return body;
+      }
+      setList(null);
+      setLoadState("error");
+      return null;
     } catch {
       setList(null);
+      setLoadState("error");
+      return null;
     }
   }, [active?.id, featureKey]);
   useEffect(() => {
+    setLoadState("loading");
     void reload();
   }, [reload]);
   const feature = list?.features?.find((item) => item.featureKey === featureKey) ?? null;
   async function ensure() {
-    if (!feature || feature.approved) return true;
-    const ok = await askPaidFeature(feature, list?.hasPaymentMethod === true);
+    // Fail closed: a missing list or a missing feature row is never treated as approved.
+    const current = list && loadState === "ready" ? list : await reload();
+    if (!current) return false;
+    const row = current.features?.find((item) => item.featureKey === featureKey) ?? null;
+    if (!row) return false;
+    if (row.approved) return true;
+    const ok = await askPaidFeature(row, current.hasPaymentMethod === true);
     if (ok) await reload();
     return ok;
   }
-  return { feature, hasPaymentMethod: list?.hasPaymentMethod === true, ensure };
+  return {
+    feature,
+    hasPaymentMethod: list?.hasPaymentMethod === true,
+    ensure,
+    loadState,
+    loadFailed: loadState === "error",
+    retry: reload,
+  };
 }
 
 /** Mount once inside the stable workspace. Opens the price approval before a paid feature runs. */
