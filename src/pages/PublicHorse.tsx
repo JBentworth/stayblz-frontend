@@ -21,7 +21,7 @@ import {
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
-import { careerRaceCount, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
+import { careerRaceCount, careerSourceLabel, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
 import type { HorseCardFacts } from "../share/horseCardFacts";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
@@ -417,6 +417,7 @@ function HorseCard({
           {stats.earnings !== "Not on file" ? <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div> : null}
         </dl>
       ) : null}
+      {careerSourceLabel(stats.source, logCount, stats.starts) ? <p className="ph-log">{careerSourceLabel(stats.source, logCount, stats.starts)}</p> : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       {raceFollow ? <RaceFollowBanner /> : null}
     </article>

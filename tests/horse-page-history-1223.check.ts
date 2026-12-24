@@ -77,5 +77,24 @@ test("flagged horse header starts use the loaded race list", () => {
   const after = resolveHeaderStats(horse, history, { starts: 24, wins: 5, places: 3, shows: 5, earnings: "$411,622", record: "24 sts" }, { preferLoadedHistory: true });
   assert.equal(before.starts, "24");
   assert.equal(after.starts, "34");
-  assert.equal(after.wins, "5");
+  assert.equal(after.wins, "0");
+  assert.equal(after.source, "log");
+});
+
+test("a short race log does not replace a fuller career record", () => {
+  const history = parseHorseHistory({
+    careerStats: { starts: 14, wins: 5, places: 2, shows: 0, earnings: 297628 },
+    races: [
+      { date: "2026-12-24", track: "Parx", raceNumber: 1, status: "entered", fieldSize: 9 },
+      { date: "2026-12-07", track: "Parx", raceNumber: 4, status: "finished", finishPosition: 4, fieldSize: 7 },
+      { date: "2026-11-19", track: "Parx", raceNumber: 4, status: "finished", finishPosition: 4, fieldSize: 6 },
+    ],
+  });
+  const horse = { starts: 14, wins: 5, earnings: "$297,628", statsWindow: "career" as const, careerStats: history?.careerStats ?? null };
+  const stats = resolveHeaderStats(horse, history, null, { preferLoadedHistory: true });
+  assert.equal(stats.starts, "14");
+  assert.equal(stats.wins, "5");
+  assert.equal(stats.earnings, "$297,628");
+  assert.equal(stats.logCount, 2);
+  assert.equal(stats.source, "career");
 });
