@@ -372,9 +372,9 @@ function HorseCard({
   search: string;
   historyPage: boolean;
 }) {
-  const sire = horse.sire || claimPedigree.sire || cardPedigree.sire || "";
-  const dam = horse.dam || claimPedigree.dam || cardPedigree.dam || "";
-  const damSire = claimPedigree.damSire || cardPedigree.damSire || "";
+  const sire = horse.sire || history?.sire || claimPedigree.sire || cardPedigree.sire || "";
+  const dam = horse.dam || history?.dam || claimPedigree.dam || cardPedigree.dam || "";
+  const damSire = history?.damSire || claimPedigree.damSire || cardPedigree.damSire || "";
   const race = enteredRaces(history)[0] ?? pastRaces(history)[0];
   const breed = resolveBreed({
     code: horse.code,

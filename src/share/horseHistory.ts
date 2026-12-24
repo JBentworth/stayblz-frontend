@@ -99,6 +99,10 @@ export type HorseHistory = {
   canBackfillWithWeb: boolean;
   webBackfillPriceCents: number;
   sex: string;
+  sire: string;
+  dam: string;
+  damSire: string;
+  trainer: string;
 };
 
 export type ClaimCareerRecord = {
@@ -466,6 +470,10 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
       text(pick(horse, ["sexLabel", "sex_label", "sex"])) ||
       text(pick(root, ["sexLabel", "sex_label", "sex"])) ||
       text(pick(rec(root.formfavCareer) ?? rec(root.formfav_career) ?? {}, ["sex"])),
+    sire: text(pick(horse, ["sire"])) || text(pick(root, ["sire"])),
+    dam: text(pick(horse, ["dam"])) || text(pick(root, ["dam"])),
+    damSire: text(pick(horse, ["damSire", "dam_sire"])) || text(pick(root, ["damSire", "dam_sire"])),
+    trainer: text(pick(horse, ["trainer"])) || text(pick(root, ["trainer"])),
   };
 }
 

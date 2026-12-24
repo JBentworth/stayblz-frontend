@@ -4,6 +4,20 @@ import { careerRaceCount, enteredRaces, finishCompact, finishSpoken, logLabel, p
 import { chartFromRace, parseRaceChart } from "../src/share/horseChartParse.ts";
 import { displayDistance, displaySex, formatSales, horseSexLabel, resolveBreed } from "../src/share/horseDisplay.ts";
 
+test("history parser keeps pedigree so the horse card can fill before share returns", () => {
+  const history = parseHorseHistory({
+    sire: "Demarchelier",
+    dam: "Shelbi Renee",
+    damSire: "Creative Cause",
+    trainer: "Steve Manley",
+    races: [],
+  });
+  assert.equal(history?.sire, "Demarchelier");
+  assert.equal(history?.dam, "Shelbi Renee");
+  assert.equal(history?.damSire, "Creative Cause");
+  assert.equal(history?.trainer, "Steve Manley");
+});
+
 test("history parser keeps race clips, career stats, and verified photos", () => {
   const history = parseHorseHistory({
     statsWindow: "none",
