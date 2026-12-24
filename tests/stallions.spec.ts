@@ -109,9 +109,11 @@ async function mockApp(page: Page, { signedIn = true, mine = [] as Record<string
       const all = [
         card(ID_A, "Ledger Line"),
         card(ID_C, "Night Watch"),
-        card(ID_B, "Quick Sprinter", { breed: "quarter_horse", fee: null, region: "US-TX", location: "Weatherford, Texas", farm: "", methods: ["cooled"] }),
+        card(ID_B, "Quick Sprinter", { breed: "quarter_horse", discipline: "racing", fee: null, region: "US-TX", location: "Weatherford, Texas", farm: "", methods: ["cooled"] }),
+        card(ID_D, "Barrel Star", { breed: "quarter_horse", discipline: "barrel", fee: null, region: "US-TX", location: "Stephenville, Texas", farm: "", methods: ["cooled"] }),
       ];
-      const list = all.filter((s) => (!breed || s.breed === breed) && (!region || s.region === region || String(s.region).startsWith(`${region}-`)));
+      const discipline = url.searchParams.get("discipline");
+      const list = all.filter((s) => (!breed || s.breed === breed) && (!region || s.region === region || String(s.region).startsWith(`${region}-`)) && (!discipline || s.discipline === discipline || (discipline === "racing" && !s.discipline)));
       return route.fulfill({
         json: { stallions: list, total: list.length, page: 0, more: false, facets: { total: 3, breeds: [{ value: "thoroughbred", count: 2 }, { value: "quarter_horse", count: 1 }], regions: [{ value: "US-KY", count: 2 }, { value: "US-TX", count: 1 }] } },
       });
@@ -208,7 +210,16 @@ test("filters, sort and save stay inside the selected breed", async ({ page }) =
   await expect(page.locator(".st-card")).toHaveCount(1);
   await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toContainText("Private fee");
   await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toContainText("Cooled shipped semen");
-  expect(state.queries.some((q) => q.includes("breed=quarter_horse"))).toBe(true);
+  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toContainText("Racing");
+  await expect(page.getByRole("tab", { name: "Racing" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".st-card").filter({ hasText: "Barrel Star" })).toHaveCount(0);
+  expect(state.queries.some((q) => q.includes("breed=quarter_horse") && q.includes("discipline=racing"))).toBe(true);
+  await page.getByRole("tab", { name: "Barrel" }).click();
+  await expect(page).toHaveURL(/discipline=barrel/);
+  await expect(page.locator(".st-card").filter({ hasText: "Barrel Star" })).toContainText("Barrel");
+  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Racing" }).click();
+  await expect(page.locator(".st-card").filter({ hasText: "Quick Sprinter" })).toBeVisible();
   await page.getByLabel("Stands in").selectOption("US-KY");
   await expect(page).toHaveURL(/\/stallions\/quarter-horses\?region=US-KY/);
   await expect(page.locator(".st-card")).toHaveCount(0);

@@ -13,6 +13,17 @@ const SITE = "https://stayblz-app.com";
 
 export const HORSE_OG_ID = /^[A-Za-z0-9_-]{1,480}$/;
 
+/**
+ * Link-preview bots read Open Graph tags from the first HTML. People opening /h/
+ * in a browser do not, so the page shell should not wait on the share API.
+ */
+const LINK_PREVIEW_CRAWLER =
+  /facebookexternalhit|facebot|meta-externalagent|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|telegrambot|applebot|pinterest|embedly|iframely|vkshare|redditbot|googlebot|bingbot|duckduckbot|yandex|baiduspider|semrushbot|ahrefsbot|dotbot|mj12bot|petalbot|bytespider/i;
+
+export function isLinkPreviewCrawler(userAgent: string): boolean {
+  return LINK_PREVIEW_CRAWLER.test(userAgent);
+}
+
 export type HorseOgPreview = {
   id: string;
   name: string;

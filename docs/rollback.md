@@ -2,6 +2,8 @@
 
 ## Meetings load
 Before merge, `main` was `4f1827e9da7a46d980ede0594fcb47c30e99586c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Stayblz Data meetings load. No schema or flag change.
+## Horse career record
+Before merge, `main` was `4f1827e9da7a46d980ede0594fcb47c30e99586c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page career figures. No schema or flag change.
 
 ## Missing public horse link
 Before merge, `main` was `a7ba10e8516485dbc3f88436b3cd61f30d585b2b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
