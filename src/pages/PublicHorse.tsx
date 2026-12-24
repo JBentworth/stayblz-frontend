@@ -287,6 +287,11 @@ export default function PublicHorse() {
         <section className="ph-card gx-glass" aria-labelledby="ph-missing">
           <h1 id="ph-missing">This horse isn't available to preview</h1>
           <p>The link may be old, or the horse isn't public. You can still join Stayblz and follow horses from the racing pages.</p>
+          <p>
+            <Link className="btn btn-primary" to={user ? "/stayblz-data?tab=horses" : "/"}>
+              {user ? "Search horses" : "Back to Stayblz"}
+            </Link>
+          </p>
         </section>
       )}
       {phase === "ready" && horse && (
