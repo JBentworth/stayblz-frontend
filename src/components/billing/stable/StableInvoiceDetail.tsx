@@ -8,7 +8,8 @@ import { dateText, methodLabel, money, offlineLabel, type Invoice, type Payment 
 import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
-import { payLink, useStableBilling, type Rate } from "./stableBillingApi";
+import PaymentsNotice from "./PaymentsNotice";
+import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
@@ -35,7 +36,7 @@ const DISPUTE_WORDS: Record<string, string> = {
 const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
 
 /** One invoice for the stable: send it, share its pay link, take payments, refund, cancel. */
-export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: Record<string, Rate> }) {
+export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; role?: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
@@ -109,6 +110,7 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
       <SmsPayLink show={needPay} />
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
+      {(invoice.status === "draft" || invoice.status === "open") && <PaymentsNotice merchant={merchant} role={role} known={merchant !== undefined} />}
       <InvoiceView
         invoice={invoice}
         showFees
@@ -192,7 +194,11 @@ export default function StableInvoiceDetail({ id, fees }: { id: string; fees?: R
       {link && invoice.status === "open" && (
         <section className="bl-card gx-glass bl-no-print" aria-labelledby="sb-link-h">
           <h2 id="sb-link-h">Pay link</h2>
-          <p className="bl-muted">Anyone with this link can see and pay this bill, without a Stayblz account.</p>
+          <p className="bl-muted">
+            {paymentsReady(merchant)
+              ? "Anyone with this link can see and pay this bill, without a Stayblz account."
+              : "Anyone with this link can see this bill. Card and bank payment stay off until this barn finishes payments setup; the client can still pay cash or cheque."}
+          </p>
           <label className="bl-field">
             <span className="sr-only">Pay link</span>
             <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} />

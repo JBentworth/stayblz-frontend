@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, Navigate, Route, Routes, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../workspace";
 import SectionNav from "../components/SectionNav";
 import TestModeNotice from "../components/billing/TestModeNotice";
@@ -33,9 +33,23 @@ function ClientRoute() {
   return <ClientDetail key={id} id={id} />;
 }
 
-function InvoiceRoute({ fees }: { fees?: Parameters<typeof StableInvoiceDetail>[0]["fees"] }) {
+function InvoiceRoute({ fees, merchant, role }: { fees?: Parameters<typeof StableInvoiceDetail>[0]["fees"]; merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; role?: string }) {
   const { id = "" } = useParams();
-  return <StableInvoiceDetail key={id} id={id} fees={fees} />;
+  return <StableInvoiceDetail key={id} id={id} fees={fees} merchant={merchant} role={role} />;
+}
+
+/** Nested Barn office pages use the section name so the Back chip can stay "Barn office". */
+function barnOfficeTitle(pathname: string) {
+  if (pathname.startsWith("/workspace/billing/invoices/new")) return "New invoice";
+  if (/^\/workspace\/billing\/invoices\/.+/.test(pathname)) return "Invoice";
+  if (pathname.startsWith("/workspace/billing/invoices")) return "Invoices";
+  if (/^\/workspace\/billing\/clients\/.+/.test(pathname)) return "Client";
+  if (pathname.startsWith("/workspace/billing/clients")) return "Clients";
+  if (pathname.startsWith("/workspace/billing/charges")) return "Charges";
+  if (pathname.startsWith("/workspace/billing/payouts")) return "Payouts";
+  if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
+  if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
+  return "Barn office";
 }
 
 /**
@@ -45,6 +59,7 @@ function InvoiceRoute({ fees }: { fees?: Parameters<typeof StableInvoiceDetail>[
  */
 export default function StableBilling() {
   const { active, stables, select } = useWorkspace();
+  const { pathname } = useLocation();
   const [params] = useSearchParams();
   const billing = useStableBilling();
   const bankOn = useFeatures().bankLink;
@@ -75,7 +90,7 @@ export default function StableBilling() {
       <header className="bl-head">
         <div>
           <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BILLING</span>
-          <h1>Barn office</h1>
+          <h1>{barnOfficeTitle(pathname)}</h1>
           <p>Bill owners, get paid by card or bank, and keep every charge in one place.</p>
         </div>
         <div className="bl-head-actions">
@@ -101,11 +116,11 @@ export default function StableBilling() {
         <Route index element={data ? <FinanceDashboard data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading your books…</p> : null} />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
-        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} />} />
+        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} merchant={data?.merchant} role={data?.role ?? active?.role} />} />
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />
-        <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} />} />
+        <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />} />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
