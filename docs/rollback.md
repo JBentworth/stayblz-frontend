@@ -6,6 +6,15 @@ Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1
 ## Anna Barn Office assistant
 Before merge, `main` was `b28431b36de45f8f9e92195088be11c89c29d43f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
 
+## Meetings load
+Before merge, `main` was `f448c886a00b523a2646b6932c1698adbbb3cad6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Stayblz Data meetings load. No schema or flag change.
+
+## Jockey modal timeout
+Before merge, `main` was `05f8d0be353ce1a9105ce6619231e3a1d0e14d8f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous jockey and trainer modal loading state. No schema or flag change.
+
+## Horse career record
+Before merge, `main` was `4f1827e9da7a46d980ede0594fcb47c30e99586c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous horse-page career figures. No schema or flag change.
+
 ## Missing public horse link
 Before merge, `main` was `a7ba10e8516485dbc3f88436b3cd61f30d585b2b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous missing-horse page. No schema or flag change.
 
