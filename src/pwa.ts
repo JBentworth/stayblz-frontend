@@ -10,8 +10,20 @@ export function registerServiceWorker() {
   // tab picks up the new files instead of keeping the previous dashboard and photo rules.
   if (navigator.serviceWorker.controller) {
     let reloading = false;
+    // A stale-build reload already fetched this release; don't refresh again when its worker takes over.
+    let skipTakeoverReload = false;
+    try {
+      skipTakeoverReload = sessionStorage.getItem("stayblz.skipServiceWorkerReload") === "1";
+      sessionStorage.removeItem("stayblz.skipServiceWorkerReload");
+    } catch {
+      skipTakeoverReload = false;
+    }
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (reloading) return;
+      if (skipTakeoverReload) {
+        skipTakeoverReload = false;
+        return;
+      }
       reloading = true;
       window.location.reload();
     });

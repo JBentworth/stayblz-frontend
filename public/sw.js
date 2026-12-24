@@ -6,6 +6,7 @@
 /* v14: frosted-glass look restored; drop cached v0.42 flat CSS/JS.
    v13: new first-load screen and look (docs/design.md); the condensed headline font is in the shell.
    v12: /h/ horse pages keep their own link-preview HTML and are not saved as the offline shell. */
+/* Production builds stamp the commit onto this name (stayblz-v14-<build>) so each deploy refreshes the worker. */
 const VERSION = "stayblz-v14";
 /* Each page is its own small file since v0.32, so one release is about 90 files. Room for two releases. */
 const MAX_ASSETS = 220;
