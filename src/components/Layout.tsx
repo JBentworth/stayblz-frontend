@@ -394,7 +394,7 @@ function useClaimLive() {
 function LayoutFrame() {
   const aiLive = useAi().live;
   const claimLive = useClaimLive();
-  const { active: stable, stables, select, error: stableError, reload: reloadStables } = useWorkspace();
+  const { active: stable, stables, select, error: stableError, reload: reloadStables, loading: stablesLoading } = useWorkspace();
   const { user, logout } = useAuth();
   const { unread: unreadUpdates } = useUpdates();
   const activeCall = useActiveCall();
@@ -628,6 +628,7 @@ function LayoutFrame() {
             onSelect={select}
             onNavigate={closeMenu}
             loadError={stableError}
+            loading={stablesLoading}
             onRetry={() => void reloadStables()}
           />
           {WORKSPACE_ITEMS.filter((item) => !("staffOnly" in item) || stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable)).map((item) => (
