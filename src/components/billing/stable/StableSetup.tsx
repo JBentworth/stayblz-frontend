@@ -2,11 +2,62 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import TestModeNotice from "../TestModeNotice";
+import { money, percent } from "../billingApi";
 import { ApiError } from "../../../api";
 import { rememberProcessor, useProcessor } from "../processor/processor";
 import { useLoad } from "../useLoad";
 import PaymentsNotice from "./PaymentsNotice";
-import { paymentsReady, useStableBilling } from "./stableBillingApi";
+import { paymentsReady, useStableBilling, type Rate } from "./stableBillingApi";
+
+const FEE_ROWS = [
+  { id: "card", label: "Card (online or link)" },
+  { id: "bank", label: "Bank transfer (ACH)" },
+  { id: "keyed", label: "Card typed in (phone)" },
+  { id: "reader", label: "Card reader (in person)" },
+] as const;
+
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REQUIRED = "Enter an email address. Stripe needs it to set up this stable's payments account.";
+
+/** Same cleanup the API uses: trim, drop a slash, and keep 22 characters without a trailing space. */
+function cleanStatementName(value: string) {
+  return value
+    .normalize("NFKD")
+    .replace(/[<>\\'"*]/g, "")
+    .replace(/[^A-Za-z0-9 .,&/-]/g, "")
+    .replace(/\//g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase()
+    .slice(0, 22)
+    .trim();
+}
+
+function rateText(r: Rate) {
+  return `${percent(r.bps)}${r.fixed ? ` + ${money(r.fixed)}` : ""}${r.cap ? ` (max ${money(r.cap)})` : ""}`;
+}
+
+function FeeSchedule({ fees }: { fees: Record<"card" | "bank" | "keyed" | "reader", Rate> | null | undefined }) {
+  if (!fees || FEE_ROWS.some(({ id }) => !fees[id] || typeof fees[id].bps !== "number")) {
+    return <p className="bl-muted">Stayblz's fee schedule couldn't be loaded. Refresh the page to see the current amounts.</p>;
+  }
+  return (
+    <div className="bl-card-note" aria-labelledby="sb-setup-fees-h">
+      <strong id="sb-setup-fees-h">Stayblz fees on payments made through Stayblz</strong>
+      <p className="bl-muted">Taken from each payment your clients make through Stayblz. No monthly fee. Cash and cheques you record are free.</p>
+      <ul className="bl-list">
+        {FEE_ROWS.map(({ id, label }) => (
+          <li key={id}>
+            <span className="bl-list-main">
+              <strong>{label}</strong>
+            </span>
+            <span className="bl-amount">{rateText(fees[id])}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * Payments setup for the stable (owner only): who the money goes to, how invoices look, the payout bank.
@@ -16,12 +67,15 @@ import { paymentsReady, useStableBilling } from "./stableBillingApi";
 export default function StableSetup({ role, onSaved }: { role: string; onSaved: () => void }) {
   const billing = useStableBilling();
   const setup = useLoad(() => billing.setup(), [billing]);
+  const overview = useLoad(() => billing.overview(), [billing]);
   const [form, setForm] = useState<null | { legalName: string; businessType: "individual" | "company"; email: string; phone: string; statementName: string; invoicePrefix: string; termsDays: string; defaultMemo: string; acceptCard: boolean; acceptBank: boolean }>(null);
   const [bank, setBank] = useState(emptyCard("bank"));
   const [changeBank, setChangeBank] = useState(false);
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [statementNote, setStatementNote] = useState("");
   const [bankField, setBankField] = useState<string>();
   const [errorField, setErrorField] = useState("");
   const [notice, setNotice] = useState("");
@@ -67,7 +121,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
       businessType: m?.business_type ?? "company",
       email: m?.email ?? "",
       phone: m?.phone ?? "",
-      statementName: m?.statement_name ?? s.statementName,
+      statementName: cleanStatementName(m?.statement_name ?? s.statementName),
       invoicePrefix: m?.invoice_prefix ?? s.invoicePrefix,
       termsDays: String(m?.terms_days ?? 15),
       defaultMemo: m?.default_memo ?? "",
@@ -133,11 +187,6 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           setError("");
           setBankField(undefined);
           setErrorField("");
-          const statementName = form.statementName.trim();
-          if (statementName.length < 2) {
-            setErrorField("statementName");
-            return setError("Enter a statement name.");
-          }
           let payoutToken: string | undefined;
           let payoutHolder: string | undefined;
           // A real processor collects the payout bank in its own setup; only the test processor takes it here.
@@ -150,13 +199,28 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             payoutToken = check.payload.token;
             payoutHolder = check.payload.holderName;
           }
-          if (!processor.payoutBankInStayblz && !form.email.trim()) return setError(`${processor.label} needs an email address to set up this stable's payments account.`);
           if (!merchant && !terms) return setError("Agree to the payments terms first.");
           const termsDays = Number(form.termsDays);
           if (!Number.isInteger(termsDays) || termsDays < 0 || termsDays > 120) return setError("Payment terms are 0 to 120 days.");
+          const email = form.email.trim();
+          const statementName = cleanStatementName(form.statementName);
+          set({ email, statementName });
+          if (!processor.payoutBankInStayblz && !email) {
+            setEmailError(EMAIL_REQUIRED);
+            return;
+          }
+          if (email && !EMAIL_OK.test(email)) {
+            setEmailError("Enter a valid email address.");
+            return;
+          }
+          setEmailError("");
+          if (statementName.length < 2) {
+            setErrorField("statementName");
+            return setError("Enter a statement name.");
+          }
           setBusy(true);
           try {
-            await billing.saveSetup({ ...form, statementName, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
+            await billing.saveSetup({ ...form, email, statementName, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
             setNotice(
               merchant
                 ? "Saved."
@@ -169,9 +233,11 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             await setup.reload();
             onSaved();
           } catch (err) {
+            const message = err instanceof Error ? err.message : "The settings couldn't be saved.";
             const field = err instanceof ApiError && typeof err.details.field === "string" ? err.details.field : err instanceof ApiError && err.code === "billing_email_required" ? "email" : "";
             setErrorField(field);
-            setError(err instanceof Error ? err.message : "The settings couldn't be saved.");
+            if (field === "email" || /email/i.test(message)) setEmailError(message);
+            setError(message);
           } finally {
             setBusy(false);
           }
@@ -195,9 +261,33 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <div className="bl-row2">
             <label className="bl-field">
               <span className="ld-label">
-                Email on invoices {processor.payoutBankInStayblz ? <em>Optional</em> : <em>Needed for {processor.label}</em>}
+                Email on invoices {processor.payoutBankInStayblz ? <em>Optional</em> : null}
               </span>
-              <input type="email" value={form.email} maxLength={254} required={!processor.payoutBankInStayblz} aria-invalid={errorField === "email" || undefined} onChange={(e) => set({ email: e.target.value })} />
+              <input
+                type="email"
+                value={form.email}
+                maxLength={254}
+                autoComplete="email"
+                aria-required={!processor.payoutBankInStayblz || undefined}
+                aria-invalid={emailError || errorField === "email" ? true : undefined}
+                aria-describedby={emailError ? "sb-email-error" : undefined}
+                onChange={(e) => {
+                  set({ email: e.target.value });
+                  if (emailError) setEmailError("");
+                }}
+                onBlur={() => {
+                  const email = form.email.trim();
+                  set({ email });
+                  if (!processor.payoutBankInStayblz && !email) setEmailError(EMAIL_REQUIRED);
+                  else if (email && !EMAIL_OK.test(email)) setEmailError("Enter a valid email address.");
+                  else setEmailError("");
+                }}
+              />
+              {emailError && (
+                <small id="sb-email-error" className="bl-error" role="alert">
+                  {emailError}
+                </small>
+              )}
             </label>
             <label className="bl-field">
               <span className="ld-label">Phone on invoices <em>Optional</em></span>
@@ -210,9 +300,22 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
               value={form.statementName}
               maxLength={22}
               aria-invalid={errorField === "statementName" || undefined}
-              onChange={(e) => set({ statementName: e.target.value.toUpperCase() })}
-              onBlur={() => set({ statementName: form.statementName.trim() })}
+              onChange={(e) => {
+                set({ statementName: e.target.value.toUpperCase() });
+                setStatementNote("");
+              }}
+              onBlur={() => {
+                const cleaned = cleanStatementName(form.statementName);
+                if (cleaned !== form.statementName.trim() || form.statementName !== form.statementName.trim()) {
+                  setStatementNote(cleaned.length === 22 ? "Trimmed to 22 characters." : "Trimmed extra spaces.");
+                }
+                set({ statementName: cleaned });
+              }}
             />
+            <small className="bl-muted">
+              {form.statementName.length}/22
+              {statementNote ? ` · ${statementNote}` : ""}
+            </small>
           </label>
         </fieldset>
         <fieldset className="bl-form" disabled={!owner || busy}>
@@ -272,6 +375,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             </p>
           )}
         </fieldset>
+        <FeeSchedule fees={overview.data?.settings?.fees} />
         {!merchant && owner && (
           <label className="bl-check">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
