@@ -11,12 +11,13 @@
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--gx-accent, #0f766e);
+  color: var(--gx-accent, #0d9f74);
 }
 .hc-nominate h2 {
   margin: 0;
   font-size: 1.15rem;
   letter-spacing: -0.02em;
+  color: var(--gx-text, #0b1324);
 }
 .hc-nominate p {
   margin: 0;
@@ -33,9 +34,9 @@
   width: fit-content;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #065f46;
-  background: color-mix(in srgb, #10b981 18%, transparent);
-  border: 1px solid color-mix(in srgb, #10b981 35%, transparent);
+  color: color-mix(in srgb, var(--gx-accent, #0d9f74) 42%, var(--gx-text, #0b1324));
+  background: var(--gx-accent-soft, color-mix(in srgb, #10b981 18%, transparent));
+  border: 1px solid color-mix(in srgb, var(--gx-accent, #10b981) 35%, transparent);
 }
 .hc-nominate-actions {
   display: flex;

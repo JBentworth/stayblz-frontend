@@ -96,7 +96,7 @@ export default function HorseChallengeDrawer({
   const replayRace = profile?.races.find((race) => race.id === replayRaceId) ?? null;
 
   return (
-    <Modal label={profile ? `${profile.horseName} challenge profile` : "Horse challenge profile"} className="sq-drawer-modal" onClose={onClose}>
+    <Modal label={profile ? `${profile.horseName} challenge profile` : "Horse challenge profile"} className="sq-drawer-modal gx-layer" onClose={onClose}>
       <div className="sq-drawer">
         <DialogHead
           kicker="Stayblz Racing Challenge"
