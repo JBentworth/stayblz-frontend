@@ -230,7 +230,7 @@ body:has(.ai-orb-drawer) .corner-notes {
     width: auto;
     max-height: calc(100vh - var(--gx-tabbar-space, 72px) - 24px);
   }
-  .anna-compose {
+  .anna-compose:not(.ai-orb-compose) {
     grid-template-columns: 1fr auto;
   }
 }
