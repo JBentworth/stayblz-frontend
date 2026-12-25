@@ -21,6 +21,8 @@ import {
 } from "./notifyApi";
 import { viewingChat } from "./viewing";
 import { onPresenceChange, presenceState } from "./presence";
+import { claimUnreadPoll, releaseUnreadPoll, setUnreadPollAbort, unreadPollIsOwner } from "./unreadPoll";
+import { afterShellIdle } from "../shellIdle";
 
 /**
  * Notifications for the whole site: Stayblz Chat (messages, mentions, replies, reactions, requests, friends, groups),
@@ -227,24 +229,30 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
     const c = new AbortController();
     setLoadError("");
-    notifyApi
-      .settings(c.signal)
-      .then((d) => {
-        if (c.signal.aborted) return;
-        setSettings(d.settings);
-        setCategories(Array.isArray(d.categories) ? d.categories : []);
-        setPushInfo(d.push);
-      })
-      .catch((e) => !c.signal.aborted && setLoadError(e instanceof Error ? e.message : "Notification settings couldn't be loaded."));
-    notifyApi
-      .alerts(c.signal)
-      .then((d) => {
-        if (c.signal.aborted || !Array.isArray(d?.items)) return;
-        setChatAlerts(d.items);
-        setAlertsUnread(d.unread ?? 0);
-      })
-      .catch(() => undefined);
-    return () => c.abort();
+    const stopIdle = afterShellIdle(() => {
+      if (c.signal.aborted) return;
+      notifyApi
+        .settings(c.signal)
+        .then((d) => {
+          if (c.signal.aborted) return;
+          setSettings(d.settings);
+          setCategories(Array.isArray(d.categories) ? d.categories : []);
+          setPushInfo(d.push);
+        })
+        .catch((e) => !c.signal.aborted && setLoadError(e instanceof Error ? e.message : "Notification settings couldn't be loaded."));
+      notifyApi
+        .alerts(c.signal)
+        .then((d) => {
+          if (c.signal.aborted || !Array.isArray(d?.items)) return;
+          setChatAlerts(d.items);
+          setAlertsUnread(d.unread ?? 0);
+        })
+        .catch(() => undefined);
+    });
+    return () => {
+      stopIdle();
+      c.abort();
+    };
   }, [signedIn, user?.id, reloadKey]);
 
   // Is this device subscribed to push (with the server's current key)?
@@ -376,9 +384,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       setCounts(EMPTY);
       return;
     }
+    const pollOwner = claimUnreadPoll();
     let stopped = false;
     let timer = 0;
     let soonTimer = 0;
+    let idleStop = () => {};
     let since: string | null = null;
     // Live version from the server (newer servers): while the page is in front, the poll waits on the server until
     // something reaches you (up to 15 s), so badges, the bell and alerts follow within a moment.
@@ -396,10 +406,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     };
     async function load() {
       window.clearTimeout(timer);
+      if (stopped || !unreadPollIsOwner(pollOwner)) return;
       if (document.hidden && !watchHidden()) return schedule();
       inflight?.abort();
       const controller = new AbortController();
       inflight = controller;
+      setUnreadPollAbort(pollOwner, controller);
       const started = Date.now();
       const longPoll = !answerNow && !document.hidden && uv !== null && since !== null;
       answerNow = false;
@@ -408,7 +420,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           `since=${encodeURIComponent(since ?? new Date().toISOString())}&racing=1&all=1&presence=${presenceState()}` +
           (longPoll ? `&uv=${uv}&wait=15` : "");
         const data = await api.get<UnreadAnswer>(`/api/messages/unread?${query}`, { signal: controller.signal, longPoll, background: true });
-        if (stopped || controller.signal.aborted) return;
+        if (stopped || controller.signal.aborted || !unreadPollIsOwner(pollOwner)) return;
         if (!data || typeof data.personal !== "number") return schedule();
         failures = 0;
         // The server answered a held check early: something changed for you (a reaction in a group, a chat read on
@@ -437,7 +449,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         if (since !== null && (fresh.length || woke)) window.dispatchEvent(new Event("stayblz:chat-activity"));
         since = data.now ?? since;
       } catch {
-        if (controller.signal.aborted || stopped) return; // replaced by a newer poll
+        if (controller.signal.aborted || stopped || !unreadPollIsOwner(pollOwner)) return; // replaced by a newer poll
         /* The badge is a hint; a failed check keeps the last numbers. */
         failures++;
         uv = null;
@@ -455,7 +467,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       soonTimer = window.setTimeout(load, 250);
     };
     pollSoon.current = soon;
-    void load();
+    idleStop = afterShellIdle(() => {
+      if (!stopped && unreadPollIsOwner(pollOwner)) void load();
+    });
     // Opening an unread chat: one fewer straight away (the check that follows brings the server's exact numbers).
     const onRead = (e: Event) => {
       const team = (e as CustomEvent<{ mode?: string }>).detail?.mode === "team";
@@ -475,7 +489,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
+      idleStop();
       inflight?.abort();
+      releaseUnreadPoll(pollOwner);
       offPresence();
       window.clearTimeout(timer);
       window.clearTimeout(soonTimer);

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { afterShellIdle } from "../shellIdle";
 import { useNavigate } from "react-router-dom";
 import { aiApi } from "./api";
 import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isNotReady, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
@@ -61,6 +62,8 @@ export function AiProvider({ children }: { children: ReactNode }) {
     let gone = false;
     setPhase((current) => (current === "ready" || current === "missing" || current === "error" ? current : "loading"));
     setError("");
+    const stopIdle = afterShellIdle(() => {
+    if (gone) return;
     aiApi
       .status()
       .then((next) => {
@@ -109,8 +112,10 @@ export function AiProvider({ children }: { children: ReactNode }) {
         setError(reason instanceof Error ? reason.message : "Stayblz AI could not be opened.");
         setPhase("error");
       });
+    });
     return () => {
       gone = true;
+      stopIdle();
     };
   }, [tick]);
 

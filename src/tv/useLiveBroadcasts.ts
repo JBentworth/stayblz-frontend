@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { afterShellIdle } from "../shellIdle";
 import {
   LIVE_TV_TTL_MS,
   loadLiveBroadcasts,
@@ -15,7 +16,9 @@ export function useLiveBroadcasts() {
   useEffect(() => {
     const sync = () => setBroadcasts(peekLiveBroadcasts());
     const stop = subscribeLiveBroadcasts(sync);
-    void loadLiveBroadcasts().then(sync);
+    const stopIdle = afterShellIdle(() => {
+      void loadLiveBroadcasts().then(sync);
+    });
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadLiveBroadcasts({ force: true }).then(sync);
     }, LIVE_TV_TTL_MS);
@@ -25,6 +28,7 @@ export function useLiveBroadcasts() {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stop();
+      stopIdle();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
