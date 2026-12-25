@@ -214,7 +214,7 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(page.getByRole("tab", { name: "R1" })).toBeVisible();
   const cardPanel = page.locator(".tvg-today");
   await expect(cardPanel.getByRole("button", { name: "First Runner" })).toBeVisible();
-  await expect(cardPanel).toContainText("Sire One × Dam One");
+  await expect(cardPanel).toContainText("Sire One x Dam One");
   await cardPanel.getByRole("tab", { name: "R2" }).click();
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });

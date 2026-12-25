@@ -18,6 +18,7 @@ import { mergeFacts } from "../../share/horseCardFacts";
 import { displayDistance, displaySex, formatSales, registeredPedigreeName, resolveBreed } from "../../share/horseDisplay";
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { Table, clock } from "./formfavUi";
 import { morningLineLabel } from "./runnerSheet";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
@@ -173,6 +174,7 @@ export default function HorseProfileBody({
       <header className="hp-head">
         <p className="hp-kicker">{breed ? `${breed} · Race data` : "Race data"}</p>
         <h2>{horse?.name ?? name}</h2>
+        <HorsePedigreeLine horse={{ sire, dam, damSire }} wrap />
         {identity ? <p className="hp-facts">{identity}</p> : null}
         {form ? <p className="hp-facts">Form {form}</p> : null}
         {morning && morning !== "—" ? <p className="hp-facts">Morning line {morning}</p> : null}

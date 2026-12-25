@@ -6,6 +6,7 @@ import { nominationsApi, type ScheduleItem } from "./api";
 import { dedupeScheduleItems } from "./calendarDedupe";
 import { dayLabel, horseLabel, inWindow, moneyCents } from "./format";
 import "./nominations.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 function soonest(rows: ScheduleItem[]) {
   return dedupeScheduleItems(rows)
@@ -48,6 +49,7 @@ export default function UpcomingCard({ number }: { number?: string }) {
           {items.map((item) => (
             <li key={`${item.horseId}-${item.deadlineId}`}>
               <strong>{horseLabel(item)}</strong>
+              <HorsePedigreeLine horse={item} />
               <span>
                 {item.raceName} · {dayLabel(item.dueOn)} · {moneyCents(item.amountCents)}
               </span>

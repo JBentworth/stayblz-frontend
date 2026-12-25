@@ -127,7 +127,7 @@ test("the sale list stays on the previous hip cards while hip detail keeps the c
   await expect(page.getByText("Cataloged horses")).toBeVisible();
   await expect(page.getByText("Sire", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Daybreak")).toBeVisible();
-  await expect(page.getByText("A Very Long Sire Name That Should Truncate × A Very Long Dam Name That Should Truncate")).toBeVisible();
+  await expect(page.getByText("A Very Long Sire Name That Should Truncate x A Very Long Dam Name That Should Truncate")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 280));
   const before = await page.evaluate(() => window.scrollY);

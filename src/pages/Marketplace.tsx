@@ -13,6 +13,7 @@ import FacebookSharePack from "../components/marketplace/FacebookSharePack";
 import ListingSelect from "../components/marketplace/ListingSelect";
 import { getListing, pictureUrl } from "../components/marketplace/media";
 import { parsePedigreeFromText, type MarketplaceShareListing } from "../share/marketplaceShare";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import {
   AGE_FILTER,
   BREEDS,
@@ -859,6 +860,15 @@ function shareFromListing(listing: Listing): MarketplaceShareListing {
   };
 }
 
+function listingPedigree(listing: Listing) {
+  const parsed = parsePedigreeFromText(listing.description ?? "");
+  return {
+    sire: listing.sire || parsed.sire,
+    dam: listing.dam || parsed.dam,
+    damSire: listing.damSire || "",
+  };
+}
+
 function ListingCard({
   listing: l,
   canRemove,
@@ -949,6 +959,7 @@ function ListingCard({
           </h3>
           <strong className="mp-price">{formatPrice(l.price)}</strong>
         </div>
+        <HorsePedigreeLine horse={listingPedigree(l)} />
         <p className="mp-loc">
           <PinIcon /> {l.location}
         </p>

@@ -17,6 +17,7 @@ import {
   type UnlockQuote,
 } from "./saleCatalog";
 import "./saleCatalog.css";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 type Phase = "preview" | "loading" | "building" | "authorizing" | "finding" | "ready" | "failed";
 
@@ -287,7 +288,6 @@ export default function CatalogLookupPage() {
 
 function HipOnFile({ hip }: { hip: CatalogSuggestion | null }) {
   const title = hip?.horseName || (hip?.hip && hip.hip !== "—" ? `Hip ${hip.hip}` : "Catalog page");
-  const parents = [hip?.sire, hip?.dam].filter(Boolean).join(" × ");
   const where = [hip?.saleName, hip?.year].filter(Boolean).join(" · ");
   return (
     <section className="sc-frame gx-glass" aria-labelledby="sc-hip-on-file">
@@ -295,8 +295,8 @@ function HipOnFile({ hip }: { hip: CatalogSuggestion | null }) {
         <header className="sc-id">
           <h1 id="sc-hip-on-file">{title}</h1>
         </header>
+        {hip ? <HorsePedigreeLine horse={hip} wrap /> : null}
         {hip?.hip && hip.hip !== "—" ? <p><strong>Hip {hip.hip}</strong></p> : null}
-        {parents ? <p>{parents}</p> : null}
         {where ? <p>{where}</p> : null}
         {!hip && <p>This catalog page is not on file yet.</p>}
       </div>
@@ -309,7 +309,7 @@ function PreviewFacts({ hip }: { hip: CatalogSuggestion }) {
     <div className="sc-preview-facts">
       <p>{hip.saleName}</p>
       <p><strong>Hip {hip.hip}</strong></p>
-      <p>{[hip.sire, hip.dam].filter(Boolean).join(" × ")}</p>
+      <HorsePedigreeLine horse={hip} />
       {hip.year && <p>{hip.year}</p>}
     </div>
   );

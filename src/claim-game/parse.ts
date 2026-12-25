@@ -10,6 +10,7 @@ import {
   type StayblzFactor,
 } from "../stayblz/stayblzScore";
 import type { ClaimPickPhoto } from "./types";
+import { formatHorsePedigree } from "../horses/horsePedigree";
 
 export type { ClaimPickPhoto };
 
@@ -1790,17 +1791,12 @@ function tierLabel(min: number | null, max: number | null): string {
 }
 
 export function pedigreeLine(entry: ClaimEntry): string {
-  if (entry.pedigree) return entry.pedigree;
   return boardPedigree(entry);
 }
 
-/** Name (Sire × Dam, by Dam Sire). The parenthesis is empty when the card has no parents. */
+/** `Sire x Dam (Dam Sire)` from structured fields, then any stored pedigree string. */
 export function boardPedigree(entry: ClaimEntry): string {
-  const cross = entry.sire && entry.dam ? `${entry.sire} × ${entry.dam}` : entry.sire || entry.dam;
-  if (entry.damSire && cross) return `${cross}, by ${entry.damSire}`;
-  if (cross) return cross;
-  if (entry.damSire) return `by ${entry.damSire}`;
-  return entry.pedigree.trim();
+  return formatHorsePedigree(entry) || entry.pedigree.trim();
 }
 
 export function claimTag(entry: ClaimEntry): string {

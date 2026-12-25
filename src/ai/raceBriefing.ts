@@ -1,6 +1,7 @@
 /** Structured AI Race Briefing fields. Missing facts stay off the page. */
 
 import { fmt, fmtDay, zoneAbbr } from "../appTime";
+import { formatHorsePedigree } from "../horses/horsePedigree";
 
 export const RACE_BRIEF_DISCLOSURE =
   "For entertainment and informational purposes only — not financial, legal, or wagering advice. Verify official track odds, scratches, and program changes before wagering.";
@@ -792,8 +793,7 @@ export function hasConnections(connections: ConnectionStats): boolean {
 }
 
 export function pedigreeLine(runner: BriefRunner): string {
-  if (runner.sire && runner.dam) return runner.damSire ? `${runner.sire} × ${runner.dam} (by ${runner.damSire})` : `${runner.sire} × ${runner.dam}`;
-  return [runner.sire, runner.dam, runner.damSire ? `by ${runner.damSire}` : ""].filter(Boolean).join(" · ");
+  return formatHorsePedigree(runner);
 }
 
 export function parseStructuredBriefing(value: unknown): StructuredRaceBriefing | null {

@@ -251,6 +251,9 @@ export type Post = {
     breed: string;
     status: HorseStatus;
     coverImageId: string | null;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
     /** Live photos and videos (main picture first, at most 5) and how many there are in all. */
     media?: HorseMedia[];
     mediaCount?: number;
@@ -274,6 +277,9 @@ export type SearchResults = {
     coverImageId: string | null;
     owner: { id: string; name: string };
     mine: boolean;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
   }[];
 };
 export type Settings = { headline: string; inventoryVisibility: Visibility; showEarnings: boolean; listed: boolean };

@@ -12,6 +12,7 @@ import { OverviewSection } from "./RacingSections";
 import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { fmtDate } from "../../appTime";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 interface Post {
   id: string;
@@ -246,6 +247,7 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
                 .map((h) => (
                   <Link key={h.id} className="ov-message" to="/tracker">
                     <strong>{h.name}</strong>
+                    <HorsePedigreeLine horse={h} />
                     <p>{h.nextRace}</p>
                   </Link>
                 ))}

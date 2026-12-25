@@ -18,6 +18,7 @@ import HipAiPaywall, { HipAiCardPrompt, freeLookLabel, type HipAiOffer } from ".
 import HipAiCheckoutSheet from "./HipAiCheckoutSheet";
 import { approveHipAiPack, confirmHipAiCheckout, dismissHipAiCardPrompt, loadHipAiOffer, startHipAiCheckout, startHipAiSetup, unlockHipAi } from "./hipAiPaywallApi";
 import { HipHero } from "./HipHero";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { type HipAnalysisResult } from "./hipAnalysis";
 import { hipAnalysisWaitError, runHipAnalysis } from "./hipAnalysisApi";
 import { textOf } from "./format";
@@ -60,13 +61,6 @@ function hipTitle(hip: SaleHip): string {
   return facts || "Unnamed";
 }
 
-function pedigree(row: { sire?: string | null; dam?: string | null; damsire?: string | null }) {
-  const sire = textOf(row.sire);
-  const dam = textOf(row.dam);
-  const damsire = textOf(row.damsire);
-  const line = [sire, dam].filter(Boolean).join(" × ");
-  return damsire ? `${line || "Parentage not on file"} o/o ${damsire}` : line;
-}
 
 function asPickView(pick: LightPick): SaleHip {
   return {
@@ -537,6 +531,7 @@ export function LightCatalog({
                     <button type="button" className="lc-hip-main" onClick={() => { listScroll.current = window.scrollY; setOpen(hip); }}>
                       <span className="lc-hip-num">Hip {textOf(hip.hip) || "—"}</span>
                       <strong>{hipTitle(hip)}</strong>
+                      <HorsePedigreeLine horse={hip} />
                       {listReadable ? (
                         <>
                           {chips.length ? (
@@ -544,14 +539,11 @@ export function LightCatalog({
                               {chips.map((chip) => <span key={chip}>{chip}</span>)}
                             </span>
                           ) : null}
-                          <span className="lc-hip-line"><em>Sire</em><span>{textOf(hip.sire) || "Not on file"}</span></span>
-                          <span className="lc-hip-line"><em>Dam</em><span>{textOf(hip.dam) || "Not on file"}</span></span>
                           <small className="lc-hip-consignor">{textOf(hip.consignor) || "Consignor not on file"}</small>
                         </>
                       ) : (
                         <>
                           {named && facts ? <small>{facts}</small> : null}
-                          <span>{pedigree(hip) || "Parentage not on file"}</span>
                           <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
                         </>
                       )}

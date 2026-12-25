@@ -165,6 +165,9 @@ export interface Listing {
   description?: string;
   media?: ListingMedia[];
   documents?: ListingDocument[];
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 }
 
 /** A photo or a video. Videos may have a poster image (a frame shown before playing). */

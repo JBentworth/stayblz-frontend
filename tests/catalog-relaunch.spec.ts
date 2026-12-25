@@ -491,7 +491,7 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await page.goto("/auction/catalog/hip/qh-off");
   await expect(page).toHaveURL(/\/auction\/catalog\/hip\/qh-off$/);
   await expect(page.getByRole("heading", { name: "Hip 12" })).toBeVisible();
-  await expect(page.getByText("Dash For Cash × Easy Date")).toBeVisible();
+  await expect(page.getByText("Dash For Cash x Easy Date")).toBeVisible();
   await expect(page.getByText("Heritage Place")).toBeVisible();
   await expect(page.getByRole("link", { name: "Official catalog" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Heritage Place" })).toHaveCount(0);

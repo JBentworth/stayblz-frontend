@@ -36,6 +36,7 @@ export type HorseSharePreview = {
   color: string;
   sire: string;
   dam: string;
+  damSire?: string;
   trainer: string;
   photoUrl: string | null;
   photo: HorsePhoto | null;
@@ -64,6 +65,7 @@ export type HorseShareInput = {
   color?: string | null;
   sire?: string | null;
   dam?: string | null;
+  damSire?: string | null;
   trainer?: string | null;
   coverImageId?: string | null;
   photoUrl?: string | null;
@@ -303,6 +305,7 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
     color: input.color?.trim() || "",
     sire: input.sire?.trim() || "",
     dam: input.dam?.trim() || "",
+    damSire: input.damSire?.trim() || "",
     trainer: input.trainer?.trim() || "",
     photoUrl: photo,
     photo: photo ? { url: photo, credit: "", sourceUrl: "", verifiedMatch: true } : null,
@@ -410,6 +413,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
     color: text(horse.color),
     sire: text(horse.sire),
     dam: text(horse.dam),
+    damSire: text(horse.damSire ?? horse.dam_sire),
     trainer: text(horse.trainer),
     photoUrl: photo?.url ?? null,
     photo,

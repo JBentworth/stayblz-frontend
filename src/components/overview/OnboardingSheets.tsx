@@ -15,6 +15,7 @@ import type { ShareNetwork } from "../../share/links";
 import { INVITE_BLURB, copyText, onboardingInviteUrl } from "./onboarding";
 import { noteFollow } from "../../alerts/alertContract";
 import { offerPushPrompt } from "../../alerts/alertPrompt";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 const SHARE_CAMPAIGN = "onboarding_share";
 const personal = virtualApi(api, "/api/my-racing/virtual");
@@ -172,6 +173,7 @@ export function ShareInviteSheet({ onClose, onCompleted }: { onClose: () => void
                     }}
                   >
                     {item.name}
+                    <HorsePedigreeLine horse={item} />
                   </button>
                 ))}
               </div>
@@ -372,6 +374,7 @@ export function FollowHorseSheet({ onClose, onFollowed }: { onClose: () => void;
               <li key={key}>
                 <span>
                   <strong>{row.name}</strong>
+                  <HorsePedigreeLine horse={row} />
                   {row.detail && <small>{row.detail}</small>}
                 </span>
                 <button type="button" className="ob-glass" aria-label={following ? `Following ${row.name}` : `Follow ${row.name}`} aria-pressed={following} disabled={busy === key || following} onClick={() => void follow(row)}>

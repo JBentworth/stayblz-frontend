@@ -121,7 +121,7 @@ test("Horses: an older FormFav horse shows its profile and career, and can be tr
   const dialog = page.getByRole("dialog", { name: "Kissin Perfect" });
   await expect(dialog.getByRole("heading", { name: "Kissin Perfect", level: 2 }).first()).toBeVisible();
   await expect(dialog).toContainText("Last raced");
-  await expect(dialog).toContainText("By Kiss My Hocks out of Perfect Practice");
+  await expect(dialog).toContainText("Kiss My Hocks x Perfect Practice");
   await expect(dialog.getByText("9 starts", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Track in Virtual Stayblz" }).click();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -207,7 +207,7 @@ test("header search finds older horses and racing records, and opens each where 
   await expect(page).toHaveURL(/tab=horses&q=Kissin%20Perfect&horse=Kissin%20Perfect&hcode=gallops&older=315182/);
   const dialog = page.getByRole("dialog", { name: "Kissin Perfect" });
   await expect(dialog.getByRole("heading", { name: "Kissin Perfect", level: 2 }).first()).toBeVisible();
-  await expect(dialog).toContainText("By Kiss My Hocks out of Perfect Practice");
+  await expect(dialog).toContainText("Kiss My Hocks x Perfect Practice");
   await expect(dialog.getByText("9 starts", { exact: false })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

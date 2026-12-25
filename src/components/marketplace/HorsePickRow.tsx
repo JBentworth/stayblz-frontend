@@ -1,4 +1,5 @@
 import type { PrefillHorse } from "./catalogPrefill";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 export default function HorsePickRow({
   horses,
@@ -25,6 +26,7 @@ export default function HorsePickRow({
             onClick={() => onPick(horse)}
           >
             <strong>{horse.name}</strong>
+            <HorsePedigreeLine horse={horse} />
             <small>{[horse.breed, horse.sex, horse.color].filter(Boolean).join(" · ")}</small>
           </button>
         </div>

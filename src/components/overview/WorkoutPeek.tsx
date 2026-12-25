@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
-type WorkoutRow = { id: string; name: string; track: string; time: string; distance: string };
+type WorkoutRow = { id: string; name: string; track: string; time: string; distance: string; sire?: string; dam?: string; damSire?: string };
 
 function rowsOf(body: unknown): WorkoutRow[] {
   const raw = body && typeof body === "object" ? (body as { records?: unknown }) : {};
   const list = Array.isArray(raw.records) ? raw.records : Array.isArray(body) ? body : [];
   return list
-    .map((item) => {
+    .map((item): WorkoutRow | null => {
       const row = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
       const id = String(row.id ?? "");
       const name = String(row.name ?? row.horseName ?? "");
@@ -19,6 +20,9 @@ function rowsOf(body: unknown): WorkoutRow[] {
         track: String(row.track ?? ""),
         time: String(row.time ?? ""),
         distance: String(row.distance ?? ""),
+        sire: String(row.sire ?? row.sireName ?? ""),
+        dam: String(row.dam ?? row.damName ?? ""),
+        damSire: String(row.damSire ?? row.dam_sire ?? row.broodmareSire ?? ""),
       };
     })
     .filter((item): item is WorkoutRow => item !== null)
@@ -78,6 +82,7 @@ export default function WorkoutPeek() {
         <li key={row.id}>
           <Link to="/racing-records/workouts">
             <strong>{row.name}</strong>
+            <HorsePedigreeLine horse={row} />
             <small>{[row.track, row.time, row.distance].filter(Boolean).join(" · ")}</small>
           </Link>
         </li>

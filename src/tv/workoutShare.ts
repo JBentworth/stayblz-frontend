@@ -119,7 +119,7 @@ export function clipHorseName(workout: { horseName?: string; title?: string; sou
   return clipTitle(workout);
 }
 
-export type TvHorse = { id: string; name: string; clipCount: number; latest: string; posterUrl: string };
+export type TvHorse = { id: string; name: string; clipCount: number; latest: string; posterUrl: string; sire?: string; dam?: string; damSire?: string };
 
 export function parseTvHorse(raw: unknown): TvHorse | null {
   if (!raw || typeof raw !== "object") return null;
@@ -134,6 +134,9 @@ export function parseTvHorse(raw: unknown): TvHorse | null {
     clipCount: typeof count === "number" ? count : Number(count) || 0,
     latest: text(row.latest) || text(row.latestDate) || text(row.latest_date),
     posterUrl: text(row.posterUrl) || text(row.poster) || text(row.poster_url),
+    sire: text(row.sire) || text(row.sireName),
+    dam: text(row.dam) || text(row.damName),
+    damSire: text(row.damSire) || text(row.dam_sire) || text(row.broodmareSire) || text(row.damsire),
   };
 }
 

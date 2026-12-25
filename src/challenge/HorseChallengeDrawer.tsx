@@ -7,6 +7,7 @@ import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import type { ChallengeDivision, HorseChallengeProfile, LeaderboardHorse } from "./types";
 import { DIVISION_LABELS } from "./types";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 function statusLabel(profile: HorseChallengeProfile): { text: string; tone: "ok" | "warn" | "bad" } {
   if (!profile.nominationFeePaid) return { text: "Pending nomination fee", tone: "warn" };
@@ -23,6 +24,7 @@ function profileFromBoard(horse: LeaderboardHorse, quarter: string, division: Ch
     horseName: horse.horseName,
     sireName: horse.sireName,
     damName: horse.damName,
+    damSire: horse.damSire,
     quarter,
     division,
     rank: horse.rank,
@@ -117,9 +119,7 @@ export default function HorseChallengeDrawer({
                   .join("")}
               </div>
               <div>
-                <p className="sq-drawer-line">
-                  {profile.sireName} × {profile.damName}
-                </p>
+                <HorsePedigreeLine horse={profile} wrap />
                 <p className="sq-drawer-line">
                   {profile.ownerName || fallback?.ownerName || "Owner not listed"}
                   {` · ${profile.stallionFarmName || fallback?.stallionFarmName || "Farm not listed"}`}

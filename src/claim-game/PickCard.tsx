@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { fmtDayOrDate } from "../appTime";
 import {
   ageLabel,
-  boardPedigree,
   claimTag,
   money,
   profileHref,
@@ -461,7 +461,7 @@ export default function PickCard({
               {sexLine(entry) ? <span className="cg-pick-sex">{sexLine(entry)}</span> : null}
               {ageLabel(entry) ? <span className="cg-pick-age">{ageLabel(entry)}</span> : null}
             </p>
-            {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
+            <HorsePedigreeLine horse={entry} />
             {feeLine ? <p className="cg-stud-fee">{feeLine}</p> : null}
             {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
           </div>

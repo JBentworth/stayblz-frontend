@@ -23,6 +23,7 @@ import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarte
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import { foundingFillPct, foundingSlotsClaimed } from "./wavePricing";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { breedBadgeLabel } from "./breed";
 import {
   filterConnectionStandings,
@@ -161,9 +162,7 @@ function PodiumCard({
         {horse.horseName}
         <BreedBadge breed={horse.breed} />
       </span>
-      <span className="sq-podium-line">
-        {horse.sireName} × {horse.damName}
-      </span>
+      <HorsePedigreeLine horse={horse} />
       <span className="sq-podium-line">{attributionLine(horse)}</span>
       {winTrack ? <span className="sq-track-badge">{winTrack}</span> : null}
       <span className="sq-podium-points">{pointsLabel(horse.totalPoints)} pts</span>
@@ -305,6 +304,7 @@ function HorseRows({
                       {horse.horseName}
                       <BreedBadge breed={horse.breed} />
                     </span>
+                <HorsePedigreeLine horse={horse} />
                 <span className="sq-row-sub">{attributionLine(horse)}</span>
                 <span className="sq-row-sub">
                   {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"}
@@ -771,6 +771,7 @@ export default function LeaderboardPage() {
           >
             <span className="sq-barn-kicker">My Barn</span>
             <span className="sq-barn-name">{barn.horseName}</span>
+            <HorsePedigreeLine horse={barn} />
             <span className="sq-barn-meta">
               {barn.rank ? ordinal(barn.rank) : "Unranked"} · {pointsLabel(barn.totalPoints)} pts
               {(barn.pointsNeededForTop10 ?? 0) > 0

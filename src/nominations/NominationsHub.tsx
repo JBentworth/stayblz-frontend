@@ -13,6 +13,7 @@ import TrackDirectory from "./TrackDirectory";
 import { thumbForTrack } from "./trackMedia";
 import { NomEmpty, NomSkeleton, OfficialFormLink, PayActions } from "./ui";
 import "./nominations.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
 type ChipId = "soon" | "unpaid" | "trials" | "finals";
@@ -77,6 +78,9 @@ type HorseCardModel = {
   name: string;
   races: RaceRow[];
   eligible: number;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 };
 
 type ReminderUi = { days: number[]; email: boolean; inApp: boolean; scope: string };
@@ -453,6 +457,7 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
           {cards.map((card) => (
             <li key={card.id} className="nom-card gx-glass nom-horse-card">
               <h2>{card.name}</h2>
+              <HorsePedigreeLine horse={card} />
               <ul className="nom-race-rows">
                 {card.races.map((race) => (
                   <RaceLine key={`${race.raceId}-${race.deadlineId}-${race.eventKind}`} race={race} horseName={card.name} />
@@ -597,6 +602,7 @@ function HorseRows({ horses }: { horses: ScheduleItem["eligibleHorses"] }) {
         {shown.map((horse) => (
           <li key={`${horse.id}-${horse.name}`}>
             <span className="nom-horse-name">{displayHorseName(horse.name, horse)}</span>
+            <HorsePedigreeLine horse={horse} />
             {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
           </li>
         ))}

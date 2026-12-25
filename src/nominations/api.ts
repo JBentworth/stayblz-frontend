@@ -29,7 +29,7 @@ export type NominationStatus =
   | "withdrawn"
   | "ineligible";
 
-export type ScheduleHorse = { id: string; name: string };
+export type ScheduleHorse = { id: string; name: string; sire?: string; dam?: string; damSire?: string };
 
 export type HorseOnDeadline = {
   id: string;
@@ -38,6 +38,9 @@ export type HorseOnDeadline = {
   expectedFoal?: boolean;
   damName?: string;
   foalYear?: number | null;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 };
 
 export type ScheduleItem = {
@@ -540,6 +543,9 @@ function eligibleHorsesOf(raw: Record<string, unknown>): ScheduleHorse[] {
         foalYear: num(pick(row, ["foalYear", "foal_year"])),
         expectedFoal: row.expectedFoal === true || row.expected_foal === true,
       }),
+      sire: str(pick(row, ["sire", "sireName", "sire_name"])),
+      dam: str(pick(row, ["dam", "damName", "dam_name"])),
+      damSire: str(pick(row, ["damSire", "dam_sire", "broodmareSire", "damsire"])),
     });
   }
   return horses;
@@ -645,6 +651,9 @@ function horseMark(value: unknown): HorseOnDeadline | null {
     expectedFoal,
     damName,
     foalYear,
+    sire: str(pick(raw, ["sire", "sireName", "sire_name"])),
+    dam: str(pick(raw, ["dam", "damName", "dam_name"])),
+    damSire: str(pick(raw, ["damSire", "dam_sire", "broodmareSire", "damsire"])),
   };
 }
 

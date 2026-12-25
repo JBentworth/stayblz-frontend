@@ -109,7 +109,7 @@ test("follow a horse and its family from the horse page, then see and unfollow t
   await expect(page.getByRole("button", { name: "Following", exact: true })).toHaveCount(0);
   const items = page.locator(".vs-hub-card");
   await expect(items).toHaveCount(2);
-  await expect(items.first()).toContainText("By Fixture Sire out of Fixture Dam");
+  await expect(items.first()).toContainText("Fixture Sire x Fixture Dam");
   await expect(items.first().getByRole("link", { name: /Race 3 · FX/ })).toHaveAttribute("href", `/racing/races/${RACE}`);
   await expect(items.nth(1)).toContainText("Family · 2 relatives on Stayblz");
   await expect(items.nth(1)).toContainText("Beta Fixture · 2nd of 8");
