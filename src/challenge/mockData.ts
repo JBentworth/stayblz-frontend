@@ -677,7 +677,7 @@ export function mockPoolSummary(now = new Date(), quarter = currentQuarterId(now
     pursePoolSplit: 70,
     adminReserveSplit: 30,
     activeStallionSlots: 42,
-    maxStallionSlots: 60,
+    maxStallionSlots: 50,
     daysRemaining: daysRemaining(closes, now),
     quarterStartsOn: bounds.start,
     quarterEndsOn: bounds.end,

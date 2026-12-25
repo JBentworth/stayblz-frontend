@@ -1,5 +1,7 @@
 import { ChallengeApiError } from "./errors";
 import { MOCK_PAYOUT_HORSE_ID, MOCK_PAYOUT_HORSE_ID_2, applyMockOwnershipToLedger } from "./mockVerification";
+import { applyMockW9ToLedger } from "./mockW9";
+import { MAX_STALLION_SLOTS, stallionSlotsOpen } from "./stallionCap";
 import { currentQuarterId } from "./quarter";
 import { isExcludedState, normalizeParticipantState, stateExcludedMessage } from "./states";
 import type {
@@ -30,7 +32,7 @@ export function nominationFee(ageCategory: string, fees: ChallengeFees = MOCK_FE
 
 export function mockChallengeConfig(quarter = currentQuarterId()): ChallengeConfig {
   return {
-    maxStallionSlots: 60,
+    maxStallionSlots: MAX_STALLION_SLOTS,
     stallionAnnualFee: MOCK_FEES.stallionAnnualFee,
     weanlingFee: MOCK_FEES.weanlingFee,
     yearlingFee: MOCK_FEES.yearlingFee,
@@ -50,7 +52,7 @@ export function mockChallengeConfig(quarter = currentQuarterId()): ChallengeConf
 }
 
 export function mockSlotScarcity(): SlotScarcity {
-  return { filled: 42, max: 60, open: 18, waitlistCount: 0 };
+  return { filled: 42, max: MAX_STALLION_SLOTS, open: stallionSlotsOpen(42), waitlistCount: 0 };
 }
 
 export function mockNominationCatalog(quarter = currentQuarterId()): NominationCatalog {
@@ -217,7 +219,7 @@ export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
     ownershipStatus,
     payoutHold: ownershipStatus === "verified" ? (w9Status === "verified" && connectStatus === "ready" ? null : "awaiting_w9_or_connect") : "pending_verification",
   });
-  return applyMockOwnershipToLedger({
+  return applyMockW9ToLedger(applyMockOwnershipToLedger({
     quarter,
     horses: [
       {
@@ -232,9 +234,9 @@ export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
         disbursedAmount: 0,
         payoutStatus: "pending_verification",
         stakeholders: [
-          stakeholder("owner", 68502, "not_configured", "complete", "pending_verification"),
-          stakeholder("breeder", 8562.75, "not_configured", "not_started", "rejected"),
-          stakeholder("stallion", 8562.75, "ready", "complete", "verified"),
+          stakeholder("owner", 68502, "not_configured", "not_started", "pending_verification"),
+          stakeholder("breeder", 8562.75, "not_configured", "pending_review", "rejected"),
+          stakeholder("stallion", 8562.75, "ready", "verified", "verified"),
           stakeholder("trainer", 0, "not_configured", "not_started", "pending_verification"),
           stakeholder("jockey", 0, "not_configured", "not_started", "unverified"),
         ],
@@ -251,13 +253,13 @@ export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
         disbursedAmount: 0,
         payoutStatus: "provisional",
         stakeholders: [
-          stakeholder("owner", 17120, "ready", "complete", "verified"),
-          stakeholder("breeder", 2140, "not_configured", "not_started", "pending_verification"),
-          stakeholder("stallion", 2140, "ready", "complete", "verified"),
+          stakeholder("owner", 17120, "ready", "not_started", "verified"),
+          stakeholder("breeder", 2140, "not_configured", "pending_review", "pending_verification"),
+          stakeholder("stallion", 2140, "ready", "verified", "verified"),
           stakeholder("trainer", 0, "not_configured", "not_started", "unverified"),
           stakeholder("jockey", 0, "not_configured", "not_started", "unverified"),
         ],
       },
     ],
-  });
+  }));
 }

@@ -30,6 +30,10 @@ import type {
 } from "./types";
 import { isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
 import { CHALLENGE_BADGES } from "./types";
+import { MAX_STALLION_SLOTS } from "./stallionCap";
+import { isSignatureDocumentType, isSignatureMethod } from "./signatureUi";
+import { isW9LlcTaxClass, isW9TaxClassification, isW9TinType, normalizeW9Status } from "./w9Ui";
+import type { ChallengeSignature, ChallengeSignatureList, ChallengeW9, ChallengeW9List } from "./types";
 
 function rec(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -102,7 +106,7 @@ export function parsePoolSummary(body: unknown): PoolSummary {
     pursePoolSplit: num(src.pursePoolSplit, 70),
     adminReserveSplit: num(src.adminReserveSplit, 30),
     activeStallionSlots: num(src.activeStallionSlots),
-    maxStallionSlots: num(src.maxStallionSlots, 60),
+    maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
     daysRemaining: num(src.daysRemaining),
     quarterStartsOn: str(src.quarterStartsOn),
     quarterEndsOn: str(src.quarterEndsOn),
@@ -280,7 +284,7 @@ export function parseSlotScarcity(body: unknown): SlotScarcity {
   const src = rec(body);
   return {
     filled: num(src.filled),
-    max: num(src.max, 60),
+    max: num(src.max, MAX_STALLION_SLOTS),
     open: num(src.open),
     waitlistCount: num(src.waitlistCount),
   };
@@ -318,7 +322,7 @@ export function parseNominateResponse(body: unknown): NominateResponse {
       kind: "stallion_slot",
       waitlistId: str(src.waitlistId),
       filled: num(src.filled),
-      max: num(src.max, 60),
+      max: num(src.max, MAX_STALLION_SLOTS),
       waitlistCount: num(src.waitlistCount),
       status: "waitlisted",
     };
@@ -389,7 +393,7 @@ export function parsePayoutLedger(body: unknown, fallbackQuarter: string): Payou
 export function parseChallengeConfig(body: unknown): ChallengeConfig {
   const src = rec(body);
   return {
-    maxStallionSlots: num(src.maxStallionSlots, 60),
+    maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
     stallionAnnualFee: num(src.stallionAnnualFee, 5000),
     weanlingFee: num(src.weanlingFee, 700),
     yearlingFee: num(src.yearlingFee, 700),
@@ -554,4 +558,89 @@ export function parseMyBarn(body: unknown, fallbackQuarter: string): MyBarnRespo
     top: parseBarnRow(src.top),
     divisions,
   };
+}
+
+export function parseChallengeSignature(value: unknown): ChallengeSignature | null {
+  const row = rec(value);
+  const id = str(row.id);
+  const documentType = str(row.documentType ?? row.document_type);
+  const method = str(row.method);
+  const signerLegalName = str(row.signerLegalName ?? row.signer_legal_name);
+  if (!id || !isSignatureDocumentType(documentType) || !isSignatureMethod(method) || !signerLegalName) return null;
+  return {
+    id,
+    documentType,
+    documentVersion: str(row.documentVersion ?? row.document_version, "2026-v1"),
+    documentHash: str(row.documentHash ?? row.document_hash) || null,
+    signerLegalName,
+    method,
+    signedAt: str(row.signedAt ?? row.signed_at),
+    esignConsent: bool(row.esignConsent ?? row.esign_consent, true),
+  };
+}
+
+export function parseChallengeSignatureList(body: unknown): ChallengeSignatureList {
+  const src = rec(body);
+  const rows = Array.isArray(src.signatures) ? src.signatures : Array.isArray(body) ? body : [];
+  return {
+    signatures: rows.map(parseChallengeSignature).filter((row): row is ChallengeSignature => !!row),
+  };
+}
+
+export function parseChallengeSignatureResult(body: unknown): ChallengeSignature | null {
+  const src = rec(body);
+  return parseChallengeSignature(src.signature ?? body);
+}
+
+export function parseChallengeW9(value: unknown): ChallengeW9 | null {
+  const row = rec(value);
+  const id = str(row.id);
+  const legalName = str(row.legalName ?? row.legal_name);
+  const taxClassification = str(row.taxClassification ?? row.tax_classification);
+  const tinType = str(row.tinType ?? row.tin_type);
+  const tinLast4 = str(row.tinLast4 ?? row.tin_last4);
+  if (!id || !legalName || !isW9TaxClassification(taxClassification) || !isW9TinType(tinType) || !/^\d{4}$/.test(tinLast4)) {
+    return null;
+  }
+  const llcRaw = str(row.llcTaxClass ?? row.llc_tax_class);
+  return {
+    id,
+    claimantUserId: str(row.claimantUserId ?? row.claimant_user_id),
+    legalName,
+    businessName: str(row.businessName ?? row.business_name) || null,
+    taxClassification,
+    llcTaxClass: isW9LlcTaxClass(llcRaw) ? llcRaw : null,
+    addressLine1: str(row.addressLine1 ?? row.address_line1),
+    city: str(row.city),
+    state: str(row.state).toUpperCase(),
+    postalCode: str(row.postalCode ?? row.postal_code),
+    tinType,
+    tinLast4,
+    signatureId: str(row.signatureId ?? row.signature_id) || null,
+    status: normalizeW9Status(str(row.status, "pending_review")),
+    submittedAt: str(row.submittedAt ?? row.submitted_at) || null,
+    reviewerId: str(row.reviewerId ?? row.reviewer_id) || null,
+    reviewedAt: str(row.reviewedAt ?? row.reviewed_at) || null,
+    reviewNotes: str(row.reviewNotes ?? row.review_notes) || null,
+  };
+}
+
+export function parseChallengeW9Me(body: unknown): ChallengeW9 | null {
+  const src = rec(body);
+  if (src.w9 == null && !str(src.id)) return null;
+  return parseChallengeW9(src.w9 ?? body);
+}
+
+export function parseChallengeW9List(body: unknown): ChallengeW9List {
+  const src = rec(body);
+  const rows = Array.isArray(src.submissions) ? src.submissions : Array.isArray(src.w9s) ? src.w9s : Array.isArray(body) ? body : [];
+  return {
+    status: str(src.status) || undefined,
+    submissions: rows.map(parseChallengeW9).filter((row): row is ChallengeW9 => !!row),
+  };
+}
+
+export function parseChallengeW9Result(body: unknown): ChallengeW9 | null {
+  const src = rec(body);
+  return parseChallengeW9(src.w9 ?? body);
 }

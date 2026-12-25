@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchChallengeConfig, fetchNominationCatalog, fetchSlotScarcity, isAbortError, submitNomination } from "./api";
+import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchSlotScarcity, isAbortError, submitChallengeSignature, submitNomination } from "./api";
+import ChallengeSignaturePad from "./ChallengeSignaturePad";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
 import { challengeUsesMock } from "./config";
 import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
 import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
+import { NOMINATION_AGREEMENT_VERSION, STALLION_ENROLLMENT_VERSION, type ChallengeSignatureDraft } from "./signatureUi";
+import { stallionSlotFillPct } from "./stallionCap";
 import { US_STATES, isExcludedState, stateExcludedMessage } from "./states";
-import type { AgeCategory, ChallengeConfig, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
+import type { AgeCategory, ChallengeConfig, ChallengeSignature, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
 import { isNominateWaitlist } from "./types";
 import "./challenge.css";
 
@@ -36,7 +39,7 @@ export default function NominationPage() {
   const [stallionName, setStallionName] = useState("");
   const [equibaseSireId, setEquibaseSireId] = useState("");
   const [autoPay, setAutoPay] = useState(true);
-  const [signed, setSigned] = useState(false);
+  const [signature, setSignature] = useState<ChallengeSignature | null>(null);
   const [result, setResult] = useState<NominateCheckout | null>(null);
   const [waitlistNote, setWaitlistNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,8 +58,13 @@ export default function NominationPage() {
       fetchSlotScarcity(controller.signal),
       fetchChallengeConfig(controller.signal),
       fetchNominationCatalog(controller.signal),
+      fetchMySignatures(controller.signal),
     ])
-      .then(([nextSlots, nextConfig, nextCatalog]) => {
+      .then(([nextSlots, nextConfig, nextCatalog, nextSignatures]) => {
+        const existing = nextSignatures.signatures.find((row) =>
+          query.kind === "stallion_slot" ? row.documentType === "stallion_enrollment" : row.documentType === "nomination_agreement",
+        );
+        if (existing) setSignature(existing);
         if (controller.signal.aborted) return;
         setSlots(nextSlots);
         setConfig(nextConfig);
@@ -144,6 +152,24 @@ export default function NominationPage() {
     setPendingPapers(!horse.registrationNumber);
   };
 
+  const goToSign = () => {
+    setError("");
+    setComplianceNote("");
+    if (!participantState) {
+      setComplianceNote("Choose the US state where you participate before checkout.");
+      return;
+    }
+    if (!rulesAccepted) {
+      setComplianceNote("Accept the official Supreme Q rules before checkout.");
+      return;
+    }
+    if (isExcludedState(participantState, excludedStates)) {
+      setError(stateExcludedMessage(participantState));
+      return;
+    }
+    setStep(3);
+  };
+
   const submit = async () => {
     setBusy(true);
     setError("");
@@ -160,6 +186,11 @@ export default function NominationPage() {
     }
     if (isExcludedState(participantState, excludedStates)) {
       setError(stateExcludedMessage(participantState));
+      setBusy(false);
+      return;
+    }
+    if (!signature) {
+      setError("Sign the nomination agreement before submitting.");
       setBusy(false);
       return;
     }
@@ -184,7 +215,7 @@ export default function NominationPage() {
         return;
       }
       setResult(next);
-      setStep(3);
+      setStep(4);
     } catch (reason) {
       setError(nominationError(reason, "The nomination could not be submitted."));
     } finally {
@@ -207,7 +238,7 @@ export default function NominationPage() {
         return;
       }
       setResult(next);
-      setStep(3);
+      setStep(4);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The waitlist request could not be sent.");
     } finally {
@@ -221,6 +252,28 @@ export default function NominationPage() {
       return;
     }
     setStep(4);
+  };
+
+  const signAgreement = async (draft: ChallengeSignatureDraft) => {
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await submitChallengeSignature({
+        documentType: kind === "stallion_slot" ? "stallion_enrollment" : "nomination_agreement",
+        documentVersion: kind === "stallion_slot" ? STALLION_ENROLLMENT_VERSION : NOMINATION_AGREEMENT_VERSION,
+        signerLegalName: draft.signerLegalName,
+        method: draft.method,
+        signaturePng: draft.signaturePng,
+        typedName: draft.typedName,
+        esignConsent: draft.esignConsent,
+        esignConsentAt: new Date().toISOString(),
+      });
+      setSignature(saved);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The nomination agreement could not be signed.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const offspringReady = Boolean(selectedHorse?.eligibleToNominate && horseId && sireSlotId && damName);
@@ -259,6 +312,9 @@ export default function NominationPage() {
             <p className="sq-slot-count">
               {slots.filled} / {slots.max} Slots Filled
             </p>
+            <div className="sq-gap sq-slot-bar" aria-hidden="true">
+              <span className="sq-gap-bar" style={{ width: `${stallionSlotFillPct(slots.filled, slots.max)}%` }} />
+            </div>
             <p className="sq-pool-sub">
               {slots.open} open · {slots.waitlistCount} waitlisted
             </p>
@@ -448,48 +504,64 @@ export default function NominationPage() {
             <button
               type="button"
               className="sq-primary"
-              onClick={() => void submit()}
+              onClick={goToSign}
               disabled={busy || !complianceReady || isExcludedState(participantState, excludedStates)}
             >
+              Continue to e-sign
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {!nominatedHorse && step === 3 ? (
+        <section className="sq-panel">
+          <h2>{kind === "stallion_slot" ? "E-sign the stallion enrollment agreement" : "E-sign the nomination agreement"}</h2>
+          <p>Sign the {kind === "stallion_slot" ? "stallion enrollment" : "nomination rules"} agreement before submitting.</p>
+          <ChallengeSignaturePad
+            documentLabel={kind === "stallion_slot" ? "stallion enrollment agreement" : "nomination rules agreement"}
+            documentVersion={kind === "stallion_slot" ? STALLION_ENROLLMENT_VERSION : NOMINATION_AGREEMENT_VERSION}
+            receipt={signature}
+            busy={busy}
+            onSign={signAgreement}
+          />
+          <div className="sq-choice-row">
+            <button type="button" className="sq-choice" onClick={() => setStep(2)}>
+              Back
+            </button>
+            <button type="button" className="sq-primary" disabled={busy || !signature} onClick={() => void submit()}>
               {busy ? "Submitting…" : "Submit nomination"}
             </button>
           </div>
         </section>
       ) : null}
 
-      {!nominatedHorse && step === 3 && result ? (
-        <section className="sq-panel">
-          <h2>E-sign the nomination agreement</h2>
-          <p>
-            Status {result.status}. Payment intent {result.paymentIntentId}. Amount {money(result.amount)}.
-          </p>
-          {result.sustaining ? <p>Sustaining checkout is included. Amount {money(result.sustaining.amount)}.</p> : null}
-          {result.eSignUrl ? (
-            <p>
-              Agreement link:{" "}
-              <a href={result.eSignUrl} target="_blank" rel="noreferrer">
-                Open e-sign stub
-              </a>
-            </p>
-          ) : null}
-          <label className="sq-check">
-            <input type="checkbox" checked={signed} onChange={(event) => setSigned(event.target.checked)} />
-            I signed the Supreme Q nomination agreement
-          </label>
-          <button type="button" className="sq-primary" disabled={!signed} onClick={handoff}>
-            Continue to checkout
-          </button>
-        </section>
-      ) : null}
-
       {!nominatedHorse && step === 4 ? (
         <section className="sq-panel">
           <h2>Checkout</h2>
+          {result ? (
+            <p>
+              Status {result.status}. Payment intent {result.paymentIntentId}. Amount {money(result.amount)}.
+            </p>
+          ) : null}
+          {result?.sustaining ? <p>Sustaining checkout is included. Amount {money(result.sustaining.amount)}.</p> : null}
+          {signature ? (
+            <p className="sq-pool-sub">
+              Signed by {signature.signerLegalName} · {signature.documentVersion}
+              {signature.documentHash ? ` · ${signature.documentHash}` : ""}
+            </p>
+          ) : null}
           <p>
             {result?.stub
               ? `Stub checkout. Payment intent ${result.paymentIntentId} is ready. Stripe test Checkout appears when the backend has test keys.`
-              : "Checkout URL was empty."}
+              : result?.checkoutUrl
+                ? "Continue to Stripe test Checkout."
+                : "Checkout URL was empty."}
           </p>
+          {result?.checkoutUrl ? (
+            <button type="button" className="sq-primary" onClick={handoff}>
+              Continue to checkout
+            </button>
+          ) : null}
         </section>
       ) : null}
     </div>

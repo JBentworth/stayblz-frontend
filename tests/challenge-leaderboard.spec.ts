@@ -69,7 +69,7 @@ test("YTD and quarter toggle switches nationwide Horses, Owners, Stallions, and 
   await expect(page.getByRole("heading", { name: "Nationwide year-long challenge" })).toBeVisible();
   await expect(page.getByText("Going back to the industry")).toBeVisible();
   await expect(page.getByText("Active nominated horses")).toBeVisible();
-  await expect(page.getByText("42 / 60 stallion slots filled")).toBeVisible();
+  await expect(page.getByText("42 / 50 stallion slots filled")).toBeVisible();
   await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Owners");
   await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Stallion owners / farms");
   await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Breeders");
@@ -128,7 +128,7 @@ test("YTD and quarter toggle switches nationwide Horses, Owners, Stallions, and 
 test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({ page }) => {
   await signIn(page);
   await page.goto("/challenge/nominate");
-  await expect(page.getByText("42 / 60 Slots Filled")).toBeVisible();
+  await expect(page.getByText("42 / 50 Slots Filled")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   const horsePicker = page.locator("label", { hasText: /^Horse/ }).locator("select");
   const sirePicker = page.locator("label", { hasText: /^Sire slot/ }).locator("select");
@@ -143,10 +143,15 @@ test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({
   await expect(page.getByText(/Due now/)).toBeVisible();
   await page.getByLabel("Participant state").selectOption("OK");
   await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
-  await page.getByRole("button", { name: "Submit nomination" }).click();
+  await page.getByRole("button", { name: "Continue to e-sign" }).click();
   await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
-  await page.getByLabel("I signed the Supreme Q nomination agreement").check();
-  await page.getByRole("button", { name: "Continue to checkout" }).click();
+  await page.getByLabel("Signer legal name").fill("Jason Berry");
+  await page.getByRole("button", { name: "Type signature" }).click();
+  await page.getByLabel("Type legal name").fill("Jason Berry");
+  await page.getByLabel(/ESIGN Act and UETA/).check();
+  await page.getByRole("button", { name: "Sign document" }).click();
+  await expect(page.getByLabel("Signed confirmation receipt")).toBeVisible();
+  await page.getByRole("button", { name: "Submit nomination" }).click();
   await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
   await expect(page.getByText(/Stub checkout/)).toBeVisible();
 });

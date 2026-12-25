@@ -7,6 +7,7 @@ import HorseChallengeDrawer from "./HorseChallengeDrawer";
 import { countdownParts, currentQuarterId, periodLabel, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
+import { stallionSlotFillPct } from "./stallionCap";
 import { industrySplit, rollupFarms, rollupOwners, rollupStallions } from "./standings";
 import type {
   BarnDivisionStanding,
@@ -297,6 +298,11 @@ export default function LeaderboardPage() {
             <p className="sq-pool-sub">
               {yearPool ? `${yearPool.activeStallionSlots} / ${yearPool.maxStallionSlots} stallion slots filled` : ""}
             </p>
+            {yearPool ? (
+              <div className="sq-gap sq-slot-bar" aria-hidden="true">
+                <span className="sq-gap-bar" style={{ width: `${stallionSlotFillPct(yearPool.activeStallionSlots, yearPool.maxStallionSlots)}%` }} />
+              </div>
+            ) : null}
           </div>
         </div>
         <div className="sq-industry" aria-label="Prize pool support for industry participants">

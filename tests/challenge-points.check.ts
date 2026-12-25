@@ -54,6 +54,7 @@ test("mock boards cover four divisions and at least forty horses with spec point
   assert.ok(mockHorseCount() >= 40);
   const summary = mockPoolSummary(new Date("2026-12-24T12:00:00Z"));
   assert.equal(summary.bonusPool, 978_600);
+  assert.equal(summary.maxStallionSlots, 50);
   assert.equal(summary.quarter, "2026-Q4");
   assert.equal(summary.quarterStartsOn, "2026-10-01");
   assert.equal(summary.quarterEndsOn, "2026-12-31");
@@ -404,6 +405,7 @@ test("config, catalog, horse profile, and my-barn parsers match backend PR #300"
   assert.equal(barn.top?.horseName, "Fire Moon 9");
   assert.equal(barn.divisions[0].rank, 1);
 
+  assert.equal(mockChallengeConfig("2026-Q4").maxStallionSlots, 50);
   assert.equal(mockChallengeConfig("2026-Q4").stallionAnnualFee, 5000);
   assert.equal(mockNominationCatalog("2026-Q4").horses[0].eligibleToNominate, true);
   assert.equal(mockMyBarn("2026-Q4").top?.horseName, "Foose Cartel");

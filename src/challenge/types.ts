@@ -482,6 +482,81 @@ export type PayoutLedger = {
   horses: PayoutHorseRow[];
 };
 
+/** POST /api/challenge/signatures */
+export type ChallengeSignatureSubmitRequest = {
+  documentType: "nomination_agreement" | "stallion_enrollment" | "w9_certification";
+  documentVersion: string;
+  signerLegalName: string;
+  method: "drawn" | "typed";
+  signaturePng?: string | null;
+  typedName?: string | null;
+  esignConsent: boolean;
+  esignConsentAt: string;
+};
+
+/** GET /api/challenge/signatures/me rows */
+export type ChallengeSignature = {
+  id: string;
+  documentType: "nomination_agreement" | "stallion_enrollment" | "w9_certification";
+  documentVersion: string;
+  documentHash: string | null;
+  signerLegalName: string;
+  method: "drawn" | "typed";
+  signedAt: string;
+  esignConsent: boolean;
+};
+
+export type ChallengeSignatureList = {
+  signatures: ChallengeSignature[];
+};
+
+/** POST /api/challenge/w9 */
+export type W9SubmitRequest = {
+  legalName: string;
+  businessName?: string;
+  taxClassification: "individual" | "c_corporation" | "s_corporation" | "partnership" | "trust_estate" | "llc" | "other";
+  llcTaxClass?: "C" | "S" | "P";
+  addressLine1: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  tinType: "ssn" | "ein";
+  tinLast4: string;
+  signatureId: string;
+};
+
+/** GET /api/challenge/w9/me and admin W-9 rows */
+export type ChallengeW9 = {
+  id: string;
+  claimantUserId: string;
+  legalName: string;
+  businessName: string | null;
+  taxClassification: W9SubmitRequest["taxClassification"];
+  llcTaxClass: "C" | "S" | "P" | null;
+  addressLine1: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  tinType: "ssn" | "ein";
+  tinLast4: string;
+  signatureId: string | null;
+  status: "not_started" | "pending_review" | "verified" | "rejected";
+  submittedAt: string | null;
+  reviewerId: string | null;
+  reviewedAt: string | null;
+  reviewNotes: string | null;
+};
+
+export type ChallengeW9List = {
+  status?: string;
+  submissions: ChallengeW9[];
+};
+
+export type W9ReviewRequest = {
+  decision: "verified" | "rejected";
+  notes: string;
+};
+
 export function isChallengeDivision(value: string | null | undefined): value is ChallengeDivision {
   return !!value && (CHALLENGE_DIVISIONS as readonly string[]).includes(value);
 }

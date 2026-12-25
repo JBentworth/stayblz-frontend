@@ -16,6 +16,7 @@ export function ownershipPill(status: OwnershipStatus): { text: string; tone: "o
 
 export function payoutStatusLabel(status: string): string {
   if (status === "pending_verification") return "Held · verification";
+  if (status === "awaiting_w9_or_connect") return "Held · W-9 required";
   return status.replace(/_/g, " ");
 }
 

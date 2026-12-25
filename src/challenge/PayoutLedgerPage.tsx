@@ -4,10 +4,13 @@ import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
 import { fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
 import AdminVerificationReview from "./AdminVerificationReview";
+import AdminW9Review from "./AdminW9Review";
 import { challengeUsesMock } from "./config";
 import { moneyExact, ordinal } from "./format";
 import OwnershipVerifyPanel from "./OwnershipVerifyPanel";
 import { ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL, statusWords } from "./ownershipUi";
+import W9PayoutReadiness from "./W9PayoutReadiness";
+import { w9Pill } from "./w9Ui";
 import type { NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
@@ -112,6 +115,8 @@ export default function PayoutLedgerPage() {
       {error ? <p className="sq-error">{error}</p> : null}
       {!ledger && !error ? <p className="sq-loading">Loading payout ledger…</p> : null}
 
+      <W9PayoutReadiness ledger={ledger} onChanged={reload} />
+
       {ledger ? (
         <>
           <p className="sq-pool-sub sq-ledger-status">{ledger.quarter}</p>
@@ -129,9 +134,7 @@ export default function PayoutLedgerPage() {
                   </p>
                   <div className="sq-pill-row">
                     <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
-                    <span className={`sq-pill sq-pill-${card.w9Status === "complete" || card.w9Status === "verified" ? "ok" : "warn"}`}>
-                      W-9 {statusWords(card.w9Status)}
-                    </span>
+                    <span className={`sq-pill sq-pill-${w9Pill(card.w9Status).tone}`}>{w9Pill(card.w9Status).text}</span>
                     <span className={`sq-pill sq-pill-${card.connectStatus === "ready" ? "ok" : "warn"}`}>
                       Connect {statusWords(card.connectStatus)}
                     </span>
@@ -164,9 +167,7 @@ export default function PayoutLedgerPage() {
                           <div className="sq-pill-row">
                             <strong>{STAKEHOLDER_ROLE_LABEL[item.role]}</strong>
                             <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
-                            <span className={`sq-pill sq-pill-${item.w9Status === "complete" || item.w9Status === "verified" ? "ok" : "warn"}`}>
-                              W-9 {statusWords(item.w9Status)}
-                            </span>
+                            <span className={`sq-pill sq-pill-${w9Pill(item.w9Status).tone}`}>{w9Pill(item.w9Status).text}</span>
                             <span className={`sq-pill sq-pill-${item.connectStatus === "ready" ? "ok" : "warn"}`}>
                               Connect {statusWords(item.connectStatus)}
                             </span>
@@ -182,6 +183,7 @@ export default function PayoutLedgerPage() {
             ))}
           </ol>
           {adminVisible ? <AdminVerificationReview onReviewed={reload} /> : null}
+          {adminVisible ? <AdminW9Review onReviewed={reload} /> : null}
         </>
       ) : null}
 

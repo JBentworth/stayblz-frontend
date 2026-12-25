@@ -108,8 +108,8 @@ test("nomination requires a participant state and official rules before checkout
   await expect(page.getByText(/not available for participants in Washington/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit nomination" })).toBeDisabled();
   await page.getByLabel("Participant state").selectOption("OK");
-  await expect(page.getByRole("button", { name: "Submit nomination" })).toBeEnabled();
-  await page.getByRole("button", { name: "Submit nomination" }).click();
+  await expect(page.getByRole("button", { name: "Continue to e-sign" })).toBeEnabled();
+  await page.getByRole("button", { name: "Continue to e-sign" }).click();
   await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
 });
 

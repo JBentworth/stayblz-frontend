@@ -2,9 +2,16 @@ import { api, ApiError } from "../api";
 import { challengeApiBase, challengeApiUrl, challengeUsesMock } from "./config";
 import { mockHorseProfile, mockLeaderboard, mockMyBarn, mockPoolSummary, mockYearPoolSummary } from "./mockData";
 import { mockChallengeConfig, mockNominate, mockNominationCatalog, mockPayoutLedger, mockSlotScarcity } from "./mockStage3";
+import { mockMySignatures, mockSubmitSignature } from "./mockSignatures";
 import { mockAdminVerifications, mockMyVerifications, mockReviewVerification, mockSubmitVerification } from "./mockVerification";
+import { mockAdminW9, mockMyW9, mockReviewW9, mockSubmitW9 } from "./mockW9";
 import {
   parseChallengeConfig,
+  parseChallengeSignatureList,
+  parseChallengeSignatureResult,
+  parseChallengeW9List,
+  parseChallengeW9Me,
+  parseChallengeW9Result,
   parseHorseProfile,
   parseLeaderboard,
   parseMyBarn,
@@ -22,6 +29,11 @@ import { currentQuarterId, yearFromQuarter } from "./quarter";
 import type {
   ChallengeConfig,
   ChallengeDivision,
+  ChallengeSignature,
+  ChallengeSignatureList,
+  ChallengeSignatureSubmitRequest,
+  ChallengeW9,
+  ChallengeW9List,
   HorseChallengeProfile,
   LeaderboardHorse,
   LeaderboardResponse,
@@ -36,6 +48,8 @@ import type {
   VerificationList,
   VerificationReviewRequest,
   VerificationSubmitRequest,
+  W9ReviewRequest,
+  W9SubmitRequest,
   YearPoolSummary,
 } from "./types";
 import { CHALLENGE_DIVISIONS, YTD_PERIOD, isYtdPeriod } from "./types";
@@ -247,6 +261,48 @@ export async function reviewOwnershipVerification(
   const verification = parseVerificationResult(payload);
   if (!verification) throw new Error("The verification review could not be saved.");
   return verification;
+}
+
+export async function fetchMySignatures(signal?: AbortSignal): Promise<ChallengeSignatureList> {
+  if (challengeUsesMock()) return mockMySignatures();
+  return parseChallengeSignatureList(await readLive("/api/challenge/signatures/me", signal));
+}
+
+export async function submitChallengeSignature(
+  body: ChallengeSignatureSubmitRequest,
+  signal?: AbortSignal,
+): Promise<ChallengeSignature> {
+  const payload = challengeUsesMock() ? mockSubmitSignature(body) : await writeLive("/api/challenge/signatures", body, signal);
+  const signature = parseChallengeSignatureResult(payload);
+  if (!signature) throw new Error("The electronic signature could not be saved.");
+  return signature;
+}
+
+export async function fetchMyW9(signal?: AbortSignal): Promise<ChallengeW9 | null> {
+  if (challengeUsesMock()) return mockMyW9().w9;
+  return parseChallengeW9Me(await readLive("/api/challenge/w9/me", signal));
+}
+
+export async function submitChallengeW9(body: W9SubmitRequest, signal?: AbortSignal): Promise<ChallengeW9> {
+  const payload = challengeUsesMock() ? mockSubmitW9(body) : await writeLive("/api/challenge/w9", body, signal);
+  const w9 = parseChallengeW9Result(payload);
+  if (!w9) throw new Error("The W-9 could not be saved.");
+  return w9;
+}
+
+export async function fetchAdminW9(status = "pending_review", signal?: AbortSignal): Promise<ChallengeW9List> {
+  if (challengeUsesMock()) return mockAdminW9(status);
+  const query = new URLSearchParams({ status });
+  return parseChallengeW9List(await readLive(`/api/challenge/admin/w9?${query}`, signal));
+}
+
+export async function reviewChallengeW9(id: string, body: W9ReviewRequest, signal?: AbortSignal): Promise<ChallengeW9> {
+  const payload = challengeUsesMock()
+    ? mockReviewW9(id, body)
+    : await writeLive(`/api/challenge/admin/w9/${encodeURIComponent(id)}/review`, body, signal);
+  const w9 = parseChallengeW9Result(payload);
+  if (!w9) throw new Error("The W-9 review could not be saved.");
+  return w9;
 }
 
 export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
