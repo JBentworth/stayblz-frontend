@@ -389,7 +389,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <label className="bl-check">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
             <span>
-              I'm allowed to take payments for this stable, and I agree to Stayblz's fees on payments made through Stayblz and to the <Link to="/legal">Terms of Use</Link>.
+              I'm allowed to take payments for this stable, and I agree to Stayblz's fees on payments made through Stayblz and to the <Link to="/legal">Terms of Service</Link>.
             </span>
           </label>
         )}

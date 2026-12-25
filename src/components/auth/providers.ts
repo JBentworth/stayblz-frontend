@@ -41,7 +41,7 @@ const GOOGLE_PROBLEMS: Record<string, string> = {
   unavailable: "Google sign-in is unavailable. Try again shortly.",
   email_unverified: "Google didn't confirm that email. Use your email and password instead.",
   account_suspended: "This account can't sign in. Contact Stayblz.",
-  terms_required: "Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.",
+  terms_required: "Confirm you're 18 or older and agree to the Terms of Service and Privacy Notice.",
 };
 
 /** Words for `?google=error&reason=`. Unknown reasons stay generic and are never shown raw. */

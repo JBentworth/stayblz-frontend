@@ -46,7 +46,7 @@ async function fillSignup(page: import("@playwright/test").Page, confirm = "Test
   await page.getByLabel("Email address", { exact: true }).fill("member@example.test");
   await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
   await page.getByLabel("Confirm password", { exact: true }).fill(confirm);
-  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
 }
 test("sign-up asks only for name, email, password and one agreement, then says to open the emailed link", async ({
   page,
@@ -786,7 +786,7 @@ test("sign-up rejects a fake name immediately and does not send the account requ
   await page.getByLabel("Email address", { exact: true }).fill("member@example.test");
   await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
   await page.getByLabel("Confirm password", { exact: true }).fill("TestOnlyPassword123");
-  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Please enter your real first and last name.");
   expect(posts).toBe(0);
