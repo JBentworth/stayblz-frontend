@@ -704,8 +704,10 @@ html[data-theme="dark"] .ai-orb.ai-ask {
 }
 html.has-corner-note .ai-orb.ai-ask,
 html.has-corner-note .ai-orb-bubble {
+  /* Notes sit on the left; keep a small lift so a leftover full-width note cannot cover the orb. */
   bottom: calc(var(--gx-tabbar-space, 0px) + 16px + var(--corner-note-h, 72px) + 12px + env(safe-area-inset-bottom, 0px));
 }
+body:has(.as-prompt) .ai-orb-bubble { display: none; }
 html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice, .update-notice) .corner-notes {
   /* 56px orb plus the Glass Aurora canvas/halo that paints outside the button. */
   bottom: calc(16px + 56px + 20px + env(safe-area-inset-bottom, 0px));

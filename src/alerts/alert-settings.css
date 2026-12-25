@@ -117,7 +117,7 @@
   border-radius: 14px;
   background: color-mix(in srgb, var(--gx-accent) 10%, var(--gx-bg-solid, #fff));
 }
-body:has(.as-prompt) .ai-ask { visibility: hidden; }
+body:has(.as-prompt) .ai-orb-bubble { display: none; }
 .as-backdrop {
   position: fixed;
   inset: 0;
@@ -126,18 +126,18 @@ body:has(.as-prompt) .ai-ask { visibility: hidden; }
 }
 .as-prompt {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 80px;
+  bottom: calc(var(--gx-tabbar-space, 82px) + 12px + env(safe-area-inset-bottom, 0px));
   z-index: 60;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
-  border-radius: 22px 22px 0 0;
+  padding: 16px 14px;
+  border-radius: 18px;
   border: 1px solid var(--gx-line, var(--gx-border));
   background: var(--gx-bg-solid, #fff);
-  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
 }
 .as-prompt h2 { margin: 0; font-size: 1.05rem; }
 .as-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -171,16 +171,24 @@ body:has(.as-prompt) .ai-ask { visibility: hidden; }
 @media (min-width: 768px) {
   .as-fields { grid-template-columns: 1fr 1fr; }
 }
+@media (min-width: 901px) {
+  .as-prompt {
+    left: calc(var(--gx-side-w, 268px) + 20px);
+    right: auto;
+    bottom: 20px;
+    width: min(380px, calc(100vw - var(--gx-side-w, 268px) - 120px));
+  }
+}
 @media (min-width: 1100px) {
   .as-page { max-width: 1120px; }
   .as-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr); align-items: start; }
   .as-backdrop { display: none; }
   .as-prompt {
     position: fixed;
-    left: auto;
-    right: 20px;
+    left: calc(var(--gx-side-w, 268px) + 20px);
+    right: auto;
     bottom: 20px;
-    width: min(380px, calc(100vw - 40px));
+    width: min(380px, calc(100vw - var(--gx-side-w, 268px) - 120px));
     margin: 0;
     border-radius: 18px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
