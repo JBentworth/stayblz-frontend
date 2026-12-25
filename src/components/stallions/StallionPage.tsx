@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { canUse } from "../account/roles";
 import Modal from "../Modal";
@@ -37,6 +37,8 @@ import {
   sireLine,
   takesRequests,
 } from "./options";
+import { loadStallionProfile, recordStallionView } from "./stallionProfileLoad";
+import { readStallionPreview } from "./stallionPreview";
 import type { StallionProfile } from "./types";
 import AuctionHistory from "../auction/AuctionHistory";
 import AiLaunch from "../../ai/AiLaunch";
@@ -67,11 +69,18 @@ const formatBytes = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFix
 /** One stallion's page: pictures, fee and terms, pedigree, record, offspring in Stayblz data, genetics, and Ask. */
 export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   const { id = "" } = useParams();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const confirm = useConfirm();
-  const [state, setState] = useState<{ loading: boolean; error: string; missing: boolean; s: StallionProfile | null }>({ loading: true, error: "", missing: false, s: null });
+  const [state, setState] = useState<{ loading: boolean; error: string; missing: boolean; s: StallionProfile | null; full: boolean }>(() => ({
+    loading: true,
+    error: "",
+    missing: false,
+    s: readStallionPreview(id, location.state),
+    full: false,
+  }));
   const compare = useCompare(state.s && isKnownBreed(state.s.breed) ? state.s.breed : "");
   const [version, setVersion] = useState(0);
   const [asking, setAsking] = useState(false);
@@ -80,20 +89,65 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
   const [notice, setNotice] = useState("");
   const isAdmin = canUse(user, "admin");
   const [hiding, setHiding] = useState<{ reason: string } | null>(null);
+  const [secondaryReady, setSecondaryReady] = useState(false);
 
   useEffect(() => {
     const c = new AbortController();
-    setState((st) => ({ ...st, loading: true, error: "" }));
-    stallionsApi
-      .profile(id, { view: version === 0 && countThisView(id), signal: c.signal })
-      .then((s) => !c.signal.aborted && setState({ loading: false, error: "", missing: false, s }))
-      .catch((e) => {
+    const preview = readStallionPreview(id, location.state);
+    setState((st) => ({
+      loading: true,
+      error: "",
+      missing: false,
+      s: st.s?.id === id ? st.s : preview,
+      full: false,
+    }));
+    setSecondaryReady(false);
+    loadStallionProfile(id, { view: false, signal: c.signal })
+      .then((s) => {
         if (c.signal.aborted) return;
+        setState({ loading: false, error: "", missing: false, s, full: true });
+        // Count the view after this mount shows the page. Prefetch never sends view=1.
+        if (version === 0 && countThisView(id)) {
+          void recordStallionView(id)
+            .then((fresh) => setState((st) => (st.s?.id === id ? { ...st, s: fresh, full: true } : st)))
+            .catch(() => {
+              /* the loaded profile is already on screen */
+            });
+        }
+      })
+      .catch((e) => {
+        if (c.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) return;
         const status = (e as { status?: number }).status;
-        setState((st) => ({ ...st, loading: false, missing: status === 404, error: e instanceof Error ? e.message : "This stallion couldn't be loaded." }));
+        setState((st) => ({
+          ...st,
+          loading: false,
+          full: false,
+          missing: status === 404,
+          error: e instanceof Error ? e.message : "This stallion couldn't be loaded.",
+        }));
       });
     return () => c.abort();
-  }, [id, version]);
+  }, [id, version, location.state]);
+
+  // Auction history, breeding-report check, and nomination catalog wait until the core profile has painted.
+  useEffect(() => {
+    if (!state.full || !state.s) {
+      setSecondaryReady(false);
+      return;
+    }
+    let cancelled = false;
+    let frame2 = 0;
+    const frame1 = requestAnimationFrame(() => {
+      frame2 = requestAnimationFrame(() => {
+        if (!cancelled) setSecondaryReady(true);
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame1);
+      cancelAnimationFrame(frame2);
+    };
+  }, [state.full, state.s?.id]);
 
   const s = state.s;
   // Opened with ?ask=1 or ?claim=1 (e.g. after logging in): straight to that form.
@@ -326,6 +380,14 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           </button>
         </p>
       )}
+      {state.error && (
+        <p className="st-alert is-error" role="alert">
+          {state.error}{" "}
+          <button type="button" className="st-link" onClick={() => setVersion((v) => v + 1)}>
+            Try again
+          </button>
+        </p>
+      )}
 
       {(s.mine || isAdmin) && (
         <section className="st-owner-bar gx-glass" aria-label="Manage this stallion">
@@ -374,7 +436,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         </section>
       )}
 
-      {s.mine ? (
+      {s.mine && secondaryReady ? (
         <HorseChallengeNominate
           horseId={s.id}
           horseName={s.name}
@@ -467,7 +529,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         </aside>
       </div>
 
-      {signedIn ? (
+      {secondaryReady ? (
         <Suspense fallback={null}>
           <BreedingReport stallionId={s.id} seasonYear={s.seasonYear} signedIn={signedIn} owner={!!s.mine} stallionName={s.name} registration={s.registration} />
         </Suspense>
@@ -542,7 +604,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
         <p className="st-muted">{listedByStayblz ? "From the public listing. Four generations when the names are known." : "As the owner entered it."}</p>
       </section>
 
-      <AuctionHistory subject="stallion" id={s.id} breed={s.breed} />
+      {secondaryReady ? <AuctionHistory subject="stallion" id={s.id} breed={s.breed} /> : null}
 
       {(externalVideos.length > 0 || brochure) && (
         <section className="st-panel gx-glass">
