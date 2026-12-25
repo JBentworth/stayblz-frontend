@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAssistantTurn, parseProactive, reminderKindLabel } from "../src/ai/assistantParse.ts";
-import { isWalkthroughAsk, pageOverviewForPath, promptsForPath } from "../src/ai/assistantPrompts.ts";
+import { isWalkthroughAsk, pageContextFromDocument, pageOverviewForPath, promptsForPath, visibleRaceFacts } from "../src/ai/assistantPrompts.ts";
 import { welcomePrompts } from "../src/ai/assistantWelcome.ts";
 
 test("assistant chat reads reply, confirm card, and walkthrough fields", () => {
@@ -52,6 +52,24 @@ test("walkthrough asks get a built-in page overview", () => {
   assert.equal(isWalkthroughAsk("Who owes me money?"), false);
   assert.match(pageOverviewForPath("/dashboard", false), /dashboard/i);
   assert.match(pageOverviewForPath("/workspace/billing", true), /Day rates/);
+});
+
+test("page context includes Mountain Time today and visible race lines", () => {
+  const facts = visibleRaceFacts({
+    querySelectorAll: () =>
+      [
+        { textContent: "Tiz The Law S. Stakes" },
+        { textContent: "Belmont Park · Sat, Dec 26 · 10:10 AM MST · 6f · 8 runners" },
+        { textContent: "Kiss n rose  Los Alamitos · Race 9 · Sat, Dec 26 · 10:13 PM MST" },
+      ] as unknown as NodeListOf<Element>,
+  } as unknown as ParentNode);
+  assert.match(facts, /Sat, Dec 26/);
+  assert.match(facts, /Kiss n rose/);
+  assert.doesNotMatch(facts, /Dec 25/);
+  const context = pageContextFromDocument("/dashboard", "");
+  assert.equal(context.timeZone, "America/Denver");
+  assert.match(context.today, /2026/);
+  assert.match(context.today, /MST|MDT/);
 });
 
 test("welcome starters include a Barn Office Anna prompt", () => {
