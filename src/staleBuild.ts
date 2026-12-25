@@ -1,6 +1,7 @@
 // After a new release, a tab opened earlier still asks for the old page files, which no longer exist, so a lazy page
-// fails to load ("Failed to fetch dynamically imported module"). Reload once to pick up the new version instead of
-// showing an error; the reload is skipped when offline, or when we already reloaded a moment ago (no loops).
+// fails to load ("Failed to fetch dynamically imported module"). An active navigation shows the outdated recovery
+// screen; a background preload offers the "New version ready" notice. Automatic reloads are skipped so a cancelled
+// Vite preload cannot resolve to undefined and hang the open tab (SB-055).
 // Open tabs also compare this build with the live /sw.js stamp (sw.js is never cached) and offer a Reload notice
 // when a newer build is live, without interrupting the page.
 
@@ -20,9 +21,35 @@ type UpdateWatchTest = {
 
 export function isStaleBuildError(error: unknown): boolean {
   const text = String((error as { message?: unknown } | null)?.message ?? error ?? "");
-  return /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|Loading (CSS )?chunk [\w-]+ failed|ChunkLoadError/i.test(
+  return /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|Loading (CSS )?chunk [\w-]+ failed|ChunkLoadError|Failed to load module script|Expected a JavaScript(?:-or-Wasm)? module script/i.test(
     text,
   );
+}
+
+let activeLazyLoads = 0;
+
+/** Marks a React.lazy page render as in flight so a chunk 404 can show the recovery screen. */
+export function beginActiveLazyLoad() {
+  activeLazyLoads += 1;
+}
+
+export function endActiveLazyLoad() {
+  activeLazyLoads = Math.max(0, activeLazyLoads - 1);
+}
+
+export function activeLazyLoadPending() {
+  return activeLazyLoads > 0;
+}
+
+/** Test-only: restore the idle lazy-load count between unit checks. */
+export function resetActiveLazyLoadForTests() {
+  activeLazyLoads = 0;
+}
+
+/** Background chunk 404: keep the current page and offer Reload on the update notice. */
+export function noteBackgroundStaleChunk() {
+  armAppUpdateNotice();
+  markAppUpdateAvailable();
 }
 
 /** Reloads the page and returns true, unless offline or this build already reloaded in this tab. */
@@ -66,8 +93,11 @@ export async function reloadAppForUpdate(): Promise<void> {
 
 /** Vite reports a failed page-file load here first. */
 export function watchStaleBuild() {
-  window.addEventListener("vite:preloadError", (event) => {
-    if (reloadForUpdate()) event.preventDefault();
+  window.addEventListener("vite:preloadError", () => {
+    // Leave the event uncancelled. Vite's preload helper resolves to undefined when
+    // vite:preloadError is preventDefaulted, and React.lazy then throws a generic
+    // "Cannot read properties of undefined (reading 'default')" instead of the stale-chunk error.
+    if (!activeLazyLoadPending()) noteBackgroundStaleChunk();
   });
 }
 

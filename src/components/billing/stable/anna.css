@@ -1,0 +1,237 @@
+.anna-launch {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--gx-tabbar-space, 0px) + 16px);
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  border-radius: 999px;
+  background: var(--gx-surface-solid, #ffffff);
+  color: var(--gx-text, #0b1324);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+.anna-avatar {
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.anna-panel {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--gx-tabbar-space, 0px) + 12px);
+  z-index: 51;
+  width: min(420px, calc(100vw - 24px));
+  max-height: min(72vh, 680px);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  border-radius: 16px;
+  background: var(--gx-surface-solid, #ffffff);
+  color: var(--gx-text, #0b1324);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+}
+.anna-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-bottom: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+}
+.anna-head h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--gx-text, #0b1324);
+}
+.anna-head p {
+  margin: 0;
+  color: var(--gx-muted, #64748b);
+  font-size: 13px;
+}
+.anna-log {
+  overflow: auto;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.anna-msg {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.anna-msg.is-owner {
+  grid-template-columns: 1fr;
+  justify-items: end;
+}
+.anna-bubble {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-accent, #0f766e) 12%, var(--gx-surface-solid, #ffffff));
+  color: var(--gx-text, #0b1324);
+  white-space: pre-wrap;
+}
+.anna-msg.is-owner .anna-bubble {
+  background: color-mix(in srgb, #3b6cf6 14%, var(--gx-surface-solid, #ffffff));
+}
+.anna-card {
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--gx-surface-solid, #ffffff);
+  color: var(--gx-text, #0b1324);
+}
+.anna-prompts,
+.anna-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.anna-actions {
+  flex-direction: column;
+}
+.anna-prompts button,
+.anna-compose button,
+.anna-actions button {
+  min-height: 44px;
+  width: auto;
+  max-width: 100%;
+}
+.anna-actions button {
+  width: 100%;
+}
+.anna-compose {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+}
+.anna-compose input {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.18));
+  background: var(--gx-field, #f8fafc);
+  color: var(--gx-text, #0b1324);
+  font: inherit;
+  box-sizing: border-box;
+}
+.anna-showcase {
+  display: grid;
+  gap: 12px;
+}
+.anna-showcase img {
+  width: 100%;
+  height: auto;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.anna-prices {
+  display: grid;
+  gap: 8px;
+}
+.anna-price-link {
+  margin: 0;
+}
+.anna-help {
+  margin: 0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.anna-orb-slot {
+  display: none;
+}
+.anna-help .btn,
+.anna-how,
+.anna-open {
+  min-height: 44px;
+  align-items: center;
+}
+.anna-open {
+  display: inline-flex;
+}
+.bl-page {
+  padding-bottom: 96px;
+}
+.bl-page:has(.qb-import) {
+  padding-bottom: 160px;
+}
+.qb-import .anna-card {
+  margin-top: 0;
+}
+/* Keep the notifications note off the unified orb while Anna's composer is open. */
+body:has(.ai-orb-drawer) .corner-notes {
+  display: none;
+}
+@media (max-width: 640px) {
+  .bl-page .anna-help {
+    position: sticky;
+    top: calc(var(--gx-header-h, 58px) + 4px);
+    z-index: 28;
+    padding: 4px 0 8px;
+    background: color-mix(in srgb, var(--gx-bg, #f4f7fb) 90%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .anna-orb-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    margin-left: auto;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .anna-orb-slot .ai-orb.ai-ask,
+  .anna-orb-slot .ai-orb.ai-ask.is-docked {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+  }
+  .anna-orb-slot .ai-orb-bubble {
+    position: static;
+    right: auto;
+    left: auto;
+    bottom: auto;
+    width: min(240px, calc(100vw - 40px));
+    max-width: 240px;
+    border-radius: 16px 16px 6px 16px;
+  }
+}
+@media (max-width: 720px) {
+  .bl-page {
+    padding-bottom: 148px;
+  }
+  .anna-launch {
+    display: none;
+  }
+  .anna-open {
+    display: inline-flex;
+  }
+  .anna-panel {
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: calc(100vh - var(--gx-tabbar-space, 72px) - 24px);
+  }
+  .anna-compose:not(.ai-orb-compose) {
+    grid-template-columns: 1fr auto;
+  }
+}

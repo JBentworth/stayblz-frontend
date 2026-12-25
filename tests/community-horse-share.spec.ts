@@ -119,7 +119,7 @@ test("the share sheet fills its modal at phone and desktop widths", async ({ pag
   await expect(dialog.getByRole("button", { name: "Post to the Feed" })).toBeVisible();
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(() => document.getAnimations().forEach((item) => item.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((item) => { try { item.finish(); } catch { /* A looping animation has no end. */ } }));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
     const gap = await dialog.evaluate((node) => {
@@ -136,10 +136,10 @@ test("the share sheet fills its modal at phone and desktop widths", async ({ pag
     expect(close && close.width >= 44 && close.height >= 44, `${width}px close`).toBeTruthy();
   }
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.evaluate(() => document.getAnimations().forEach((item) => item.finish()));
+  await page.evaluate(() => document.getAnimations().forEach((item) => { try { item.finish(); } catch { /* A looping animation has no end. */ } }));
   await dialog.screenshot({ path: "/opt/cursor/artifacts/share-horse-1280.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => document.getAnimations().forEach((item) => item.finish()));
+  await page.evaluate(() => document.getAnimations().forEach((item) => { try { item.finish(); } catch { /* A looping animation has no end. */ } }));
   const inside = async (locator: ReturnType<typeof dialog.getByText>, name: string) => {
     const box = await locator.boundingBox();
     expect(box, name).toBeTruthy();

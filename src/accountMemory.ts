@@ -12,6 +12,8 @@ const LOCAL_KEYS = [
   SCOUT_RULES,
   "stayblz.tv-alerts",
   "stayblz.ai.matches.v1",
+  "stayblz.ai.orb-welcome",
+  "stayblz.session.user",
 ];
 
 const clearers = new Set<() => void>();

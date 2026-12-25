@@ -40,6 +40,7 @@ const prefixes = [
   "/care/invites",
   "/nominations",
   "/claim-game",
+  "/challenge",
   "/ai",
   "/notifications",
   "/settings",

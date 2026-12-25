@@ -176,7 +176,7 @@ test("duplicate GETs on dashboard, listing detail, and entries share one in-flig
   expect(counts.get("/api/notifications/alerts") ?? 0).toBe(1);
 });
 
-test("vite:preloadError reloads once and does not loop", async ({ page }) => {
+test("vite:preloadError offers the update notice and does not reload-loop", async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
   let loads = 0;
   page.on("load", () => {
@@ -185,21 +185,19 @@ test("vite:preloadError reloads once and does not loop", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   const firstLoads = loads;
-  const reloaded = page.waitForEvent("load");
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("vite:preloadError"));
+  const prevented = await page.evaluate(() => {
+    const event = new Event("vite:preloadError", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
   });
-  await reloaded;
-  expect(loads).toBe(firstLoads + 1);
-  const guard = await page.evaluate(() =>
-    Object.keys(sessionStorage).filter((key) => key.startsWith("stayblz.reloadedForUpdate.")),
-  );
-  expect(guard.length).toBe(1);
+  expect(prevented).toBe(false);
+  await expect(page.getByRole("status", { name: "New version available" })).toBeVisible();
   await page.evaluate(() => {
-    window.dispatchEvent(new Event("vite:preloadError"));
+    window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
   });
   await page.waitForTimeout(600);
-  expect(loads).toBe(firstLoads + 1);
+  expect(loads).toBe(firstLoads);
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });
 
 test("legacy /my-horses and /sale-catalogs redirect to the existing pages", async ({ page }) => {

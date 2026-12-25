@@ -5,6 +5,15 @@ export const GET_CACHE_TTL_MS = 5_000;
 /** Claim Game and Stayblz AI status change rarely; one shared read covers the signed-in shell. */
 export const STATUS_CACHE_TTL_MS = 60_000;
 
+const SHELL_STATUS_PREFIXES = [
+  "/api/claim-game/status",
+  "/api/ai/status",
+  "/api/features",
+  "/api/tv/status",
+  "/api/notifications/settings",
+  "/api/community/me",
+];
+
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
 
 type CacheEntry = { expires: number; value: unknown };
@@ -15,7 +24,7 @@ const inflight = new Map<string, PendingGet>();
 let generation = 0;
 
 export function getCacheTtlMs(path: string): number {
-  if (path.startsWith("/api/claim-game/status") || path.startsWith("/api/ai/status")) return STATUS_CACHE_TTL_MS;
+  if (SHELL_STATUS_PREFIXES.some((prefix) => path.startsWith(prefix))) return STATUS_CACHE_TTL_MS;
   return GET_CACHE_TTL_MS;
 }
 

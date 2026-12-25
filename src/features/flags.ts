@@ -83,6 +83,10 @@ export type FeatureFlags = {
   searchUpcomingEntries1223: boolean;
   /** Signed-in community-style horse profiles on /h/… and /racing/horses/:id. On only when /api/features or VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223 is the exact string "on". */
   communityHorseProfile1223: boolean;
+  /** Anna, the Barn Office assistant. On when /api/features sends barnAssistant or FEATURE_BARN_ASSISTANT true or "on". */
+  barnAssistant: boolean;
+  /** QuickBooks import. On when /api/features sends quickbooksImport or FEATURE_QUICKBOOKS_IMPORT true or "on". */
+  quickbooksImport: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -130,6 +134,8 @@ const OFF: FeatureFlags = {
   alertPromptPushFirst1223: false,
   searchUpcomingEntries1223: false,
   communityHorseProfile1223: false,
+  barnAssistant: false,
+  quickbooksImport: false,
 };
 
 function flagOn(value: unknown) {
@@ -150,6 +156,43 @@ let pending: Promise<FeatureFlags> | null = null;
 /** The last features request failed. A failure is not cached, so a retry can ask again. */
 let failed = false;
 const listeners = new Set<(flags: FeatureFlags) => void>();
+const FEATURES_STORE = "stayblz.features.last";
+const FEATURE_RETRY_MS = [400, 900];
+
+function readStoredFeatureBody(): Record<string, unknown> | null {
+  try {
+    const raw = sessionStorage.getItem(FEATURES_STORE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredFeatureBody(body: unknown) {
+  try {
+    sessionStorage.setItem(FEATURES_STORE, JSON.stringify(body ?? {}));
+  } catch {
+    /* Last known flags are optional across reloads. */
+  }
+}
+
+/** Flags from the last successful `/api/features` answer in this tab. */
+export function lastKnownFeatures(): FeatureFlags | null {
+  const body = readStoredFeatureBody();
+  return body ? readFlags(body) : null;
+}
+
+function startingFlags(): FeatureFlags {
+  return cache ?? lastKnownFeatures() ?? OFF;
+}
+
+function pause(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
 
 function publish(flags: FeatureFlags) {
   cache = flags;
@@ -208,6 +251,8 @@ function readFlags(body: unknown): FeatureFlags {
   next.alertPromptPushFirst1223 = flagOn(source.alertPromptPushFirst1223) || viteAlertPromptPushFirst1223On();
   next.searchUpcomingEntries1223 = flagOn(source.searchUpcomingEntries1223) || viteSearchUpcomingEntries1223On();
   next.communityHorseProfile1223 = source.communityHorseProfile1223 === "on" || viteCommunityHorseProfile1223On();
+  next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
+  next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
   return next;
 }
 
@@ -270,21 +315,47 @@ function viteCommunityHorseProfile1223On() {
   return String(import.meta.env.VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223 ?? "").trim() === "on";
 }
 
+async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
+  try {
+    const body = await api.get<Record<string, unknown>>("/api/features");
+    writeStoredFeatureBody(body);
+    publish(readFlags(body));
+    return cache as FeatureFlags;
+  } catch (reason) {
+    if (attempt < FEATURE_RETRY_MS.length) {
+      await pause(FEATURE_RETRY_MS[attempt]);
+      return fetchFeatures(attempt + 1);
+    }
+    throw reason;
+  }
+}
+
+function fallbackFlags(): FeatureFlags {
+  return lastKnownFeatures() ?? {
+    ...OFF,
+    alertSettings: viteAlertSettingsOn(),
+    auctionCatalogReadable: viteAuctionCatalogReadableOn(),
+    auctionListReadable: viteAuctionListReadableOn(),
+    hipAnalysisGemini: viteHipAnalysisGeminiOn(),
+    uxPolish1222: viteUxPolish1222On(),
+    hipAiPaywall: viteHipAiPaywallOn(),
+    horsePageHistory1223: viteHorsePageHistory1223On(),
+    alertPromptPushFirst1223: viteAlertPromptPushFirst1223On(),
+    searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
+    communityHorseProfile1223: viteCommunityHorseProfile1223On(),
+  };
+}
+
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
-    pending = api
-      .get<Record<string, unknown>>("/api/features")
-      .then((body) => {
-        publish(readFlags(body));
-        return cache as FeatureFlags;
-      })
+    pending = fetchFeatures()
       .catch(() => {
-        alertsOnServer = false;
+        alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
         failed = true;
         pending = null;
-        return { ...OFF, alertSettings: viteAlertSettingsOn(), auctionCatalogReadable: viteAuctionCatalogReadableOn(), auctionListReadable: viteAuctionListReadableOn(), hipAnalysisGemini: viteHipAnalysisGeminiOn(), uxPolish1222: viteUxPolish1222On(), hipAiPaywall: viteHipAiPaywallOn(), horsePageHistory1223: viteHorsePageHistory1223On(), alertPromptPushFirst1223: viteAlertPromptPushFirst1223On(), searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(), communityHorseProfile1223: viteCommunityHorseProfile1223On() };
+        return fallbackFlags();
       });
   }
   return pending;
@@ -304,18 +375,33 @@ export function reloadFeatures(): Promise<FeatureFlags> {
 }
 
 export function useFeatures(): FeatureFlags {
-  const [flags, setFlags] = useState<FeatureFlags>(cache ?? OFF);
+  const [flags, setFlags] = useState<FeatureFlags>(startingFlags);
   useEffect(() => {
     let live = true;
+    let tries = 0;
+    let timer = 0;
     const hear = (next: FeatureFlags) => {
       if (live) setFlags(next);
     };
+    const apply = (next: FeatureFlags) => {
+      if (!live) return;
+      if (!featuresRequestFailed()) {
+        setFlags(next);
+        return;
+      }
+      setFlags(lastKnownFeatures() ?? next);
+      if (tries >= 3) return;
+      tries += 1;
+      timer = window.setTimeout(() => {
+        if (!live) return;
+        void reloadFeatures().then(apply);
+      }, 1200);
+    };
     listeners.add(hear);
-    loadFeatures().then((next) => {
-      if (live && !featuresRequestFailed()) setFlags(next);
-    });
+    void loadFeatures().then(apply);
     return () => {
       live = false;
+      window.clearTimeout(timer);
       listeners.delete(hear);
     };
   }, []);
@@ -328,9 +414,10 @@ export function catalogScreensOn(flags: Pick<FeatureFlags, "catalogLookup" | "ca
 }
 
 /** Flags, whether the request finished, and whether it failed. Catalog stays off until it answers. */
-export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed: boolean; retry: () => void } {
-  const [flags, setFlags] = useState<FeatureFlags>(cache ?? OFF);
-  const [ready, setReady] = useState(cache !== null);
+export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled: boolean; failed: boolean; retry: () => void } {
+  const [flags, setFlags] = useState<FeatureFlags>(startingFlags);
+  const [ready, setReady] = useState(cache !== null || lastKnownFeatures() !== null);
+  const [settled, setSettled] = useState(cache !== null);
   const [failedNow, setFailedNow] = useState(false);
   const [gen, setGen] = useState(0);
   useEffect(() => {
@@ -338,9 +425,12 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed:
     loadFeatures().then((next) => {
       if (!live) return;
       const bad = featuresRequestFailed();
-      setFailedNow(bad);
+      const fallback = lastKnownFeatures();
+      setFailedNow(bad && !fallback);
       if (!bad) setFlags(next);
+      else if (fallback) setFlags(fallback);
       setReady(true);
+      setSettled(true);
     });
     return () => {
       live = false;
@@ -349,9 +439,11 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed:
   return {
     flags,
     ready,
+    settled,
     failed: failedNow,
     retry: () => {
       setReady(false);
+      setSettled(false);
       setFailedNow(false);
       reloadFeatures();
       setGen((n) => n + 1);

@@ -9,6 +9,7 @@ import {
   releaseApiGet,
   shareApiGet,
   shouldCacheGet,
+  GET_CACHE_TTL_MS,
   STATUS_CACHE_TTL_MS,
   writeApiGetCache,
 } from "../src/apiGetCache.ts";
@@ -26,6 +27,12 @@ test("GET cache keys keep workspace headers apart and skip auth reads", () => {
     apiGetCacheKey("/api/workspace", { "X-Stayblz-Stable": "b" }),
   );
   assert.equal(getCacheTtlMs("/api/claim-game/status"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/features"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/tv/status"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/ai/status"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/notifications/settings"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/community/me"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/messages/unread?since=1"), GET_CACHE_TTL_MS);
 });
 
 test("in-flight GETs share one promise and a short TTL serves the next reader", async () => {

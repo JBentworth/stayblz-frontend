@@ -85,7 +85,9 @@ async function settle(page: import("@playwright/test").Page) {
   await page.waitForLoadState("networkidle");
   await expect(page.locator(".cm-horse-skel, .cm-sk-photo, .cm-sk-title, .cm-sk-line")).toHaveCount(0);
   await page.evaluate(() => {
-    for (const animation of document.getAnimations()) animation.finish();
+    for (const animation of document.getAnimations()) {
+      try { animation.finish(); } catch { /* A looping animation has no end. */ }
+    }
   });
 }
 

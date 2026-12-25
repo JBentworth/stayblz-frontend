@@ -1,5 +1,35 @@
 # Rollback
 
+## Stayblz AI sheet header buttons and thinking indicator
+Before merge, `main` was `e467bda4eccc4f4242ec42bba399cd786c81792a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the compact ghost header icons, the Chat/Reminders bar that shrinks with the header, and a send with no in-thread Thinking… bubble. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, page context, and the `#368` sheet surfaces stay. No schema or flag change.
+
+## Stayblz AI sheet visual redesign
+Before merge, `main` was `25de29e4e6f7f760fc1e02c44b32e713cc771748`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier frosted assistant sheet, mint and lavender chat bubbles, and outlined Chat/Reminders and header controls. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, and page context stay on that earlier sheet. No schema or flag change.
+
+## iPhone Stayblz AI keyboard, dictation, and page context
+Before merge, `main` was `2f982da5a5f0f4ace59fed0d3530646f34afe71b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the assistant sheet that stays pinned to the layout viewport, the composer that can keep its placeholder during iOS dictation, and page context without horse or stallion ids. No schema or flag change.
+
+## Getting started hides when complete
+Before merge, `main` was `630f2f6b35d1ec01e80aa73c883e053d78ba61d0`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the collapsed Getting started bar on Overview after all six steps are done. Incomplete checklists stay as they are. No schema or flag change.
+
+## Glass Aurora orb, compact bubble, and assistant sheet
+Before merge, `main` was `6227e949`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier CSS orb, full-width speech card, and full-height assistant drawer. No schema or flag change.
+
+## Barn Office mobile orb and connection toast
+Before merge, `main` was `930fe3ec776f6bac065ae203755c03035c7a696c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the floating 56px orb on Barn Office phones and the earlier connection-toast corner. No schema or flag change.
+
+## Billing consent, fee quotes, and Anna exploration
+Parent is the Barn Office extras UI branch (`cursor/barn-billing-ui-fd67`). After a squash-merge, `git revert -m 1 <squash-sha>` restores fail-open paid-feature checks, the earlier Anna paywall-on-open, pay-link quotes only after a typed card, signed-in Pay now without a surcharge quote, autopay without a mandate dialog, late-fee approval without the preview amounts, and Billing without the profile authorization list. Missing backend routes still fail closed or stay quiet: consent load errors block paid actions, a missing quote or `GET /api/billing/consents` 404 leaves payment and Billing usable, and `passCardFees` is optional on older setup payloads. No feature flag is flipped.
+
+## Barn billing extras and owner Anna
+Parent is the QuickBooks import UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes day rates, pass-through bills, late fees, owner statements, owner-side Anna, and spoken replies. These stay hidden unless `/api/features` sends `barnAssistant` true. Extras writes wait for a confirm card. Statement routes stay closed when the flag is off.
+
+## QuickBooks import
+Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Import waits for Confirm import. Undo appears only after a successful import and asks first.
+
+## Anna Barn Office assistant
+Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
+
 ## Public horse race-data keys
 Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous `/h/:id` check that accepted only letters, digits, `_` and `-`. No schema or flag change.
 
@@ -485,7 +515,7 @@ Added 2026-12-17 on top of main `d5b584c54f14a6b267e1cbcf7d804c61884c98d8`. `/da
 
 ## Bank linking
 
-Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link stays off until the owner checks the bank-connection consent. That box starts unchecked. The Privacy Policy link opens `/privacy`. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request.
+Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link stays off until the owner checks the bank-connection consent. That box starts unchecked. The Privacy Policy link opens `/privacy`. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The Category and Horse lists portal onto the page so they stay above the Profitability cards. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request. To put the lists back inside the Transactions card, revert the SB-040 leftover pull request.
 
 ## Stable switcher
 

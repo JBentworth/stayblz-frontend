@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { horseNameMissing, raceWatch } from "../components/overview/raceWatch";
 import { useFeatureGate } from "../features/flags";
+import { afterShellIdle } from "../shellIdle";
 import { useNotifications } from "../notifications/NotificationsContext";
 import {
   alertRefId,
@@ -106,23 +107,29 @@ export function PushOptInPrompt() {
     if (!features.ready || !flags.alertSettings || !user || n.pushState === "on") return;
     if (pushFirst ? !promptGapOpen() : !promptAllowed()) return;
     const controller = new AbortController();
-    raceWatch(controller.signal)
-      .then((body) => {
-        const entered = body.horses?.find((horse) => horse.race?.nextEntry);
-        const entry = entered?.race?.nextEntry;
-        const horseName = pushFirst ? sheetHorseName(entered?.raceData?.name, entered?.name) : (entered?.name ?? "");
-        if (!entered || !entry || (pushFirst ? !promptGapOpen() : !promptAllowed()) || (flags.uxPolish1222 && horseNameMissing(entered.name))) return;
-        const key = `stayblz.alerts.entryAsked.${entered.key}.${entry.date ?? ""}.${entry.raceNumber ?? ""}`;
-        try {
-          if (sessionStorage.getItem(key)) return;
-          sessionStorage.setItem(key, "1");
-        } catch {
-          /* Ask once for this visit even if storage is blocked. */
-        }
-        offerPushPrompt({ reason: "entry", horseName });
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
+    const stopIdle = afterShellIdle(() => {
+      if (controller.signal.aborted) return;
+      raceWatch(controller.signal)
+        .then((body) => {
+          const entered = body.horses?.find((horse) => horse.race?.nextEntry);
+          const entry = entered?.race?.nextEntry;
+          const horseName = pushFirst ? sheetHorseName(entered?.raceData?.name, entered?.name) : (entered?.name ?? "");
+          if (!entered || !entry || (pushFirst ? !promptGapOpen() : !promptAllowed()) || (flags.uxPolish1222 && horseNameMissing(entered.name))) return;
+          const key = `stayblz.alerts.entryAsked.${entered.key}.${entry.date ?? ""}.${entry.raceNumber ?? ""}`;
+          try {
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, "1");
+          } catch {
+            /* Ask once for this visit even if storage is blocked. */
+          }
+          offerPushPrompt({ reason: "entry", horseName });
+        })
+        .catch(() => undefined);
+    });
+    return () => {
+      stopIdle();
+      controller.abort();
+    };
   }, [features.ready, flags.alertSettings, flags.uxPolish1222, pushFirst, user, n.pushState, n.permission]);
 
   if (!request) return null;
