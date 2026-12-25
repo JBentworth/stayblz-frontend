@@ -15,6 +15,9 @@ export default function StableSwitcher({
   onSelect,
   onNavigate,
   ariaLabel,
+  loadError,
+  onRetry,
+  loading,
 }: {
   stables: StableChoice[];
   activeId: string;
@@ -22,6 +25,11 @@ export default function StableSwitcher({
   onNavigate?: () => void;
   /** Overrides the button name when a second switcher is on the page. */
   ariaLabel?: string;
+  /** Set when GET /api/workspaces failed. Never treat that as "no stable". */
+  loadError?: string;
+  onRetry?: () => void;
+  /** True while the first stable list is still on its way. */
+  loading?: boolean;
 }) {
   const active = stables.find((stable) => stable.id === activeId) ?? null;
   const [open, setOpen] = useState(false);
@@ -74,13 +82,51 @@ export default function StableSwitcher({
     };
   }, [open]);
 
+  if (loadError && stables.length === 0) {
+    return (
+      <div className="gx-stable-switch" onClick={(event) => event.stopPropagation()}>
+        <div className="gx-stable-full">
+          <p className="gx-stable-only-name">Could not load your stable</p>
+          <p className="gx-stable-only-note">{loadError}</p>
+          {onRetry ? (
+            <button type="button" className="gx-stable-join" onClick={onRetry}>
+              Try again
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (loading && stables.length === 0) {
+    return (
+      <div className="gx-stable-switch" onClick={(event) => event.stopPropagation()}>
+        <div className="gx-stable-full">
+          <p className="gx-stable-only-name">Loading your stable…</p>
+          <p className="gx-stable-only-note">Stayblz is checking which stable you belong to.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (stables.length < 2) {
     return (
       <div className="gx-stable-switch" onClick={(event) => event.stopPropagation()}>
         <div className="gx-stable-full">
           <p className="gx-stable-only-name">{name || "No stable yet"}</p>
           <p className="gx-stable-only-note">{stables.length === 0 ? "You are not in a stable yet." : "Only one stable so far."}</p>
-          <Link className="gx-stable-join" to="/stables" onClick={onNavigate}>Create or join a stable</Link>
+          {loadError ? (
+            <>
+              <p className="gx-stable-only-note">{loadError}</p>
+              {onRetry ? (
+                <button type="button" className="gx-stable-join" onClick={onRetry}>
+                  Try again
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <Link className="gx-stable-join" to="/stables" onClick={onNavigate}>Create or join a stable</Link>
+          )}
         </div>
         <Link className="gx-stable-rail" to="/stables" title="Create or join a stable" aria-label="Create or join a stable" onClick={onNavigate}>
           +

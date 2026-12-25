@@ -34,6 +34,7 @@ import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
 import { displayBreed } from "../displayBreed";
+import AboutTheSire from "../components/horses/AboutTheSire";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import PublicFactsFill from "../horses/PublicFactsFill";
@@ -549,6 +550,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               </dl>
             </section>
           )}
+          {horse.sire ? <AboutTheSire sireName={horse.sire} breed={horse.breed} /> : null}
         </aside>
       </div>
 

@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { reloadForUpdate, reloadIfDeployedBuildChanged } from "../src/staleBuild.ts";
+import {
+  appUpdate,
+  armAppUpdateNotice,
+  dismissAppUpdate,
+  markAppUpdateAvailable,
+  resetAppUpdateForTests,
+} from "../src/appUpdate.ts";
+import { deployedBuildChanged, reloadAppForUpdate, reloadForUpdate } from "../src/staleBuild.ts";
 import {
   buildIdFromServiceWorker,
   stampServiceWorkerVersion,
@@ -36,6 +43,7 @@ function installBrowser(options: { online?: boolean } = {}) {
     },
     configurable: true,
   });
+  resetAppUpdateForTests();
   return {
     session,
     reloads: () => reloads,
@@ -59,6 +67,15 @@ test("a stale build does not reload while offline", async () => {
   assert.equal(browser.reloads(), 0);
 });
 
+test("the outdated-screen Reload still refreshes after the automatic recovery reload", async () => {
+  const browser = installBrowser();
+  assert.equal(reloadForUpdate(), true);
+  assert.equal(browser.reloads(), 1);
+  assert.equal(reloadForUpdate(), false);
+  await reloadAppForUpdate();
+  assert.equal(browser.reloads(), 2);
+});
+
 test("the production worker stamp changes with the build id", () => {
   const first = stampServiceWorkerVersion(sourceWorker, "ae5ecdf");
   const second = stampServiceWorkerVersion(sourceWorker, "bbbbbbb");
@@ -72,38 +89,60 @@ test("the production worker stamp changes with the build id", () => {
   assert.equal(first.includes("SUPABASE"), false);
 });
 
-test("a newer deployed build reloads once", async () => {
+test("a newer deployed build is detected without reloading", async () => {
   const browser = installBrowser();
   const deployed = stampServiceWorkerVersion(sourceWorker, "bbbbbbb");
-  assert.equal(await reloadIfDeployedBuildChanged("ae5ecdf", async () => deployed), true);
-  assert.equal(browser.reloads(), 1);
-  assert.equal(await reloadIfDeployedBuildChanged("ae5ecdf", async () => deployed), false);
-  assert.equal(browser.reloads(), 1);
-});
-
-test("the same deployed build does not reload", async () => {
-  const browser = installBrowser();
-  const deployed = stampServiceWorkerVersion(sourceWorker, "ae5ecdf");
-  assert.equal(await reloadIfDeployedBuildChanged("ae5ecdf", async () => deployed), false);
+  assert.equal(await deployedBuildChanged("ae5ecdf", async () => deployed), true);
   assert.equal(browser.reloads(), 0);
 });
 
-test("a failed or unstamped worker read does not reload", async () => {
+test("the same deployed build is not treated as an update", async () => {
   const browser = installBrowser();
+  const deployed = stampServiceWorkerVersion(sourceWorker, "ae5ecdf");
+  assert.equal(await deployedBuildChanged("ae5ecdf", async () => deployed), false);
+  assert.equal(browser.reloads(), 0);
+});
+
+test("a local build, failed read, or unstamped worker is not an update", async () => {
+  const browser = installBrowser();
+  const deployed = stampServiceWorkerVersion(sourceWorker, "bbbbbbb");
+  assert.equal(await deployedBuildChanged("local", async () => deployed), false);
   assert.equal(
-    await reloadIfDeployedBuildChanged("ae5ecdf", async () => {
+    await deployedBuildChanged("ae5ecdf", async () => {
       throw new Error("offline");
     }),
     false,
   );
-  assert.equal(await reloadIfDeployedBuildChanged("ae5ecdf", async () => sourceWorker), false);
-  assert.equal(await reloadIfDeployedBuildChanged("ae5ecdf", async () => "not a worker"), false);
+  assert.equal(await deployedBuildChanged("ae5ecdf", async () => sourceWorker), false);
+  assert.equal(await deployedBuildChanged("ae5ecdf", async () => "not a worker"), false);
   assert.equal(browser.reloads(), 0);
 });
 
-test("a newer deployed build does not reload while offline", async () => {
+test("a newer deployed build is ignored while offline", async () => {
   const browser = installBrowser({ online: false });
   const deployed = stampServiceWorkerVersion(sourceWorker, "bbbbbbb");
-  assert.equal(await reloadIfDeployedBuildChanged("ae5ecdf", async () => deployed), false);
+  assert.equal(await deployedBuildChanged("ae5ecdf", async () => deployed), false);
   assert.equal(browser.reloads(), 0);
+});
+
+test("the update notice stays hidden until the first load settles", () => {
+  installBrowser();
+  markAppUpdateAvailable("bbbbbbb");
+  assert.equal(appUpdate.get(), false);
+  armAppUpdateNotice();
+  assert.equal(appUpdate.get(), true);
+});
+
+test("dismiss hides the notice for that build and a later build can show again", () => {
+  const browser = installBrowser();
+  armAppUpdateNotice();
+  markAppUpdateAvailable("bbbbbbb");
+  assert.equal(appUpdate.get(), true);
+  dismissAppUpdate();
+  assert.equal(appUpdate.get(), false);
+  assert.equal(browser.session.getItem("stayblz.dismissedUpdate.bbbbbbb"), "1");
+  markAppUpdateAvailable("bbbbbbb");
+  assert.equal(appUpdate.get(), false);
+  markAppUpdateAvailable("ccccccc");
+  assert.equal(appUpdate.get(), true);
 });
