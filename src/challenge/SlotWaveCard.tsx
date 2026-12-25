@@ -1,4 +1,5 @@
 import { money } from "./format";
+import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from "./foundingSlots";
 import WaveLadder from "./WaveLadder";
 import type { ChallengeActivityEvent, ChallengeConfig, SlotScarcity } from "./types";
 import {
@@ -23,8 +24,9 @@ export default function SlotWaveCard({
   const filled = slots?.filled ?? 0;
   const fees = waveFeesFromConfig(config);
   const quote = quoteStallionFee(filled, 40, fees);
-  const claimed = foundingSlotsClaimed(filled);
-  const foundingMax = slots?.foundingMax ?? 50;
+  const foundingMax = foundingStallionSlots(config, slots);
+  const claimed = foundingSlotsClaimed(filled, foundingMax);
+  const uncapped = stallionsAreUncapped(config, slots);
   const earlyLeft = earlyFoundingSlotsLeft(filled);
   const transfers = recent.filter((event) => event.kind === "slot_transfer" || event.kind === "stallion_enrollment").slice(0, 3);
 
@@ -32,13 +34,14 @@ export default function SlotWaveCard({
     <section className="sq-wave-card" aria-label="Slot Wave and Renewal-Savings">
       <p className="sq-pool-label">Slot Wave & Renewal-Savings</p>
       <p className="sq-wave-claimed">
-        Founding 50 Wave ({claimed} / {foundingMax} Founding Slots Claimed)
+        Founding {foundingMax} Wave ({claimed} / {foundingMax} Founding Slots Claimed)
       </p>
+      <p className="sq-pool-sub">{foundingWaveCopy(claimed, foundingMax, filled, uncapped)}</p>
       <p className="sq-wave-early" aria-live="polite">
         {earlyLeft} Early Founding {money(fees.earlyFoundingFee)} {earlyLeft === 1 ? "slot" : "slots"} left
       </p>
       <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${claimed} / ${foundingMax} Founding Slots Claimed`}>
-        <span className="sq-gap-bar" style={{ width: `${foundingFillPct(filled)}%` }} />
+        <span className="sq-gap-bar" style={{ width: `${foundingFillPct(filled, foundingMax)}%` }} />
       </div>
       <WaveLadder filled={filled} fees={fees} />
       <p className="sq-wave-price">

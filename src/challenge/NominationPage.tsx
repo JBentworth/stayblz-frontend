@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchPricingQuote, fetchSlotScarcity, isAbortError, submitChallengeSignature, submitNomination } from "./api";
+import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from "./foundingSlots";
+import { poolSplitCopy } from "./poolSplit";
 import MaresBredCalculator from "./MaresBredCalculator";
 import { ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, mergeBarnPicks, type BarnPickHorse } from "./barnHorses";
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
@@ -365,7 +367,10 @@ export default function NominationPage() {
       <header className="sq-hero">
         <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>{kind === "stallion_slot" ? "Enroll a stallion" : "Nominate a horse"}</h1>
-        <p className="sq-lede">Pick a horse from My horses, or enroll a stallion. Pending papers can still enter the cart.</p>
+        <p className="sq-lede">
+          Pick a horse from My horses, or enroll a stallion. Quarter Horses and Thoroughbreds can enter. Pending papers can still
+          enter the cart. {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}.
+        </p>
         {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
         <nav className="sq-subnav" aria-label="Challenge pages">
           <Link to="/challenge">Leaderboard</Link>
@@ -710,13 +715,21 @@ export default function NominationPage() {
           <div className="sq-slot-card">
             <p className="sq-pool-label">Stallion slots</p>
             <p className="sq-slot-count">
-              Founding 50 Wave ({foundingSlotsClaimed(slots.filled)} / {slots.foundingMax ?? 50} Founding Slots Claimed)
+              Founding {foundingStallionSlots(config, slots)} Wave ({foundingSlotsClaimed(slots.filled, foundingStallionSlots(config, slots))} / {foundingStallionSlots(config, slots)} Founding Slots Claimed)
             </p>
             <div className="sq-gap sq-slot-bar" aria-hidden="true">
-              <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slots.filled)}%` }} />
+              <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slots.filled, foundingStallionSlots(config, slots))}%` }} />
             </div>
             <p className="sq-pool-sub">
-              {liveQuote.earlyFoundingSlotsLeft} Early Founding slots left · enrollment stays open after 50
+              {foundingWaveCopy(
+                foundingSlotsClaimed(slots.filled, foundingStallionSlots(config, slots)),
+                foundingStallionSlots(config, slots),
+                slots.filled,
+                stallionsAreUncapped(config, slots),
+              )}
+            </p>
+            <p className="sq-pool-sub">
+              {liveQuote.earlyFoundingSlotsLeft} Early Founding slots left · enrollment stays open after {foundingStallionSlots(config, slots)}
             </p>
             <p className="sq-pool-sub">
               {waveLabel(liveQuote.wave)} entry {money(liveQuote.amount)} for this book size

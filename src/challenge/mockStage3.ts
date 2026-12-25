@@ -39,6 +39,8 @@ export function mockChallengeConfig(quarter = mockActiveQuarter()): ChallengeCon
   const quote = quoteStallionFee(filled, DEFAULT_MARES_BRED, wave);
   return {
     maxStallionSlots: MAX_STALLION_SLOTS,
+    foundingStallionSlots: MAX_STALLION_SLOTS,
+    uncappedStallions: true,
     stallionAnnualFee: quote.amount,
     earlyFoundingFee: wave.earlyFoundingFee,
     foundingTier2Fee: wave.foundingTier2Fee,

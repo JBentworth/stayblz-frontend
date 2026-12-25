@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  clearChallengeReadCache,
   fetchActiveQuarter,
   fetchChallengeActivity,
   fetchChallengeConfig,
@@ -12,6 +13,8 @@ import {
   flattenBoards,
   isAbortError,
 } from "./api";
+import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from "./foundingSlots";
+import { poolSplitCopy } from "./poolSplit";
 import ActivityTicker from "./ActivityTicker";
 import SlotWaveCard from "./SlotWaveCard";
 import { challengeUsesMock } from "./config";
@@ -361,41 +364,36 @@ export default function LeaderboardPage() {
     async (signal?: AbortSignal, silent = false) => {
       if (!silent) setLoading(true);
       setError("");
+      const fresh = silent ? { fresh: true } : undefined;
+      if (silent) clearChallengeReadCache();
       try {
-        const nextActive = await fetchActiveQuarter(signal);
+        const nextActive = await fetchActiveQuarter(signal, fresh);
         if (signal?.aborted) return;
         setActiveQuarter(nextActive);
-        const [nextPool, nextYear, nextBoards] = await Promise.all([
-          fetchPoolSummary(signal, isYtdPeriod(period) ? nextActive : period, breed),
-          fetchYearPoolSummary(signal, period, breed),
-          fetchPeriodBoards(period, signal, breed),
+        const quarter = isYtdPeriod(period) ? nextActive : period;
+        const [nextPool, nextYear, nextBoards, nextActivity, nextSlots, nextConfig] = await Promise.all([
+          fetchPoolSummary(signal, quarter, breed, fresh),
+          fetchYearPoolSummary(signal, period, breed, fresh),
+          fetchPeriodBoards(period, signal, breed, fresh),
+          fetchChallengeActivity(signal, fresh),
+          fetchSlotScarcity(signal, fresh),
+          fetchChallengeConfig(signal, fresh),
         ]);
         if (signal?.aborted) return;
         setActiveQuarter(resolveActiveQuarter(nextYear.currentQuarter, nextPool.currentQuarter, nextActive));
         setPool(nextPool);
         setYearPool(nextYear);
         setBoards(nextBoards);
+        setActivity(nextActivity.events);
+        setSlots(nextSlots);
+        setConfig(nextConfig);
         setUpdatedAt(Date.now());
         try {
-          const nextBarn = await fetchMyBarn(isYtdPeriod(period) ? nextActive : period, signal);
+          const nextBarn = await fetchMyBarn(quarter, signal, fresh);
           if (!signal?.aborted) setBarnBoard(nextBarn);
         } catch (barnError) {
           if (isAbortError(barnError, signal)) return;
           setBarnBoard(null);
-        }
-        try {
-          const [nextActivity, nextSlots, nextConfig] = await Promise.all([
-            fetchChallengeActivity(signal),
-            fetchSlotScarcity(signal),
-            fetchChallengeConfig(signal),
-          ]);
-          if (!signal?.aborted) {
-            setActivity(nextActivity.events);
-            setSlots(nextSlots);
-            setConfig(nextConfig);
-          }
-        } catch (waveError) {
-          if (isAbortError(waveError, signal)) return;
         }
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
@@ -463,8 +461,11 @@ export default function LeaderboardPage() {
     jockey: yearPool?.jockeyPayoutPct ?? 0,
   });
   const slotFilled = slots?.filled ?? yearPool?.activeStallionSlots ?? pool?.activeStallionSlots ?? 0;
-  const foundingClaimed = foundingSlotsClaimed(slotFilled);
-  const foundingMax = slots?.foundingMax ?? 50;
+  const foundingMax = foundingStallionSlots(config, slots);
+  const foundingClaimed = foundingSlotsClaimed(slotFilled, foundingMax);
+  const uncapped = stallionsAreUncapped(config, slots);
+  const splitCopy = poolSplitCopy(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? pool?.pursePoolSplit, config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? pool?.adminReserveSplit);
+  const nominatedCount = nationwideHorses.length || yearPool?.activeNominatedHorses || 0;
 
   const setParam = (key: string, value: string) => {
     const copy = new URLSearchParams(params);
@@ -498,8 +499,8 @@ export default function LeaderboardPage() {
             <p className="sq-kicker">Stayblz Racing Challenge</p>
             <h1>Stayblz Racing Challenge</h1>
             <p className="sq-lede">
-              The nationwide board for owners, breeders, and stallion owners and farms. Prize money follows Stayblz race results
-              through the year.
+              The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horses and Thoroughbreds compete
+              on the same board. Prize money follows Stayblz race results through the year.
             </p>
             <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
             <div className="sq-live-row">
@@ -508,7 +509,14 @@ export default function LeaderboardPage() {
                 LIVE · Auto-updating
               </span>
               <span className="sq-live-updated">{updatedAgo(updatedAt, now)}</span>
-              <button type="button" className="sq-choice sq-refresh" onClick={() => void load()}>
+              <button
+                type="button"
+                className="sq-choice sq-refresh"
+                onClick={() => {
+                  clearChallengeReadCache();
+                  void load(undefined, true);
+                }}
+              >
                 Refresh
               </button>
             </div>
@@ -544,9 +552,7 @@ export default function LeaderboardPage() {
                   ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
                   : "Loading pool…"}
               </p>
-              <p className="sq-pool-sub">
-                {(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? 80)}% Bonus Pool · {(config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? 20)}% Admin Reserve
-              </p>
+              <p className="sq-pool-sub">{splitCopy}</p>
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Total Industry Payouts</p>
@@ -557,19 +563,20 @@ export default function LeaderboardPage() {
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Active Nominated Horses</p>
-              <p className="sq-count-value">{yearPool ? yearPool.activeNominatedHorses : "—"}</p>
+              <p className="sq-count-value">{yearPool || boards.length ? nominatedCount : "—"}</p>
               <p className="sq-pool-sub">Owners, breeders, and stallion farms on the board</p>
             </div>
             <div className="sq-count-card">
-              <p className="sq-pool-label">Founding 50 Wave</p>
+              <p className="sq-pool-label">Founding {foundingMax} Wave</p>
               <p className="sq-count-value">
                 {foundingClaimed} / {foundingMax}
               </p>
               <p className="sq-pool-sub">
                 {foundingClaimed} / {foundingMax} Founding Slots Claimed
               </p>
+              <p className="sq-pool-sub">{foundingWaveCopy(foundingClaimed, foundingMax, slotFilled, uncapped)}</p>
               <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
-                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled)}%` }} />
+                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled, foundingMax)}%` }} />
               </div>
             </div>
           </div>
