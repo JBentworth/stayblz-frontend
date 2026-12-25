@@ -2,18 +2,19 @@ import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent } from
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
-import { YourCopies } from "./Documents";
-import DeadlineReminders from "./DeadlineReminders";
 import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./format";
 import { displayHorseName } from "./horseName";
+import { loadMonth, loadSchedule, loadScheduleBrowse, peekSchedule } from "./scheduleCache";
 import MonthBoard, { type CalItem } from "./MonthBoard";
-import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
 import StakesDirectory from "./StakesDirectory";
 import { thumbForTrack } from "./trackMedia";
 import { NomEmpty, NomSkeleton, OfficialFormLink, PayActions } from "./ui";
+import { prefetchRouteData } from "../routeDataPrefetch";
 import "./nominations.css";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
+const YourCopies = lazy(() => import("./Documents").then((m) => ({ default: m.YourCopies })));
+const DeadlineReminders = lazy(() => import("./DeadlineReminders"));
 const TrackDirectory = lazy(() => import("./TrackDirectory"));
 
 type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
@@ -231,9 +232,24 @@ export default function NominationsHub() {
   const tabs = flags.nominationsHub ? [...TABS, { id: "tracks" as const, short: "Tracks", full: "Tracks" }] : TABS;
   const [params, setParams] = useSearchParams();
   const [schedule, setSchedule] = useState<ScheduleItem[] | null>(() => peekSchedule());
-  const [seen, setSeen] = useState<Set<TabId>>(() => new Set());
+  const [seen, setSeen] = useState<Set<TabId>>(() => new Set<TabId>(["shop"]));
   const legacy = legacyRedirect(params);
-  const tab = (params.get("tab") as TabId | null) ?? null;
+  const tabParam = params.get("tab") as TabId | null;
+  const tab: TabId = tabParam && tabs.some((item) => item.id === tabParam) ? tabParam : "shop";
+
+  useEffect(() => {
+    prefetchRouteData("/nominations");
+    let breed: "quarter_horse" | "thoroughbred" = "quarter_horse";
+    try {
+      const stored = localStorage.getItem("stayblz.nominations.breed");
+      if (stored === "thoroughbred" || stored === "quarter_horse") breed = stored;
+    } catch {
+      /* Shop starts with Quarter Horses. */
+    }
+    void nominationsApi.races({ breed, limit: 100, offset: 0 }).catch(() => undefined);
+    void nominationsApi.filters(breed).catch(() => undefined);
+    void import("./TrackDirectory");
+  }, []);
 
   useEffect(() => {
     if (!ready || flags.nominationsHub || tab !== "tracks") return;
@@ -246,9 +262,9 @@ export default function NominationsHub() {
   }, [legacy, setParams]);
 
   useEffect(() => {
-    if (tab || params.get("view") || params.get("window")) return;
+    if (tabParam || params.get("view") || params.get("window")) return;
     let live = true;
-    loadSchedule()
+    loadScheduleBrowse()
       .then((rows) => {
         if (!live) return;
         setSchedule(rows);
@@ -271,7 +287,7 @@ export default function NominationsHub() {
     return () => {
       live = false;
     };
-  }, [tab, params, setParams]);
+  }, [tabParam, params, setParams]);
 
   useEffect(() => {
     if (!tab) return;
@@ -350,10 +366,9 @@ export default function NominationsHub() {
           </button>
         ))}
       </div>
-      {!tab ? <NomSkeleton /> : null}
       {seen.has("shop") ? (
         <div id="nom-panel-shop" role="tabpanel" aria-labelledby="nom-tab-shop" hidden={tab !== "shop"}>
-          <Shop fits={fits} ready={schedule !== null || !params.get("horse") && params.get("fits") !== "1"} />
+          <Shop fits={fits} ready={schedule !== null || (!params.get("horse") && params.get("fits") !== "1")} />
         </div>
       ) : null}
       {seen.has("mine") ? (
@@ -498,8 +513,16 @@ function RaceLine({ race, horseName }: { race: RaceRow; horseName: string }) {
               {open ? "Hide copies and reminders" : "Copies and reminders"}
             </button>
           ) : null}
-          {open && race.raceId ? <YourCopies horseId={race.horseId} raceId={race.raceId} horseName={horseName} /> : null}
-          {open && race.deadlineId ? <DeadlineReminders horseId={race.horseId} deadlineId={race.deadlineId} autoOn /> : null}
+          {open && race.raceId ? (
+            <Suspense fallback={null}>
+              <YourCopies horseId={race.horseId} raceId={race.raceId} horseName={horseName} />
+            </Suspense>
+          ) : null}
+          {open && race.deadlineId ? (
+            <Suspense fallback={null}>
+              <DeadlineReminders horseId={race.horseId} deadlineId={race.deadlineId} autoOn />
+            </Suspense>
+          ) : null}
           {race.status !== "paid" && race.payable !== false && !race.closedLabel ? (
             <PayActions
               raceId={race.raceId}

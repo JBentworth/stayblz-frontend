@@ -17,6 +17,8 @@ export interface MeetingRace extends RacePurseFields {
   conditions?: string | null;
   wagers?: string | null;
   surface?: string | null;
+  sexRestriction?: string | null;
+  sex_restriction?: string | null;
 }
 export interface Meeting {
   /** The day, code and time zone FormFav lists this meeting under (needed to open its races). */
@@ -99,6 +101,8 @@ export interface RaceForm extends RacePurseFields {
   conditions?: string | null;
   wagers?: string | null;
   surface?: string | null;
+  sexRestriction?: string | null;
+  sex_restriction?: string | null;
 }
 export interface Predictions {
   confidence: string | null;

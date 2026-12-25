@@ -9,15 +9,12 @@ import {
   fetchPeriodBoards,
   fetchPoolSummary,
   fetchSlotScarcity,
-  fetchYearPoolPayouts,
   fetchYearPoolSummary,
   fillYearPoolCurrentQuarter,
   flattenBoards,
   isAbortError,
   mergeBoards,
 } from "./api";
-import ActivityTicker from "./ActivityTicker";
-import SlotWaveCard from "./SlotWaveCard";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import { afterShellIdle } from "../shellIdle";
@@ -69,6 +66,8 @@ import {
 import { useCountUp } from "./useCountUp";
 import "./challenge.css";
 
+const ActivityTicker = lazy(() => import("./ActivityTicker"));
+const SlotWaveCard = lazy(() => import("./SlotWaveCard"));
 const HorseChallengeDrawer = lazy(() => import("./HorseChallengeDrawer"));
 
 function RankDelta({ delta }: { delta: number }) {
@@ -430,18 +429,9 @@ export default function LeaderboardPage() {
           if (signal?.aborted) return;
           void fillYearPoolCurrentQuarter(nextYear, signal, breed)
             .then((filled) => {
-              if (signal?.aborted) return filled;
+              if (signal?.aborted) return;
               setYearPool(filled);
               rememberChallenge({ yearPool: filled });
-              return filled;
-            })
-            .then((filled) => {
-              if (signal?.aborted || !filled) return;
-              return fetchYearPoolPayouts(filled, signal).then((payouts) => {
-                if (signal?.aborted) return;
-                setYearPool((current) => (current ? { ...current, ...payouts } : current));
-                rememberChallenge({ yearPool: { ...filled, ...payouts } });
-              });
             })
             .catch((reason) => {
               if (isAbortError(reason, signal)) return;
@@ -743,8 +733,12 @@ export default function LeaderboardPage() {
         </div>
       </header>
 
-      <ActivityTicker events={activity} liveEmpty={!challengeUsesMock()} />
-      <SlotWaveCard slots={slots} config={config} recent={activity} />
+      <Suspense fallback={null}>
+        <ActivityTicker events={activity} liveEmpty={!challengeUsesMock()} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SlotWaveCard slots={slots} config={config} recent={activity} />
+      </Suspense>
 
       <div className="sq-tabs" role="tablist" aria-label="Standings period">
         <button

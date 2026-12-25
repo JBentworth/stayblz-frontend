@@ -117,7 +117,7 @@ export function RaceDialog({
                 ))}
               </p>
             ) : null}
-            {money && <RaceMoneyPills race={form} prominent />}
+            <RaceMoneyPills race={form} prominent />
             {clock(form.startTime) && <p className="sd-post sd-num">{clock(form.startTime)} · {dateLabel(where.date, "short")}</p>}
             {form.abandoned && <span className="sd-pill is-off">Abandoned</span>}
             <p className="sd-ff-actions">

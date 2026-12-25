@@ -11,6 +11,7 @@ const HORSES = [
     sales: ["December Digital Sale 2026", "Hip 659", "$11,000", "J Bentworth", "Runnymede Farm LLC, Agent"],
     cross: /Tapit × Stormy Sunday/,
     hideSides: true,
+    sheetRequired: true,
   },
   {
     id: "a56d1be8-f715-4816-bc76-c51353bcaa07",
@@ -19,6 +20,7 @@ const HORSES = [
     sales: ["December Digital Sale 2026", "Hip 616", "$4,000", "In foal to Rock Your World", "Greenfield Farms, Agent III"],
     cross: /Dialed In × Reggae Queen/i,
     hideSides: true,
+    sheetRequired: true,
   },
   {
     id: "bf10bea2-c024-473d-b9b4-06718946f383",
@@ -27,8 +29,33 @@ const HORSES = [
     sales: ["Kentucky October Yearlings", "Hip 98", "The Gulfstream Sale", "Hip 124"],
     cross: null,
     hideSides: false,
+    sheetRequired: false,
   },
 ] as const;
+
+function liveState(body: unknown): string {
+  return String((body as { state?: string } | null)?.state || "").toLowerCase();
+}
+
+function hipFacts(body: unknown): { title: string; hip: string; saleName: string; sire: string; dam: string; year: string } {
+  const bag = (body ?? {}) as {
+    title?: string;
+    hip?: string;
+    saleName?: string;
+    sire?: string;
+    dam?: string;
+    year?: string | number;
+    header?: { name?: string };
+  };
+  return {
+    title: String(bag.title || bag.header?.name || "").trim(),
+    hip: String(bag.hip || "").trim(),
+    saleName: String(bag.saleName || "").trim(),
+    sire: String(bag.sire || "").trim(),
+    dam: String(bag.dam || "").trim(),
+    year: bag.year == null ? "" : String(bag.year).trim(),
+  };
+}
 
 async function live(path: string): Promise<unknown | null> {
   try {
@@ -95,6 +122,9 @@ test("live catalog pages render the generated sheet, sales history, and the phon
     }
     pages[horse.id] = pageBody;
     hips[horse.id] = hipBody;
+    if (horse.sheetRequired && liveState(pageBody) !== "page") {
+      throw new Error(`${horse.key} live catalog page is ${liveState(pageBody) || "missing"}; expected a generated sheet.`);
+    }
   }
   const urlIds = await install(page, pages, hips);
 
@@ -118,9 +148,27 @@ test("live catalog pages render the generated sheet, sales history, and the phon
     for (const width of [390, 1280] as const) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto(`/auction/catalog/hip/${horse.id}`);
+      const stored = pages[horse.id] as { state?: string; page?: { status?: string }; status?: string };
+      if (liveState(stored) === "unavailable") {
+        const facts = hipFacts(hips[horse.id]);
+        await expect(page.locator(".sc-built")).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: facts.title || horse.heading }).first()).toBeVisible();
+        if (facts.hip) await expect(page.getByText(`Hip ${facts.hip}`, { exact: false }).first()).toBeVisible();
+        if (facts.saleName) await expect(page.getByText(facts.saleName, { exact: false }).first()).toBeVisible();
+        if (facts.sire && facts.dam) await expect(page.getByText(`${facts.sire} x ${facts.dam}`, { exact: false }).first()).toBeVisible();
+        if (facts.year) await expect(page.getByText(facts.year, { exact: false }).first()).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Sales history" })).toHaveCount(0);
+        await expect(page.getByText("didn't open")).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");
+        if (width === 390) {
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(overflow).toBeLessThanOrEqual(1);
+        }
+        await page.screenshot({ path: `${ART}/catalog-prod-${horse.key}-${width}.png`, fullPage: true, animations: "disabled" });
+        continue;
+      }
       const sheet = page.locator(".sc-built");
       await expect(sheet.getByRole("heading", { name: horse.heading }).first()).toBeVisible();
-      const stored = pages[horse.id] as { page?: { status?: string }; status?: string };
       if ((stored.page?.status || stored.status) === "blocked") {
         await expect(sheet).toHaveAttribute("data-status", "blocked");
         await expect(sheet.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();

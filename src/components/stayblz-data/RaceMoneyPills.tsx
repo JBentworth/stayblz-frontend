@@ -1,11 +1,24 @@
 import { isNonClaimingRace, raceMoneyView, runnerClaimText } from "./raceMoney";
+import { formatRaceSexRestriction, isFemaleRaceSex } from "./raceSexRestriction";
 
-/** Glass pills: Purse $36,000 and, on a claiming race, Claim $25,000 or Claim $20,000–$25,000. */
+export function RaceSexPill({ race }: { race: unknown }) {
+  const label = formatRaceSexRestriction(race);
+  if (!label) return null;
+  return (
+    <span className={`sd-money-pill sd-sex-pill${isFemaleRaceSex(label) ? " is-female" : ""}`}>
+      {label}
+    </span>
+  );
+}
+
+/** Glass pills: sex restriction, Purse $36,000 and, on a claiming race, Claim $25,000 or Claim $20,000–$25,000. */
 export function RaceMoneyPills({ race, prominent = false }: { race: unknown; prominent?: boolean }) {
   const view = raceMoneyView(race);
-  if (!view.purse && !view.claim) return null;
+  const sex = formatRaceSexRestriction(race);
+  if (!view.purse && !view.claim && !sex) return null;
   return (
     <span className={`sd-money${prominent ? " is-head" : ""}`}>
+      {sex ? <RaceSexPill race={race} /> : null}
       {view.purse && (
         <span className="sd-money-pill">
           <span className="sd-money-k">Purse</span>
