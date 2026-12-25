@@ -173,7 +173,7 @@ function SignedOutFallback() {
 }
 
 export default function App() {
-  const { user, loading } = useAuth();
+  const { user, loading, restoring } = useAuth();
   const { pathname } = useLocation();
 
   // Once the first screen is up, fetch the other pages quietly so moving around doesn't wait.
@@ -197,12 +197,15 @@ export default function App() {
     );
   // Shared horse links are public. A first visit, or a slow session check, should not
   // hide the horse behind "Opening Stayblz…". A device that was signed in last time
-  // still waits so the member profile does not flash the guest preview.
+  // still waits unless a cached user snapshot already opened the shell; /api/auth/session
+  // still revalidates in the background.
   if (loading && !(pathname.startsWith("/h/") && sessionHint() !== "in")) {
     return <StartupLoader />;
   }
 
-  if (!user) {
+  // Login and sign-up stay on the signed-out routes until the session check finishes, so a stale
+  // cached snapshot cannot bounce /signup to the dashboard and then to log in.
+  if (!user || (restoring && (pathname === "/login" || pathname === "/signup"))) {
     return (
       <Suspense fallback={<PageLoading standalone />}>
       <Routes>

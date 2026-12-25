@@ -275,6 +275,100 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   expect(boxesOverlap(hintBox!, orbBox!), "Day-rate hint stays clear of the orb").toBe(false);
 });
 
+test("mobile header buttons are 40px tap targets on the right, and Chat Reminders spans the sheet", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  async function assertHeader(path: string, heading: string, openName: string) {
+    await page.goto(path);
+    await page.getByRole("button", { name: openName, exact: openName === "Ask Anna" }).click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByRole("heading", { name: heading })).toBeVisible();
+    const help = drawer.getByRole("button", { name: "What can you do?" });
+    const mute = drawer.getByRole("button", { name: /^(Mute|Unmute)$/ });
+    const close = drawer.getByRole("button", { name: "Close", exact: true });
+    const title = drawer.locator(".ai-orb-title");
+    const tabs = drawer.getByRole("tablist", { name: "Stayblz AI" });
+    const chat = tabs.getByRole("tab", { name: "Chat" });
+    const reminders = tabs.getByRole("tab", { name: "Reminders" });
+    const head = drawer.locator(".ai-drawer-head");
+    await expect(help).toBeVisible();
+    await expect(mute).toBeVisible();
+    await expect(close).toBeVisible();
+    const drawerBox = await drawer.boundingBox();
+    const headBox = await head.boundingBox();
+    const titleBox = await title.boundingBox();
+    const helpBox = await help.boundingBox();
+    const muteBox = await mute.boundingBox();
+    const closeBox = await close.boundingBox();
+    const tabsBox = await tabs.boundingBox();
+    const chatBox = await chat.boundingBox();
+    const remindersBox = await reminders.boundingBox();
+    expect(drawerBox && headBox && titleBox && helpBox && muteBox && closeBox && tabsBox && chatBox && remindersBox).toBeTruthy();
+    for (const [label, box] of [
+      ["help", helpBox!],
+      ["sound", muteBox!],
+      ["close", closeBox!],
+    ] as const) {
+      expect(box.width, `${heading} ${label} width`).toBeGreaterThanOrEqual(40);
+      expect(box.height, `${heading} ${label} height`).toBeGreaterThanOrEqual(40);
+    }
+    expect(helpBox!.x, `${heading} help sits right of the title`).toBeGreaterThan(titleBox!.x + titleBox!.width - 1);
+    expect(muteBox!.x, `${heading} sound sits right of help`).toBeGreaterThan(helpBox!.x);
+    expect(closeBox!.x, `${heading} close sits right of sound`).toBeGreaterThan(muteBox!.x);
+    expect(closeBox!.x + closeBox!.width, `${heading} close stays on the right edge`).toBeGreaterThan(drawerBox!.x + drawerBox!.width - 24);
+    expect(boxesOverlap(titleBox!, helpBox!), `${heading} title vs help`).toBe(false);
+    expect(boxesOverlap(titleBox!, muteBox!), `${heading} title vs sound`).toBe(false);
+    expect(boxesOverlap(titleBox!, closeBox!), `${heading} title vs close`).toBe(false);
+    expect(boxesOverlap(helpBox!, muteBox!), `${heading} help vs sound`).toBe(false);
+    expect(boxesOverlap(muteBox!, closeBox!), `${heading} sound vs close`).toBe(false);
+    expect(tabsBox!.width, `${heading} Chat Reminders spans the header`).toBeGreaterThan(headBox!.width - 28);
+    expect(Math.abs(chatBox!.width - remindersBox!.width), `${heading} Chat and Reminders stay equal`).toBeLessThan(2);
+    expect(tabsBox!.width, `${heading} Chat Reminders is full sheet width`).toBeGreaterThan(drawerBox!.width * 0.9);
+    await close.click();
+  }
+
+  await assertHeader("/dashboard", "Stayblz AI", "Ask Stayblz AI");
+  await assertHeader("/workspace/billing", "Anna · Barn Office", "Ask Anna");
+});
+
+test("thinking indicator shows while a chat reply is in flight and clears when it arrives", async ({ page }) => {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await signedIn(page, async (path, route) => {
+    if (path === "/api/ai/assistant/chat") {
+      await held;
+      return route.fulfill({
+        json: { threadId: "t-orb", messageId: "m-orb", reply: "Here is the answer.", speaker: "Stayblz AI" },
+      }), true;
+    }
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Message Stayblz AI").fill("Are you there?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("Are you there?")).toBeVisible();
+  const thinking = drawer.getByRole("status").filter({ hasText: "Thinking…" });
+  await expect(thinking).toBeVisible();
+  await expect(thinking).toHaveAttribute("aria-live", "polite");
+  await expect(drawer.locator(".ai-orb-thinking .ai-orb-canvas")).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Send", exact: true })).toHaveAttribute("aria-busy", "true");
+  await expect(drawer.locator(".ai-orb-send-spin")).toBeVisible();
+  release?.();
+  await expect(drawer.getByText("Here is the answer.")).toBeVisible();
+  await expect(thinking).toHaveCount(0);
+  await expect(drawer.locator(".ai-orb-send-spin")).toHaveCount(0);
+});
+
 test("Barn Office at 390x844 keeps the orb off card text and stacks the connection toast above a floating orb", async ({ page }) => {
   await signedIn(page, (path, route) => {
     if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
