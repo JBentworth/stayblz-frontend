@@ -1150,7 +1150,7 @@ html.has-corner-note .ai-orb-bubble {
   bottom: calc(var(--gx-tabbar-space, 0px) + 16px + var(--corner-note-h, 72px) + 12px + env(safe-area-inset-bottom, 0px));
 }
 body:has(.as-prompt) .ai-orb-bubble { display: none; }
-html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice, .update-notice) .corner-notes {
+html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .corner-notes {
   bottom: calc(16px + 56px + 20px + env(safe-area-inset-bottom, 0px));
 }
 html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .ai-orb-bubble {
@@ -1159,8 +1159,13 @@ html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .ai-orb-bubble {
 html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
   bottom: calc(16px + 56px + 12px + 72px + 10px + env(safe-area-inset-bottom, 0px));
 }
+@media (min-width: 901px) {
+  html:has(.ai-orb.ai-ask:not(.is-docked)) .update-notice {
+    bottom: calc(16px + 56px + 16px);
+  }
+}
 @media (max-width: 900px) {
-  html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice, .update-notice) .corner-notes {
+  html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .corner-notes {
     bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 20px + env(safe-area-inset-bottom, 0px));
     align-items: flex-start;
     right: auto;
@@ -1172,8 +1177,11 @@ html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
   html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .ai-orb-bubble {
     bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 20px + 40px + 10px + env(safe-area-inset-bottom, 0px));
   }
+  html:has(.update-notice) .ai-orb.ai-ask:not(.is-docked) {
+    bottom: calc(var(--gx-tabbar-space, 86px) + 8px + 52px + 8px);
+  }
   html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
-    bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 8px + 88px + 8px);
+    bottom: calc(var(--gx-tabbar-space, 86px) + 8px + 52px + 8px + 56px + 8px);
   }
 }
 body:has(.ai-orb-drawer) .corner-notes { display: none; }

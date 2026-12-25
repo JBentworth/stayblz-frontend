@@ -24,6 +24,30 @@ function wasDismissed(build: string) {
   }
 }
 
+const RELOADED_BUILD_KEY = "stayblz.reloadedUpdateBuild";
+
+/** Remember the live build this tab already reloaded for, so the notice cannot loop. */
+export function rememberReloadedUpdate(build: string) {
+  try {
+    sessionStorage.setItem(RELOADED_BUILD_KEY, build || "unknown");
+  } catch {
+    /* Reload anyway. */
+  }
+}
+
+function alreadyReloadedFor(build: string) {
+  try {
+    const stored = sessionStorage.getItem(RELOADED_BUILD_KEY);
+    if (!stored) return false;
+    // A reload with no readable stamp still counts for this tab: showing the same
+    // prompt again is the stuck loop iPhone users hit after tapping Reload.
+    if (stored === "unknown" || !build) return true;
+    return stored === build;
+  } catch {
+    return false;
+  }
+}
+
 export const appUpdate = {
   subscribe(listener: Listener) {
     listeners.add(listener);
@@ -51,6 +75,7 @@ export function markAppUpdateAvailable(build = "") {
     return;
   }
   if (wasDismissed(deployedBuild)) return;
+  if (alreadyReloadedFor(deployedBuild)) return;
   if (available) return;
   available = true;
   emit();

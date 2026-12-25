@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { cornerHost } from "../ui/BriefNotice";
 import { appUpdate, dismissAppUpdate } from "../../appUpdate";
 import { reloadAppForUpdate } from "../../staleBuild";
 import "./status.css";
@@ -10,8 +9,8 @@ function outdatedScreenVisible() {
 }
 
 /**
- * Unobtrusive notice when a newer Stayblz build is live. Sits in the corner stack so it stays
- * clear of the phone tab bar, dialogs, and the keyboard. Reload is the person's choice.
+ * Unobtrusive notice when a newer Stayblz build is live. Desktop keeps it in the
+ * corner; phones dock a slim bar above the tab bar. Reload is the person's choice.
  */
 export default function UpdateNotice() {
   const available = useSyncExternalStore(appUpdate.subscribe, appUpdate.get, appUpdate.get);
@@ -26,7 +25,7 @@ export default function UpdateNotice() {
   if (!available || recovery) return null;
 
   return createPortal(
-    <div className="update-notice" role="status" aria-live="polite" aria-label="New version available">
+    <div className="update-notice gx-layer" role="status" aria-live="polite" aria-label="New version available">
       <span className="update-notice-copy">
         <strong>New version ready</strong>
         <span>Reload to update Stayblz.</span>
@@ -40,6 +39,6 @@ export default function UpdateNotice() {
         </svg>
       </button>
     </div>,
-    cornerHost(),
+    document.body,
   );
 }
