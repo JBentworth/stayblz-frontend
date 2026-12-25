@@ -152,6 +152,9 @@
   gap: 8px;
   align-items: center;
 }
+.anna-orb-slot {
+  display: none;
+}
 .anna-help .btn,
 .anna-how,
 .anna-open {
@@ -173,6 +176,44 @@
 /* Keep the notifications note off the unified orb while Anna's composer is open. */
 body:has(.ai-orb-drawer) .corner-notes {
   display: none;
+}
+@media (max-width: 640px) {
+  .bl-page .anna-help {
+    position: sticky;
+    top: calc(var(--gx-header-h, 58px) + 4px);
+    z-index: 28;
+    padding: 4px 0 8px;
+    background: color-mix(in srgb, var(--gx-bg, #f4f7fb) 90%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .anna-orb-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    margin-left: auto;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .anna-orb-slot .ai-orb.ai-ask,
+  .anna-orb-slot .ai-orb.ai-ask.is-docked {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+  }
+  .anna-orb-slot .ai-orb-bubble {
+    position: static;
+    right: auto;
+    left: auto;
+    bottom: auto;
+    width: min(240px, calc(100vw - 40px));
+    max-width: 240px;
+    border-radius: 16px 16px 6px 16px;
+  }
 }
 @media (max-width: 720px) {
   .bl-page {

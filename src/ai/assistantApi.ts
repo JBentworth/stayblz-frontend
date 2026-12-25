@@ -1,6 +1,6 @@
 import { api, ApiError } from "../api";
 import { aiApi } from "./api";
-import { isNotReady, isUnconfigured } from "./contract";
+import { isMissingRoute } from "./contract";
 import { parseAssistantTurn, parseProactive, parseReminder, type AssistantReminder, type AssistantTurn } from "./assistantParse";
 
 export const ASSISTANT_CHAT_TIMEOUT_MS = 60_000;
@@ -16,10 +16,13 @@ export type AssistantChatBody = {
   stableId?: string;
 };
 
+/** A missing assistant route can fall back. A 503, timeout, or network error is a real send failure. */
 function missing(error: unknown): boolean {
-  if (isNotReady(error)) return true;
-  return error instanceof ApiError && (error.status === 404 || error.status === 405 || error.code === "route_not_found");
+  if (isMissingRoute(error)) return true;
+  return error instanceof ApiError && (error.status === 404 || error.status === 405 || error.status === 501);
 }
+
+export const ASSISTANT_SEND_FAILED = "Stayblz AI couldn't answer just now. Please try again.";
 
 function stableHeaders(stableId?: string): Record<string, string> | undefined {
   return stableId ? { "X-Stayblz-Stable": stableId } : undefined;
@@ -70,15 +73,20 @@ export const assistantApi = {
     }
 
     if (body.barnOffice && body.stableId) {
-      const turn = parseAssistantTurn(
-        await api.post<unknown>(
-          "/api/workspace/billing/assistant/chat",
-          { message: body.message, threadId: body.threadId ?? null },
-          { timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS, headers: stableHeaders(body.stableId) },
-        ),
-        "anna",
-      );
-      if (turn) return turn;
+      try {
+        const turn = parseAssistantTurn(
+          await api.post<unknown>(
+            "/api/workspace/billing/assistant/chat",
+            { message: body.message, threadId: body.threadId ?? null },
+            { timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS, headers: stableHeaders(body.stableId) },
+          ),
+          "anna",
+        );
+        if (turn) return turn;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 402) throw error;
+        if (!missing(error)) throw error;
+      }
     }
 
     try {
@@ -97,21 +105,11 @@ export const assistantApi = {
         };
       }
     } catch (error) {
-      if (!missing(error) && !isUnconfigured(error) && !(error instanceof ApiError && (error.status === 402 || error.status === 403))) {
-        throw error;
-      }
+      if (error instanceof ApiError && (error.status === 402 || error.status === 403)) throw error;
+      if (!missing(error)) throw error;
     }
 
-    return {
-      threadId: body.threadId ?? null,
-      messageId: null,
-      reply: "Stayblz AI is here. The assistant chat isn't on this server yet, so I can't look up live barn records. You can still open Reminders or ask again after the next update.",
-      pendingAction: null,
-      suggestedPrompts: [],
-      navigateTo: null,
-      highlight: null,
-      speaker: body.barnOffice ? "Anna" : "Stayblz AI",
-    };
+    throw new ApiError(503, ASSISTANT_SEND_FAILED, "assistant_unavailable");
   },
 
   confirm: async (pending: { id: string; source: "assistant" | "anna" }, stableId?: string) => {
