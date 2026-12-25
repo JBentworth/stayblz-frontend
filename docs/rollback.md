@@ -1,5 +1,8 @@
 # Rollback
 
+## Barn Office mobile orb and connection toast
+Before merge, `main` was `930fe3ec776f6bac065ae203755c03035c7a696c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the floating 56px orb on Barn Office phones and the earlier connection-toast corner. No schema or flag change.
+
 ## Billing consent, fee quotes, and Anna exploration
 Parent is the Barn Office extras UI branch (`cursor/barn-billing-ui-fd67`). After a squash-merge, `git revert -m 1 <squash-sha>` restores fail-open paid-feature checks, the earlier Anna paywall-on-open, pay-link quotes only after a typed card, signed-in Pay now without a surcharge quote, autopay without a mandate dialog, late-fee approval without the preview amounts, and Billing without the profile authorization list. Missing backend routes still fail closed or stay quiet: consent load errors block paid actions, a missing quote or `GET /api/billing/consents` 404 leaves payment and Billing usable, and `passCardFees` is optional on older setup payloads. No feature flag is flipped.
 

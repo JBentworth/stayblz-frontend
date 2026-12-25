@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
@@ -103,6 +103,27 @@ export default function StayblzAiOrb() {
   }, [annaStatus, pathname, personaAnna]);
 
   const hide = hiddenPath(pathname, search) || !!ai.drawer;
+  const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!barnOffice || hide) {
+      setDockSlot(null);
+      return;
+    }
+    const media = window.matchMedia("(max-width: 640px)");
+    const sync = () => {
+      const slot = media.matches ? document.querySelector<HTMLElement>("[data-barn-orb-slot]") : null;
+      setDockSlot((current) => (current === slot ? current : slot));
+    };
+    sync();
+    media.addEventListener("change", sync);
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      media.removeEventListener("change", sync);
+      observer.disconnect();
+    };
+  }, [barnOffice, hide, pathname]);
 
   const loadReminders = useCallback(async (force = false) => {
     if (pollLock.current) return;
@@ -478,7 +499,7 @@ export default function StayblzAiOrb() {
   const heading = personaAnna ? "Anna" : "Stayblz AI";
   const composerLabel = personaAnna ? "Ask Anna" : "Message Stayblz AI";
 
-  return (
+  const launcher = (
     <>
       {bubble && !open ? (
         <div className="ai-orb-bubble gx-glass" role="note" aria-label="Stayblz AI message">
@@ -509,7 +530,7 @@ export default function StayblzAiOrb() {
 
       <button
         type="button"
-        className={`ai-ask ai-orb is-compact is-${state}${due.length ? " has-due" : ""}`}
+        className={`ai-ask ai-orb is-compact is-${state}${due.length ? " has-due" : ""}${dockSlot ? " is-docked" : ""}`}
         aria-label="Ask Stayblz AI"
         aria-expanded={open}
         onClick={() => {
@@ -529,6 +550,12 @@ export default function StayblzAiOrb() {
         </span>
         {due.length ? <span className="ai-orb-badge">{due.length > 9 ? "9+" : due.length}</span> : null}
       </button>
+    </>
+  );
+
+  return (
+    <>
+      {dockSlot ? createPortal(launcher, dockSlot) : launcher}
 
       {open
         ? createPortal(

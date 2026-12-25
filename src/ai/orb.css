@@ -348,6 +348,20 @@ html.has-corner-note .ai-orb.ai-ask,
 html.has-corner-note .ai-orb-bubble {
   bottom: calc(var(--gx-tabbar-space, 0px) + 16px + var(--corner-note-h, 72px) + 12px + env(safe-area-inset-bottom, 0px));
 }
+html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .corner-notes {
+  bottom: calc(16px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+}
+html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .ai-orb-bubble {
+  bottom: calc(16px + 56px + 12px + 40px + 10px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 900px) {
+  html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .corner-notes {
+    bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 8px);
+  }
+  html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .ai-orb-bubble {
+    bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 8px + 40px + 8px);
+  }
+}
 body:has(.ai-orb-drawer) .corner-notes { display: none; }
 body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
 @keyframes ai-orb-halo-idle {
@@ -442,6 +456,25 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
   }
   .ai-orb-compose { grid-template-columns: 1fr auto; }
   .ai-orb-compose .ai-go { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .ai-orb.ai-ask.is-docked,
+  html.has-corner-note .ai-orb.ai-ask.is-docked {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+  }
+  .anna-orb-slot .ai-orb-bubble,
+  html.has-corner-note .anna-orb-slot .ai-orb-bubble {
+    position: static;
+    right: auto;
+    left: auto;
+    bottom: auto;
+    width: min(280px, calc(100vw - 40px));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ai-orb-halo,

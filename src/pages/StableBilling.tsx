@@ -122,6 +122,7 @@ export default function StableBilling() {
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna
           </button>
+          <span className="anna-orb-slot" data-barn-orb-slot="" />
         </div>
       ) : null}
       <TestModeNotice />
