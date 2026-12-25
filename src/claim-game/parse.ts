@@ -7,6 +7,7 @@ import {
   LEGACY_FACTORS,
   STAYBLZ_FACTORS,
   parseStayblzScore,
+  sameFactorText,
   type StayblzFactor,
 } from "../stayblz/stayblzScore";
 import type { ClaimPickPhoto } from "./types";
@@ -1211,7 +1212,9 @@ function factorFromUnknown(id: string, label: string, value: unknown): ValueFact
     label: pick(obj, ["label", "name"]) || label,
     tone: missing ? "unavailable" : factorTone(obj.tone ?? obj.tier ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band),
     value: missing ? "" : display,
-    note: pick(obj, ["note", "detail", "basis", "summary"]),
+    note: sameFactorText(missing ? "" : display, pick(obj, ["note", "detail", "basis", "summary"]))
+      ? ""
+      : pick(obj, ["note", "detail", "basis", "summary"]),
     points: missing ? null : num(obj.score ?? obj.points ?? obj.earned),
     weight: num(obj.maxWeight ?? obj.max_weight ?? obj.weight ?? obj.max),
   };
