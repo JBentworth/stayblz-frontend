@@ -198,6 +198,7 @@ export type HorseCardTrainer = {
   statusLabel?: string;
   acquired?: string;
   valueLabel?: string;
+  linkedLabel?: string;
 };
 
 export function HorseCard({
@@ -272,6 +273,7 @@ export function HorseCard({
             {trainer.stable ? <span>{trainer.stable}</span> : null}
             {trainer.acquired ? <span>Acquired {trainer.acquired}</span> : null}
             {trainer.valueLabel ? <span>{trainer.valueLabel}</span> : null}
+            {trainer.linkedLabel ? <span className="cm-tag is-muted">{trainer.linkedLabel}</span> : null}
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />

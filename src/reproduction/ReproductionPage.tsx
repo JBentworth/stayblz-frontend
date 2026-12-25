@@ -5,8 +5,10 @@ import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import { useReproApi } from "./api";
 import { isSchemaPending, reproError } from "./errors";
-import { fromLocalInput, gestationProgress, intOrNull, isMareSex, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
+import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
+import { enrollableMares } from "./enrollMares";
 import {
   ALERT_LABEL,
   ET_OUTCOME_LABEL,
@@ -196,6 +198,7 @@ export default function ReproductionPage() {
           barn={barn.items ?? []}
           notice={enrollNotice}
           onDismissNotice={() => setEnrollNotice("")}
+          onReloadBarn={() => barn.reload()}
           onEnroll={async (body) => {
             await api.enroll(body);
             setEnrollNotice("");
@@ -341,12 +344,14 @@ function MaresView({
   barn,
   notice,
   onDismissNotice,
+  onReloadBarn,
   onEnroll,
 }: {
   mares: Mare[];
-  barn: { id: string; horseName: string; sex: string; ownership?: string }[];
+  barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string }[];
   notice: string;
   onDismissNotice: () => void;
+  onReloadBarn: () => void;
   onEnroll: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const [ownership, setOwnership] = useState("all");
@@ -354,8 +359,11 @@ function MaresView({
   const [status, setStatus] = useState("all");
   const [horseId, setHorseId] = useState("");
   const [enrollRole, setEnrollRole] = useState<MareRole>("broodmare");
+  const [showAllMares, setShowAllMares] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [linkNotice, setLinkNotice] = useState("");
   const enrolled = new Set(mares.map((mare) => mare.memberHorseId));
-  const candidates = barn.filter((horse) => !enrolled.has(horse.id) && (isMareSex(horse.sex) || !horse.sex));
+  const candidates = enrollableMares(barn, enrolled, showAllMares);
   const shown = mares.filter((mare) => {
     if (mare.reproductiveStatus === "archived") return false;
     if (ownership !== "all" && mare.ownership !== ownership) return false;
@@ -376,10 +384,34 @@ function MaresView({
         <div className="rp-fields">
           <div className="rp-field">
             <label htmlFor="rp-enroll-horse">Horse from inventory</label>
-            <select id="rp-enroll-horse" value={horseId} onChange={(e) => setHorseId(e.target.value)}>
+            <select id="rp-enroll-horse" value={candidates.some((horse) => horse.id === horseId) ? horseId : ""} onChange={(e) => setHorseId(e.target.value)}>
               <option value="">Choose a mare</option>
               {candidates.map((horse) => <option key={horse.id} value={horse.id}>{horse.horseName}</option>)}
             </select>
+            <div className="rp-enroll-extra">
+              <label className="rp-enroll-all">
+                <input
+                  type="checkbox"
+                  checked={showAllMares}
+                  onChange={(event) => {
+                    setShowAllMares(event.target.checked);
+                    setHorseId("");
+                  }}
+                />
+                Show all mares
+              </label>
+              <button type="button" className="rp-link-horses" onClick={() => setLinking(true)}>
+                Link from My horses
+              </button>
+            </div>
+            {!candidates.length ? (
+              <p className="rp-muted">
+                {showAllMares
+                  ? "No mares in this inventory are ready to enroll."
+                  : "No breeding mares are ready to enroll. Show all mares, or link one from My horses."}
+              </p>
+            ) : null}
+            {linkNotice ? <p className="rp-muted" role="status">{linkNotice}</p> : null}
           </div>
           <div className="rp-field">
             <label htmlFor="rp-enroll-role">Role</label>
@@ -392,6 +424,16 @@ function MaresView({
           Enroll in reproduction
         </button>
       </section>
+      {linking ? (
+        <LinkMyHorsesPicker
+          onClose={() => setLinking(false)}
+          onLinked={(message) => {
+            setLinking(false);
+            setLinkNotice(message);
+            onReloadBarn();
+          }}
+        />
+      ) : null}
       <div className="rp-filters">
         <select aria-label="Ownership" value={ownership} onChange={(e) => setOwnership(e.target.value)}>
           <option value="all">All ownership</option>

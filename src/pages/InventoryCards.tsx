@@ -8,8 +8,10 @@ import { stablePhotoUrl } from "../components/stablePhoto";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem } from "../types";
 import { inventoryVisitKey, peekVisit, rememberVisit } from "../visitCache";
+import { inventoryLinkLabel } from "../inventory/inventoryLinkLabel";
 import "../components/community/community-glass.css";
 import "../components/stable-glass.css";
+import "../inventory/link-my-horses.css";
 
 type Filter = "all" | "active" | "retired" | "client" | "stable";
 
@@ -85,7 +87,15 @@ function moneyLabel(cents: number) {
 }
 
 /** Stable inventory in the same card grid as My horses. */
-export default function InventoryCards({ listVersion = 0 }: { listVersion?: number }) {
+export default function InventoryCards({
+  listVersion = 0,
+  linkNotice = "",
+  onLinkHorses,
+}: {
+  listVersion?: number;
+  linkNotice?: string;
+  onLinkHorses?: () => void;
+}) {
   const api = useStableApi();
   const { active: stable } = useWorkspace();
   const cacheKey = stable?.id ? inventoryVisitKey(stable.id) : "";
@@ -174,12 +184,20 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
           aria-label="Search inventory"
         />
         {canEdit && (
-          <button type="button" className="cm-btn cm-btn-primary" onClick={() => setEditing("new")}>
-            <Icon.Plus /> Add horse
-          </button>
+          <div className="sg-inventory-actions">
+            <button type="button" className="cm-btn cm-btn-primary" onClick={() => setEditing("new")}>
+              <Icon.Plus /> Add horse
+            </button>
+            {onLinkHorses && (
+              <button type="button" className="cm-btn inventory-link" onClick={onLinkHorses}>
+                Link from My horses
+              </button>
+            )}
+          </div>
         )}
         <span className="count">{filtered.length} of {items?.length ?? 0} records</span>
       </div>
+      {linkNotice ? <p className="inv-link-notice" role="status">{linkNotice}</p> : null}
       <div className="sg-filter-row" role="group" aria-label="Filter horses">
         {FILTERS.map((item) => (
           <button key={item.id} type="button" className="sg-filter-chip" aria-pressed={filter === item.id} onClick={() => choose(item.id)}>
@@ -229,6 +247,7 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
               statusLabel: item.status,
               acquired: item.acquiredAt ? fmtDay(item.acquiredAt) : "",
               valueLabel: moneyLabel(item.valueUsd),
+              linkedLabel: inventoryLinkLabel(item) ?? undefined,
             }}
           />
         ))}
