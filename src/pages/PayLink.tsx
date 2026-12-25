@@ -11,7 +11,10 @@ import { useBankCheck, type PaymentAction } from "../components/billing/processo
 import { rememberProcessor, takesBanks, testTag, useProcessor } from "../components/billing/processor/processor";
 import TestModeNotice from "../components/billing/TestModeNotice";
 import { billingApi, dateText, money, newKey, unknownOutcome, type Invoice, type Overview, type Payment } from "../components/billing/billingApi";
+import CardFeeLines from "../components/billing/CardFeeLines";
+import { feeAcceptance, feeQuoteActive, requestPayQuote, type PayQuote } from "../components/billing/cardFeeQuote";
 import type { CardPayload } from "../components/billing/processor/hosted";
+import { cardPayload } from "../components/billing/TestCardFields";
 import "./landing.css";
 import "../components/billing/billing.css";
 
@@ -19,19 +22,6 @@ import "../components/billing/billing.css";
  * A stable's pay link (/pay/<token>): anyone with the link can see and pay that one bill, no account needed.
  * Signed in, saved cards can be used too. Inside the app when signed in, a public page otherwise.
  */
-/** Quote from POST /api/pay/:token/quote. A missing quote, collecting false, or cardFeeCents 0 leaves the page as it was. */
-interface PayQuote {
-  label?: string;
-  invoiceCents: number;
-  cardFeeCents: number;
-  totalCents: number;
-  collecting?: boolean;
-}
-
-const feeQuote = (quote: PayQuote | null) => !!quote && quote.collecting !== false && quote.cardFeeCents > 0 && quote.totalCents > quote.invoiceCents;
-
-const CARD_FEE_DISCLOSURE = "Credit cards pay a card processing fee. Debit cards, prepaid cards, and bank payments do not. Confirm the total before you pay.";
-
 export default function PayLink({ standalone = false }: { standalone?: boolean }) {
   const { token = "" } = useParams();
   const { user } = useAuth();
@@ -98,20 +88,68 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     // Only once the bill is known (which methods it accepts).
   }, [user, invoice?.id]);
 
+  // Quote a saved card as soon as it is selected so the Pay button already shows the exact total.
+  useEffect(() => {
+    if (!feeOffered || !user || choice?.mode !== "saved") return;
+    const method = overview?.methods.find((item) => item.id === choice.id);
+    if (!method || method.type !== "card") {
+      clearQuote();
+      return;
+    }
+    let gone = false;
+    void quotePayment({ methodId: method.id, type: "card" }).then((next) => {
+      if (!gone) void showQuote(next);
+    }).catch(() => {
+      if (!gone) clearQuote();
+    });
+    return () => {
+      gone = true;
+    };
+    // quotePayment closes over token and feeOffered.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feeOffered, user, choice, overview, token]);
+
+  // Test card fields can quote as soon as the typed card is complete. Hosted fields still quote on Pay.
+  useEffect(() => {
+    if (!feeOffered || (user && choice?.mode === "saved")) return;
+    const value = user && choice?.mode === "new" ? choice.value : card;
+    if (value.kind !== "card") {
+      clearQuote();
+      return;
+    }
+    const ready = cardPayload(value);
+    if (!ready.payload) return;
+    let gone = false;
+    void quotePayment({ paymentMethod: ready.payload.token, type: ready.payload.type }).then((next) => {
+      if (!gone) void showQuote(next);
+    }).catch(() => {
+      if (!gone) clearQuote();
+    });
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feeOffered, user, choice, card, token]);
+
   function clearQuote() {
     setQuote(null);
     shownQuote.current = null;
   }
 
   /** Ask the server for this card's fee. A missing route or a quote with no fee leaves payment as it was. */
-  async function quotePayment(paymentMethod: string): Promise<PayQuote | null> {
+  async function quotePayment(body: Record<string, unknown>): Promise<PayQuote | null> {
     if (!feeOffered) return null;
-    try {
-      return await api.post<PayQuote>(`/api/pay/${encodeURIComponent(token)}/quote`, { paymentMethod });
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.code === "route_not_found")) return null;
-      throw e;
+    return requestPayQuote(`/api/pay/${encodeURIComponent(token)}/quote`, body);
+  }
+
+  async function showQuote(next: PayQuote | null) {
+    if (feeQuoteActive(next) && next) {
+      setQuote(next);
+      shownQuote.current = next;
+      return next;
     }
+    clearQuote();
+    return next;
   }
 
   async function collectPayload(purpose: "pay" | "save"): Promise<CardPayload> {
@@ -132,8 +170,19 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     try {
       let payload: CardPayload | null = null;
       if (user && choice?.mode === "saved") {
-        // Saved methods do not give the page a processor id, so the fee quote waits for a card entered on this page.
         body = { methodId: choice.id, key: key.current };
+        const method = overview?.methods.find((item) => item.id === choice.id);
+        if (method?.type === "card") {
+          const next = await quotePayment({ methodId: choice.id, type: "card" });
+          if (feeQuoteActive(next) && next) {
+            const seen = shownQuote.current;
+            const same = !!seen && seen.cardFeeCents === next.cardFeeCents && seen.totalCents === next.totalCents;
+            await showQuote(next);
+            if (!same) return;
+          } else {
+            clearQuote();
+          }
+        }
       } else if (user && choice) {
         payload = await collectPayload("save");
       } else {
@@ -141,12 +190,11 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         payload = await collectPayload("pay");
       }
       if (payload) {
-        const next = await quotePayment(payload.token);
-        if (feeQuote(next) && next) {
+        const next = await quotePayment({ paymentMethod: payload.token, type: payload.type });
+        if (feeQuoteActive(next) && next) {
           const seen = shownQuote.current;
           const same = !!seen && seen.cardFeeCents === next.cardFeeCents && seen.totalCents === next.totalCents;
-          setQuote(next);
-          shownQuote.current = next;
+          await showQuote(next);
           if (!same) return;
         } else {
           clearQuote();
@@ -160,6 +208,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         body = { type: payload.type, token: payload.token, key: key.current };
       }
       if (!body) throw new FieldsError("Choose a card or bank account.");
+      Object.assign(body, feeAcceptance(shownQuote.current));
       type Answer = { payment: Payment; invoice: Invoice | null; paid: boolean; action?: PaymentAction };
       const base = `/api/pay/${encodeURIComponent(token)}`;
       let r = await api.post<Answer>(`${base}/pay`, body);
@@ -266,23 +315,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                     <strong>{money(invoice.due)}</strong>
                   </div>
                 </div>
-                {feeQuote(quote) && quote && (
-                  <div className="bl-fee-lines" aria-live="polite">
-                    <div>
-                      <span>Invoice</span>
-                      <span>{money(quote.invoiceCents)}</span>
-                    </div>
-                    <div>
-                      <span>Card processing fee</span>
-                      <span>{money(quote.cardFeeCents)}</span>
-                    </div>
-                    <div className="is-total">
-                      <span>Total</span>
-                      <span>{money(quote.totalCents)}</span>
-                    </div>
-                    <p className="bl-hint">{CARD_FEE_DISCLOSURE}</p>
-                  </div>
-                )}
+                <CardFeeLines quote={quote} />
                 {user && overview && choice ? (
                   <MethodPicker
                     methods={overview.methods}
@@ -315,7 +348,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                 )}
                 {error && <p className="bl-error" role="alert">{error}</p>}
                 <button type="submit" className="btn btn-primary" disabled={busy}>
-                  {busy ? "Paying…" : `Pay ${money(feeQuote(quote) && quote ? quote.totalCents : invoice.due)}`}
+                  {busy ? "Paying…" : `Pay ${money(feeQuoteActive(quote) && quote ? quote.totalCents : invoice.due)}`}
                 </button>
                 <p className="bl-hint">
                   {offerBank && takesBanks(processor) ? "Bank transfers cost the stable less. " : ""}The stable never sees your card number.

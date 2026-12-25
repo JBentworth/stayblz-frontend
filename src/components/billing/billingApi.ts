@@ -333,8 +333,10 @@ export const billingApi = {
   purchase: (body: { productId: string; listingId?: string; stallionId?: string; methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>("/api/billing/purchases", body),
   invoices: (before?: string) => api.get<{ invoices: Invoice[] }>(`/api/billing/invoices${before ? `?before=${encodeURIComponent(before)}` : ""}`),
   invoice: (id: string, signal?: AbortSignal) => api.get<{ invoice: Invoice; canPayOnline?: boolean }>(`/api/billing/invoices/${id}`, { signal }),
-  payInvoice: (id: string, body: { methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/invoices/${id}/pay`, body),
-  setAutopay: (stableId: string, methodId: string) => api.put<{ ok: true }>("/api/billing/autopay", { stableId, methodId }),
+  payInvoice: (id: string, body: { methodId: string; key: string; acceptedTotalCents?: number; acceptedSurchargeCents?: number; feeTermsVersion?: string }) =>
+    api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/invoices/${id}/pay`, body),
+  setAutopay: (stableId: string, methodId: string, mandate?: { acceptedMandate: true; mandateVersion: string }) =>
+    api.put<{ ok: true }>("/api/billing/autopay", { stableId, methodId, ...(mandate ?? {}) }),
   removeAutopay: (stableId: string) => api.post<{ ok: true }>("/api/billing/autopay/remove", { stableId }),
 };
 

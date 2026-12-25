@@ -1,20 +1,34 @@
-.pf-dialog { max-width: 480px; }
+.paidf-dialog {
+  max-width: 480px;
+  width: min(480px, calc(100vw - 24px));
+  min-width: 0;
+}
 /* Horse editor sheets sit at z-index 80; keep the $0.10 approval sheet above them. */
-.modal-overlay:has(.pf-dialog) { z-index: 90; }
-.pf-price {
+.modal-overlay:has(.paidf-dialog) { z-index: 90; }
+.paidf-dialog .dlg { min-width: 0; }
+.paidf-price {
   margin: 0 0 12px;
   font-size: 23px;
   line-height: 1.25;
   letter-spacing: -0.03em;
   color: var(--gx-text);
+  overflow-wrap: anywhere;
 }
-.pf-copy { margin: 0 0 14px; color: var(--gx-muted); }
-.pf-check {
+.paidf-copy {
+  margin: 0 0 14px;
+  color: var(--gx-muted);
+  overflow-wrap: anywhere;
+}
+.paidf-check {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 44px;
+  height: auto;
   margin: 0 0 14px;
   padding: 12px;
   border-radius: 14px;
@@ -25,7 +39,7 @@
   text-align: left;
   cursor: pointer;
 }
-.pf-box {
+.paidf-box {
   width: 22px;
   height: 22px;
   margin-top: 2px;
@@ -34,17 +48,30 @@
   background: var(--gx-field);
   flex: none;
 }
-.pf-check[aria-checked="true"] .pf-box {
+.paidf-check-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.paidf-check[aria-checked="true"] .paidf-box {
   background: var(--gx-accent-soft);
   box-shadow: inset 0 0 0 6px var(--gx-accent);
 }
-.pf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.pf-go {
+.paidf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.paidf-go {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
   min-width: 44px;
+  max-width: 100%;
   padding: 0 16px;
   border: 0;
   border-radius: 999px;
@@ -55,12 +82,14 @@
   text-decoration: none;
   cursor: pointer;
 }
-.pf-go:disabled { opacity: 0.45; cursor: not-allowed; }
-.pf-quiet {
+.paidf-go:disabled { opacity: 0.45; cursor: not-allowed; }
+.paidf-quiet {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
   padding: 0 16px;
   border-radius: 999px;
   border: 1px solid var(--gx-border-strong);
@@ -71,13 +100,23 @@
   text-decoration: none;
   cursor: pointer;
 }
-.pf-record { margin: 8px 0 0; color: var(--gx-muted); font-size: 14px; }
-.pf-note {
+.paidf-record { margin: 8px 0 0; color: var(--gx-muted); font-size: 14px; overflow-wrap: anywhere; }
+.paidf-note {
   display: grid;
   gap: 8px;
   min-width: 0;
   padding: 16px 18px;
   border-radius: 18px;
 }
-.pf-note h3 { margin: 0; color: var(--gx-text); }
-.pf-return { margin: 0 0 12px; }
+.paidf-note h3 { margin: 0; color: var(--gx-text); }
+.paidf-return { margin: 0 0 12px; }
+@media (max-width: 420px) {
+  .paidf-dialog .paidf-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .paidf-dialog .paidf-go,
+  .paidf-dialog .paidf-quiet {
+    width: 100%;
+  }
+}
