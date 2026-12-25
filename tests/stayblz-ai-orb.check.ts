@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAssistantTurn, parseProactive, reminderKindLabel } from "../src/ai/assistantParse.ts";
-import { promptsForPath } from "../src/ai/assistantPrompts.ts";
+import { isWalkthroughAsk, pageOverviewForPath, promptsForPath } from "../src/ai/assistantPrompts.ts";
 import { welcomePrompts } from "../src/ai/assistantWelcome.ts";
 
 test("assistant chat reads reply, confirm card, and walkthrough fields", () => {
@@ -44,6 +44,14 @@ test("route chips stay specific to Barn Office and nominations", () => {
   assert.ok(promptsForPath("/workspace/billing", true).includes("Who owes me money?"));
   assert.ok(promptsForPath("/nominations", false).some((item) => /nomination/i.test(item)));
   assert.ok(promptsForPath("/dashboard", false).includes("What needs my attention today?"));
+});
+
+test("walkthrough asks get a built-in page overview", () => {
+  assert.equal(isWalkthroughAsk("Show me how this page works"), true);
+  assert.equal(isWalkthroughAsk("How do I use this Barn Office page?"), true);
+  assert.equal(isWalkthroughAsk("Who owes me money?"), false);
+  assert.match(pageOverviewForPath("/dashboard", false), /dashboard/i);
+  assert.match(pageOverviewForPath("/workspace/billing", true), /Day rates/);
 });
 
 test("welcome starters include a Barn Office Anna prompt", () => {

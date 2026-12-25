@@ -19,6 +19,42 @@ export function promptsForPath(pathname: string, barnOffice: boolean): string[] 
   return ["What needs my attention today?", "Remind me to bill an owner", "How do I collect an overdue payment?"];
 }
 
+export function isWalkthroughAsk(message: string) {
+  const text = message.trim().toLowerCase();
+  return (
+    text === "show me how this page works" ||
+    text.startsWith("how do i use this") ||
+    /how (does|do) this page work/.test(text) ||
+    text === "walk me through barn office setup" ||
+    text === "walk me through setup"
+  );
+}
+
+/** Built-in page overview used when a walkthrough send cannot reach the assistant. */
+export function pageOverviewForPath(pathname: string, barnOffice: boolean) {
+  if (barnOffice || pathname.startsWith("/workspace/billing")) {
+    if (pathname.includes("/invoices")) return "This is Barn Office invoices. You can review drafts, open bills, and send a pay link. Confirm with Anna before anything is sent.";
+    if (pathname.includes("/clients")) return "This is Barn Office clients. You can see horse owners, who owes money, and open a client to check shares and balances.";
+    if (pathname.includes("/charges")) return "This is Barn Office charges. Add day rates, board, vet, and other costs here. Unbilled charges can be billed to owners after you confirm.";
+    if (pathname.includes("/settings")) return "This is Barn Office settings. Set up payouts, invoice email, and payment options. Stripe setup stays on this page.";
+    if (pathname.includes("/statements")) return "This is owner statements. Open a horse to see that owner's charges, payments, and remaining balance.";
+    if (pathname.includes("/payouts")) return "This is Barn Office payouts. Check what can be paid out to the stable bank after owners pay.";
+    if (pathname.includes("/bank")) return "This is Bank & profitability. Link accounts when that feature is on, then review income, expenses, and categories.";
+    return "This is Barn Office overview. Day rates, bills, and late fees sit at the top. Below that you can see who has paid, open invoices, and bank activity. Ask Anna before any bill is sent.";
+  }
+  if (pathname.startsWith("/nominations")) return "This is Nominations. You can see upcoming stakes, due dates, and which horses still need a nomination payment.";
+  if (pathname.startsWith("/inventory") || pathname.startsWith("/account/horses")) return "This is Inventory. Search or filter the barn, open a horse, or add a horse with the new-horse action.";
+  if (pathname.startsWith("/stayblz-data") || pathname.startsWith("/tv")) return "This is Stayblz Data. Use the tabs for entries, results, horses, and stats, then open a race or horse for the full card.";
+  if (pathname.startsWith("/challenge")) return "This is the Stayblz Racing Challenge. Check the pool, leaderboard, nominations, and payout readiness from these pages.";
+  if (pathname.startsWith("/claim-game")) return "This is Claim Game. Filter horses, save a shortlist, and open a horse to read claiming value and risks.";
+  if (pathname.startsWith("/marketplace")) return "This is Marketplace. Browse listings, open a horse, or list a horse from your barn.";
+  if (pathname.startsWith("/billing")) return "This is Billing. Review what you owe, saved payment methods, and invoices from your barns.";
+  if (pathname.startsWith("/community") || pathname.startsWith("/messages") || pathname.startsWith("/feeds")) return "This is Community. Read feeds, open a post, or message a member from here.";
+  if (pathname.startsWith("/ai")) return "This is Stayblz AI. Open a tool such as Barn Copilot or Race Briefing, then review the draft before you use it.";
+  if (pathname.startsWith("/dashboard") || pathname === "/") return "This is your dashboard. Check your horses, race activity, and jump to Barn Office, Inventory, or Stayblz Data from here.";
+  return "This page is part of Stayblz. Use the menu to move around, or ask again once Stayblz AI can reach the server.";
+}
+
 export function pageContextFromDocument(pathname: string, search: string) {
   const heading = typeof document === "undefined" ? "" : document.querySelector("h1")?.textContent?.trim() ?? "";
   const title = typeof document === "undefined" ? "" : document.title;

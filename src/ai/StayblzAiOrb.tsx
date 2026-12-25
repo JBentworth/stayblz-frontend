@@ -9,9 +9,9 @@ import AnnaShowcase from "../components/billing/stable/AnnaShowcase";
 import { useStableBilling, type AnnaStatus } from "../components/billing/stable/stableBillingApi";
 import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
-import { assistantApi } from "./assistantApi";
+import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
 import { reminderKindLabel, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
-import { pageContextFromDocument, promptsForPath } from "./assistantPrompts";
+import { isWalkthroughAsk, pageContextFromDocument, pageOverviewForPath, promptsForPath } from "./assistantPrompts";
 import { readMuted, speakReply, speechSupported, startListening, stopSpeaking, writeMuted } from "./assistantSpeech";
 import { scheduleWalkthroughHighlight } from "./assistantWalkthrough";
 import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
@@ -79,6 +79,8 @@ export default function StayblzAiOrb() {
   const [pending, setPending] = useState<AssistantPendingAction | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [failedAsk, setFailedAsk] = useState("");
+  const [walkthroughHelp, setWalkthroughHelp] = useState("");
   const [muted, setMuted] = useState(() => readMuted());
   const [bubble, setBubble] = useState<{ text: string; reminder?: AssistantReminder } | null>(null);
   const [reminders, setReminders] = useState<AssistantReminder[]>([]);
@@ -87,7 +89,7 @@ export default function StayblzAiOrb() {
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const confirmLock = useRef(false);
-  const sendRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  const sendRef = useRef<(text: string, retry?: boolean) => Promise<void>>(async () => undefined);
   const [showPricing, setShowPricing] = useState(false);
   const [statusFailed, setStatusFailed] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(() => !welcomeSeen());
@@ -219,7 +221,7 @@ export default function StayblzAiOrb() {
     if (!logRef.current) return;
     if (welcomeOpen && lines.length === 0) logRef.current.scrollTo({ top: 0 });
     else logRef.current.scrollTo({ top: logRef.current.scrollHeight });
-  }, [lines, pending, open, tab, welcomeOpen]);
+  }, [lines, pending, open, tab, welcomeOpen, error, walkthroughHelp]);
 
   useEffect(() => {
     return () => {
@@ -265,13 +267,25 @@ export default function StayblzAiOrb() {
     return ok;
   }
 
-  async function send(text: string) {
+  function failSend(message: string, caught: unknown) {
+    const fallback = personaAnna ? "Anna couldn't answer just now. Please try again." : ASSISTANT_SEND_FAILED;
+    const raw = caught instanceof Error ? caught.message.trim() : "";
+    const friendly = raw.length >= 24 || /try again|can't reach|taking too long|session has ended|don't have access/i.test(raw);
+    setError(friendly ? raw : fallback);
+    setFailedAsk(message);
+    setWalkthroughHelp(isWalkthroughAsk(message) ? pageOverviewForPath(pathname, personaAnna) : "");
+    setState("idle");
+  }
+
+  async function send(text: string, retry = false) {
     const message = text.trim();
     if (!message || busy) return;
     setBusy(true);
     setError("");
+    setFailedAsk("");
+    setWalkthroughHelp("");
     setState("thinking");
-    setLines((all) => [...all, { id: `u-${Date.now()}`, role: "user", text: message, messageId: null }]);
+    if (!retry) setLines((all) => [...all, { id: `u-${Date.now()}`, role: "user", text: message, messageId: null }]);
     setDraft("");
     setOpen(true);
     setTab("chat");
@@ -308,16 +322,14 @@ export default function StayblzAiOrb() {
             applyTurn(turn);
             return;
           } catch (retryCaught) {
-            setError(retryCaught instanceof Error ? retryCaught.message : "Anna couldn't answer just now.");
-            setState("idle");
+            failSend(message, retryCaught);
             return;
           }
         }
         setState("idle");
         return;
       }
-      setError(caught instanceof Error ? caught.message : personaAnna ? "Anna couldn't answer just now." : "Stayblz AI couldn't answer just now.");
-      setState("idle");
+      failSend(message, caught);
     } finally {
       setBusy(false);
     }
@@ -329,6 +341,9 @@ export default function StayblzAiOrb() {
     const lineId = turn.messageId || `a-${Date.now()}`;
     setLines((all) => [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId }]);
     setPending(turn.pendingAction);
+    setError("");
+    setFailedAsk("");
+    setWalkthroughHelp("");
     setBubble({ text: turn.reply });
     speak(turn.reply);
     const nextPath = safeReturnTo(turn.navigateTo);
@@ -395,6 +410,8 @@ export default function StayblzAiOrb() {
     }
     if (!speechSupported()) {
       setError(personaAnna ? "This browser can't hear speech. Type to Anna instead." : "This browser can't hear speech. Type instead.");
+      setFailedAsk("");
+      setWalkthroughHelp("");
       setOpen(true);
       return;
     }
@@ -529,7 +546,7 @@ export default function StayblzAiOrb() {
                     <div>
                       <p className="ai-micro">{personaAnna ? "Barn Office" : "Stayblz AI"}</p>
                       <h2 id={titleId}>{heading}</h2>
-                      {personaAnna ? <p className="ai-copy">Barn billing, owners, and nominations</p> : <p className="ai-copy">Ask, speak, or jump to a due task.</p>}
+                      {personaAnna ? <p className="ai-copy">Barn billing, owners, and nominations</p> : <p className="ai-copy">Ask, speak, or open a due task.</p>}
                     </div>
                   </div>
                   <div className="ai-orb-head-actions">
@@ -737,10 +754,21 @@ export default function StayblzAiOrb() {
                           ))}
                         </div>
                       ) : null}
+                      {walkthroughHelp ? (
+                        <div className="ai-orb-msg">
+                          {personaAnna ? <AnnaAvatar size={32} /> : <StayblzAiIcon size={28} />}
+                          <p className="ai-orb-line">{walkthroughHelp}</p>
+                        </div>
+                      ) : null}
                       {error ? (
-                        <p className="bl-error" role="alert">
-                          {error}
-                        </p>
+                        <div className="ai-orb-fail" role="alert">
+                          <p>{error}</p>
+                          {failedAsk ? (
+                            <button type="button" className="ai-go" onClick={() => void send(failedAsk, true)} disabled={busy}>
+                              Retry
+                            </button>
+                          ) : null}
+                        </div>
                       ) : null}
                     </>
                   )}
