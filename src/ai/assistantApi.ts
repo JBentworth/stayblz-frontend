@@ -172,6 +172,7 @@ export const assistantApi = {
     } catch (error) {
       if (aborted(error, body.signal)) throw error;
       if (error instanceof ApiError && error.status === 402) throw error;
+      if (error instanceof ApiError && error.code === "timeout") throw error;
       if (!sawDelta && streamUnavailable(error)) return assistantApi.chat(body);
       throw error;
     }
@@ -213,7 +214,7 @@ export const assistantApi = {
       if (!missing(error)) throw error;
     }
     try {
-      return parseReminderList(await api.get<unknown>("/api/ai/assistant/proactive", { background: true, cache: "no-store" }));
+      return parseReminderList(await api.get<unknown>("/api/ai/assistant/proactive", { background: true }));
     } catch (error) {
       if (!missing(error)) throw error;
       return { items: readLocalReminders(), migrationPending: false };

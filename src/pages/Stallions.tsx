@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
@@ -6,23 +6,27 @@ import PublicHeader from "../components/PublicHeader";
 import StatusPage from "../components/status/StatusPage";
 import BreedHome, { OtherBreeds } from "../components/stallions/BreedHome";
 import { OTHER_BREEDS } from "../components/stallions/breeds";
-import { BreedingAgentsPage } from "../components/stallions/BreedingAgentQueue";
-import ClaimsAdmin from "../components/stallions/ClaimsAdmin";
-import ComparePage from "../components/stallions/ComparePage";
 import Directory from "../components/stallions/Directory";
-import FarmPage from "../components/stallions/FarmPage";
-import ImportAdmin from "../components/stallions/ImportAdmin";
-import ManagePage from "../components/stallions/ManagePage";
-import MaresPage from "../components/stallions/MaresPage";
-import MatingPage from "../components/stallions/MatingPage";
-import MyClaims from "../components/stallions/MyClaims";
-import NeedsBreed from "../components/stallions/NeedsBreed";
-import RequestsPage from "../components/stallions/RequestsPage";
-import StallionForm from "../components/stallions/StallionForm";
-import StallionPage from "../components/stallions/StallionPage";
-import UnclaimedAdmin from "../components/stallions/UnclaimedAdmin";
+import PageLoading from "../components/ui/PageLoading";
 import "./landing.css";
 import "../components/stallions/stallions.css";
+
+const BreedingAgentsPage = lazy(() =>
+  import("../components/stallions/BreedingAgentQueue").then((m) => ({ default: m.BreedingAgentsPage })),
+);
+const ClaimsAdmin = lazy(() => import("../components/stallions/ClaimsAdmin"));
+const ComparePage = lazy(() => import("../components/stallions/ComparePage"));
+const FarmPage = lazy(() => import("../components/stallions/FarmPage"));
+const ImportAdmin = lazy(() => import("../components/stallions/ImportAdmin"));
+const ManagePage = lazy(() => import("../components/stallions/ManagePage"));
+const MaresPage = lazy(() => import("../components/stallions/MaresPage"));
+const MatingPage = lazy(() => import("../components/stallions/MatingPage"));
+const MyClaims = lazy(() => import("../components/stallions/MyClaims"));
+const NeedsBreed = lazy(() => import("../components/stallions/NeedsBreed"));
+const RequestsPage = lazy(() => import("../components/stallions/RequestsPage"));
+const StallionForm = lazy(() => import("../components/stallions/StallionForm"));
+const StallionPage = lazy(() => import("../components/stallions/StallionPage"));
+const UnclaimedAdmin = lazy(() => import("../components/stallions/UnclaimedAdmin"));
 
 /** A non-market breed (`/stallions/other/arabian`). Unknown slugs go back to the other-breeds choice. */
 function OtherBreedDirectory({ signedIn }: { signedIn: boolean }) {
@@ -53,28 +57,30 @@ export default function Stallions({ standalone = false }: { standalone?: boolean
   const { user } = useAuth();
   const signedIn = !!user;
   const routes = (
-    <Routes>
-      <Route index element={<BreedHome signedIn={signedIn} />} />
-      <Route path="quarter-horses" element={<Directory signedIn={signedIn} breed="quarter_horse" />} />
-      <Route path="thoroughbreds" element={<Directory signedIn={signedIn} breed="thoroughbred" />} />
-      <Route path="other" element={<OtherBreeds signedIn={signedIn} />} />
-      <Route path="other/:breed" element={<OtherBreedDirectory signedIn={signedIn} />} />
-      <Route path="needs-breed" element={<NeedsBreed signedIn={signedIn} />} />
-      <Route path="mating" element={<MatingPage signedIn={signedIn} />} />
-      <Route path="compare" element={<ComparePage signedIn={signedIn} />} />
-      <Route path="manage" element={signedIn ? <ManagePage /> : <LoginFirst />} />
-      <Route path="manage/:id" element={signedIn ? <StallionForm /> : <LoginFirst />} />
-      <Route path="requests" element={signedIn ? <RequestsPage /> : <LoginFirst />} />
-      <Route path="mares" element={signedIn ? <MaresPage /> : <LoginFirst />} />
-      <Route path="claims" element={signedIn ? <MyClaims /> : <LoginFirst />} />
-      <Route path="farms/:id" element={<FarmPage signedIn={signedIn} />} />
-      <Route path="admin/unclaimed" element={<AdminOnly><UnclaimedAdmin /></AdminOnly>} />
-      <Route path="admin/claims" element={<AdminOnly><ClaimsAdmin /></AdminOnly>} />
-      <Route path="admin/import" element={<AdminOnly><ImportAdmin /></AdminOnly>} />
-      <Route path="admin/breeding-reports" element={<AdminOnly><BreedingAgentsPage /></AdminOnly>} />
-      <Route path=":id" element={<StallionPage signedIn={signedIn} />} />
-      <Route path="*" element={<StatusPage kind="not-found" />} />
-    </Routes>
+    <Suspense fallback={<PageLoading standalone={standalone} />}>
+      <Routes>
+        <Route index element={<BreedHome signedIn={signedIn} />} />
+        <Route path="quarter-horses" element={<Directory signedIn={signedIn} breed="quarter_horse" />} />
+        <Route path="thoroughbreds" element={<Directory signedIn={signedIn} breed="thoroughbred" />} />
+        <Route path="other" element={<OtherBreeds signedIn={signedIn} />} />
+        <Route path="other/:breed" element={<OtherBreedDirectory signedIn={signedIn} />} />
+        <Route path="needs-breed" element={<NeedsBreed signedIn={signedIn} />} />
+        <Route path="mating" element={<MatingPage signedIn={signedIn} />} />
+        <Route path="compare" element={<ComparePage signedIn={signedIn} />} />
+        <Route path="manage" element={signedIn ? <ManagePage /> : <LoginFirst />} />
+        <Route path="manage/:id" element={signedIn ? <StallionForm /> : <LoginFirst />} />
+        <Route path="requests" element={signedIn ? <RequestsPage /> : <LoginFirst />} />
+        <Route path="mares" element={signedIn ? <MaresPage /> : <LoginFirst />} />
+        <Route path="claims" element={signedIn ? <MyClaims /> : <LoginFirst />} />
+        <Route path="farms/:id" element={<FarmPage signedIn={signedIn} />} />
+        <Route path="admin/unclaimed" element={<AdminOnly><UnclaimedAdmin /></AdminOnly>} />
+        <Route path="admin/claims" element={<AdminOnly><ClaimsAdmin /></AdminOnly>} />
+        <Route path="admin/import" element={<AdminOnly><ImportAdmin /></AdminOnly>} />
+        <Route path="admin/breeding-reports" element={<AdminOnly><BreedingAgentsPage /></AdminOnly>} />
+        <Route path=":id" element={<StallionPage signedIn={signedIn} />} />
+        <Route path="*" element={<StatusPage kind="not-found" />} />
+      </Routes>
+    </Suspense>
   );
   if (!standalone) return <div className="st-root">{routes}</div>;
   return (

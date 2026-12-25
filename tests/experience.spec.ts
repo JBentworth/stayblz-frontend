@@ -399,7 +399,7 @@ test.describe("sign-up, email links and sign-in", () => {
     await page.getByLabel("Confirm password", { exact: true }).fill("TestOnlyPassword123");
     await page.getByRole("button", { name: "Create account", exact: true }).click();
     // The browser's own required-field check stops the form before anything is sent.
-    const terms = page.getByRole("checkbox", { name: /I agree to the Terms of Use/ });
+    const terms = page.getByRole("checkbox", { name: /I agree to the Terms of Service/ });
     expect(await terms.evaluate((box) => (box as HTMLInputElement).validity.valid)).toBe(false);
     expect(signups).toBe(0);
     await terms.check();
@@ -570,8 +570,10 @@ test.describe("sign-up, email links and sign-in", () => {
   test("Terms and Privacy pages are public and linked from sign-up", async ({ page }) => {
     await api(page, null);
     await page.goto("/terms");
-    await expect(page.getByRole("heading", { name: "Terms of Use", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Terms of Service", level: 1 })).toBeVisible();
     await expect(page.locator("#account-h")).toHaveText("Your account");
+    await expect(page.getByRole("heading", { name: "No copying or knock-offs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No bots or automated access" })).toBeVisible();
     await page.goto("/privacy");
     await expect(page.getByRole("heading", { name: "Privacy Notice", level: 1 })).toBeVisible();
   });

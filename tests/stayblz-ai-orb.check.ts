@@ -7,6 +7,7 @@ import { threadTitleFromLines } from "../src/ai/assistantThreads.ts";
 import { formatReminderDue, parseReminderPhrase } from "../src/ai/reminderWhen.ts";
 import { entityIdsFromLocation, isWalkthroughAsk, pageContextFromDocument, pageHeadingFromDocument, pageOverviewForPath, promptsForPath, visibleRaceFacts } from "../src/ai/assistantPrompts.ts";
 import { welcomePrompts } from "../src/ai/assistantWelcome.ts";
+import * as assistantWelcome from "../src/ai/assistantWelcome.ts";
 import { orbViewportFit } from "../src/ai/orbViewport.ts";
 
 test("assistant chat reads reply, confirm card, and walkthrough fields", () => {
@@ -120,6 +121,16 @@ test("assistant markdown reads h2 and h3 headings", () => {
   assert.equal(blocks[3]?.type, "ul");
 });
 
+test("assistant markdown reads GFM tables", () => {
+  const blocks = parseAssistantMarkdown("| Horse | Track |\n| --- | --- |\n| Kiss n rose | Los Alamitos |\n| Example | Santa Anita |");
+  assert.equal(blocks[0]?.type, "table");
+  if (blocks[0]?.type !== "table") return;
+  assert.equal(blocks[0].headers.length, 2);
+  assert.equal(blocks[0].rows.length, 2);
+  assert.equal(blocks[0].headers[0]?.[0]?.type === "text" ? blocks[0].headers[0][0].text : "", "Horse");
+  assert.equal(blocks[0].rows[0]?.[1]?.[0]?.type === "text" ? blocks[0].rows[0][1][0].text : "", "Los Alamitos");
+});
+
 test("route chips stay specific to Barn Office and nominations", () => {
   assert.ok(promptsForPath("/workspace/billing", true).includes("Who owes me money?"));
   assert.ok(promptsForPath("/nominations", false).some((item) => /nomination/i.test(item)));
@@ -205,4 +216,9 @@ test("welcome starters include a Barn Office Anna prompt", () => {
     "Remind me Friday to send a nomination payment",
   ]);
   assert.ok(welcomePrompts(true).includes("Ask Anna to check unpaid invoices"));
+});
+
+test("Stayblz AI welcome stays inside the sheet and does not export a proactive bubble", () => {
+  assert.equal("WELCOME_BUBBLE" in assistantWelcome, false);
+  assert.equal(Object.values(assistantWelcome).some((value) => value === "New here? Tap the orb to see what Stayblz AI can do."), false);
 });

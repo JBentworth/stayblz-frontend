@@ -50,7 +50,7 @@ async function fillSignup(page: Page) {
   await page.getByLabel("Email address", { exact: true }).fill("member@example.test");
   await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
   await page.getByLabel("Confirm password", { exact: true }).fill("TestOnlyPassword123");
-  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
 }
 
 async function noOverflow(page: Page) {

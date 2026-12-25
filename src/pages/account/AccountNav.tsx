@@ -31,6 +31,8 @@ export default function AccountHeader({ title, intro }: { title: string; intro: 
         <Link to="/billing">Billing</Link>
         <Link to="/updates">Updates</Link>
         <Link to="/faq">Help &amp; FAQ</Link>
+        <Link to="/terms">Terms of Service</Link>
+        <Link to="/privacy">Privacy Notice</Link>
       </p>
     </>
   );

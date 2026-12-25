@@ -480,33 +480,39 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   const main = () => labelsIn(page.getByRole("navigation", { name: "Main" }));
   const shared = [
     "Stable workspace",
-    "Racing",
     "Dashboard",
+    "RACING",
     "Entries & Results",
+    "Stayblz TV",
     "Claim Game",
-    "Stayblz AI",
-    "My barn & sales",
+    "Racing Challenge",
+    "MY BARN",
     "My horses",
     "Virtual Stayblz & notes",
-    "Marketplace",
+    "BREEDING & SALES",
     "Stallions",
+    "Marketplace",
     "Auctions & Catalogs",
-    "Stayblz TV",
-    "Community",
+    "COMMUNITY",
     "Feeds",
-    "Members",
     "Stayblz Chat",
     "Stayblz Paddock",
+    "Members",
     "Account",
     "My account",
     "Billing",
     "Updates",
     "Help & FAQ",
   ];
+  const sharedWithBarnOffice = [
+    ...shared.slice(0, shared.indexOf("My horses") + 1),
+    "Barn office",
+    ...shared.slice(shared.indexOf("My horses") + 1),
+  ];
 
   await page.setViewportSize({ width: 1440, height: 1200 });
   await page.goto("/dashboard");
-  await expect.poll(main).toEqual(shared);
+  await expect.poll(main).toEqual(sharedWithBarnOffice);
   const side = page.getByRole("complementary", { name: "Workspace navigation" });
   await side.locator(".gx-workspace > summary").click();
   await expect(side.locator(".gx-workspace").getByRole("link", { name: "Barn office" })).toBeVisible();
@@ -582,7 +588,7 @@ test("sidebar leaves out the racing pages and the PP menu", async ({ page }) => 
     "Past performances (PPs)",
   ])
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
-  await expect(nav.getByText("Racing", { exact: true })).toBeVisible();
+  await expect(nav.getByText("RACING", { exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Entries & Results", exact: true })).toBeVisible();
   await expect(

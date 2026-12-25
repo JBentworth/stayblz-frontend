@@ -10,6 +10,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "/ai": () => import("./ai/AiPage"),
   "/account/horses": () => import("./pages/MyHorses"),
   "/marketplace": () => import("./pages/Marketplace"),
+  "/stallions": () => import("./pages/Stallions"),
   "/auctions": () => import("./pages/Auctions"),
   "/tv": () => import("./pages/StayblzTV"),
   "/community": () => import("./pages/Feeds"),

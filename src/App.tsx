@@ -22,6 +22,7 @@ import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthRet
 import { page, preloadPages } from "./lazyPages";
 import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
+import { bindRoutePrefetch, prefetchNavChunks, prefetchPath, registerRoutePrefetch } from "./routePrefetch";
 
 // Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
 // below is its own small file: the one being opened is fetched first, the rest quietly a moment later
@@ -121,7 +122,16 @@ function preloadActiveRoute(pathname: string) {
   if (pathname.startsWith("/stayblz-data")) StayblzData.preload();
   else if (pathname.startsWith("/claim-game")) ClaimGame.preload();
   else if (pathname === "/" || pathname.startsWith("/dashboard") || pathname === "/login" || pathname === "/signup") Dashboard.preload();
+  else prefetchPath(pathname);
 }
+
+registerRoutePrefetch((path) => path === "/community" || path.startsWith("/community/"), () => Feeds.preload());
+registerRoutePrefetch((path) => path.startsWith("/messages") || path.startsWith("/team-messages"), () => Messages.preload());
+registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.preload());
+registerRoutePrefetch((path) => path.startsWith("/auctions"), () => Auctions.preload());
+registerRoutePrefetch((path) => path === "/tv" || path.startsWith("/tv/"), () => StayblzTV.preload());
+registerRoutePrefetch((path) => path.startsWith("/paddock"), () => Paddock.preload());
+bindRoutePrefetch();
 
 // Signed in the last time this device knew: the frame and the page being opened download together.
 if (sessionHint() === "in") preloadActiveRoute(typeof window === "undefined" ? "" : window.location.pathname);
@@ -185,6 +195,7 @@ export default function App() {
   useEffect(() => {
     if (!loading && user) {
       preloadActiveRoute(pathname);
+      prefetchNavChunks();
       preloadPages();
     }
   }, [loading, user, pathname]);
@@ -225,6 +236,7 @@ export default function App() {
         <Route path="/faq" element={<FAQ />} />
         <Route path="/status" element={<ServiceStatus />} />
         <Route path="/terms" element={<Legal kind="terms" />} />
+        <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/legal" element={<Legal kind="all" />} />
         <Route path="/updates" element={<Updates />} />
@@ -295,6 +307,7 @@ export default function App() {
       <Route path="/repro/share/:token" element={<ReproShare />} />
       <Route path="/status" element={<ServiceStatus />} />
       <Route path="/terms" element={<Legal kind="terms" />} />
+      <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
       <Route path="/legal" element={<Legal kind="all" />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />

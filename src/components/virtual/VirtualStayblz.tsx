@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../../workspace";
 import { horseImageUrl, money } from "../community/api";
+import { HorseCover, preloadHorseCovers } from "../community/horseCover";
 import PublicHorsesPanel from "./PublicHorsesPanel";
 // Race data (Stayblz Data's FormFav code) loads only when Public horses is opened.
 const RacingHorsesPanel = lazy(() => import("./RacingHorsesPanel"));
@@ -13,6 +14,7 @@ import { previewFromHorse } from "../../share/horseLinks";
 import VirtualHorseDetail from "./VirtualHorseDetail";
 import { SOURCE_LABELS, dayLabel, useVirtualApis, type VirtualApi, type VirtualListHorse, type VirtualMode } from "./api";
 import { horseBreedLabel } from "./breedLabel";
+import { peekVisit, rememberVisit, virtualListVisitKey } from "../../visitCache";
 import "./virtual.css";
 
 /**
@@ -209,7 +211,9 @@ function VirtualHorseList({
   version: number;
   onOpen: (id: string) => void;
 }) {
-  const [horses, setHorses] = useState<VirtualListHorse[] | null>(null);
+  const { active } = useWorkspace();
+  const cacheKey = mode === "stable" && active?.id ? virtualListVisitKey(active.id) : "";
+  const [horses, setHorses] = useState<VirtualListHorse[] | null>(() => (cacheKey ? peekVisit<VirtualListHorse[]>(cacheKey) ?? null : null));
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [filter, setFilter] = useState("");
@@ -218,17 +222,21 @@ function VirtualHorseList({
 
   useEffect(() => {
     const c = new AbortController();
+    const held = cacheKey ? peekVisit<VirtualListHorse[]>(cacheKey) : undefined;
+    if (held) setHorses(held);
     setError("");
     client
       .list(c.signal)
       .then((r) => {
         if (c.signal.aborted) return;
         if (!Array.isArray(r.horses)) throw Error("Your tracked horses couldn't be loaded.");
+        if (cacheKey) rememberVisit(cacheKey, r.horses);
         setHorses(r.horses);
+        preloadHorseCovers(r.horses.map((horse) => horse.live?.coverImageId));
       })
-      .catch((e) => !c.signal.aborted && setError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded."));
+      .catch((e) => !c.signal.aborted && !held && setError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded."));
     return () => c.abort();
-  }, [client, version, reload]);
+  }, [client, version, reload, cacheKey]);
 
   // One list (user, 2026-12-01): race-data horses sit with the rest, newest first as the server sends them.
   const match = (h: VirtualListHorse) => {
@@ -258,7 +266,11 @@ function VirtualHorseList({
           <button type="button" className="vs-btn" onClick={() => setReload((v) => v + 1)}>Try again</button>
         </div>
       ) : horses === null ? (
-        <p className="vs-muted" aria-busy="true">Loading tracked horses…</p>
+        <div className="vs-skel" role="status" aria-label="Loading tracked horses">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} />
+          ))}
+        </div>
       ) : horses.length === 0 ? (
         <div className="vs-empty">
           <h3>No horses tracked yet</h3>
@@ -271,11 +283,11 @@ function VirtualHorseList({
         <p className="vs-muted">No tracked horses match “{filter.trim()}”.</p>
       ) : (
         <ul className="vs-cards">
-          {shown.map((h) => (
+          {shown.map((h, index) => (
             <li key={h.id} className="vs-card-wrap">
               <button type="button" className="vs-card" onClick={() => onOpen(h.id)}>
                 <span className="vs-avatar" aria-hidden="true">
-                  {h.live?.coverImageId ? <img src={horseImageUrl(h.live.coverImageId)} alt="" loading="lazy" /> : initials(h.name)}
+                  {h.live?.coverImageId ? <HorseCover src={horseImageUrl(h.live.coverImageId)} eager={index < 6} /> : initials(h.name)}
                 </span>
                 {h.source === "formfav" ? <RaceCardBody h={h} /> : <CardBody h={h} />}
               </button>

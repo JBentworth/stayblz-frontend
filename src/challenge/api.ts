@@ -130,6 +130,9 @@ export async function fetchActiveQuarter(signal?: AbortSignal): Promise<string> 
 
 export async function fetchPoolSummary(signal?: AbortSignal, quarter?: string, breed?: ChallengeBreedFilter): Promise<PoolSummary> {
   const requested = quarter ?? (await fetchActiveQuarter(signal));
+  if (isYtdPeriod(requested) && !challengeUsesMock()) {
+    return parsePoolSummary(await readLive(challengePoolSummaryPath(requested, undefined, breed), signal));
+  }
   const resolved = isYtdPeriod(requested) ? await fetchActiveQuarter(signal) : requested;
   if (challengeUsesMock()) return mockPoolSummary(new Date(), resolved);
   return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved, undefined, breed), signal));
@@ -147,64 +150,47 @@ export async function fetchLeaderboard(
   return parseLeaderboard(await readLive(challengeLeaderboardPath(division, resolved, undefined, breed), signal), division, fallbackQuarter);
 }
 
+const DEFAULT_PAYOUT_SPLIT = {
+  ownerPayoutPct: 80,
+  breederPayoutPct: 10,
+  stallionPayoutPct: 10,
+  trainerPayoutPct: 0,
+  jockeyPayoutPct: 0,
+};
+
+let configInflight: Promise<ChallengeConfig> | null = null;
+
 export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PERIOD, breed?: ChallengeBreedFilter): Promise<YearPoolSummary> {
   if (challengeUsesMock()) return mockYearPoolSummary(new Date(), period);
-  const currentQuarter = await fetchActiveQuarter(signal);
-  const year = yearFromQuarter(currentQuarter);
   const ytdPeriod = isYtdPeriod(period) ? period : YTD_PERIOD;
-  const ytdBody = await readLive(challengePoolSummaryPath(ytdPeriod, undefined, breed), signal);
+  const [ytdBody, liveConfig] = await Promise.all([
+    readLive(challengePoolSummaryPath(ytdPeriod, undefined, breed), signal),
+    fetchChallengeConfig(signal).catch((error) => {
+      if (isAbortError(error, signal)) throw error;
+      return null;
+    }),
+  ]);
   const ytdPool = parsePoolSummary(ytdBody);
-  const liveCurrentQuarter = resolveActiveQuarter(ytdPool.currentQuarter, currentQuarter);
+  const liveCurrentQuarter = resolveActiveQuarter(ytdPool.currentQuarter, liveConfig?.activeQuarter, currentQuarterId());
   const current = await fetchPoolSummary(signal, liveCurrentQuarter, breed);
-  let config = {
-    ownerPayoutPct: 80,
-    breederPayoutPct: 10,
-    stallionPayoutPct: 10,
-    trainerPayoutPct: 0,
-    jockeyPayoutPct: 0,
-  };
-  try {
-    const liveConfig = await fetchChallengeConfig(signal);
-    config = {
-      ownerPayoutPct: liveConfig.ownerPayoutPct,
-      breederPayoutPct: liveConfig.breederPayoutPct,
-      stallionPayoutPct: liveConfig.stallionPayoutPct,
-      trainerPayoutPct: liveConfig.trainerPayoutPct,
-      jockeyPayoutPct: liveConfig.jockeyPayoutPct,
-    };
-  } catch (error) {
-    if (isAbortError(error, signal)) throw error;
-  }
-  let paidBack = 0;
-  let projectedBack = 0;
-  try {
-    const ledger = await fetchPayoutLedger(liveCurrentQuarter, signal);
-    projectedBack = ledger.horses.reduce((sum, horse) => sum + horse.projectedAmount, 0);
-    paidBack = ledger.horses.reduce((sum, horse) => sum + horse.disbursedAmount, 0);
-  } catch (error) {
-    if (isAbortError(error, signal)) throw error;
-    projectedBack = current.bonusPool;
-  }
+  const year = yearFromQuarter(liveCurrentQuarter);
+  const config = liveConfig
+    ? {
+        ownerPayoutPct: liveConfig.ownerPayoutPct,
+        breederPayoutPct: liveConfig.breederPayoutPct,
+        stallionPayoutPct: liveConfig.stallionPayoutPct,
+        trainerPayoutPct: liveConfig.trainerPayoutPct,
+        jockeyPayoutPct: liveConfig.jockeyPayoutPct,
+      }
+    : DEFAULT_PAYOUT_SPLIT;
   const closedBonus = Math.max(0, ytdPool.bonusPool - current.bonusPool);
-  let activeNominatedHorses = 0;
-  try {
-    const ids = new Set<string>();
-    for (const division of CHALLENGE_DIVISIONS) {
-      const board = await fetchLeaderboard(division, liveCurrentQuarter, signal, breed);
-      for (const horse of board.horses) ids.add(horse.horseId);
-    }
-    activeNominatedHorses = ids.size;
-  } catch (error) {
-    if (isAbortError(error, signal)) throw error;
-  }
   return parseYearPoolSummary(ytdBody, {
     year: ytdPool.year ?? year,
     period: YTD_PERIOD,
-    ytdPaidBack: paidBack + closedBonus,
-    ytdProjectedBack: projectedBack || current.bonusPool,
+    ytdPaidBack: closedBonus,
+    ytdProjectedBack: current.bonusPool,
     currentQuarter: liveCurrentQuarter,
     current,
-    activeNominatedHorses,
     activeStallionSlots: current.activeStallionSlots,
     maxStallionSlots: current.maxStallionSlots,
     daysRemaining: current.daysRemaining,
@@ -217,8 +203,34 @@ export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PE
   });
 }
 
+/** Paid and projected industry totals from the payout ledger. Call after first paint. */
+export async function fetchYearPoolPayouts(
+  yearPool: YearPoolSummary,
+  signal?: AbortSignal,
+): Promise<Pick<YearPoolSummary, "ytdPaidBack" | "ytdProjectedBack">> {
+  const closedBonus = Math.max(0, yearPool.ytdBonusPool - yearPool.currentQuarterBonusPool);
+  try {
+    const ledger = await fetchPayoutLedger(yearPool.currentQuarter, signal);
+    const projectedBack = ledger.horses.reduce((sum, horse) => sum + horse.projectedAmount, 0);
+    const paidBack = ledger.horses.reduce((sum, horse) => sum + horse.disbursedAmount, 0);
+    return {
+      ytdPaidBack: paidBack + closedBonus,
+      ytdProjectedBack: projectedBack || yearPool.currentQuarterBonusPool,
+    };
+  } catch (error) {
+    if (isAbortError(error, signal)) throw error;
+    return { ytdPaidBack: yearPool.ytdPaidBack, ytdProjectedBack: yearPool.ytdProjectedBack };
+  }
+}
+
 export async function fetchPeriodBoards(period: string, signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<LeaderboardResponse[]> {
   return Promise.all(CHALLENGE_DIVISIONS.map((division) => fetchLeaderboard(division, period, signal, breed)));
+}
+
+export function mergeBoards(current: LeaderboardResponse[], incoming: LeaderboardResponse[]): LeaderboardResponse[] {
+  const byDivision = new Map(current.map((board) => [board.division, board]));
+  for (const board of incoming) byDivision.set(board.division, board);
+  return CHALLENGE_DIVISIONS.map((division) => byDivision.get(division)).filter((board): board is LeaderboardResponse => !!board);
 }
 
 export function flattenBoards(boards: LeaderboardResponse[]): LeaderboardHorse[] {
@@ -227,7 +239,16 @@ export function flattenBoards(boards: LeaderboardResponse[]): LeaderboardHorse[]
 
 export async function fetchChallengeConfig(signal?: AbortSignal): Promise<ChallengeConfig> {
   if (challengeUsesMock()) return mockChallengeConfig();
-  return parseChallengeConfig(await readLive("/api/challenge/config", signal));
+  if (!configInflight) {
+    configInflight = readLive("/api/challenge/config")
+      .then((body) => parseChallengeConfig(body))
+      .finally(() => {
+        configInflight = null;
+      });
+  }
+  const config = await configInflight;
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  return config;
 }
 
 export async function fetchNominationCatalog(signal?: AbortSignal): Promise<NominationCatalog> {

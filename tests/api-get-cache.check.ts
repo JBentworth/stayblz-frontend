@@ -11,6 +11,7 @@ import {
   shouldCacheGet,
   GET_CACHE_TTL_MS,
   STATUS_CACHE_TTL_MS,
+  DASHBOARD_CACHE_TTL_MS,
   writeApiGetCache,
 } from "../src/apiGetCache.ts";
 
@@ -28,6 +29,8 @@ test("GET cache keys keep workspace headers apart and skip auth reads", () => {
   );
   assert.equal(getCacheTtlMs("/api/claim-game/status"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/features"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/ai/assistant/reminders"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/ai/assistant/proactive"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/tv/status"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/ai/status"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/notifications/settings"), STATUS_CACHE_TTL_MS);
@@ -36,6 +39,9 @@ test("GET cache keys keep workspace headers apart and skip auth reads", () => {
   assert.equal(getCacheTtlMs("/api/ai/assistant/reminders"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/workspaces"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/messages/unread?since=1"), GET_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/stayblz-data/formfav/overview?track="), DASHBOARD_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/dashboard/growth"), DASHBOARD_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/nominations/my-schedule?window=month"), DASHBOARD_CACHE_TTL_MS);
 });
 
 test("in-flight GETs share one promise and a short TTL serves the next reader", async () => {

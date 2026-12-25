@@ -39,7 +39,7 @@ import {
 import { assistantStatusLabel, sanitizeAssistantHistory } from "./assistantStream";
 import { readSavedThreads, threadTitleFromLines, upsertSavedThread, type SavedOrbThread } from "./assistantThreads";
 import { scheduleWalkthroughHighlight } from "./assistantWalkthrough";
-import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
+import { markWelcomeSeen, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
 import { useAi } from "./context";
 import OrbGlass from "./OrbGlass";
 import { readOrbViewportFit } from "./orbViewport";
@@ -172,7 +172,6 @@ export default function StayblzAiOrb() {
   const [failedAsk, setFailedAsk] = useState("");
   const [walkthroughHelp, setWalkthroughHelp] = useState("");
   const [muted, setMuted] = useState(() => readMuted());
-  const [bubble, setBubble] = useState<{ text: string; reminder?: AssistantReminder } | null>(null);
   const [reminders, setReminders] = useState<AssistantReminder[]>([]);
   const [remindersPending, setRemindersPending] = useState(false);
   const [annaStatus, setAnnaStatus] = useState<AnnaStatus | null>(null);
@@ -194,7 +193,6 @@ export default function StayblzAiOrb() {
   const [cameraFacing, setCameraFacing] = useState<CameraFacing>("environment");
   const [cameraError, setCameraError] = useState("");
   const [liveCaption, setLiveCaption] = useState("");
-  const welcomeBubbleShown = useRef(false);
   mutedRef.current = muted;
   voiceModeRef.current = voiceMode;
   liveVisionRef.current = liveVision;
@@ -248,20 +246,12 @@ export default function StayblzAiOrb() {
       if (seq !== loadSeq.current) return;
       setReminders((current) => mergeReminders(listed.items, current));
       setRemindersPending(listed.migrationPending);
-      const items = listed.items;
-      const first = items.find((item) => item.status === "due");
-      if (first && !open) {
-        setBubble((current) => current ?? { text: first.title, reminder: first });
-      } else if (!first && !open && !welcomeSeen() && !welcomeBubbleShown.current) {
-        welcomeBubbleShown.current = true;
-        setBubble((current) => current ?? { text: WELCOME_BUBBLE });
-      }
     } catch {
       /* Keep the last reminder list if this poll fails. */
     } finally {
       if (seq === loadSeq.current) pollLock.current = false;
     }
-  }, [mergeReminders, open]);
+  }, [mergeReminders]);
 
   useEffect(() => {
     void loadReminders(true);
@@ -285,7 +275,6 @@ export default function StayblzAiOrb() {
       const question = (event as CustomEvent<string>).detail;
       setOpen(true);
       setPane("chat");
-      setBubble(null);
       if (!welcomeSeen()) setWelcomeOpen(true);
       if (typeof question === "string" && question.trim()) {
         markWelcomeSeen();
@@ -478,7 +467,6 @@ export default function StayblzAiOrb() {
   function openDrawer() {
     setOpen(true);
     setPane("chat");
-    setBubble(null);
     setMenuOpen(false);
     setMoreOpen(false);
     if (!welcomeSeen()) setWelcomeOpen(true);
@@ -579,6 +567,7 @@ export default function StayblzAiOrb() {
   }
 
   function speechFailed() {
+    if (mutedRef.current) return;
     setError("Voice playback didn't start. Tap the speaker icon to try again.");
   }
 
@@ -664,6 +653,13 @@ export default function StayblzAiOrb() {
     return ok;
   }
 
+  function dropLiveAssistantLine() {
+    if (!liveLineId.current) return;
+    const liveId = liveLineId.current;
+    liveLineId.current = null;
+    setLines((all) => all.filter((line) => line.id !== liveId));
+  }
+
   function failSend(message: string, caught: unknown) {
     const fallback = personaAnna ? "Anna couldn't answer just now. Please try again." : ASSISTANT_SEND_FAILED;
     const raw = caught instanceof Error ? caught.message.trim() : "";
@@ -706,7 +702,7 @@ export default function StayblzAiOrb() {
     if (!message && attachments?.length) message = live ? "What do you see?" : "Please look at this photo.";
     if (!message) return;
     if (busy) haltTurn({ keepVoice: voiceModeRef.current });
-    unlockSpeech();
+    if (!mutedRef.current) unlockSpeech();
     listenRef.current?.stop();
     listenRef.current = null;
     markMicStopped();
@@ -762,11 +758,14 @@ export default function StayblzAiOrb() {
         onDelta: showDelta,
       });
       if (seq !== turnSeq.current) return;
-      applyTurn(turn);
-    } catch (caught) {
-      if (seq !== turnSeq.current || abort.signal.aborted || (caught instanceof DOMException && caught.name === "AbortError")) {
+      if (!turn.reply.trim()) {
+        dropLiveAssistantLine();
+        failSend(message, new ApiError(503, ASSISTANT_SEND_FAILED, "empty_reply"));
         return;
       }
+      applyTurn(turn);
+    } catch (caught) {
+      if (seq !== turnSeq.current || abort.signal.aborted) return;
       if (caught instanceof ApiError && caught.status === 402 && personaAnna) {
         const ok = await openConsentFromBlock(caught);
         if (ok) {
@@ -779,10 +778,16 @@ export default function StayblzAiOrb() {
               onDelta: showDelta,
             });
             if (seq !== turnSeq.current) return;
+            if (!turn.reply.trim()) {
+              dropLiveAssistantLine();
+              failSend(message, new ApiError(503, ASSISTANT_SEND_FAILED, "empty_reply"));
+              return;
+            }
             applyTurn(turn);
             return;
           } catch (retryCaught) {
             if (seq !== turnSeq.current || abort.signal.aborted) return;
+            dropLiveAssistantLine();
             failSend(message, retryCaught);
             return;
           }
@@ -790,16 +795,14 @@ export default function StayblzAiOrb() {
         setState("idle");
         return;
       }
-      if (liveLineId.current) {
-        const liveId = liveLineId.current;
-        liveLineId.current = null;
-        setLines((all) => all.filter((line) => line.id !== liveId));
-      }
+      dropLiveAssistantLine();
       failSend(message, caught);
     } finally {
       if (seq === turnSeq.current) {
         abortRef.current = null;
+        busyRef.current = false;
         setBusy(false);
+        setState((current) => (current === "thinking" ? "idle" : current));
       }
     }
   }
@@ -825,8 +828,11 @@ export default function StayblzAiOrb() {
     setWalkthroughHelp("");
     setLiveStatus("Thinking…");
     setLiveCaption(turn.reply);
-    setBubble({ text: turn.reply });
-    if (voiceModeRef.current) speakVoiceReply(turn.reply);
+    if (mutedRef.current) {
+      speakingRef.current = false;
+      setState("idle");
+      if (voiceModeRef.current) finishVoiceTurn();
+    } else if (voiceModeRef.current) speakVoiceReply(turn.reply);
     else speak(turn.reply);
     if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
   }
@@ -1101,20 +1107,17 @@ export default function StayblzAiOrb() {
     await assistantApi.completeReminder(item.id);
     keepReminderIds.current.delete(item.id);
     setReminders((all) => all.filter((row) => row.id !== item.id));
-    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
 
   async function snoozeReminder(item: AssistantReminder) {
     await assistantApi.snoozeReminder(item.id);
     setReminders((all) => all.map((row) => (row.id === item.id ? { ...row, status: "snoozed" } : row)));
-    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
 
   async function deleteReminder(item: AssistantReminder) {
     await assistantApi.deleteReminder(item.id);
     keepReminderIds.current.delete(item.id);
     setReminders((all) => all.filter((row) => row.id !== item.id));
-    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
 
   async function copyReply(line: Line) {
@@ -1167,7 +1170,6 @@ export default function StayblzAiOrb() {
   function jumpReminder(item: AssistantReminder) {
     const path = safeReturnTo(item.path);
     setOpen(false);
-    setBubble(null);
     if (path) navigate(path);
     else {
       setOpen(true);
@@ -1202,46 +1204,20 @@ export default function StayblzAiOrb() {
   const lastAssistant = [...lines].reverse().find((line) => line.role === "assistant");
 
   const launcher = (
-    <>
-      {bubble && !open ? (
-        <div className="ai-orb-bubble" role="note" aria-label="Stayblz AI message">
-          <button
-            type="button"
-            className="ai-orb-bubble-open"
-            onClick={() => {
-              if (bubble.reminder) {
-                setOpen(true);
-                setPane("reminders");
-                setBubble(null);
-                return;
-              }
-              openDrawer();
-            }}
-          >
-            <p>{bubble.text}</p>
-          </button>
-          <button type="button" className="ai-orb-bubble-dismiss" aria-label="Dismiss" onClick={() => setBubble(null)}>
-            ×
-          </button>
-        </div>
-      ) : null}
-
-      <button
-        type="button"
-        className={`ai-ask ai-orb is-compact is-${state}${due.length ? " has-due" : ""}${dockSlot ? " is-docked" : ""}`}
-        aria-label="Ask Stayblz AI"
-        aria-expanded={open}
-        onClick={() => {
-          if (open) closeDrawer();
-          else openDrawer();
-        }}
-      >
-        <span className="ai-orb-halo" aria-hidden="true" />
-        <span className="ai-orb-halo ai-orb-halo-b" aria-hidden="true" />
-        <OrbGlass state={state} />
-        {due.length ? <span className="ai-orb-badge">{due.length > 9 ? "9+" : due.length}</span> : null}
-      </button>
-    </>
+    <button
+      type="button"
+      className={`ai-ask ai-orb is-compact is-${state}${dockSlot ? " is-docked" : ""}`}
+      aria-label="Ask Stayblz AI"
+      aria-expanded={open}
+      onClick={() => {
+        if (open) closeDrawer();
+        else openDrawer();
+      }}
+    >
+      <span className="ai-orb-halo" aria-hidden="true" />
+      <span className="ai-orb-halo ai-orb-halo-b" aria-hidden="true" />
+      <OrbGlass state={state} />
+    </button>
   );
 
   const muteButton = (

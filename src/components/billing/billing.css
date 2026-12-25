@@ -187,6 +187,26 @@
   padding-left: 18px;
   color: var(--gx-text-2);
 }
+.bl-books-skel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.bl-books-skel span {
+  display: block;
+  min-height: 84px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--gx-field), var(--gx-hover), var(--gx-field));
+  background-size: 200% 100%;
+  animation: bl-skel 1.2s ease-in-out infinite;
+}
+@keyframes bl-skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-books-skel span { animation: none; }
+}
 .bl-testmode-tag {
   padding: 2px 8px;
   border-radius: 999px;

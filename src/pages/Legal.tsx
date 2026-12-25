@@ -12,12 +12,12 @@ import "./faq.css";
 import "./legal.css";
 
 const titles: Record<LegalKind, string> = {
-  terms: "Terms of Use",
+  terms: "Terms of Service",
   privacy: "Privacy Notice",
-  all: "Terms of Use & Privacy Notice",
+  all: "Terms of Service & Privacy Notice",
 };
 
-/** Terms of Use, Privacy Notice, or both on one page (/legal). Public, readable without an account. */
+/** Terms of Service, Privacy Notice, or both on one page (/legal). Public, readable without an account. */
 export default function Legal({ kind }: { kind: LegalKind }) {
   const pageRef = usePublicMotion();
   const { user } = useAuth();
@@ -41,7 +41,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
         <BackButton className="legal-back" signedIn={!!user} />
         <div className="faq-intro">
           <div>
-            <span className="ld-kicker">STAYBLZ / {kind === "all" ? "TERMS & PRIVACY" : kind === "terms" ? "TERMS" : "PRIVACY"}</span>
+            <span className="ld-kicker">STAYBLZ / {kind === "all" ? "TERMS & PRIVACY" : kind === "terms" ? "TERMS OF SERVICE" : "PRIVACY"}</span>
             <h1>{title}</h1>
             <p>
               Last updated {TERMS_UPDATED}. Written in plain English.
@@ -55,7 +55,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
                 <span className="ld-kicker">{kind === "all" ? doc.title.toUpperCase() : "ON THIS PAGE"}</span>
                 {doc.sections.map((section, i) => (
                   <a href={`#${section.id}`} key={section.id}>
-                    <span>0{i + 1}</span>
+                    <span>{String(i + 1).padStart(2, "0")}</span>
                     {section.heading}
                   </a>
                 ))}
@@ -63,8 +63,8 @@ export default function Legal({ kind }: { kind: LegalKind }) {
             ))}
             {kind !== "all" && (
               <div className="faq-account">
-                <h2>{kind === "terms" ? "Privacy Notice" : "Terms of Use"}</h2>
-                <p>{kind === "terms" ? "How we handle your information." : "The rules for using Stayblz."}</p>
+                <h2>{kind === "terms" ? "Privacy Notice" : "Terms of Service"}</h2>
+                <p>{kind === "terms" ? "How we handle your information." : "The rules for using Stayblz, including the public website and the signed-in app."}</p>
                 <Link to="/legal">
                   Read both on one page <span aria-hidden="true">↗</span>
                 </Link>
