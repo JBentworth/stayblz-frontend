@@ -258,10 +258,11 @@ test("help panel chips stay inside the sheet and scroll above the pinned compose
       await drawer.getByRole("button", { name: "What can you do?" }).click();
     }
     await expect(drawer.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();
-    const mute = drawer.getByRole("button", { name: /^(Mute|Unmute)$/ });
+    const mute = drawer.getByRole("button", { name: /^(Mute voice|Unmute voice)$/ });
     const more = drawer.getByRole("button", { name: "More options" });
     const gotIt = drawer.getByRole("button", { name: "Got it" });
-    await expect(mute).toHaveAttribute("title", /^(Mute|Unmute)$/);
+    await expect(mute).toHaveAttribute("title", /^(Mute voice|Unmute voice)$/);
+    await expect(mute.locator("svg")).toHaveCount(1);
     await expect(more).toBeVisible();
     const gotItBox = await gotIt.boundingBox();
     expect(gotItBox, `${width}px Got it`).toBeTruthy();
@@ -417,7 +418,7 @@ test("mobile header buttons are 40px tap targets, with menu on the left and mute
     const drawer = page.getByRole("dialog");
     await expect(drawer.getByRole("heading", { name: heading })).toBeVisible();
     const menu = drawer.getByRole("button", { name: "Menu" });
-    const mute = drawer.getByRole("button", { name: /^(Mute|Unmute)$/ });
+    const mute = drawer.getByRole("button", { name: /^(Mute voice|Unmute voice)$/ });
     const more = drawer.getByRole("button", { name: "More options" });
     const close = drawer.getByRole("button", { name: "Close", exact: true });
     const title = drawer.getByRole("heading", { name: heading });

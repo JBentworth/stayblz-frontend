@@ -68,6 +68,11 @@ async function mockVoice(page: Page) {
         cancel() {
           state.cancelled += 1;
         },
+        pending: false,
+        resume() {},
+        getVoices() {
+          return [{ lang: "en-US", name: "Samantha", localService: true }];
+        },
         speak(utterance: FakeUtterance) {
           if (utterance.text.trim()) spoken.push(utterance.text);
           queueMicrotask(() => utterance.onend?.());
@@ -275,6 +280,7 @@ test("two-way voice auto-sends, speaks sentences, resumes listening, and End Voi
   await expect(drawer.getByText("Listening…").first()).toBeVisible();
   await page.evaluate(() => (window as Window & { __say?: (text: string) => void }).__say?.("How many horses do I have?"));
   await expect(drawer.getByText("You have two horses. Both are in work.")).toBeVisible();
+  await expect(drawer.getByText("Listening…")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as Window & { __spoken?: string[] }).__spoken ?? [])).toEqual(
     expect.arrayContaining(["You have two horses.", "Both are in work."]),
   );
@@ -383,6 +389,24 @@ test("streamed Markdown headings and bullets stay readable on a normal reply", a
   await expect(drawer.locator(".ai-orb-md strong")).toHaveText("Watch the mare.");
   await expect(drawer.locator(".ai-orb-md li")).toHaveCount(2);
   await expect(drawer.locator(".ai-orb-reply-chips")).toHaveCount(0);
+});
+
+test("header mute uses a monochrome speaker icon and voice turns start unmuted", async ({ page }) => {
+  await mockVoice(page);
+  await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  const mute = drawer.getByRole("button", { name: "Mute voice" });
+  await expect(mute).toBeVisible();
+  await expect(mute.locator("svg")).toHaveCount(1);
+  await expect(mute).not.toContainText("🔊");
+  await mute.click();
+  await expect(drawer.getByRole("button", { name: "Unmute voice" }).locator("svg")).toHaveCount(1);
+  await drawer.getByRole("button", { name: "Start voice conversation" }).click();
+  await expect(drawer.getByRole("button", { name: "Mute voice" })).toBeVisible();
+  await expect(drawer.getByText("Listening…").first()).toBeVisible();
 });
 
 test("finished streamed replies keep the Copy action even without a message id", async ({ page }) => {

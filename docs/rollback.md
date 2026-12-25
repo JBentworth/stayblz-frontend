@@ -1,5 +1,8 @@
 # Rollback
 
+## Stayblz AI iPhone voice playback
+Before this follow-up, PR #401 was `7abf3af4`. Reverting the voice commit restores speech that can start while the mic session is still held, the emoji mute button, and voice turns that stay muted from the last session. Loop 2 choice pills, confirm states, Markdown, and reminder time preview stay until the whole PR is reverted. No schema, flag, or production data change.
+
 ## Stayblz AI Loop 2 polish
 Before merge, `main` was `8da7a6a946512459100dbc1df924851c1f2251ba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Stayblz AI replies that ignore structured `choices` pills, confirm cards that disappear after Confirm or Not now, Markdown without `h2`/`h3` headings, wrapping navigation chips, and the earlier Reminders date/time field without the Mountain Time preview. The Gemini Light Mode sheet, streaming chat, two-way voice, and reminder save path stay. No schema, flag, or production data change.
 
