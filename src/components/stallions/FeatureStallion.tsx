@@ -3,9 +3,9 @@ import CheckoutDialog from "../billing/CheckoutDialog";
 import { billingApi, dateText, money, type CatalogItem } from "../billing/billingApi";
 
 /**
- * "Feature this stallion" for his owner: pick 7 or 30 days, then the normal Stayblz Billing checkout (test mode until
- * a processor is connected). Featured stallions show first in the directory with a Featured tag; buying again adds
- * the days on top of what's left. Hidden when no featuring product is on sale.
+ * "Feature this stallion" for his owner: pick 7 or 30 days, then the normal Stayblz Billing checkout.
+ * Checkout copy follows the server's live or test processor. Featured stallions show first in the directory
+ * with a Featured tag; buying again adds the days on top of what's left. Hidden when no featuring product is on sale.
  */
 export default function FeatureStallion({ stallionId, name, featuredUntil, onFeatured }: { stallionId: string; name: string; featuredUntil?: string | null; onFeatured: () => void }) {
   const [products, setProducts] = useState<CatalogItem[] | null>(null);
