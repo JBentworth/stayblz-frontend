@@ -211,7 +211,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await profile(390);
   await expect(page.getByText("Possible catalog match")).toBeVisible();
   await expect(page.getByText("Fasig-Tipton Kentucky October Yearlings")).toBeVisible();
-  await expect(page.getByText("Omaha Beach x Blenheim Palace")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sale catalog" }).getByText("Omaha Beach x Blenheim Palace")).toBeVisible();
   await expect(page.getByText("Hip 999")).toHaveCount(0);
   await expect(page.getByText("Not this mare")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unlock catalog page · $15" })).toBeVisible();

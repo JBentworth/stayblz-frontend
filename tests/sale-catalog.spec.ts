@@ -362,7 +362,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   await expect(catalogs).toBeVisible();
   await expect(catalogs).toContainText("Omaha Beach – Blenheim Palace filly, 2022");
   await expect(catalogs).toContainText("Hip 155 · Kentucky October Yearlings 2023");
-  await expect(catalogs).toContainText("by Omaha Beach – Blenheim Palace");
+  await expect(catalogs).toContainText("Omaha Beach x Blenheim Palace");
   await expect(catalogs.getByText("Sire & dam")).toBeVisible();
   await expect(page.getByText("Searching members, horses and race data…")).toHaveCount(0);
   const row = catalogs.getByRole("option").first();
