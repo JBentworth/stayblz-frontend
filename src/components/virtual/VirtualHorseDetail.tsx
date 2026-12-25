@@ -6,7 +6,7 @@ import { useConfirm } from "../ui/Confirm";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { TopLayer } from "../community/HorseShare";
-import { STATUS_LABELS, horseImageUrl, money, ordinal, racingSexLabel, type HorseDetail, type HorseStatus } from "../community/api";
+import { STATUS_LABELS, ageYearsLabel, horseImageUrl, money, ordinal, racingSexLabel, type HorseDetail, type HorseStatus } from "../community/api";
 import { EarlierStarts, StartsTable, StatTiles, WorkoutTable } from "../../pages/racing/ProfilePages";
 import EntryDialog from "./EntryDialog";
 import AddToVirtualButton from "./AddToVirtualButton";
@@ -218,7 +218,7 @@ export default function VirtualHorseDetail({
   const raceData = data.raceData ?? null;
   const linked = !!horse.formfav;
   const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
-  const facts = [horse.breed, horse.sex && racingSexLabel(horse.sex, age), age !== null ? `${age} yrs (${horse.foaledYear})` : "", horse.color].filter(Boolean);
+  const facts = [horse.breed, horse.sex && racingSexLabel(horse.sex, age), age !== null ? `${ageYearsLabel(age)} (${horse.foaledYear})` : "", horse.color].filter(Boolean);
   const cover = community?.coverImageId;
   const sourceLink = horse.communityHorseId && community ? `/community/horses/${horse.communityHorseId}` : horse.racingHorseId && racing ? `/racing/horses/${horse.racingHorseId}` : null;
 

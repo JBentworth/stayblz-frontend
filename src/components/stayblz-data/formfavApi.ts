@@ -451,7 +451,7 @@ export const formFav = {
   horse: (name: string, code: IndexCode, signal?: AbortSignal) => api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`, { signal }),
   people: (kind: "jockey" | "trainer", p: ListParams, signal?: AbortSignal) =>
     api.get<ListPage<PersonRow>>(`${base}/people?${qs({ kind })}&${listQs(p)}`, { signal }),
-  overview: (q: { track?: string }, signal?: AbortSignal) => api.get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal }),
+  overview: (q: { track?: string }, signal?: AbortSignal) => api.get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal, timeoutMs: 30_000 }),
   runner: (id: number) => api.get<RunnerStats>(`${base}/runner/${id}`),
   trackBias: (slug: string, code?: RaceCode, country?: string) =>
     api.get<TrackBias>(`${base}/track-bias/${encodeURIComponent(slug)}?${qs({ race_code: code, country })}`),

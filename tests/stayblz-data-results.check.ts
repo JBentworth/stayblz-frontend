@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { breedLabel, horseNameWithoutMargin, resultsDayHeading, resultsDayPill, spaceFootnoteTokens, uniqueResultDays, winnerStripText } from "../src/components/stayblz-data/resultsFormat.ts";
+import { breedLabel, formatRaceMargin, horseNameWithoutMargin, resultsDayHeading, resultsDayPill, spaceFootnoteTokens, uniqueResultDays, winnerStripText } from "../src/components/stayblz-data/resultsFormat.ts";
 
 test("result day labels name Today, Yesterday, and earlier weekdays", () => {
   assert.equal(resultsDayHeading("2026-12-21", "2026-12-21"), "Today");
@@ -50,4 +50,13 @@ test("a margin already glued to the horse name is not repeated beside that name"
   assert.equal(horseNameWithoutMargin("Red State by ¾", "by ¾"), "Red State");
   assert.equal(horseNameWithoutMargin("Bourbon Madness", "by ¾"), "Bourbon Madness");
   assert.equal(horseNameWithoutMargin("ROCKTHESTARS", "1.0"), "ROCKTHESTARS");
+});
+
+test("raw chart margins become nose, head, neck, or lengths", () => {
+  assert.equal(formatRaceMargin("by no"), "nose");
+  assert.equal(formatRaceMargin("-no"), "nose");
+  assert.equal(formatRaceMargin("hd"), "head");
+  assert.equal(formatRaceMargin("nk"), "neck");
+  assert.equal(formatRaceMargin("by ¾"), "by ¾");
+  assert.equal(formatRaceMargin("1.5"), "1.5");
 });

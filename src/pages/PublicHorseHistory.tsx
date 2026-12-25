@@ -737,7 +737,7 @@ function dayLabel(value: string): string {
 function surfaceLabel(value: string): string {
   const raw = value.trim();
   if (!raw) return "";
-  return raw.charAt(0).toUpperCase() + raw.slice(1);
+  return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
 }
 
 function postLabel(value: string, track = ""): string {

@@ -6,6 +6,7 @@ import { netStatus } from "../../netStatus";
 import { VERSION_LABEL } from "../../version";
 import "./status.css";
 import { fmtTime } from "../../appTime";
+import { reloadAppForUpdate } from "../../staleBuild";
 
 export type StatusKind =
   | "not-found"
@@ -157,6 +158,7 @@ function useComeBack(kind: StatusKind, retry: () => void) {
 }
 
 const reload = () => window.location.reload();
+const reloadUpdatedApp = () => void reloadAppForUpdate();
 
 /** One friendly page for every "this can't be shown" situation. Never shows technical details. */
 export default function StatusPage({ kind, title, message, standalone, actions, onRetry }: Props) {
@@ -191,7 +193,7 @@ export default function StatusPage({ kind, title, message, standalone, actions, 
                 Go to the home page
               </Link>
             ) : (
-              <button type="button" className="btn btn-primary status-primary" onClick={kind === "outdated" ? reload : retry}>
+              <button type="button" className="btn btn-primary status-primary" onClick={kind === "outdated" ? reloadUpdatedApp : retry}>
                 {kind === "outdated" ? "Reload" : "Try again"}
               </button>
             )}
