@@ -497,6 +497,29 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   color: #0d9f74;
   overflow-wrap: anywhere;
 }
+.ai-orb-md-table {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ai-orb-md table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.ai-orb-md th,
+.ai-orb-md td {
+  border: 1px solid rgba(31, 31, 31, 0.12);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.ai-orb-md th {
+  background: rgba(31, 31, 31, 0.04);
+  font-weight: 700;
+}
 .ai-orb-choice-pills,
 .ai-orb-reply-chips {
   display: flex;
