@@ -278,6 +278,13 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   font-size: 1rem;
   font-weight: 700;
 }
+.ai-orb-pill-close {
+  min-width: 36px;
+  padding: 0 8px;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: #1f1f1f;
+}
 .ai-orb-sr-close {
   position: absolute;
   width: 1px;

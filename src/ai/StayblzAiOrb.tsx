@@ -1220,7 +1220,6 @@ export default function StayblzAiOrb() {
                 {!liveVision ? (
                   <header className="ai-drawer-head ai-orb-float-head">
                     <button
-                      ref={closeRef}
                       type="button"
                       className="ai-orb-round"
                       aria-label="Menu"
@@ -1250,6 +1249,16 @@ export default function StayblzAiOrb() {
                         }}
                       >
                         …
+                      </button>
+                      <button
+                        ref={closeRef}
+                        type="button"
+                        className="ai-orb-pill-btn ai-orb-pill-close"
+                        aria-label="Close"
+                        title="Close"
+                        onClick={closeDrawer}
+                      >
+                        ×
                       </button>
                     </div>
                   </header>

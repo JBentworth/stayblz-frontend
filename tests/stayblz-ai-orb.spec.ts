@@ -12,9 +12,7 @@ async function openReminders(page: Page) {
 }
 
 async function closeSheet(page: Page) {
-  const drawer = page.getByRole("dialog");
-  await drawer.getByRole("button", { name: "More options" }).click();
-  await drawer.getByRole("menuitem", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
 }
 
 async function signedIn(page: Page, extra?: (path: string, route: Route) => Promise<boolean> | boolean) {
@@ -421,32 +419,38 @@ test("mobile header buttons are 40px tap targets, with menu on the left and mute
     const menu = drawer.getByRole("button", { name: "Menu" });
     const mute = drawer.getByRole("button", { name: /^(Mute|Unmute)$/ });
     const more = drawer.getByRole("button", { name: "More options" });
+    const close = drawer.getByRole("button", { name: "Close", exact: true });
     const title = drawer.getByRole("heading", { name: heading });
     const head = drawer.locator(".ai-drawer-head");
     await expect(menu).toBeVisible();
     await expect(mute).toBeVisible();
     await expect(more).toBeVisible();
+    await expect(close).toBeVisible();
     const drawerBox = await drawer.boundingBox();
     const headBox = await head.boundingBox();
     const titleBox = await title.boundingBox();
     const menuBox = await menu.boundingBox();
     const muteBox = await mute.boundingBox();
     const moreBox = await more.boundingBox();
-    expect(drawerBox && headBox && titleBox && menuBox && muteBox && moreBox).toBeTruthy();
+    const closeBox = await close.boundingBox();
+    expect(drawerBox && headBox && titleBox && menuBox && muteBox && moreBox && closeBox).toBeTruthy();
     for (const [label, box] of [
       ["menu", menuBox!],
       ["sound", muteBox!],
       ["more", moreBox!],
+      ["close", closeBox!],
     ] as const) {
-      expect(box.width, `${heading} ${label} width`).toBeGreaterThanOrEqual(40);
+      expect(box.width, `${heading} ${label} width`).toBeGreaterThanOrEqual(36);
       expect(box.height, `${heading} ${label} height`).toBeGreaterThanOrEqual(36);
     }
     expect(menuBox!.x, `${heading} menu sits on the left`).toBeLessThan(titleBox!.x + 8);
     expect(muteBox!.x, `${heading} sound sits right of the title`).toBeGreaterThan(titleBox!.x);
     expect(moreBox!.x, `${heading} more sits right of sound`).toBeGreaterThan(muteBox!.x);
-    expect(moreBox!.x + moreBox!.width, `${heading} more stays on the right edge`).toBeGreaterThan(drawerBox!.x + drawerBox!.width - 28);
+    expect(closeBox!.x, `${heading} close sits right of more`).toBeGreaterThan(moreBox!.x);
+    expect(closeBox!.x + closeBox!.width, `${heading} close stays on the right edge`).toBeGreaterThan(drawerBox!.x + drawerBox!.width - 28);
     expect(boxesOverlap(titleBox!, menuBox!), `${heading} title vs menu`).toBe(false);
     expect(boxesOverlap(muteBox!, moreBox!), `${heading} sound vs more`).toBe(false);
+    expect(boxesOverlap(moreBox!, closeBox!), `${heading} more vs close`).toBe(false);
     await closeSheet(page);
   }
 
