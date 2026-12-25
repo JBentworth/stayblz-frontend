@@ -121,10 +121,11 @@ test("the paywall shows $19/month, 100 runs, and $0.25, then records consent", a
   const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
   await expect(ask).not.toContainText("$");
   await ask.click();
-  const locked = page.getByRole("dialog", { name: "Barn Copilot" });
-  await expect(locked.locator(".ai-price")).toHaveText("$19/month");
-  await expect(locked.getByText(/\$0\.25 a run/)).toBeVisible();
-  await locked.getByRole("button", { name: "Close", exact: true }).click();
+  const orb = page.getByRole("dialog", { name: "Stayblz AI" });
+  await expect(orb).toBeVisible();
+  await expect(orb.locator(".ai-price")).toHaveCount(0);
+  await expect(orb.getByText(/\$19\/month/)).toHaveCount(0);
+  await orb.getByRole("button", { name: "Close", exact: true }).click();
   for (const name of ["Note-to-Invoice Draft", "Barn Copilot", "Sale Hip Scout", "Stallion Match"]) {
     await expect(page.getByText(name).first()).toBeVisible();
   }
@@ -294,12 +295,10 @@ test("Ask Stayblz AI opens the copilot, and the hub fits light and dark", async 
   await page.goto("/dashboard");
   await expect(page.getByRole("link", { name: "Stayblz AI", exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
-  const drawer = page.getByRole("dialog", { name: "Barn Copilot" });
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByText("Complimentary access")).toBeVisible();
   await expect(drawer).not.toContainText("$");
-  await drawer.getByRole("button", { name: /Today's runners/ }).click();
-  await expect(drawer.getByText("Not checked")).toBeVisible();
+  await drawer.getByRole("button", { name: "What needs my attention today?" }).click();
   await expect(drawer.getByText("Barn note from the question you sent.")).toBeVisible();
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(drawer).toHaveCount(0);

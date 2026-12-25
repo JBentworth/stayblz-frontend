@@ -1,0 +1,777 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { api, ApiError } from "../api";
+import { money } from "../components/billing/billingApi";
+import { askPaidFeature, paidFeatureBlock, safeReturnTo, type PaidFeatureOffer } from "../components/billing/PaidFeature";
+import AnnaAvatar from "../components/billing/stable/AnnaAvatar";
+import AnnaShowcase from "../components/billing/stable/AnnaShowcase";
+import { useStableBilling, type AnnaStatus } from "../components/billing/stable/stableBillingApi";
+import { useFeatures } from "../features/flags";
+import { useWorkspace } from "../workspace";
+import { assistantApi } from "./assistantApi";
+import { reminderKindLabel, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
+import { pageContextFromDocument, promptsForPath } from "./assistantPrompts";
+import { readMuted, speakReply, speechSupported, startListening, stopSpeaking, writeMuted } from "./assistantSpeech";
+import { scheduleWalkthroughHighlight } from "./assistantWalkthrough";
+import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
+import { useAi } from "./context";
+import StayblzAiIcon from "./StayblzAiIcon";
+import "../components/billing/stable/anna.css";
+import "./orb.css";
+
+type OrbState = "idle" | "listening" | "thinking" | "speaking";
+type Line = { id: string; role: "user" | "assistant"; text: string; messageId: string | null; rating?: "up" | "down" };
+type Tab = "chat" | "reminders";
+
+const POLL_MS = 90_000;
+
+function pendingAmounts(pending: AssistantPendingAction) {
+  const rows: string[] = [];
+  if (typeof pending.amountCents === "number") rows.push(`Amount: ${money(pending.amountCents)}`);
+  if (typeof pending.feeCents === "number" && pending.feeCents > 0) rows.push(`Fee: ${money(pending.feeCents)}`);
+  const recipients = pending.recipients ?? [];
+  if (recipients.length) {
+    rows.push(
+      `Recipient${recipients.length === 1 ? "" : "s"}: ${recipients
+        .map((item) => (typeof item === "string" ? item : `${item.name}${typeof item.amountCents === "number" ? ` ${money(item.amountCents)}` : ""}`))
+        .join(", ")}`,
+    );
+  }
+  for (const invoice of pending.invoices ?? []) {
+    const bits = [invoice.number, invoice.clientName, typeof invoice.amountCents === "number" ? money(invoice.amountCents) : ""].filter(Boolean);
+    if (bits.length) rows.push(bits.join(" · "));
+  }
+  return rows;
+}
+
+function hiddenPath(pathname: string, search: string) {
+  if (/^\/(messages|team-messages)\/[^/]+$/.test(pathname)) return true;
+  if (/^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname)) return true;
+  if (pathname === "/ai" && new URLSearchParams(search).get("tool") === "race-briefing") return true;
+  return false;
+}
+
+export default function StayblzAiOrb() {
+  const ai = useAi();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const flags = useFeatures();
+  const { active } = useWorkspace();
+  const billing = useStableBilling();
+  const barnOffice = pathname.startsWith("/workspace/billing") && flags.barnAssistant;
+  const [paidFeature, setPaidFeature] = useState<PaidFeatureOffer | null>(null);
+  const [paidFailed, setPaidFailed] = useState(false);
+  const [hasPaymentMethod, setHasPaymentMethod] = useState(false);
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const pollLock = useRef(false);
+  const lastPoll = useRef(0);
+  const listenRef = useRef<{ stop: () => void } | null>(null);
+
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("chat");
+  const [state, setState] = useState<OrbState>("idle");
+  const [lines, setLines] = useState<Line[]>([]);
+  const [draft, setDraft] = useState("");
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [pending, setPending] = useState<AssistantPendingAction | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [muted, setMuted] = useState(() => readMuted());
+  const [bubble, setBubble] = useState<{ text: string; reminder?: AssistantReminder } | null>(null);
+  const [reminders, setReminders] = useState<AssistantReminder[]>([]);
+  const [annaStatus, setAnnaStatus] = useState<AnnaStatus | null>(null);
+  const [customTitle, setCustomTitle] = useState("");
+  const [noteFor, setNoteFor] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const confirmLock = useRef(false);
+  const sendRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  const [showPricing, setShowPricing] = useState(false);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(() => !welcomeSeen());
+  const welcomeBubbleShown = useRef(false);
+
+  const due = reminders.filter((item) => item.status === "due");
+  const personaAnna = barnOffice;
+  const chips = useMemo(() => {
+    if (personaAnna && annaStatus?.suggestedPrompts?.length) return annaStatus.suggestedPrompts;
+    return promptsForPath(pathname, personaAnna);
+  }, [annaStatus, pathname, personaAnna]);
+
+  const hide = hiddenPath(pathname, search) || !!ai.drawer;
+
+  const loadReminders = useCallback(async (force = false) => {
+    if (pollLock.current) return;
+    const now = Date.now();
+    if (!force && now - lastPoll.current < POLL_MS - 1000) return;
+    pollLock.current = true;
+    lastPoll.current = now;
+    try {
+      const items = await assistantApi.proactive();
+      setReminders(items);
+      const first = items.find((item) => item.status === "due");
+      if (first && !open) {
+        setBubble((current) => current ?? { text: first.title, reminder: first });
+      } else if (!first && !open && !welcomeSeen() && !welcomeBubbleShown.current) {
+        welcomeBubbleShown.current = true;
+        setBubble((current) => current ?? { text: WELCOME_BUBBLE });
+      }
+    } catch {
+      /* Keep the last reminder list if this poll fails. */
+    } finally {
+      pollLock.current = false;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    void loadReminders(true);
+    const tick = () => {
+      if (document.hidden) return;
+      void loadReminders();
+    };
+    const id = window.setInterval(tick, POLL_MS);
+    const onVis = () => {
+      if (!document.hidden) void loadReminders();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [loadReminders]);
+
+  useEffect(() => {
+    const hear = (event: Event) => {
+      const question = (event as CustomEvent<string>).detail;
+      setOpen(true);
+      setTab("chat");
+      setBubble(null);
+      if (!welcomeSeen()) setWelcomeOpen(true);
+      if (typeof question === "string" && question.trim()) {
+        markWelcomeSeen();
+        setWelcomeOpen(false);
+        void sendRef.current(question);
+      }
+    };
+    window.addEventListener("stayblz-ask-anna", hear);
+    return () => window.removeEventListener("stayblz-ask-anna", hear);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeDrawer();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const reloadPaid = useCallback(async () => {
+    if (!active?.id) {
+      setPaidFailed(true);
+      return null;
+    }
+    try {
+      const body = await api.get<{ hasPaymentMethod?: boolean; features?: PaidFeatureOffer[] }>("/api/workspace/billing/feature-consents", {
+        headers: { "X-Stayblz-Stable": active.id },
+      });
+      const row = body.features?.find((item) => item.featureKey === "barn_assistant") ?? null;
+      setPaidFeature(row);
+      setHasPaymentMethod(body.hasPaymentMethod === true);
+      setPaidFailed(!Array.isArray(body.features));
+      return row;
+    } catch {
+      setPaidFeature(null);
+      setPaidFailed(true);
+      return null;
+    }
+  }, [active?.id]);
+
+  async function ensurePaid() {
+    const row = paidFeature ?? (await reloadPaid());
+    if (!row) return false;
+    if (row.approved) return true;
+    const ok = await askPaidFeature(row, hasPaymentMethod);
+    if (ok) await reloadPaid();
+    return ok;
+  }
+
+  useEffect(() => {
+    if (!open || !personaAnna) return;
+    setStatusFailed(false);
+    billing
+      .annaStatus()
+      .then((next) => {
+        setAnnaStatus(next);
+        setStatusFailed(false);
+      })
+      .catch(() => {
+        setAnnaStatus(null);
+        setStatusFailed(true);
+      });
+    void reloadPaid();
+  }, [billing, open, personaAnna, reloadPaid]);
+
+  useEffect(() => {
+    if (!logRef.current) return;
+    if (welcomeOpen && lines.length === 0) logRef.current.scrollTo({ top: 0 });
+    else logRef.current.scrollTo({ top: logRef.current.scrollHeight });
+  }, [lines, pending, open, tab, welcomeOpen]);
+
+  useEffect(() => {
+    return () => {
+      listenRef.current?.stop();
+      stopSpeaking();
+    };
+  }, []);
+
+  function dismissWelcome() {
+    markWelcomeSeen();
+    setWelcomeOpen(false);
+  }
+
+  function openDrawer() {
+    setOpen(true);
+    setTab("chat");
+    setBubble(null);
+    if (!welcomeSeen()) setWelcomeOpen(true);
+  }
+
+  function closeDrawer() {
+    if (welcomeOpen) dismissWelcome();
+    setOpen(false);
+    listenRef.current?.stop();
+    stopSpeaking();
+    setState("idle");
+  }
+
+  function speak(text: string) {
+    if (muted || !text.trim()) {
+      setState("idle");
+      return;
+    }
+    setState("speaking");
+    speakReply(text, () => setState("idle"));
+  }
+
+  async function openConsentFromBlock(caught: unknown) {
+    const blocked = paidFeatureBlock(caught);
+    if (!blocked) return false;
+    const ok = await askPaidFeature(blocked.feature, blocked.hasPaymentMethod);
+    if (ok) await reloadPaid();
+    return ok;
+  }
+
+  async function send(text: string) {
+    const message = text.trim();
+    if (!message || busy) return;
+    setBusy(true);
+    setError("");
+    setState("thinking");
+    setLines((all) => [...all, { id: `u-${Date.now()}`, role: "user", text: message, messageId: null }]);
+    setDraft("");
+    setOpen(true);
+    setTab("chat");
+    if (welcomeOpen) dismissWelcome();
+    try {
+      const turn = await assistantApi.chat({
+        message,
+        threadId,
+        pathname,
+        search,
+        pageContext: {
+          ...pageContextFromDocument(pathname, search),
+          barnOffice: personaAnna ? "1" : "0",
+          stableId: active?.id ?? "",
+          stableName: active?.name ?? "",
+        },
+        barnOffice: personaAnna,
+        stableId: active?.id,
+      });
+      applyTurn(turn);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 402 && personaAnna) {
+        const ok = await openConsentFromBlock(caught);
+        if (ok) {
+          try {
+            const turn = await assistantApi.chat({
+              message,
+              threadId,
+              pathname,
+              search,
+              barnOffice: true,
+              stableId: active?.id,
+            });
+            applyTurn(turn);
+            return;
+          } catch (retryCaught) {
+            setError(retryCaught instanceof Error ? retryCaught.message : "Anna couldn't answer just now.");
+            setState("idle");
+            return;
+          }
+        }
+        setState("idle");
+        return;
+      }
+      setError(caught instanceof Error ? caught.message : personaAnna ? "Anna couldn't answer just now." : "Stayblz AI couldn't answer just now.");
+      setState("idle");
+    } finally {
+      setBusy(false);
+    }
+  }
+  sendRef.current = send;
+
+  function applyTurn(turn: AssistantTurn) {
+    if (turn.threadId) setThreadId(turn.threadId);
+    const lineId = turn.messageId || `a-${Date.now()}`;
+    setLines((all) => [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId }]);
+    setPending(turn.pendingAction);
+    setBubble({ text: turn.reply });
+    speak(turn.reply);
+    const nextPath = safeReturnTo(turn.navigateTo);
+    if (nextPath) navigate(nextPath);
+    if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
+  }
+
+  async function confirm() {
+    if (!pending || confirmLock.current) return;
+    confirmLock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (personaAnna) {
+        if (paidFailed) {
+          setError("Anna's approval couldn't be loaded. Try again.");
+          return;
+        }
+        if (!(await ensurePaid())) return;
+      }
+      await assistantApi.confirm(pending, active?.id);
+      setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null }]);
+      setPending(null);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 402 && personaAnna) {
+        const ok = await openConsentFromBlock(caught);
+        if (ok && pending) {
+          try {
+            await assistantApi.confirm(pending, active?.id);
+            setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null }]);
+            setPending(null);
+            return;
+          } catch (retryCaught) {
+            setError(retryCaught instanceof Error ? retryCaught.message : "That confirm didn't go through.");
+            return;
+          }
+        }
+        return;
+      }
+      setError(caught instanceof Error ? caught.message : "That confirm didn't go through.");
+    } finally {
+      confirmLock.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function cancelPending() {
+    if (!pending || confirmLock.current) return;
+    confirmLock.current = true;
+    try {
+      await assistantApi.cancel(pending, active?.id).catch(() => undefined);
+      setPending(null);
+      setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Cancelled. Nothing was sent.", messageId: null }]);
+    } finally {
+      confirmLock.current = false;
+    }
+  }
+
+  function listen() {
+    if (state === "listening") {
+      listenRef.current?.stop();
+      setState("idle");
+      return;
+    }
+    if (!speechSupported()) {
+      setError(personaAnna ? "This browser can't hear speech. Type to Anna instead." : "This browser can't hear speech. Type instead.");
+      setOpen(true);
+      return;
+    }
+    setError("");
+    setState("listening");
+    listenRef.current = startListening(
+      (said) => setDraft(said),
+      () => {
+        listenRef.current = null;
+        setState((current) => (current === "listening" ? "idle" : current));
+      },
+    );
+    setOpen(true);
+  }
+
+  async function rate(line: Line, rating: "up" | "down") {
+    setLines((all) => all.map((item) => (item.id === line.id ? { ...item, rating } : item)));
+    if (rating === "down") setNoteFor(line.id);
+    await assistantApi.feedback({ threadId, messageId: line.messageId, rating }).catch(() => undefined);
+  }
+
+  async function sendNote(line: Line) {
+    const correction = note.trim();
+    setNoteFor(null);
+    setNote("");
+    if (!correction) return;
+    await assistantApi.feedback({ threadId, messageId: line.messageId, rating: "down", note: correction }).catch(() => undefined);
+  }
+
+  async function addReminder() {
+    const title = customTitle.trim();
+    if (!title) return;
+    const created = await assistantApi.addReminder({ title, kind: "custom" });
+    setReminders((all) => [created, ...all.filter((item) => item.id !== created.id)]);
+    setCustomTitle("");
+  }
+
+  async function completeReminder(item: AssistantReminder) {
+    await assistantApi.completeReminder(item.id);
+    setReminders((all) => all.filter((row) => row.id !== item.id));
+    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
+  }
+
+  async function snoozeReminder(item: AssistantReminder) {
+    await assistantApi.snoozeReminder(item.id);
+    setReminders((all) => all.map((row) => (row.id === item.id ? { ...row, status: "snoozed" } : row)));
+    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
+  }
+
+  function jumpReminder(item: AssistantReminder) {
+    const path = safeReturnTo(item.path);
+    setOpen(false);
+    setBubble(null);
+    if (path) navigate(path);
+    else {
+      setOpen(true);
+      setTab("reminders");
+    }
+  }
+
+  if (hide) return null;
+
+  const amounts = pending ? pendingAmounts(pending) : [];
+  const heading = personaAnna ? "Anna" : "Stayblz AI";
+  const composerLabel = personaAnna ? "Ask Anna" : "Message Stayblz AI";
+
+  return (
+    <>
+      {bubble && !open ? (
+        <div className="ai-orb-bubble gx-glass" role="note" aria-label="Stayblz AI message">
+          <p>{bubble.text}</p>
+          <div className="ai-orb-bubble-actions">
+            {bubble.reminder ? (
+              <button type="button" className="ai-quiet" onClick={() => jumpReminder(bubble.reminder!)}>
+                {bubble.reminder.actionLabel || "Open"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ai-quiet"
+                onClick={() => {
+                  setOpen(true);
+                  setTab("chat");
+                }}
+              >
+                Open
+              </button>
+            )}
+            <button type="button" className="ai-quiet" onClick={() => setBubble(null)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        className={`ai-ask ai-orb is-compact is-${state}${due.length ? " has-due" : ""}`}
+        aria-label="Ask Stayblz AI"
+        aria-expanded={open}
+        onClick={() => {
+          if (open) closeDrawer();
+          else openDrawer();
+        }}
+      >
+        <span className="ai-orb-halo" aria-hidden="true" />
+        <span className="ai-orb-rings" aria-hidden="true" />
+        <span className="ai-orb-sphere" aria-hidden="true">
+          <span className="ai-orb-aurora">
+            <span className="ai-orb-lobe is-emerald" />
+            <span className="ai-orb-lobe is-cobalt" />
+            <span className="ai-orb-lobe is-aqua" />
+          </span>
+          <span className="ai-orb-sheen" />
+        </span>
+        {due.length ? <span className="ai-orb-badge">{due.length > 9 ? "9+" : due.length}</span> : null}
+      </button>
+
+      {open
+        ? createPortal(
+            <>
+              <button type="button" className="ai-scrim" aria-label="Close Stayblz AI" onClick={closeDrawer} />
+              <aside
+                className={`ai-drawer ai-orb-drawer gx-glass gx-layer${personaAnna ? " anna-panel" : ""}`}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+              >
+                <header className="ai-drawer-head">
+                  <div className="ai-drawer-title ai-orb-title">
+                    {personaAnna ? <AnnaAvatar size={36} /> : <StayblzAiIcon size={32} />}
+                    <div>
+                      <p className="ai-micro">{personaAnna ? "Barn Office" : "Stayblz AI"}</p>
+                      <h2 id={titleId}>{heading}</h2>
+                      {personaAnna ? <p className="ai-copy">Barn billing, owners, and nominations</p> : <p className="ai-copy">Ask, speak, or jump to a due task.</p>}
+                    </div>
+                  </div>
+                  <div className="ai-orb-head-actions">
+                    <button
+                      type="button"
+                      className="ai-quiet ai-orb-help"
+                      aria-label="What can you do?"
+                      onClick={() => {
+                        setTab("chat");
+                        setWelcomeOpen(true);
+                      }}
+                    >
+                      ?
+                    </button>
+                    <button
+                      type="button"
+                      className="ai-quiet"
+                      aria-pressed={!muted}
+                      onClick={() => {
+                        const next = !muted;
+                        setMuted(next);
+                        writeMuted(next);
+                        if (next) stopSpeaking();
+                      }}
+                    >
+                      {muted ? "Unmute" : "Mute"}
+                    </button>
+                    <button ref={closeRef} type="button" className="ai-quiet" onClick={closeDrawer}>
+                      Close
+                    </button>
+                  </div>
+                </header>
+                <div className="ai-orb-tabs" role="tablist" aria-label="Stayblz AI">
+                  <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}>
+                    Chat
+                  </button>
+                  <button type="button" role="tab" aria-selected={tab === "reminders"} onClick={() => setTab("reminders")}>
+                    Reminders{due.length ? ` (${due.length})` : ""}
+                  </button>
+                </div>
+                <div className={`ai-drawer-body${personaAnna ? " anna-log" : ""}`} ref={logRef}>
+                  {showPricing && personaAnna ? (
+                    <AnnaShowcase
+                      offer={annaStatus?.offer}
+                      statusFailed={statusFailed}
+                      onApprove={() => {
+                        void ensurePaid().then((ok) => {
+                          if (ok) setShowPricing(false);
+                        });
+                      }}
+                    />
+                  ) : tab === "reminders" ? (
+                    <section className="ai-orb-reminders" aria-label="Reminders">
+                      {reminders.length === 0 ? <p className="ai-copy">No due reminders right now.</p> : null}
+                      {reminders.map((item) => (
+                        <article key={item.id} className="ai-orb-reminder">
+                          <p className="ai-micro">{reminderKindLabel(item.kind)}</p>
+                          <strong>{item.title}</strong>
+                          {item.body ? <p>{item.body}</p> : null}
+                          {item.dueAt ? <p className="ai-copy">Due {item.dueAt}</p> : null}
+                          <div className="ai-orb-reminder-actions">
+                            <button type="button" className="ai-go" onClick={() => jumpReminder(item)}>
+                              {item.actionLabel || "Open"}
+                            </button>
+                            <button type="button" className="ai-quiet" onClick={() => void snoozeReminder(item)}>
+                              Snooze
+                            </button>
+                            <button type="button" className="ai-quiet" onClick={() => void completeReminder(item)}>
+                              Done
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                      <form
+                        className="ai-orb-add"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void addReminder();
+                        }}
+                      >
+                        <input value={customTitle} onChange={(event) => setCustomTitle(event.target.value)} placeholder="Add a reminder" aria-label="Add a reminder" maxLength={160} />
+                        <button type="submit" className="ai-quiet" disabled={!customTitle.trim()}>
+                          Add
+                        </button>
+                      </form>
+                    </section>
+                  ) : (
+                    <>
+                      {personaAnna && paidFeature && !paidFeature.approved ? (
+                        <p className="anna-price-link">
+                          <button type="button" className="bl-link" onClick={() => setShowPricing(true)}>
+                            See Anna pricing and details
+                          </button>
+                        </p>
+                      ) : null}
+                      {welcomeOpen ? (
+                        <section className="ai-orb-welcome" aria-label="What Stayblz AI can do">
+                          <div className="ai-orb-welcome-head">
+                            <strong>What Stayblz AI can do</strong>
+                            <button type="button" className="ai-quiet" onClick={dismissWelcome}>
+                              Got it
+                            </button>
+                          </div>
+                          <ul>
+                            {WELCOME_POINTS.map((point) => (
+                              <li key={point.title}>
+                                <b>{point.title}</b>
+                                <span>{point.text}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="anna-prompts">
+                            {welcomePrompts(personaAnna).map((prompt) => (
+                              <button
+                                key={prompt}
+                                type="button"
+                                className="ai-quiet"
+                                onClick={() => {
+                                  dismissWelcome();
+                                  void send(prompt);
+                                }}
+                              >
+                                {prompt}
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      ) : null}
+                      {lines.length === 0 ? (
+                        <div className="ai-orb-msg">
+                          {personaAnna ? <AnnaAvatar size={32} /> : <StayblzAiIcon size={28} />}
+                          <p className="ai-orb-line">
+                            {personaAnna
+                              ? annaStatus?.welcome ?? "Hi, I'm Anna. Ask me who owes money, or how Barn Office works."
+                              : "Hi, I'm Stayblz AI. Ask me about this page, a due task, or where to go next."}
+                          </p>
+                        </div>
+                      ) : null}
+                      {personaAnna && annaStatus?.checklist && annaStatus.checklist.done < annaStatus.checklist.total && lines.length === 0 ? (
+                        <div className="anna-card">
+                          <strong>Setup checklist</strong>
+                          <p>
+                            {annaStatus.checklist.done} of {annaStatus.checklist.total} done
+                          </p>
+                          <button type="button" className="ai-quiet" onClick={() => void send("Walk me through Barn Office setup")}>
+                            Walk me through setup
+                          </button>
+                        </div>
+                      ) : null}
+                      {lines.map((line) => (
+                        <div key={line.id} className={`ai-orb-msg${line.role === "user" ? " is-user" : ""}`}>
+                          {line.role === "assistant" ? personaAnna ? <AnnaAvatar size={32} /> : <StayblzAiIcon size={28} /> : null}
+                          <div>
+                            <p className="ai-orb-line">{line.text}</p>
+                            {line.role === "assistant" ? (
+                              <div className="ai-orb-feedback">
+                                <button type="button" className="ai-quiet" aria-pressed={line.rating === "up"} onClick={() => void rate(line, "up")}>
+                                  Helpful
+                                </button>
+                                <button type="button" className="ai-quiet" aria-pressed={line.rating === "down"} onClick={() => void rate(line, "down")}>
+                                  Not helpful
+                                </button>
+                              </div>
+                            ) : null}
+                            {noteFor === line.id ? (
+                              <form
+                                className="ai-orb-note"
+                                onSubmit={(event) => {
+                                  event.preventDefault();
+                                  void sendNote(line);
+                                }}
+                              >
+                                <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="What should I change?" aria-label="Correction note" maxLength={240} />
+                                <button type="submit" className="ai-quiet">
+                                  Send note
+                                </button>
+                              </form>
+                            ) : null}
+                          </div>
+                        </div>
+                      ))}
+                      {pending ? (
+                        <div className="anna-card" role="group" aria-label={personaAnna ? "Confirm with Anna" : "Confirm with Stayblz AI"}>
+                          <strong>{pending.title}</strong>
+                          <p>{pending.summary}</p>
+                          {amounts.map((row) => (
+                            <p key={row}>{row}</p>
+                          ))}
+                          <div className="anna-actions">
+                            <button type="button" className="btn btn-primary" onClick={() => void confirm()} disabled={busy}>
+                              {pending.confirmLabel}
+                            </button>
+                            <button type="button" className="btn btn-quiet" onClick={() => void cancelPending()} disabled={busy}>
+                              Not now
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                      {lines.length === 0 ? (
+                        <div className="anna-prompts">
+                          {chips.map((prompt) => (
+                            <button key={prompt} type="button" className="ai-quiet" onClick={() => void send(prompt)}>
+                              {prompt}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                      {error ? (
+                        <p className="bl-error" role="alert">
+                          {error}
+                        </p>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+                {tab === "chat" && !showPricing ? (
+                  <form
+                    className="ai-orb-compose anna-compose"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void send(draft);
+                    }}
+                  >
+                    <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={composerLabel} aria-label={composerLabel} maxLength={500} />
+                    <button type="button" className="ai-quiet" onClick={listen} disabled={busy} aria-pressed={state === "listening"}>
+                      {state === "listening" ? "Listening…" : "Speak"}
+                    </button>
+                    <button type="submit" className="ai-go" disabled={busy || !draft.trim()}>
+                      Send
+                    </button>
+                  </form>
+                ) : null}
+              </aside>
+            </>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
+
+/** Kept so older imports still resolve. The global launcher is the orb. */
+export function AskStayblz() {
+  return <StayblzAiOrb />;
+}
