@@ -23,3 +23,13 @@ export function payoutStatusLabel(status: string): string {
 export function statusWords(value: string): string {
   return value.replace(/_/g, " ");
 }
+
+/** Challenge Connect labels stay honest: Stripe for Challenge payouts is still test-mode onboarding. */
+export function connectStatusLabel(status: string): string {
+  const raw = status.trim().toLowerCase().replace(/\s+/g, "_");
+  if (raw === "ready") return "Connect ready";
+  if (raw === "pending" || raw === "pending_verification" || raw === "restricted") {
+    return "Challenge Connect setup pending";
+  }
+  return "Challenge Connect onboarding pending";
+}

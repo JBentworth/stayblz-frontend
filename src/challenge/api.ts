@@ -25,7 +25,6 @@ import {
   parseLeaderboard,
   parseMyBarn,
   parseMyStallionSlot,
-  parseMyStallionSlots,
   parseNominateResponse,
   parseNominationCatalog,
   parsePayoutLedger,
@@ -36,6 +35,7 @@ import {
   parseVerificationResult,
   parseYearPoolSummary,
 } from "./parse";
+import { mySlotsFromLiveRead } from "./mySlots";
 import { challengeHorseProfilePath, challengeLeaderboardPath, challengePoolSummaryPath } from "./query";
 import { currentQuarterId, isQuarterId, resolveActiveQuarter, yearFromQuarter } from "./quarter";
 import type {
@@ -284,25 +284,10 @@ export async function fetchPricingQuote(maresBred = DEFAULT_MARES_BRED, signal?:
 export async function fetchMySlots(signal?: AbortSignal): Promise<MyStallionSlotList> {
   if (challengeUsesMock()) return mockMySlots();
   try {
-    return parseMyStallionSlots(await readLive("/api/challenge/my-slots", signal));
+    return mySlotsFromLiveRead({ ok: true, body: await readLive("/api/challenge/my-slots", signal) });
   } catch (error) {
     if (isAbortError(error, signal)) throw error;
-    const catalog = await fetchNominationCatalog(signal);
-    return {
-      slots: catalog.slots.map((slot, index) => ({
-        slotId: slot.sireSlotId || slot.id,
-        slotNumber: index + 1,
-        stallionName: slot.stallionName,
-        equibaseSireId: slot.equibaseSireId ?? "",
-        breed: "",
-        wave: "founding_tier3",
-        lockedRenewalFee: 0,
-        maresBred: 0,
-        swapsUsed: 0,
-        swapsAllowed: 1,
-        status: slot.status,
-      })),
-    };
+    return mySlotsFromLiveRead({ ok: false });
   }
 }
 

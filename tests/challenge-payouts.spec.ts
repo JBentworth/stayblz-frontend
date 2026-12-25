@@ -99,6 +99,7 @@ test("nomination requires a participant state and official rules before checkout
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge/nominate");
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Moonflash Jewel/ }).click();
   await page.getByLabel("No papers yet — pending registration").check();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByLabel("Participant state")).toBeVisible();
@@ -157,6 +158,7 @@ test("light-mode payout and nominate screenshots at 1280 and 390", async ({ page
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge/nominate");
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Moonflash Jewel/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Participant state").selectOption("OK");
   await page.getByLabel("I accept the official Stayblz Racing Challenge rules (2026-v1)").check();

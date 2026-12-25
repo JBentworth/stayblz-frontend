@@ -10,7 +10,7 @@ import MyStallionSlots from "./MyStallionSlots";
 import { challengeUsesMock } from "./config";
 import { moneyExact, ordinal } from "./format";
 import OwnershipVerifyPanel from "./OwnershipVerifyPanel";
-import { ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL, statusWords } from "./ownershipUi";
+import { connectStatusLabel, ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL } from "./ownershipUi";
 import W9PayoutReadiness from "./W9PayoutReadiness";
 import { w9Pill } from "./w9Ui";
 import type { MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
@@ -91,7 +91,7 @@ export default function PayoutLedgerPage() {
         <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>Payout ledger</h1>
         <p className="sq-lede">
-          Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.
+          Stakeholder amounts for this quarter, with ownership verification, W-9, and Challenge Connect status. Awards stay held until the related party is verified. Challenge payout onboarding stays in Stripe test mode until it is approved.
         </p>
         {mockMode ? <p className="sq-mock-pill">Mock live data</p> : null}
         <nav className="sq-subnav" aria-label="Challenge pages">
@@ -142,7 +142,7 @@ export default function PayoutLedgerPage() {
                     <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
                     <span className={`sq-pill sq-pill-${w9Pill(card.w9Status).tone}`}>{w9Pill(card.w9Status).text}</span>
                     <span className={`sq-pill sq-pill-${card.connectStatus === "ready" ? "ok" : "warn"}`}>
-                      Connect {statusWords(card.connectStatus)}
+                      {connectStatusLabel(card.connectStatus)}
                     </span>
                   </div>
                 </article>
@@ -175,7 +175,7 @@ export default function PayoutLedgerPage() {
                             <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
                             <span className={`sq-pill sq-pill-${w9Pill(item.w9Status).tone}`}>{w9Pill(item.w9Status).text}</span>
                             <span className={`sq-pill sq-pill-${item.connectStatus === "ready" ? "ok" : "warn"}`}>
-                              Connect {statusWords(item.connectStatus)}
+                              {connectStatusLabel(item.connectStatus)}
                             </span>
                           </div>
                           <p className="sq-pool-sub">

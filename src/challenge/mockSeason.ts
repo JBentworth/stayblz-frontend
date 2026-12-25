@@ -3,6 +3,7 @@ import { currentQuarterId, isQuarterId } from "./quarter";
 const QUARTER_KEY = "stayblz.challenge.mockActiveQuarter";
 const EMPTY_KEY = "stayblz.challenge.mockEmptySeason";
 const EMPTY_STALLIONS_KEY = "stayblz.challenge.mockEmptyStallions";
+const EMPTY_DIVISION_KEY = "stayblz.challenge.mockEmptyDivision";
 
 function readStorage(key: string): string | null {
   try {
@@ -27,4 +28,9 @@ export function mockSeasonIsEmpty(): boolean {
 /** Mock pre-enrollment stallion book. Playwright can set this to cover the empty-sire path. */
 export function mockStallionsAreEmpty(): boolean {
   return readStorage(EMPTY_STALLIONS_KEY) === "1";
+}
+
+/** Playwright can empty one division while the rest of the season still has horses. */
+export function mockDivisionIsEmpty(division: string): boolean {
+  return readStorage(EMPTY_DIVISION_KEY) === division;
 }
