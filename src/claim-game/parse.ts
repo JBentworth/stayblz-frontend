@@ -235,6 +235,16 @@ export type ClaimEntry = {
   matchType: "" | "exact" | "closest";
   /** Why a closest-match pick missed the active scout rules. */
   missedRules: string[];
+  /** Pool-relative score 1–100. Null when the picks payload omitted it. */
+  relativeValueScore: number | null;
+  /** Share of the evaluated pool this horse beats, 0–100. Null when omitted. */
+  percentile: number | null;
+  /** Rank from the top as a percent of the evaluated pool. `3` means top 3%. */
+  topPercent: number | null;
+  /** 1–5 relative value tier. Null when the payload omitted it. */
+  valueTier: 1 | 2 | 3 | 4 | 5 | null;
+  valueTierLabel: string;
+  valueTierPhrase: string;
 };
 
 export type ClaimReport = {
@@ -924,7 +934,38 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     sortIndex: facts.sortIndex,
     matchType: matchTypeFromRow(flat, obj),
     missedRules: textList(flat.missedRules ?? flat.missed_rules ?? obj.missedRules ?? obj.missed_rules),
+    ...relativeValueFields(flat, obj),
     ...raceExtras(flat, record(flat.value) ?? record(obj.value)),
+  };
+}
+
+const VALUE_TIER_LABELS: Record<1 | 2 | 3 | 4 | 5, string> = {
+  5: "Rare Standout",
+  4: "Strong Value",
+  3: "Solid Value",
+  2: "Playable",
+  1: "Watchlist",
+};
+
+function valueTierOf(value: unknown): 1 | 2 | 3 | 4 | 5 | null {
+  const n = num(value);
+  if (n === 1 || n === 2 || n === 3 || n === 4 || n === 5) return n;
+  return null;
+}
+
+function relativeValueFields(flat: Record<string, unknown>, obj: Record<string, unknown>) {
+  const nested = record(flat.value) ?? record(obj.value);
+  const sources = [flat, obj, nested];
+  const valueTier = valueTierOf(firstPresent(sources, ["valueTier", "value_tier"]));
+  const label = pick(flat, ["valueTierLabel", "value_tier_label"]) || pick(obj, ["valueTierLabel", "value_tier_label"]) || (nested ? pick(nested, ["valueTierLabel", "value_tier_label"]) : "");
+  const phrase = pick(flat, ["valueTierPhrase", "value_tier_phrase"]) || pick(obj, ["valueTierPhrase", "value_tier_phrase"]) || (nested ? pick(nested, ["valueTierPhrase", "value_tier_phrase"]) : "");
+  return {
+    relativeValueScore: num(firstPresent(sources, ["relativeValueScore", "relative_value_score"])),
+    percentile: num(firstPresent(sources, ["percentile"])),
+    topPercent: num(firstPresent(sources, ["topPercent", "top_percent"])),
+    valueTier,
+    valueTierLabel: label || (valueTier ? VALUE_TIER_LABELS[valueTier] : ""),
+    valueTierPhrase: phrase,
   };
 }
 
@@ -1310,6 +1351,12 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.saleRatio == null) next.saleRatio = extra.saleRatio;
   if (!next.saleNote) next.saleNote = extra.saleNote;
   if (next.valueScore == null) next.valueScore = extra.valueScore;
+  if (next.relativeValueScore == null) next.relativeValueScore = extra.relativeValueScore;
+  if (next.percentile == null) next.percentile = extra.percentile;
+  if (next.topPercent == null) next.topPercent = extra.topPercent;
+  if (next.valueTier == null) next.valueTier = extra.valueTier;
+  if (!next.valueTierLabel) next.valueTierLabel = extra.valueTierLabel;
+  if (!next.valueTierPhrase) next.valueTierPhrase = extra.valueTierPhrase;
   if (!next.whyValue) next.whyValue = extra.whyValue;
   if (!next.profilePath) next.profilePath = extra.profilePath;
   if (!next.trainerTrackStats && extra.trainerTrackStats) next.trainerTrackStats = extra.trainerTrackStats;
@@ -2037,6 +2084,12 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     salesHistoryText: "",
     matchType: "",
     missedRules: [],
+    relativeValueScore: null,
+    percentile: null,
+    topPercent: null,
+    valueTier: null,
+    valueTierLabel: "",
+    valueTierPhrase: "",
   };
 }
 
