@@ -145,10 +145,11 @@ export const claimApi = {
       pool: pool.length ? pool : parsed.picks,
     };
   },
-  preferences: async (): Promise<ScoutRules | null> => {
+  preferences: async (signal?: AbortSignal): Promise<ScoutRules | null> => {
     try {
-      return normalizeScoutRules(await api.get<unknown>("/api/claim-game/preferences"));
+      return normalizeScoutRules(await api.get<unknown>("/api/claim-game/preferences", { signal }));
     } catch (error) {
+      if (signal?.aborted) throw error;
       if (isMissingRoute(error)) return null;
       throw error;
     }

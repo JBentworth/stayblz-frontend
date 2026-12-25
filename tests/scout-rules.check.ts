@@ -12,6 +12,7 @@ import {
   rulesBody,
   rulesQuery,
   rulesSummaryChips,
+  sameScoutRules,
   scoutRulesActive,
   type ScoutRules,
   type SexRule,
@@ -28,6 +29,13 @@ test("career starts read from a record line", () => {
   assert.equal(horse.careerStarts, 11);
   assert.equal(careerStartsOf(horse), 11);
   assert.equal(entry({ careerStarts: 4, recordLine: "" }).careerStarts, 4);
+});
+
+test("same scout rules ignore sex order", () => {
+  const left: ScoutRules = { ...DEFAULT_SCOUT_RULES, sexes: ["gelding", "horse_colt"] };
+  const right: ScoutRules = { ...DEFAULT_SCOUT_RULES, sexes: ["horse_colt", "gelding"] };
+  assert.equal(sameScoutRules(left, right), true);
+  assert.equal(sameScoutRules(left, { ...right, blackType: "own_only" }), false);
 });
 
 test("excluding geldings and black-type only keep exact matches in the main list", () => {

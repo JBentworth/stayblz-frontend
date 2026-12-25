@@ -214,6 +214,17 @@ export function normalizeScoutRules(value: unknown): ScoutRules {
   };
 }
 
+export function sameScoutRules(left: ScoutRules, right: ScoutRules): boolean {
+  return (
+    left.blackType === right.blackType &&
+    left.maxStarts === right.maxStarts &&
+    left.maxClaimTag === right.maxClaimTag &&
+    left.maxAge === right.maxAge &&
+    left.sexes.length === right.sexes.length &&
+    left.sexes.every((sex) => right.sexes.includes(sex))
+  );
+}
+
 export function scoutRulesActive(rules: ScoutRules): boolean {
   const sexActive = rules.sexes.length > 0 && rules.sexes.length < ALL_SEXES.length;
   return sexActive || rules.blackType !== "any" || rules.maxStarts != null || rules.maxClaimTag != null || rules.maxAge != null;

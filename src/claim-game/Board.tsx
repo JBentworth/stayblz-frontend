@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
+import { DATA_TIMEOUT_MS, runTimed } from "../components/load/useTimedLoad";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
-import { isAbortError } from "./cardDisplay";
+import { mergeAbortSignals } from "./cardDisplay";
 import PickCard, { BlackTypeBlock } from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import TrackTrainers from "./TrackTrainers";
@@ -36,6 +37,7 @@ import {
   matchCountLabel,
   readStoredScoutRules,
   removeScoutRule,
+  sameScoutRules,
   scoutRulesActive,
   writeStoredScoutRules,
   type RankedPick,
@@ -145,7 +147,10 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     setLoading(true);
     setError("");
     try {
-      const weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow);
+      const weekly = await runTimed(
+        (signal) => claimApi.picks(20, nextRules, mergeAbortSignals(signal, controller.signal), nextWindow),
+        DATA_TIMEOUT_MS,
+      );
       if (controller.signal.aborted) return;
       if (!weekly) {
         setPicks(null);
@@ -155,7 +160,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       setPicks(weekly);
       setBoard(boardFromWeekly(weekly, nextRules));
     } catch (reason: unknown) {
-      if (isAbortError(reason, controller.signal)) return;
+      if (controller.signal.aborted) return;
       const href = paymentRequired(reason);
       if (href) {
         onPayment(href);
@@ -170,10 +175,12 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   useEffect(() => {
     let gone = false;
     const boot = new AbortController();
+    const local = readStoredScoutRules();
+    const firstPicks = loadPicks(local, dayWindow);
     (async () => {
-      let next = readStoredScoutRules();
+      let next = local;
       try {
-        const remote = await claimApi.preferences();
+        const remote = await claimApi.preferences(boot.signal);
         if (remote) {
           next = remote;
           writeStoredScoutRules(remote);
@@ -184,7 +191,9 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       if (gone || boot.signal.aborted) return;
       setRules(next);
       setDraft(next);
-      await loadPicks(next, dayWindow);
+      if (!sameScoutRules(next, local)) await loadPicks(next, dayWindow);
+      if (gone || boot.signal.aborted) return;
+      await firstPicks;
       if (gone || boot.signal.aborted) return;
       await reloadWatch();
     })();

@@ -1,5 +1,8 @@
 # Rollback
 
+## SB-054 Claim Game load timeouts
+Before merge, `main` was `0a63efdf76e9821ed07437248520392b10825523`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the untimed Claim Game status, picks, and dashboard standouts loads, including the sequential scout-rules wait on the weekly board. No schema, flag, or production data change.
+
 ## SB-063 Stripe Connect and payout readiness
 Before merge, `main` was `51e368964326d14851dff013930e160d92d0995b`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Barn Office Stripe Connect & Payout Readiness card from Overview and Payouts, and restores invoice Save draft without the in-flight submit lock. No schema, flag, or production data change.
 
