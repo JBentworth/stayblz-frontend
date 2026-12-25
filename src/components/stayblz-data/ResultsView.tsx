@@ -569,14 +569,16 @@ function FallbackResults() {
 
   const openRace = (meeting: Meeting, r: MeetingRace) => {
     if (!meeting.slug || r.number === null) return;
-    setRace({
+    const where = {
       date: meeting.date,
       code: meeting.raceCode,
       tz: meeting.timezone,
       track: meeting.slug,
       race: r.number,
       country: meeting.country ?? "us",
-    });
+    };
+    formFav.prefetchRace(where);
+    setRace(where);
   };
 
   return (
@@ -629,7 +631,23 @@ function FallbackResults() {
                           <ul className="sd-ff-races">
                             {meeting.races.map((r) => (
                               <li key={r.number} className="sd-ff-race">
-                                <button type="button" className="sd-ff-race-open" onClick={() => openRace(meeting, r)} disabled={r.number === null}>
+                                <button
+                                  type="button"
+                                  className="sd-ff-race-open"
+                                  onClick={() => openRace(meeting, r)}
+                                  onPointerEnter={() => {
+                                    if (!meeting.slug || r.number === null) return;
+                                    formFav.prefetchRace({
+                                      date: meeting.date,
+                                      code: meeting.raceCode,
+                                      tz: meeting.timezone,
+                                      track: meeting.slug,
+                                      race: r.number,
+                                      country: meeting.country ?? "us",
+                                    });
+                                  }}
+                                  disabled={r.number === null}
+                                >
                                   <span className="sd-ff-rno">R{r.number}</span>
                                   <span className="sd-ff-rmain">
                                     <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>

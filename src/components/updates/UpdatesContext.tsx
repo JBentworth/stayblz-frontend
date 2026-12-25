@@ -3,6 +3,7 @@ import { api } from "../../api";
 import { useAuth } from "../../auth";
 import type { User } from "../../types";
 import type { UpdateFeed, UpdatePost } from "./types";
+import { afterShellIdle } from "../../shellIdle";
 
 interface UpdatesState {
   /** Newest posts (first page), or null until loaded. */
@@ -42,21 +43,27 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    api
-      .get<UpdateFeed>("/api/updates?limit=12", { signal: controller.signal })
-      .then((feed) => {
-        if (controller.signal.aborted || !Array.isArray(feed?.updates)) return;
-        // Pinned posts can be older than the first page; keep both, newest first, once each.
-        const seen = new Set<string>();
-        const merged = [...(feed.pinned ?? []), ...feed.updates]
-          .filter((post) => !seen.has(post.id) && seen.add(post.id))
-          .sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""));
-        setRecent(merged);
-      })
-      .catch(() => {
-        /* Updates are optional; the page itself shows loading and errors. */
-      });
-    return () => controller.abort();
+    const stopIdle = afterShellIdle(() => {
+      if (controller.signal.aborted) return;
+      api
+        .get<UpdateFeed>("/api/updates?limit=12", { signal: controller.signal })
+        .then((feed) => {
+          if (controller.signal.aborted || !Array.isArray(feed?.updates)) return;
+          // Pinned posts can be older than the first page; keep both, newest first, once each.
+          const seen = new Set<string>();
+          const merged = [...(feed.pinned ?? []), ...feed.updates]
+            .filter((post) => !seen.has(post.id) && seen.add(post.id))
+            .sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? ""));
+          setRecent(merged);
+        })
+        .catch(() => {
+          /* Updates are optional; the page itself shows loading and errors. */
+        });
+    });
+    return () => {
+      stopIdle();
+      controller.abort();
+    };
   }, [user?.id, attempt]);
 
   const server = user?.preferences;

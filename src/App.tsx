@@ -3,7 +3,8 @@ import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-rou
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
 import { useAuth } from "./auth";
-const Layout = lazy(() => import("./components/Layout"));
+const loadLayout = () => import("./components/Layout");
+const Layout = lazy(loadLayout);
 import Login from "./pages/Login";
 import StartupLoader from "./components/StartupLoader";
 import PageLoading from "./components/ui/PageLoading";
@@ -107,9 +108,18 @@ const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin
 const NominationTrack = page(() => import("./nominations/TrackPage"));
 const ClaimGame = page(() => import("./claim-game/ClaimGamePage"));
 const StayblzAi = page(() => import("./ai/AiPage"));
+const SupremeQChallenge = page(() => import("./challenge/LeaderboardPage"));
+const SupremeQNominate = page(() => import("./challenge/NominationPage"));
+const SupremeQPayouts = page(() => import("./challenge/PayoutLedgerPage"));
 
-// Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
-if (sessionHint() === "in") Dashboard.preload();
+function preloadActiveRoute(pathname: string) {
+  void loadLayout();
+  if (pathname.startsWith("/stayblz-data")) StayblzData.preload();
+  else if (pathname === "/" || pathname.startsWith("/dashboard") || pathname === "/login" || pathname === "/signup") Dashboard.preload();
+}
+
+// Signed in the last time this device knew: the frame and the page being opened download together.
+if (sessionHint() === "in") preloadActiveRoute(typeof window === "undefined" ? "" : window.location.pathname);
 
 function PPLoginRedirect() {
   const { pathname: oldPathname, search } = useLocation();
@@ -168,8 +178,11 @@ export default function App() {
 
   // Once the first screen is up, fetch the other pages quietly so moving around doesn't wait.
   useEffect(() => {
-    if (!loading && user) preloadPages();
-  }, [loading, user]);
+    if (!loading && user) {
+      preloadActiveRoute(pathname);
+      preloadPages();
+    }
+  }, [loading, user, pathname]);
 
   useEffect(() => {
     if (pathname.startsWith("/h/")) PublicHorse.preload();
@@ -406,6 +419,9 @@ export default function App() {
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />
         <Route path="/claim-game" element={<ClaimGame />} />
+        <Route path="/challenge" element={<SupremeQChallenge />} />
+        <Route path="/challenge/nominate" element={<SupremeQNominate />} />
+        <Route path="/challenge/payouts" element={<SupremeQPayouts />} />
         <Route path="/ai" element={<StayblzAi />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />

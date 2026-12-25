@@ -198,23 +198,33 @@ function MeetingsView({
   const [race, setRace] = useState<RaceWhere | null>(null);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const [openMeetingKey, setOpenMeetingKey] = useState<string | null>(null);
-  const openRace = (meeting: Meeting, r: MeetingRace) => {
-    if (!meeting.slug || r.number === null) return;
-    setHorse(null);
-    setRace({
+  const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
+    if (!meeting.slug || r.number === null) return null;
+    return {
       date: meeting.date,
       code: meeting.raceCode,
       tz: meeting.timezone,
       track: meeting.slug,
       race: r.number,
       country: meeting.country ?? "us",
-    });
+    };
+  };
+  const prefetchRace = (meeting: Meeting, r: MeetingRace) => {
+    const where = raceWhere(meeting, r);
+    if (where) formFav.prefetchRace(where);
+  };
+  const openRace = (meeting: Meeting, r: MeetingRace) => {
+    const where = raceWhere(meeting, r);
+    if (!where) return;
+    formFav.prefetchRace(where);
+    setHorse(null);
+    setRace(where);
   };
   const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
   const meetings = useTimedLoad(
-    `meetings:${query}`,
+    features.settled ? `meetings:${query}` : "",
     (signal) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal),
-    [query, features.ready],
+    [query, features.settled],
     MEETINGS_TIMEOUT_MS,
   );
   const data = meetings.data;
@@ -303,7 +313,7 @@ function MeetingsView({
         ? `${dateLabel(groups[0].date)} · ${shown.length} ${meetingWord(shown.length)}`
         : `${dateLabel(groups[0].date, "short")} – ${dateLabel(groups[groups.length - 1].date, "short")} · ${shown.length} meetings`;
 
-  if (!features.ready) return <Skeletons kind="card" count={6} />;
+  if (!features.ready || !features.settled) return <Skeletons kind="card" count={6} />;
 
   return (
     <>
@@ -406,6 +416,7 @@ function MeetingsView({
               details={raceCards}
               onBack={() => setOpenMeetingKey(null)}
               onRace={(r) => openRace(openMeeting, r)}
+              onPrefetch={(r) => prefetchRace(openMeeting, r)}
             />
           ) : (
             <section className="sd-list sd-ff-by-date" aria-label="Meetings by date">
@@ -548,12 +559,14 @@ function MeetingRacePanel({
   details,
   onBack,
   onRace,
+  onPrefetch,
 }: {
   meeting: Meeting;
   query: string;
   details: Map<string, RaceDetail>;
   onBack: () => void;
   onRace: (r: MeetingRace) => void;
+  onPrefetch: (r: MeetingRace) => void;
 }) {
   const races = filterMeetingRaces(meeting, query, details);
   const listId = `ff-${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
@@ -566,7 +579,7 @@ function MeetingRacePanel({
         <MeetingHead meeting={meeting} open />
         <ul className="sd-ff-races" id={listId}>
           {races.map((r) => (
-            <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} />
+            <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onPrefetch={onPrefetch} />
           ))}
         </ul>
       </div>
@@ -574,14 +587,31 @@ function MeetingRacePanel({
   );
 }
 
-function RaceRow({ meeting, race, onRace }: { meeting: Meeting; race: MeetingRace; onRace: (r: MeetingRace) => void }) {
+function RaceRow({
+  meeting,
+  race,
+  onRace,
+  onPrefetch,
+}: {
+  meeting: Meeting;
+  race: MeetingRace;
+  onRace: (r: MeetingRace) => void;
+  onPrefetch: (r: MeetingRace) => void;
+}) {
   const surface = textField(race, ["surface", "trackSurface", "track_surface"]);
   const meta = raceRowMeta(race, { clock: clock(race.startTime), distance: usDistance(race.distance), surface });
   const raceNumber = race.number;
   return (
     <li className="sd-ff-race">
       <div className="sd-ff-race-card">
-        <button type="button" className="sd-ff-race-open" onClick={() => onRace(race)} disabled={race.number === null}>
+        <button
+          type="button"
+          className="sd-ff-race-open"
+          onClick={() => onRace(race)}
+          onPointerEnter={() => onPrefetch(race)}
+          onFocus={() => onPrefetch(race)}
+          disabled={race.number === null}
+        >
           <span className="sd-ff-rno">R{race.number}</span>
           <span className="sd-ff-rmain">
             <span className="sd-ff-rname">{race.name ?? `Race ${race.number}`}</span>
@@ -624,6 +654,8 @@ function RaceRow({ meeting, race, onRace }: { meeting: Meeting; race: MeetingRac
             className="sd-ff-go-btn"
             aria-label={`Open race ${race.number}`}
             onClick={() => onRace(race)}
+            onPointerEnter={() => onPrefetch(race)}
+            onFocus={() => onPrefetch(race)}
             disabled={race.number === null}
           >
             <span className="sd-ff-go" aria-hidden="true">

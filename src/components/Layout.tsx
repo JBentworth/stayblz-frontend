@@ -48,6 +48,7 @@ import {
   type TabId,
 } from "./tabBar";
 import { AiProvider, useAi } from "../ai/context";
+import { afterShellIdle } from "../shellIdle";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
 import AiDrawer from "../ai/AiDrawer";
 import StayblzAiOrb from "../ai/StayblzAiOrb";
@@ -148,6 +149,16 @@ const ClaimIcon = () => (
     <path d="M8 4h8a1 1 0 0 1 1 1v2H7V5a1 1 0 0 1 1-1z" />
     <path d="M7 7h10l-1 13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1L7 7z" />
     <path d="M10 11h4" />
+  </svg>
+);
+const ChallengeIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M8 4h8v3a4 4 0 0 1-8 0V4z" />
+    <path d="M8 5H5.5A2.5 2.5 0 0 0 8 8.5" />
+    <path d="M16 5h2.5A2.5 2.5 0 0 1 16 8.5" />
+    <path d="M12 11v3" />
+    <path d="M9 20h6" />
+    <path d="M10 14h4v3a2 2 0 0 1-4 0v-3z" />
   </svg>
 );
 const AiIcon = () => <StayblzAiIcon size={28} />;
@@ -312,6 +323,7 @@ const GROUPS = [
       { to: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
+      { to: "/challenge", label: "Supreme Q", icon: <ChallengeIcon /> },
       { to: "/ai", label: "Stayblz AI", icon: <AiIcon />, ai: true },
     ],
   },
@@ -376,17 +388,20 @@ function useClaimLive() {
   const [live, setLive] = useState<boolean | null>(null);
   useEffect(() => {
     let gone = false;
-    api
-      .get<unknown>("/api/claim-game/status", { background: true })
-      .then((body) => {
-        const parsed = parseClaimStatus(body);
-        if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
-      })
-      .catch(() => {
-        if (!gone) setLive(false);
-      });
+    const stopIdle = afterShellIdle(() => {
+      api
+        .get<unknown>("/api/claim-game/status", { background: true })
+        .then((body) => {
+          const parsed = parseClaimStatus(body);
+          if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
+        })
+        .catch(() => {
+          if (!gone) setLive(false);
+        });
+    });
     return () => {
       gone = true;
+      stopIdle();
     };
   }, []);
   return live;
