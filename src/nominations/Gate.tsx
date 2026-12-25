@@ -1,14 +1,47 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import PageLoading from "../components/ui/PageLoading";
 import StatusPage from "../components/status/StatusPage";
-import { useFeatureGate } from "../features/flags";
+import { lastKnownFeatures, useFeatureGate } from "../features/flags";
+import { nominationsApi } from "./api";
+import { loadSchedule } from "./scheduleCache";
+
+const BREED_KEY = "stayblz.nominations.breed";
+
+function storedBreed(): "quarter_horse" | "thoroughbred" {
+  try {
+    const stored = localStorage.getItem(BREED_KEY);
+    if (stored === "thoroughbred" || stored === "quarter_horse") return stored;
+  } catch {
+    /* Default breed is enough to start the shop list. */
+  }
+  return "quarter_horse";
+}
+
+/** Start nominations reads while feature flags are still in flight. */
+function prefetchNominations() {
+  void loadSchedule().catch(() => undefined);
+  void nominationsApi.races({ breed: storedBreed(), limit: 100, offset: 0 }).catch(() => undefined);
+}
+
+function nominationsAllowed(flagsOn: boolean, settled: boolean): boolean | null {
+  const known = lastKnownFeatures();
+  if (known && !known.nominationsCalendar) return false;
+  if (flagsOn) return true;
+  if (settled) return flagsOn;
+  if (known?.nominationsCalendar) return true;
+  return null;
+}
 
 /** Signed-in pages. Hidden, as not found, unless the nominations flag is on. */
 export function NominationsOn({ children }: { children: ReactNode }) {
-  const { flags, ready } = useFeatureGate();
-  if (!ready) return <PageLoading />;
-  if (!flags.nominationsCalendar) return <StatusPage kind="not-found" />;
+  const { flags, settled } = useFeatureGate();
+  const allowed = nominationsAllowed(flags.nominationsCalendar, settled);
+  useEffect(() => {
+    prefetchNominations();
+  }, []);
+  if (allowed === false) return <StatusPage kind="not-found" />;
+  if (allowed === null) return <PageLoading />;
   return children;
 }
 

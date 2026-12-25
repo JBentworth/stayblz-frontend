@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { horseImageUrl, money } from "../community/api";
+import { HorseCover, preloadHorseCovers } from "../community/horseCover";
 import { dateLabel, ordinal } from "../racing/format";
 import { followsApi, type Follow } from "../racing/follows";
 import type { Start } from "../racing/types";
@@ -223,6 +224,7 @@ export default function TrackedHub({
         if (c.signal.aborted) return;
         if (!Array.isArray(r.horses)) throw Error("Your tracked horses couldn't be loaded.");
         setHorses(r.horses);
+        preloadHorseCovers(r.horses.map((horse) => horse.live?.coverImageId));
       })
       .catch((e) => {
         if (!c.signal.aborted) setHorsesError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded.");
@@ -373,13 +375,13 @@ export default function TrackedHub({
           )}
           {showHorses && horsesShown.length > 0 && (
             <ul className="vs-cards">
-              {horsesShown.map((item) => {
+              {horsesShown.map((item, index) => {
                 const parents = pedigree(item.follow?.horse?.sire || item.virtual?.sire, item.follow?.horse?.dam || item.virtual?.dam);
                 return (
                   <li key={item.key} className="vs-hub-card">
                     <div className="vs-hub-top">
                       <span className="vs-avatar" aria-hidden="true">
-                        {item.virtual?.live?.coverImageId ? <img src={horseImageUrl(item.virtual.live.coverImageId)} alt="" loading="lazy" /> : initials(item.name)}
+                        {item.virtual?.live?.coverImageId ? <HorseCover src={horseImageUrl(item.virtual.live.coverImageId)} eager={index < 6} /> : initials(item.name)}
                       </span>
                       <div className="vs-hub-copy">
                         <p className="vs-hub-kicker">Horse</p>
