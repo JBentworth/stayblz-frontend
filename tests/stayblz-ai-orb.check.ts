@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseAssistantTurn, parseProactive, reminderKindLabel } from "../src/ai/assistantParse.ts";
+import { parseAssistantMarkdown } from "../src/ai/assistantMarkdown.tsx";
+import { chipsForRoute, parseAssistantTurn, parseProactive, parseReminderList, reminderKindLabel } from "../src/ai/assistantParse.ts";
+import { formatReminderDue, parseReminderPhrase } from "../src/ai/reminderWhen.ts";
 import { entityIdsFromLocation, isWalkthroughAsk, pageContextFromDocument, pageHeadingFromDocument, pageOverviewForPath, promptsForPath, visibleRaceFacts } from "../src/ai/assistantPrompts.ts";
 import { welcomePrompts } from "../src/ai/assistantWelcome.ts";
 import { orbViewportFit } from "../src/ai/orbViewport.ts";
@@ -20,6 +22,27 @@ test("assistant chat reads reply, confirm card, and walkthrough fields", () => {
   assert.equal(turn.pendingAction?.source, "assistant");
   assert.equal(turn.navigateTo, "/workspace/billing/invoices");
   assert.equal(turn.highlight, "invoices");
+  assert.deepEqual(turn.chips, []);
+});
+
+test("assistant chat keeps labeled chips and drops unsafe ones", () => {
+  const turn = parseAssistantTurn({
+    reply: "Invoices are ready.",
+    chips: [
+      { label: "Open invoices", navigateTo: "/workspace/billing/invoices", highlight: "invoices" },
+      { label: "Bad", navigateTo: "https://evil.example/phish" },
+    ],
+  });
+  assert.equal(turn?.chips.length, 1);
+  assert.equal(turn?.chips[0]?.label, "Open invoices");
+  assert.deepEqual(
+    chipsForRoute(turn?.chips ?? [], "/workspace/billing/invoices").map((chip) => chip.label),
+    [],
+  );
+  assert.deepEqual(
+    chipsForRoute(turn?.chips ?? [], "/dashboard").map((chip) => chip.label),
+    ["Open invoices"],
+  );
 });
 
 test("unsafe navigate targets are dropped", () => {
@@ -39,6 +62,37 @@ test("proactive reminders keep due items and drop completed ones", () => {
   assert.equal(items[0]?.kind, "bill_owner");
   assert.equal(items[1]?.kind, "collect_payment");
   assert.equal(reminderKindLabel("nomination"), "Nomination payment");
+});
+
+test("reminders list reads backend rows, due times, and migrationPending", () => {
+  const listed = parseReminderList({
+    reminders: [
+      { id: "r1", title: "Call the farrier", dueAt: "2026-12-26T19:00:00.000Z", status: "open", actionRoute: "/horses" },
+      { id: "r2", title: "Done already", dueAt: "2026-12-26T16:00:00.000Z", status: "completed" },
+    ],
+    migrationPending: false,
+  });
+  assert.equal(listed.items.length, 1);
+  assert.equal(listed.items[0]?.dueAt, "2026-12-26T19:00:00.000Z");
+  assert.equal(listed.items[0]?.path, "/horses");
+  assert.equal(listed.items[0]?.status, "due");
+  assert.equal(parseReminderList({ reminders: [], migrationPending: true }).migrationPending, true);
+  assert.equal(formatReminderDue("2026-12-26T19:00:00.000Z"), "Sat, Dec 26 · 12:00 PM MT");
+});
+
+test("reminder titles parse tomorrow at noon and today at 3pm", () => {
+  const now = Date.parse("2026-12-25T18:00:00.000Z");
+  assert.equal(parseReminderPhrase("Call the farrier tomorrow at noon", now), "2026-12-26T19:00:00.000Z");
+  assert.equal(parseReminderPhrase("Check the invoice today at 3pm", now), "2026-12-25T22:00:00.000Z");
+  assert.equal(parseReminderPhrase("Call the farrier", now), null);
+});
+
+test("assistant markdown reads lists, bold, italic, and inline code", () => {
+  const blocks = parseAssistantMarkdown("Plan:\n\n- **Bill** Ada\n- Collect *late* fees\n\nUse `invoices`.");
+  assert.equal(blocks[0]?.type, "p");
+  assert.equal(blocks[1]?.type, "ul");
+  assert.equal(blocks[1] && blocks[1].type === "ul" ? blocks[1].items.length : 0, 2);
+  assert.equal(blocks[2]?.type, "p");
 });
 
 test("route chips stay specific to Barn Office and nominations", () => {

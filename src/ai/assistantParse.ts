@@ -23,6 +23,12 @@ export type AssistantPendingAction = {
   source: "assistant" | "anna";
 };
 
+export type AssistantChip = {
+  label: string;
+  navigateTo: string;
+  highlight: string | null;
+};
+
 export type AssistantTurn = {
   threadId: string | null;
   messageId: string | null;
@@ -32,6 +38,12 @@ export type AssistantTurn = {
   navigateTo: string | null;
   highlight: string | null;
   speaker: string;
+  chips: AssistantChip[];
+};
+
+export type ReminderList = {
+  items: AssistantReminder[];
+  migrationPending: boolean;
 };
 
 export type ReminderKind = "bill_owner" | "collect_payment" | "nomination" | "custom";
@@ -101,6 +113,28 @@ function parsePending(value: unknown, source: AssistantPendingAction["source"]):
   };
 }
 
+export function parseAssistantChips(value: unknown): AssistantChip[] {
+  if (!Array.isArray(value)) return [];
+  const chips: AssistantChip[] = [];
+  for (const item of value) {
+    const row = record(item);
+    if (!row) continue;
+    const label = text(row.label) || text(row.title) || text(row.text);
+    const navigateTo = pathOf(row.navigateTo ?? row.path ?? row.href);
+    if (!label || !navigateTo) continue;
+    chips.push({ label, navigateTo, highlight: text(row.highlight) || null });
+  }
+  return chips;
+}
+
+export function chipsForRoute(chips: AssistantChip[], pathname: string): AssistantChip[] {
+  const here = pathname.split("?")[0] || "/";
+  return chips.filter((chip) => {
+    const path = chip.navigateTo.split("?")[0] || chip.navigateTo;
+    return path !== here;
+  });
+}
+
 export function parseAssistantTurn(value: unknown, source: AssistantPendingAction["source"] = "assistant"): AssistantTurn | null {
   const root = record(value);
   if (!root) return null;
@@ -118,44 +152,62 @@ export function parseAssistantTurn(value: unknown, source: AssistantPendingActio
     navigateTo: pathOf(root.navigateTo ?? root.path),
     highlight: text(root.highlight) || null,
     speaker: text(root.speaker) || (source === "anna" ? "Anna" : "Stayblz AI"),
+    chips: parseAssistantChips(root.chips),
   };
 }
 
 function reminderKind(value: unknown): ReminderKind {
   const raw = text(value).toLowerCase().replace(/[\s-]+/g, "_");
   if (raw === "bill_owner" || raw === "bill" || raw === "invoice") return "bill_owner";
-  if (raw === "collect_payment" || raw === "collect" || raw === "overdue") return "collect_payment";
+  if (raw === "collect_payment" || raw === "collect" || raw === "overdue" || raw === "overdue_invoice") return "collect_payment";
   if (raw === "nomination" || raw === "nomination_deadline" || raw === "stakes") return "nomination";
   return "custom";
 }
 
 export function parseReminder(value: unknown): AssistantReminder | null {
-  const row = record(value);
+  const root = record(value);
+  const row = record(root?.reminder) ?? root;
   if (!row) return null;
   const id = text(row.id);
   const title = text(row.title) || text(row.label);
   if (!id || !title) return null;
   const statusRaw = text(row.status).toLowerCase();
-  const status = statusRaw === "done" || statusRaw === "completed" ? "done" : statusRaw === "snoozed" ? "snoozed" : "due";
+  const status =
+    statusRaw === "done" || statusRaw === "completed" || statusRaw === "dismissed" ? "done" : statusRaw === "snoozed" ? "snoozed" : "due";
   return {
     id,
-    kind: reminderKind(row.kind ?? row.type),
+    kind: reminderKind(row.kind ?? row.type ?? row.entityType ?? row.entity_type),
     title,
     body: text(row.body) || text(row.summary) || text(row.detail),
     dueAt: text(row.dueAt) || text(row.due_at) || text(row.dueOn) || null,
-    path: pathOf(row.path ?? row.navigateTo ?? row.href),
+    path: pathOf(row.path ?? row.navigateTo ?? row.href ?? row.actionRoute ?? row.action_route),
     actionLabel: text(row.actionLabel) || text(row.action) || "Open",
     status,
   };
 }
 
-export function parseProactive(value: unknown): AssistantReminder[] {
+export function parseReminderList(value: unknown): ReminderList {
   const root = record(value);
-  const list = Array.isArray(value) ? value : Array.isArray(root?.items) ? root.items : Array.isArray(root?.reminders) ? root.reminders : Array.isArray(root?.tasks) ? root.tasks : [];
-  return list.flatMap((item) => {
-    const parsed = parseReminder(item);
-    return parsed && parsed.status !== "done" ? [parsed] : [];
-  });
+  const list = Array.isArray(value)
+    ? value
+    : Array.isArray(root?.reminders)
+      ? root.reminders
+      : Array.isArray(root?.items)
+        ? root.items
+        : Array.isArray(root?.tasks)
+          ? root.tasks
+          : [];
+  return {
+    items: list.flatMap((item) => {
+      const parsed = parseReminder(item);
+      return parsed && parsed.status !== "done" ? [parsed] : [];
+    }),
+    migrationPending: root?.migrationPending === true,
+  };
+}
+
+export function parseProactive(value: unknown): AssistantReminder[] {
+  return parseReminderList(value).items;
 }
 
 export function reminderKindLabel(kind: ReminderKind): string {

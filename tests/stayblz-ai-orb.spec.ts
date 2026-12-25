@@ -16,6 +16,21 @@ async function signedIn(page: Page, extra?: (path: string, route: Route) => Prom
     if (path === "/api/features") return json({ barnAssistant: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] });
     if (path === "/api/ai/status") return json({ available: true, configured: true, complimentary: true, subscribed: true, hasConsent: true });
+    if (path === "/api/ai/assistant/reminders" && req.method() === "GET") {
+      return json({
+        reminders: [{
+          id: "due-1",
+          kind: "collect_payment",
+          title: "Collect overdue payment",
+          body: "Ada is 15 days late.",
+          dueAt: "2026-12-26T19:00:00.000Z",
+          path: "/workspace/billing/invoices",
+          actionLabel: "Open invoices",
+          status: "open",
+        }],
+        migrationPending: false,
+      });
+    }
     if (path === "/api/ai/assistant/proactive") {
       return json({
         items: [{ id: "due-1", kind: "collect_payment", title: "Collect overdue payment", body: "Ada is 15 days late.", path: "/workspace/billing/invoices", actionLabel: "Open invoices", status: "due" }],
@@ -41,6 +56,12 @@ async function signedIn(page: Page, extra?: (path: string, route: Route) => Prom
     if (path === "/api/ai/assistant/feedback") return json({ ok: true });
     if (path === "/api/ai/assistant/actions/act-1/confirm") return json({ ok: true });
     if (path === "/api/ai/assistant/actions/act-1/cancel") return json({ ok: true });
+    if (path === "/api/ai/assistant/reminders/due-1" && req.method() === "PATCH") return json({ reminder: { id: "due-1", title: "Collect overdue payment", status: req.postDataJSON()?.status ?? "completed", dueAt: "2026-12-26T19:00:00.000Z" }, migrationPending: false });
+    if (path === "/api/ai/assistant/reminders/due-1" && req.method() === "DELETE") return json({ ok: true, migrationPending: false });
+    if (path === "/api/ai/assistant/reminders" && req.method() === "POST") {
+      const body = req.postDataJSON() ?? {};
+      return json({ reminder: { id: "custom-1", kind: "custom", title: body.title ?? "Reminder", dueAt: body.dueAt, status: "open" }, migrationPending: false }, 201);
+    }
     if (path === "/api/ai/assistant/proactive/due-1/complete") return json({ ok: true });
     if (path === "/api/ai/assistant/proactive/due-1/snooze") return json({ ok: true });
     if (path === "/api/ai/assistant/proactive" && req.method() === "POST") {
@@ -123,19 +144,22 @@ test("confirm cards wait for Confirm and ignore a second tap while busy", async 
 });
 
 test("Reminders tab can snooze, complete, and add a custom item", async ({ page }) => {
-  const seen = { snooze: 0, complete: 0, add: 0 };
+  const seen = { snooze: 0, complete: 0, add: 0, dueAt: "" };
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive/due-1/snooze") {
-      seen.snooze += 1;
-      return route.fulfill({ json: { ok: true } }), true;
+    if (path === "/api/ai/assistant/reminders/due-1" && route.request().method() === "PATCH") {
+      const status = route.request().postDataJSON()?.status;
+      if (status === "snoozed") seen.snooze += 1;
+      if (status === "completed") seen.complete += 1;
+      return route.fulfill({ json: { reminder: { id: "due-1", title: "Collect overdue payment", status, dueAt: "2026-12-26T19:00:00.000Z" }, migrationPending: false } }), true;
     }
-    if (path === "/api/ai/assistant/proactive/due-1/complete") {
-      seen.complete += 1;
-      return route.fulfill({ json: { ok: true } }), true;
-    }
-    if (path === "/api/ai/assistant/proactive" && route.request().method() === "POST") {
+    if (path === "/api/ai/assistant/reminders" && route.request().method() === "POST") {
       seen.add += 1;
-      return route.fulfill({ json: { id: "custom-1", kind: "custom", title: "Call the farrier", status: "due" } }), true;
+      const body = route.request().postDataJSON() ?? {};
+      seen.dueAt = typeof body.dueAt === "string" ? body.dueAt : "";
+      return route.fulfill({
+        status: 201,
+        json: { reminder: { id: "custom-1", kind: "custom", title: body.title ?? "Call the farrier", dueAt: body.dueAt, status: "open" }, migrationPending: false },
+      }), true;
     }
     return false;
   });
@@ -143,12 +167,18 @@ test("Reminders tab can snooze, complete, and add a custom item", async ({ page 
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   await page.getByRole("tab", { name: /Reminders/ }).click();
   await expect(page.getByRole("strong").filter({ hasText: "Collect overdue payment" })).toBeVisible();
+  await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
   await page.getByRole("button", { name: "Snooze" }).click();
-  expect(seen.snooze).toBe(1);
+  await expect.poll(() => seen.snooze).toBe(1);
   await page.getByLabel("Add a reminder").fill("Call the farrier");
+  await expect(page.getByLabel("Reminder date and time")).not.toHaveValue("");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Call the farrier")).toBeVisible();
   expect(seen.add).toBe(1);
+  expect(seen.dueAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  await page.locator(".ai-orb-reminder", { hasText: "Collect overdue payment" }).getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => seen.complete).toBe(1);
+  await expect(page.locator(".ai-orb-reminder", { hasText: "Collect overdue payment" })).toHaveCount(0);
 });
 
 test("Barn Office uses Anna in the unified orb and hides a second launcher", async ({ page }) => {
@@ -179,7 +209,7 @@ test("Barn Office uses Anna in the unified orb and hides a second launcher", asy
 
 test("first open shows the welcome card once, and What can you do reopens it", async ({ page }) => {
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -200,7 +230,7 @@ test("first open shows the welcome card once, and What can you do reopens it", a
 
 test("help panel chips stay inside the sheet and scroll above the pinned composer", async ({ page }) => {
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
 
@@ -362,7 +392,7 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
 
 test("mobile header buttons are 40px tap targets on the right, and Chat Reminders spans the sheet", async ({ page }) => {
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -432,7 +462,7 @@ test("thinking indicator shows while a chat reply is in flight and clears when i
         json: { threadId: "t-orb", messageId: "m-orb", reply: "Here is the answer.", speaker: "Stayblz AI" },
       }), true;
     }
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -456,7 +486,7 @@ test("thinking indicator shows while a chat reply is in flight and clears when i
 
 test("Barn Office at 390x844 keeps the orb off card text and stacks the connection toast above a floating orb", async ({ page }) => {
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -544,7 +574,7 @@ async function composerRow(page: Page) {
 
 test("phone composer keeps input, mic, and Send on one row at 390 and 360", async ({ page }) => {
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   for (const width of [390, 360]) {
@@ -563,7 +593,7 @@ test("phone composer keeps input, mic, and Send on one row at 390 and 360", asyn
 
 test("typed or dictated composer text never sits on the placeholder", async ({ page }) => {
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -639,7 +669,7 @@ test("the assistant sheet stays inside a shrunk visualViewport", async ({ page }
     };
   });
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -673,7 +703,7 @@ test("chat sends page title, heading, and horse id", async ({ page }) => {
       context = body.pageContext ?? null;
       return route.fulfill({ json: { threadId: "t-orb", messageId: "m-orb", reply: "Looking at this horse.", speaker: "Stayblz AI" } }), true;
     }
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.goto("/dashboard?horseId=horse-42");
@@ -698,7 +728,7 @@ test("the New version ready toast stays off the floating orb", async ({ page }) 
     };
   });
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
   });
   await page.route("**/sw.js", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: newerWorker }));
@@ -730,7 +760,7 @@ test("the New version ready toast stays off the floating orb", async ({ page }) 
 
 test("missing assistant routes fall back without a billing prompt", async ({ page }) => {
   await signedIn(page, (path, route) => {
-    if (path === "/api/ai/assistant/chat" || path === "/api/ai/assistant/proactive") {
+    if (path === "/api/ai/assistant/chat" || path === "/api/ai/assistant/proactive" || path === "/api/ai/assistant/reminders") {
       return route.fulfill({ status: 404, json: { error: "Not found", code: "route_not_found" } }), true;
     }
     if (path === "/api/ai/barn-copilot") {
@@ -745,4 +775,109 @@ test("missing assistant routes fall back without a billing prompt", async ({ pag
   await drawer.getByLabel("Message Stayblz AI").fill("What needs my attention today?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("Fallback barn note from Stayblz AI.")).toBeVisible();
+});
+
+test("Reminders require a due time, parse tomorrow at noon, and can delete", async ({ page }) => {
+  const seen = { add: 0, del: 0, body: null as { title?: string; dueAt?: string } | null };
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders" && route.request().method() === "GET") {
+      return route.fulfill({
+        json: {
+          reminders: [{ id: "due-1", title: "Collect overdue payment", dueAt: "2026-12-26T19:00:00.000Z", status: "open", path: "/workspace/billing/invoices" }],
+          migrationPending: false,
+        },
+      }), true;
+    }
+    if (path === "/api/ai/assistant/reminders" && route.request().method() === "POST") {
+      seen.add += 1;
+      seen.body = route.request().postDataJSON() as { title?: string; dueAt?: string };
+      return route.fulfill({
+        status: 201,
+        json: { reminder: { id: "custom-1", title: seen.body.title, dueAt: seen.body.dueAt, status: "open" }, migrationPending: false },
+      }), true;
+    }
+    if (path === "/api/ai/assistant/reminders/due-1" && route.request().method() === "DELETE") {
+      seen.del += 1;
+      return route.fulfill({ json: { ok: true, migrationPending: false } }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  await page.getByRole("tab", { name: /Reminders/ }).click();
+  await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Collect overdue payment")).toHaveCount(0);
+  expect(seen.del).toBe(1);
+  await page.getByLabel("Add a reminder").fill("Call the farrier tomorrow at noon");
+  const due = page.getByLabel("Reminder date and time");
+  await expect(due).toHaveValue(/T12:00$/);
+  await page.getByRole("button", { name: "Tomorrow noon" }).click();
+  await expect(due).toHaveValue(/T12:00$/);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Call the farrier tomorrow at noon")).toBeVisible();
+  expect(seen.add).toBe(1);
+  expect(seen.body?.title).toBe("Call the farrier tomorrow at noon");
+  expect(seen.body?.dueAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, "390px reminders layout stays inside the viewport").toBeLessThanOrEqual(1);
+});
+
+test("migrationPending keeps a calm reminders note instead of an empty list", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders") {
+      return route.fulfill({ json: { reminders: [], migrationPending: true } }), true;
+    }
+    return false;
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  await page.getByRole("tab", { name: /Reminders/ }).click();
+  await expect(page.getByText("Reminders storage is waiting for database setup")).toBeVisible();
+  await expect(page.getByText("No due reminders right now.")).toHaveCount(0);
+});
+
+test("chat renders Markdown, Copy, labeled chips, and does not auto-navigate", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") {
+      return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
+    }
+    if (path === "/api/ai/assistant/chat") {
+      return route.fulfill({
+        json: {
+          threadId: "t-orb",
+          messageId: "m-md",
+          reply: "Two steps:\n\n- **Open** invoices\n- Collect late fees\n\nThen use `Pay`.",
+          navigateTo: "/workspace/billing/invoices",
+          chips: [
+            { label: "Open invoices", navigateTo: "/workspace/billing/invoices" },
+            { label: "Stay on dashboard", navigateTo: "/dashboard" },
+          ],
+          speaker: "Stayblz AI",
+        },
+      }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Message Stayblz AI").fill("What should I do?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md li")).toHaveCount(2);
+  await expect(drawer.locator(".ai-orb-md strong")).toHaveText("Open");
+  await expect(drawer.locator(".ai-orb-md code")).toHaveText("Pay");
+  await expect(drawer.getByRole("button", { name: "Copy" })).toBeVisible();
+  await drawer.getByRole("button", { name: "Copy" }).click();
+  await expect(drawer.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Open page" })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Open invoices" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Stay on dashboard" })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, "390px chat layout stays inside the viewport").toBeLessThanOrEqual(1);
 });

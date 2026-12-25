@@ -139,6 +139,11 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   gap: 8px;
   align-items: center;
 }
+.ai-orb-add {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
 .ai-scrim.ai-orb-scrim {
   background: color-mix(in srgb, #0b1324 42%, transparent);
 }
@@ -150,7 +155,7 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   left: auto;
   bottom: 84px;
   z-index: 121;
-  width: min(400px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
   height: min(640px, calc(100dvh - 112px));
   max-height: min(640px, calc(100dvh - 112px));
   min-height: 0;
@@ -322,9 +327,16 @@ html[data-theme="dark"] .ai-orb.ai-ask {
 }
 .ai-orb-msg {
   display: grid;
-  grid-template-columns: 26px 1fr;
+  grid-template-columns: 26px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
+  min-width: 0;
+}
+.ai-orb-msg > div {
+  min-width: 0;
+}
+.ai-orb-line:has(.ai-orb-md) {
+  white-space: normal;
 }
 .ai-orb-msg.is-user {
   grid-template-columns: 1fr;
@@ -332,7 +344,7 @@ html[data-theme="dark"] .ai-orb.ai-ask {
 }
 .ai-orb-line {
   margin: 0;
-  max-width: min(100%, 320px);
+  max-width: 100%;
   padding: 10px 13px;
   border-radius: 16px;
   background: var(--gx-surface-solid, #ffffff);
@@ -343,6 +355,49 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.ai-orb-md {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  white-space: normal;
+}
+.ai-orb-md p,
+.ai-orb-md ul,
+.ai-orb-md ol {
+  margin: 0;
+}
+.ai-orb-md ul,
+.ai-orb-md ol {
+  padding-left: 1.2em;
+}
+.ai-orb-md li + li {
+  margin-top: 4px;
+}
+.ai-orb-md code {
+  font-size: 0.86em;
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: var(--gx-field, rgba(15, 23, 42, 0.06));
+}
+.ai-orb-md a {
+  color: var(--gx-accent, #0d9f74);
+  overflow-wrap: anywhere;
+}
+.ai-orb-reply-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  max-width: 100%;
+}
+.ai-orb-copy {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
 }
 .ai-orb-fail {
   display: grid;
@@ -366,7 +421,7 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   width: auto;
 }
 .ai-orb-msg.is-user .ai-orb-line {
-  max-width: min(86%, 300px);
+  max-width: min(92%, 100%);
   background: #0b1324;
   border-color: #0b1324;
   color: #ffffff;
@@ -605,7 +660,43 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   flex-wrap: wrap;
   gap: 8px;
 }
-.ai-orb-reminders { display: grid; gap: 10px; }
+.ai-orb-reminders { display: grid; gap: 10px; min-width: 0; }
+.ai-orb-pending {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--gx-field, rgba(15, 23, 42, 0.04));
+  color: var(--gx-text-2, #334155);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.ai-orb-due {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  color: var(--gx-text-2, #334155);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.ai-orb-due input,
+.ai-orb-add input[type="datetime-local"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+  background: var(--gx-field-strong, #ffffff);
+  color: var(--gx-text);
+  font: inherit;
+}
+.ai-orb-due-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
 .ai-orb-reminder {
   display: grid;
   gap: 6px;
