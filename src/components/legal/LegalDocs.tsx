@@ -4,12 +4,12 @@ export type LegalKind = "terms" | "privacy" | "all";
 
 export const legalDocs = (kind: LegalKind): { key: "terms" | "privacy"; title: string; sections: LegalSection[] }[] =>
   [
-    { key: "terms" as const, title: "Terms of Use", sections: terms },
+    { key: "terms" as const, title: "Terms of Service", sections: terms },
     { key: "privacy" as const, title: "Privacy Notice", sections: privacy },
   ].filter((doc) => kind === "all" || doc.key === kind);
 
 /**
- * The Terms of Use and Privacy Notice text. Used by /terms, /privacy, the combined /legal page
+ * The Terms of Service and Privacy Notice text. Used by /terms, /privacy, the combined /legal page
  * and the sign-up dialog, so people read both in one place.
  * `idPrefix` keeps heading ids unique when it's shown inside a dialog on another page.
  */

@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onAccountChange } from "../../accountMemory";
 import { notifyChatsChanged, type ChatApi } from "./chatApi";
 import { activityAt, toMs } from "./format";
 import type { ChatPreview } from "./types";
 import { peekVisit, rememberVisit } from "../../visitCache";
 
+const listMemory = new Map<string, ChatPreview[]>();
+onAccountChange(() => listMemory.clear());
+
 const LIST_POLL_MS = 25_000;
 /** Newest activity first: a reaction moves a chat up like a message does. */
 const byNewest = (list: ChatPreview[]) =>
   [...list].sort((a, b) => toMs(activityAt(b)) - toMs(activityAt(a)) || a.id.localeCompare(b.id));
+
+function heldList(chatApi: ChatApi, cacheKey: string): ChatPreview[] | undefined {
+  if (cacheKey) return peekVisit<ChatPreview[]>(cacheKey);
+  return listMemory.get(chatApi.mode);
+}
 
 /**
  * The chat list. Refreshes every 25 s while the tab is visible (no live connection on the free
@@ -16,12 +25,12 @@ const byNewest = (list: ChatPreview[]) =>
  * it (or a thread answer from just before) must not bring its unread highlight back.
  */
 export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boolean = () => false, cacheKey = "") {
-  const cached = cacheKey ? peekVisit<ChatPreview[]>(cacheKey) : undefined;
+  const cached = heldList(chatApi, cacheKey) ?? null;
   const [items, setItems] = useState<ChatPreview[]>(() => cached ?? []);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(() => (cached ? "ready" : "loading"));
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
-  const loaded = useRef(false);
+  const loaded = useRef(!!cached);
   const unreadKey = useRef("");
   const openRef = useRef(isOpenAndRead);
   openRef.current = isOpenAndRead;
@@ -35,6 +44,7 @@ export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boo
         loaded.current = true;
         const rows = (Array.isArray(data?.conversations) ? data.conversations : []).map(keepRead);
         const next = byNewest(rows);
+        listMemory.set(chatApi.mode, next);
         if (cacheKey) rememberVisit(cacheKey, next);
         setItems(next);
         setStatus("ready");
@@ -65,10 +75,10 @@ export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boo
 
   useEffect(() => {
     const controller = new AbortController();
-    const held = cacheKey ? peekVisit<ChatPreview[]>(cacheKey) : undefined;
+    const held = heldList(chatApi, cacheKey);
     if (held) {
       loaded.current = true;
-      setItems(held);
+      setItems(byNewest(held));
       setStatus("ready");
     } else {
       loaded.current = false;
@@ -95,7 +105,7 @@ export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boo
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("stayblz:chat-activity", activity);
     };
-  }, [load, cacheKey]);
+  }, [load, cacheKey, chatApi]);
 
   const retry = useCallback(() => {
     setStatus((s) => (s === "error" ? "loading" : s));

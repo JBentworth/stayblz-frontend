@@ -131,7 +131,7 @@ export function StallionsDisclaimer() {
       Stayblz connects stallion owners and breeders and isn't part of any booking. Owners write their own pages: Stayblz
       doesn't check fees, race records, fertility, genetic results or registration. Confirm them with the owner, the
       breed registry and your vet before you book. Figures marked "Stayblz racing data" come from race results we
-      publish and only cover the tracks we carry. <Link to="/legal">Terms of Use</Link>
+      publish and only cover the tracks we carry. <Link to="/legal">Terms of Service</Link>
     </p>
   );
 }

@@ -7,6 +7,8 @@ import { exampleFeedPost, shareExamplesOn } from "../share/examples";
 import { Avatar, Composer, Empty, FollowButton, Icon, PersonCard, PostCard, Skeletons, type ComposerHorse } from "../components/community/ui";
 import LoadNotice from "../components/load/LoadNotice";
 import { runTimed, useTimedLoad } from "../components/load/useTimedLoad";
+import { afterShellIdle } from "../shellIdle";
+import { onAccountChange } from "../accountMemory";
 
 type Scope = "all" | "following";
 const SORTS = [
@@ -17,6 +19,35 @@ const SORTS = [
   { value: "new", label: "Newest members" },
 ];
 
+type FeedCache = { posts: Post[]; next: string | null };
+const feedMemory = new Map<Scope, FeedCache>();
+onAccountChange(() => feedMemory.clear());
+const feedStoreKey = (scope: Scope) => `stayblz.load.community-feed.${scope}`;
+
+function readFeedCache(scope: Scope): FeedCache | null {
+  const held = feedMemory.get(scope);
+  if (held) return held;
+  try {
+    const raw = sessionStorage.getItem(feedStoreKey(scope));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as FeedCache;
+    if (!Array.isArray(value?.posts)) return null;
+    feedMemory.set(scope, value);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function writeFeedCache(scope: Scope, value: FeedCache) {
+  feedMemory.set(scope, value);
+  try {
+    sessionStorage.setItem(feedStoreKey(scope), JSON.stringify(value));
+  } catch {
+    /* A full session store still keeps the value for this visit. */
+  }
+}
+
 /** /community — the social hub: everyone's posts, the Following feed, and the Members directory. */
 export default function Feeds() {
   const { user } = useAuth();
@@ -25,42 +56,63 @@ export default function Feeds() {
   const scope: Scope = params.get("scope") === "following" ? "following" : "all";
   const [me, setMe] = useState<Person | null>(null);
   const [myHorses, setMyHorses] = useState<ComposerHorse[]>([]);
+  const [feedReady, setFeedReady] = useState(false);
+  const [sideReady, setSideReady] = useState(false);
+
+  useEffect(() => {
+    setFeedReady(false);
+    setSideReady(false);
+  }, [scope, tab]);
+
+  useEffect(() => {
+    if (!feedReady) return;
+    return afterShellIdle(() => setSideReady(true), 240);
+  }, [feedReady]);
 
   useEffect(() => {
     let live = true;
     community
       .me()
-      .then(async (r) => {
-        if (!live) return;
-        setMe(r.person);
-        if (r.person) {
-          const h = await community.personHorses(r.person.id);
-          if (live) {
-            setMyHorses(
-              h.horses.map((x) => ({
-                id: x.id,
-                name: x.name,
-                sire: x.sire,
-                dam: x.dam,
-                damSire: x.damSire,
-                breed: x.breed,
-                sex: x.sex,
-                foaledYear: x.foaledYear,
-                color: x.color,
-                location: x.location,
-                description: x.description,
-                trainer: x.trainer,
-                status: x.status,
-              })),
-            );
-          }
-        }
+      .then((r) => {
+        if (live) setMe(r.person);
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
+
+  // Composer horse tags wait until the feed has painted, so /horses cannot hold the skeleton.
+  useEffect(() => {
+    if (!sideReady || !me) return;
+    let live = true;
+    community
+      .personHorses(me.id)
+      .then((h) => {
+        if (!live) return;
+        setMyHorses(
+          h.horses.map((x) => ({
+            id: x.id,
+            name: x.name,
+            sire: x.sire,
+            dam: x.dam,
+            damSire: x.damSire,
+            breed: x.breed,
+            sex: x.sex,
+            foaledYear: x.foaledYear,
+            color: x.color,
+            location: x.location,
+            description: x.description,
+            trainer: x.trainer,
+            status: x.status,
+          })),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [sideReady, me]);
 
   const setTab = (t: "feed" | "members") => setParams(t === "feed" ? {} : { tab: t });
   const setScope = (s: Scope) => setParams(s === "all" ? {} : { scope: s }, { replace: true });
@@ -89,6 +141,7 @@ export default function Feeds() {
             <FeedList
               key={scope}
               scope={scope}
+              onReady={() => setFeedReady(true)}
               renderComposer={(onPosted) =>
                 user && (
                   <Composer
@@ -103,8 +156,21 @@ export default function Feeds() {
           </main>
           <aside className="cm-feed-side" aria-label="Your community">
             <MeCard me={me} />
-            <TopOwners title="People to follow" sort="followers" />
-            <TopOwners title="Top earners" sort="earnings" showEarnings />
+            {sideReady ? (
+              <>
+                <TopOwners title="People to follow" sort="followers" />
+                <TopOwners title="Top earners" sort="earnings" showEarnings />
+              </>
+            ) : (
+              <>
+                <section className="cm-card gx-glass">
+                  <Skeletons count={1} />
+                </section>
+                <section className="cm-card gx-glass">
+                  <Skeletons count={1} />
+                </section>
+              </>
+            )}
           </aside>
         </div>
       ) : (
@@ -116,13 +182,22 @@ export default function Feeds() {
 
 /* ============================== Feed list ============================== */
 
-function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (onPosted: (p: Post) => void) => React.ReactNode }) {
-  const [posts, setPosts] = useState<Post[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
+function FeedList({
+  scope,
+  renderComposer,
+  onReady,
+}: {
+  scope: Scope;
+  renderComposer: (onPosted: (p: Post) => void) => React.ReactNode;
+  onReady?: () => void;
+}) {
+  const cached = readFeedCache(scope);
+  const [posts, setPosts] = useState<Post[] | null>(cached?.posts ?? null);
+  const [next, setNext] = useState<string | null>(cached?.next ?? null);
   const [error, setError] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const [fresh, setFresh] = useState(0);
-  const newest = useRef<string | null>(null);
+  const newest = useRef<string | null>(cached?.posts.find((item) => !item.example)?.createdAt ?? cached?.posts[0]?.createdAt ?? null);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -137,6 +212,7 @@ function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (on
       const posts = withExample(r.posts);
       setPosts(posts);
       setNext(r.next);
+      writeFeedCache(scope, { posts, next: r.next });
       setFresh(0);
       newest.current = posts.find((item) => !item.example)?.createdAt ?? posts[0]?.createdAt ?? new Date().toISOString();
       setError("");
@@ -153,6 +229,9 @@ function FeedList({ scope, renderComposer }: { scope: Scope; renderComposer: (on
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (posts !== null || error) onReady?.();
+  }, [posts, error, onReady]);
 
   // Every minute, check for newer posts and offer them (instead of moving the page under the reader).
   useEffect(() => {

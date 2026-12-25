@@ -7,6 +7,7 @@ import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
 import HorseInvites from "../components/community/HorseInvites";
 import { HorseCard, Icon, Skeletons, Empty } from "../components/community/ui";
+import { preloadHorseCovers } from "../components/community/horseCover";
 import {
   community,
   errorText,
@@ -71,20 +72,25 @@ export default function MyHorses() {
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     try {
-      const mine = await community.me({ cache: "no-store" });
+      const mine = await community.me();
       if (seq !== loadSeq.current) return;
       setMe(mine.person);
       setSettings(mine.settings);
       if (mine.person) {
-        const r = await community.personHorses(mine.person.id, { cache: "no-store" });
+        const horsesPromise = community.personHorses(mine.person.id);
+        const caringPromise = flags.ownershipStates
+          ? care.caring().catch(() => ({ horses: [] }))
+          : Promise.resolve({ horses: [] as typeof caring });
+        const [r, granted] = await Promise.all([horsesPromise, caringPromise]);
         if (seq !== loadSeq.current) return;
-        setHorses((Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse)));
-      } else setHorses([]);
-      if (flags.ownershipStates && mine.person) {
-        const granted = await care.caring().catch(() => ({ horses: [] }));
-        if (seq !== loadSeq.current) return;
+        const nextHorses = (Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse));
+        setHorses(nextHorses);
+        preloadHorseCovers(nextHorses.map((horse) => horse.coverImageId));
         setCaring(Array.isArray(granted.horses) ? granted.horses : []);
-      } else setCaring([]);
+      } else {
+        setHorses([]);
+        setCaring([]);
+      }
       setError("");
     } catch (e) {
       if (seq !== loadSeq.current) return;
@@ -224,11 +230,12 @@ export default function MyHorses() {
             </Empty>
           ) : (
             <div className="cm-grid">
-              {shown.map((h) => (
+              {shown.map((h, index) => (
                 <HorseCard
                   key={h.id}
                   horse={h}
                   showOwnerTools
+                  eagerPhoto={index < 6}
                   onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
                   onShare={() => setSharing(h)}
                   careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}

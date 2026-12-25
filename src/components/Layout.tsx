@@ -1112,7 +1112,7 @@ function LayoutFrame() {
               <Link to="/updates">Updates</Link>
               <Link to="/faq">Help &amp; FAQ</Link>
               <Link to="/status">Status</Link>
-              <Link to="/terms">Terms</Link>
+              <Link to="/terms">Terms of Service</Link>
               <Link to="/privacy">Privacy</Link>
             </span>
           </footer>

@@ -56,6 +56,14 @@ export function markAppUpdateAvailable(build = "") {
   emit();
 }
 
+/** Hide the corner notice while the outdated recovery screen is already offering Reload. */
+export function hideAppUpdateNotice() {
+  pending = false;
+  if (!available) return;
+  available = false;
+  emit();
+}
+
 export function dismissAppUpdate() {
   try {
     sessionStorage.setItem(dismissedKey(deployedBuild), "1");

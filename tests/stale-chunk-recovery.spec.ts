@@ -46,7 +46,7 @@ test("a stale lazy-route chunk shows the newer-version recovery screen without h
   await expect(page.getByRole("heading", { name: "A newer version of Stayblz is ready" })).toBeVisible({
     timeout: 8_000,
   });
-  await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+  await expect(page.locator("#workspace-content").getByRole("button", { name: "Reload" })).toBeVisible();
   await expect(page.locator(".page-loading")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Entries & Results/ })).toHaveCount(0);
   await expect(page).toHaveURL(/\/claim-game/);
@@ -69,9 +69,13 @@ test("Reload on the stale-chunk recovery screen opens Claim Game after the file 
 
   const before = await page.evaluate(() => performance.timeOrigin);
   block = false;
-  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reload" }).click()]);
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.locator("#workspace-content").getByRole("button", { name: "Reload" }).click(),
+  ]);
   const after = await page.evaluate(() => performance.timeOrigin);
   expect(after).not.toBe(before);
   await expect(page.getByRole("heading", { name: "A newer version of Stayblz is ready" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Claim Game", exact: true })).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]_sv=/);
 });
