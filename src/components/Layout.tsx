@@ -1075,6 +1075,7 @@ function LayoutFrame() {
             <Link to="/account/security">Switch view</Link>
           </p>
         )}
+        <div id="shell-note-slot" className="shell-note-slot" />
         <div
           className="gx-content"
           key={

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -60,6 +61,7 @@ export function PushOptInPrompt() {
   const [request, setRequest] = useState<PushPromptRequest | null>(null);
   const [fallback, setFallback] = useState(false);
   const [note, setNote] = useState("");
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const pending = useRef<PushPromptRequest | null>(null);
   const blocked = n.permission === "denied" || pushPermissionDenied();
   const pushOff = fallback || blocked;
@@ -132,6 +134,17 @@ export function PushOptInPrompt() {
     };
   }, [features.ready, flags.alertSettings, flags.uxPolish1222, pushFirst, user, n.pushState, n.permission]);
 
+  useLayoutEffect(() => {
+    const find = () => {
+      const next = document.getElementById("shell-note-slot");
+      setSlot((current) => (current === next ? current : next));
+    };
+    find();
+    const observer = new MutationObserver(find);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   if (!request) return null;
 
   async function turnOnPush() {
@@ -185,46 +198,57 @@ export function PushOptInPrompt() {
   }
 
   const titleRequest = pushFirst ? { ...request, horseName: sheetHorseName(request.horseName) } : request;
+  const inSlot = !!slot;
+  const prompt = (
+    <div
+      className={`as-prompt${inSlot ? " is-in-slot" : ""}`}
+      role="dialog"
+      aria-modal={inSlot ? undefined : true}
+      aria-labelledby="as-prompt-title"
+    >
+      <h2 id="as-prompt-title">{promptTitle(titleRequest)}</h2>
+      <p className="as-benefit">{PROMPT_BENEFIT}</p>
+      {note && <p role="status">{note}</p>}
+      <div className="as-actions">
+        {pushFirst ? (
+          <>
+            <button type="button" className="as-turnon" onClick={() => void turnOnPush()}>
+              <BellIcon />
+              {pushOff ? "Allow notifications" : "Turn on push alerts"}
+            </button>
+            <button type="button" className="as-email" onClick={() => void turnOnEmail()}>
+              Also email me
+            </button>
+          </>
+        ) : (
+          <>
+            {!fallback && (
+              <button type="button" className="as-turnon" onClick={() => void turnOnPush()}>
+                <BellIcon />
+                Turn on alerts
+              </button>
+            )}
+            {fallback && (
+              <button type="button" className="as-turnon" onClick={() => void turnOnEmail()}>
+                Use email instead
+              </button>
+            )}
+          </>
+        )}
+        <button type="button" className="as-later" onClick={dismiss}>
+          Maybe later
+        </button>
+      </div>
+      {!pushFirst && fallback && <p className="as-hint">Text alerts need a verified phone. That check is coming soon.</p>}
+    </div>
+  );
+
+  if (slot) return createPortal(prompt, slot);
 
   return (
     <>
       <button type="button" className="as-backdrop" aria-label="Maybe later" onClick={dismiss} />
-      <div className="as-prompt" role="dialog" aria-modal="true" aria-labelledby="as-prompt-title">
-        <h2 id="as-prompt-title">{promptTitle(titleRequest)}</h2>
-        <p className="as-benefit">{PROMPT_BENEFIT}</p>
-        {note && <p role="status">{note}</p>}
-        <div className="as-actions">
-          {pushFirst ? (
-            <>
-              <button type="button" className="as-turnon" onClick={() => void turnOnPush()}>
-                <BellIcon />
-                {pushOff ? "Allow notifications" : "Turn on push alerts"}
-              </button>
-              <button type="button" className="as-email" onClick={() => void turnOnEmail()}>
-                Also email me
-              </button>
-            </>
-          ) : (
-            <>
-              {!fallback && (
-                <button type="button" className="as-turnon" onClick={() => void turnOnPush()}>
-                  <BellIcon />
-                  Turn on alerts
-                </button>
-              )}
-              {fallback && (
-                <button type="button" className="as-turnon" onClick={() => void turnOnEmail()}>
-                  Use email instead
-                </button>
-              )}
-            </>
-          )}
-          <button type="button" className="as-later" onClick={dismiss}>
-            Maybe later
-          </button>
-        </div>
-        {!pushFirst && fallback && <p className="as-hint">Text alerts need a verified phone. That check is coming soon.</p>}
-      </div>
+      {prompt}
     </>
   );
 }
