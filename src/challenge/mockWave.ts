@@ -1,5 +1,5 @@
 import { ChallengeApiError } from "./errors";
-import { mockStallionsAreEmpty } from "./mockSeason";
+import { mockPoolSplitOverride, mockStallionsAreEmpty } from "./mockSeason";
 import {
   DEFAULT_ADMIN_RESERVE_SPLIT,
   DEFAULT_BONUS_POOL_SPLIT,
@@ -121,7 +121,7 @@ export function resetMockWaveState(): void {
 }
 
 export function mockPoolSplit() {
-  return { ...poolSplit };
+  return mockPoolSplitOverride() ?? { ...poolSplit };
 }
 
 export function mockWaveFees(): WaveFeeConfig {

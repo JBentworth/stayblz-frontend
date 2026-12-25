@@ -1,5 +1,5 @@
 import { awardedRacePoints, asRaceClass, classMultiplier, fieldBonus, baseFinishPoints, pointBreakdown, purseShare, roundPoints } from "./points";
-import { mockActiveQuarter, mockSeasonIsEmpty, mockStallionsAreEmpty } from "./mockSeason";
+import { mockActiveQuarter, mockEmptyDivision, mockSeasonIsEmpty, mockStallionsAreEmpty } from "./mockSeason";
 import { mockPoolSplit } from "./mockWave";
 import { dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
 import { aggregateHorseBoards } from "./standings";
@@ -752,6 +752,7 @@ export function mockPoolSummary(now = new Date(), quarter = mockActiveQuarter(no
     daysRemaining: daysRemaining(closes, now),
     quarterStartsOn: bounds.start,
     quarterEndsOn: bounds.end,
+    activeNominatedHorses: mockSeasonIsEmpty() ? 0 : SEEDS.length,
   };
 }
 
@@ -804,7 +805,7 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
 
 function boardForQuarter(division: ChallengeDivision, quarter: string, now = new Date(), breed?: "all" | "QH" | "TB"): LeaderboardResponse {
   const pool = poolForQuarter(quarter);
-  if (mockSeasonIsEmpty()) return { quarter, division, bonusPool: pool.bonusPool, horses: [] };
+  if (mockSeasonIsEmpty() || mockEmptyDivision() === division) return { quarter, division, bonusPool: pool.bonusPool, horses: [] };
   const rows = standingsFor(division, quarter, breed);
   const divisionPool = pool.bonusPool / CHALLENGE_DIVISIONS.length;
   const earned = quarterIsClosed(quarter, now);
@@ -827,7 +828,7 @@ export function mockLeaderboard(
     const active = mockActiveQuarter(now);
     const year = yearFromQuarter(active);
     const quarters = quartersInYear(year, quarterNumber(active));
-    const horses = mockSeasonIsEmpty()
+    const horses = mockSeasonIsEmpty() || mockEmptyDivision() === division
       ? []
       : aggregateHorseBoards(quarters.map((item) => boardForQuarter(division, item, now, breed).horses));
     const ytdPool = quarters.reduce((sum, item) => sum + poolForQuarter(item).bonusPool, 0);

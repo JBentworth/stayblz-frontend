@@ -4,6 +4,8 @@ import type { ChallengeActivityEvent, ChallengeConfig, SlotScarcity } from "./ty
 import {
   earlyFoundingSlotsLeft,
   foundingFillPct,
+  foundingFiftyClaimedCopy,
+  foundingSlotCounterCopy,
   foundingSlotsClaimed,
   quoteStallionFee,
   waveFeesFromConfig,
@@ -25,6 +27,8 @@ export default function SlotWaveCard({
   const quote = quoteStallionFee(filled, 40, fees);
   const claimed = foundingSlotsClaimed(filled);
   const foundingMax = slots?.foundingMax ?? 50;
+  const foundingCounter = foundingSlotCounterCopy(claimed, foundingMax);
+  const foundingClaimedCopy = foundingFiftyClaimedCopy(claimed, foundingMax);
   const earlyLeft = earlyFoundingSlotsLeft(filled);
   const transfers = recent.filter((event) => event.kind === "slot_transfer" || event.kind === "stallion_enrollment").slice(0, 3);
 
@@ -32,12 +36,12 @@ export default function SlotWaveCard({
     <section className="sq-wave-card" aria-label="Slot Wave and Renewal-Savings">
       <p className="sq-pool-label">Slot Wave & Renewal-Savings</p>
       <p className="sq-wave-claimed">
-        Founding 50 Wave ({claimed} / {foundingMax} Founding Slots Claimed)
+        {foundingClaimedCopy} · {foundingCounter}
       </p>
       <p className="sq-wave-early" aria-live="polite">
         {earlyLeft} Early Founding {money(fees.earlyFoundingFee)} {earlyLeft === 1 ? "slot" : "slots"} left
       </p>
-      <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${claimed} / ${foundingMax} Founding Slots Claimed`}>
+      <div className="sq-gap sq-slot-bar" aria-label={foundingClaimedCopy}>
         <span className="sq-gap-bar" style={{ width: `${foundingFillPct(filled)}%` }} />
       </div>
       <WaveLadder filled={filled} fees={fees} />

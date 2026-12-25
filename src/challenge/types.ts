@@ -97,6 +97,7 @@ export type PoolSummary = ChallengePeriodMeta & {
   quarterStartsOn: string;
   quarterEndsOn: string;
   currentQuarter?: string;
+  activeNominatedHorses?: number;
 };
 
 /** GET /api/challenge/leaderboard horses[] */
