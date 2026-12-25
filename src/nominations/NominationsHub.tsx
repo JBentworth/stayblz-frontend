@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
@@ -9,10 +9,11 @@ import { displayHorseName } from "./horseName";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
 import StakesDirectory from "./StakesDirectory";
-import TrackDirectory from "./TrackDirectory";
 import { thumbForTrack } from "./trackMedia";
 import { NomEmpty, NomSkeleton, OfficialFormLink, PayActions } from "./ui";
 import "./nominations.css";
+
+const TrackDirectory = lazy(() => import("./TrackDirectory"));
 
 type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
 type ChipId = "soon" | "unpaid" | "trials" | "finals";
@@ -363,7 +364,9 @@ export default function NominationsHub() {
       ) : null}
       {flags.nominationsHub && seen.has("tracks") ? (
         <div id="nom-panel-tracks" role="tabpanel" aria-labelledby="nom-tab-tracks" hidden={tab !== "tracks"}>
-          <TrackDirectory />
+          <Suspense fallback={<NomSkeleton />}>
+            <TrackDirectory />
+          </Suspense>
         </div>
       ) : null}
       {seen.has("reminders") ? (

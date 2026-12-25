@@ -134,6 +134,9 @@ registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.p
 registerRoutePrefetch((path) => path.startsWith("/auctions"), () => Auctions.preload());
 registerRoutePrefetch((path) => path === "/tv" || path.startsWith("/tv/"), () => StayblzTV.preload());
 registerRoutePrefetch((path) => path.startsWith("/paddock"), () => Paddock.preload());
+registerRoutePrefetch((path) => path === "/marketplace" || path.startsWith("/marketplace/"), () => Marketplace.preload());
+registerRoutePrefetch((path) => path === "/account/horses" || path.startsWith("/account/horses/"), () => MyHorses.preload());
+registerRoutePrefetch((path) => path === "/nominations" || path.startsWith("/nominations/"), () => MySchedule.preload());
 registerRoutePrefetch((path) => path === "/challenge" || path.startsWith("/challenge/"), () => SupremeQChallenge.preload());
 registerRoutePrefetch((path) => path.startsWith("/my-racing"), () => MyRacing.preload());
 registerRoutePrefetch((path) => path.startsWith("/tasks"), () => TeamTasks.preload());

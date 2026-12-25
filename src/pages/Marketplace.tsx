@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
@@ -7,9 +7,7 @@ import { canUse } from "../components/account/roles";
 import ListingForm from "../components/marketplace/ListingForm";
 import ListingDetails from "../components/marketplace/ListingDetails";
 import MessageSellerDialog from "../components/marketplace/MessageSellerDialog";
-import FollowedHorsesTab from "../components/marketplace/FollowedHorsesTab";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
-import FacebookSharePack from "../components/marketplace/FacebookSharePack";
 import ListingSelect from "../components/marketplace/ListingSelect";
 import { getListing, pictureUrl } from "../components/marketplace/media";
 import { parsePedigreeFromText, type MarketplaceShareListing } from "../share/marketplaceShare";
@@ -37,6 +35,9 @@ import "../components/marketplace/marketplace.css";
 import "../components/marketplace/marketplace-glass.css";
 import "../components/marketplace/marketplace-media.css";
 import { fmtDate } from "../appTime";
+
+const FollowedHorsesTab = lazy(() => import("../components/marketplace/FollowedHorsesTab"));
+const FacebookSharePack = lazy(() => import("../components/marketplace/FacebookSharePack"));
 
 /** Every filter lives in the address, so Back, refresh and shared links keep it. */
 const CHOICE_FILTERS: { key: string; label: string; options: Option[] }[] = [
@@ -641,7 +642,9 @@ export default function Marketplace() {
 
       {followed ? (
         <div id="mp-panel-followed" role="tabpanel" aria-labelledby="mp-tab-followed">
-          <FollowedHorsesTab />
+          <Suspense fallback={<p className="mp-count" role="status">Loading followed horses…</p>}>
+            <FollowedHorsesTab />
+          </Suspense>
         </div>
       ) : (
         <div id="mp-panel-sale" role="tabpanel" aria-labelledby="mp-tab-sale">
@@ -788,10 +791,11 @@ export default function Marketplace() {
                 )}
               </p>
               <ul className={`mp-grid is-${view}${loading ? " is-loading" : ""}`}>
-                {listings.map((l) => (
+                {listings.map((l, index) => (
                   <li key={l.id}>
                     <ListingCard
                       listing={l}
+                      eager={index < 6}
                       canRemove={l.mine || isAdmin}
                       busy={removing === l.id}
                       onOpen={() => setViewing(l)}
@@ -827,11 +831,13 @@ export default function Marketplace() {
       )}
       {form && <ListingForm editing={form.editing} onClose={() => setForm(null)} onSaved={saved} />}
       {sharePack && (
-        <FacebookSharePack
-          listing={sharePack.listing}
-          justPublished={sharePack.justPublished}
-          onClose={() => setSharePack(null)}
-        />
+        <Suspense fallback={null}>
+          <FacebookSharePack
+            listing={sharePack.listing}
+            justPublished={sharePack.justPublished}
+            onClose={() => setSharePack(null)}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -861,6 +867,7 @@ function shareFromListing(listing: Listing): MarketplaceShareListing {
 
 function ListingCard({
   listing: l,
+  eager = false,
   canRemove,
   busy,
   onOpen,
@@ -870,6 +877,7 @@ function ListingCard({
   onRemove,
 }: {
   listing: Listing;
+  eager?: boolean;
   canRemove: boolean;
   busy: boolean;
   onOpen: () => void;
@@ -896,8 +904,8 @@ function ListingCard({
           <>
             {picture ? (
               <>
-                <img className="mkm-card-blur" src={picture} alt="" loading="eager" decoding="async" aria-hidden="true" />
-                <img className="mkm-card-img" src={picture} alt="" loading="eager" decoding="async" />
+                {eager ? <img className="mkm-card-blur" src={picture} alt="" loading="eager" decoding="async" aria-hidden="true" /> : null}
+                <img className="mkm-card-img" src={picture} alt="" loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "low"} />
               </>
             ) : (
               <span className="mkm-card-img mkm-card-noposter" aria-hidden="true" />

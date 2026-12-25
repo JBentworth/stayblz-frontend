@@ -1,13 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import AccountHeader from "./account/AccountNav";
-import HorseEditor from "../components/community/HorseEditor";
-import ShareHorseDialog from "../components/community/ShareHorseDialog";
-import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
 import HorseInvites from "../components/community/HorseInvites";
 import { HorseCard, Icon, Skeletons, Empty } from "../components/community/ui";
-import { preloadHorseCovers } from "../components/community/horseCover";
 import {
   community,
   errorText,
@@ -20,11 +16,15 @@ import {
   type Visibility,
 } from "../components/community/api";
 import { useFeatures } from "../features/flags";
-import UpcomingCard from "../nominations/UpcomingCard";
 import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import "../components/account/account.css";
 import "../care/care.css";
+
+const HorseEditor = lazy(() => import("../components/community/HorseEditor"));
+const ShareHorseDialog = lazy(() => import("../components/community/ShareHorseDialog"));
+const HorseShareSheet = lazy(() => import("../share/HorseShareSheet"));
+const UpcomingCard = lazy(() => import("../nominations/UpcomingCard"));
 
 const EMPTY_STATS: HorseStats = { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null };
 
@@ -85,7 +85,6 @@ export default function MyHorses() {
         if (seq !== loadSeq.current) return;
         const nextHorses = (Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse));
         setHorses(nextHorses);
-        preloadHorseCovers(nextHorses.map((horse) => horse.coverImageId));
         setCaring(Array.isArray(granted.horses) ? granted.horses : []);
       } else {
         setHorses([]);
@@ -180,7 +179,9 @@ export default function MyHorses() {
         </div>
       </section>
 
-      <UpcomingCard />
+      <Suspense fallback={null}>
+        <UpcomingCard />
+      </Suspense>
 
       {error && <p className="cm-error" role="alert">{error}</p>}
 
@@ -291,50 +292,56 @@ export default function MyHorses() {
       </div>
 
       {sharing && (
-        <HorseShareSheet
-          horse={previewFromHorse({
-            name: sharing.name,
-            breed: sharing.breed,
-            sex: sharing.sex,
-            foaledYear: sharing.foaledYear,
-            color: sharing.color,
-            sire: sharing.sire,
-            dam: sharing.dam,
-            trainer: sharing.trainer,
-            coverImageId: sharing.coverImageId,
-            communityHorseId: sharing.id,
-            starts: sharing.stats.starts,
-            wins: sharing.stats.wins,
-            earningsCents: sharing.stats.earningsCents,
-          })}
-          onClose={() => setSharing(null)}
-          onFeed={() => {
-            setFeed(sharing);
-            setSharing(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <HorseShareSheet
+            horse={previewFromHorse({
+              name: sharing.name,
+              breed: sharing.breed,
+              sex: sharing.sex,
+              foaledYear: sharing.foaledYear,
+              color: sharing.color,
+              sire: sharing.sire,
+              dam: sharing.dam,
+              trainer: sharing.trainer,
+              coverImageId: sharing.coverImageId,
+              communityHorseId: sharing.id,
+              starts: sharing.stats.starts,
+              wins: sharing.stats.wins,
+              earningsCents: sharing.stats.earningsCents,
+            })}
+            onClose={() => setSharing(null)}
+            onFeed={() => {
+              setFeed(sharing);
+              setSharing(null);
+            }}
+          />
+        </Suspense>
       )}
       {feed && (
-        <ShareHorseDialog
-          horse={feed}
-          inventoryVisibility={settings?.inventoryVisibility ?? "members"}
-          onClose={() => setFeed(null)}
-          onShared={(madeVisible) => {
-            if (madeVisible) setHorses((list) => (list ?? []).map((x) => (x.id === feed.id ? { ...x, visibility: "members" } : x)));
-          }}
-        />
+        <Suspense fallback={null}>
+          <ShareHorseDialog
+            horse={feed}
+            inventoryVisibility={settings?.inventoryVisibility ?? "members"}
+            onClose={() => setFeed(null)}
+            onShared={(madeVisible) => {
+              if (madeVisible) setHorses((list) => (list ?? []).map((x) => (x.id === feed.id ? { ...x, visibility: "members" } : x)));
+            }}
+          />
+        </Suspense>
       )}
 
       {editing && (
-        <HorseEditor
-          key={editing}
-          horseId={editing === "new" ? null : editing}
-          startTab={editTab}
-          focusField={focusField}
-          onClose={closeEditor}
-          onChanged={onChanged}
-          onRemoved={onRemoved}
-        />
+        <Suspense fallback={null}>
+          <HorseEditor
+            key={editing}
+            horseId={editing === "new" ? null : editing}
+            startTab={editTab}
+            focusField={focusField}
+            onClose={closeEditor}
+            onChanged={onChanged}
+            onRemoved={onRemoved}
+          />
+        </Suspense>
       )}
     </div>
   );

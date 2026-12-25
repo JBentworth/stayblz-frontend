@@ -439,11 +439,12 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
               {loading ? "Updating…" : <strong>{countLabel(breed, total)}</strong>}
             </p>
             <ul className={`st-grid${loading ? " is-loading" : ""}`}>
-              {list.map((s) => (
+              {list.map((s, index) => (
                 <li key={s.id}>
                   <StallionCard
                     stallion={s}
                     inBreedList
+                    eagerPhoto={index < 6}
                     compared={compare.ids.includes(s.id)}
                     compareFull={compare.full}
                     onCompare={() => compare.toggle(s.id)}

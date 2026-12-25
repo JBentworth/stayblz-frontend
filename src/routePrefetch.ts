@@ -32,7 +32,7 @@ export function prefetchPath(href: string) {
   }
 }
 
-const NAV_PATHS = ["/community", "/messages", "/stallions", "/auctions", "/tv", "/paddock"];
+const NAV_PATHS = ["/community", "/messages", "/stallions", "/auctions", "/tv", "/paddock", "/marketplace", "/account/horses", "/nominations", "/challenge", "/my-racing", "/tasks"];
 
 let idleStarted = false;
 /** Fetch the slow top-level nav chunks while the device is idle. Skipped on data-saver and in development. */

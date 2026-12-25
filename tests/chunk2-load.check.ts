@@ -35,5 +35,6 @@ test("nominations gate starts race reads without waiting on a fresh features ans
 test("nominations shop starts with a breed instead of waiting on horse lookup", () => {
   const source = readFileSync(new URL("../src/nominations/StakesDirectory.tsx", import.meta.url), "utf8");
   assert.match(source, /return "quarter_horse"/);
-  assert.match(source, /Promise\.all\(offsets\.map/);
+  assert.match(source, /loadFirstPage/);
+  assert.doesNotMatch(source, /Promise\.all\(offsets\.map/);
 });
