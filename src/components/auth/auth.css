@@ -600,6 +600,10 @@ html[data-theme="dark"] .au-check input:checked {
   font-size: 13.5px;
   line-height: 1.5;
 }
+.au-legal-note a {
+  color: var(--gx-accent);
+  font-weight: 700;
+}
 
 /* ---------- Check your inbox ---------- */
 .au-inbox {
