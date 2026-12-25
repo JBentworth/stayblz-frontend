@@ -198,6 +198,88 @@ test("first open shows the welcome card once, and What can you do reopens it", a
   await expect(page.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();
 });
 
+test("help panel chips stay inside the sheet and scroll above the pinned composer", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+
+  async function assertSheet(width: number, height: number) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+    const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+    if ((await drawer.getByRole("region", { name: "What Stayblz AI can do" }).count()) === 0) {
+      await drawer.getByRole("button", { name: "What can you do?" }).click();
+    }
+    await expect(drawer.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();
+    const help = drawer.getByRole("button", { name: "What can you do?" });
+    const mute = drawer.getByRole("button", { name: /^(Mute|Unmute)$/ });
+    const close = drawer.getByRole("button", { name: "Close", exact: true });
+    const gotIt = drawer.getByRole("button", { name: "Got it" });
+    await expect(help).toHaveAttribute("title", "What can you do?");
+    await expect(mute).toHaveAttribute("title", /^(Mute|Unmute)$/);
+    await expect(close).toHaveAttribute("title", "Close");
+    const gotItBox = await gotIt.boundingBox();
+    expect(gotItBox, `${width}px Got it`).toBeTruthy();
+    expect(gotItBox!.height, `${width}px Got it height`).toBeGreaterThanOrEqual(44);
+
+    await expect(drawer).toHaveCSS("overflow", "hidden");
+    await expect(drawer).toHaveCSS("display", "flex");
+    await expect(drawer).toHaveCSS("flex-direction", "column");
+    const body = drawer.locator(".ai-drawer-body");
+    await expect(body).toHaveCSS("overflow-y", "auto");
+    await expect(drawer.locator(".ai-drawer-head")).toHaveCSS("flex-shrink", "0");
+    await expect(drawer.locator(".ai-orb-foot")).toHaveCSS("flex-shrink", "0");
+
+    const paintedSpill = await drawer.evaluate((sheet) => {
+      const box = sheet.getBoundingClientRect();
+      const chips = [...sheet.querySelectorAll(".ai-orb-chip")];
+      return chips.flatMap((chip) => {
+        const rect = chip.getBoundingClientRect();
+        const samples = [
+          [rect.left + rect.width / 2, rect.top + 2],
+          [rect.left + rect.width / 2, rect.bottom - 2],
+        ];
+        return samples.flatMap(([x, y]) => {
+          if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return [];
+          const hit = document.elementFromPoint(x, y);
+          return hit === chip || chip.contains(hit) ? [chip.textContent ?? "chip"] : [];
+        });
+      });
+    });
+    expect(paintedSpill, `${width}px chips paint outside the sheet`).toEqual([]);
+
+    const drawerBox = await drawer.boundingBox();
+    const bodyBox = await body.boundingBox();
+    const footBox = await drawer.locator(".ai-orb-foot").boundingBox();
+    const voiceBox = await drawer.getByRole("button", { name: "Start voice chat" }).boundingBox();
+    expect(drawerBox && bodyBox && footBox && voiceBox).toBeTruthy();
+    expect(footBox!.y + footBox!.height, `${width}px footer stays in the sheet`).toBeLessThanOrEqual(drawerBox!.y + drawerBox!.height + 1);
+    expect(voiceBox!.y + voiceBox!.height, `${width}px Voice chat stays in the sheet`).toBeLessThanOrEqual(drawerBox!.y + drawerBox!.height + 1);
+    expect(bodyBox!.y + bodyBox!.height, `${width}px chat body ends at the pinned footer`).toBeLessThanOrEqual(footBox!.y + 1);
+
+    const chips = drawer.locator(".ai-orb-chip");
+    const chipCount = await chips.count();
+    expect(chipCount, `${width}px welcome and page chips`).toBeGreaterThanOrEqual(6);
+    for (let i = 0; i < chipCount; i += 1) {
+      const chip = chips.nth(i);
+      await chip.evaluate((node) => node.scrollIntoView({ block: "nearest", inline: "nearest" }));
+      const chipBox = await chip.boundingBox();
+      expect(chipBox, `${width}px chip ${i}`).toBeTruthy();
+      expect(chipBox!.y, `${width}px chip ${i} stays in the chat body`).toBeGreaterThanOrEqual(bodyBox!.y - 1);
+      expect(chipBox!.y + chipBox!.height, `${width}px chip ${i} stays above Voice chat`).toBeLessThanOrEqual(voiceBox!.y + 1);
+      expect(chipBox!.y + chipBox!.height, `${width}px chip ${i} stays inside the sheet`).toBeLessThanOrEqual(drawerBox!.y + drawerBox!.height + 1);
+      expect(boxesOverlap(chipBox!, voiceBox!), `${width}px chip ${i} vs Voice chat`).toBe(false);
+    }
+
+    await close.click();
+  }
+
+  await assertSheet(1920, 1072);
+  await assertSheet(390, 844);
+});
+
 test("a failed chat or walkthrough send shows an error and Retry", async ({ page }) => {
   let chats = 0;
   await signedIn(page, (path, route) => {

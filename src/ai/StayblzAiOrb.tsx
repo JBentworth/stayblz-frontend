@@ -923,6 +923,7 @@ export default function StayblzAiOrb() {
                         type="button"
                         className="ai-quiet ai-orb-icon ai-orb-help"
                         aria-label="What can you do?"
+                        title="What can you do?"
                         onClick={() => {
                           setTab("chat");
                           setWelcomeOpen(true);
@@ -934,6 +935,7 @@ export default function StayblzAiOrb() {
                         type="button"
                         className="ai-quiet ai-orb-icon"
                         aria-label={muted ? "Unmute" : "Mute"}
+                        title={muted ? "Unmute" : "Mute"}
                         aria-pressed={!muted}
                         onClick={() => {
                           const next = !muted;
@@ -961,7 +963,7 @@ export default function StayblzAiOrb() {
                           </svg>
                         )}
                       </button>
-                      <button ref={closeRef} type="button" className="ai-quiet ai-orb-icon" aria-label="Close" onClick={closeDrawer}>
+                      <button ref={closeRef} type="button" className="ai-quiet ai-orb-icon" aria-label="Close" title="Close" onClick={closeDrawer}>
                         ×
                       </button>
                     </div>
@@ -1213,79 +1215,79 @@ export default function StayblzAiOrb() {
                   )}
                 </div>
                 {tab === "chat" && !showPricing ? (
-                  <>
-                  <div className="ai-orb-voicebar">
-                    {voiceMode ? (
-                      <>
-                        <p className="ai-orb-voicebar-status">{state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : state === "thinking" ? liveStatus : "Voice chat on"}</p>
-                        <button type="button" className="ai-go ai-orb-end-voice" onClick={endVoiceMode} aria-label="End Voice">
-                          End Voice
-                        </button>
-                      </>
-                    ) : (
-                      <button type="button" className="ai-quiet ai-orb-voice-start" onClick={startVoiceMode} aria-label="Start voice chat">
-                        Voice chat
-                      </button>
-                    )}
-                  </div>
-                  <form
-                    className="ai-orb-compose anna-compose"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void send(draft);
-                    }}
-                  >
-                    <input
-                      ref={composeRef}
-                      value={draft}
-                      onChange={(event) => syncDraft(event.target.value)}
-                      onInput={(event) => syncDraft(event.currentTarget.value)}
-                      onCompositionStart={(event) => {
-                        event.currentTarget.classList.add("is-composing", "has-value");
-                        setComposing(true);
-                        if (event.currentTarget.value) syncDraft(event.currentTarget.value);
-                      }}
-                      onCompositionUpdate={(event) => {
-                        const live = event.currentTarget.value || event.data || "";
-                        if (live) {
-                          event.currentTarget.classList.add("has-value");
-                          syncDraft(live);
-                        }
-                      }}
-                      onCompositionEnd={(event) => {
-                        event.currentTarget.classList.remove("is-composing");
-                        setComposing(false);
-                        syncDraft(event.currentTarget.value);
-                      }}
-                      placeholder={draft || composing ? "" : composerLabel}
-                      aria-label={composerLabel}
-                      maxLength={500}
-                      autoComplete="off"
-                      className={`${draft || composing ? "has-value" : ""}${composing ? " is-composing" : ""}`.trim() || undefined}
-                    />
-                    <button type="button" className="ai-quiet" onClick={listen} disabled={busy && !voiceMode} aria-pressed={state === "listening"} aria-label={state === "listening" ? "Listening…" : "Speak"}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                        <rect x="9" y="3" width="6" height="11" rx="3" />
-                        <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
-                      </svg>
-                    </button>
-                    <button
-                      type="submit"
-                      className={`ai-go${state === "thinking" ? " is-busy" : ""}`}
-                      disabled={busy || !draft.trim()}
-                      aria-label="Send"
-                      aria-busy={state === "thinking" || undefined}
-                    >
-                      {state === "thinking" ? (
-                        <span className="ai-orb-send-spin" aria-hidden="true" />
+                  <div className="ai-orb-foot">
+                    <div className="ai-orb-voicebar">
+                      {voiceMode ? (
+                        <>
+                          <p className="ai-orb-voicebar-status">{state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : state === "thinking" ? liveStatus : "Voice chat on"}</p>
+                          <button type="button" className="ai-go ai-orb-end-voice" onClick={endVoiceMode} aria-label="End Voice">
+                            End Voice
+                          </button>
+                        </>
                       ) : (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                          <path d="M5 12h12M13 6l6 6-6 6" />
-                        </svg>
+                        <button type="button" className="ai-quiet ai-orb-voice-start" onClick={startVoiceMode} aria-label="Start voice chat">
+                          Voice chat
+                        </button>
                       )}
-                    </button>
-                  </form>
-                  </>
+                    </div>
+                    <form
+                      className="ai-orb-compose anna-compose"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void send(draft);
+                      }}
+                    >
+                      <input
+                        ref={composeRef}
+                        value={draft}
+                        onChange={(event) => syncDraft(event.target.value)}
+                        onInput={(event) => syncDraft(event.currentTarget.value)}
+                        onCompositionStart={(event) => {
+                          event.currentTarget.classList.add("is-composing", "has-value");
+                          setComposing(true);
+                          if (event.currentTarget.value) syncDraft(event.currentTarget.value);
+                        }}
+                        onCompositionUpdate={(event) => {
+                          const live = event.currentTarget.value || event.data || "";
+                          if (live) {
+                            event.currentTarget.classList.add("has-value");
+                            syncDraft(live);
+                          }
+                        }}
+                        onCompositionEnd={(event) => {
+                          event.currentTarget.classList.remove("is-composing");
+                          setComposing(false);
+                          syncDraft(event.currentTarget.value);
+                        }}
+                        placeholder={draft || composing ? "" : composerLabel}
+                        aria-label={composerLabel}
+                        maxLength={500}
+                        autoComplete="off"
+                        className={`${draft || composing ? "has-value" : ""}${composing ? " is-composing" : ""}`.trim() || undefined}
+                      />
+                      <button type="button" className="ai-quiet" onClick={listen} disabled={busy && !voiceMode} aria-pressed={state === "listening"} aria-label={state === "listening" ? "Listening…" : "Speak"}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                          <rect x="9" y="3" width="6" height="11" rx="3" />
+                          <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+                        </svg>
+                      </button>
+                      <button
+                        type="submit"
+                        className={`ai-go${state === "thinking" ? " is-busy" : ""}`}
+                        disabled={busy || !draft.trim()}
+                        aria-label="Send"
+                        aria-busy={state === "thinking" || undefined}
+                      >
+                        {state === "thinking" ? (
+                          <span className="ai-orb-send-spin" aria-hidden="true" />
+                        ) : (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                            <path d="M5 12h12M13 6l6 6-6 6" />
+                          </svg>
+                        )}
+                      </button>
+                    </form>
+                  </div>
                 ) : null}
               </aside>
             </>,
