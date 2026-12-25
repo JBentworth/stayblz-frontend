@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blackTypeRows, dedupeRaceLabel, flagWord, hasBlackTypeCopy, uniqueRaceLabels } from "../src/claim-game/cardDisplay.ts";
+import { blackTypeRows, dedupeRaceLabel, flagWord, hasBlackTypeCopy, mergeAbortSignals, uniqueRaceLabels } from "../src/claim-game/cardDisplay.ts";
 import { parseEntry } from "../src/claim-game/parse.ts";
 
 test("race-type lines drop repeated class names", () => {
@@ -56,4 +56,17 @@ test("unknown stakes flags stay blank instead of false", () => {
   assert.equal(entry?.ownStakesWinner, null);
   assert.equal(entry?.damStakesPlaced, null);
   assert.equal(flagWord(entry!.ownStakesWinner), "—");
+});
+
+test("merged abort signals cancel when either source aborts", () => {
+  const left = new AbortController();
+  const right = new AbortController();
+  const merged = mergeAbortSignals(left.signal, right.signal);
+  assert.equal(merged.aborted, false);
+  right.abort();
+  assert.equal(merged.aborted, true);
+
+  const already = new AbortController();
+  already.abort();
+  assert.equal(mergeAbortSignals(already.signal, new AbortController().signal).aborted, true);
 });

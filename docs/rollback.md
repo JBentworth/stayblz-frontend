@@ -1,7 +1,10 @@
 # Rollback
 
 ## SB-067 Stayblz AI sheet help-panel overflow
-Before merge, `main` was `74555a8dcc77e3a67ebe7a9b2e4c4a81d0bd99ca`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Stayblz AI sheet scroll containment, the 32px **Got it** control, and header buttons without `title` tooltips. Streaming chat, two-way voice, keyboard lift, the one-row composer, and the SB-066 prompt placement stay. No schema, flag, or production data change.
+Before merge, `main` was `e8dc2e686ebffe9a4844a7df435c2ec33b2f5dc7`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Stayblz AI sheet scroll containment, the 32px **Got it** control, and header buttons without `title` tooltips. Streaming chat, two-way voice, keyboard lift, the one-row composer, the SB-066 prompt placement, and the SB-054 Claim Game load timeouts stay. No schema, flag, or production data change.
+
+## SB-054 Claim Game load timeouts
+Before merge, `main` was `74555a8dcc77e3a67ebe7a9b2e4c4a81d0bd99ca`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the untimed Claim Game status, picks, and dashboard standouts loads, including the sequential scout-rules wait on the weekly board. No schema, flag, or production data change.
 
 ## SB-063 Stripe Connect and payout readiness
 Before merge, `main` was `51e368964326d14851dff013930e160d92d0995b`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Barn Office Stripe Connect & Payout Readiness card from Overview and Payouts, and restores invoice Save draft without the in-flight submit lock. No schema, flag, or production data change.
