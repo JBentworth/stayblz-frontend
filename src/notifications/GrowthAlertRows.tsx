@@ -22,6 +22,24 @@ export const GROWTH_CATEGORIES: NotificationCategory[] = [
     min: "off",
     ownSwitches: false,
   },
+  {
+    key: "pre_race_followed",
+    label: "Followed horse pre-race",
+    description: "A heads-up when a horse you follow is about to race.",
+    level: "all",
+    default: "all",
+    min: "off",
+    ownSwitches: false,
+  },
+  {
+    key: "pre_race_community",
+    label: "Community horse pre-race",
+    description: "A heads-up when a horse other Stayblz members follow is about to race.",
+    level: "all",
+    default: "all",
+    min: "off",
+    ownSwitches: false,
+  },
 ];
 
 const LEVELS: { value: AlertLevel; label: string }[] = [

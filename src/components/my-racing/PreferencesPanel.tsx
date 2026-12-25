@@ -133,7 +133,7 @@ export default function PreferencesPanel() {
             </button>
           </form>
           <div className="mr-growth-alerts">
-            <p>Horse follow prompts and your racing week use the bell and Web Push, the same as other alerts.</p>
+            <p>Horse follow prompts, pre-race heads-ups, and your racing week use the bell and Web Push, the same as other alerts.</p>
             <GrowthAlertRows />
           </div>
           </>
