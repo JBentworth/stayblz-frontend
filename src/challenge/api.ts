@@ -1,4 +1,5 @@
-import { api, ApiError } from "../api";
+import { api, ApiError, friendly } from "../api";
+import { DATA_TIMEOUT_MS } from "../components/load/useTimedLoad";
 import { challengeApiBase, challengeApiUrl, challengeUsesMock } from "./config";
 import { mockHorseProfile, mockLeaderboard, mockMyBarn, mockPoolSummary, mockYearPoolSummary } from "./mockData";
 import { mockChallengeConfig, mockNominate, mockNominationCatalog, mockPayoutLedger, mockSlotScarcity } from "./mockStage3";
@@ -13,6 +14,7 @@ import {
 import { mockMySignatures, mockSubmitSignature } from "./mockSignatures";
 import { mockAdminVerifications, mockMyVerifications, mockReviewVerification, mockSubmitVerification } from "./mockVerification";
 import { mockAdminW9, mockMyW9, mockReviewW9, mockSubmitW9 } from "./mockW9";
+import { mockPoolShouldFail, mockPoolShouldHang } from "./mockSeason";
 import {
   parseActivityFeed,
   parseChallengeConfig,
@@ -75,18 +77,62 @@ import type {
 import { DEFAULT_MARES_BRED } from "./wavePricing";
 import { CHALLENGE_DIVISIONS, YTD_PERIOD, isYtdPeriod } from "./types";
 
-async function readLive(path: string, signal?: AbortSignal): Promise<unknown> {
-  const base = challengeApiBase();
-  if (!base) return api.get<unknown>(path, { signal, cache: "no-store" });
-  const response = await fetch(challengeApiUrl(path), {
-    credentials: "include",
-    signal,
-    headers: { Accept: "application/json" },
+function waitUntilAborted(signal?: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    const abort = () => reject(new DOMException("Aborted", "AbortError"));
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    signal?.addEventListener("abort", abort, { once: true });
   });
-  if (!response.ok) {
-    throw new ApiError(response.status, "The challenge board could not be loaded.");
+}
+
+async function mockPoolGate(signal?: AbortSignal): Promise<void> {
+  if (mockPoolShouldFail()) throw new Error("The bonus pool could not be loaded.");
+  if (mockPoolShouldHang()) await waitUntilAborted(signal);
+}
+
+function challengeReadSignal(signal?: AbortSignal): { signal: AbortSignal; timedOut: () => boolean; clear: () => void } {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, DATA_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+  return {
+    signal: controller.signal,
+    timedOut: () => timedOut,
+    clear: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    },
+  };
+}
+
+async function readLive(path: string, signal?: AbortSignal): Promise<unknown> {
+  const limit = challengeReadSignal(signal);
+  try {
+    const base = challengeApiBase();
+    if (!base) return await api.get<unknown>(path, { signal: limit.signal, cache: "no-store", timeoutMs: DATA_TIMEOUT_MS });
+    const response = await fetch(challengeApiUrl(path), {
+      credentials: "include",
+      signal: limit.signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      throw new ApiError(response.status, "The challenge board could not be loaded.");
+    }
+    return (await response.json()) as unknown;
+  } catch (error) {
+    if (limit.timedOut()) throw new ApiError(0, friendly.timeout, "timeout");
+    throw error;
+  } finally {
+    limit.clear();
   }
-  return response.json() as Promise<unknown>;
 }
 
 async function writeLive(path: string, body: unknown, signal?: AbortSignal, method: "POST" | "PATCH" = "POST"): Promise<unknown> {
@@ -131,7 +177,10 @@ export async function fetchActiveQuarter(signal?: AbortSignal): Promise<string> 
 export async function fetchPoolSummary(signal?: AbortSignal, quarter?: string, breed?: ChallengeBreedFilter): Promise<PoolSummary> {
   const requested = quarter ?? (await fetchActiveQuarter(signal));
   const resolved = isYtdPeriod(requested) ? await fetchActiveQuarter(signal) : requested;
-  if (challengeUsesMock()) return mockPoolSummary(new Date(), resolved);
+  if (challengeUsesMock()) {
+    await mockPoolGate(signal);
+    return mockPoolSummary(new Date(), resolved);
+  }
   return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved, undefined, breed), signal));
 }
 
@@ -148,7 +197,10 @@ export async function fetchLeaderboard(
 }
 
 export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PERIOD, breed?: ChallengeBreedFilter): Promise<YearPoolSummary> {
-  if (challengeUsesMock()) return mockYearPoolSummary(new Date(), period);
+  if (challengeUsesMock()) {
+    await mockPoolGate(signal);
+    return mockYearPoolSummary(new Date(), period);
+  }
   const currentQuarter = await fetchActiveQuarter(signal);
   const year = yearFromQuarter(currentQuarter);
   const ytdPeriod = isYtdPeriod(period) ? period : YTD_PERIOD;
@@ -189,8 +241,8 @@ export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PE
   let activeNominatedHorses = 0;
   try {
     const ids = new Set<string>();
-    for (const division of CHALLENGE_DIVISIONS) {
-      const board = await fetchLeaderboard(division, liveCurrentQuarter, signal, breed);
+    const boards = await Promise.all(CHALLENGE_DIVISIONS.map((division) => fetchLeaderboard(division, liveCurrentQuarter, signal, breed)));
+    for (const board of boards) {
       for (const horse of board.horses) ids.add(horse.horseId);
     }
     activeNominatedHorses = ids.size;
@@ -226,7 +278,10 @@ export function flattenBoards(boards: LeaderboardResponse[]): LeaderboardHorse[]
 }
 
 export async function fetchChallengeConfig(signal?: AbortSignal): Promise<ChallengeConfig> {
-  if (challengeUsesMock()) return mockChallengeConfig();
+  if (challengeUsesMock()) {
+    await mockPoolGate(signal);
+    return mockChallengeConfig();
+  }
   return parseChallengeConfig(await readLive("/api/challenge/config", signal));
 }
 

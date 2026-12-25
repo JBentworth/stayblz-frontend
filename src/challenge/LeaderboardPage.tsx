@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { DATA_TIMEOUT_MS } from "../components/load/useTimedLoad";
 import {
   fetchActiveQuarter,
   fetchChallengeActivity,
@@ -13,6 +14,7 @@ import {
   isAbortError,
 } from "./api";
 import ActivityTicker from "./ActivityTicker";
+import ChallengeSubnav from "./ChallengeSubnav";
 import SlotWaveCard from "./SlotWaveCard";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
@@ -359,49 +361,92 @@ export default function LeaderboardPage() {
 
   const load = useCallback(
     async (signal?: AbortSignal, silent = false) => {
+      const controller = new AbortController();
+      let timedOut = false;
+      const timer = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, DATA_TIMEOUT_MS);
+      const onOuterAbort = () => controller.abort();
+      if (signal?.aborted) controller.abort();
+      else signal?.addEventListener("abort", onOuterAbort, { once: true });
+      const loadSignal = controller.signal;
+
       if (!silent) setLoading(true);
-      setError("");
+      if (!silent) setError("");
       try {
-        const nextActive = await fetchActiveQuarter(signal);
+        const nextActive = await fetchActiveQuarter(loadSignal);
         if (signal?.aborted) return;
+        if (timedOut) throw new Error("This is taking too long to load.");
         setActiveQuarter(nextActive);
-        const [nextPool, nextYear, nextBoards] = await Promise.all([
-          fetchPoolSummary(signal, isYtdPeriod(period) ? nextActive : period, breed),
-          fetchYearPoolSummary(signal, period, breed),
-          fetchPeriodBoards(period, signal, breed),
+        const [poolResult, yearResult, boardsResult] = await Promise.allSettled([
+          fetchPoolSummary(loadSignal, isYtdPeriod(period) ? nextActive : period, breed),
+          fetchYearPoolSummary(loadSignal, period, breed),
+          fetchPeriodBoards(period, loadSignal, breed),
         ]);
         if (signal?.aborted) return;
-        setActiveQuarter(resolveActiveQuarter(nextYear.currentQuarter, nextPool.currentQuarter, nextActive));
-        setPool(nextPool);
-        setYearPool(nextYear);
-        setBoards(nextBoards);
-        setUpdatedAt(Date.now());
+        if (timedOut) throw new Error("This is taking too long to load.");
+
+        const nextPool = poolResult.status === "fulfilled" ? poolResult.value : null;
+        const nextYear = yearResult.status === "fulfilled" ? yearResult.value : null;
+        const nextBoards = boardsResult.status === "fulfilled" ? boardsResult.value : null;
+        if (nextPool) setPool(nextPool);
+        if (nextYear) setYearPool(nextYear);
+        if (nextBoards) setBoards(nextBoards);
+        if (nextYear || nextPool) {
+          setActiveQuarter(resolveActiveQuarter(nextYear?.currentQuarter, nextPool?.currentQuarter ?? nextPool?.quarter, nextActive));
+          setUpdatedAt(Date.now());
+          if (nextBoards) setError("");
+        }
+        if (!nextYear && !nextPool) {
+          const poolReason = yearResult.status === "rejected" ? yearResult.reason : poolResult.status === "rejected" ? poolResult.reason : null;
+          throw poolReason instanceof Error ? poolReason : new Error("The bonus pool could not be loaded.");
+        }
+        if (!nextBoards) {
+          const boardReason = boardsResult.status === "rejected" ? boardsResult.reason : null;
+          if (boardReason && !isAbortError(boardReason, loadSignal)) {
+            setError(boardReason instanceof Error ? boardReason.message : "The Stayblz Racing Challenge dashboard could not be loaded.");
+          }
+        }
         try {
-          const nextBarn = await fetchMyBarn(isYtdPeriod(period) ? nextActive : period, signal);
-          if (!signal?.aborted) setBarnBoard(nextBarn);
+          const nextBarn = await fetchMyBarn(isYtdPeriod(period) ? nextActive : period, loadSignal);
+          if (!signal?.aborted && !timedOut) setBarnBoard(nextBarn);
         } catch (barnError) {
-          if (isAbortError(barnError, signal)) return;
-          setBarnBoard(null);
+          if (signal?.aborted) return;
+          if (timedOut || isAbortError(barnError, loadSignal)) {
+            /* Barn standings can stay empty after a pool timeout. */
+          } else {
+            setBarnBoard(null);
+          }
         }
         try {
           const [nextActivity, nextSlots, nextConfig] = await Promise.all([
-            fetchChallengeActivity(signal),
-            fetchSlotScarcity(signal),
-            fetchChallengeConfig(signal),
+            fetchChallengeActivity(loadSignal),
+            fetchSlotScarcity(loadSignal),
+            fetchChallengeConfig(loadSignal),
           ]);
-          if (!signal?.aborted) {
+          if (!signal?.aborted && !timedOut) {
             setActivity(nextActivity.events);
             setSlots(nextSlots);
             setConfig(nextConfig);
           }
         } catch (waveError) {
-          if (isAbortError(waveError, signal)) return;
+          if (signal?.aborted) return;
+          if (timedOut || isAbortError(waveError, loadSignal)) return;
         }
       } catch (reason) {
-        if (isAbortError(reason, signal)) return;
+        if (signal?.aborted) return;
         setActiveQuarter((current) => current ?? currentQuarterId());
-        setError(reason instanceof Error ? reason.message : "The Stayblz Racing Challenge dashboard could not be loaded.");
+        if (timedOut) {
+          setError("This is taking too long to load.");
+        } else if (!isAbortError(reason, loadSignal) || timedOut) {
+          setError(reason instanceof Error ? reason.message : "The Stayblz Racing Challenge dashboard could not be loaded.");
+        } else if (!silent) {
+          setError("The bonus pool could not be loaded.");
+        }
       } finally {
+        window.clearTimeout(timer);
+        signal?.removeEventListener("abort", onOuterAbort);
         if (!signal?.aborted) setLoading(false);
       }
     },
@@ -432,9 +477,13 @@ export default function LeaderboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const poolReady = Boolean(yearPool || pool);
+  const poolPending = loading && !poolReady;
+  const poolFailed = !loading && !poolReady;
   const bonusValue = useCountUp(yearPool?.ytdBonusPool ?? pool?.bonusPool ?? 0, 1400);
   const paidValue = useCountUp((yearPool?.ytdPaidBack ?? 0) + (yearPool?.ytdProjectedBack ?? 0), 1200);
-  const closeAt = pool ? quarterCloseDate(pool.quarter) : yearPool ? quarterCloseDate(yearPool.currentQuarter) : null;
+  const closeQuarter = yearPool?.currentQuarter ?? pool?.quarter ?? (poolReady ? activeQuarter : null);
+  const closeAt = closeQuarter ? quarterCloseDate(closeQuarter) : null;
   const clock = closeAt ? countdownParts(closeAt, new Date(now)) : null;
   const board = division === "ALL" ? null : (boards.find((item) => item.division === division) ?? null);
   const nationwideHorses = useMemo(() => rankNationwideHorses(flattenBoards(boards)), [boards]);
@@ -513,11 +562,7 @@ export default function LeaderboardPage() {
               </button>
             </div>
             {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-            <nav className="sq-subnav" aria-label="Challenge pages">
-              <Link to="/challenge">Leaderboard</Link>
-              <Link to="/challenge/nominate">Nominate</Link>
-              <Link to="/challenge/payouts">Payout ledger</Link>
-            </nav>
+            <ChallengeSubnav />
             <p className="sq-split-callout">80% Owner · 10% Breeder · 10% Stallion Farm</p>
             <div className="sq-hero-cta">
               <Link className="sq-primary" to="/challenge/nominate?role=offspring">
@@ -528,29 +573,41 @@ export default function LeaderboardPage() {
               </Link>
             </div>
             <p className="sq-pool-sub sq-clock-line">
-              Quarter close · {yearPool ? periodLabel(yearPool.currentQuarter) : "—"}
+              Quarter close · {closeQuarter ? periodLabel(closeQuarter) : poolFailed ? "unavailable" : "—"}
               {clock ? ` · ${clock.days}d ${String(clock.hours).padStart(2, "0")}h ${String(clock.minutes).padStart(2, "0")}m` : ""}
-              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : ""}
+              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : pool?.daysRemaining != null && poolReady ? ` · ${pool.daysRemaining} days remaining` : ""}
             </p>
           </div>
           <div className="sq-spotlight-kpis">
-            <div className="sq-pool-card">
+            <div className="sq-pool-card" aria-busy={poolPending}>
               <p className="sq-pool-label">Bonus Pool</p>
               <p className="sq-pool-value" aria-live="polite">
-                {money(bonusValue)}
+                {poolReady ? money(bonusValue) : "—"}
               </p>
               <p className="sq-pool-sub">
                 {yearPool
                   ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
-                  : "Loading pool…"}
+                  : pool
+                    ? `${money(pool.grossInflows)} gross inflows this quarter`
+                    : poolPending
+                      ? "Loading pool…"
+                      : "Pool unavailable"}
               </p>
               <p className="sq-pool-sub">
-                {(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? 80)}% Bonus Pool · {(config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? 20)}% Admin Reserve
+                {(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? pool?.pursePoolSplit ?? 80)}% Bonus Pool · {(config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? pool?.adminReserveSplit ?? 20)}% Admin Reserve
               </p>
+              {poolFailed ? (
+                <div className="sq-pool-fallback">
+                  <p className="sq-pool-sub">{error || "The bonus pool could not be loaded."}</p>
+                  <button type="button" className="sq-choice" onClick={() => void load()}>
+                    Retry
+                  </button>
+                </div>
+              ) : null}
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Total Industry Payouts</p>
-              <p className="sq-count-value">{money(paidValue)}</p>
+              <p className="sq-count-value">{poolReady ? money(paidValue) : "—"}</p>
               <p className="sq-pool-sub">
                 {yearPool ? `${money(yearPool.ytdPaidBack)} paid · ${money(yearPool.ytdProjectedBack)} projected this quarter` : ""}
               </p>

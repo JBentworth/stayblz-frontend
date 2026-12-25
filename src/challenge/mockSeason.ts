@@ -3,6 +3,8 @@ import { currentQuarterId, isQuarterId } from "./quarter";
 const QUARTER_KEY = "stayblz.challenge.mockActiveQuarter";
 const EMPTY_KEY = "stayblz.challenge.mockEmptySeason";
 const EMPTY_STALLIONS_KEY = "stayblz.challenge.mockEmptyStallions";
+const POOL_FAIL_KEY = "stayblz.challenge.mockPoolFail";
+const POOL_HANG_KEY = "stayblz.challenge.mockPoolHang";
 
 function readStorage(key: string): string | null {
   try {
@@ -27,4 +29,14 @@ export function mockSeasonIsEmpty(): boolean {
 /** Mock pre-enrollment stallion book. Playwright can set this to cover the empty-sire path. */
 export function mockStallionsAreEmpty(): boolean {
   return readStorage(EMPTY_STALLIONS_KEY) === "1";
+}
+
+/** Mock pool/config failure. Playwright can set this to cover the Bonus Pool error path. */
+export function mockPoolShouldFail(): boolean {
+  return readStorage(POOL_FAIL_KEY) === "1";
+}
+
+/** Mock pool/config hang. Playwright can set this to cover the Bonus Pool timeout path. */
+export function mockPoolShouldHang(): boolean {
+  return readStorage(POOL_HANG_KEY) === "1";
 }

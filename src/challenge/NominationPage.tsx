@@ -4,6 +4,7 @@ import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchP
 import MaresBredCalculator from "./MaresBredCalculator";
 import { ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, mergeBarnPicks, type BarnPickHorse } from "./barnHorses";
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
+import ChallengeSubnav from "./ChallengeSubnav";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
 import { challengeUsesMock } from "./config";
 import { money } from "./format";
@@ -367,11 +368,7 @@ export default function NominationPage() {
         <h1>{kind === "stallion_slot" ? "Enroll a stallion" : "Nominate a horse"}</h1>
         <p className="sq-lede">Pick a horse from My horses, or enroll a stallion. Pending papers can still enter the cart.</p>
         {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-        <nav className="sq-subnav" aria-label="Challenge pages">
-          <Link to="/challenge">Leaderboard</Link>
-          <Link to="/challenge/nominate">Nominate</Link>
-          <Link to="/challenge/payouts">Payout ledger</Link>
-        </nav>
+        <ChallengeSubnav />
       </header>
 
       <div className="sq-nominate-layout">
