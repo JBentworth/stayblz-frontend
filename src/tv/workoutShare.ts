@@ -69,19 +69,19 @@ function youtubeIdInUrl(raw?: string) {
   return "";
 }
 
-/** maxresdefault first; callers fall back to hqdefault when that image errors. */
+/** hqdefault is always generated. maxresdefault is optional and 404s for some uploads. */
 export function youtubeThumbnailUrls(id: string) {
   return {
-    maxres: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
     hq: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    maxres: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
   };
 }
 
-/** Los Alamitos poster first, otherwise the YouTube thumbnail pair. */
+/** Los Alamitos poster first, otherwise the YouTube hqdefault thumbnail. */
 export function clipPosterSources(input: { posterUrl?: string; posterPath?: string; youtubeId?: string; embedUrl?: string; url?: string }) {
   const id = youtubeIdFrom(input);
   const own = [input.posterUrl, input.posterPath].filter((value): value is string => !!value && !/i\.ytimg\.com|img\.youtube\.com/i.test(value));
-  const thumbs = id ? [youtubeThumbnailUrls(id).maxres, youtubeThumbnailUrls(id).hq] : [];
+  const thumbs = id ? [youtubeThumbnailUrls(id).hq] : [];
   return [...new Set([...own, ...thumbs])];
 }
 
