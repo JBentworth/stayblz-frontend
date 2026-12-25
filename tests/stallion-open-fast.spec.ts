@@ -191,20 +191,26 @@ test("secondary stallion requests wait until the core profile is on screen", asy
   await expect.poll(() => held.counts.breeding).toBeGreaterThan(0);
 });
 
-test("the Slow connection pill stays clear of the Glass Aurora orb at 390x844", async ({ page }) => {
+test("the Slow connection pill stays under the header and clear of page cards at 390x844", async ({ page }) => {
   await mockStallions(page, { delayMs: 9000 });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/stallions/${ID_A}`);
   const toast = page.getByRole("status", { name: "Connection status" });
   await expect(toast).toContainText("Slow connection", { timeout: 12_000 });
   await expect(toast).toContainText("Details");
+  const header = page.locator(".gx-header, .pg-header").first();
+  await expect(header).toBeVisible();
   const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
   await expect(orb).toBeVisible();
+  const headerBox = await header.boundingBox();
   const orbBox = await orb.boundingBox();
   const toastBox = await toast.boundingBox();
-  expect(orbBox && toastBox).toBeTruthy();
+  expect(headerBox && orbBox && toastBox).toBeTruthy();
+  expect(toastBox!.y, "Slow connection pill sits under the header").toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
+  expect(toastBox!.y + toastBox!.height, "Slow connection pill stays in the top band").toBeLessThan(220);
+  expect(Math.abs(toastBox!.x + toastBox!.width / 2 - 195), "Slow connection pill stays centered").toBeLessThan(24);
   expect(boxesOverlap(orbBox!, toastBox!), "Slow connection pill vs orb").toBe(false);
-  expect(toastBox!.y + toastBox!.height, "Slow connection pill stacks above the orb").toBeLessThanOrEqual(orbBox!.y - 8);
+  expect(toastBox!.x, "Slow connection pill stays on screen").toBeGreaterThanOrEqual(0);
   expect(toastBox!.x + toastBox!.width, "Slow connection pill stays on screen").toBeLessThanOrEqual(390);
   await orb.click({ trial: true });
 });

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { CatalogEntry } from "../auction/CatalogEntry";
+import { HorseCover } from "./horseCover";
 import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
 import { warmFramedCards } from "../../share/warmCard";
@@ -229,6 +230,7 @@ export function HorseCard({
   photoUrl,
   profileTo,
   trainer,
+  eagerPhoto = false,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
@@ -239,6 +241,8 @@ export function HorseCard({
   photoUrl?: string | null;
   profileTo?: string;
   trainer?: HorseCardTrainer;
+  /** First cards on a page load their cover immediately; later cards stay lazy. */
+  eagerPhoto?: boolean;
 }) {
   const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
@@ -250,7 +254,7 @@ export function HorseCard({
     <article className="cm-horse gx-glass">
       <Link to={href} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
         {picture ? (
-          <img src={picture} alt="" loading="lazy" />
+          <HorseCover src={picture} eager={eagerPhoto} />
         ) : (
           <span className="cm-horse-placeholder" aria-hidden="true"><Icon.Horse /></span>
         )}

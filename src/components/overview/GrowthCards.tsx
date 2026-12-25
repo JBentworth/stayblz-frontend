@@ -21,6 +21,7 @@ import {
   writeOnboardingCollapsed,
 } from "./onboarding";
 import { raceWatch, type WatchHorse } from "./raceWatch";
+import { afterShellIdle } from "../../shellIdle";
 import "./growth.css";
 
 const FALLBACK: ChecklistStep[] = [
@@ -211,21 +212,26 @@ export function GettingStarted() {
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
-    Promise.all([
-      raceWatch(controller.signal).catch(() => null),
-      community.me().catch(() => null),
-      claimApi.watchlist().catch(() => null),
-    ]).then(([watch, mine, watchlist]) => {
-      if (controller.signal.aborted) return;
-      const list = watch?.horses ?? [];
-      setAnchors({
-        horses: hasOwnedHorse(list) || (mine?.person?.horses ?? 0) > 0,
-        follows: hasFollowedHorse(list),
-        members: (mine?.person?.followingCount ?? 0) > 0,
-        watching: Array.isArray(watchlist) && watchlist.length > 0,
+    const stopIdle = afterShellIdle(() => {
+      Promise.all([
+        raceWatch(controller.signal).catch(() => null),
+        community.me().catch(() => null),
+        claimApi.watchlist().catch(() => null),
+      ]).then(([watch, mine, watchlist]) => {
+        if (controller.signal.aborted) return;
+        const list = watch?.horses ?? [];
+        setAnchors({
+          horses: hasOwnedHorse(list) || (mine?.person?.horses ?? 0) > 0,
+          follows: hasFollowedHorse(list),
+          members: (mine?.person?.followingCount ?? 0) > 0,
+          watching: Array.isArray(watchlist) && watchlist.length > 0,
+        });
       });
     });
-    return () => controller.abort();
+    return () => {
+      stopIdle();
+      controller.abort();
+    };
   }, [user?.id]);
 
   useEffect(() => {

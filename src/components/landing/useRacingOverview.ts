@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from "react";
+import { onAccountChange } from "../../accountMemory";
 import { api, ApiError } from "../../api";
 
 export const sectionKeys = [
@@ -79,10 +80,15 @@ function validOverview(value: unknown): value is RacingOverview {
   );
 }
 
+let overviewMemory: RacingOverview | null = null;
+onAccountChange(() => {
+  overviewMemory = null;
+});
+
 export default function useRacingOverview() {
-  const [data, setData] = useState<RacingOverview | null>(null);
+  const [data, setData] = useState<RacingOverview | null>(overviewMemory);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(true);
+  const [refreshing, setRefreshing] = useState(!overviewMemory);
   const refreshRef = useRef<() => void>(() => {});
   useEffect(() => {
     let disposed = false;
@@ -131,6 +137,7 @@ export default function useRacingOverview() {
         if (!validOverview(response))
           throw new Error("Racing data could not be loaded.");
         if (disposed) return;
+        overviewMemory = response;
         setData(response);
         setError("");
         failures = 0;

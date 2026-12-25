@@ -234,6 +234,7 @@ export default function App() {
         <Route path="/faq" element={<FAQ />} />
         <Route path="/status" element={<ServiceStatus />} />
         <Route path="/terms" element={<Legal kind="terms" />} />
+        <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/legal" element={<Legal kind="all" />} />
         <Route path="/updates" element={<Updates />} />
@@ -300,6 +301,7 @@ export default function App() {
       <Route path="/repro/share/:token" element={<ReproShare />} />
       <Route path="/status" element={<ServiceStatus />} />
       <Route path="/terms" element={<Legal kind="terms" />} />
+      <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
       <Route path="/legal" element={<Legal kind="all" />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />

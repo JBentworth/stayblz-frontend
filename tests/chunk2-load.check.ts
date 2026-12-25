@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+test("challenge year-pool load does not walk divisions one after another", () => {
+  const source = readFileSync(new URL("../src/challenge/api.ts", import.meta.url), "utf8");
+  assert.equal(source.includes("for (const division of CHALLENGE_DIVISIONS)"), false);
+  assert.match(source, /Promise\.all\(CHALLENGE_DIVISIONS\.map/);
+  assert.match(source, /export async function fetchYearPoolPayouts/);
+});
+
+test("challenge leaderboard paints the active division before the other boards", () => {
+  const source = readFileSync(new URL("../src/challenge/LeaderboardPage.tsx", import.meta.url), "utf8");
+  assert.match(source, /fetchLeaderboard\(firstDivision/);
+  assert.match(source, /fetchYearPoolPayouts/);
+  assert.equal(source.includes("await fetchActiveQuarter"), false);
+});
+
+test("nominations gate starts race reads without waiting on a fresh features answer", () => {
+  const source = readFileSync(new URL("../src/nominations/Gate.tsx", import.meta.url), "utf8");
+  assert.match(source, /prefetchNominations/);
+  assert.match(source, /nominationsApi\.races/);
+  assert.match(source, /lastKnownFeatures/);
+});
+
+test("nominations shop starts with a breed instead of waiting on horse lookup", () => {
+  const source = readFileSync(new URL("../src/nominations/StakesDirectory.tsx", import.meta.url), "utf8");
+  assert.match(source, /return "quarter_horse"/);
+  assert.match(source, /Promise\.all\(offsets\.map/);
+});

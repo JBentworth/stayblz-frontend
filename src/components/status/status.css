@@ -165,13 +165,18 @@
   }
 }
 
-/* Connection notice: bottom toast, never covers the whole page (glass tokens, old ones as fallback). */
+/* Connection notice: compact pill tucked under the top header, never over page cards. */
 .net-notice {
+  position: fixed;
+  top: calc(86px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 72;
+  transform: translateX(-50%);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  max-width: 100%;
+  max-width: min(330px, calc(100vw - 24px));
   min-height: 34px;
   padding: 4px 6px 4px 11px;
   border-radius: 999px;
@@ -184,6 +189,19 @@
   font: 13.5px/1.3 "Archivo", system-ui, sans-serif;
   white-space: nowrap;
   animation: net-in 160ms ease-out;
+}
+@media (max-width: 900px) {
+  .net-notice {
+    top: calc(74px + env(safe-area-inset-top, 0px));
+  }
+}
+body:has([aria-modal="true"]) .net-notice,
+html.kb-open .net-notice {
+  display: none;
+}
+html:has(.net-notice) .gx-main,
+html:has(.net-notice) .gx-public {
+  padding-top: 48px;
 }
 .net-notice.is-offline,
 .net-notice.is-down {
@@ -256,7 +274,8 @@
   cursor: default;
 }
 @keyframes net-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+  to { opacity: 1; transform: translateX(-50%); }
 }
 @keyframes net-pulse {
   50% { opacity: 0.35; }

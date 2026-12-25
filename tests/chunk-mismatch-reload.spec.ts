@@ -58,4 +58,5 @@ test("Reload on the chunk-mismatch screen clears /workspace/billing after a stal
   await expect(page.getByRole("heading", { name: "A newer version of Stayblz is ready" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/workspace\/billing/);
+  await expect(page).not.toHaveURL(/[?&]_sv=/);
 });

@@ -33,9 +33,9 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, tim
   ctx.clip();
 
   const base = ctx.createRadialGradient(cx - radius * 0.18, cy - radius * 0.22, radius * 0.08, cx, cy, radius);
-  base.addColorStop(0, "#147a62");
-  base.addColorStop(0.48, "#0b4f45");
-  base.addColorStop(1, "#06241f");
+  base.addColorStop(0, "#ffffff");
+  base.addColorStop(0.52, "#f6fbf9");
+  base.addColorStop(1, "#e4f2ec");
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, width, height);
 
@@ -48,7 +48,7 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, tim
     { rgb: EMERALD, phase: 5.2, dist: motion.orbit * 0.4, size: motion.tight ? 0.22 : 0.3 },
   ];
 
-  ctx.globalCompositeOperation = "lighter";
+  ctx.globalCompositeOperation = "source-over";
   for (const lobe of lobes) {
     const angle = orbit + lobe.phase;
     const wobble = reduced ? 0 : Math.sin(t * (motion.tight ? 3.2 : 1.6) + lobe.phase) * radius * 0.05;
@@ -57,39 +57,38 @@ function paint(ctx: CanvasRenderingContext2D, width: number, height: number, tim
     const y = cy + Math.sin(angle * 1.08 + lobe.phase * 0.2) * dist;
     const rad = radius * lobe.size * breath;
     const glow = ctx.createRadialGradient(x, y, 0, x, y, rad);
-    glow.addColorStop(0, `rgba(${lobe.rgb}, ${state === "thinking" ? 0.98 : 0.92})`);
-    glow.addColorStop(0.45, `rgba(${lobe.rgb}, 0.55)`);
+    glow.addColorStop(0, `rgba(${lobe.rgb}, ${state === "thinking" ? 0.46 : 0.36})`);
+    glow.addColorStop(0.45, `rgba(${lobe.rgb}, 0.16)`);
     glow.addColorStop(1, `rgba(${lobe.rgb}, 0)`);
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(x, y, rad, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.globalCompositeOperation = "source-over";
 
   const sheen = ctx.createRadialGradient(cx - radius * 0.32, cy - radius * 0.42, 0, cx - radius * 0.18, cy - radius * 0.28, radius * 0.78);
-  sheen.addColorStop(0, "rgba(255, 255, 255, 0.62)");
-  sheen.addColorStop(0.28, "rgba(255, 255, 255, 0.16)");
+  sheen.addColorStop(0, "rgba(255, 255, 255, 0.96)");
+  sheen.addColorStop(0.3, "rgba(255, 255, 255, 0.42)");
   sheen.addColorStop(1, "rgba(255, 255, 255, 0)");
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, width, height);
 
   const shade = ctx.createRadialGradient(cx, cy + radius * 0.35, radius * 0.1, cx, cy, radius);
-  shade.addColorStop(0, "rgba(2, 12, 18, 0)");
-  shade.addColorStop(1, "rgba(2, 12, 18, 0.28)");
+  shade.addColorStop(0, "rgba(15, 23, 42, 0)");
+  shade.addColorStop(1, "rgba(15, 23, 42, 0.08)");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
 
   ctx.beginPath();
   ctx.arc(cx, cy, radius - 0.8, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.46)";
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.12)";
   ctx.lineWidth = Math.max(1.2, width * 0.028);
   ctx.stroke();
 
   ctx.beginPath();
   ctx.arc(cx, cy, radius + 1.4, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(13, 159, 116, 0.34)";
+  ctx.strokeStyle = "rgba(13, 159, 116, 0.42)";
   ctx.lineWidth = Math.max(1, width * 0.018);
   ctx.stroke();
 

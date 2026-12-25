@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
-import { cornerHost } from "../ui/BriefNotice";
 import { netStatus } from "../../netStatus";
 import { useAuth } from "../../auth";
 import "./status.css";
@@ -9,10 +8,9 @@ import "./status.css";
 const minutes = (ms: number) => Math.floor(ms / 60_000);
 
 /**
- * A small pill in the bottom-left corner for offline, slow, or unreachable server, then "Back online" for a moment
- * when it answers again (netStatus re-checks by itself). Shown on every page, sharing the corner with the other small
- * notes (BriefNotice) so nothing overlaps; "Details" opens /status. Kept tiny on purpose (user, 2026-12-09: the old
- * wide card was too distracting); the full sentence is read out to screen readers and shown on hover.
+ * A small pill under the top header for offline, slow, or unreachable server, then "Back online" for a moment
+ * when it answers again (netStatus re-checks by itself). Shown on every page. "Details" opens /status. Kept tiny
+ * on purpose so it stays out of page cards; the full sentence is read out to screen readers and shown on hover.
  */
 export default function ConnectionNotice() {
   const state = useSyncExternalStore(netStatus.subscribe, netStatus.get, netStatus.get);
@@ -59,7 +57,7 @@ export default function ConnectionNotice() {
 
   return createPortal(
     // A polite status, not an alert: the page usually shows its own error message too.
-    <div className={`net-notice is-${kind}`} role="status" aria-live="polite" aria-label="Connection status" title={text[1]}>
+    <div className={`net-notice gx-layer is-${kind}`} role="status" aria-live="polite" aria-label="Connection status" title={text[1]}>
       <span className="net-dot" aria-hidden="true" />
       <strong>{text[0]}</strong>
       <span className="net-detail">{text[1]}</span>
@@ -81,6 +79,6 @@ export default function ConnectionNotice() {
         </button>
       )}
     </div>,
-    cornerHost(),
+    document.body,
   );
 }

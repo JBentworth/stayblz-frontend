@@ -214,12 +214,9 @@ self.addEventListener("pushsubscriptionchange", (event) => {
 });
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(VERSION)
-      .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting()),
-  );
+  // Take over immediately so a deploy is not stuck behind an old Home Screen client.
+  self.skipWaiting();
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)));
 });
 
 self.addEventListener("activate", (event) => {
@@ -254,7 +251,7 @@ self.addEventListener("fetch", (event) => {
   // open the saved shell while a new release was still downloading, so people kept the previous app.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then((response) => {
           if (response.ok && !url.pathname.startsWith("/p/") && !url.pathname.startsWith("/h/")) {
             const copy = response.clone();

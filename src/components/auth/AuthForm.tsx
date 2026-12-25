@@ -181,7 +181,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     const nameProblem = validateRealPersonName(signup.firstName, signup.lastName);
     if (nameProblem) return setNameError(nameProblem);
     if (password !== confirmPassword) return setError("Passwords do not match.");
-    if (!agreed) return setError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
+    if (!agreed) return setError("Confirm you're 18 or older and agree to the Terms of Service and Privacy Notice.");
     setBusy(true);
     const current = ++operation.current;
     const email = signup.email.trim();
@@ -400,6 +400,10 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
             <button className="au-submit" type="submit" disabled={held}>
               {busy ? "Logging in…" : "Log in"}
             </button>
+            <p className="au-small au-legal-note">
+              By logging in you agree to the{" "}
+              <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Notice</Link>.
+            </p>
           </form>
         )}
 
@@ -508,7 +512,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
               <span>
                 I'm 18 or older and I agree to the{" "}
                 <button type="button" className="au-inline" onClick={() => setLegalOpen(true)}>
-                  Terms of Use and Privacy Notice
+                  Terms of Service and Privacy Notice
                 </button>
                 .
               </span>
@@ -602,16 +606,16 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
         )}
       </div>
       {legalOpen && (
-        <Modal label="Terms of Use and Privacy Notice" className="modal-wide modal-landing gx-layer" onClose={() => setLegalOpen(false)}>
-          <DialogHead kicker={`Updated ${TERMS_UPDATED}`} title="Terms of Use & Privacy Notice" onClose={() => setLegalOpen(false)} />
+        <Modal label="Terms of Service and Privacy Notice" className="modal-wide modal-landing gx-layer" onClose={() => setLegalOpen(false)}>
+          <DialogHead kicker={`Updated ${TERMS_UPDATED}`} title="Terms of Service & Privacy Notice" onClose={() => setLegalOpen(false)} />
           <div className="legal-dialog-jump" role="group" aria-label="Jump to">
             {(["terms", "privacy"] as const).map((key) => (
               <button key={key} type="button" onClick={() => document.getElementById(`dlg-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-                {key === "terms" ? "Terms of Use" : "Privacy Notice"}
+                {key === "terms" ? "Terms of Service" : "Privacy Notice"}
               </button>
             ))}
           </div>
-          <div className="legal-dialog-body" tabIndex={0} role="region" aria-label="Terms of Use and Privacy Notice text">
+          <div className="legal-dialog-body" tabIndex={0} role="region" aria-label="Terms of Service and Privacy Notice text">
             <LegalDocs kind="all" idPrefix="dlg-" />
           </div>
           <div className="legal-dialog-foot">

@@ -16,6 +16,7 @@ import {
 import AddToVirtualButton from "./AddToVirtualButton";
 import OneTapFollowButton from "./OneTapFollowButton";
 import { initials } from "./AddVirtualHorseDialog";
+import { HorseCover, preloadHorseCovers } from "../community/horseCover";
 
 const EMPTY: Required<Omit<PublicHorseFilters, "raced">> & { raced: boolean } = {
   q: "",
@@ -94,6 +95,7 @@ export default function PublicHorsesPanel({
       .then((r) => {
         if (g !== generation.current) return;
         setHorses(r.horses);
+        preloadHorseCovers(r.horses.map((horse) => horse.coverImageId));
         setNext(r.next);
       })
       .catch((e) => g === generation.current && !c.signal.aborted && setError(e instanceof Error ? e.message : "Public horses couldn't be loaded."));
@@ -210,14 +212,14 @@ export default function PublicHorsesPanel({
             <span role="columnheader">Owner</span>
             <span role="columnheader"><span className="vs-sr">Track</span></span>
           </div>
-          {horses.map((h) => {
+          {horses.map((h, index) => {
             const age = h.foaledYear ? new Date().getFullYear() - h.foaledYear : null;
             return (
               <div className="vs-prow" role="row" key={h.id} data-horse={h.name}>
                 <span role="cell" className="vs-pcell-horse">
                   <button type="button" className="vs-pname" onClick={() => setViewing(h)} aria-label={`Open ${h.name}`}>
                     <span className="vs-thumb" aria-hidden="true">
-                      {h.coverImageId ? <img src={horseImageUrl(h.coverImageId)} alt="" loading="lazy" /> : initials(h.name)}
+                      {h.coverImageId ? <HorseCover src={horseImageUrl(h.coverImageId)} eager={index < 6} /> : initials(h.name)}
                     </span>
                     <span className="vs-result-text">
                       <strong>{h.name}</strong>

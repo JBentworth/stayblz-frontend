@@ -153,11 +153,11 @@ test("sign-up asks for the agreement before Google and then sends it", async ({ 
   await page.goto("/signup?ref=barn1&returnTo=/account");
   await expect(page.getByRole("button", { name: /Sign in with/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Continue with Google" }).click();
-  await expect(page.getByRole("alert")).toContainText("Terms of Use and Privacy Notice");
+  await expect(page.getByRole("alert")).toContainText("Terms of Service and Privacy Notice");
   expect(posts).toBe(0);
   await page.getByLabel("First name", { exact: true }).fill("Ada");
   await page.getByLabel("Last name", { exact: true }).fill("Lovelace");
-  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
   expect(body).toMatchObject({
