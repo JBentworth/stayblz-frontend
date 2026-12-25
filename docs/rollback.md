@@ -1,7 +1,13 @@
 # Rollback
 
 ## Claim Game pick card value UI
-Before merge, `main` was `aa9b12f41eeac326294833d568bfb3bf978557c6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier pick-card value meter, Yes/No black-type table without the stakes-grade strip, and why-claim pills. Older picks payloads still parse. No schema, flag, or production data change.
+Before merge, `main` was `e4b88beb6d433ccbe4805994223c8de8051427aa`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier pick-card value meter, Yes/No black-type table without the stakes-grade strip, and why-claim pills. Older picks payloads still parse. No schema, flag, or production data change.
+
+## Stayblz AI iPhone voice playback
+Before this follow-up, PR #401 was `7abf3af4`. Reverting the voice commit restores speech that can start while the mic session is still held, the emoji mute button, and voice turns that stay muted from the last session. Loop 2 choice pills, confirm states, Markdown, and reminder time preview stay until the whole PR is reverted. No schema, flag, or production data change.
+
+## Stayblz AI Loop 2 polish
+Before merge, `main` was `8da7a6a946512459100dbc1df924851c1f2251ba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Stayblz AI replies that ignore structured `choices` pills, confirm cards that disappear after Confirm or Not now, Markdown without `h2`/`h3` headings, wrapping navigation chips, and the earlier Reminders date/time field without the Mountain Time preview. The Gemini Light Mode sheet, streaming chat, two-way voice, and reminder save path stay. No schema, flag, or production data change.
 
 ## Claim Game open timeout
 Before merge, `main` was `d50497ff824fb41a73dc5e2a95d56a4ff2e8e46b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 8s Claim Game status and picks abort that could show **Claim Game didn't open** while the server was still answering. `/claim-game` chunk preload, My Targets UUID attach from the picks pool, and Retry after a real status failure stay with this change until that revert. The Chiringo `scout_brief_not_found` PATCH is a backend lookup miss when the watch row has no value-entry UUID. No schema, flag, or production data change.

@@ -290,6 +290,119 @@ test("the server without Stayblz AI stays empty", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
 });
 
+async function openAssistant(page: Page, extra?: (path: string, method: string, body: unknown) => unknown) {
+  const chats: { message: string; stableId?: string; barnId?: string }[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const method = req.method();
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") {
+      return json({ user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } });
+    }
+    if (path === "/api/features") return json({ barnAssistant: true });
+    if (path === "/api/workspaces") {
+      return json({
+        stables: [
+          { id: "barn-1", name: "Supreme Q Racing", role: "owner" },
+          { id: "barn-2", name: "LG Racing", role: "owner" },
+        ],
+      });
+    }
+    if (path === "/api/ai/status") return json(status({ complimentary: true, hasConsent: true, subscribed: true }));
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") {
+      return json({ reminders: [], items: [], migrationPending: false });
+    }
+    if (path === "/api/ai/assistant/chat/stream") return json({ error: "Not found", code: "route_not_found" }, 404);
+    if (path === "/api/ai/assistant/chat") {
+      const payload = (req.postDataJSON() ?? {}) as { message?: string; stableId?: string; barnId?: string };
+      const message = typeof payload.message === "string" ? payload.message : "";
+      chats.push({ message, stableId: payload.stableId, barnId: payload.barnId });
+      const custom = extra?.(path, method, payload);
+      if (custom) return json(custom);
+      if (/supreme q racing/i.test(message) && /add/i.test(message)) {
+        return json({
+          threadId: "t-choice",
+          messageId: "m-confirm",
+          reply: "I can add Thunder to Supreme Q Racing after you confirm.",
+          pendingAction: { id: "act-horse", title: "Add Thunder", summary: "Add Thunder to Supreme Q Racing.", confirmLabel: "Add horse" },
+          speaker: "Stayblz AI",
+        });
+      }
+      if (/add a horse/i.test(message)) {
+        return json({
+          threadId: "t-choice",
+          messageId: "m-choice",
+          reply: "You have more than one barn. Choose the barn first.",
+          choices: [
+            { label: "Supreme Q Racing", prompt: "Add a horse named Thunder to Supreme Q Racing", barnId: "barn-1" },
+            { label: "LG Racing", prompt: "Add a horse named Thunder to LG Racing", barnId: "barn-2" },
+          ],
+          speaker: "Stayblz AI",
+        });
+      }
+      return json({ threadId: "t-choice", messageId: "m-chat", reply: `You asked: ${message}`, speaker: "Stayblz AI" });
+    }
+    if (path === "/api/ai/assistant/actions/act-horse/confirm") return json({ ok: true });
+    if (path === "/api/ai/assistant/actions/act-horse/cancel") return json({ ok: true });
+    if (path === "/api/ai/assistant/feedback") return json({ ok: true });
+    return json({});
+  });
+  return { chats };
+}
+
+test("barn choice pills send the follow-up prompt and then show a confirm card", async ({ page }) => {
+  const api = await openAssistant(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Add a horse named Thunder");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("You have more than one barn. Choose the barn first.")).toBeVisible();
+  const choices = drawer.getByRole("group", { name: "Quick choices" });
+  await expect(choices.getByRole("button", { name: "Supreme Q Racing" })).toBeVisible();
+  await expect(choices.getByRole("button", { name: "LG Racing" })).toBeVisible();
+  await choices.getByRole("button", { name: "Supreme Q Racing" }).click();
+  await expect(drawer.getByRole("group", { name: "Confirm with Stayblz AI" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Add horse" })).toBeVisible();
+  expect(api.chats.at(-1)?.message).toBe("Add a horse named Thunder to Supreme Q Racing");
+  expect(api.chats.at(-1)?.barnId).toBe("barn-1");
+  await drawer.getByRole("button", { name: "Add horse" }).click();
+  await expect(drawer.getByRole("status", { name: "Confirmed" })).toBeVisible();
+  await expect(drawer.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Add horse" })).toHaveCount(0);
+});
+
+test("assistant Markdown headings and lists render cleanly without unsolicited nav chips", async ({ page }) => {
+  await openAssistant(page, (_path, _method, body) => {
+    const message = typeof (body as { message?: string }).message === "string" ? (body as { message: string }).message : "";
+    if (!/race day/i.test(message)) return null;
+    return {
+      threadId: "t-md",
+      messageId: "m-md",
+      reply: "## Race day\n\n**Bring water.** Then check the list.\n\n### Checklist\n\n- Hay\n- Tack\n\n1. Load the trailer\n2. Leave by 8",
+      speaker: "Stayblz AI",
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("What should I pack for race day?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md h2")).toHaveText("Race day");
+  await expect(drawer.locator(".ai-orb-md h3")).toHaveText("Checklist");
+  await expect(drawer.locator(".ai-orb-md strong")).toHaveText("Bring water.");
+  await expect(drawer.locator(".ai-orb-md ul li")).toHaveCount(2);
+  await expect(drawer.locator(".ai-orb-md ol li")).toHaveCount(2);
+  await expect(drawer.getByRole("group", { name: "Page links" })).toHaveCount(0);
+  await expect(drawer.locator(".ai-orb-reply-chips")).toHaveCount(0);
+});
+
 test("Ask Stayblz AI opens the copilot, and the hub fits light and dark", async ({ page }) => {
   await install(page, "suite");
   await page.goto("/dashboard");

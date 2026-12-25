@@ -23,6 +23,12 @@ export {
 
 export const ASSISTANT_STREAM_PATH = "/api/ai/assistant/chat/stream";
 
+export type AssistantChatAttachment = {
+  type: "image";
+  dataUrl: string;
+  name: string;
+};
+
 export type AssistantChatPayload = {
   message: string;
   threadId?: string | null;
@@ -32,6 +38,11 @@ export type AssistantChatPayload = {
   search?: string;
   pageContext?: Record<string, string>;
   history?: AssistantHistoryTurn[];
+  attachments?: AssistantChatAttachment[];
+  liveVision?: boolean;
+  voiceMode?: boolean;
+  stableId?: string;
+  barnId?: string;
 };
 
 export type AssistantStreamHandlers = {
@@ -54,6 +65,10 @@ function streamBody(body: AssistantChatPayload) {
     search: body.search ?? "",
     pageContext: body.pageContext ?? {},
     history: body.history ?? [],
+    attachments: body.attachments ?? [],
+    liveVision: body.liveVision === true,
+    voiceMode: body.voiceMode === true,
+    ...(body.stableId ? { stableId: body.stableId, barnId: body.barnId ?? body.stableId } : {}),
   });
 }
 
@@ -67,7 +82,11 @@ export async function readAssistantChatStream(
     res = await apiRaw(ASSISTANT_STREAM_PATH, {
       method: "POST",
       signal,
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        ...(body.stableId ? { "X-Stayblz-Stable": body.stableId } : {}),
+      },
       body: streamBody(body),
     });
   } catch (error) {
