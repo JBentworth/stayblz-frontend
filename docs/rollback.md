@@ -1,5 +1,8 @@
 # Rollback
 
+## Anna pricing Back to chat
+Before merge, `main` was `51e36896`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Anna’s Meet Anna pricing view with no Back to chat control, and closing or reopening Ask Anna can leave pricing on screen. No schema or flag change.
+
 ## Stayblz AI sheet header buttons and thinking indicator
 Before merge, `main` was `e467bda4eccc4f4242ec42bba399cd786c81792a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the compact ghost header icons, the Chat/Reminders bar that shrinks with the header, and a send with no in-thread Thinking… bubble. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, page context, and the `#368` sheet surfaces stay. No schema or flag change.
 

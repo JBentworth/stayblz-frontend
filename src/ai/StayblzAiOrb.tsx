@@ -189,6 +189,7 @@ export default function StayblzAiOrb() {
   useEffect(() => {
     const hear = (event: Event) => {
       const question = (event as CustomEvent<string>).detail;
+      setShowPricing(false);
       setOpen(true);
       setTab("chat");
       setBubble(null);
@@ -262,13 +263,13 @@ export default function StayblzAiOrb() {
   function scrollLogToLatest(smooth = false) {
     const log = logRef.current;
     if (!log) return;
-    if (welcomeOpen && lines.length === 0) log.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+    if (showPricing || (welcomeOpen && lines.length === 0)) log.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
     else log.scrollTo({ top: log.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   }
 
   useEffect(() => {
     scrollLogToLatest(false);
-  }, [lines, pending, open, tab, welcomeOpen, error, walkthroughHelp, state]);
+  }, [lines, pending, open, tab, welcomeOpen, error, walkthroughHelp, state, showPricing]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -315,6 +316,7 @@ export default function StayblzAiOrb() {
   }
 
   function openDrawer() {
+    setShowPricing(false);
     setOpen(true);
     setTab("chat");
     setBubble(null);
@@ -324,6 +326,7 @@ export default function StayblzAiOrb() {
 
   function closeDrawer() {
     if (welcomeOpen) dismissWelcome();
+    setShowPricing(false);
     setOpen(false);
     setExpanded(false);
     setComposing(false);
@@ -556,6 +559,7 @@ export default function StayblzAiOrb() {
 
   function jumpReminder(item: AssistantReminder) {
     const path = safeReturnTo(item.path);
+    setShowPricing(false);
     setOpen(false);
     setBubble(null);
     if (path) navigate(path);
@@ -699,6 +703,7 @@ export default function StayblzAiOrb() {
                     <AnnaShowcase
                       offer={annaStatus?.offer}
                       statusFailed={statusFailed}
+                      onBack={() => setShowPricing(false)}
                       onApprove={() => {
                         void ensurePaid().then((ok) => {
                           if (ok) setShowPricing(false);
@@ -815,6 +820,7 @@ export default function StayblzAiOrb() {
                                 onClick={() => {
                                   const path = safeReturnTo(line.navigateTo ?? null);
                                   if (!path) return;
+                                  setShowPricing(false);
                                   setOpen(false);
                                   navigate(path);
                                 }}

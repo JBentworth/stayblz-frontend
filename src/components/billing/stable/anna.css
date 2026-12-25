@@ -131,6 +131,14 @@
   display: grid;
   gap: 12px;
 }
+.anna-showcase-back {
+  justify-self: start;
+  min-height: 44px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--gx-bg-solid, #f7f9fc);
+}
 .anna-showcase img {
   width: 100%;
   height: auto;
