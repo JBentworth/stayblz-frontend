@@ -1778,6 +1778,33 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   box-shadow: inset 0 0 0 1px var(--gx-border-strong);
 }
 .cg-day-tab:disabled { cursor: default; }
+@media (max-width: 640px) {
+  .cg-tabs {
+    gap: 4px;
+  }
+  .cg-tab {
+    gap: 4px;
+    padding: 8px 4px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    text-wrap: nowrap;
+  }
+  .cg-tab-count {
+    min-width: 1.15rem;
+    padding: 0 4px;
+    font-size: 0.68rem;
+  }
+  .cg-day-toggle {
+    gap: 3px;
+    padding: 3px;
+  }
+  .cg-day-tab {
+    padding: 8px 3px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    text-wrap: nowrap;
+  }
+}
 .cg-empty-jumps {
   display: flex;
   flex-wrap: wrap;

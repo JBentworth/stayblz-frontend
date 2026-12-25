@@ -243,12 +243,12 @@ body:has(.as-prompt) .ai-orb-bubble { display: none; }
   border-radius: 12px;
   font-size: 0.9rem;
 }
-@media (max-width: 390px) {
+@media (max-width: 640px) {
   #shell-note-slot .as-prompt,
   .as-prompt.is-in-slot {
     grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 10px;
+    gap: 10px;
+    padding: 12px;
   }
   #shell-note-slot .as-prompt h2,
   #shell-note-slot .as-prompt .as-benefit,
@@ -261,12 +261,19 @@ body:has(.as-prompt) .ai-orb-bubble { display: none; }
     grid-column: 1;
     grid-row: auto;
   }
+  #shell-note-slot .as-prompt h2,
+  .as-prompt.is-in-slot h2 {
+    line-height: 1.35;
+  }
   #shell-note-slot .as-prompt .as-actions,
   .as-prompt.is-in-slot .as-actions {
     justify-content: flex-start;
+    gap: 8px;
+    margin-top: 2px;
   }
   #shell-note-slot .as-prompt .as-turnon,
   .as-prompt.is-in-slot .as-turnon {
     width: 100%;
+    min-height: 44px;
   }
 }
