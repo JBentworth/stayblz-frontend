@@ -166,7 +166,8 @@ function reminderKind(value: unknown): ReminderKind {
 
 export function parseReminder(value: unknown): AssistantReminder | null {
   const root = record(value);
-  const row = record(root?.reminder) ?? root;
+  const nested = record(root?.reminder) ?? record(root?.item) ?? record(root?.data);
+  const row = nested && (text(nested.id) || text(nested.title) || text(nested.label)) ? nested : root;
   if (!row) return null;
   const id = text(row.id);
   const title = text(row.title) || text(row.label);
@@ -208,6 +209,14 @@ export function parseReminderList(value: unknown): ReminderList {
 
 export function parseProactive(value: unknown): AssistantReminder[] {
   return parseReminderList(value).items;
+}
+
+/** POST /reminders may return `{ reminder }`, a top-level reminder, or a one-item list. */
+export function parseCreatedReminder(value: unknown): AssistantReminder | null {
+  const direct = parseReminder(value);
+  if (direct) return direct;
+  const listed = parseReminderList(value).items;
+  return listed[0] ?? null;
 }
 
 export function reminderKindLabel(kind: ReminderKind): string {

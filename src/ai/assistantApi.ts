@@ -3,12 +3,13 @@ import { aiApi } from "./api";
 import { isMissingRoute } from "./contract";
 import {
   parseAssistantTurn,
-  parseReminder,
+  parseCreatedReminder,
   parseReminderList,
   type AssistantReminder,
   type AssistantTurn,
   type ReminderList,
 } from "./assistantParse";
+import type { AssistantImageAttachment } from "./assistantAttach";
 import {
   readAssistantChatStream,
   streamUnavailable,
@@ -29,6 +30,9 @@ export type AssistantChatBody = {
   barnOffice?: boolean;
   stableId?: string;
   history?: AssistantHistoryTurn[];
+  attachments?: AssistantImageAttachment[];
+  liveVision?: boolean;
+  voiceMode?: boolean;
   signal?: AbortSignal;
 };
 
@@ -42,6 +46,9 @@ function chatPayload(body: AssistantChatBody) {
     search: body.search ?? "",
     pageContext: body.pageContext ?? {},
     history: body.history ?? [],
+    attachments: body.attachments ?? [],
+    liveVision: body.liveVision === true,
+    voiceMode: body.voiceMode === true,
   };
 }
 
@@ -216,14 +223,14 @@ export const assistantApi = {
       const body = await api.post<unknown>("/api/ai/assistant/reminders", { title: input.title, dueAt });
       const listed = parseReminderList(body);
       if (listed.migrationPending) throw new ApiError(503, "Reminders storage is waiting for database setup", "migration_pending");
-      const created = parseReminder(body);
+      const created = parseCreatedReminder(body);
       if (created) return created;
     } catch (error) {
       if (error instanceof ApiError && error.code === "migration_pending") throw error;
       if (!missing(error)) throw error;
     }
     try {
-      const created = parseReminder(await api.post<unknown>("/api/ai/assistant/proactive", { title: input.title, dueAt, kind: input.kind, path: input.path ?? null }));
+      const created = parseCreatedReminder(await api.post<unknown>("/api/ai/assistant/proactive", { title: input.title, dueAt, kind: input.kind, path: input.path ?? null }));
       if (created) return created;
     } catch (error) {
       if (!missing(error)) throw error;
