@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { stampServiceWorkerVersion } from "../src/swVersion";
 
 const member = { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" };
 const stable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -505,6 +507,46 @@ test("chat sends page title, heading, and horse id", async ({ page }) => {
   expect(context?.entityKind).toBe("horse");
   expect(context?.title?.length).toBeGreaterThan(0);
   expect(context?.heading?.length).toBeGreaterThan(0);
+});
+
+test("the New version ready toast stays off the floating orb", async ({ page }) => {
+  const newerWorker = stampServiceWorkerVersion(readFileSync("public/sw.js", "utf8"), "bbbbbbb");
+  await page.addInitScript(() => {
+    (window as Window & { __STAYBLZ_UPDATE_WATCH__?: unknown }).__STAYBLZ_UPDATE_WATCH__ = {
+      runningBuild: "ae5ecdf",
+      settleMs: 200,
+      intervalMs: 60_000,
+    };
+  });
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.route("**/sw.js", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: newerWorker }));
+
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("/dashboard");
+    const toast = page.getByRole("status", { name: "New version available" });
+    await expect(toast).toBeVisible({ timeout: 4000 });
+    const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
+    await expect(orb).toBeVisible();
+    const orbBox = await orb.boundingBox();
+    const toastBox = await toast.boundingBox();
+    expect(orbBox && toastBox).toBeTruthy();
+    expect(boxesOverlap(orbBox!, toastBox!), `${size.width}px toast vs orb`).toBe(false);
+    expect(toastBox!.y + toastBox!.height, `${size.width}px toast stacks above the orb`).toBeLessThanOrEqual(orbBox!.y + 1);
+    await orb.click({ trial: true });
+    const bubble = page.getByRole("note", { name: "Stayblz AI message" });
+    if (await bubble.count()) {
+      const bubbleBox = await bubble.boundingBox();
+      expect(bubbleBox).toBeTruthy();
+      expect(boxesOverlap(toastBox!, bubbleBox!), `${size.width}px toast vs orb bubble`).toBe(false);
+    }
+  }
 });
 
 test("missing assistant routes fall back without a billing prompt", async ({ page }) => {
