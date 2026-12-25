@@ -91,10 +91,15 @@ export function useFormFavOverview(track: string, version: number) {
     setError("");
     (async () => {
       try {
+        const overviewWait = formFav.overview({ track: track || undefined }, c.signal);
+        overviewWait.catch(() => {});
         const s = await formFav.status();
-        if (c.signal.aborted) return;
+        if (c.signal.aborted) {
+          await overviewWait.catch(() => {});
+          return;
+        }
         setEnabled(s.enabled);
-        const o = await formFav.overview({ track: track || undefined }, c.signal);
+        const o = await overviewWait;
         if (c.signal.aborted) return;
         if (!o || !Array.isArray(o.upcoming) || !Array.isArray(o.results) || !o.leaders || !o.stakes)
           throw new Error("Race data couldn't be loaded.");
