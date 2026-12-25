@@ -1,5 +1,8 @@
 # Rollback
 
+## Getting started hides when complete
+Before merge, `main` was `630f2f6b35d1ec01e80aa73c883e053d78ba61d0`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the collapsed Getting started bar on Overview after all six steps are done. Incomplete checklists stay as they are. No schema or flag change.
+
 ## Glass Aurora orb, compact bubble, and assistant sheet
 Before merge, `main` was `6227e949`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier CSS orb, full-width speech card, and full-height assistant drawer. No schema or flag change.
 
