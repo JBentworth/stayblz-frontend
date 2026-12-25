@@ -76,17 +76,86 @@ export function visibleRaceFacts(root: ParentNode | null = typeof document === "
   return bits.join(" | ").slice(0, 800);
 }
 
+const STALLION_RESERVED = new Set([
+  "quarter-horses",
+  "thoroughbreds",
+  "other",
+  "needs-breed",
+  "mating",
+  "compare",
+  "manage",
+  "requests",
+  "mares",
+  "claims",
+  "farms",
+  "admin",
+]);
+
+function decodeId(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function queryValue(search: string, keys: string[]) {
+  const query = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  for (const key of keys) {
+    const value = query.get(key)?.trim();
+    if (value) return value;
+  }
+  return "";
+}
+
+/** Horse or stallion id from the current URL, including common query keys. */
+export function entityIdsFromLocation(pathname: string, search: string) {
+  let horseId = queryValue(search, ["horseId", "horse"]);
+  let stallionId = queryValue(search, ["stallionId"]);
+  const horsePath =
+    pathname.match(/^\/(?:h|horses|racing\/horses|community\/horses|inventory|workout-horses)\/([^/?#]+)/) ||
+    pathname.match(/^\/account\/horses\/([^/?#]+)/) ||
+    pathname.match(/^\/auction\/hips\/([^/?#]+)/) ||
+    pathname.match(/^\/auction\/catalog\/(?!built(?:\/|$)|hip(?:\/|$))([^/?#]+)\//);
+  if (!horseId && horsePath?.[1]) horseId = decodeId(horsePath[1]);
+
+  const stallionManage = pathname.match(/^\/stallions\/manage\/([^/?#]+)/);
+  const stallionPage = pathname.match(/^\/stallions\/([^/?#]+)/);
+  if (!stallionId && stallionManage?.[1] && stallionManage[1] !== "new") stallionId = decodeId(stallionManage[1]);
+  else if (!stallionId && stallionPage?.[1] && !STALLION_RESERVED.has(stallionPage[1])) stallionId = decodeId(stallionPage[1]);
+
+  return {
+    horseId: horseId.slice(0, 120),
+    stallionId: stallionId.slice(0, 120),
+    entityId: (horseId || stallionId).slice(0, 120),
+    entityKind: horseId ? "horse" : stallionId ? "stallion" : "",
+  };
+}
+
+export function pageHeadingFromDocument(root: ParentNode | null = typeof document === "undefined" ? null : document) {
+  if (!root) return "";
+  const h1 = root.querySelector("h1")?.textContent ?? "";
+  if (h1.trim()) return clip(h1, 160);
+  const heading = root.querySelector("main h2, [role='main'] h2, h2")?.textContent ?? "";
+  return clip(heading, 160);
+}
+
 export function pageContextFromDocument(pathname: string, search: string) {
-  const heading = typeof document === "undefined" ? "" : document.querySelector("h1")?.textContent?.trim() ?? "";
+  const heading = pageHeadingFromDocument();
   const title = typeof document === "undefined" ? "" : document.title;
   const today = `${fmt(Date.now(), { weekday: "long", month: "short", day: "numeric", year: "numeric" })} ${zoneAbbr()}`;
+  const entity = entityIdsFromLocation(pathname, search);
   return {
     pathname,
     search,
-    heading: heading.slice(0, 160),
-    title: title.slice(0, 160),
+    heading,
+    title: clip(title, 160),
     today,
     timeZone: APP_ZONE,
     visibleRaces: visibleRaceFacts(),
+    horseId: entity.horseId,
+    stallionId: entity.stallionId,
+    entityId: entity.entityId,
+    entityKind: entity.entityKind,
   };
 }

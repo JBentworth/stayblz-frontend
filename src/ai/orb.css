@@ -366,16 +366,31 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   color: var(--gx-text);
   font: inherit;
 }
-.ai-orb-compose {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px 44px;
-  gap: 8px;
+.ai-orb-compose,
+.ai-orb-compose.anna-compose {
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
+  gap: 8px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--gx-border);
 }
+.ai-orb-compose input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ai-orb-compose input.has-value::placeholder,
+.ai-orb-compose input.is-composing::placeholder {
+  opacity: 0;
+  color: transparent;
+}
+.ai-orb-drawer.is-kb .ai-orb-compose {
+  padding-bottom: 10px;
+}
 .ai-orb-compose .ai-quiet,
 .ai-orb-compose .ai-go {
+  flex: none;
+  flex-shrink: 0;
   width: 44px;
   min-width: 44px;
   height: 44px;
@@ -505,6 +520,12 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
   .ai-orb-drawer.anna-panel .ai-orb-tabs button {
     padding: 0 6px;
   }
+  .ai-orb-compose,
+  .ai-orb-compose.anna-compose {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
 }
 @media (max-width: 640px) {
   .ai-orb.ai-ask.is-docked,
@@ -526,6 +547,17 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
     max-width: 240px;
   }
 }
+.ai-orb-drawer.is-kb,
+.ai-orb-drawer.anna-panel.is-kb,
+.ai-orb-drawer.is-expanded.is-kb,
+.ai-orb-drawer.anna-panel.is-expanded.is-kb {
+  top: auto;
+  bottom: var(--ai-orb-kb-bottom, 0px);
+  height: var(--ai-orb-kb-height, 65dvh);
+  max-height: var(--ai-orb-kb-height, 65dvh);
+  transition: bottom 0.18s ease, height 0.18s ease, max-height 0.18s ease;
+}
 @media (prefers-reduced-motion: reduce) {
   .ai-walk-highlight { box-shadow: none; }
+  .ai-orb-drawer.is-kb { transition: none; }
 }

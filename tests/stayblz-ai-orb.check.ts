@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAssistantTurn, parseProactive, reminderKindLabel } from "../src/ai/assistantParse.ts";
-import { isWalkthroughAsk, pageContextFromDocument, pageOverviewForPath, promptsForPath, visibleRaceFacts } from "../src/ai/assistantPrompts.ts";
+import { entityIdsFromLocation, isWalkthroughAsk, pageContextFromDocument, pageHeadingFromDocument, pageOverviewForPath, promptsForPath, visibleRaceFacts } from "../src/ai/assistantPrompts.ts";
 import { welcomePrompts } from "../src/ai/assistantWelcome.ts";
+import { orbViewportFit } from "../src/ai/orbViewport.ts";
 
 test("assistant chat reads reply, confirm card, and walkthrough fields", () => {
   const turn = parseAssistantTurn({
@@ -70,6 +71,34 @@ test("page context includes Mountain Time today and visible race lines", () => {
   assert.equal(context.timeZone, "America/Denver");
   assert.match(context.today, /2026/);
   assert.match(context.today, /MST|MDT/);
+});
+
+test("page context reads horse and stallion ids from the URL", () => {
+  assert.deepEqual(entityIdsFromLocation("/community/horses/horse-42", ""), {
+    horseId: "horse-42",
+    stallionId: "",
+    entityId: "horse-42",
+    entityKind: "horse",
+  });
+  assert.equal(entityIdsFromLocation("/h/gallops%7Cclassic%20legacy", "").horseId, "gallops|classic legacy");
+  assert.equal(entityIdsFromLocation("/inventory/inv-9", "").horseId, "inv-9");
+  assert.equal(entityIdsFromLocation("/stallions/sire-7", "").stallionId, "sire-7");
+  assert.equal(entityIdsFromLocation("/stallions/manage/sire-7", "").stallionId, "sire-7");
+  assert.equal(entityIdsFromLocation("/stallions/thoroughbreds", "").stallionId, "");
+  assert.equal(entityIdsFromLocation("/dashboard", "?horseId=from-query").horseId, "from-query");
+  const heading = pageHeadingFromDocument({
+    querySelector: (selector: string) => (selector === "h1" ? { textContent: "  Classic Legacy  " } : null),
+  } as unknown as ParentNode);
+  assert.equal(heading, "Classic Legacy");
+});
+
+test("keyboard visualViewport lifts the assistant sheet above the keys", () => {
+  const closed = orbViewportFit({ innerHeight: 844, visualHeight: 844, visualOffsetTop: 0 });
+  assert.equal(closed.keyboardOpen, false);
+  const open = orbViewportFit({ innerHeight: 844, visualHeight: 420, visualOffsetTop: 0, accessory: 56 });
+  assert.equal(open.keyboardOpen, true);
+  assert.equal(open.bottom, 480);
+  assert.equal(open.height, 364);
 });
 
 test("welcome starters include a Barn Office Anna prompt", () => {

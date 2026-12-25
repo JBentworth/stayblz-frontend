@@ -258,7 +258,8 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   expect(drawerBox!.height).toBeGreaterThan(480);
   expect(drawerBox!.height).toBeLessThan(620);
   await expect(drawer.getByRole("button", { name: "Send", exact: true })).toBeVisible();
-  await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("grid-template-columns", /44px/);
+  await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("flex-wrap", "nowrap");
+  await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("display", "flex");
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await page.goto("/workspace/billing");
@@ -340,6 +341,170 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
     expect(bubbleBox).toBeTruthy();
     expect(boxesOverlap(mobileToast!, bubbleBox!), "mobile toast vs orb bubble").toBe(false);
   }
+});
+
+async function composerRow(page: Page) {
+  const drawer = page.getByRole("dialog");
+  const input = drawer.locator(".ai-orb-compose input");
+  const mic = drawer.locator(".ai-orb-compose .ai-quiet");
+  const send = drawer.getByRole("button", { name: "Send", exact: true });
+  await expect(input).toBeVisible();
+  await expect(mic).toBeVisible();
+  await expect(send).toBeVisible();
+  const inputBox = await input.boundingBox();
+  const micBox = await mic.boundingBox();
+  const sendBox = await send.boundingBox();
+  expect(inputBox && micBox && sendBox).toBeTruthy();
+  expect(Math.abs(sendBox!.y - inputBox!.y), "Send stays on the input row").toBeLessThan(12);
+  expect(Math.abs(micBox!.y - inputBox!.y), "mic stays on the input row").toBeLessThan(12);
+  expect(sendBox!.x, "Send sits to the right of the mic").toBeGreaterThan(micBox!.x);
+  expect(micBox!.x, "mic sits to the right of the input").toBeGreaterThan(inputBox!.x);
+}
+
+test("phone composer keeps input, mic, and Send on one row at 390 and 360", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+    await composerRow(page);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+
+    await page.goto("/workspace/billing");
+    await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+    await composerRow(page);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+  }
+});
+
+test("typed or dictated composer text never sits on the placeholder", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const input = page.getByLabel("Message Stayblz AI");
+  await expect(input).toHaveAttribute("placeholder", "Message Stayblz AI");
+  await input.fill("equibase");
+  await expect(input).toHaveValue("equibase");
+  await expect(input).toHaveAttribute("placeholder", "");
+  await input.fill("");
+  await input.evaluate((node) => {
+    const el = node as HTMLInputElement;
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" }));
+    el.value = "equibase";
+    el.dispatchEvent(new CompositionEvent("compositionupdate", { bubbles: true, data: "equibase" }));
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, data: "equibase" }));
+  });
+  await expect(input).toHaveValue("equibase");
+  await expect(input).toHaveAttribute("placeholder", "");
+  await expect(input).toHaveClass(/has-value/);
+});
+
+test("the assistant sheet stays inside a shrunk visualViewport", async ({ page }) => {
+  await page.addInitScript(() => {
+    const state = {
+      height: 0,
+      offsetTop: 0,
+      listeners: new Map<string, Set<EventListenerOrEventListenerObject>>(),
+    };
+    const fake = {
+      get width() {
+        return window.innerWidth;
+      },
+      get height() {
+        return state.height || window.innerHeight;
+      },
+      get offsetTop() {
+        return state.offsetTop;
+      },
+      get offsetLeft() {
+        return 0;
+      },
+      get pageTop() {
+        return state.offsetTop;
+      },
+      get pageLeft() {
+        return 0;
+      },
+      get scale() {
+        return 1;
+      },
+      addEventListener(type: string, fn: EventListenerOrEventListenerObject) {
+        if (!state.listeners.has(type)) state.listeners.set(type, new Set());
+        state.listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: EventListenerOrEventListenerObject) {
+        state.listeners.get(type)?.delete(fn);
+      },
+      dispatchEvent(event: Event) {
+        for (const fn of state.listeners.get(event.type) ?? []) {
+          if (typeof fn === "function") fn(event);
+          else fn.handleEvent(event);
+        }
+        return true;
+      },
+    };
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: fake });
+    (window as Window & { __setKbViewport?: (height: number, offsetTop?: number) => void }).__setKbViewport = (height, offsetTop = 0) => {
+      state.height = height;
+      state.offsetTop = offsetTop;
+      fake.dispatchEvent(new Event("resize"));
+    };
+  });
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  const input = drawer.getByLabel("Message Stayblz AI");
+  await input.click();
+  await page.evaluate(() => {
+    (window as Window & { __setKbViewport?: (height: number) => void }).__setKbViewport?.(420);
+  });
+  await expect(drawer).toHaveClass(/is-kb/);
+  await expect
+    .poll(async () => {
+      const box = await drawer.boundingBox();
+      return box ? box.y + box.height : 9999;
+    })
+    .toBeLessThanOrEqual(422);
+  const drawerBox = await drawer.boundingBox();
+  const inputBox = await input.boundingBox();
+  expect(drawerBox && inputBox).toBeTruthy();
+  expect(inputBox!.y + inputBox!.height, "composer stays above the keyboard").toBeLessThanOrEqual(422);
+  expect(inputBox!.y, "composer stays inside the visible sheet").toBeGreaterThanOrEqual(drawerBox!.y - 1);
+});
+
+test("chat sends page title, heading, and horse id", async ({ page }) => {
+  let context: Record<string, string> | null = null;
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/chat") {
+      const body = route.request().postDataJSON() as { pageContext?: Record<string, string> };
+      context = body.pageContext ?? null;
+      return route.fulfill({ json: { threadId: "t-orb", messageId: "m-orb", reply: "Looking at this horse.", speaker: "Stayblz AI" } }), true;
+    }
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.goto("/dashboard?horseId=horse-42");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Message Stayblz AI").fill("What am I looking at?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("Looking at this horse.")).toBeVisible();
+  expect(context?.horseId).toBe("horse-42");
+  expect(context?.entityKind).toBe("horse");
+  expect(context?.title?.length).toBeGreaterThan(0);
+  expect(context?.heading?.length).toBeGreaterThan(0);
 });
 
 test("missing assistant routes fall back without a billing prompt", async ({ page }) => {

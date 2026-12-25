@@ -1,5 +1,8 @@
 # Rollback
 
+## iPhone Stayblz AI keyboard, dictation, and page context
+Before merge, `main` was `2577eea4e0be3a231ec3ad8598ba0fd381cd52e9`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the assistant sheet that stays pinned to the layout viewport, the composer that can keep its placeholder during iOS dictation, and page context without horse or stallion ids. No schema or flag change.
+
 ## Getting started hides when complete
 Before merge, `main` was `630f2f6b35d1ec01e80aa73c883e053d78ba61d0`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the collapsed Getting started bar on Overview after all six steps are done. Incomplete checklists stay as they are. No schema or flag change.
 
