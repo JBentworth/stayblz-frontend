@@ -10,6 +10,7 @@ export function preloadHorseCovers(ids: Array<string | null | undefined>) {
     warmed.add(id);
     const image = new Image();
     image.decoding = "async";
+    image.setAttribute("fetchpriority", "high");
     image.src = horseImageUrl(id);
   }
 }

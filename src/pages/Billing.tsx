@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
@@ -8,15 +8,17 @@ import YourPlans from "../components/billing/YourPlans";
 import PlansList from "../components/billing/PlansList";
 import PaymentMethods from "../components/billing/PaymentMethods";
 import BillingHistory from "../components/billing/BillingHistory";
-import CheckoutDialog from "../components/billing/CheckoutDialog";
-import PayDialog from "../components/billing/PayDialog";
 import { billingApi, type CatalogItem, type Invoice, type Overview, type Subscription } from "../components/billing/billingApi";
 import LoadNotice from "../components/load/LoadNotice";
 import { runTimed } from "../components/load/useTimedLoad";
 import "../components/billing/billing.css";
 import OwnerAnna from "../components/billing/OwnerAnna";
-import ConsentHistory from "../components/billing/ConsentHistory";
+import ConsentHistory, { loadBillingConsents } from "../components/billing/ConsentHistory";
 import { useFeatures } from "../features/flags";
+import { prefetchRouteData } from "../routeDataPrefetch";
+
+const CheckoutDialog = lazy(() => import("../components/billing/CheckoutDialog"));
+const PayDialog = lazy(() => import("../components/billing/PayDialog"));
 
 const SECTIONS = [
   { to: "/billing", label: "Overview" },
@@ -53,7 +55,10 @@ export default function Billing() {
     }
   }, []);
   useEffect(() => {
-    void load();
+    prefetchRouteData("/billing");
+    void import("../components/billing/CheckoutDialog");
+    void import("../components/billing/PayDialog");
+    void Promise.all([load(), loadBillingConsents().catch(() => undefined)]);
     return () => {
       generation.current++;
     };
@@ -92,51 +97,60 @@ export default function Billing() {
       )}
       {section === "history" ? (
         <BillingHistory />
-      ) : !data ? (
-        <LoadNotice loading={!error} error={error} hasData={false} loadingText="Loading billing…" onRetry={() => void load()} />
       ) : (
         <>
-          {error && (
-            <p className="bl-error" role="alert">
-              {error}{" "}
-              <button type="button" className="bl-link" onClick={() => void load()}>
-                Try again
-              </button>
-            </p>
-          )}
-          {section === "" && (
-            <YourPlans
-              data={data}
-              onChanged={load}
-              notify={setNotice}
-              onSubscribe={setCheckout}
-              onPayPlan={(s) => s.openInvoice && setPay({ invoice: s.openInvoice, sub: s })}
-              onPayBill={(invoice) => setPay({ invoice })}
-            />
-          )}
-          {section === "plans" && <PlansList data={data} onSubscribe={setCheckout} />}
-          {section === "methods" && (
+          {!data ? (
+            <LoadNotice loading={!error} error={error} hasData={false} loadingText="Loading billing…" onRetry={() => void load()} />
+          ) : (
             <>
-              {back && <p><Link to={back}>Back to your sale</Link></p>}
-              <PaymentMethods data={data} onChanged={load} notify={setNotice} />
-              <ConsentHistory />
+              {error && (
+                <p className="bl-error" role="alert">
+                  {error}{" "}
+                  <button type="button" className="bl-link" onClick={() => void load()}>
+                    Try again
+                  </button>
+                </p>
+              )}
+              {section === "" && (
+                <YourPlans
+                  data={data}
+                  onChanged={load}
+                  notify={setNotice}
+                  onSubscribe={setCheckout}
+                  onPayPlan={(s) => s.openInvoice && setPay({ invoice: s.openInvoice, sub: s })}
+                  onPayBill={(invoice) => setPay({ invoice })}
+                />
+              )}
+              {section === "plans" && <PlansList data={data} onSubscribe={setCheckout} />}
+              {section === "methods" && (
+                <>
+                  {back && <p><Link to={back}>Back to your sale</Link></p>}
+                  <PaymentMethods data={data} onChanged={load} notify={setNotice} />
+                </>
+              )}
             </>
           )}
-          {section === "" && <ConsentHistory />}
+          {(section === "" || section === "methods") && <ConsentHistory />}
         </>
       )}
-      {checkout && <CheckoutDialog item={checkout} onClose={() => setCheckout(null)} onDone={load} />}
+      {checkout && (
+        <Suspense fallback={null}>
+          <CheckoutDialog item={checkout} onClose={() => setCheckout(null)} onDone={load} />
+        </Suspense>
+      )}
       {pay && (
-        <PayDialog
-          invoice={pay.invoice}
-          subscriptionId={pay.sub?.id}
-          onClose={() => setPay(null)}
-          onPaid={(message) => {
-            setPay(null);
-            setNotice(message);
-            void load();
-          }}
-        />
+        <Suspense fallback={null}>
+          <PayDialog
+            invoice={pay.invoice}
+            subscriptionId={pay.sub?.id}
+            onClose={() => setPay(null)}
+            onPaid={(message) => {
+              setPay(null);
+              setNotice(message);
+              void load();
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

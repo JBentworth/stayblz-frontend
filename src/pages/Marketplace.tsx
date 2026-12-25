@@ -5,11 +5,15 @@ import { useAuth } from "../auth";
 import HorsePortrait from "../components/HorsePortrait";
 import { canUse } from "../components/account/roles";
 import ListingForm from "../components/marketplace/ListingForm";
-import ListingDetails from "../components/marketplace/ListingDetails";
-import MessageSellerDialog from "../components/marketplace/MessageSellerDialog";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
 import ListingSelect from "../components/marketplace/ListingSelect";
 import { getListing, pictureUrl } from "../components/marketplace/media";
+import { prefetchRouteData } from "../routeDataPrefetch";
+
+const ListingDetails = lazy(() => import("../components/marketplace/ListingDetails"));
+const MessageSellerDialog = lazy(() => import("../components/marketplace/MessageSellerDialog"));
+const FollowedHorsesTab = lazy(() => import("../components/marketplace/FollowedHorsesTab"));
+const FacebookSharePack = lazy(() => import("../components/marketplace/FacebookSharePack"));
 import { parsePedigreeFromText, type MarketplaceShareListing } from "../share/marketplaceShare";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import {
@@ -35,10 +39,9 @@ import "../components/overview/overview.css";
 import "../components/marketplace/marketplace.css";
 import "../components/marketplace/marketplace-glass.css";
 import "../components/marketplace/marketplace-media.css";
+import "../components/layout-glass.css";
+import "../components/virtual/virtual.css";
 import { fmtDate } from "../appTime";
-
-const FollowedHorsesTab = lazy(() => import("../components/marketplace/FollowedHorsesTab"));
-const FacebookSharePack = lazy(() => import("../components/marketplace/FacebookSharePack"));
 
 /** Every filter lives in the address, so Back, refresh and shared links keep it. */
 const CHOICE_FILTERS: { key: string; label: string; options: Option[] }[] = [
@@ -93,6 +96,7 @@ function useListings(query: string | null, version: number) {
     more: boolean;
   }>({ loading: true, error: "", listings: [], more: false });
   useEffect(() => {
+    prefetchRouteData(`/marketplace${query ? `?${query}` : ""}`);
     // Followed horses uses a different list; skip the for-sale request until that tab is open.
     if (query === null) {
       setState({ loading: false, error: "", listings: [], more: false });
@@ -258,6 +262,11 @@ export default function Marketplace() {
       /* View choice just isn't remembered. */
     }
   }, [view]);
+  useEffect(() => {
+    void import("../components/marketplace/ListingDetails");
+    void import("../components/marketplace/MessageSellerDialog");
+    void import("../components/marketplace/FacebookSharePack");
+  }, []);
 
   const mine = filters.get("mine") === "1";
   const activeCount = FILTER_KEYS.filter((k) => filters.has(k)).length;
@@ -818,17 +827,21 @@ export default function Marketplace() {
       )}
 
       {viewing && !form && (
-        <ListingDetails listing={viewing} onClose={closeViewing} onEdit={(l) => setForm({ editing: l })} />
+        <Suspense fallback={null}>
+          <ListingDetails listing={viewing} onClose={closeViewing} onEdit={(l) => setForm({ editing: l })} />
+        </Suspense>
       )}
       {messaging && !form && (
-        <MessageSellerDialog
-          listing={messaging}
-          onClose={() => setMessaging(null)}
-          onViewDetails={() => {
-            setMessaging(null);
-            setViewing(messaging);
-          }}
-        />
+        <Suspense fallback={null}>
+          <MessageSellerDialog
+            listing={messaging}
+            onClose={() => setMessaging(null)}
+            onViewDetails={() => {
+              setMessaging(null);
+              setViewing(messaging);
+            }}
+          />
+        </Suspense>
       )}
       {form && <ListingForm editing={form.editing} onClose={() => setForm(null)} onSaved={saved} />}
       {sharePack && (

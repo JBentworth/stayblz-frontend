@@ -4,7 +4,7 @@ import PageLoading from "../components/ui/PageLoading";
 import StatusPage from "../components/status/StatusPage";
 import { lastKnownFeatures, useFeatureGate } from "../features/flags";
 import { nominationsApi } from "./api";
-import { loadSchedule } from "./scheduleCache";
+import { prefetchRouteData } from "../routeDataPrefetch";
 
 const BREED_KEY = "stayblz.nominations.breed";
 
@@ -18,10 +18,11 @@ function storedBreed(): "quarter_horse" | "thoroughbred" {
   return "quarter_horse";
 }
 
-/** Start nominations reads while feature flags are still in flight. */
+/** Start shop race and filter reads while feature flags are still in flight. */
 function prefetchNominations() {
-  void loadSchedule().catch(() => undefined);
+  prefetchRouteData("/nominations");
   void nominationsApi.races({ breed: storedBreed(), limit: 100, offset: 0 }).catch(() => undefined);
+  void nominationsApi.filters(storedBreed()).catch(() => undefined);
 }
 
 function nominationsAllowed(flagsOn: boolean, settled: boolean): boolean | null {

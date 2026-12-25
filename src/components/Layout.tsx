@@ -51,6 +51,7 @@ import { AiProvider } from "../ai/context";
 import { afterShellIdle } from "../shellIdle";
 import { noteNavigationIntent } from "../lazyPages";
 import { preloadForPath } from "../routePreload";
+import { prefetchRouteData } from "../routeDataPrefetch";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
 import AiDrawer from "../ai/AiDrawer";
 import StayblzAiOrb from "../ai/StayblzAiOrb";
@@ -505,6 +506,7 @@ function LayoutFrame() {
       if (!href.startsWith("/") || href.startsWith("//")) return;
       if (event.type === "pointerdown" || event.type === "click") noteNavigationIntent();
       preloadForPath(href);
+      prefetchRouteData(href);
     };
     document.addEventListener("pointerdown", warm, true);
     document.addEventListener("pointerenter", warm, true);
