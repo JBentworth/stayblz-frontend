@@ -14,7 +14,7 @@ import {
   type WatchItem,
 } from "./parse";
 import { blackTypeRows, flagWord, hasBlackTypeCopy, uniqueRaceLabels } from "./cardDisplay";
-import { scoutProse, whyPillsFor } from "./picks";
+import { scoutProse, valueMeterFor, whyPillsFor } from "./picks";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
 
@@ -210,6 +210,26 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
   );
 }
 
+function ValueMeter({ entry }: { entry: ClaimEntry }) {
+  const meter = valueMeterFor(entry);
+  if (!meter) return null;
+  const score = meter.score != null ? String(Math.round(meter.score)) : "";
+  return (
+    <div className={`cg-value-meter is-tier-${meter.tier}`} aria-label={`${meter.line}${score ? `, score ${score}` : ""}`}>
+      <div className="cg-value-meter-row">
+        <span className="cg-value-segs" aria-hidden="true">
+          {[1, 2, 3, 4, 5].map((step) => (
+            <span key={step} className={`cg-value-seg${step <= meter.tier ? " is-on" : ""}`} />
+          ))}
+        </span>
+        <span className="cg-value-tier">{meter.label}</span>
+        {score ? <span className="cg-value-score">{score}</span> : null}
+      </div>
+      {meter.phrase ? <p className="cg-value-phrase">{meter.phrase}</p> : null}
+    </div>
+  );
+}
+
 function postLine(entry: ClaimEntry): string {
   const mt = entry.postTime.includes("T") ? "" : entry.postTime;
   const local = [entry.postTimeLocal, entry.postTimeZone].filter(Boolean).join(" ");
@@ -295,6 +315,7 @@ export default function PickCard({
           </span>
         ) : null}
       </div>
+      <ValueMeter entry={entry} />
       {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}
