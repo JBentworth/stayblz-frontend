@@ -268,7 +268,7 @@ export default function StayblzAiOrb() {
 
   useEffect(() => {
     scrollLogToLatest(false);
-  }, [lines, pending, open, tab, welcomeOpen, error, walkthroughHelp]);
+  }, [lines, pending, open, tab, welcomeOpen, error, walkthroughHelp, state]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -853,6 +853,21 @@ export default function StayblzAiOrb() {
                           </div>
                         </div>
                       ))}
+                      {state === "thinking" ? (
+                        <div className="ai-orb-msg ai-orb-thinking" role="status" aria-live="polite">
+                          <span className="ai-orb-mini ai-orb-mark" aria-hidden="true">
+                            <OrbGlass state="thinking" />
+                          </span>
+                          <p className="ai-orb-line">
+                            <span className="ai-orb-think-dots" aria-hidden="true">
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                            Thinking…
+                          </p>
+                        </div>
+                      ) : null}
                       {pending ? (
                         <div className="anna-card" role="group" aria-label={personaAnna ? "Confirm with Anna" : "Confirm with Stayblz AI"}>
                           <strong>{pending.title}</strong>
@@ -940,10 +955,20 @@ export default function StayblzAiOrb() {
                         <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
                       </svg>
                     </button>
-                    <button type="submit" className="ai-go" disabled={busy || !draft.trim()} aria-label="Send">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                        <path d="M5 12h12M13 6l6 6-6 6" />
-                      </svg>
+                    <button
+                      type="submit"
+                      className={`ai-go${state === "thinking" ? " is-busy" : ""}`}
+                      disabled={busy || !draft.trim()}
+                      aria-label="Send"
+                      aria-busy={state === "thinking" || undefined}
+                    >
+                      {state === "thinking" ? (
+                        <span className="ai-orb-send-spin" aria-hidden="true" />
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                          <path d="M5 12h12M13 6l6 6-6 6" />
+                        </svg>
+                      )}
                     </button>
                   </form>
                 ) : null}

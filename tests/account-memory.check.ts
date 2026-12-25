@@ -41,6 +41,7 @@ test("another account signing in never finds the last one's data", () => {
   session.setItem("stayblz.load.overview-horses", "[ann's horses]");
   session.setItem("stayblz.ai.stallion-match.v1", "{}");
   local.setItem("stayblz.signature", "data:image/png;base64,ann");
+  local.setItem("stayblz.session.user", "{\"id\":\"ann\"}");
   local.setItem("stayblz.theme", "dark");
   cleared = 0;
   claimAccountMemory("ann");
@@ -50,6 +51,7 @@ test("another account signing in never finds the last one's data", () => {
   assert.equal(session.getItem("stayblz.load.overview-horses"), null);
   assert.equal(session.getItem("stayblz.ai.stallion-match.v1"), null);
   assert.equal(local.getItem("stayblz.signature"), null);
+  assert.equal(local.getItem("stayblz.session.user"), null);
   assert.equal(local.getItem("stayblz.theme"), "dark", "device settings stay");
   assert.equal(cleared, 1, "data held in memory goes too");
 });
