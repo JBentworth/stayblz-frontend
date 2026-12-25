@@ -148,7 +148,7 @@ test("Turn on notifications stays clear of Ask Anna and the Anna composer", asyn
     expect(composerBox).toBeTruthy();
     mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: `${SHOTS}/sb-041-anna-composer-${width}.png` });
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
   }
 });
 

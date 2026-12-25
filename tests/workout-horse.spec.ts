@@ -99,7 +99,11 @@ test("an unclaimed workout horse can be followed and claimed", async ({ page }) 
       expect(covered).toBe("clear");
       await page.evaluate(() => window.scrollTo(0, 0));
     }
-    await page.evaluate(() => { for (const animation of document.getAnimations()) animation.finish(); });
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        try { animation.finish(); } catch { /* A looping animation has no end. */ }
+      }
+    });
     await page.addStyleTag({ content: ".gx-header, .gx-sidebar, .gx-tabbar, .gx-shell.has-tabbar::after { position: static !important; }" });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".gx-shell").screenshot({ path: `/opt/cursor/artifacts/wh-horse-${width}.png` });
