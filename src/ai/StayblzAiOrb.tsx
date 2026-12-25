@@ -110,6 +110,7 @@ function historyText(line: Line) {
 }
 
 const POLL_MS = 90_000;
+const VOICE_PLAYBACK_FAILED = "Voice playback didn't start. Tap the speaker icon to try again.";
 
 export default function StayblzAiOrb() {
   const ai = useAi();
@@ -137,6 +138,7 @@ export default function StayblzAiOrb() {
   const keepReminderIds = useRef(new Set<string>());
   const listenRef = useRef<{ stop: () => void } | null>(null);
   const speakingRef = useRef(false);
+  const readAloudRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const turnSeq = useRef(0);
   const liveLineId = useRef<string | null>(null);
@@ -498,6 +500,7 @@ export default function StayblzAiOrb() {
     markMicStopped();
     stopSpeaking();
     speakingRef.current = false;
+    readAloudRef.current = false;
     setSpeakingId(null);
     busyRef.current = false;
     setBusy(false);
@@ -578,28 +581,19 @@ export default function StayblzAiOrb() {
     setWelcomeOpen(false);
   }
 
-  function speechFailed() {
-    setError("Voice playback didn't start. Tap the speaker icon to try again.");
+  function clearVoicePlaybackError() {
+    setError((current) => (current === VOICE_PLAYBACK_FAILED ? "" : current));
   }
 
-  function speak(text: string, onEnd?: () => void) {
-    if (mutedRef.current || !text.trim()) {
-      speakingRef.current = false;
-      setState("idle");
-      onEnd?.();
-      return;
-    }
-    speakingRef.current = true;
-    setState("speaking");
-    speakReply(
-      text,
-      () => {
-        speakingRef.current = false;
-        setState("idle");
-        onEnd?.();
-      },
-      speechFailed,
-    );
+  function speechFailed() {
+    if (mutedRef.current) return;
+    if (!voiceModeRef.current && !readAloudRef.current) return;
+    setError(VOICE_PLAYBACK_FAILED);
+  }
+
+  function unlockVoicePlayback() {
+    if (mutedRef.current) return;
+    unlockSpeech();
   }
 
   function finishVoiceTurn() {
@@ -706,7 +700,7 @@ export default function StayblzAiOrb() {
     if (!message && attachments?.length) message = live ? "What do you see?" : "Please look at this photo.";
     if (!message) return;
     if (busy) haltTurn({ keepVoice: voiceModeRef.current });
-    unlockSpeech();
+    if (voice && !mutedRef.current) unlockVoicePlayback();
     listenRef.current?.stop();
     listenRef.current = null;
     markMicStopped();
@@ -827,7 +821,10 @@ export default function StayblzAiOrb() {
     setLiveCaption(turn.reply);
     setBubble({ text: turn.reply });
     if (voiceModeRef.current) speakVoiceReply(turn.reply);
-    else speak(turn.reply);
+    else {
+      speakingRef.current = false;
+      setState("idle");
+    }
     if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
   }
 
@@ -993,7 +990,6 @@ export default function StayblzAiOrb() {
   voiceListenRef.current = startVoiceListen;
 
   function startVoiceMode() {
-    unlockSpeech();
     if (!speechSupported()) {
       speechUnavailable();
       return;
@@ -1004,6 +1000,7 @@ export default function StayblzAiOrb() {
       setMuted(false);
       writeMuted(false);
     }
+    unlockVoicePlayback();
     voiceModeRef.current = true;
     setVoiceMode(true);
     setOpen(true);
@@ -1131,22 +1128,26 @@ export default function StayblzAiOrb() {
     if (speakingId === line.id) {
       stopSpeaking();
       speakingRef.current = false;
+      readAloudRef.current = false;
       setSpeakingId(null);
       setState("idle");
       return;
     }
-    unlockSpeech();
+    if (mutedRef.current || !line.text.trim()) return;
+    unlockVoicePlayback();
     listenRef.current?.stop();
     listenRef.current = null;
     markMicStopped();
     stopSpeaking();
     setSpeakingId(line.id);
+    readAloudRef.current = true;
     speakingRef.current = true;
     setState("speaking");
     speakReply(
       line.text,
       () => {
         speakingRef.current = false;
+        readAloudRef.current = false;
         setSpeakingId((current) => (current === line.id ? null : current));
         setState("idle");
         if (voiceModeRef.current) finishVoiceTurn();
@@ -1185,11 +1186,13 @@ export default function StayblzAiOrb() {
       speechQueueRef.current = null;
       stopSpeaking();
       speakingRef.current = false;
+      readAloudRef.current = false;
       setSpeakingId(null);
+      clearVoicePlaybackError();
       if (voiceModeRef.current && state === "speaking") finishVoiceTurn();
       else if (state === "speaking") setState("idle");
     } else {
-      unlockSpeech();
+      unlockVoicePlayback();
     }
   }
 
@@ -1458,7 +1461,7 @@ export default function StayblzAiOrb() {
                         className="ai-orb-compose ai-orb-compose-live"
                         onSubmit={(event) => {
                           event.preventDefault();
-                          unlockSpeech();
+                          if (!mutedRef.current) unlockVoicePlayback();
                           sendLive(draft);
                         }}
                       >
@@ -1477,7 +1480,6 @@ export default function StayblzAiOrb() {
                           aria-label={voiceMode ? "Stop voice conversation" : "Start voice conversation"}
                           aria-pressed={voiceMode}
                           onClick={() => {
-                            unlockSpeech();
                             toggleVoice();
                           }}
                         >
@@ -1941,7 +1943,7 @@ export default function StayblzAiOrb() {
                           className="ai-orb-compose anna-compose"
                           onSubmit={(event) => {
                             event.preventDefault();
-                            unlockSpeech();
+                            if (voiceModeRef.current && !mutedRef.current) unlockVoicePlayback();
                             void send(draft);
                           }}
                         >
@@ -1993,7 +1995,6 @@ export default function StayblzAiOrb() {
                             type="button"
                             className="ai-orb-round"
                             onClick={() => {
-                              unlockSpeech();
                               toggleVoice();
                             }}
                             disabled={busy && !voiceMode}

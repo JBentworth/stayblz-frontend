@@ -31,6 +31,18 @@ const heldUtterances: SpeechSynthesisUtterance[] = [];
 let micStoppedAt = 0;
 let keepAliveTimer: number | null = null;
 let audioContext: AudioContext | null = null;
+let speechGeneration = 0;
+
+type SpeechFault = { error?: string };
+
+function silentSpeechFault(event?: SpeechFault | null) {
+  const code = event?.error || "";
+  return code === "canceled" || code === "interrupted";
+}
+
+function bumpSpeechGeneration() {
+  speechGeneration += 1;
+}
 
 function speechCtor(): (new () => SpeechRec) | null {
   if (typeof window === "undefined") return null;
@@ -159,6 +171,7 @@ export function startListening(onText: (said: string) => void, onEnd: () => void
 }
 
 export function stopSpeaking() {
+  bumpSpeechGeneration();
   stopKeepAlive();
   heldUtterances.length = 0;
   if (typeof window === "undefined" || !window.speechSynthesis) return;
@@ -198,12 +211,14 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
   utterance.lang = voice?.lang || "en-US";
   holdUtterance(utterance);
   let settled = false;
+  let token = speechGeneration;
   const finish = (failed: boolean) => {
     if (settled) return;
     settled = true;
     window.clearTimeout(watch);
     releaseUtterance(utterance);
     if (!heldUtterances.length) stopKeepAlive();
+    if (token !== speechGeneration) return;
     if (failed) {
       if (onFail) onFail();
       else onEnd?.();
@@ -215,9 +230,11 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
     if (!settled && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) finish(true);
   }, 1600);
   utterance.onend = () => finish(false);
-  utterance.onerror = () => finish(true);
+  utterance.onerror = (event) => finish(!silentSpeechFault(event as SpeechFault));
   try {
+    bumpSpeechGeneration();
     window.speechSynthesis.cancel();
+    token = speechGeneration;
     window.speechSynthesis.resume();
     startKeepAlive();
     window.speechSynthesis.speak(utterance);

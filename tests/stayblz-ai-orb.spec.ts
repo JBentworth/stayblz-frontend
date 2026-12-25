@@ -1033,3 +1033,100 @@ test("adding a reminder shows it immediately even if the list GET is still empty
   await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
   await expect(page.getByText("No due reminders right now.")).toHaveCount(0);
 });
+
+const VOICE_PLAYBACK_FAILED = "Voice playback didn't start. Tap the speaker icon to try again.";
+
+async function openAssistantChat(page: Page) {
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  const gotIt = drawer.getByRole("button", { name: "Got it" });
+  if (await gotIt.count()) await gotIt.click();
+  return drawer;
+}
+
+async function sendTypedAsk(page: Page, text: string) {
+  const drawer = await openAssistantChat(page);
+  await drawer.getByLabel("Ask Stayblz AI").fill(text);
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText(`You asked: ${text}`)).toBeVisible();
+  return drawer;
+}
+
+async function stubFailedSpeech(page: Page) {
+  await page.addInitScript(() => {
+    class FakeUtterance {
+      text: string;
+      volume = 1;
+      rate = 1;
+      lang = "en-US";
+      voice: unknown = null;
+      onend: (() => void) | null = null;
+      onerror: ((event?: { error?: string }) => void) | null = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: FakeUtterance });
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        speaking: false,
+        pending: false,
+        cancel() {},
+        resume() {},
+        pause() {},
+        getVoices() {
+          return [];
+        },
+        speak() {
+          /* Headless playback never starts, so the 1.6s watch reports a genuine failure. */
+        },
+      },
+    });
+  });
+}
+
+test("typed chat replies never show the voice playback error, muted or unmuted", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") {
+      return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  let drawer = await sendTypedAsk(page, "What should I watch today?");
+  await expect(drawer.getByRole("button", { name: "Start voice conversation" })).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(2000);
+  await expect(drawer.getByRole("alert").filter({ hasText: VOICE_PLAYBACK_FAILED })).toHaveCount(0);
+  await expect(drawer.getByText(VOICE_PLAYBACK_FAILED)).toHaveCount(0);
+
+  await drawer.getByRole("button", { name: "Mute voice" }).click();
+  await expect(drawer.getByRole("button", { name: "Unmute voice" })).toBeVisible();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Any overdue invoices?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("You asked: Any overdue invoices?")).toBeVisible();
+  await page.waitForTimeout(2000);
+  await expect(drawer.getByText(VOICE_PLAYBACK_FAILED)).toHaveCount(0);
+});
+
+test("Read aloud shows the playback error when speech fails, and muting clears it", async ({ page }) => {
+  await stubFailedSpeech(page);
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") {
+      return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const drawer = await sendTypedAsk(page, "Read this reply back");
+  await page.waitForTimeout(2000);
+  await expect(drawer.getByText(VOICE_PLAYBACK_FAILED)).toHaveCount(0);
+
+  await drawer.getByRole("toolbar", { name: "Reply actions" }).getByRole("button", { name: "Read aloud" }).click();
+  await expect(drawer.getByRole("alert").filter({ hasText: VOICE_PLAYBACK_FAILED })).toBeVisible();
+  await drawer.getByRole("button", { name: "Mute voice" }).click();
+  await expect(drawer.getByText(VOICE_PLAYBACK_FAILED)).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Unmute voice" })).toBeVisible();
+});
