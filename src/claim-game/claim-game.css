@@ -2084,6 +2084,7 @@ html[data-theme="dark"] .cg-page,
 .cg-callout {
   display: grid;
   gap: 6px;
+  align-content: start;
   min-width: 0;
   padding: 10px;
   border-radius: 14px;

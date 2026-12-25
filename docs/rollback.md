@@ -1,5 +1,8 @@
 # Rollback
 
+## Claim Game pick card field-name mismatch
+Before merge, `main` was `d542bdfcc625b25a7d39d3870b834154b21ae273`. After a squash-merge, `git revert -m 1 <squash-sha>` restores pick cards that miss `scoreBreakdown.factors`, treat `stakesWins` / `stakesPlaced` count objects as missing, repeat the overall-score phrase under the meter, and stretch the shorter What's good callout. No schema, flag, or production data change.
+
 ## Marketplace Followed horses tab
 Before merge, `main` was `d542bdfcc625b25a7d39d3870b834154b21ae273`. After a squash-merge, `git revert -m 1 <squash-sha>` restores `/marketplace` as for-sale listings only, with no **Followed horses** tab and no `?tab=followed` discovery list. For-sale filters, listing details, `/marketplace/:id` share pages, Virtual Stayblz public horses, and existing racing follows stay. Notification settings stop listing `pre_race_followed` and `pre_race_community` unless the server still sends those categories. No schema, flag, or production data change.
 

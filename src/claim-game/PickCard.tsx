@@ -240,6 +240,15 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
   );
 }
 
+function meterPhraseAddsContext(phrase: string, score: number | null, label: string): boolean {
+  const text = phrase.replace(/\s+/g, " ").trim();
+  if (!text) return false;
+  if (/^overall\b/i.test(text)) return false;
+  if (label && text.toLowerCase() === label.toLowerCase()) return false;
+  if (score != null && (text === `${score} / 100` || text === String(score))) return false;
+  return true;
+}
+
 function ValueMeter({ entry }: { entry: ClaimEntry }) {
   const meter = valueMeterFor(entry);
   const commercial = commercialValueView(entry);
@@ -259,7 +268,7 @@ function ValueMeter({ entry }: { entry: ClaimEntry }) {
               ))}
             </span>
           </div>
-          {meter.phrase ? <p className="cg-value-phrase">{meter.phrase}</p> : null}
+          {meterPhraseAddsContext(meter.phrase, score, meter.label) ? <p className="cg-value-phrase">{meter.phrase}</p> : null}
         </div>
       ) : null}
       {commercial ? (

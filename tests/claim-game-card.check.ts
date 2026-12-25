@@ -140,6 +140,106 @@ test("pick card reads stud fee, overall score, factors, and callouts", () => {
   assert.deepEqual(watchOutsFor(entry!, []), ["Light recent form"]);
 });
 
+test("live picks payload reads scoreBreakdown.factors, stakes count objects, and commercialValueEstimate", () => {
+  const entry = parseEntry({
+    id: "live-1",
+    horseName: "She's Lookin Lucky",
+    sire: "Lookin At Lucky",
+    claimingPrice: 20000,
+    sireStudFeeLabel: "$80,000",
+    sireStudFeeCents: 8000000,
+    sireStudFeeYear: 2027,
+    sireFarm: "Lane's End",
+    overallScore: 49,
+    valueTier: 2,
+    valueTierLabel: "Playable",
+    valueTierPhrase: "Overall 49 · Playable",
+    highestStakesGrade: "G3",
+    stakesWins: { g1: 0, g2: 0, g3: 0, listed: 0, blackType: 0, total: 0 },
+    stakesPlaced: { g1: 0, g2: 0, g3: 1, listed: 0, blackType: 0, total: 1 },
+    ownBlackType: true,
+    ownBlackTypeText: "At 4: 2nd Cardinal S. [G3]",
+    ownStakesWinner: false,
+    ownStakesPlaced: true,
+    scoreBreakdown: {
+      factors: [
+        { key: "stallionFee", label: "Stallion fee", score: 8.4, maxWeight: 12, tier: "strong", displayValue: "$80,000", note: "2027 fee on file" },
+        { key: "raceRecord", label: "Race record", score: 6.1, maxWeight: 12, tier: "good", displayValue: "28 sts: 3-9-5", note: "Stored career record" },
+        { key: "salesHistory", label: "Sales history", score: null, maxWeight: 10, tier: "unavailable", displayValue: "Not on file", note: "No sale is on file." },
+        { key: "siblings", label: "Siblings", score: null, maxWeight: 8, tier: "unavailable", displayValue: "Not on file", note: "Black-type siblings are not on file." },
+        { key: "stakesWins", label: "Stakes wins", score: 0, maxWeight: 16, tier: "weak", displayValue: "No stakes wins on file", note: "No stakes win is stored for this horse." },
+        { key: "stakesPlaced", label: "Stakes placed", score: 7.9, maxWeight: 12, tier: "good", displayValue: "1 stakes placing", note: "Grade 3 stakes placing on file." },
+        { key: "winRatio", label: "Win ratio", score: 4.2, maxWeight: 12, tier: "neutral", displayValue: "10.7%", note: "3 wins from 28 starts" },
+        { key: "earningsPerStart", label: "Earnings / start", score: 11.5, maxWeight: 18, tier: "good", displayValue: "$8.7K / start", note: "Career earnings on file" },
+      ],
+      factorsAvailableCount: 6,
+      factorsTotalCount: 8,
+    },
+    commercialValueEstimate: {
+      lowUsd: 85000,
+      highUsd: 125000,
+      midpointUsd: 105000,
+      vsClaimPct: 425,
+      basis: [
+        "Racing residual from $8.7K earned per start and age 5",
+        "Broodmare residual from 2027 sire fee $80,000",
+      ],
+      confidence: "high",
+      disclaimer: "Not an appraisal.",
+    },
+    whatsGood: ["Grade 3 Placed mare — strong broodmare residual"],
+    whatsNotGood: ["Light recent form"],
+  });
+  assert.ok(entry);
+  assert.equal(entry!.stakesWins, 0);
+  assert.equal(entry!.stakesPlaced, 1);
+  assert.equal(studFeeLine(entry!), "2027 Stud Fee: $80,000 · Lane's End");
+  assert.equal(valueMeterFor(entry!)?.score, 49);
+  assert.equal(valueMeterFor(entry!)?.label, "Playable");
+  assert.equal(commercialValueView(entry!)?.label, "$85K – $125K");
+  assert.match(commercialValueView(entry!)?.vsClaim ?? "", /\+425%/);
+  assert.match(commercialValueView(entry!)?.basis ?? "", /Racing residual/);
+  const factors = factorRowsFor(entry!);
+  assert.equal(factors.length, 8);
+  assert.equal(factors[0]?.tone, "strong");
+  assert.equal(factors[0]?.value, "$80,000");
+  assert.equal(factors[0]?.note, "2027 fee on file");
+  assert.equal(factors[2]?.value, "Not on file");
+  assert.equal(factors[2]?.tone, "unavailable");
+  assert.equal(factors[4]?.value, "No stakes wins on file");
+  assert.equal(factors[4]?.tone, "weak");
+  assert.equal(factors[5]?.value, "1 stakes placing");
+  assert.equal(factors[5]?.tone, "good");
+  assert.equal(factors[5]?.note, "Grade 3 stakes placing on file.");
+  assert.equal(factors[7]?.value, "$8.7K / start");
+  assert.deepEqual(whatsGoodFor(entry!, []), ["Grade 3 Placed mare — strong broodmare residual"]);
+  assert.deepEqual(watchOutsFor(entry!, []), ["Light recent form"]);
+});
+
+test("null commercialValueEstimate stays an honest pending label", () => {
+  const entry = parseEntry({
+    id: "live-null-commercial",
+    horseName: "Thin Card",
+    claimingPrice: 12000,
+    overallScore: 41,
+    commercialValueEstimate: null,
+    scoreBreakdown: {
+      factors: [
+        { key: "siblings", label: "Siblings", score: null, maxWeight: 8, tier: "unavailable", displayValue: "Not on file", note: "Black-type siblings are not on file." },
+      ],
+      factorsAvailableCount: 3,
+      factorsTotalCount: 8,
+    },
+    stakesWins: { g1: 0, g2: 0, g3: 0, listed: 0, blackType: 0, total: 0 },
+    stakesPlaced: { g1: 0, g2: 0, g3: 0, listed: 0, blackType: 0, total: 0 },
+  });
+  assert.equal(entry?.commercialValuePresent, true);
+  assert.equal(entry?.commercialValueEstimate, null);
+  assert.equal(commercialValueView(entry!)?.label, "Comps pending");
+  assert.equal(commercialValueView(entry!)?.pending, true);
+  assert.equal(factorRowsFor(entry!)[3]?.value, "Not on file");
+});
+
 test("older payloads omit stud fee and commercial value without inventing them", () => {
   const entry = parseEntry({
     id: "legacy-2",

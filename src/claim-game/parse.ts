@@ -430,6 +430,15 @@ function num(value: unknown): number | null {
   return null;
 }
 
+/** Bare counts, or a backend count object such as `{ g1, g2, g3, listed, blackType, total }`. */
+function countOrTotal(value: unknown): number | null {
+  const direct = num(value);
+  if (direct != null) return direct;
+  const obj = record(value);
+  if (!obj) return null;
+  return num(obj.total ?? obj.count);
+}
+
 function flag(value: unknown): boolean {
   return value === true || value === 1 || value === "1" || value === "true";
 }
@@ -1072,6 +1081,17 @@ function compactUsd(amount: number): string {
   return money(amount);
 }
 
+function basisText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (!Array.isArray(value)) return "";
+  return value.flatMap((item) => {
+    if (typeof item === "string" && item.trim()) return [item.trim()];
+    const row = record(item);
+    const line = row ? pick(row, ["text", "label", "note", "summary", "basis"]) : str(item);
+    return line ? [line] : [];
+  }).join(" · ");
+}
+
 function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
   if (value == null) return null;
   if (typeof value === "string") {
@@ -1082,15 +1102,16 @@ function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
   if (!obj) return null;
   const lowUsd = num(obj.lowUsd ?? obj.low_usd ?? obj.low ?? obj.minUsd ?? obj.min_usd) ?? moneyFromCents(num(obj.lowCents ?? obj.low_cents ?? obj.minCents ?? obj.min_cents));
   const highUsd = num(obj.highUsd ?? obj.high_usd ?? obj.high ?? obj.maxUsd ?? obj.max_usd) ?? moneyFromCents(num(obj.highCents ?? obj.high_cents ?? obj.maxCents ?? obj.max_cents));
+  const midUsd = num(obj.midpointUsd ?? obj.midpoint_usd ?? obj.midUsd ?? obj.mid_usd);
   const label = pick(obj, ["label", "range", "text", "estimate"])
-    || (lowUsd != null && highUsd != null ? `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}` : lowUsd != null ? compactUsd(lowUsd) : highUsd != null ? compactUsd(highUsd) : "");
+    || (lowUsd != null && highUsd != null ? `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}` : lowUsd != null ? compactUsd(lowUsd) : highUsd != null ? compactUsd(highUsd) : midUsd != null ? compactUsd(midUsd) : "");
   if (!label) return null;
   return {
     label,
     lowUsd,
     highUsd,
     vsClaimPercent: num(obj.vsClaimPercent ?? obj.vs_claim_percent ?? obj.vsClaimPct ?? obj.vs_claim_pct ?? obj.premiumPercent ?? obj.premium_percent),
-    basis: pick(obj, ["basis", "note", "info", "summary", "comps"]),
+    basis: basisText(obj.basis) || pick(obj, ["note", "info", "summary", "comps", "disclaimer"]),
   };
 }
 
@@ -1105,16 +1126,25 @@ function factorFromUnknown(id: string, label: string, value: unknown): ValueFact
   return {
     id,
     label: pick(obj, ["label", "name"]) || label,
-    tone: factorTone(obj.tone ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band),
-    value: pick(obj, ["value", "text", "display", "amount", "labelValue", "label_value"]),
+    tone: factorTone(obj.tier ?? obj.tone ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band),
+    value: pick(obj, ["displayValue", "display_value", "value", "text", "display", "amount", "labelValue", "label_value"]),
     note: pick(obj, ["note", "detail", "basis", "summary"]),
   };
 }
 
+function scoreBreakdownFactors(source: Record<string, unknown> | null | undefined): unknown {
+  if (!source) return undefined;
+  const breakdown = record(source.scoreBreakdown) ?? record(source.score_breakdown);
+  return breakdown?.factors;
+}
+
 function parseValueFactors(flat: Record<string, unknown>, obj: Record<string, unknown>, nested: Record<string, unknown> | null): ValueFactor[] {
   const raw = flat.valueFactors ?? flat.value_factors ?? flat.factorScale ?? flat.factor_scale ?? flat.valueFactorScale ?? flat.value_factor_scale
+    ?? scoreBreakdownFactors(flat)
     ?? obj.valueFactors ?? obj.value_factors ?? obj.factorScale ?? obj.factor_scale
-    ?? nested?.valueFactors ?? nested?.value_factors ?? nested?.factorScale ?? nested?.factors;
+    ?? scoreBreakdownFactors(obj)
+    ?? nested?.valueFactors ?? nested?.value_factors ?? nested?.factorScale ?? nested?.factors
+    ?? scoreBreakdownFactors(nested);
   const found = new Map<string, ValueFactor>();
   if (Array.isArray(raw)) {
     raw.forEach((item, index) => {
@@ -1185,12 +1215,9 @@ function pickCardExtras(
     whatsNotGood: stringList(firstPresent(sources, ["whatsNotGood", "whats_not_good", "whatsBad", "whats_bad", "cons"])),
     cautions: stringList(firstPresent(sources, ["cautions", "cautionNotes", "caution_notes"])),
     highestStakesGrade: grade,
-    stakesWins: num(firstPresent(sources, ["stakesWins", "stakes_wins", "ownStakesWins", "own_stakes_wins"])),
-    stakesPlaced: num(firstPresent(sources, ["stakesPlacedCount", "stakes_placed_count", "ownStakesPlacedCount", "own_stakes_placed_count"]))
-      ?? (() => {
-        const raw = firstPresent(sources, ["stakesPlaced", "stakes_placed"]);
-        return typeof raw === "number" || (typeof raw === "string" && /^\d+$/.test(raw.trim())) ? num(raw) : null;
-      })(),
+    stakesWins: countOrTotal(firstPresent(sources, ["stakesWins", "stakes_wins", "ownStakesWins", "own_stakes_wins"])),
+    stakesPlaced: countOrTotal(firstPresent(sources, ["stakesPlacedCount", "stakes_placed_count", "ownStakesPlacedCount", "own_stakes_placed_count"]))
+      ?? countOrTotal(firstPresent(sources, ["stakesPlaced", "stakes_placed"])),
     stakesFinishNote: pick(flat, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish", "stakesNote", "stakes_note"])
       || pick(obj, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish"])
       || (nested ? pick(nested, ["stakesFinishNote", "highestStakesFinish", "stakesNote"]) : ""),
