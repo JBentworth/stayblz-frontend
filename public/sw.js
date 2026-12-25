@@ -249,6 +249,8 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js") return;
   // The Status page's speed check times these over the real network: never answer them from a saved copy.
   if (url.pathname.startsWith("/speed/")) return;
+  // Challenge explainer video uses Range requests; Cache Storage must not swallow those.
+  if (url.pathname.startsWith("/media/")) return;
 
   // Pages: the network, then the saved shell only when the network fails. A short timeout used to
   // open the saved shell while a new release was still downloading, so people kept the previous app.
