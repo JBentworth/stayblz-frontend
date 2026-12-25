@@ -3,6 +3,12 @@
  * A missing field stays blank. Nothing here invents a runner, a black-type line, or a vet check.
  */
 import { fmtDateTime, fmtDay, fmtDayOrDate, fmtTime } from "../appTime";
+import {
+  LEGACY_FACTORS,
+  STAYBLZ_FACTORS,
+  parseStayblzScore,
+  type StayblzFactor,
+} from "../stayblz/stayblzScore";
 
 export const OPTIONAL_CAUTION = "Maiden-optional — confirm claim eligibility";
 
@@ -247,6 +253,14 @@ export type ClaimEntry = {
   sireFarmName: string;
   /** Unified 0–100 overall value score. Null when the payload omitted it. */
   overallScore: number | null;
+  /** Backend Stayblz Score 0–100. Null when the payload omitted it. */
+  stayblzScore: number | null;
+  dataConfidence: string;
+  factorsOnFile: number | null;
+  factorsTotal: number | null;
+  sexTrackLabel: string;
+  claimingTagBasis: string;
+  scoreMode: "seven" | "eight" | "legacy";
   commercialValueEstimate: CommercialValueEstimate | null;
   /** True when the payload included `commercialValueEstimate`, even if the value was null. */
   commercialValuePresent: boolean;
@@ -268,6 +282,8 @@ export type ValueFactor = {
   tone: FactorTone;
   value: string;
   note: string;
+  points: number | null;
+  weight: number | null;
 };
 
 export type CommercialValueEstimate = {
@@ -1038,16 +1054,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
   };
 }
 
-const FACTOR_DEFS: { id: string; label: string; keys: string[] }[] = [
-  { id: "stallionFee", label: "Stallion Fee", keys: ["stallionFee", "stallion_fee", "sireFee", "sire_fee", "studFee", "stud_fee"] },
-  { id: "raceRecord", label: "Race Record", keys: ["raceRecord", "race_record", "record"] },
-  { id: "salesHistory", label: "Sales History", keys: ["salesHistory", "sales_history", "sales"] },
-  { id: "siblings", label: "Siblings", keys: ["siblings", "sibling"] },
-  { id: "stakesWins", label: "Stakes Wins", keys: ["stakesWins", "stakes_wins"] },
-  { id: "stakesPlaced", label: "Stakes Placed", keys: ["stakesPlaced", "stakes_placed"] },
-  { id: "winRatio", label: "Win Ratio", keys: ["winRatio", "win_ratio"] },
-  { id: "earningsPerStart", label: "Earnings / Start", keys: ["earningsPerStart", "earnings_per_start", "earningsStart", "earnings_start"] },
-];
+const FACTOR_DEFS = LEGACY_FACTORS;
 
 function factorTone(value: unknown): FactorTone {
   const token = str(value).toLowerCase().replace(/[\s_]+/g, "-");
@@ -1094,34 +1101,33 @@ function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
   };
 }
 
-function factorFromUnknown(id: string, label: string, value: unknown): ValueFactor | null {
-  if (value == null) return { id, label, tone: "unavailable", value: "", note: "" };
-  if (typeof value === "string" || typeof value === "number") {
-    const textValue = str(value);
-    return { id, label, tone: "unavailable", value: textValue, note: "" };
-  }
-  const obj = record(value);
-  if (!obj) return null;
+function asValueFactor(factor: StayblzFactor): ValueFactor {
   return {
-    id,
-    label: pick(obj, ["label", "name"]) || label,
-    tone: factorTone(obj.tone ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band),
-    value: pick(obj, ["value", "text", "display", "amount", "labelValue", "label_value"]),
-    note: pick(obj, ["note", "detail", "basis", "summary"]),
+    id: factor.id,
+    label: factor.label,
+    tone: factor.tone,
+    value: factor.onFile ? factor.value : "",
+    note: factor.note,
+    points: factor.points,
+    weight: factor.weight,
   };
 }
 
 function parseValueFactors(flat: Record<string, unknown>, obj: Record<string, unknown>, nested: Record<string, unknown> | null): ValueFactor[] {
+  const view = parseStayblzScore({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value });
+  if (view?.factors.length) return view.factors.map(asValueFactor);
   const raw = flat.valueFactors ?? flat.value_factors ?? flat.factorScale ?? flat.factor_scale ?? flat.valueFactorScale ?? flat.value_factor_scale
     ?? obj.valueFactors ?? obj.value_factors ?? obj.factorScale ?? obj.factor_scale
-    ?? nested?.valueFactors ?? nested?.value_factors ?? nested?.factorScale ?? nested?.factors;
+    ?? nested?.valueFactors ?? nested?.value_factors ?? nested?.factorScale ?? nested?.factors
+    ?? record(flat.scoreBreakdown)?.factors ?? record(obj.scoreBreakdown)?.factors ?? record(flat.score_breakdown)?.factors ?? record(obj.score_breakdown)?.factors;
   const found = new Map<string, ValueFactor>();
+  const defs = view?.mode === "seven" ? STAYBLZ_FACTORS : FACTOR_DEFS;
   if (Array.isArray(raw)) {
     raw.forEach((item, index) => {
       const row = record(item);
       const idToken = row ? pick(row, ["id", "key", "factor"]) : "";
-      const def = FACTOR_DEFS.find((entry) => entry.id === idToken || entry.keys.includes(idToken) || entry.label.toLowerCase() === str(row?.label).toLowerCase())
-        ?? FACTOR_DEFS[index];
+      const def = defs.find((entry) => entry.id === idToken || entry.keys.includes(idToken) || entry.label.toLowerCase() === str(row?.label).toLowerCase())
+        ?? defs[index];
       if (!def) return;
       const parsed = factorFromUnknown(def.id, def.label, item);
       if (parsed) found.set(def.id, parsed);
@@ -1129,7 +1135,7 @@ function parseValueFactors(flat: Record<string, unknown>, obj: Record<string, un
   } else {
     const bag = record(raw);
     if (bag) {
-      FACTOR_DEFS.forEach((def) => {
+      defs.forEach((def) => {
         const key = def.keys.find((name) => name in bag);
         if (!key) return;
         const parsed = factorFromUnknown(def.id, def.label, bag[key]);
@@ -1137,7 +1143,28 @@ function parseValueFactors(flat: Record<string, unknown>, obj: Record<string, un
       });
     }
   }
-  return FACTOR_DEFS.map((def) => found.get(def.id) ?? { id: def.id, label: def.label, tone: "unavailable", value: "", note: "" });
+  return defs.map((def) => found.get(def.id) ?? { id: def.id, label: def.label, tone: "unavailable", value: "", note: "", points: null, weight: null });
+}
+
+function factorFromUnknown(id: string, label: string, value: unknown): ValueFactor | null {
+  if (value == null) return { id, label, tone: "unavailable", value: "", note: "", points: null, weight: null };
+  if (typeof value === "string" || typeof value === "number") {
+    const textValue = str(value);
+    return { id, label, tone: "unavailable", value: textValue, note: "", points: null, weight: null };
+  }
+  const obj = record(value);
+  if (!obj) return null;
+  const display = pick(obj, ["displayValue", "display_value", "value", "text", "display", "amount", "labelValue", "label_value"]);
+  const missing = !display || /^not on file/i.test(display) || factorTone(obj.tone ?? obj.tier ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band) === "unavailable";
+  return {
+    id,
+    label: pick(obj, ["label", "name"]) || label,
+    tone: missing ? "unavailable" : factorTone(obj.tone ?? obj.tier ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band),
+    value: missing ? "" : display,
+    note: pick(obj, ["note", "detail", "basis", "summary"]),
+    points: missing ? null : num(obj.score ?? obj.points ?? obj.earned),
+    weight: num(obj.maxWeight ?? obj.max_weight ?? obj.weight ?? obj.max),
+  };
 }
 
 function stringList(value: unknown): string[] {
@@ -1169,6 +1196,8 @@ function pickCardExtras(
     || (nested ? pick(nested, ["sireFarmName", "sire_farm_name", "farmName", "farm_name"]) : "");
   const commercialRaw = firstPresent(sources, ["commercialValueEstimate", "commercial_value_estimate", "commercialValue", "commercial_value"]);
   const overall = num(firstPresent(sources, ["overallScore", "overall_score", "overallValueScore", "overall_value_score"]));
+  const stayblz = parseStayblzScore({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value });
+  const stayblzScore = stayblz?.score ?? null;
   const grade = pick(flat, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"])
     || pick(obj, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"])
     || (nested ? pick(nested, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"]) : "");
@@ -1177,7 +1206,17 @@ function pickCardExtras(
     sireStudFeeCents: feeCents ?? (feeUsd != null ? Math.round(feeUsd * 100) : null),
     sireStudFeeYear: feeYear != null && feeYear >= 1990 && feeYear <= 2100 ? feeYear : null,
     sireFarmName: farm,
-    overallScore: overall != null && overall >= 0 && overall <= 100 ? overall : null,
+    overallScore: overall != null && overall >= 0 && overall <= 100 ? overall : stayblzScore,
+    stayblzScore: (() => {
+      const sent = num(firstPresent(sources, ["stayblzScore", "stayblz_score"]));
+      return sent != null && sent >= 0 && sent <= 100 ? sent : null;
+    })(),
+    dataConfidence: stayblz?.confidence ?? "",
+    factorsOnFile: stayblz?.factorsOnFile ?? null,
+    factorsTotal: stayblz?.factorsTotal ?? null,
+    sexTrackLabel: stayblz?.sexTrackLabel ?? "",
+    claimingTagBasis: stayblz?.claimingTagBasis ?? "",
+    scoreMode: stayblz?.mode ?? "legacy",
     commercialValueEstimate: parseCommercialValue(commercialRaw === undefined ? null : commercialRaw),
     commercialValuePresent: commercialRaw !== undefined,
     valueFactors: parseValueFactors(flat, obj, nested),
@@ -1198,11 +1237,11 @@ function pickCardExtras(
 }
 
 const VALUE_TIER_LABELS: Record<1 | 2 | 3 | 4 | 5, string> = {
-  5: "Rare Standout",
-  4: "Strong Value",
-  3: "Solid Value",
+  5: "Elite",
+  4: "Strong",
+  3: "Solid",
   2: "Playable",
-  1: "Watchlist",
+  1: "Caution",
 };
 
 function valueTierOf(value: unknown): 1 | 2 | 3 | 4 | 5 | null {
@@ -1617,6 +1656,13 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.sireStudFeeYear == null) next.sireStudFeeYear = extra.sireStudFeeYear;
   if (!next.sireFarmName) next.sireFarmName = extra.sireFarmName;
   if (next.overallScore == null) next.overallScore = extra.overallScore;
+  if (next.stayblzScore == null) next.stayblzScore = extra.stayblzScore;
+  if (!next.dataConfidence) next.dataConfidence = extra.dataConfidence;
+  if (next.factorsOnFile == null) next.factorsOnFile = extra.factorsOnFile;
+  if (next.factorsTotal == null) next.factorsTotal = extra.factorsTotal;
+  if (!next.sexTrackLabel) next.sexTrackLabel = extra.sexTrackLabel;
+  if (!next.claimingTagBasis) next.claimingTagBasis = extra.claimingTagBasis;
+  if (next.scoreMode === "legacy" && extra.scoreMode !== "legacy") next.scoreMode = extra.scoreMode;
   if (!next.commercialValuePresent && extra.commercialValuePresent) {
     next.commercialValuePresent = true;
     next.commercialValueEstimate = extra.commercialValueEstimate;
@@ -2363,6 +2409,13 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     sireStudFeeYear: null,
     sireFarmName: "",
     overallScore: null,
+    stayblzScore: null,
+    dataConfidence: "",
+    factorsOnFile: null,
+    factorsTotal: null,
+    sexTrackLabel: "",
+    claimingTagBasis: "",
+    scoreMode: "legacy",
     commercialValueEstimate: null,
     commercialValuePresent: false,
     valueFactors: [],
