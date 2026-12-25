@@ -317,7 +317,7 @@ function viteCommunityHorseProfile1223On() {
 
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
-    const body = await api.get<Record<string, unknown>>("/api/features");
+    const body = await api.get<Record<string, unknown>>("/api/features", { background: true });
     writeStoredFeatureBody(body);
     publish(readFlags(body));
     return cache as FeatureFlags;

@@ -62,12 +62,13 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
 const raceCache = new Map<string, RaceSummary[]>();
 
 async function pageRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
-  const races: RaceSummary[] = [];
-  for (let offset = 0; offset < 2000; offset += 100) {
-    const page = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset });
-    races.push(...page.races.filter((race) => belongs(race, breed)));
-    if (page.total == null || races.length >= page.total || page.races.length < 100) break;
-  }
+  const first = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset: 0 });
+  const races = first.races.filter((race) => belongs(race, breed));
+  if (first.total == null || races.length >= first.total || first.races.length < 100) return races;
+  const offsets: number[] = [];
+  for (let offset = 100; offset < Math.min(first.total, 2000); offset += 100) offsets.push(offset);
+  const pages = await Promise.all(offsets.map((offset) => nominationsApi.races({ breed, q: q || undefined, limit: 100, offset })));
+  for (const page of pages) races.push(...page.races.filter((race) => belongs(race, breed)));
   return races;
 }
 
@@ -95,7 +96,16 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const track = params.get("track") ?? "";
   const horse = params.get("horse") ?? "";
   const onlyFits = params.get("fits") === "1" || Boolean(horse);
-  const [breed, setBreed] = useState<BreedChoice | null>(isBreed(urlBreed) ? urlBreed : null);
+  const [breed, setBreed] = useState<BreedChoice | null>(() => {
+    if (isBreed(urlBreed)) return urlBreed;
+    try {
+      const stored = localStorage.getItem(BREED_KEY);
+      if (isBreed(stored)) return stored;
+    } catch {
+      /* Start with Quarter Horses so the shop list is not gated on horse lookup. */
+    }
+    return "quarter_horse";
+  });
   const [draft, setDraft] = useState(qParam);
   const [races, setRaces] = useState<RaceSummary[] | null>(null);
   const [error, setError] = useState("");
@@ -138,7 +148,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       .catch(() => {
         if (!live) return;
         setBreed("quarter_horse");
-        setParams((current) => write(current, { breed: "quarter_horse" }), { replace: true });
+        localStorage.setItem(BREED_KEY, "quarter_horse");
       });
     return () => {
       live = false;

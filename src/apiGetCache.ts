@@ -8,6 +8,8 @@ export const STATUS_CACHE_TTL_MS = 60_000;
 const SHELL_STATUS_PREFIXES = [
   "/api/claim-game/status",
   "/api/ai/status",
+  "/api/ai/assistant/reminders",
+  "/api/ai/assistant/proactive",
   "/api/features",
   "/api/tv/status",
   "/api/notifications/settings",

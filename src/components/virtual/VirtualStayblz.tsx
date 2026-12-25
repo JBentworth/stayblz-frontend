@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../../workspace";
 import { horseImageUrl, money } from "../community/api";
+import { HorseCover, preloadHorseCovers } from "../community/horseCover";
 import PublicHorsesPanel from "./PublicHorsesPanel";
 // Race data (Stayblz Data's FormFav code) loads only when Public horses is opened.
 const RacingHorsesPanel = lazy(() => import("./RacingHorsesPanel"));
@@ -225,6 +226,7 @@ function VirtualHorseList({
         if (c.signal.aborted) return;
         if (!Array.isArray(r.horses)) throw Error("Your tracked horses couldn't be loaded.");
         setHorses(r.horses);
+        preloadHorseCovers(r.horses.map((horse) => horse.live?.coverImageId));
       })
       .catch((e) => !c.signal.aborted && setError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded."));
     return () => c.abort();
@@ -271,11 +273,11 @@ function VirtualHorseList({
         <p className="vs-muted">No tracked horses match “{filter.trim()}”.</p>
       ) : (
         <ul className="vs-cards">
-          {shown.map((h) => (
+          {shown.map((h, index) => (
             <li key={h.id} className="vs-card-wrap">
               <button type="button" className="vs-card" onClick={() => onOpen(h.id)}>
                 <span className="vs-avatar" aria-hidden="true">
-                  {h.live?.coverImageId ? <img src={horseImageUrl(h.live.coverImageId)} alt="" loading="lazy" /> : initials(h.name)}
+                  {h.live?.coverImageId ? <HorseCover src={horseImageUrl(h.live.coverImageId)} eager={index < 6} /> : initials(h.name)}
                 </span>
                 {h.source === "formfav" ? <RaceCardBody h={h} /> : <CardBody h={h} />}
               </button>
