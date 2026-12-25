@@ -319,7 +319,8 @@ test("empty, loading, and error states", async ({ page }) => {
 
   await install(page, "slow");
   await page.goto("/nominations");
-  await expect(page.locator(".nom-skel").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nominations" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Shop" })).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
 
   await install(page, "error");

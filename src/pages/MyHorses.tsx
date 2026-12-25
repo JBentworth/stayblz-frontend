@@ -4,6 +4,8 @@ import AccountHeader from "./account/AccountNav";
 import { previewFromHorse } from "../share/horseLinks";
 import HorseInvites from "../components/community/HorseInvites";
 import { HorseCard, Icon, Skeletons, Empty } from "../components/community/ui";
+import { useAuth } from "../auth";
+import { prefetchRouteData } from "../routeDataPrefetch";
 import {
   community,
   errorText,
@@ -54,6 +56,7 @@ const AUDIENCE: { value: Visibility; label: string; hint: string }[] = [
 /** Account → My horses: the member's own horse inventory, with privacy settings. */
 export default function MyHorses() {
   const flags = useFeatures();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [caring, setCaring] = useState<{ horseId: string; name: string; breed: string; providerType: "trainer" | "vet" | "farrier"; access: "view" | "edit_records" | "edit_records_and_bill"; sire?: string; dam?: string; damSire?: string }[]>([]);
   const [horses, setHorses] = useState<Horse[] | null>(null);
@@ -72,35 +75,57 @@ export default function MyHorses() {
 
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
+    prefetchRouteData("/account/horses");
     try {
+      const guessedId = user?.id ?? "";
+      const horsesGuess = guessedId ? community.personHorses(guessedId) : null;
+      if (horsesGuess) {
+        void horsesGuess
+          .then((r) => {
+            if (seq !== loadSeq.current) return;
+            const nextHorses = (Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse));
+            setHorses(nextHorses);
+          })
+          .catch(() => undefined);
+      }
       const mine = await community.me();
       if (seq !== loadSeq.current) return;
       setMe(mine.person);
       setSettings(mine.settings);
       if (mine.person) {
-        const horsesPromise = community.personHorses(mine.person.id);
+        const horsesPromise =
+          horsesGuess && mine.person.id === guessedId ? horsesGuess : community.personHorses(mine.person.id);
         const caringPromise = flags.ownershipStates
           ? care.caring().catch(() => ({ horses: [] }))
           : Promise.resolve({ horses: [] as typeof caring });
-        const [r, granted] = await Promise.all([horsesPromise, caringPromise]);
+        const r = await horsesPromise;
         if (seq !== loadSeq.current) return;
         const nextHorses = (Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse));
         setHorses(nextHorses);
-        setCaring(Array.isArray(granted.horses) ? granted.horses : []);
+        setError("");
+        void caringPromise.then((granted) => {
+          if (seq !== loadSeq.current) return;
+          setCaring(Array.isArray(granted.horses) ? granted.horses : []);
+        });
       } else {
         setHorses([]);
         setCaring([]);
+        setError("");
       }
-      setError("");
     } catch (e) {
       if (seq !== loadSeq.current) return;
       setError(errorText(e, "Your horses couldn't be loaded."));
       setHorses((h) => h ?? []);
     }
-  }, [flags.ownershipStates]);
+  }, [flags.ownershipStates, user?.id]);
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    void import("../components/community/HorseEditor");
+    void import("../components/community/ShareHorseDialog");
+    void import("../share/HorseShareSheet");
+  }, []);
 
   async function saveSettings(changes: Partial<Settings>) {
     if (!settings) return;

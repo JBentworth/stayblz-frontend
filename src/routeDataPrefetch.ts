@@ -1,0 +1,89 @@
+/**
+ * Start a route's first API reads as soon as the member aims at its link, or as
+ * soon as the address changes, so the page does not wait on the chunk to mount.
+ */
+import { api } from "./api";
+import { cachedUserSnapshot } from "./sessionHint";
+
+const started = new Map<string, number>();
+const PREFETCH_TTL_MS = 4_000;
+
+function once(key: string, run: () => void) {
+  const now = Date.now();
+  const last = started.get(key) ?? 0;
+  if (now - last < PREFETCH_TTL_MS) return;
+  started.set(key, now);
+  run();
+}
+
+function storedBreed(): "quarter_horse" | "thoroughbred" {
+  try {
+    const stored = localStorage.getItem("stayblz.nominations.breed");
+    if (stored === "thoroughbred" || stored === "quarter_horse") return stored;
+  } catch {
+    /* Default breed is enough to start the shop list. */
+  }
+  return "quarter_horse";
+}
+
+function marketplaceListingsPath(search: string): string | null {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  if (params.get("tab") === "followed") return null;
+  const query = new URLSearchParams();
+  for (const key of ["breed", "discipline", "type", "gender", "color", "priceMin", "priceMax", "ageMin", "ageMax", "heightMin", "heightMax", "location", "sort", "mine"]) {
+    const value = (params.get(key) ?? "").trim();
+    if (value) query.set(key, value);
+  }
+  const suffix = query.toString();
+  return `/api/marketplace/listings${suffix ? `?${suffix}` : ""}`;
+}
+
+/** Warm the reads a destination page will make on its first paint. */
+export function prefetchRouteData(href: string) {
+  let path = href;
+  let search = "";
+  try {
+    const url = new URL(href, typeof window === "undefined" ? "http://stayblz.local" : window.location.origin);
+    path = url.pathname;
+    search = url.search;
+  } catch {
+    const cut = href.indexOf("?");
+    path = cut >= 0 ? href.slice(0, cut) : href;
+    search = cut >= 0 ? href.slice(cut) : "";
+  }
+
+  if (path === "/billing" || path.startsWith("/billing/")) {
+    once("billing", () => {
+      void api.get("/api/billing/overview").catch(() => undefined);
+      void api.get("/api/billing/consents").catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path === "/marketplace") {
+    const listings = marketplaceListingsPath(search);
+    if (!listings) return;
+    once(`marketplace:${listings}`, () => {
+      void api.get(listings).catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path === "/account/horses" || path === "/my-horses") {
+    once("horses", () => {
+      void api.get("/api/community/me").catch(() => undefined);
+      const id = cachedUserSnapshot()?.id;
+      if (id) void api.get(`/api/community/people/${id}/horses`).catch(() => undefined);
+      void api.get("/api/community/horse-invites").catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path === "/nominations") {
+    const breed = storedBreed();
+    once(`nominations:${breed}`, () => {
+      void api.get(`/api/nominations/races?breed=${breed}&limit=100&offset=0`).catch(() => undefined);
+      void api.get(`/api/nominations/filters?breed=${breed}`).catch(() => undefined);
+    });
+  }
+}
