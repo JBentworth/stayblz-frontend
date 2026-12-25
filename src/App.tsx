@@ -71,6 +71,8 @@ const Billing = page(() => import("./pages/Billing"));
 const BillingInvoice = page(() => import("./pages/BillingInvoice"));
 const PayLink = page(() => import("./pages/PayLink"));
 const StableBilling = page(() => import("./pages/StableBilling"));
+const Reproduction = page(() => import("./pages/Reproduction"));
+const ReproShare = page(() => import("./pages/ReproShare"));
 const PastPerformances = page(() => import("./pages/PastPerformances"));
 const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
@@ -261,6 +263,7 @@ export default function App() {
         <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
+        <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
         <Route path="/nominations/*" element={<NominationsSignedOut />} />
@@ -431,6 +434,23 @@ export default function App() {
         <Route path="/billing/invoices/:id" element={<BillingInvoice />} />
         <Route path="/billing/:section?" element={<Billing />} />
         <Route path="/pay/:token" element={<PayLink />} />
+        <Route path="/repro/share/:token" element={<ReproShare />} />
+        <Route
+          path="/workspace/reproduction"
+          element={
+            <StableGate>
+              <Reproduction />
+            </StableGate>
+          }
+        />
+        <Route
+          path="/workspace/reproduction/mares/:horseId"
+          element={
+            <StableGate>
+              <Reproduction />
+            </StableGate>
+          }
+        />
         <Route
           path="/workspace/billing/*"
           element={
