@@ -14,6 +14,7 @@ import {
   type PublicHorseFilters,
 } from "../community/api";
 import AddToVirtualButton from "./AddToVirtualButton";
+import OneTapFollowButton from "./OneTapFollowButton";
 import { initials } from "./AddVirtualHorseDialog";
 
 const EMPTY: Required<Omit<PublicHorseFilters, "raced">> & { raced: boolean } = {
@@ -35,7 +36,15 @@ const validYear = (v: string) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= 
  * with `filters`, by breed, sex, status, foaling year and "has raced". Each row opens the horse viewer and can be
  * tracked in Virtual Stayblz.
  */
-export default function PublicHorsesPanel({ q, filters: withFilters }: { q: string; filters: boolean }) {
+export default function PublicHorsesPanel({
+  q,
+  filters: withFilters,
+  oneTapFollow = false,
+}: {
+  q: string;
+  filters: boolean;
+  oneTapFollow?: boolean;
+}) {
   const [filters, setFilters] = useState<Filters>({ ...EMPTY, q });
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [breeds, setBreeds] = useState<string[]>([]);
@@ -231,7 +240,8 @@ export default function PublicHorsesPanel({ q, filters: withFilters }: { q: stri
                   {h.stats.earningsCents != null ? money(h.stats.earningsCents, true) : "Hidden"}
                 </span>
                 <span role="cell" data-label="Owner">{h.owner.name}</span>
-                <span role="cell" className="vs-pcell-track">
+                <span role="cell" className={`vs-pcell-track${oneTapFollow ? " is-follow" : ""}`}>
+                  {oneTapFollow && <OneTapFollowButton target={{ communityHorseId: h.id }} name={h.name} />}
                   <AddToVirtualButton target={{ communityHorseId: h.id }} name={h.name} compact />
                 </span>
               </div>
