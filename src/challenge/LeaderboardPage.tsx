@@ -8,10 +8,21 @@ import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarte
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import { stallionSlotFillPct } from "./stallionCap";
-import { industrySplit, rollupFarms, rollupOwners, rollupStallions } from "./standings";
+import { breedBadgeLabel } from "./breed";
+import {
+  filterConnectionStandings,
+  filterLeaderboardHorses,
+  industrySplit,
+  rankNationwideHorses,
+  rollupBreeders,
+  rollupFarms,
+  rollupOwners,
+  rollupStallions,
+} from "./standings";
 import type {
   BarnDivisionStanding,
-  ChallengeDivision,
+  ChallengeBreedFilter,
+  ChallengeDivisionFilter,
   ChallengeView,
   ConnectionStanding,
   LeaderboardHorse,
@@ -20,7 +31,18 @@ import type {
   PoolSummary,
   YearPoolSummary,
 } from "./types";
-import { CHALLENGE_DIVISIONS, CHALLENGE_VIEWS, DIVISION_LABELS, VIEW_LABELS, YTD_PERIOD, isChallengeDivision, isChallengeView, isYtdPeriod } from "./types";
+import {
+  BREED_FILTER_LABELS,
+  CHALLENGE_DIVISION_FILTERS,
+  CHALLENGE_VIEWS,
+  DIVISION_FILTER_LABELS,
+  VIEW_LABELS,
+  YTD_PERIOD,
+  isChallengeDivisionFilter,
+  isChallengeView,
+  isYtdPeriod,
+  parseBreedFilter,
+} from "./types";
 import { useCountUp } from "./useCountUp";
 import "./challenge.css";
 
@@ -46,6 +68,20 @@ function RankDelta({ delta }: { delta: number }) {
   );
 }
 
+function BreedBadge({ breed }: { breed: LeaderboardHorse["breed"] }) {
+  const label = breedBadgeLabel(breed);
+  if (!label) return null;
+  return <span className={`sq-breed-badge is-${label.toLowerCase()}`}>{label}</span>;
+}
+
+function updatedAgo(updatedAt: number, now: number): string {
+  const seconds = Math.max(0, Math.round((now - updatedAt) / 1000));
+  if (seconds < 5) return "Updated just now";
+  if (seconds < 60) return `Updated ${seconds}s ago`;
+  const minutes = Math.round(seconds / 60);
+  return `Updated ${minutes}m ago`;
+}
+
 function BadgeRow({ badges }: { badges: LeaderboardHorse["badges"] }) {
   if (!badges.length) return null;
   return (
@@ -68,7 +104,13 @@ function attributionLine(horse: LeaderboardHorse): string {
   const owner = horse.ownerName || "Owner not listed";
   const farm = horse.stallionFarmName || "Farm not listed";
   const breeder = horse.breederName || "Breeder not listed";
-  return `${owner} · ${horse.sireName} / ${farm} · ${breeder}`;
+  return `${owner} · ${breeder} · ${horse.sireName} / ${farm}`;
+}
+
+function medalLabel(place: 1 | 2 | 3): string {
+  if (place === 1) return "1st Gold";
+  if (place === 2) return "2nd Silver";
+  return "3rd Bronze";
 }
 
 function PodiumCard({
@@ -87,7 +129,7 @@ function PodiumCard({
   const winTrack = lastWinTrack(horse);
   return (
     <button type="button" className={`sq-podium-card is-${tone}`} onClick={() => onOpen(horse.horseId)}>
-      <span className="sq-podium-place">{ordinal(place)}</span>
+      <span className="sq-podium-place">{medalLabel(place)}</span>
       <span className="sq-avatar" aria-hidden="true">
         {horse.horseName
           .split(/\s+/)
@@ -98,6 +140,7 @@ function PodiumCard({
       <span className="sq-podium-name">
         <SilkDot silk={silkFor(horse.horseId)} />
         {horse.horseName}
+        <BreedBadge breed={horse.breed} />
       </span>
       <span className="sq-podium-line">
         {horse.sireName} × {horse.damName}
@@ -114,32 +157,69 @@ function PodiumCard({
   );
 }
 
-function EmptyStandingsCard({
-  title,
-  body,
-  nominate = false,
-}: {
-  title: string;
-  body: string;
-  nominate?: boolean;
-}) {
+function ConnectionPodiumCard({ row, place }: { row: ConnectionStanding; place: 1 | 2 | 3 }) {
+  const tone = place === 1 ? "gold" : place === 2 ? "silver" : "bronze";
   return (
-    <section className="sq-empty" aria-label={title}>
-      <h2>{title}</h2>
-      <p>{body}</p>
-      {nominate ? (
-        <Link className="sq-primary" to="/challenge/nominate">
-          Nominate a horse
+    <article className={`sq-podium-card is-${tone}`}>
+      <span className="sq-podium-place">{medalLabel(place)}</span>
+      <span className="sq-avatar" aria-hidden="true">
+        {row.name
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((part) => part[0])
+          .join("")}
+      </span>
+      <span className="sq-podium-name">
+        <SilkDot silk={silkFor(row.id)} />
+        {row.name}
+        <BreedBadge breed={row.breed ?? ""} />
+      </span>
+      <span className="sq-podium-line">{row.subtitle}</span>
+      <span className="sq-podium-line">
+        {row.horseCount} {row.horseCount === 1 ? "horse" : "horses"} · {row.starts} {row.starts === 1 ? "start" : "starts"}
+      </span>
+      <span className="sq-podium-points">{pointsLabel(row.totalPoints)} pts</span>
+      <span className="sq-podium-pay">
+        Projected payout
+        <strong>{money(row.projectedPayout)}</strong>
+      </span>
+    </article>
+  );
+}
+
+function SeasonOpeningCard({ title }: { title: string }) {
+  return (
+    <section className="sq-empty sq-empty-season" aria-label={title}>
+      <p className="sq-kicker">Season Opening</p>
+      <h2>Season Opening — Be First on the Board</h2>
+      <p>
+        The Stayblz Racing Challenge board is open. Nominate a horse or enroll a stallion to start the standings. Prize money
+        follows the industry split: 80% Owner · 10% Breeder · 10% Stallion Farm.
+      </p>
+      <div className="sq-hero-cta">
+        <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+          Nominate a Horse
         </Link>
-      ) : null}
+        <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+          Enroll a Stallion
+        </Link>
+      </div>
     </section>
   );
 }
 
-function ConnectionRows({ rows, emptyTitle, empty }: { rows: ConnectionStanding[]; emptyTitle: string; empty: string }) {
-  if (!rows.length) return <EmptyStandingsCard title={emptyTitle} body={empty} />;
+function EmptyStandingsCard({ title, body }: { title: string; body: string }) {
   return (
-    <ol className="sq-rows">
+    <section className="sq-empty" aria-label={title}>
+      <h2>{title}</h2>
+      <p>{body}</p>
+    </section>
+  );
+}
+
+function ConnectionRows({ rows }: { rows: ConnectionStanding[] }) {
+  return (
+    <ol className="sq-rows" start={rows[0]?.rank ?? 1}>
       {rows.map((row) => (
         <li key={row.id}>
           <div className="sq-row sq-row-static">
@@ -147,7 +227,10 @@ function ConnectionRows({ rows, emptyTitle, empty }: { rows: ConnectionStanding[
               <strong>{row.rank}</strong>
             </span>
             <span className="sq-row-main">
-              <span className="sq-row-name">{row.name}</span>
+              <span className="sq-row-name">
+                {row.name}
+                <BreedBadge breed={row.breed ?? ""} />
+              </span>
               <span className="sq-row-sub">{row.subtitle}</span>
               <span className="sq-row-sub">
                 {row.horseCount} {row.horseCount === 1 ? "horse" : "horses"} · {row.starts} {row.starts === 1 ? "start" : "starts"} · {row.wins}{" "}
@@ -173,13 +256,75 @@ function parsePeriod(value: string | null): string {
   return YTD_PERIOD;
 }
 
+function HorseRows({
+  horses,
+  tenth,
+  progressMax,
+  onOpen,
+}: {
+  horses: LeaderboardHorse[];
+  tenth: LeaderboardHorse | undefined;
+  progressMax: number;
+  onOpen: (id: string) => void;
+}) {
+  if (!horses.length) return null;
+  return (
+    <ol className="sq-rows" start={horses[0]?.rank ?? 1}>
+      {horses.map((horse) => {
+        const gap = tenth ? Math.max(0, tenth.totalPoints - horse.totalPoints) : 0;
+        const width = Math.min(100, (horse.totalPoints / progressMax) * 100);
+        return (
+          <li key={horse.horseId}>
+            <button type="button" className="sq-row" onClick={() => onOpen(horse.horseId)}>
+              <span className="sq-rank">
+                <strong>{horse.rank}</strong>
+                <RankDelta delta={horse.rankDelta} />
+              </span>
+              <span className="sq-row-main">
+                    <span className="sq-row-name">
+                      <SilkDot silk={silkFor(horse.horseId)} />
+                      {horse.horseName}
+                      <BreedBadge breed={horse.breed} />
+                    </span>
+                <span className="sq-row-sub">{attributionLine(horse)}</span>
+                <span className="sq-row-sub">
+                  {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"}
+                  {horse.lastRace ? ` · ${horse.lastRace.trackName ?? horse.lastRace.trackCode} ${shortDate(horse.lastRace.date)}` : ""}
+                </span>
+                <BadgeRow badges={horse.badges} />
+                {horse.rank > 10 ? (
+                  <span className="sq-gap">
+                    <span className="sq-gap-bar" style={{ width: `${width}%` }} />
+                    <span>{pointsLabel(gap)} pts to Top 10</span>
+                  </span>
+                ) : horse.rank > 1 ? (
+                  <span className="sq-gap">
+                    <span className="sq-gap-bar" style={{ width: `${width}%` }} />
+                    <span>{pointsLabel(horse.pointsToNextTier)} pts to next rank</span>
+                  </span>
+                ) : null}
+              </span>
+              <span className="sq-row-score">
+                <strong>{pointsLabel(horse.totalPoints)}</strong>
+                <span>pts</span>
+                {horse.rank <= 10 && horse.projectedPayout > 0 ? <span className="sq-row-pay">{money(horse.projectedPayout)}</span> : null}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export default function LeaderboardPage() {
   const [activeQuarter, setActiveQuarter] = useState<string | null>(null);
   const quarterOptions = activeQuarter ? seasonQuarterIds(activeQuarter) : [];
   const fullYearLabel = activeQuarter ? fullYearTabLabel(activeQuarter) : "Full Year";
   const [params, setParams] = useSearchParams();
   const divisionParam = params.get("division");
-  const division: ChallengeDivision = isChallengeDivision(divisionParam) ? divisionParam : "2YO_CG";
+  const division: ChallengeDivisionFilter = isChallengeDivisionFilter(divisionParam) ? divisionParam : "2YO_CG";
+  const breed: ChallengeBreedFilter = parseBreedFilter(params.get("breed"));
   const view: ChallengeView = isChallengeView(params.get("view")) ? (params.get("view") as ChallengeView) : "horses";
   const period = parsePeriod(params.get("period"));
   const [pool, setPool] = useState<PoolSummary | null>(null);
@@ -190,25 +335,28 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true);
   const [openHorse, setOpenHorse] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [query, setQuery] = useState("");
+  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
-      setLoading(true);
+    async (signal?: AbortSignal, silent = false) => {
+      if (!silent) setLoading(true);
       setError("");
       try {
         const nextActive = await fetchActiveQuarter(signal);
         if (signal?.aborted) return;
         setActiveQuarter(nextActive);
         const [nextPool, nextYear, nextBoards] = await Promise.all([
-          fetchPoolSummary(signal, isYtdPeriod(period) ? nextActive : period),
-          fetchYearPoolSummary(signal, period),
-          fetchPeriodBoards(period, signal),
+          fetchPoolSummary(signal, isYtdPeriod(period) ? nextActive : period, breed),
+          fetchYearPoolSummary(signal, period, breed),
+          fetchPeriodBoards(period, signal, breed),
         ]);
         if (signal?.aborted) return;
         setActiveQuarter(resolveActiveQuarter(nextYear.currentQuarter, nextPool.currentQuarter, nextActive));
         setPool(nextPool);
         setYearPool(nextYear);
         setBoards(nextBoards);
+        setUpdatedAt(Date.now());
         try {
           const nextBarn = await fetchMyBarn(isYtdPeriod(period) ? nextActive : period, signal);
           if (!signal?.aborted) setBarnBoard(nextBarn);
@@ -224,8 +372,21 @@ export default function LeaderboardPage() {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [period],
+    [period, breed],
   );
+
+  useEffect(() => {
+    if (challengeUsesMock()) return;
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") void load(undefined, true);
+    };
+    const timer = window.setInterval(refreshIfVisible, 30000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
+  }, [load]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -238,19 +399,29 @@ export default function LeaderboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const ytdValue = useCountUp(yearPool?.ytdBonusPool ?? 0, 1400);
-  const quarterValue = useCountUp(yearPool?.currentQuarterBonusPool ?? pool?.bonusPool ?? 0, 1200);
+  const bonusValue = useCountUp(yearPool?.ytdBonusPool ?? pool?.bonusPool ?? 0, 1400);
   const paidValue = useCountUp((yearPool?.ytdPaidBack ?? 0) + (yearPool?.ytdProjectedBack ?? 0), 1200);
   const closeAt = pool ? quarterCloseDate(pool.quarter) : yearPool ? quarterCloseDate(yearPool.currentQuarter) : null;
   const clock = closeAt ? countdownParts(closeAt, new Date(now)) : null;
-  const board = boards.find((item) => item.division === division) ?? null;
-  const nationwideHorses = useMemo(() => flattenBoards(boards), [boards]);
+  const board = division === "ALL" ? null : (boards.find((item) => item.division === division) ?? null);
+  const nationwideHorses = useMemo(() => rankNationwideHorses(flattenBoards(boards)), [boards]);
   const owners = useMemo(() => rollupOwners(nationwideHorses), [nationwideHorses]);
+  const breeders = useMemo(
+    () => rollupBreeders(nationwideHorses, yearPool?.breederPayoutPct ?? 10),
+    [nationwideHorses, yearPool?.breederPayoutPct],
+  );
   const stallions = useMemo(() => rollupStallions(nationwideHorses), [nationwideHorses]);
   const farms = useMemo(() => rollupFarms(nationwideHorses), [nationwideHorses]);
-  const podium = board?.horses.slice(0, 3) ?? [];
-  const rest = board?.horses.slice(3) ?? [];
-  const tenth = board?.horses[9];
+  const searching = query.trim().length > 0;
+  const horseSource = searching || division === "ALL" ? nationwideHorses : (board?.horses ?? []);
+  const visibleHorses = useMemo(() => filterLeaderboardHorses(horseSource, query), [horseSource, query]);
+  const visibleOwners = useMemo(() => filterConnectionStandings(owners, query), [owners, query]);
+  const visibleBreeders = useMemo(() => filterConnectionStandings(breeders, query), [breeders, query]);
+  const visibleStallions = useMemo(() => filterConnectionStandings(stallions, query), [stallions, query]);
+  const visibleFarms = useMemo(() => filterConnectionStandings(farms, query), [farms, query]);
+  const podiumHorses = searching ? [] : visibleHorses.slice(0, 3);
+  const restHorses = searching ? visibleHorses : visibleHorses.slice(3);
+  const tenth = (division === "ALL" ? nationwideHorses : board?.horses)?.[9];
   const split = industrySplit(yearPool?.ytdBonusPool ?? 0, {
     owner: yearPool?.ownerPayoutPct ?? 80,
     breeder: yearPool?.breederPayoutPct ?? 10,
@@ -258,6 +429,8 @@ export default function LeaderboardPage() {
     trainer: yearPool?.trainerPayoutPct ?? 0,
     jockey: yearPool?.jockeyPayoutPct ?? 0,
   });
+  const slotFilled = yearPool?.activeStallionSlots ?? pool?.activeStallionSlots ?? 0;
+  const slotMax = yearPool?.maxStallionSlots ?? pool?.maxStallionSlots ?? 50;
 
   const setParam = (key: string, value: string) => {
     const copy = new URLSearchParams(params);
@@ -267,69 +440,101 @@ export default function LeaderboardPage() {
 
   const progressMax = useMemo(() => tenth?.totalPoints || 1, [tenth]);
   const barn: BarnDivisionStanding | null = useMemo(() => {
-    const inDivision = barnBoard?.divisions.find((row) => row.division === division && row.horseId && row.horseName && row.rank != null);
+    const inDivision = division === "ALL"
+      ? null
+      : barnBoard?.divisions.find((row) => row.division === division && row.horseId && row.horseName && row.rank != null);
     if (inDivision) return inDivision;
     if (barnBoard?.top?.horseId && barnBoard.top.horseName && barnBoard.top.rank != null) return barnBoard.top;
     return null;
   }, [barnBoard, division]);
 
+  const connectionRows =
+    view === "owners" ? visibleOwners : view === "breeders" ? visibleBreeders : view === "stallions" ? visibleStallions : view === "farms" ? visibleFarms : [];
+  const unfilteredConnections =
+    view === "owners" ? owners : view === "breeders" ? breeders : view === "stallions" ? stallions : view === "farms" ? farms : [];
+  const connectionPodium = searching ? [] : connectionRows.slice(0, 3);
+  const connectionRest = searching ? connectionRows : connectionRows.slice(3);
+  const seasonEmpty = !loading && !error && nationwideHorses.length === 0;
+
   return (
     <div className="sq-page">
-      <header className="sq-hero">
-        <p className="sq-kicker">Stayblz Racing Challenge</p>
-        <h1>Nationwide year-long challenge</h1>
-        <p className="sq-lede">
-          A United States board that follows Stayblz race results through the year and puts the prize pool back to owners, stallion
-          owners and farms, breeders, trainers, and jockeys.
-        </p>
-        <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
-        {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-        <nav className="sq-subnav" aria-label="Challenge pages">
-          <Link to="/challenge">Leaderboard</Link>
-          <Link to="/challenge/nominate">Nominate</Link>
-          <Link to="/challenge/payouts">Payout ledger</Link>
-        </nav>
-        <div className="sq-hero-grid sq-hero-grid-year">
-          <div className="sq-pool-card">
-            <p className="sq-pool-label">Year-to-date running pool</p>
-            <p className="sq-pool-value" aria-live="polite">
-              {money(ytdValue)}
+      <header className="sq-hero sq-spotlight">
+        <div className="sq-spotlight-layout">
+          <div className="sq-spotlight-copy">
+            <p className="sq-kicker">Stayblz Racing Challenge</p>
+            <h1>Stayblz Racing Challenge</h1>
+            <p className="sq-lede">
+              The nationwide board for owners, breeders, and stallion owners and farms. Prize money follows Stayblz race results
+              through the year.
             </p>
-            <p className="sq-pool-sub">
-              {yearPool
-                ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
-                : "Loading pool…"}
-            </p>
-          </div>
-          <div className="sq-pool-card">
-            <p className="sq-pool-label">{yearPool ? `${yearPool.pursePoolSplit}% Quarterly Bonus Pool` : "70% Quarterly Bonus Pool"}</p>
-            <p className="sq-pool-value sq-pool-value-quarter" aria-live="polite">
-              {money(quarterValue)}
-            </p>
-            <p className="sq-pool-sub">
-              {yearPool
-                ? `${periodLabel(yearPool.currentQuarter)} · ${money(yearPool.currentQuarterGrossInflows)} gross · ${money(yearPool.currentQuarterAdminReserve)} Stayblz reserve`
-                : "Loading current quarter…"}
-            </p>
-          </div>
-          <div className="sq-count-card">
-            <p className="sq-pool-label">Going back to the industry</p>
-            <p className="sq-count-value">{money(paidValue)}</p>
-            <p className="sq-pool-sub">
-              {yearPool ? `${money(yearPool.ytdPaidBack)} paid · ${money(yearPool.ytdProjectedBack)} projected this quarter` : ""}
+            <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
+            <div className="sq-live-row">
+              <span className="sq-live-badge">
+                <span className="sq-live-dot" aria-hidden="true" />
+                LIVE · Auto-updating
+              </span>
+              <span className="sq-live-updated">{updatedAgo(updatedAt, now)}</span>
+              <button type="button" className="sq-choice sq-refresh" onClick={() => void load()}>
+                Refresh
+              </button>
+            </div>
+            {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
+            <nav className="sq-subnav" aria-label="Challenge pages">
+              <Link to="/challenge">Leaderboard</Link>
+              <Link to="/challenge/nominate">Nominate</Link>
+              <Link to="/challenge/payouts">Payout ledger</Link>
+            </nav>
+            <p className="sq-split-callout">80% Owner · 10% Breeder · 10% Stallion Farm</p>
+            <div className="sq-hero-cta">
+              <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+                Nominate a Horse
+              </Link>
+              <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+                Enroll a Stallion
+              </Link>
+            </div>
+            <p className="sq-pool-sub sq-clock-line">
+              Quarter close · {yearPool ? periodLabel(yearPool.currentQuarter) : "—"}
+              {clock ? ` · ${clock.days}d ${String(clock.hours).padStart(2, "0")}h ${String(clock.minutes).padStart(2, "0")}m` : ""}
+              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : ""}
             </p>
           </div>
-          <div className="sq-count-card">
-            <p className="sq-pool-label">Active nominated horses</p>
-            <p className="sq-count-value">{yearPool ? yearPool.activeNominatedHorses : "—"}</p>
-            <p className="sq-pool-sub">
-              {yearPool ? `${yearPool.activeStallionSlots} / ${yearPool.maxStallionSlots} stallion slots filled` : ""}
-            </p>
-            {yearPool ? (
-              <div className="sq-gap sq-slot-bar" aria-hidden="true">
-                <span className="sq-gap-bar" style={{ width: `${stallionSlotFillPct(yearPool.activeStallionSlots, yearPool.maxStallionSlots)}%` }} />
+          <div className="sq-spotlight-kpis">
+            <div className="sq-pool-card">
+              <p className="sq-pool-label">Bonus Pool</p>
+              <p className="sq-pool-value" aria-live="polite">
+                {money(bonusValue)}
+              </p>
+              <p className="sq-pool-sub">
+                {yearPool
+                  ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
+                  : "Loading pool…"}
+              </p>
+            </div>
+            <div className="sq-count-card">
+              <p className="sq-pool-label">Total Industry Payouts</p>
+              <p className="sq-count-value">{money(paidValue)}</p>
+              <p className="sq-pool-sub">
+                {yearPool ? `${money(yearPool.ytdPaidBack)} paid · ${money(yearPool.ytdProjectedBack)} projected this quarter` : ""}
+              </p>
+            </div>
+            <div className="sq-count-card">
+              <p className="sq-pool-label">Active Nominated Horses</p>
+              <p className="sq-count-value">{yearPool ? yearPool.activeNominatedHorses : "—"}</p>
+              <p className="sq-pool-sub">Owners, breeders, and stallion farms on the board</p>
+            </div>
+            <div className="sq-count-card">
+              <p className="sq-pool-label">Stallion Cap</p>
+              <p className="sq-count-value">
+                {slotFilled} / {slotMax}
+              </p>
+              <p className="sq-pool-sub">
+                {Math.max(0, slotMax - slotFilled)} stallion {slotMax - slotFilled === 1 ? "slot" : "slots"} open
+              </p>
+              <div className="sq-gap sq-slot-bar" aria-label={`Stallion cap ${slotFilled} / ${slotMax}`}>
+                <span className="sq-gap-bar" style={{ width: `${stallionSlotFillPct(slotFilled, slotMax)}%` }} />
               </div>
-            ) : null}
+            </div>
           </div>
         </div>
         <div className="sq-industry" aria-label="Prize pool support for industry participants">
@@ -340,28 +545,15 @@ export default function LeaderboardPage() {
               <strong>{money(split.owner)}</strong>
             </li>
             <li>
-              <span>Stallion owners / farms</span>
-              <strong>{money(split.stallion)}</strong>
-            </li>
-            <li>
               <span>Breeders</span>
               <strong>{money(split.breeder)}</strong>
             </li>
             <li>
-              <span>Trainers</span>
-              <strong>{split.trainer > 0 ? money(split.trainer) : "Listed on results"}</strong>
-            </li>
-            <li>
-              <span>Jockeys</span>
-              <strong>{split.jockey > 0 ? money(split.jockey) : "Listed on results"}</strong>
+              <span>Stallion owners / farms</span>
+              <strong>{money(split.stallion)}</strong>
             </li>
           </ul>
         </div>
-        <p className="sq-pool-sub sq-clock-line">
-          Quarter close · {yearPool ? periodLabel(yearPool.currentQuarter) : "—"}
-          {clock ? ` · ${clock.days}d ${String(clock.hours).padStart(2, "0")}h ${String(clock.minutes).padStart(2, "0")}m` : ""}
-          {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : ""}
-        </p>
       </header>
 
       <div className="sq-tabs" role="tablist" aria-label="Standings period">
@@ -403,22 +595,49 @@ export default function LeaderboardPage() {
         ))}
       </div>
 
-      {view === "horses" ? (
-        <div className="sq-tabs" role="tablist" aria-label="Challenge divisions">
-          {CHALLENGE_DIVISIONS.map((id) => (
+      <div className="sq-filter-row">
+        <div className="sq-breed-toggle" role="tablist" aria-label="Breed">
+          {(["all", "QH", "TB"] as const).map((id) => (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={division === id}
-              className={`sq-tab${division === id ? " is-on" : ""}`}
-              onClick={() => setParam("division", id)}
+              aria-selected={breed === id}
+              className={`sq-tab${breed === id ? " is-on" : ""}`}
+              onClick={() => setParam("breed", id)}
             >
-              {DIVISION_LABELS[id]}
+              {BREED_FILTER_LABELS[id]}
             </button>
           ))}
         </div>
-      ) : null}
+        {view === "horses" && !searching ? (
+          <div className="sq-tabs" role="tablist" aria-label="Challenge divisions">
+            {CHALLENGE_DIVISION_FILTERS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={division === id}
+                className={`sq-tab${division === id ? " is-on" : ""}`}
+                onClick={() => setParam("division", id)}
+              >
+                {DIVISION_FILTER_LABELS[id]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <label className="sq-search">
+        Search
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Horse, owner, breeder, stallion, or farm"
+          aria-label="Search standings"
+        />
+      </label>
 
       {error ? (
         <div className="sq-error">
@@ -431,78 +650,37 @@ export default function LeaderboardPage() {
 
       {loading && !boards.length ? <p className="sq-loading">Loading the {periodLabel(period)} standings…</p> : null}
 
-      {view === "horses" && podium.length === 3 ? (
-        <section className="sq-podium" aria-label="Division podium">
-          <PodiumCard horse={podium[1]} place={2} period={period} onOpen={setOpenHorse} />
-          <PodiumCard horse={podium[0]} place={1} period={period} onOpen={setOpenHorse} />
-          <PodiumCard horse={podium[2]} place={3} period={period} onOpen={setOpenHorse} />
+      {view === "horses" && podiumHorses.length ? (
+        <section className="sq-podium" aria-label="Top 3 podium">
+          {podiumHorses[1] ? <PodiumCard horse={podiumHorses[1]} place={2} period={period} onOpen={setOpenHorse} /> : <span />}
+          {podiumHorses[0] ? <PodiumCard horse={podiumHorses[0]} place={1} period={period} onOpen={setOpenHorse} /> : null}
+          {podiumHorses[2] ? <PodiumCard horse={podiumHorses[2]} place={3} period={period} onOpen={setOpenHorse} /> : <span />}
         </section>
       ) : null}
 
-      {view === "horses" && !loading && !error && (board?.horses.length ?? 0) === 0 ? (
-        <EmptyStandingsCard
-          title="No horses nominated yet"
-          body="This Challenge board is waiting for the first nominated horses. Nominate a horse to start the season standings."
-          nominate
-        />
+      {view !== "horses" && connectionPodium.length ? (
+        <section className="sq-podium" aria-label="Top 3 podium">
+          {connectionPodium[1] ? <ConnectionPodiumCard row={connectionPodium[1]} place={2} /> : <span />}
+          {connectionPodium[0] ? <ConnectionPodiumCard row={connectionPodium[0]} place={1} /> : null}
+          {connectionPodium[2] ? <ConnectionPodiumCard row={connectionPodium[2]} place={3} /> : <span />}
+        </section>
       ) : null}
 
-      {view === "horses" && rest.length ? (
-        <ol className="sq-rows" start={4}>
-          {rest.map((horse) => {
-            const gap = tenth ? Math.max(0, tenth.totalPoints - horse.totalPoints) : 0;
-            const width = Math.min(100, (horse.totalPoints / progressMax) * 100);
-            return (
-              <li key={horse.horseId}>
-                <button type="button" className="sq-row" onClick={() => setOpenHorse(horse.horseId)}>
-                  <span className="sq-rank">
-                    <strong>{horse.rank}</strong>
-                    <RankDelta delta={horse.rankDelta} />
-                  </span>
-                  <span className="sq-row-main">
-                    <span className="sq-row-name">
-                      <SilkDot silk={silkFor(horse.horseId)} />
-                      {horse.horseName}
-                    </span>
-                    <span className="sq-row-sub">{attributionLine(horse)}</span>
-                    <span className="sq-row-sub">
-                      {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"}
-                      {horse.lastRace ? ` · ${horse.lastRace.trackName ?? horse.lastRace.trackCode} ${shortDate(horse.lastRace.date)}` : ""}
-                    </span>
-                    <BadgeRow badges={horse.badges} />
-                    {horse.rank > 10 ? (
-                      <span className="sq-gap">
-                        <span className="sq-gap-bar" style={{ width: `${width}%` }} />
-                        <span>{pointsLabel(gap)} pts to Top 10</span>
-                      </span>
-                    ) : horse.rank > 1 ? (
-                      <span className="sq-gap">
-                        <span className="sq-gap-bar" style={{ width: `${width}%` }} />
-                        <span>{pointsLabel(horse.pointsToNextTier)} pts to next rank</span>
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="sq-row-score">
-                    <strong>{pointsLabel(horse.totalPoints)}</strong>
-                    <span>pts</span>
-                    {horse.rank <= 10 && horse.projectedPayout > 0 ? <span className="sq-row-pay">{money(horse.projectedPayout)}</span> : null}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+      {seasonEmpty ? <SeasonOpeningCard title="Season Opening — Be First on the Board" /> : null}
+
+      {view === "horses" && !seasonEmpty && searching && visibleHorses.length === 0 ? (
+        <EmptyStandingsCard title="No matching horses" body="No horse, owner, breeder, stallion, or farm matches that search." />
       ) : null}
 
-      {view === "owners" ? (
-        <ConnectionRows rows={owners} emptyTitle="No owner standings yet" empty="No owner standings are available for this period." />
+      {view === "horses" && !seasonEmpty ? (
+        <HorseRows horses={restHorses} tenth={tenth} progressMax={progressMax} onOpen={setOpenHorse} />
       ) : null}
-      {view === "stallions" ? (
-        <ConnectionRows rows={stallions} emptyTitle="No stallion standings yet" empty="No stallion standings are available for this period." />
+
+      {view !== "horses" && !seasonEmpty && searching && connectionRows.length === 0 ? (
+        <EmptyStandingsCard title="No matching standings" body="No horse, owner, breeder, stallion, or farm matches that search." />
       ) : null}
-      {view === "farms" ? (
-        <ConnectionRows rows={farms} emptyTitle="No stallion farm standings yet" empty="No stallion farm standings are available for this period." />
-      ) : null}
+
+      {view !== "horses" && !seasonEmpty && unfilteredConnections.length > 0 ? <ConnectionRows rows={connectionRest} /> : null}
 
       {view === "horses" && barn ? (
         <div className="sq-barn-wrap">
@@ -534,7 +712,7 @@ export default function LeaderboardPage() {
         <HorseChallengeDrawer
           horseId={openHorse}
           quarter={period}
-          division={division}
+          division={boards.find((item) => item.horses.some((horse) => horse.horseId === openHorse))?.division ?? "2YO_CG"}
           fallback={board?.horses.find((horse) => horse.horseId === openHorse) ?? nationwideHorses.find((horse) => horse.horseId === openHorse) ?? null}
           onClose={() => setOpenHorse(null)}
         />

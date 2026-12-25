@@ -27,6 +27,7 @@ import {
 import { challengeHorseProfilePath, challengeLeaderboardPath, challengePoolSummaryPath } from "./query";
 import { currentQuarterId, isQuarterId, resolveActiveQuarter, yearFromQuarter } from "./quarter";
 import type {
+  ChallengeBreedFilter,
   ChallengeConfig,
   ChallengeDivision,
   ChallengeSignature,
@@ -105,33 +106,34 @@ export async function fetchActiveQuarter(signal?: AbortSignal): Promise<string> 
   return currentQuarterId();
 }
 
-export async function fetchPoolSummary(signal?: AbortSignal, quarter?: string): Promise<PoolSummary> {
+export async function fetchPoolSummary(signal?: AbortSignal, quarter?: string, breed?: ChallengeBreedFilter): Promise<PoolSummary> {
   const requested = quarter ?? (await fetchActiveQuarter(signal));
   const resolved = isYtdPeriod(requested) ? await fetchActiveQuarter(signal) : requested;
   if (challengeUsesMock()) return mockPoolSummary(new Date(), resolved);
-  return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved), signal));
+  return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved, undefined, breed), signal));
 }
 
 export async function fetchLeaderboard(
   division: ChallengeDivision,
   quarter?: string,
   signal?: AbortSignal,
+  breed?: ChallengeBreedFilter,
 ): Promise<LeaderboardResponse> {
   const resolved = quarter ?? (await fetchActiveQuarter(signal));
-  if (challengeUsesMock()) return mockLeaderboard(division, resolved);
+  if (challengeUsesMock()) return mockLeaderboard(division, resolved, new Date(), breed);
   const fallbackQuarter = isYtdPeriod(resolved) ? YTD_PERIOD : resolved;
-  return parseLeaderboard(await readLive(challengeLeaderboardPath(division, resolved), signal), division, fallbackQuarter);
+  return parseLeaderboard(await readLive(challengeLeaderboardPath(division, resolved, undefined, breed), signal), division, fallbackQuarter);
 }
 
-export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PERIOD): Promise<YearPoolSummary> {
+export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PERIOD, breed?: ChallengeBreedFilter): Promise<YearPoolSummary> {
   if (challengeUsesMock()) return mockYearPoolSummary(new Date(), period);
   const currentQuarter = await fetchActiveQuarter(signal);
   const year = yearFromQuarter(currentQuarter);
   const ytdPeriod = isYtdPeriod(period) ? period : YTD_PERIOD;
-  const ytdBody = await readLive(challengePoolSummaryPath(ytdPeriod), signal);
+  const ytdBody = await readLive(challengePoolSummaryPath(ytdPeriod, undefined, breed), signal);
   const ytdPool = parsePoolSummary(ytdBody);
   const liveCurrentQuarter = resolveActiveQuarter(ytdPool.currentQuarter, currentQuarter);
-  const current = await fetchPoolSummary(signal, liveCurrentQuarter);
+  const current = await fetchPoolSummary(signal, liveCurrentQuarter, breed);
   let config = {
     ownerPayoutPct: 80,
     breederPayoutPct: 10,
@@ -166,7 +168,7 @@ export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PE
   try {
     const ids = new Set<string>();
     for (const division of CHALLENGE_DIVISIONS) {
-      const board = await fetchLeaderboard(division, liveCurrentQuarter, signal);
+      const board = await fetchLeaderboard(division, liveCurrentQuarter, signal, breed);
       for (const horse of board.horses) ids.add(horse.horseId);
     }
     activeNominatedHorses = ids.size;
@@ -193,8 +195,8 @@ export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PE
   });
 }
 
-export async function fetchPeriodBoards(period: string, signal?: AbortSignal): Promise<LeaderboardResponse[]> {
-  return Promise.all(CHALLENGE_DIVISIONS.map((division) => fetchLeaderboard(division, period, signal)));
+export async function fetchPeriodBoards(period: string, signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<LeaderboardResponse[]> {
+  return Promise.all(CHALLENGE_DIVISIONS.map((division) => fetchLeaderboard(division, period, signal, breed)));
 }
 
 export function flattenBoards(boards: LeaderboardResponse[]): LeaderboardHorse[] {

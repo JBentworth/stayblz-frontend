@@ -4,18 +4,42 @@ export const CHALLENGE_DIVISIONS = ["2YO_CG", "2YO_F", "3YO_OPEN", "OLDER_3PLUS"
 export type ChallengeDivision = (typeof CHALLENGE_DIVISIONS)[number];
 
 export const DIVISION_LABELS: Record<ChallengeDivision, string> = {
-  "2YO_CG": "2YO C&G",
+  "2YO_CG": "2YO Colts & Geldings",
   "2YO_F": "2YO Fillies",
   "3YO_OPEN": "3YO Open",
   OLDER_3PLUS: "Older 3+",
 };
 
-export const CHALLENGE_VIEWS = ["horses", "owners", "stallions", "farms"] as const;
+export const CHALLENGE_DIVISION_FILTERS = ["ALL", ...CHALLENGE_DIVISIONS] as const;
+export type ChallengeDivisionFilter = (typeof CHALLENGE_DIVISION_FILTERS)[number];
+
+export const DIVISION_FILTER_LABELS: Record<ChallengeDivisionFilter, string> = {
+  ALL: "All Divisions",
+  ...DIVISION_LABELS,
+};
+
+export const CHALLENGE_BREEDS = ["QH", "TB"] as const;
+export type ChallengeBreed = (typeof CHALLENGE_BREEDS)[number];
+export type ChallengeBreedFilter = "all" | ChallengeBreed;
+
+export const BREED_FILTER_LABELS: Record<ChallengeBreedFilter, string> = {
+  all: "All Breeds",
+  QH: "Quarter Horses",
+  TB: "Thoroughbreds",
+};
+
+export const BREED_SHORT_LABELS: Record<ChallengeBreed, string> = {
+  QH: "QH",
+  TB: "TB",
+};
+
+export const CHALLENGE_VIEWS = ["horses", "owners", "breeders", "stallions", "farms"] as const;
 export type ChallengeView = (typeof CHALLENGE_VIEWS)[number];
 
 export const VIEW_LABELS: Record<ChallengeView, string> = {
   horses: "Horses",
   owners: "Owners",
+  breeders: "Breeders",
   stallions: "Stallions",
   farms: "Stallion Farms",
 };
@@ -85,6 +109,7 @@ export type LeaderboardHorse = {
   damName: string;
   sex: string;
   foalYear: number;
+  breed: ChallengeBreed | "";
   totalPoints: number;
   starts: number;
   wins: number;
@@ -114,6 +139,7 @@ export type ConnectionStanding = {
   totalPoints: number;
   projectedPayout: number;
   earnedPayout: number;
+  breed?: ChallengeBreed | "";
 };
 
 export type YearPoolSummary = {
@@ -236,6 +262,7 @@ export type NominateRequest = NominationComplianceFields &
         kind: "stallion_slot";
         stallionName: string;
         equibaseSireId: string;
+        breed?: ChallengeBreed;
       }
     | {
         kind: "offspring";
@@ -246,6 +273,7 @@ export type NominateRequest = NominationComplianceFields &
         ageCategory: AgeCategory;
         registrationNumber?: string;
         autoPaySustaining?: boolean;
+        breed?: ChallengeBreed;
       }
     | {
         kind: "sustaining";
@@ -321,6 +349,7 @@ export type NominationCatalogHorse = {
   horseName: string;
   foalYear: number | null;
   sex: string | null;
+  breed: ChallengeBreed | "";
   registrationNumber: string | null;
   damName: string | null;
   sireName: string | null;
@@ -559,6 +588,28 @@ export type W9ReviewRequest = {
 
 export function isChallengeDivision(value: string | null | undefined): value is ChallengeDivision {
   return !!value && (CHALLENGE_DIVISIONS as readonly string[]).includes(value);
+}
+
+export function isChallengeDivisionFilter(value: string | null | undefined): value is ChallengeDivisionFilter {
+  return !!value && (CHALLENGE_DIVISION_FILTERS as readonly string[]).includes(value);
+}
+
+export function isChallengeBreed(value: string | null | undefined): value is ChallengeBreed {
+  return value === "QH" || value === "TB";
+}
+
+export function parseBreedFilter(value: string | null | undefined): ChallengeBreedFilter {
+  const raw = String(value ?? "").trim().toUpperCase();
+  if (raw === "QH" || raw === "TB") return raw;
+  return "all";
+}
+
+export function breedFromLabel(value: string | null | undefined): ChallengeBreed | "" {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (!raw) return "";
+  if (raw === "qh" || raw.includes("quarter")) return "QH";
+  if (raw === "tb" || raw.includes("thoroughbred")) return "TB";
+  return "";
 }
 
 export function isChallengeView(value: string | null | undefined): value is ChallengeView {

@@ -35,7 +35,7 @@ test("challenge screens show the 50-stallion cap", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
-  await expect(page.getByText("42 / 50 stallion slots filled")).toBeVisible();
+  await expect(page.getByText("42 / 50")).toBeVisible();
   await expect(page.locator(".sq-slot-bar").first()).toBeVisible();
   await page.goto("/challenge/nominate");
   await expect(page.getByText("42 / 50 Slots Filled")).toBeVisible();
@@ -82,10 +82,11 @@ test("payout readiness checklist and W-9 submission hold awards until review", a
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge/payouts");
   const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
+  await expect(page.getByRole("list", { name: "Payout Readiness" })).toBeVisible();
   await expect(readiness.getByRole("heading", { name: "Payout Readiness & W-9 Tax Form" })).toBeVisible();
-  await expect(readiness.getByText("Ownership verified", { exact: true })).toBeVisible();
-  await expect(readiness.getByText("W-9 on file", { exact: true })).toBeVisible();
-  await expect(readiness.getByText("Stripe payout setup", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ownership verified", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Payout Readiness" }).getByText("W-9 on file", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Payout Readiness" }).getByText("Stripe payout setup", { exact: true })).toBeVisible();
   await expect(page.getByText("Held · W-9 required").first()).toBeVisible();
   await expect(readiness.getByLabel("Last 4 digits of SSN or EIN")).toBeVisible();
   await expect(readiness.getByLabel(/social security|full ssn|full ein/i)).toHaveCount(0);

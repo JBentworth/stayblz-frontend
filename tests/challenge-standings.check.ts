@@ -3,7 +3,16 @@ import { test } from "node:test";
 import { mockLeaderboard, mockYearPoolSummary } from "../src/challenge/mockData.ts";
 import { parseLeaderboard, parsePoolSummary, parseYearPoolSummary } from "../src/challenge/parse.ts";
 import { challengeLeaderboardPath, challengePoolSummaryPath } from "../src/challenge/query.ts";
-import { aggregateHorseBoards, industrySplit, rollupFarms, rollupOwners, rollupStallions } from "../src/challenge/standings.ts";
+import {
+  aggregateHorseBoards,
+  filterConnectionStandings,
+  filterLeaderboardHorses,
+  industrySplit,
+  rollupBreeders,
+  rollupFarms,
+  rollupOwners,
+  rollupStallions,
+} from "../src/challenge/standings.ts";
 import type { LeaderboardHorse } from "../src/challenge/types.ts";
 import { CHALLENGE_DIVISIONS, isYtdPeriod } from "../src/challenge/types.ts";
 
@@ -15,6 +24,7 @@ function horse(partial: Partial<LeaderboardHorse> & Pick<LeaderboardHorse, "hors
     damName: "Jess Sass Me",
     sex: "gelding",
     foalYear: 2024,
+    breed: "QH",
     totalPoints: 10,
     starts: 2,
     wins: 1,
@@ -38,7 +48,7 @@ test("owner, stallion, and farm rollups sum points, starts, and pool share", () 
   const horses = [
     horse({ horseId: "h1", horseName: "Flashin The Moon", ownerName: "Moonflash Racing", totalPoints: 20, starts: 3, wins: 2, projectedPayout: 5000, earnedPayout: 1000 }),
     horse({ horseId: "h2", horseName: "Jess A Zoomin", ownerName: "Moonflash Racing", sireName: "Apollitical Jess", stallionFarmName: "Lazy E Ranch", totalPoints: 12, starts: 2, wins: 1, projectedPayout: 2000, earnedPayout: 400 }),
-    horse({ horseId: "h3", horseName: "Hecks Yeah", ownerName: "Red River Partners", sireName: "Kiss My Hocks", stallionFarmName: "Royal Vista Equine", totalPoints: 18, starts: 3, wins: 1, projectedPayout: 3000, earnedPayout: 0 }),
+    horse({ horseId: "h3", horseName: "Hecks Yeah", ownerName: "Red River Partners", breederName: "Royal Vista Equine", sireName: "Kiss My Hocks", stallionFarmName: "Royal Vista Equine", totalPoints: 18, starts: 3, wins: 1, projectedPayout: 3000, earnedPayout: 0 }),
   ];
 
   const owners = rollupOwners(horses);
@@ -61,6 +71,29 @@ test("owner, stallion, and farm rollups sum points, starts, and pool share", () 
   assert.equal(lazyE?.totalPoints, 32);
   assert.equal(lazyE?.projectedPayout, 7000);
   assert.equal(farms.find((row) => row.name === "Royal Vista Equine")?.horseCount, 1);
+
+  const breeders = rollupBreeders(horses);
+  assert.equal(breeders[0].name, "Lazy E Ranch");
+  assert.equal(breeders[0].horseCount, 2);
+  assert.equal(breeders[0].totalPoints, 32);
+  assert.equal(breeders[0].projectedPayout, 700);
+  assert.equal(breeders[1].name, "Royal Vista Equine");
+  assert.equal(breeders[1].projectedPayout, 300);
+});
+
+test("standings search matches horse, owner, breeder, stallion, and farm names", () => {
+  const horses = [
+    horse({ horseId: "h1", horseName: "Flashin The Moon", ownerName: "Moonflash Racing", breederName: "Lazy E Ranch", sireName: "First Moonflash", stallionFarmName: "Lazy E Ranch" }),
+    horse({ horseId: "h2", horseName: "Hecks Yeah", ownerName: "Red River Partners", breederName: "Royal Vista Equine", sireName: "Kiss My Hocks", stallionFarmName: "Royal Vista Equine" }),
+  ];
+  assert.equal(filterLeaderboardHorses(horses, "flashin").length, 1);
+  assert.equal(filterLeaderboardHorses(horses, "red river")[0].horseName, "Hecks Yeah");
+  assert.equal(filterLeaderboardHorses(horses, "lazy e").length, 1);
+  assert.equal(filterLeaderboardHorses(horses, "kiss my")[0].horseName, "Hecks Yeah");
+  assert.equal(filterLeaderboardHorses(horses, "royal vista").length, 1);
+  const owners = filterConnectionStandings(rollupOwners(horses), "moonflash");
+  assert.equal(owners.length, 1);
+  assert.equal(owners[0].name, "Moonflash Racing");
 });
 
 test("live leaderboard rows without owner or farm still roll up by horse and sire", () => {
@@ -163,7 +196,13 @@ test("mock year pool and YTD boards cover every 2026 quarter through the current
 
   const q4 = mockLeaderboard("2YO_CG", "2026-Q4", now);
   const ytd = mockLeaderboard("2YO_CG", "YTD", now);
+  const tb = mockLeaderboard("2YO_CG", "YTD", now, "TB");
+  const qh = mockLeaderboard("2YO_F", "YTD", now, "QH");
   assert.equal(q4.horses[0].horseName, "Flashin The Moon");
+  assert.ok(tb.horses.length >= 3);
+  assert.ok(tb.horses.every((horse) => horse.breed === "TB"));
+  assert.ok(qh.horses.every((horse) => horse.breed === "QH"));
+  assert.ok(tb.horses.some((horse) => horse.horseName === "Flightline Kid"));
   assert.ok(ytd.horses[0].totalPoints >= q4.horses[0].totalPoints);
   assert.ok(ytd.horses[0].starts >= q4.horses[0].starts);
   assert.ok(ytd.horses[0].ownerName);
@@ -173,9 +212,11 @@ test("mock year pool and YTD boards cover every 2026 quarter through the current
   const owners = rollupOwners(nationwide);
   const stallions = rollupStallions(nationwide);
   const farms = rollupFarms(nationwide);
+  const breeders = rollupBreeders(nationwide);
   assert.ok(owners.length >= 4);
   assert.ok(stallions.length >= 4);
   assert.ok(farms.length >= 3);
+  assert.ok(breeders.length >= 3);
   assert.ok(owners[0].totalPoints >= owners[1].totalPoints);
   const split = industrySplit(year.ytdBonusPool, { owner: 80, breeder: 10, stallion: 10, trainer: 0, jockey: 0 });
   assert.equal(Math.round(split.owner + split.breeder + split.stallion), year.ytdBonusPool);
@@ -188,6 +229,9 @@ test("live Full Year paths use native YTD endpoints instead of quarterly loops",
   assert.equal(isYtdPeriod("2026-Q4"), false);
   assert.equal(challengePoolSummaryPath("YTD"), "/api/challenge/pool-summary?period=ytd");
   assert.equal(challengeLeaderboardPath("3YO_OPEN", "YTD"), "/api/challenge/leaderboard?period=ytd&division=3YO_OPEN");
+  assert.equal(challengePoolSummaryPath("YTD", undefined, "QH"), "/api/challenge/pool-summary?period=ytd&breed=QH");
+  assert.equal(challengeLeaderboardPath("2YO_F", "YTD", undefined, "TB"), "/api/challenge/leaderboard?period=ytd&breed=TB&division=2YO_F");
+  assert.equal(challengeLeaderboardPath("2YO_CG", "2026-Q4", undefined, "all"), "/api/challenge/leaderboard?quarter=2026-Q4&division=2YO_CG");
   assert.match(challengePoolSummaryPath("YTD"), /period=ytd/);
   assert.doesNotMatch(challengePoolSummaryPath("YTD"), /quarter=2026-Q/);
   assert.doesNotMatch(challengeLeaderboardPath("2YO_CG", "YTD"), /quarter=2026-Q/);

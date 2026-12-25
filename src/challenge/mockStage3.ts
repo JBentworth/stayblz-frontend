@@ -2,7 +2,7 @@ import { ChallengeApiError } from "./errors";
 import { MOCK_PAYOUT_HORSE_ID, MOCK_PAYOUT_HORSE_ID_2, applyMockOwnershipToLedger } from "./mockVerification";
 import { applyMockW9ToLedger } from "./mockW9";
 import { MAX_STALLION_SLOTS, stallionSlotsOpen } from "./stallionCap";
-import { mockActiveQuarter } from "./mockSeason";
+import { mockActiveQuarter, mockStallionsAreEmpty } from "./mockSeason";
 import { isExcludedState, normalizeParticipantState, stateExcludedMessage } from "./states";
 import type {
   ChallengeConfig,
@@ -52,76 +52,99 @@ export function mockChallengeConfig(quarter = mockActiveQuarter()): ChallengeCon
 }
 
 export function mockSlotScarcity(): SlotScarcity {
+  if (mockStallionsAreEmpty()) {
+    return { filled: 0, max: MAX_STALLION_SLOTS, open: stallionSlotsOpen(0), waitlistCount: 0 };
+  }
   return { filled: 42, max: MAX_STALLION_SLOTS, open: stallionSlotsOpen(42), waitlistCount: 0 };
 }
+
+const MOCK_CATALOG_SLOTS: NominationCatalog["slots"] = [
+  {
+    id: "11111111-1111-4111-8111-111111111111",
+    sireSlotId: "11111111-1111-4111-8111-111111111111",
+    stallionName: "First Moonflash",
+    equibaseSireId: "QH-SIRE-001",
+    sireId: "QH-SIRE-001",
+    status: "active",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222222",
+    sireSlotId: "22222222-2222-4222-8222-222222222222",
+    stallionName: "Apollitical Jess",
+    equibaseSireId: "QH-SIRE-002",
+    sireId: "QH-SIRE-002",
+    status: "active",
+  },
+  {
+    id: "33333333-3333-4333-8333-333333333333",
+    sireSlotId: "33333333-3333-4333-8333-333333333333",
+    stallionName: "Kiss My Hocks",
+    equibaseSireId: "QH-SIRE-003",
+    sireId: "QH-SIRE-003",
+    status: "grace_period",
+  },
+];
+
+const MOCK_CATALOG_HORSES: NominationCatalog["horses"] = [
+  {
+    horseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    horseName: "Moonflash Jewel",
+    foalYear: 2026,
+    sex: "filly",
+    breed: "QH",
+    registrationNumber: null,
+    damName: "Jess Sass Me",
+    sireName: "First Moonflash",
+    ageCategory: "weanling",
+    alreadyNominated: false,
+    eligibleToNominate: true,
+  },
+  {
+    horseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    horseName: "Jess A Cartel",
+    foalYear: 2025,
+    sex: "colt",
+    breed: "QH",
+    registrationNumber: "Q-5588123",
+    damName: "Dash Ta Fame",
+    sireName: "Apollitical Jess",
+    ageCategory: "yearling",
+    alreadyNominated: false,
+    eligibleToNominate: true,
+  },
+  {
+    horseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    horseName: "Foose Cartel",
+    foalYear: 2024,
+    sex: "gelding",
+    breed: "QH",
+    registrationNumber: "Q-4412098",
+    damName: "Corona Cartel Queen",
+    sireName: "Foose",
+    ageCategory: "2yo",
+    alreadyNominated: true,
+    eligibleToNominate: false,
+  },
+  {
+    horseId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    horseName: "Pretty Mischief",
+    foalYear: 2024,
+    sex: "filly",
+    breed: "TB",
+    registrationNumber: "TB-2201984",
+    damName: "Tapit Rose",
+    sireName: "Into Mischief",
+    ageCategory: "2yo",
+    alreadyNominated: false,
+    eligibleToNominate: true,
+  },
+];
 
 export function mockNominationCatalog(quarter = mockActiveQuarter()): NominationCatalog {
   return {
     quarter,
-    slots: [
-      {
-        id: "11111111-1111-4111-8111-111111111111",
-        sireSlotId: "11111111-1111-4111-8111-111111111111",
-        stallionName: "First Moonflash",
-        equibaseSireId: "QH-SIRE-001",
-        sireId: "QH-SIRE-001",
-        status: "active",
-      },
-      {
-        id: "22222222-2222-4222-8222-222222222222",
-        sireSlotId: "22222222-2222-4222-8222-222222222222",
-        stallionName: "Apollitical Jess",
-        equibaseSireId: "QH-SIRE-002",
-        sireId: "QH-SIRE-002",
-        status: "active",
-      },
-      {
-        id: "33333333-3333-4333-8333-333333333333",
-        sireSlotId: "33333333-3333-4333-8333-333333333333",
-        stallionName: "Kiss My Hocks",
-        equibaseSireId: "QH-SIRE-003",
-        sireId: "QH-SIRE-003",
-        status: "grace_period",
-      },
-    ],
-    horses: [
-      {
-        horseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-        horseName: "Moonflash Jewel",
-        foalYear: 2026,
-        sex: "filly",
-        registrationNumber: null,
-        damName: "Jess Sass Me",
-        sireName: "First Moonflash",
-        ageCategory: "weanling",
-        alreadyNominated: false,
-        eligibleToNominate: true,
-      },
-      {
-        horseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-        horseName: "Jess A Cartel",
-        foalYear: 2025,
-        sex: "colt",
-        registrationNumber: "Q-5588123",
-        damName: "Dash Ta Fame",
-        sireName: "Apollitical Jess",
-        ageCategory: "yearling",
-        alreadyNominated: false,
-        eligibleToNominate: true,
-      },
-      {
-        horseId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-        horseName: "Foose Cartel",
-        foalYear: 2024,
-        sex: "gelding",
-        registrationNumber: "Q-4412098",
-        damName: "Corona Cartel Queen",
-        sireName: "Foose",
-        ageCategory: "2yo",
-        alreadyNominated: true,
-        eligibleToNominate: false,
-      },
-    ],
+    slots: mockStallionsAreEmpty() ? [] : MOCK_CATALOG_SLOTS,
+    horses: MOCK_CATALOG_HORSES,
   };
 }
 

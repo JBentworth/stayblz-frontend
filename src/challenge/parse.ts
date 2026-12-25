@@ -28,7 +28,8 @@ import type {
   VerificationList,
   YearPoolSummary,
 } from "./types";
-import { isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
+import { breedFromLabel, isChallengeBreed, isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
+import type { ChallengeBreed } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 import { MAX_STALLION_SLOTS } from "./stallionCap";
 import { isSignatureDocumentType, isSignatureMethod } from "./signatureUi";
@@ -162,6 +163,12 @@ function firstStr(row: Record<string, unknown>, keys: string[]): string {
   return "";
 }
 
+function parseHorseBreed(row: Record<string, unknown>): ChallengeBreed | "" {
+  const raw = firstStr(row, ["breed", "breedCode", "breed_code", "horseBreed"]);
+  if (isChallengeBreed(raw.toUpperCase())) return raw.toUpperCase() as ChallengeBreed;
+  return breedFromLabel(raw);
+}
+
 function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
   const row = rec(value);
   const horseId = str(row.horseId);
@@ -176,6 +183,7 @@ function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
     damName: str(row.damName),
     sex: str(row.sex),
     foalYear: num(row.foalYear),
+    breed: parseHorseBreed(row),
     totalPoints: num(row.totalPoints),
     starts: num(row.starts),
     wins: num(row.wins),
@@ -496,6 +504,7 @@ function parseCatalogHorse(value: unknown): NominationCatalogHorse | null {
     horseName,
     foalYear: row.foalYear == null ? null : num(row.foalYear),
     sex: str(row.sex) || null,
+    breed: parseHorseBreed(row),
     registrationNumber: str(row.registrationNumber) || null,
     damName: str(row.damName) || null,
     sireName: str(row.sireName) || null,

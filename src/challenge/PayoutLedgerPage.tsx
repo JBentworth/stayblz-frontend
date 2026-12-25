@@ -82,7 +82,8 @@ export default function PayoutLedgerPage() {
 
   return (
     <div className="sq-page">
-      <header className="sq-hero">
+      <div className="sq-payout-shell">
+      <header className="sq-hero sq-span-all">
         <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>Payout ledger</h1>
         <p className="sq-lede">
@@ -112,13 +113,13 @@ export default function PayoutLedgerPage() {
         </div>
       </header>
 
-      {error ? <p className="sq-error">{error}</p> : null}
-      {!ledger && !error ? <p className="sq-loading">Loading payout ledger…</p> : null}
+      {error ? <p className="sq-error sq-span-all">{error}</p> : null}
+      {!ledger && !error ? <p className="sq-loading sq-span-all">Loading payout ledger…</p> : null}
 
       <W9PayoutReadiness ledger={ledger} onChanged={reload} />
 
       {ledger ? (
-        <>
+        <div className="sq-payout-main">
           <p className="sq-pool-sub sq-ledger-status">{ledger.quarter}</p>
           <div className="sq-stake-grid">
             {visible.map((card) => {
@@ -182,9 +183,13 @@ export default function PayoutLedgerPage() {
               </li>
             ))}
           </ol>
-          {adminVisible ? <AdminVerificationReview onReviewed={reload} /> : null}
-          {adminVisible ? <AdminW9Review onReviewed={reload} /> : null}
-        </>
+        </div>
+      ) : null}
+      {adminVisible ? (
+        <div className="sq-payout-admin">
+          <AdminVerificationReview onReviewed={reload} />
+          <AdminW9Review onReviewed={reload} />
+        </div>
       ) : null}
 
       <OwnershipVerifyPanel
@@ -194,6 +199,7 @@ export default function PayoutLedgerPage() {
         onClose={() => setVerifyOpen(false)}
         onSubmitted={reload}
       />
+      </div>
     </div>
   );
 }

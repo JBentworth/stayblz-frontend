@@ -87,9 +87,9 @@ test("owner horse profile nominates into the Stayblz Racing Challenge with the h
   await expect(page).toHaveURL(new RegExp(`/challenge/nominate\\?horseId=${ELIGIBLE}`));
   await expect(page.getByText("Nominating Moonflash Jewel")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Offspring details" })).toBeVisible();
-  const horsePicker = page.locator("label", { hasText: /^Horse/ }).locator("select");
+  const horsePicker = page.getByRole("button", { name: /Moonflash Jewel/ });
   const sirePicker = page.locator("label", { hasText: /^Sire slot/ }).locator("select");
-  await expect(horsePicker).toHaveValue(ELIGIBLE);
+  await expect(horsePicker).toHaveAttribute("aria-pressed", "true");
   await expect(sirePicker).toContainText("First Moonflash");
   await expect(page.getByLabel("Dam")).toHaveValue("Jess Sass Me");
   await page.screenshot({ path: `${ARTIFACTS}/challenge_nominate_preselected_1280.png`, animations: "disabled" });
@@ -112,13 +112,13 @@ test("nominate query pre-selects an eligible horse and handles unknown or nomina
   await signIn(page, horse(ELIGIBLE, "Moonflash Jewel", "First Moonflash"));
   await page.goto(`/challenge/nominate?horseId=${ELIGIBLE}&role=offspring`);
   await expect(page.getByText("Nominating Moonflash Jewel")).toBeVisible();
-  await expect(page.locator("label", { hasText: /^Horse/ }).locator("select")).toHaveValue(ELIGIBLE);
+  await expect(page.getByRole("button", { name: /Moonflash Jewel/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("label", { hasText: /^Sire slot/ }).locator("select")).toHaveValue("11111111-1111-4111-8111-111111111111");
 
   await page.goto("/challenge/nominate?horseId=not-a-real-horse");
   await expect(page.getByText(/not in your current nomination list/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Offspring details" })).toBeVisible();
-  await expect(page.locator("label", { hasText: /^Horse/ }).locator("select")).toHaveValue("");
+  await expect(page.getByRole("button", { name: /Moonflash Jewel/ })).toHaveAttribute("aria-pressed", "false");
 
   await page.goto(`/challenge/nominate?horseId=${NOMINATED}`);
   await expect(page.getByRole("heading", { name: "Foose Cartel is already nominated" })).toBeVisible();
