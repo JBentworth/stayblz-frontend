@@ -120,6 +120,9 @@ function preloadActiveRoute(pathname: string) {
   if (pathname.startsWith("/stayblz-data")) StayblzData.preload();
   else if (pathname.startsWith("/claim-game")) ClaimGame.preload();
   else if (pathname === "/" || pathname.startsWith("/dashboard") || pathname === "/login" || pathname === "/signup") Dashboard.preload();
+  else if (pathname.startsWith("/challenge")) SupremeQChallenge.preload();
+  else if (pathname.startsWith("/my-racing")) MyRacing.preload();
+  else if (pathname.startsWith("/tasks")) TeamTasks.preload();
   else prefetchPath(pathname);
 }
 
@@ -129,6 +132,9 @@ registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.p
 registerRoutePrefetch((path) => path.startsWith("/auctions"), () => Auctions.preload());
 registerRoutePrefetch((path) => path === "/tv" || path.startsWith("/tv/"), () => StayblzTV.preload());
 registerRoutePrefetch((path) => path.startsWith("/paddock"), () => Paddock.preload());
+registerRoutePrefetch((path) => path === "/challenge" || path.startsWith("/challenge/"), () => SupremeQChallenge.preload());
+registerRoutePrefetch((path) => path.startsWith("/my-racing"), () => MyRacing.preload());
+registerRoutePrefetch((path) => path.startsWith("/tasks"), () => TeamTasks.preload());
 bindRoutePrefetch();
 
 // Signed in the last time this device knew: the frame and the page being opened download together.
