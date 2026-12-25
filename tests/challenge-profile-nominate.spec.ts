@@ -62,13 +62,15 @@ async function signIn(page: Page, profile: ReturnType<typeof horse>) {
   });
 }
 
-test("owner horse profile nominates into Supreme Q with the horse pre-selected", async ({ page }) => {
+test("owner horse profile nominates into the Stayblz Racing Challenge with the horse pre-selected", async ({ page }) => {
   await mkdir(ARTIFACTS, { recursive: true });
   const profile = horse(ELIGIBLE, "Moonflash Jewel", "First Moonflash");
   await signIn(page, profile);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${ELIGIBLE}`);
   await expect(page.getByRole("heading", { name: "Moonflash Jewel", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz Racing Challenge" })).toBeVisible();
+  await expect(page.getByText("Nominated this quarter")).toHaveCount(0);
   const nominate = page.getByRole("link", { name: "Nominate to Racing Challenge" }).first();
   await expect(nominate).toBeVisible();
   await expect(nominate).toHaveAttribute("href", new RegExp(`/challenge/nominate\\?horseId=${ELIGIBLE}`));
@@ -85,9 +87,9 @@ test("owner horse profile nominates into Supreme Q with the horse pre-selected",
   await expect(page).toHaveURL(new RegExp(`/challenge/nominate\\?horseId=${ELIGIBLE}`));
   await expect(page.getByText("Nominating Moonflash Jewel")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Offspring details" })).toBeVisible();
-  const horsePicker = page.locator("label", { hasText: /^Horse/ }).locator("select");
+  const horsePicker = page.getByRole("button", { name: /Moonflash Jewel/ });
   const sirePicker = page.locator("label", { hasText: /^Sire slot/ }).locator("select");
-  await expect(horsePicker).toHaveValue(ELIGIBLE);
+  await expect(horsePicker).toHaveAttribute("aria-pressed", "true");
   await expect(sirePicker).toContainText("First Moonflash");
   await expect(page.getByLabel("Dam")).toHaveValue("Jess Sass Me");
   await page.screenshot({ path: `${ARTIFACTS}/challenge_nominate_preselected_1280.png`, animations: "disabled" });
@@ -110,13 +112,13 @@ test("nominate query pre-selects an eligible horse and handles unknown or nomina
   await signIn(page, horse(ELIGIBLE, "Moonflash Jewel", "First Moonflash"));
   await page.goto(`/challenge/nominate?horseId=${ELIGIBLE}&role=offspring`);
   await expect(page.getByText("Nominating Moonflash Jewel")).toBeVisible();
-  await expect(page.locator("label", { hasText: /^Horse/ }).locator("select")).toHaveValue(ELIGIBLE);
+  await expect(page.getByRole("button", { name: /Moonflash Jewel/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("label", { hasText: /^Sire slot/ }).locator("select")).toHaveValue("11111111-1111-4111-8111-111111111111");
 
   await page.goto("/challenge/nominate?horseId=not-a-real-horse");
   await expect(page.getByText(/not in your current nomination list/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Offspring details" })).toBeVisible();
-  await expect(page.locator("label", { hasText: /^Horse/ }).locator("select")).toHaveValue("");
+  await expect(page.getByRole("button", { name: /Moonflash Jewel/ })).toHaveAttribute("aria-pressed", "false");
 
   await page.goto(`/challenge/nominate?horseId=${NOMINATED}`);
   await expect(page.getByRole("heading", { name: "Foose Cartel is already nominated" })).toBeVisible();

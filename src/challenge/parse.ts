@@ -27,8 +27,16 @@ import type {
   VerificationAuditEvent,
   VerificationList,
   YearPoolSummary,
+  ChallengeActivityEvent,
+  ChallengeActivityFeed,
+  MyStallionSlot,
+  MyStallionSlotList,
+  PricingQuote,
 } from "./types";
-import { isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
+import { ACTIVITY_KINDS, breedFromLabel, isChallengeBreed, isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
+import type { ChallengeActivityKind } from "./types";
+import { DEFAULT_WAVE_FEES, earlyFoundingSlotsLeft, isSlotWaveId, waveForFilledCount, waveLabel } from "./wavePricing";
+import type { ChallengeBreed } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 import { MAX_STALLION_SLOTS } from "./stallionCap";
 import { isSignatureDocumentType, isSignatureMethod } from "./signatureUi";
@@ -103,8 +111,8 @@ export function parsePoolSummary(body: unknown): PoolSummary {
     grossInflows: num(src.grossInflows ?? src.ytdGrossInflows),
     bonusPool: num(src.bonusPool ?? src.ytdBonusPool),
     adminReserve: num(src.adminReserve),
-    pursePoolSplit: num(src.pursePoolSplit, 70),
-    adminReserveSplit: num(src.adminReserveSplit, 30),
+    pursePoolSplit: num(src.pursePoolSplit ?? src.bonusPoolPct ?? src.bonus_pool_pct, 80),
+    adminReserveSplit: num(src.adminReserveSplit ?? src.adminReservePct ?? src.admin_reserve_pct, 20),
     activeStallionSlots: num(src.activeStallionSlots),
     maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
     daysRemaining: num(src.daysRemaining),
@@ -162,6 +170,12 @@ function firstStr(row: Record<string, unknown>, keys: string[]): string {
   return "";
 }
 
+function parseHorseBreed(row: Record<string, unknown>): ChallengeBreed | "" {
+  const raw = firstStr(row, ["breed", "breedCode", "breed_code", "horseBreed"]);
+  if (isChallengeBreed(raw.toUpperCase())) return raw.toUpperCase() as ChallengeBreed;
+  return breedFromLabel(raw);
+}
+
 function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
   const row = rec(value);
   const horseId = str(row.horseId);
@@ -176,6 +190,7 @@ function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
     damName: str(row.damName),
     sex: str(row.sex),
     foalYear: num(row.foalYear),
+    breed: parseHorseBreed(row),
     totalPoints: num(row.totalPoints),
     starts: num(row.starts),
     wins: num(row.wins),
@@ -248,6 +263,7 @@ export function parseHorseProfile(
   fallbackDivision?: ChallengeDivision,
 ): HorseChallengeProfile | null {
   const src = rec(body);
+  if (src.nominated === false || src.nominated === "false" || src.nominated === 0 || src.nominated === "0") return null;
   const horseId = str(src.horseId);
   const horseName = str(src.horseName);
   const divisionRaw = str(src.division);
@@ -282,11 +298,17 @@ export function parseHorseProfile(
 
 export function parseSlotScarcity(body: unknown): SlotScarcity {
   const src = rec(body);
+  const filled = num(src.filled);
+  const foundingMax = num(src.foundingMax, MAX_STALLION_SLOTS);
   return {
-    filled: num(src.filled),
-    max: num(src.max, MAX_STALLION_SLOTS),
-    open: num(src.open),
+    filled,
+    max: num(src.max, foundingMax),
+    open: num(src.open, Math.max(0, foundingMax - filled)),
     waitlistCount: num(src.waitlistCount),
+    uncapped: src.uncapped == null ? true : bool(src.uncapped, true),
+    wave: isSlotWaveId(str(src.wave)) ? (str(src.wave) as SlotScarcity["wave"]) : waveForFilledCount(filled),
+    foundingFilled: num(src.foundingFilled, Math.min(filled, foundingMax)),
+    foundingMax,
   };
 }
 
@@ -394,13 +416,21 @@ export function parseChallengeConfig(body: unknown): ChallengeConfig {
   const src = rec(body);
   return {
     maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
-    stallionAnnualFee: num(src.stallionAnnualFee, 5000),
+    stallionAnnualFee: num(src.stallionAnnualFee, DEFAULT_WAVE_FEES.foundingTier3Fee),
+    earlyFoundingFee: num(src.earlyFoundingFee ?? src.early_founding_fee, DEFAULT_WAVE_FEES.earlyFoundingFee),
+    foundingTier2Fee: num(src.foundingTier2Fee ?? src.founding_tier2_fee, DEFAULT_WAVE_FEES.foundingTier2Fee),
+    foundingTier3Fee: num(src.foundingTier3Fee ?? src.founding_tier3_fee ?? src.foundingWaveFee, DEFAULT_WAVE_FEES.foundingTier3Fee),
+    growthWaveFee: num(src.growthWaveFee ?? src.growth_wave_fee, DEFAULT_WAVE_FEES.growthWaveFee),
+    openWaveFee: num(src.openWaveFee ?? src.open_wave_fee, DEFAULT_WAVE_FEES.openWaveFee),
+    smallBookMultiplier: num(src.smallBookMultiplier, DEFAULT_WAVE_FEES.smallBookMultiplier),
+    midBookMultiplier: num(src.midBookMultiplier, DEFAULT_WAVE_FEES.midBookMultiplier),
+    commercialBookMultiplier: num(src.commercialBookMultiplier, DEFAULT_WAVE_FEES.commercialBookMultiplier),
     weanlingFee: num(src.weanlingFee, 700),
     yearlingFee: num(src.yearlingFee, 700),
     twoYoEntryFee: num(src.twoYoEntryFee, 1000),
     quarterlySustainingFee: num(src.quarterlySustainingFee, 500),
-    pursePoolSplit: num(src.pursePoolSplit, 70),
-    adminReserveSplit: num(src.adminReserveSplit, 30),
+    pursePoolSplit: num(src.pursePoolSplit ?? src.bonusPoolPct ?? src.bonus_pool_pct, 80),
+    adminReserveSplit: num(src.adminReserveSplit ?? src.adminReservePct ?? src.admin_reserve_pct, 20),
     ownerPayoutPct: num(src.ownerPayoutPct, 80),
     breederPayoutPct: num(src.breederPayoutPct, 10),
     stallionPayoutPct: num(src.stallionPayoutPct, 10),
@@ -495,6 +525,7 @@ function parseCatalogHorse(value: unknown): NominationCatalogHorse | null {
     horseName,
     foalYear: row.foalYear == null ? null : num(row.foalYear),
     sex: str(row.sex) || null,
+    breed: parseHorseBreed(row),
     registrationNumber: str(row.registrationNumber) || null,
     damName: str(row.damName) || null,
     sireName: str(row.sireName) || null,
@@ -643,4 +674,85 @@ export function parseChallengeW9List(body: unknown): ChallengeW9List {
 export function parseChallengeW9Result(body: unknown): ChallengeW9 | null {
   const src = rec(body);
   return parseChallengeW9(src.w9 ?? body);
+}
+
+function isActivityKind(value: string): value is ChallengeActivityKind {
+  return (ACTIVITY_KINDS as readonly string[]).includes(value);
+}
+
+export function parseActivityEvent(value: unknown): ChallengeActivityEvent | null {
+  const row = rec(value);
+  const kindRaw = str(row.kind ?? row.type);
+  const kind = isActivityKind(kindRaw) ? kindRaw : null;
+  const message = str(row.message ?? row.text ?? row.summary);
+  if (!kind || !message) return null;
+  return {
+    id: str(row.id, `${kind}-${str(row.createdAt ?? row.created_at)}`),
+    kind,
+    message,
+    createdAt: str(row.createdAt ?? row.created_at),
+    poolDelta: num(row.poolDelta ?? row.pool_delta ?? row.bonusPoolDelta),
+  };
+}
+
+export function parseActivityFeed(body: unknown): ChallengeActivityFeed {
+  const src = rec(body);
+  const rows = Array.isArray(src.events) ? src.events : Array.isArray(src.activity) ? src.activity : Array.isArray(body) ? body : [];
+  return {
+    events: rows.map(parseActivityEvent).filter((row): row is ChallengeActivityEvent => !!row),
+  };
+}
+
+export function parsePricingQuote(body: unknown): PricingQuote {
+  const src = rec(body);
+  const slotNumber = num(src.slotNumber ?? src.slot_number, 1);
+  const wave = isSlotWaveId(str(src.wave)) ? (str(src.wave) as PricingQuote["wave"]) : waveForFilledCount(Math.max(0, slotNumber - 1));
+  const bookSize = src.bookSize === "small" || src.bookSize === "commercial" || src.bookSize === "mid" ? src.bookSize : "mid";
+  return {
+    role: "stallion",
+    maresBred: num(src.maresBred ?? src.mares_bred, 40),
+    slotNumber,
+    wave,
+    waveLabel: str(src.waveLabel ?? src.wave_label, waveLabel(wave)),
+    bookSize,
+    bookMultiplier: num(src.bookMultiplier ?? src.book_multiplier, 1),
+    baseFee: num(src.baseFee ?? src.base_fee),
+    amount: num(src.amount ?? src.fee ?? src.quote),
+    foundingRenewalLock: bool(src.foundingRenewalLock ?? src.founding_renewal_lock, wave === "early_founding" || wave === "founding_tier2" || wave === "founding_tier3"),
+    lockedRenewalFee: num(src.lockedRenewalFee ?? src.locked_renewal_fee, num(src.amount)),
+    openWaveAmount: num(src.openWaveAmount ?? src.open_wave_amount),
+    renewalSavings: num(src.renewalSavings ?? src.renewal_savings),
+    earlyFoundingSlotsLeft: num(src.earlyFoundingSlotsLeft ?? src.early_founding_slots_left, earlyFoundingSlotsLeft(Math.max(0, slotNumber - 1))),
+  };
+}
+
+export function parseMyStallionSlot(value: unknown): MyStallionSlot | null {
+  const row = rec(value);
+  const slotId = str(row.slotId ?? row.id ?? row.sireSlotId);
+  const stallionName = str(row.stallionName ?? row.stallion_name);
+  if (!slotId || !stallionName) return null;
+  const slotNumber = num(row.slotNumber ?? row.slot_number, 0);
+  const wave = isSlotWaveId(str(row.wave)) ? (str(row.wave) as MyStallionSlot["wave"]) : waveForFilledCount(Math.max(0, slotNumber - 1));
+  const breedRaw = str(row.breed);
+  return {
+    slotId,
+    slotNumber,
+    stallionName,
+    equibaseSireId: str(row.equibaseSireId ?? row.equibase_sire_id),
+    breed: isChallengeBreed(breedRaw) ? breedRaw : "",
+    wave,
+    lockedRenewalFee: num(row.lockedRenewalFee ?? row.locked_renewal_fee),
+    maresBred: num(row.maresBred ?? row.mares_bred),
+    swapsUsed: num(row.swapsUsed ?? row.swaps_used),
+    swapsAllowed: num(row.swapsAllowed ?? row.swaps_allowed, 1),
+    status: str(row.status, "active"),
+  };
+}
+
+export function parseMyStallionSlots(body: unknown): MyStallionSlotList {
+  const src = rec(body);
+  const rows = Array.isArray(src.slots) ? src.slots : Array.isArray(body) ? body : [];
+  return {
+    slots: rows.map(parseMyStallionSlot).filter((row): row is MyStallionSlot => !!row),
+  };
 }

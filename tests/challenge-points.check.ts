@@ -53,14 +53,16 @@ test("top-ten purse weights sum to the division pool", () => {
 test("mock boards cover four divisions and at least forty horses with spec point math", () => {
   assert.ok(mockHorseCount() >= 40);
   const summary = mockPoolSummary(new Date("2026-12-24T12:00:00Z"));
-  assert.equal(summary.bonusPool, 978_600);
+  assert.equal(summary.bonusPool, 1_118_400);
+  assert.equal(summary.pursePoolSplit, 80);
+  assert.equal(summary.adminReserveSplit, 20);
   assert.equal(summary.maxStallionSlots, 50);
   assert.equal(summary.quarter, "2026-Q4");
   assert.equal(summary.quarterStartsOn, "2026-10-01");
   assert.equal(summary.quarterEndsOn, "2026-12-31");
   for (const division of CHALLENGE_DIVISIONS) {
     const board = mockLeaderboard(division, summary.quarter);
-    assert.equal(board.bonusPool, 978_600);
+    assert.equal(board.bonusPool, 1_118_400);
     assert.ok(board.horses.length >= 10);
     assert.equal(board.horses[0].rank, 1);
     assert.ok(board.horses[0].totalPoints >= board.horses[1].totalPoints);
@@ -406,7 +408,9 @@ test("config, catalog, horse profile, and my-barn parsers match backend PR #300"
   assert.equal(barn.divisions[0].rank, 1);
 
   assert.equal(mockChallengeConfig("2026-Q4").maxStallionSlots, 50);
-  assert.equal(mockChallengeConfig("2026-Q4").stallionAnnualFee, 5000);
+  assert.equal(mockChallengeConfig("2026-Q4").stallionAnnualFee, 2500);
+  assert.equal(mockChallengeConfig("2026-Q4").earlyFoundingFee, 500);
+  assert.equal(mockChallengeConfig("2026-Q4").openWaveFee, 5000);
   assert.equal(mockNominationCatalog("2026-Q4").horses[0].eligibleToNominate, true);
   assert.equal(mockMyBarn("2026-Q4").top?.horseName, "Foose Cartel");
   assert.equal(mockPayoutLedger("2026-Q4").horses[0].projectedAmount, 85627.5);

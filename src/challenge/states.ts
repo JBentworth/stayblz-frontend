@@ -76,5 +76,5 @@ export function isExcludedState(code: string | null | undefined, excludedStates:
 export function stateExcludedMessage(code: string | null | undefined): string {
   const name = stateName(code);
   const label = name || "that state";
-  return `Supreme Q nominations are not available for participants in ${label}. Choose the state where you participate, or contact Stayblz if this looks wrong.`;
+  return `Stayblz Racing Challenge nominations are not available for participants in ${label}. Choose the state where you participate, or contact Stayblz if this looks wrong.`;
 }

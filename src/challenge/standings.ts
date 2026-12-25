@@ -31,6 +31,12 @@ function farmKey(horse: AttributedHorse): { id: string; name: string } {
   return { id: "farm:unknown", name: "Farm not listed" };
 }
 
+function breederKey(horse: AttributedHorse): { id: string; name: string } {
+  const name = horse.breederName?.trim();
+  if (name) return { id: `breeder:${slug(name)}`, name };
+  return { id: `breeder-horse:${horse.horseId}`, name: `Breeder of ${horse.horseName}` };
+}
+
 function rankRollups(rows: Omit<ConnectionStanding, "rank">[]): ConnectionStanding[] {
   return rows
     .sort((a, b) => b.totalPoints - a.totalPoints || b.wins - a.wins || a.name.localeCompare(b.name))
@@ -60,8 +66,14 @@ function rollupBy(
       totalPoints: roundPoints(group.horses.reduce((sum, horse) => sum + horse.totalPoints, 0)),
       projectedPayout: Math.round(group.horses.reduce((sum, horse) => sum + horse.projectedPayout, 0) * 100) / 100,
       earnedPayout: Math.round(group.horses.reduce((sum, horse) => sum + (horse.earnedPayout ?? 0), 0) * 100) / 100,
+      breed: sharedBreed(group.horses),
     })),
   );
+}
+
+function sharedBreed(horses: AttributedHorse[]): LeaderboardHorse["breed"] {
+  const breeds = [...new Set(horses.map((horse) => horse.breed).filter(Boolean))];
+  return breeds.length === 1 ? breeds[0] : "";
 }
 
 export function rollupOwners(horses: AttributedHorse[]): ConnectionStanding[] {
@@ -85,6 +97,53 @@ export function rollupFarms(horses: AttributedHorse[]): ConnectionStanding[] {
     const stallionBit = `${sires.length} ${sires.length === 1 ? "stallion" : "stallions"}`;
     return `${stallionBit} · ${group.length} nominated ${group.length === 1 ? "horse" : "horses"}`;
   });
+}
+
+function shareOf(amount: number, pct: number): number {
+  return Math.round(amount * (pct / 100) * 100) / 100;
+}
+
+/** Breeders roll up like owners, with the 10% breeder share of each horse award. */
+export function rollupBreeders(horses: AttributedHorse[], breederSharePct = 10): ConnectionStanding[] {
+  return rollupBy(horses, breederKey, (group) => {
+    const names = group.map((horse) => horse.horseName);
+    return names.length <= 2 ? names.join(" · ") : `${names.slice(0, 2).join(" · ")} +${names.length - 2}`;
+  }).map((row) => ({
+    ...row,
+    projectedPayout: shareOf(row.projectedPayout, breederSharePct),
+    earnedPayout: shareOf(row.earnedPayout, breederSharePct),
+  }));
+}
+
+export function matchesStandingsQuery(query: string, fields: Array<string | null | undefined>): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return fields.some((field) => (field ?? "").toLowerCase().includes(needle));
+}
+
+export function filterLeaderboardHorses(horses: AttributedHorse[], query: string): AttributedHorse[] {
+  return horses.filter((horse) =>
+    matchesStandingsQuery(query, [
+      horse.horseName,
+      horse.ownerName,
+      horse.breederName,
+      horse.sireName,
+      horse.stallionFarmName,
+      horse.damName,
+      horse.breed,
+    ]),
+  );
+}
+
+export function rankNationwideHorses(horses: LeaderboardHorse[]): LeaderboardHorse[] {
+  const ranked = [...horses].sort(
+    (a, b) => b.totalPoints - a.totalPoints || b.wins - a.wins || a.horseName.localeCompare(b.horseName),
+  );
+  return ranked.map((horse, index) => ({ ...horse, rank: index + 1 }));
+}
+
+export function filterConnectionStandings(rows: ConnectionStanding[], query: string): ConnectionStanding[] {
+  return rows.filter((row) => matchesStandingsQuery(query, [row.name, row.subtitle]));
 }
 
 function laterRace(a: LeaderboardHorse["lastRace"], b: LeaderboardHorse["lastRace"]): LeaderboardHorse["lastRace"] {

@@ -112,12 +112,12 @@ export default function HorseChallengeNominate({
   return (
     <section className={cardClass} aria-label="Stayblz Racing Challenge" id="racing-challenge">
       <p className="hc-nominate-kicker">Stayblz Racing Challenge</p>
-      <h2>Supreme Q</h2>
+      <h2>Stayblz Racing Challenge</h2>
       {status === "loading" ? <p>Checking this horse's Challenge status…</p> : null}
       {status === "nominated" ? (
         <>
           <span className="hc-nominate-badge">Nominated this quarter</span>
-          <p>{horseName} is already in the current Supreme Q Racing Challenge.</p>
+          <p>{horseName} is already in the current Stayblz Racing Challenge.</p>
           <div className="hc-nominate-actions">
             <Link className={primaryClass} to="/challenge">
               See Challenge standing
@@ -129,7 +129,7 @@ export default function HorseChallengeNominate({
         <>
           <p>
             {stallion
-              ? `Apply ${horseName} for a Supreme Q stallion slot.`
+              ? `Apply ${horseName} for a Stayblz Racing Challenge stallion slot.`
               : `Nominate ${horseName} to the Stayblz Racing Challenge in one step.`}
           </p>
           <div className="hc-nominate-actions">

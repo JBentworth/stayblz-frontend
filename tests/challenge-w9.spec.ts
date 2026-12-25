@@ -31,15 +31,16 @@ async function drawSignature(page: Page) {
   await page.mouse.up();
 }
 
-test("challenge screens show the 50-stallion cap", async ({ page }) => {
+test("challenge screens show the Founding 50 Wave", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
-  await expect(page.getByText("42 / 50 stallion slots filled")).toBeVisible();
+  await expect(page.getByText("42 / 50", { exact: true })).toBeVisible();
+  await expect(page.getByText("42 / 50 Founding Slots Claimed").first()).toBeVisible();
   await expect(page.locator(".sq-slot-bar").first()).toBeVisible();
   await page.goto("/challenge/nominate");
-  await expect(page.getByText("42 / 50 Slots Filled")).toBeVisible();
-  await expect(page.getByText("8 open")).toBeVisible();
+  await expect(page.getByText("Founding 50 Wave (42 / 50 Founding Slots Claimed)")).toBeVisible();
+  await expect(page.getByText("0 Early Founding slots left")).toBeVisible();
 });
 
 test("native e-sign pad validates consent and accepts typed and drawn signatures", async ({ page }) => {
@@ -50,7 +51,7 @@ test("native e-sign pad validates consent and accepts typed and drawn signatures
   await page.getByLabel("No papers yet — pending registration").check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Participant state").selectOption("OK");
-  await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
+  await page.getByLabel("I accept the official Stayblz Racing Challenge rules (2026-v1)").check();
   await page.getByRole("button", { name: "Continue to e-sign" }).click();
   await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
   await page.getByRole("button", { name: "Sign document" }).click();
@@ -82,10 +83,11 @@ test("payout readiness checklist and W-9 submission hold awards until review", a
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge/payouts");
   const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
+  await expect(page.getByRole("list", { name: "Payout Readiness" })).toBeVisible();
   await expect(readiness.getByRole("heading", { name: "Payout Readiness & W-9 Tax Form" })).toBeVisible();
-  await expect(readiness.getByText("Ownership verified", { exact: true })).toBeVisible();
-  await expect(readiness.getByText("W-9 on file", { exact: true })).toBeVisible();
-  await expect(readiness.getByText("Stripe payout setup", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ownership verified", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Payout Readiness" }).getByText("W-9 on file", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Payout Readiness" }).getByText("Stripe payout setup", { exact: true })).toBeVisible();
   await expect(page.getByText("Held · W-9 required").first()).toBeVisible();
   await expect(readiness.getByLabel("Last 4 digits of SSN or EIN")).toBeVisible();
   await expect(readiness.getByLabel(/social security|full ssn|full ein/i)).toHaveCount(0);

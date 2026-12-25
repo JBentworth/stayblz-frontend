@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchSlotScarcity, isAbortError, submitChallengeSignature, submitNomination } from "./api";
+import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchPricingQuote, fetchSlotScarcity, isAbortError, submitChallengeSignature, submitNomination } from "./api";
+import MaresBredCalculator from "./MaresBredCalculator";
+import { ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, mergeBarnPicks, type BarnPickHorse } from "./barnHorses";
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
 import { challengeUsesMock } from "./config";
@@ -8,10 +10,11 @@ import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
 import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
 import { NOMINATION_AGREEMENT_VERSION, STALLION_ENROLLMENT_VERSION, type ChallengeSignatureDraft } from "./signatureUi";
-import { stallionSlotFillPct } from "./stallionCap";
+import { DEFAULT_MARES_BRED, foundingFillPct, foundingSlotsClaimed, quoteStallionFee, waveFeesFromConfig, waveLabel } from "./wavePricing";
+import type { PricingQuote } from "./types";
 import { US_STATES, isExcludedState, stateExcludedMessage } from "./states";
-import type { AgeCategory, ChallengeConfig, ChallengeSignature, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
-import { isNominateWaitlist } from "./types";
+import type { AgeCategory, ChallengeBreed, ChallengeConfig, ChallengeSignature, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
+import { isChallengeBreed, isNominateWaitlist } from "./types";
 import "./challenge.css";
 
 const STEPS = ["Kind", "Details", "Cart", "E-sign", "Checkout"] as const;
@@ -26,10 +29,15 @@ export default function NominationPage() {
   const [slots, setSlots] = useState<SlotScarcity | null>(null);
   const [config, setConfig] = useState<ChallengeConfig | null>(null);
   const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
+  const [barnHorses, setBarnHorses] = useState<BarnPickHorse[]>([]);
   const [error, setError] = useState("");
   const [step, setStep] = useState(0);
   const [kind, setKind] = useState<"offspring" | "stallion_slot">("offspring");
   const [horseId, setHorseId] = useState("");
+  const [horseName, setHorseName] = useState("");
+  const [horseSex, setHorseSex] = useState("");
+  const [breed, setBreed] = useState<ChallengeBreed>("QH");
+  const [sireName, setSireName] = useState("");
   const [sireSlotId, setSireSlotId] = useState("");
   const [damName, setDamName] = useState("");
   const [foalYear, setFoalYear] = useState(2026);
@@ -49,8 +57,30 @@ export default function NominationPage() {
   const [participantState, setParticipantState] = useState("");
   const [rulesAccepted, setRulesAccepted] = useState(false);
   const [complianceNote, setComplianceNote] = useState("");
+  const [manualMode, setManualMode] = useState(false);
+  const [maresBred, setMaresBred] = useState(DEFAULT_MARES_BRED);
+  const [quote, setQuote] = useState<PricingQuote | null>(null);
 
   const fees = config ?? MOCK_FEES;
+  const picks = barnHorses;
+  const noSiresEnrolled = Boolean((slots && slots.filled === 0) || (catalog && catalog.slots.length === 0));
+
+  const applyPick = (horse: BarnPickHorse, nextCatalog: NominationCatalog | null) => {
+    setManualMode(false);
+    setHorseId(horse.horseId);
+    setHorseName(horse.horseName);
+    setHorseSex(horse.sex);
+    if (isChallengeBreed(horse.breed)) setBreed(horse.breed);
+    setSireName(horse.sireName);
+    setDamName(horse.damName);
+    setFoalYear(horse.foalYear ?? 2026);
+    setAgeCategory(horse.ageCategory ?? ageCategoryFromFoalYear(horse.foalYear));
+    const catalogHorse = matchCatalogHorse(nextCatalog, horse.horseId, horse.horseName);
+    setRegistrationNumber(catalogHorse?.registrationNumber ?? "");
+    setPendingPapers(!catalogHorse?.registrationNumber);
+    const slot = matchCatalogSlot(nextCatalog, null, horse.sireName) ?? nextCatalog?.slots[0] ?? null;
+    setSireSlotId(slot?.sireSlotId ?? "");
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,8 +89,9 @@ export default function NominationPage() {
       fetchChallengeConfig(controller.signal),
       fetchNominationCatalog(controller.signal),
       fetchMySignatures(controller.signal),
+      fetchBarnHorses(controller.signal).catch(() => []),
     ])
-      .then(([nextSlots, nextConfig, nextCatalog, nextSignatures]) => {
+      .then(([nextSlots, nextConfig, nextCatalog, nextSignatures, nextBarn]) => {
         const existing = nextSignatures.signatures.find((row) =>
           query.kind === "stallion_slot" ? row.documentType === "stallion_enrollment" : row.documentType === "nomination_agreement",
         );
@@ -69,6 +100,8 @@ export default function NominationPage() {
         setSlots(nextSlots);
         setConfig(nextConfig);
         setCatalog(nextCatalog);
+        const nextPicks = mergeBarnPicks(nextBarn, nextCatalog);
+        setBarnHorses(nextPicks);
         setQueryNote("");
         setNominatedHorse(null);
         setPreselectedName("");
@@ -88,6 +121,14 @@ export default function NominationPage() {
 
         const requested = query.horseId ? matchCatalogHorse(nextCatalog, query.horseId) : null;
         if (query.horseId && !requested) {
+          const barnMatch = nextPicks.find((horse) => horse.horseId === query.horseId) ?? null;
+          if (barnMatch) {
+            applyPick(barnMatch, nextCatalog);
+            setPreselectedName(barnMatch.horseName);
+            setKind("offspring");
+            setStep(1);
+            return;
+          }
           setHorseId("");
           setQueryNote("This horse is not in your current nomination list. Choose a horse below, or add it to My horses first.");
           const slot = matchCatalogSlot(nextCatalog, query.sireSlotId) ?? nextCatalog.slots[0] ?? null;
@@ -111,12 +152,8 @@ export default function NominationPage() {
 
         const horse = requested ?? firstEligibleHorse(nextCatalog);
         if (horse) {
-          setHorseId(horse.horseId);
-          setDamName(horse.damName ?? "");
-          setFoalYear(horse.foalYear ?? 2026);
-          setAgeCategory(horse.ageCategory ?? "weanling");
-          setRegistrationNumber(horse.registrationNumber ?? "");
-          setPendingPapers(!horse.registrationNumber);
+          const pick = nextPicks.find((item) => item.horseId === horse.horseId) ?? mergeBarnPicks([], { ...nextCatalog, horses: [horse] })[0];
+          if (pick) applyPick(pick, nextCatalog);
           if (requested) {
             setPreselectedName(horse.horseName);
             setKind("offspring");
@@ -126,6 +163,10 @@ export default function NominationPage() {
         const slot =
           matchCatalogSlot(nextCatalog, query.sireSlotId, horse?.sireName) ?? nextCatalog.slots[0] ?? null;
         if (slot) setSireSlotId(slot.sireSlotId);
+        if (query.kind === "offspring") {
+          setKind("offspring");
+          setStep(1);
+        }
       })
       .catch((reason) => {
         if (isAbortError(reason, controller.signal)) return;
@@ -135,21 +176,60 @@ export default function NominationPage() {
   }, [query.horseId, query.kind, query.sireSlotId, query.stallionName]);
 
   const selectedHorse = catalog?.horses.find((horse) => horse.horseId === horseId) ?? null;
-  const slotsFull = Boolean(slots && slots.filled >= slots.max);
+  const selectedPick = picks.find((horse) => horse.horseId === horseId) ?? null;
+  const filledSlots = slots?.filled ?? 0;
+  const localQuote = useMemo(
+    () => quoteStallionFee(filledSlots, maresBred, waveFeesFromConfig(config)),
+    [filledSlots, maresBred, config],
+  );
+  const liveQuote = quote ?? {
+    role: "stallion" as const,
+    maresBred,
+    ...localQuote,
+    waveLabel: waveLabel(localQuote.wave),
+  };
   const cartTotal = useMemo(() => {
-    if (kind === "stallion_slot") return fees.stallionAnnualFee;
+    if (kind === "stallion_slot") return liveQuote.amount;
     return nominationFee(ageCategory, fees) + (autoPay ? fees.quarterlySustainingFee : 0);
-  }, [kind, ageCategory, autoPay, fees]);
+  }, [kind, ageCategory, autoPay, fees, liveQuote.amount]);
+
+  useEffect(() => {
+    if (kind !== "stallion_slot") return;
+    const controller = new AbortController();
+    fetchPricingQuote(maresBred, controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setQuote(next);
+      })
+      .catch((reason) => {
+        if (isAbortError(reason, controller.signal)) return;
+        setQuote(null);
+      });
+    return () => controller.abort();
+  }, [kind, maresBred, filledSlots]);
 
   const pickHorse = (id: string) => {
+    const pick = picks.find((horse) => horse.horseId === id);
+    if (pick) {
+      applyPick(pick, catalog);
+      return;
+    }
     setHorseId(id);
     const horse = catalog?.horses.find((item) => item.horseId === id);
     if (!horse) return;
+    setHorseName(horse.horseName);
+    setHorseSex(horse.sex ?? "");
+    setSireName(horse.sireName ?? "");
     setDamName(horse.damName ?? "");
     setFoalYear(horse.foalYear ?? 2026);
     setAgeCategory(horse.ageCategory ?? "2yo");
     setRegistrationNumber(horse.registrationNumber ?? "");
     setPendingPapers(!horse.registrationNumber);
+  };
+
+  const switchToStallion = () => {
+    setKind("stallion_slot");
+    setStep(1);
+    setError("");
   };
 
   const goToSign = () => {
@@ -160,7 +240,7 @@ export default function NominationPage() {
       return;
     }
     if (!rulesAccepted) {
-      setComplianceNote("Accept the official Supreme Q rules before checkout.");
+      setComplianceNote("Accept the official Stayblz Racing Challenge rules before checkout.");
       return;
     }
     if (isExcludedState(participantState, excludedStates)) {
@@ -180,7 +260,7 @@ export default function NominationPage() {
       return;
     }
     if (!rulesAccepted) {
-      setComplianceNote("Accept the official Supreme Q rules before checkout.");
+      setComplianceNote("Accept the official Stayblz Racing Challenge rules before checkout.");
       setBusy(false);
       return;
     }
@@ -198,7 +278,14 @@ export default function NominationPage() {
       const compliance = complianceFields();
       const next =
         kind === "stallion_slot"
-          ? await submitNomination({ kind, stallionName, equibaseSireId, ...compliance })
+          ? await submitNomination({
+              kind,
+              stallionName: stallionName.trim(),
+              ...(equibaseSireId.trim() ? { equibaseSireId: equibaseSireId.trim() } : {}),
+              breed,
+              maresBred,
+              ...compliance,
+            })
           : await submitNomination({
               kind: "offspring",
               horseId,
@@ -208,6 +295,7 @@ export default function NominationPage() {
               ageCategory,
               registrationNumber: pendingPapers ? undefined : registrationNumber || undefined,
               autoPaySustaining: autoPay,
+              breed,
               ...compliance,
             });
       if (isNominateWaitlist(next)) {
@@ -218,29 +306,6 @@ export default function NominationPage() {
       setStep(4);
     } catch (reason) {
       setError(nominationError(reason, "The nomination could not be submitted."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const joinWaitlist = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const next = await submitNomination({
-        kind: "stallion_slot",
-        stallionName: stallionName || "Waitlist stallion",
-        equibaseSireId: equibaseSireId || "pending",
-        ...(participantState && rulesAccepted ? complianceFields() : {}),
-      });
-      if (isNominateWaitlist(next)) {
-        setWaitlistNote(`Waitlisted. ${next.waitlistCount} on the waitlist.`);
-        return;
-      }
-      setResult(next);
-      setStep(4);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The waitlist request could not be sent.");
     } finally {
       setBusy(false);
     }
@@ -276,7 +341,8 @@ export default function NominationPage() {
     }
   };
 
-  const offspringReady = Boolean(selectedHorse?.eligibleToNominate && horseId && sireSlotId && damName);
+  const horseEligible = selectedHorse ? selectedHorse.eligibleToNominate : Boolean(horseId && horseName);
+  const offspringReady = Boolean(horseEligible && horseId && sireSlotId && damName && !noSiresEnrolled);
   const excludedStates = config?.excludedStates ?? [];
   const rulesVersion = config?.activeRulesVersion || "2026-v1";
   const complianceReady = Boolean(participantState && rulesAccepted);
@@ -297,39 +363,19 @@ export default function NominationPage() {
   return (
     <div className="sq-page">
       <header className="sq-hero">
-        <p className="sq-kicker">Supreme Q Racing Challenge</p>
-        <h1>Nominate a horse</h1>
-        <p className="sq-lede">Apply for a stallion slot or nominate offspring. Pending papers can still enter the cart.</p>
+        <p className="sq-kicker">Stayblz Racing Challenge</p>
+        <h1>{kind === "stallion_slot" ? "Enroll a stallion" : "Nominate a horse"}</h1>
+        <p className="sq-lede">Pick a horse from My horses, or enroll a stallion. Pending papers can still enter the cart.</p>
         {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
         <nav className="sq-subnav" aria-label="Challenge pages">
           <Link to="/challenge">Leaderboard</Link>
           <Link to="/challenge/nominate">Nominate</Link>
           <Link to="/challenge/payouts">Payout ledger</Link>
         </nav>
-        {slots ? (
-          <div className="sq-slot-card">
-            <p className="sq-pool-label">Stallion slots</p>
-            <p className="sq-slot-count">
-              {slots.filled} / {slots.max} Slots Filled
-            </p>
-            <div className="sq-gap sq-slot-bar" aria-hidden="true">
-              <span className="sq-gap-bar" style={{ width: `${stallionSlotFillPct(slots.filled, slots.max)}%` }} />
-            </div>
-            <p className="sq-pool-sub">
-              {slots.open} open · {slots.waitlistCount} waitlisted
-            </p>
-            {slotsFull ? (
-              <button type="button" className="sq-primary" onClick={() => void joinWaitlist()} disabled={busy}>
-                Join the waitlist
-              </button>
-            ) : (
-              <p className="sq-pool-sub">Slots remain open. A full book sends stallion applications to the waitlist.</p>
-            )}
-            {waitlistNote ? <p className="sq-pool-sub">{waitlistNote}</p> : null}
-          </div>
-        ) : null}
       </header>
 
+      <div className="sq-nominate-layout">
+      <div className="sq-nominate-main">
       <ol className="sq-steps" aria-label="Nomination steps">
         {STEPS.map((label, index) => (
           <li key={label} className={index === step ? "is-on" : index < step ? "is-done" : ""}>
@@ -345,7 +391,7 @@ export default function NominationPage() {
       {nominatedHorse ? (
         <section className="sq-panel">
           <h2>{nominatedHorse.horseName} is already nominated</h2>
-          <p>This horse is already in the current Supreme Q Racing Challenge quarter.</p>
+          <p>This horse is already in the current Stayblz Racing Challenge quarter.</p>
           <Link className="sq-primary" to="/challenge">
             See Challenge standing
           </Link>
@@ -360,7 +406,7 @@ export default function NominationPage() {
               Offspring nomination
             </button>
             <button type="button" className={`sq-choice${kind === "stallion_slot" ? " is-on" : ""}`} onClick={() => setKind("stallion_slot")}>
-              Stallion slot · {money(fees.stallionAnnualFee)}
+              Stallion slot · {money(liveQuote.amount)}
             </button>
           </div>
           <button type="button" className="sq-primary" onClick={() => setStep(1)}>
@@ -372,6 +418,13 @@ export default function NominationPage() {
       {!nominatedHorse && step === 1 ? (
         <section className="sq-panel">
           <h2>{kind === "stallion_slot" ? "Stallion slot application" : "Offspring details"}</h2>
+          <label>
+            Breed
+            <select value={breed} onChange={(event) => setBreed(event.target.value as ChallengeBreed)} aria-label="Breed">
+              <option value="QH">Quarter Horse (QH)</option>
+              <option value="TB">Thoroughbred (TB)</option>
+            </select>
+          </label>
           {kind === "stallion_slot" ? (
             <>
               <label>
@@ -379,27 +432,103 @@ export default function NominationPage() {
                 <input value={stallionName} onChange={(event) => setStallionName(event.target.value)} />
               </label>
               <label>
-                Equibase sire id
+                Equibase sire id (optional — we match automatically)
                 <input value={equibaseSireId} onChange={(event) => setEquibaseSireId(event.target.value)} />
               </label>
+              <MaresBredCalculator
+                maresBred={maresBred}
+                quote={liveQuote}
+                filled={filledSlots}
+                config={config}
+                onChange={setMaresBred}
+              />
             </>
           ) : (
             <>
-              <label>
-                Horse
-                <select value={horseId} onChange={(event) => pickHorse(event.target.value)}>
-                  {!horseId ? <option value="">Choose a horse</option> : null}
-                  {(catalog?.horses ?? []).map((horse) => (
-                    <option key={horse.horseId} value={horse.horseId} disabled={!horse.eligibleToNominate}>
-                      {horse.horseName}
-                      {horse.alreadyNominated ? " · already nominated" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {noSiresEnrolled ? (
+                <div className="sq-empty-sire" role="status">
+                  <p>No stallions enrolled yet — enroll your stallion first or check back once stallion slots open.</p>
+                  <button type="button" className="sq-primary" onClick={switchToStallion}>
+                    Switch to Enroll a Stallion ({money(liveQuote.amount)})
+                  </button>
+                </div>
+              ) : null}
+              <div className="sq-horse-picks" aria-label="Pick from My Horses">
+                <h3>Pick from My Horses</h3>
+                {picks.length ? (
+                  <div className="sq-horse-pick-grid">
+                    {picks.map((horse) => (
+                      <button
+                        key={horse.horseId}
+                        type="button"
+                        className={`sq-horse-pick${horse.horseId === horseId && !manualMode ? " is-on" : ""}`}
+                        onClick={() => pickHorse(horse.horseId)}
+                        disabled={horse.alreadyNominated || !horse.eligibleToNominate}
+                        aria-pressed={horse.horseId === horseId && !manualMode}
+                      >
+                        <strong>{horse.horseName}</strong>
+                        <span>
+                          {horse.sex || "Sex not listed"} · {divisionLabelFromSex(horse.sex, horse.ageCategory)}
+                          {horse.breed ? ` · ${horse.breed}` : ""}
+                        </span>
+                        <span>{horse.sireName ? `Sire ${horse.sireName}` : "Sire not listed"}</span>
+                        <span className="sq-row-sub">{horse.horseId}</span>
+                        {horse.alreadyNominated ? <span>Already nominated</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="sq-pool-sub">No horses are in My horses yet. Enter the details manually below.</p>
+                )}
+              </div>
+              <button
+                type="button"
+                className="sq-choice"
+                onClick={() => {
+                  setManualMode(true);
+                  setHorseId("");
+                  setHorseName("");
+                  setHorseSex("");
+                  setSireName("");
+                  setBreed("QH");
+                }}
+              >
+                Or enter horse details manually
+              </button>
+              {manualMode ? (
+                <>
+                  <label>
+                    Horse name
+                    <input
+                      value={horseName}
+                      onChange={(event) => setHorseName(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Horse ID
+                    <input value={horseId} onChange={(event) => setHorseId(event.target.value)} />
+                  </label>
+                  <label>
+                    Sex
+                    <input
+                      value={horseSex}
+                      onChange={(event) => setHorseSex(event.target.value)}
+                      placeholder="filly, colt, gelding…"
+                    />
+                  </label>
+                </>
+              ) : selectedPick || horseName ? (
+                <p className="sq-pool-sub">
+                  Selected {horseName || selectedPick?.horseName} · {horseId}
+                  {horseSex ? ` · ${horseSex}` : ""}
+                  {` · ${divisionLabelFromSex(horseSex, ageCategory)}`}
+                  {sireName ? ` · sire ${sireName}` : ""}
+                </p>
+              ) : null}
               <label>
                 Sire slot
-                <select value={sireSlotId} onChange={(event) => setSireSlotId(event.target.value)}>
+                <select value={sireSlotId} onChange={(event) => setSireSlotId(event.target.value)} disabled={noSiresEnrolled}>
+                  {!sireSlotId ? <option value="">Choose a sire slot</option> : null}
                   {(catalog?.slots ?? []).map((slot) => (
                     <option key={slot.sireSlotId} value={slot.sireSlotId}>
                       {slot.stallionName}
@@ -413,7 +542,15 @@ export default function NominationPage() {
               </label>
               <label>
                 Foal year
-                <input type="number" value={foalYear} onChange={(event) => setFoalYear(Number(event.target.value))} />
+                <input
+                  type="number"
+                  value={foalYear}
+                  onChange={(event) => {
+                    const year = Number(event.target.value);
+                    setFoalYear(year);
+                    setAgeCategory(ageCategoryFromFoalYear(year));
+                  }}
+                />
               </label>
               <label>
                 Age category
@@ -445,7 +582,7 @@ export default function NominationPage() {
               type="button"
               className="sq-primary"
               onClick={() => setStep(2)}
-              disabled={kind === "stallion_slot" ? !stallionName || !equibaseSireId : !offspringReady}
+              disabled={kind === "stallion_slot" ? !stallionName.trim() : !offspringReady}
             >
               Continue
             </button>
@@ -457,10 +594,13 @@ export default function NominationPage() {
         <section className="sq-panel">
           <h2>Nomination cart</h2>
           {kind === "stallion_slot" ? (
-            <p>Stallion annual fee {money(fees.stallionAnnualFee)}</p>
+            <p>
+              {liveQuote.waveLabel} stallion program slot {money(liveQuote.amount)}
+            </p>
           ) : (
             <>
               <p>
+                {horseName ? `${horseName} · ` : ""}
                 {ageCategory === "weanling" ? "Weanling" : ageCategory === "yearling" ? "Yearling" : "2YO Entry"} {money(nominationFee(ageCategory, fees))}
               </p>
               <label className="sq-check">
@@ -491,7 +631,7 @@ export default function NominationPage() {
           </label>
           <label className="sq-check">
             <input type="checkbox" checked={rulesAccepted} onChange={(event) => setRulesAccepted(event.target.checked)} />
-            I accept the official Supreme Q Racing Challenge rules ({rulesVersion})
+            I accept the official Stayblz Racing Challenge rules ({rulesVersion})
           </label>
           {complianceNote ? <p className="sq-error">{complianceNote}</p> : null}
           {participantState && isExcludedState(participantState, excludedStates) ? (
@@ -564,6 +704,47 @@ export default function NominationPage() {
           ) : null}
         </section>
       ) : null}
+      </div>
+      <aside className="sq-nominate-rail" aria-label="Nomination summary">
+        {slots ? (
+          <div className="sq-slot-card">
+            <p className="sq-pool-label">Stallion slots</p>
+            <p className="sq-slot-count">
+              Founding 50 Wave ({foundingSlotsClaimed(slots.filled)} / {slots.foundingMax ?? 50} Founding Slots Claimed)
+            </p>
+            <div className="sq-gap sq-slot-bar" aria-hidden="true">
+              <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slots.filled)}%` }} />
+            </div>
+            <p className="sq-pool-sub">
+              {liveQuote.earlyFoundingSlotsLeft} Early Founding slots left · enrollment stays open after 50
+            </p>
+            <p className="sq-pool-sub">
+              {waveLabel(liveQuote.wave)} entry {money(liveQuote.amount)} for this book size
+            </p>
+            {waitlistNote ? <p className="sq-pool-sub">{waitlistNote}</p> : null}
+          </div>
+        ) : null}
+        <div className="sq-panel">
+          <h2>Live fee summary</h2>
+          <p>
+            {kind === "stallion_slot"
+              ? `${liveQuote.waveLabel} transferable stallion program slot ${money(liveQuote.amount)}`
+              : `${ageCategory === "weanling" ? "Weanling" : ageCategory === "yearling" ? "Yearling" : "2YO Entry"} ${money(nominationFee(ageCategory, fees))}`}
+          </p>
+          {kind === "offspring" ? (
+            <p className="sq-pool-sub">
+              Quarterly sustaining {money(fees.quarterlySustainingFee)}
+              {autoPay ? " · auto-pay on" : " · auto-pay off"}
+            </p>
+          ) : null}
+          <p className="sq-cart-total">Due now {money(cartTotal)}</p>
+          <p className="sq-pool-sub">Official rules {rulesVersion}</p>
+          {participantState ? <p className="sq-pool-sub">Participant state {participantState}</p> : <p className="sq-pool-sub">Choose a US state before checkout.</p>}
+          {horseName ? <p className="sq-pool-sub">Horse {horseName}</p> : null}
+          {signature ? <p className="sq-pool-sub">Signed by {signature.signerLegalName}</p> : <p className="sq-pool-sub">Native Stayblz e-signature is required before checkout.</p>}
+        </div>
+      </aside>
+      </div>
     </div>
   );
 }
