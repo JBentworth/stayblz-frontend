@@ -58,6 +58,8 @@ export interface StallionCard {
   id: string;
   name: string;
   breed: string;
+  /** Quarter Horse split: racing, barrel, performance, or other. Blank until classified. */
+  discipline?: string;
   foaled: number | null;
   color: string;
   heightIn: number | null;

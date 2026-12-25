@@ -10,6 +10,7 @@ import { parseWorkout, workoutPreviewMeta } from "./src/tv/workoutShare.js";
 import {
   HORSE_OG_ID,
   buildHorseShareMeta,
+  isLinkPreviewCrawler,
   mergeHorseOg,
   parseHorseShareForOg,
   previewHorseFromShareId,
@@ -110,7 +111,10 @@ async function horsePreviewResponse(request: Request, id: string): Promise<Respo
   const shell = await loadShell(request);
   if (!shell) return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   const local = previewHorseFromShareId(id);
-  const remote = HORSE_OG_ID.test(id) ? parseHorseShareForOg(id, await loadHorseShare(id)) : null;
+  // People get the app shell immediately. ff_/mn_ ids already carry the horse name
+  // for the first paint; crawlers still wait (up to 2.5s) so shared links keep a card.
+  const crawler = isLinkPreviewCrawler(request.headers.get("user-agent") ?? "");
+  const remote = crawler && HORSE_OG_ID.test(id) ? parseHorseShareForOg(id, await loadHorseShare(id)) : null;
   const horse = mergeHorseOg(local, remote);
   const meta = buildHorseShareMeta(horse, id);
   return htmlResponse(injectShareMeta(shell, meta), !!horse?.name);
@@ -123,7 +127,12 @@ export default async function middleware(request: Request): Promise<Response> {
   }
   const url = new URL(request.url);
   if (url.pathname.startsWith("/h/")) {
-    const horseId = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+    let horseId = "";
+    try {
+      horseId = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+    } catch {
+      horseId = url.pathname.replace(/\/+$/, "").split("/")[2] ?? "";
+    }
     try {
       return await horsePreviewResponse(request, horseId);
     } catch {

@@ -26,6 +26,9 @@ export interface Merchant {
   default_memo: string;
   accept_card: boolean;
   accept_bank: boolean;
+  /** When true, credit-card processing fees are added for the client. Missing means the API has not sent the toggle yet. */
+  pass_card_fees?: boolean;
+  passCardFees?: boolean;
   test: boolean;
 }
 export interface Rate {
@@ -205,6 +208,63 @@ export interface CollectionDraft {
   clientId: string;
 }
 
+export interface AnnaOffer {
+  monthlyCents: number;
+  yearlyCents: number;
+  foundingMonthlyCents: number;
+  foundingMonths: number;
+  plusMonthlyCents: number;
+  monthlySummary: string;
+  yearlySummary: string;
+  foundingSummary: string;
+  plusSummary: string;
+  /** False when the barn has not approved Anna yet. Missing means the API did not say. */
+  approved?: boolean;
+}
+export interface AnnaStatus {
+  name: string;
+  welcome: string;
+  suggestedPrompts: string[];
+  checklist?: { steps: { id: string; label: string; done: boolean; path: string }[]; done: number; total: number };
+  offer?: AnnaOffer;
+}
+export interface HorseStatement {
+  horse: { id: string; name: string; photoUrl: string | null };
+  partners: { clientId: string; name: string; shareBps: number }[];
+  charges: { id: string; description: string; amountCents: number; ownerCents: number; receiptName: string | null; receiptUrl: string | null }[];
+  invoices: { id: string; number: string | null; status: string; totalCents: number }[];
+  entries: { raceDate: string; raceNumber: number | null; track: string }[];
+  results: { raceDate: string; finish: string; track: string }[];
+}
+export interface AnnaPendingRecipient {
+  name: string;
+  amountCents?: number;
+}
+export interface AnnaPendingInvoice {
+  number?: string;
+  clientName?: string;
+  amountCents?: number;
+}
+export interface AnnaTurn {
+  threadId: string;
+  reply: string;
+  pendingAction: {
+    id: string;
+    kind: string;
+    title: string;
+    summary: string;
+    confirmLabel: string;
+    amountCents?: number;
+    feeCents?: number;
+    recipients?: Array<string | AnnaPendingRecipient>;
+    invoices?: AnnaPendingInvoice[];
+  } | null;
+  suggestedPrompts: string[];
+  navigateTo: string | null;
+  highlight: string | null;
+  speaker: string;
+}
+
 const BASE = "/api/workspace/billing";
 
 export function useStableBilling() {
@@ -245,7 +305,10 @@ export function useStableBilling() {
       removeCharge: (id: string) => post<{ ok: true }>(`/charges/${id}/remove`),
       billOwners: (body: { through?: string | null; horseIds?: string[] }) =>
         post<{ invoices: Invoice[]; skipped: { chargeId: string; horseName: string; description: string; amount: number; reason: string }[] }>("/bill-owners", body),
-      invoices: (status = "", clientId = "") => get<{ invoices: Invoice[] }>(`/invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(clientId ? { clientId } : {}) })}`),
+      invoices: (status = "", clientId = "", before = "") =>
+        get<{ invoices: Invoice[]; hasMore?: boolean; nextBefore?: string | null; limit?: number }>(
+          `/invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(clientId ? { clientId } : {}), ...(before ? { before } : {}) })}`,
+        ),
       invoice: (id: string, signal?: AbortSignal) => get<{ invoice: Invoice }>(`/invoices/${id}`, signal),
       createInvoice: (body: Record<string, unknown>) => post<{ invoice: Invoice }>("/invoices", body),
       saveInvoice: (id: string, body: Record<string, unknown>) => put<{ invoice: Invoice }>(`/invoices/${id}`, body),
@@ -270,8 +333,41 @@ export function useStableBilling() {
       collectionTask: (body: { clientId: string; on: string; body: string }) => post<{ ok: true }>("/collections/task", body),
       collectionAsk: (body: { question: string }) => post<{ answer: string }>("/collections/ask", body),
       collectionSettings: (body: CollectionSettings) => put<{ settings: CollectionSettings & { sms: boolean } }>("/collections/settings", body),
+      annaStatus: () => get<AnnaStatus>("/assistant"),
+      annaChat: (body: { message: string; threadId?: string | null }) => post<AnnaTurn>("/assistant/chat", body),
+      annaConfirm: (id: string) => post<{ ok: true; kind: string; result: unknown }>(`/assistant/actions/${id}/confirm`, {}),
+      annaCancel: (id: string) => post<{ ok: true }>(`/assistant/actions/${id}/cancel`, {}),
+      quickbooksConnect: () => post<{ url: string }>("/quickbooks/connect", {}),
+      quickbooksPreview: (body: { source: "qbo" | "desktop"; filename?: string; body?: string; bodyBase64?: string }) => post<{ batchId: string; summary: string }>("/quickbooks/preview", body),
+      quickbooksImport: (batchId: string) => post<{ ok: true; alreadyImported: boolean }>("/quickbooks/import", { batchId, confirm: true }),
+      quickbooksUndo: (batchId: string) => post<{ ok: true }>("/quickbooks/undo", { batchId, confirm: true }),
+      dayRates: () =>
+        get<{
+          explanation: string;
+          rates: {
+            day_rate_cents: number;
+            layup_rate_cents: number | null;
+            overrides?: { scope?: string; label?: string; rateCents?: number; rate_cents?: number }[];
+          } | null;
+        }>("/day-rates"),
+      saveDayRates: (body: { dayRateCents: number; layupRateCents?: number | null }) => post("/day-rates", { ...body, confirm: true }),
+      readPassThrough: (text: string) => post<{ summary: string; lines: { horseName: string; description: string; costCents: number; horseId: string | null }[] }>("/pass-through/read", { text }),
+      savePassThrough: (body: Record<string, unknown>) => post<{ chargeId: string }>("/pass-through", { ...body, confirm: true }),
+      lateFees: () => get<{ explanation: string }>("/late-fees"),
+      saveLateFees: (body: Record<string, unknown>) => post("/late-fees", { ...body, confirm: true }),
+      previewLateFees: () =>
+        post<{ rows?: { invoiceId?: string; number?: string; clientName?: string; amountCents?: number; label?: string }[]; standingRule?: boolean }>("/late-fees/preview", {}),
+      applyLateFees: (body: { acceptedAmountCents?: number; acceptedCount?: number } = {}) =>
+        post<{ created: unknown[] }>("/late-fees/apply", { confirm: true, ...body }),
+      statement: (horseId: string, clientId = "") => get<HorseStatement>(`/statements/${horseId}${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
     };
   }, [stableId]);
 }
 
 export const payLink = (token: string | null | undefined) => (token ? `${window.location.origin}/pay/${token}` : "");
+
+/** Card and bank invoice payments work only after the processor has switched the stable on. */
+export function paymentsReady(merchant: Merchant | null | undefined) {
+  if (!merchant || merchant.status !== "active") return false;
+  return merchant.charges_enabled !== false;
+}

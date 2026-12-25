@@ -33,6 +33,50 @@ export const codeLabel = (c: string) => LIST_CODES.find((x) => x.value === c)?.l
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 type Set_ = (values: Record<string, string>) => void;
 
+const PLACEHOLDER_PERSON = /^(to announced|to be announced|tba|tbd|n\/a|unknown)$/i;
+
+export function personMergeKey(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/[.,]/g, " ")
+    .replace(/\b(jr|junior|sr|senior|ii|iii|iv)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function richerPersonName(a: string, b: string) {
+  if (a.includes(",") && !b.includes(",")) return a;
+  if (b.includes(",") && !a.includes(",")) return b;
+  return a.length >= b.length ? a : b;
+}
+
+function mergePersonRows(rows: PersonRow[]) {
+  const merged = new Map<string, PersonRow>();
+  for (const row of rows) {
+    if (PLACEHOLDER_PERSON.test(row.name.trim())) continue;
+    const key = personMergeKey(row.name) || row.name;
+    const current = merged.get(key);
+    if (!current) {
+      merged.set(key, row);
+      continue;
+    }
+    const rides = current.rides + row.rides;
+    const wins = current.wins + row.wins;
+    merged.set(key, {
+      ...current,
+      name: richerPersonName(current.name, row.name),
+      rides,
+      wins,
+      places: current.places + row.places,
+      winRate: rides ? wins / rides : null,
+      upcoming: current.upcoming + row.upcoming,
+      tracks: Math.max(current.tracks, row.tracks),
+      lastRide: [current.lastRide, row.lastRide].filter(Boolean).sort().at(-1) ?? null,
+    });
+  }
+  return [...merged.values()];
+}
+
 /** Search box text, applied after a short pause in typing. `initial`: from a link (the header search's "?q="). */
 function useSearch(initial = "") {
   const [q, setQ] = useState(initial);
@@ -419,9 +463,12 @@ export function PeopleView({ params, set, onStats }: { params: URLSearchParams; 
       <Coverage meta={meta} noun={kind === "jockey" ? "Jockeys and drivers" : "Trainers"} onRefresh={() => setAttempt((a) => a + 1)} />
       <PagedList<PersonRow, ListPage<PersonRow>>
         key={`${kind}|${codes}|${countries}|${query}|${attempt}`}
-        load={(offset, signal) => formFav.people(kind, { offset, limit: PAGE_SIZE, q: query, codes, countries }, signal)}
+        load={async (offset, signal) => {
+          const page = await formFav.people(kind, { offset, limit: PAGE_SIZE, q: query, codes, countries }, signal);
+          return { ...page, records: mergePersonRows(page.records) };
+        }}
         onPage={setMeta}
-        idOf={(p) => p.name}
+        idOf={(p) => personMergeKey(p.name) || p.name}
         noun={noun}
         empty={meta?.building ? `Gathering ${noun}…` : `No ${noun} match`}
         emptyHint={
@@ -446,7 +493,7 @@ function PersonCard({ person, onOpen }: { person: PersonRow; onOpen: () => void 
       <span className="sd-track">{person.kind}</span>
       <strong className="sd-title">{person.name}</strong>
       <span className="sd-facts">
-        {n(person.rides)} {person.kind === "jockey" ? (person.rides === 1 ? "ride" : "rides") : person.rides === 1 ? "runner" : "runners"} · {n(person.wins)}{" "}
+        Last 30 days: {n(person.rides)} {person.kind === "jockey" ? (person.rides === 1 ? "ride" : "rides") : person.rides === 1 ? "runner" : "runners"} · {n(person.wins)}{" "}
         {person.wins === 1 ? "win" : "wins"} · {pct(person.winRate)} win
       </span>
       <span className="sd-facts">

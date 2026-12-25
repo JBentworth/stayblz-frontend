@@ -437,6 +437,13 @@
   color: var(--gx-text);
   margin-bottom: 4px;
 }
+.bl-empty .bl-actions {
+  justify-content: center;
+  margin-top: 12px;
+}
+.bl-empty .btn {
+  min-height: 44px;
+}
 
 /* Filters */
 .bl-chips {
@@ -573,6 +580,10 @@
   margin-top: 1px;
   accent-color: var(--gx-accent);
   flex: none;
+}
+.bl-field small.bl-error {
+  display: block;
+  margin-top: 4px;
 }
 .bl-card-fields {
   display: grid;
@@ -719,6 +730,20 @@
   font-size: 14px;
   color: var(--gx-muted);
   font-weight: 600;
+}
+.bl-fee-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.bl-fee-lines div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.bl-fee-lines .is-total {
+  font-weight: 700;
 }
 .bl-coupon {
   display: grid;
@@ -1076,7 +1101,7 @@ details.bl-card summary {
 .bl-line-remove {
   width: auto;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1320px) {
   .bl-line-row {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -1554,4 +1579,74 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 }
 @media (min-width: 768px) {
   .bl-client-row .bl-actions { flex: none; }
+}
+
+/* Barn Office extras, QuickBooks, and owner statements */
+.barn-extras,
+.qb-import,
+.owner-statement {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.barn-extras .bl-form,
+.qb-import .bl-actions,
+.owner-statement .bl-list {
+  min-width: 0;
+}
+.barn-extras-rates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-items: end;
+}
+.barn-extras-overrides {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gx-field) 55%, transparent);
+}
+.barn-extras-overrides h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--gx-text);
+}
+.barn-extras .bl-actions,
+.qb-import .bl-actions {
+  align-items: center;
+}
+.barn-extras .anna-card,
+.qb-import .anna-card {
+  margin-top: 4px;
+}
+.owner-statement h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--gx-text);
+}
+.owner-statement img {
+  width: min(160px, 100%);
+  height: auto;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.owner-statement a {
+  color: var(--gx-accent);
+  font-weight: 650;
+  text-decoration: none;
+}
+.owner-statement a:hover { text-decoration: underline; }
+@media (max-width: 720px) {
+  .barn-extras-rates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .barn-extras-rates .btn,
+  .barn-extras .bl-actions .btn,
+  .qb-import .bl-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }

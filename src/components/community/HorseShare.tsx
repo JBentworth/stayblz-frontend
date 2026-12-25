@@ -6,6 +6,7 @@ import Modal from "../Modal";
 import { useBackToClose } from "../ui/useBackToClose";
 import { PlayIcon } from "../marketplace/ListingMedia";
 import {
+  ageYearsLabel,
   racingSexLabel,
   community,
   errorText,
@@ -275,7 +276,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       <header className="cm-hv-title">
         <StatusBadge status={horse.status} />
         <h2>{horse.name}</h2>
-        <p>{[horse.breed, age !== null ? `${age} yrs` : "", horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
+        <p>{[horse.breed, ageYearsLabel(age), horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
       </header>
 
       <dl className="cm-hv-stats">

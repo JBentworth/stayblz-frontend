@@ -1,0 +1,31 @@
+.ch-sire { min-width: 0; }
+.ch-sire-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ch-sire-name { margin: 0; font-size: 1.05rem; font-weight: 750; overflow-wrap: anywhere; }
+.ch-sire .cm-facts dd { font-variant-numeric: tabular-nums; }
+.ch-sire-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font-weight: 650;
+  text-decoration: none;
+  width: fit-content;
+  max-width: 100%;
+}
+.ch-sire-matches { display: flex; flex-direction: column; gap: 8px; }
+.ch-sire-matches a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+.ch-sire-matches small { display: block; color: var(--gx-muted); font-weight: 500; }
+@media (max-width: 720px) {
+  .ch-sire-link { width: 100%; }
+}

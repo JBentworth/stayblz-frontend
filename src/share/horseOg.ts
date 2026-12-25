@@ -4,6 +4,7 @@
  * beyond atob / TextDecoder, which Edge and Node both provide.
  */
 import type { ShareMeta } from "./ogDocument";
+import { decodeHorseShareId, horseSharePagePath, isHorseShareId, parseRaceHorseShareId } from "./horseShareId";
 import { SHARE_ORIGIN } from "./links";
 
 const DEFAULT_SHARE_IMAGE = "https://stayblz-app.com/share/stayblz-og.png";
@@ -11,7 +12,19 @@ const DEFAULT_SHARE_IMAGE_WIDTH = 1200;
 const DEFAULT_SHARE_IMAGE_HEIGHT = 630;
 const SITE = "https://stayblz-app.com";
 
-export const HORSE_OG_ID = /^[A-Za-z0-9_-]{1,480}$/;
+/** @deprecated Use isHorseShareId. Kept so middleware can keep asking whether an id is safe. */
+export const HORSE_OG_ID = { test: isHorseShareId };
+
+/**
+ * Link-preview bots read Open Graph tags from the first HTML. People opening /h/
+ * in a browser do not, so the page shell should not wait on the share API.
+ */
+const LINK_PREVIEW_CRAWLER =
+  /facebookexternalhit|facebot|meta-externalagent|twitterbot|linkedinbot|slackbot|discordbot|whatsapp|telegrambot|applebot|pinterest|embedly|iframely|vkshare|redditbot|googlebot|bingbot|duckduckbot|yandex|baiduspider|semrushbot|ahrefsbot|dotbot|mj12bot|petalbot|bytespider/i;
+
+export function isLinkPreviewCrawler(userAgent: string): boolean {
+  return LINK_PREVIEW_CRAWLER.test(userAgent);
+}
 
 export type HorseOgPreview = {
   id: string;
@@ -89,8 +102,9 @@ function photoFrom(value: unknown): string | null {
 }
 
 /** Decode an ff_ or mn_ id. Null when the id is not a self-contained horse card. */
-export function previewHorseFromShareId(id: string): HorseOgPreview | null {
-  if (!HORSE_OG_ID.test(id)) return null;
+export function previewHorseFromShareId(raw: string): HorseOgPreview | null {
+  const id = decodeHorseShareId(raw);
+  if (!isHorseShareId(id)) return null;
   if (id.startsWith("ff_")) {
     const body = readJson(id.slice(3));
     const name = text(body?.name, 80);
@@ -122,6 +136,20 @@ export function previewHorseFromShareId(id: string): HorseOgPreview | null {
       photoUrl: null,
       raceData: false,
       code: null,
+    };
+  }
+  const race = parseRaceHorseShareId(id);
+  if (race) {
+    return {
+      id,
+      name: race.name,
+      breed: "",
+      trainer: "",
+      starts: null,
+      wins: null,
+      photoUrl: null,
+      raceData: true,
+      code: race.code,
     };
   }
   return {
@@ -173,7 +201,8 @@ function clip(value: string, max: number): string {
 }
 
 export function canonicalHorseOgUrl(id: string): string {
-  return HORSE_OG_ID.test(id) ? `${SHARE_ORIGIN}/h/${encodeURIComponent(id)}` : `${SHARE_ORIGIN}/`;
+  const path = horseSharePagePath(id);
+  return path ? `${SHARE_ORIGIN}${path}` : `${SHARE_ORIGIN}/`;
 }
 
 export function buildHorseShareMeta(horse: HorseOgPreview | null, id: string): ShareMeta {
