@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { stallionsApi } from "../components/stallions/api";
 import type { MyStallion } from "../components/stallions/types";
 import { useWorkspace } from "../workspace";
@@ -26,6 +26,7 @@ import {
   STATUS_LABEL,
 } from "./labels";
 import PrivateImage from "./PrivateImage";
+import ReproSheet from "./ReproSheet";
 import SharePanel from "./SharePanel";
 import TimingPanel from "./TimingPanel";
 import UltrasoundScan from "./UltrasoundScan";
@@ -102,6 +103,8 @@ export default function MareDetail({ horseId }: { horseId: string }) {
   const [method, setMethod] = useState<BreedingMethod>("cooled_ai");
   const [pref, setPref] = useState<InductionPref>("deslorelin");
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [checkOpen, setCheckOpen] = useState(params.get("check") === "1");
 
   const reload = () => {
     if (!stableId) return;
@@ -149,6 +152,8 @@ export default function MareDetail({ horseId }: { horseId: string }) {
       setPendingFiles([]);
       setEditingId(null);
       setDraft(emptyCheck());
+      setCheckOpen(false);
+      if (params.get("check")) setParams({}, { replace: true });
       reload();
     } catch (reason) {
       setError(reproError(reason, "The mare check couldn't be saved."));
@@ -180,7 +185,8 @@ export default function MareDetail({ horseId }: { horseId: string }) {
         <div className="rp-actions">
           <Link className="rp-btn" to="/workspace/reproduction?tab=mares">All mares</Link>
           <button type="button" className="rp-btn" onClick={() => setWalkOpen(true)}>Live Ultrasound AI</button>
-          <button type="button" className="rp-btn is-primary" onClick={() => setShareOpen(true)}>Share Client Update</button>
+          <button type="button" className="rp-btn is-primary" onClick={() => { setEditingId(null); setDraft(emptyCheck()); setCheckOpen(true); }}>Log mare check</button>
+          <button type="button" className="rp-btn" onClick={() => setShareOpen(true)}>Share Client Update</button>
         </div>
       </header>
       {error ? <p role="alert">{error}</p> : null}
@@ -226,45 +232,46 @@ export default function MareDetail({ horseId }: { horseId: string }) {
         }}
       />
 
-      <section className="rp-card gx-glass">
-        <h2>{editingId ? "Edit mare check" : "Log mare check"}</h2>
-        <CheckFields draft={draft} setDraft={setDraft} cycles={data.cycles} />
-        <div className="rp-fields">
-          <div className="rp-field">
-            <label htmlFor="rp-method">Breeding method for timing</label>
-            <select id="rp-method" value={method} onChange={(e) => setMethod(e.target.value as BreedingMethod)}>
-              {METHOD_ORDER.map((id) => <option key={id} value={id}>{METHOD_LABEL[id]}</option>)}
-            </select>
+      {checkOpen ? (
+        <ReproSheet title={editingId ? "Edit mare check" : "Log mare check"} onClose={() => { setCheckOpen(false); setEditingId(null); }} wide>
+          <CheckFields draft={draft} setDraft={setDraft} cycles={data.cycles} />
+          <div className="rp-fields">
+            <div className="rp-field">
+              <label htmlFor="rp-method">Breeding method for timing</label>
+              <select id="rp-method" value={method} onChange={(e) => setMethod(e.target.value as BreedingMethod)}>
+                {METHOD_ORDER.map((id) => <option key={id} value={id}>{METHOD_LABEL[id]}</option>)}
+              </select>
+            </div>
+            <div className="rp-field">
+              <label htmlFor="rp-pref">Induction preference</label>
+              <select id="rp-pref" value={pref} onChange={(e) => setPref(e.target.value as InductionPref)}>
+                <option value="deslorelin">Deslorelin</option>
+                <option value="natural">Natural</option>
+                <option value="hcg">hCG</option>
+              </select>
+            </div>
           </div>
-          <div className="rp-field">
-            <label htmlFor="rp-pref">Induction preference</label>
-            <select id="rp-pref" value={pref} onChange={(e) => setPref(e.target.value as InductionPref)}>
-              <option value="deslorelin">Deslorelin</option>
-              <option value="natural">Natural</option>
-              <option value="hcg">hCG</option>
-            </select>
+          <div className="rp-actions">
+            <label className="rp-btn">
+              Add ultrasound photo
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/*"
+                capture="environment"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) setPendingFiles((current) => [...current, file]);
+                }}
+              />
+            </label>
+            <button type="button" className="rp-btn is-primary" disabled={busy} onClick={() => void saveCheck()}>
+              {busy ? "Saving…" : "Save check"}
+            </button>
           </div>
-        </div>
-        <div className="rp-actions">
-          <label className="rp-btn">
-            Add ultrasound photo
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/*"
-              capture="environment"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) setPendingFiles((current) => [...current, file]);
-              }}
-            />
-          </label>
-          <button type="button" className="rp-btn is-primary" disabled={busy} onClick={() => void saveCheck()}>
-            {busy ? "Saving…" : "Save check"}
-          </button>
-        </div>
-        {pendingFiles.length ? <p className="rp-muted">{pendingFiles.length} photo{pendingFiles.length === 1 ? "" : "s"} will upload after save.</p> : null}
-      </section>
+          {pendingFiles.length ? <p className="rp-muted">{pendingFiles.length} photo{pendingFiles.length === 1 ? "" : "s"} will upload after save.</p> : null}
+        </ReproSheet>
+      ) : null}
 
       <TimingPanel
         stableId={stableId}
@@ -323,6 +330,7 @@ export default function MareDetail({ horseId }: { horseId: string }) {
                   onClick={() => {
                     setEditingId(check.id);
                     setDraft(draftFrom(check));
+                    setCheckOpen(true);
                   }}
                 >
                   Edit
@@ -540,6 +548,7 @@ function CycleEditor({
         ))}
       </ul>
       {open ? (
+        <ReproSheet title={editing ? "Edit cycle" : "New cycle"} onClose={() => setOpen(false)} wide>
         <div className="rp-form">
           <div className="rp-fields">
             <div className="rp-field">
@@ -635,6 +644,7 @@ function CycleEditor({
             <button type="button" className="rp-btn" onClick={() => setOpen(false)}>Close</button>
           </div>
         </div>
+        </ReproSheet>
       ) : null}
     </section>
   );

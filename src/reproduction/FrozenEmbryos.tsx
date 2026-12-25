@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import Modal from "../components/Modal";
+import ReproSheet from "./ReproSheet";
 import { stallionsApi } from "../components/stallions/api";
 import type { MyStallion } from "../components/stallions/types";
 import { useEffect } from "react";
-import { moneyCents, showDay, todayDay } from "./format";
+import { moneyCents, showDay, tankLabel, todayDay } from "./format";
 import { FROZEN_ORIGIN_LABEL, FROZEN_SEX_LABEL, FROZEN_STATUS_LABEL } from "./labels";
 import type { FrozenEmbryo, FrozenOrigin, FrozenSex, FrozenStatus, Mare } from "./types";
 
@@ -182,7 +182,7 @@ export default function FrozenEmbryos({
                   <span className="rp-pill">{FROZEN_SEX_LABEL[item.sex]}</span>
                 </div>
                 <p className="rp-muted">
-                  {item.labName || "Lab not set"} · Tank {item.tankName || "—"} · Canister {item.canister || "—"} · Cane {item.caneCode || "—"} · Straw {item.strawId || "—"}
+                  {item.labName || "Lab not set"} · {tankLabel(item.tankName)} · Canister {item.canister || "—"} · Cane {item.caneCode || "—"} · Straw {item.strawId || "—"}
                 </p>
                 <p className="rp-muted">Frozen {showDay(item.freezeDate)}{item.acquisitionCostCents != null ? ` · ${moneyCents(item.acquisitionCostCents)}` : ""}</p>
               </div>
@@ -199,9 +199,8 @@ export default function FrozenEmbryos({
         ))}
       </ul>
       {formOpen ? (
-        <Modal onClose={() => setFormOpen(false)} label={editing ? "Edit frozen embryo" : "Add frozen embryo"} className="modal-wide rp-modal">
+        <ReproSheet title={editing ? "Edit frozen embryo" : "Add frozen embryo"} onClose={() => setFormOpen(false)} wide>
           <div className="rp-form">
-            <h2>{editing ? "Edit frozen embryo" : "Add frozen embryo"}</h2>
             <div className="rp-fields">
               <div className="rp-field">
                 <label htmlFor="fe-own">Ownership</label>
@@ -295,12 +294,11 @@ export default function FrozenEmbryos({
               <button type="button" className="rp-btn" onClick={() => setFormOpen(false)}>Close</button>
             </div>
           </div>
-        </Modal>
+        </ReproSheet>
       ) : null}
       {transferId ? (
-        <Modal onClose={() => setTransferId(null)} label="Thaw and transfer to recip" className="rp-modal">
+        <ReproSheet title="Thaw & Transfer to Recip" onClose={() => setTransferId(null)}>
           <div className="rp-form">
-            <h2>Thaw & Transfer to Recip</h2>
             <div className="rp-field">
               <label htmlFor="fe-recip">Recipient mare</label>
               <select id="fe-recip" value={recipHorseId} onChange={(e) => setRecipHorseId(e.target.value)}>
@@ -334,7 +332,7 @@ export default function FrozenEmbryos({
               <button type="button" className="rp-btn" onClick={() => setTransferId(null)}>Cancel</button>
             </div>
           </div>
-        </Modal>
+        </ReproSheet>
       ) : null}
     </>
   );

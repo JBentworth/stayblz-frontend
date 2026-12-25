@@ -136,7 +136,17 @@ test("workspace and reproduction overview load from the staff API", async ({ pag
   await page.getByRole("button", { name: "Frozen Embryos" }).click();
   await expect(page.getByRole("heading", { name: "ICSI & frozen embryos" })).toBeVisible();
   await expect(page.getByText("Silver Mare × Dash stallion")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Thaw & Transfer to Recip" })).toBeVisible();
+  await expect(page.getByText("Tank A", { exact: false })).toBeVisible();
+  await expect(page.getByText("Tank Tank A")).toHaveCount(0);
+  await page.getByRole("button", { name: "Thaw & Transfer to Recip" }).click();
+  const transfer = page.getByRole("dialog", { name: "Thaw & Transfer to Recip" });
+  await expect(transfer).toBeVisible();
+  await expect(transfer.getByRole("button", { name: "Close" })).toBeVisible();
+  const transferPad = await transfer.locator(".rp-sheet").evaluate((el) => getComputedStyle(el).paddingLeft);
+  expect(Number.parseFloat(transferPad)).toBeGreaterThanOrEqual(20);
+  const dateBorder = await transfer.locator("#fe-tdate").evaluate((el) => getComputedStyle(el).borderTopWidth);
+  expect(Number.parseFloat(dateBorder)).toBeGreaterThan(0);
+  await transfer.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Mares" }).click();
   await expect(page.getByRole("link", { name: /Silver Mare/ })).toBeVisible();
   await page.getByRole("link", { name: /Silver Mare/ }).click();

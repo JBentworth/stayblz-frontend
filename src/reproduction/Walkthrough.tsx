@@ -127,7 +127,7 @@ export default function Walkthrough({
       <div className="rp-walk-bar">
         <strong>Live palp walkthrough{horseName ? ` · ${horseName}` : ""}</strong>
         <button type="button" className="rp-btn" onClick={() => setMuted((value) => !value)}>{muted ? "Unmute" : "Mute"}</button>
-        <button type="button" className="rp-btn" onClick={onClose}>Close</button>
+        <button type="button" className="rp-sheet-close" aria-label="Close" onClick={onClose}>×</button>
       </div>
       {cameraError ? (
         <div className="rp-walk-fallback">

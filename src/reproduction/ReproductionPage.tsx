@@ -154,7 +154,11 @@ export default function ReproductionPage() {
         <OverviewView
           overview={overview}
           names={names}
-          onCheck={() => setParams({ tab: "mares" })}
+          onCheck={() => {
+            const first = mares.find((mare) => mare.reproductiveStatus !== "archived");
+            if (first) navigate(`/workspace/reproduction/mares/${first.memberHorseId}?check=1`);
+            else setParams({ tab: "mares" });
+          }}
           onWalk={() => setWalkOpen(true)}
           onShare={() => setParams({ tab: "mares" })}
         />
@@ -779,7 +783,10 @@ function PregnancyDetail({
             <Link className="rp-btn is-primary" to={`/inventory/${detail.foaling.createdMemberHorseId}`}>Open foal in inventory</Link>
           ) : (
             <>
-              <input aria-label="Foal name" placeholder="Foal name" value={foalName} onChange={(e) => setFoalName(e.target.value)} />
+              <div className="rp-field">
+                <label htmlFor="rp-foal-name">Foal name</label>
+                <input id="rp-foal-name" placeholder="Foal name" value={foalName} onChange={(e) => setFoalName(e.target.value)} />
+              </div>
               <button type="button" className="rp-btn is-primary" onClick={() => void api.createFoal(detail.foaling!.id, foalName || undefined).then(onReload)}>
                 Create foal in inventory
               </button>

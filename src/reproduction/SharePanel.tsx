@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import Modal from "../components/Modal";
+import ReproSheet from "./ReproSheet";
 import { useReproApi } from "./api";
 import { reproError } from "./errors";
 import { shareUrl, showWhen } from "./format";
@@ -99,9 +99,8 @@ export default function SharePanel({
   };
 
   return (
-    <Modal onClose={onClose} label="Share update with client" className="modal-wide">
+    <ReproSheet title="Share with client" label="Share update with client" onClose={onClose} wide>
       <div className="rp-form">
-        <h2>Share with client</h2>
         <p className="rp-muted">The report stays private until you create a link. Recipients do not need a Stayblz account.</p>
         {error ? <p role="alert">{error}</p> : null}
         {notice ? <p role="status">{notice}</p> : null}
@@ -193,6 +192,6 @@ export default function SharePanel({
           ))}
         </ul>
       </div>
-    </Modal>
+    </ReproSheet>
   );
 }

@@ -1,5 +1,11 @@
 import { fmtDateTime, fmtDay } from "../appTime";
 
+export function tankLabel(name: string | null | undefined) {
+  const trimmed = (name ?? "").trim();
+  if (!trimmed) return "Tank —";
+  return /^tank\b/i.test(trimmed) ? trimmed : `Tank ${trimmed}`;
+}
+
 export function moneyCents(cents: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
