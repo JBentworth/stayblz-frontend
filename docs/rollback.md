@@ -1,5 +1,8 @@
 # Rollback
 
+## SB-064 Top 20 initials, Surface Good, and scratch start counts
+Before merge, `main` was `dc896e11b597362163fbafcfd3b9aeacf707a1a5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores sentence-case after initials such as `Elba I.`, the race surface field that could show **Surface Good**, and career start counts that included scratches. No schema, flag, or production data change.
+
 ## SB-067 Stayblz AI sheet help-panel overflow
 Before merge, `main` was `e8dc2e686ebffe9a4844a7df435c2ec33b2f5dc7`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Stayblz AI sheet scroll containment, the 32px **Got it** control, and header buttons without `title` tooltips. Streaming chat, two-way voice, keyboard lift, the one-row composer, the SB-066 prompt placement, and the SB-054 Claim Game load timeouts stay. No schema, flag, or production data change.
 
