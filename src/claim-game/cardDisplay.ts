@@ -16,6 +16,21 @@ export function isAbortError(reason: unknown, signal?: AbortSignal | null): bool
   return name === "AbortError";
 }
 
+/** Abort when any of the given signals abort. */
+export function mergeAbortSignals(...signals: Array<AbortSignal | null | undefined>): AbortSignal {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  for (const signal of signals) {
+    if (!signal) continue;
+    if (signal.aborted) {
+      controller.abort();
+      return controller.signal;
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  }
+  return controller.signal;
+}
+
 function cleanLabel(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
+import { DATA_TIMEOUT_MS, runTimed } from "../components/load/useTimedLoad";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
-import { isAbortError } from "./cardDisplay";
+import { mergeAbortSignals } from "./cardDisplay";
 import Gate from "./Gate";
 import { CLAIM_GAME_PRICE, billingHref, subscriptionPrice, type ClaimStatus } from "./parse";
 import { IncludedToggle } from "./ValueExplainer";
@@ -16,13 +17,18 @@ export default function ClaimGamePage() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState<ClaimStatus | null>(null);
   const [payHref, setPayHref] = useState("");
+  const loadGen = useRef(0);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const load = useCallback(async (unmount?: AbortSignal) => {
+    const mine = ++loadGen.current;
     setPhase("loading");
     setError("");
     try {
-      const next = await claimApi.status(signal);
-      if (signal?.aborted) return;
+      const next = await runTimed(
+        (signal) => claimApi.status(mergeAbortSignals(signal, unmount)),
+        DATA_TIMEOUT_MS,
+      );
+      if (mine !== loadGen.current || unmount?.aborted) return;
       if (!next) {
         setStatus(null);
         setPhase("missing");
@@ -32,7 +38,7 @@ export default function ClaimGamePage() {
       setPayHref(next.hasPaymentMethod ? "" : next.billingReturnPath);
       setPhase("ready");
     } catch (reason) {
-      if (isAbortError(reason, signal)) return;
+      if (mine !== loadGen.current || unmount?.aborted) return;
       const href = paymentRequired(reason);
       if (href) {
         setPayHref(href);
@@ -53,7 +59,10 @@ export default function ClaimGamePage() {
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
-    return () => controller.abort();
+    return () => {
+      loadGen.current += 1;
+      controller.abort();
+    };
   }, [load]);
 
   const onPayment = useCallback((href: string) => {
