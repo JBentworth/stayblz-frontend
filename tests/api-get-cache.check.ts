@@ -35,6 +35,9 @@ test("GET cache keys keep workspace headers apart and skip auth reads", () => {
   assert.equal(getCacheTtlMs("/api/ai/status"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/notifications/settings"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/community/me"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/updates?limit=12"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/ai/assistant/reminders"), STATUS_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/workspaces"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/messages/unread?since=1"), GET_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/stayblz-data/formfav/overview?track="), DASHBOARD_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/dashboard/growth"), DASHBOARD_CACHE_TTL_MS);

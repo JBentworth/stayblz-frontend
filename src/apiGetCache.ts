@@ -15,7 +15,10 @@ const SHELL_STATUS_PREFIXES = [
   "/api/features",
   "/api/tv/status",
   "/api/notifications/settings",
+  "/api/notifications/alerts",
   "/api/community/me",
+  "/api/updates",
+  "/api/workspaces",
 ];
 
 const DASHBOARD_PREFIXES = [

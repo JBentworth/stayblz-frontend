@@ -49,6 +49,8 @@ import {
 } from "./tabBar";
 import { AiProvider } from "../ai/context";
 import { afterShellIdle } from "../shellIdle";
+import { noteNavigationIntent } from "../lazyPages";
+import { preloadForPath } from "../routePreload";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
 import AiDrawer from "../ai/AiDrawer";
 import StayblzAiOrb from "../ai/StayblzAiOrb";
@@ -490,6 +492,28 @@ function LayoutFrame() {
 
   useEffect(() => {
     void loadFeatures();
+  }, []);
+
+  // Warm the destination as soon as a link is aimed at, and keep background page
+  // downloads from competing with the click that is about to change route.
+  useEffect(() => {
+    const warm = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      const link = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link) return;
+      const href = link.getAttribute("href") || "";
+      if (!href.startsWith("/") || href.startsWith("//")) return;
+      if (event.type === "pointerdown" || event.type === "click") noteNavigationIntent();
+      preloadForPath(href);
+    };
+    document.addEventListener("pointerdown", warm, true);
+    document.addEventListener("pointerenter", warm, true);
+    document.addEventListener("focusin", warm);
+    return () => {
+      document.removeEventListener("pointerdown", warm, true);
+      document.removeEventListener("pointerenter", warm, true);
+      document.removeEventListener("focusin", warm);
+    };
   }, []);
 
   // Press "/" anywhere (outside a text field) to jump to search.
@@ -1094,9 +1118,9 @@ function LayoutFrame() {
               </div>
             )}
             <div className="ws-page gx-page">
+              <PushOptInPrompt />
               {/* A page whose file is still arriving: the menu stays, a quiet placeholder holds its place. */}
               <Suspense fallback={<PageLoading />}>
-                <PushOptInPrompt />
                 <Outlet />
               </Suspense>
             </div>

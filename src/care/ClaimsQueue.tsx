@@ -33,11 +33,22 @@ export default function ClaimsQueue() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
 
-  function load(next = status) {
-    return care.claims(next).then((r) => setClaims(r.claims ?? [])).catch((e) => setError(errorText(e, "Claims couldn't be loaded.")));
+  function load(next = status, signal?: AbortSignal) {
+    return care.claims(next, signal).then((r) => {
+      if (signal?.aborted) return;
+      setClaims(r.claims ?? []);
+      setError("");
+    }).catch((e) => {
+      if (signal?.aborted) return;
+      setClaims([]);
+      setError(errorText(e, "Claims couldn't be loaded."));
+    });
   }
   useEffect(() => {
-    void load(status);
+    const controller = new AbortController();
+    setClaims(null);
+    void load(status, controller.signal);
+    return () => controller.abort();
   }, [status]);
 
   async function decide(claim: StaffClaim, decision: "document" | "reject") {
@@ -105,11 +116,22 @@ export function TransfersQueue() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
 
-  function load(next = status) {
-    return care.transfers(next).then((r) => setRows(r.transfers ?? [])).catch((e) => setError(errorText(e, "Transfers couldn't be loaded.")));
+  function load(next = status, signal?: AbortSignal) {
+    return care.transfers(next, signal).then((r) => {
+      if (signal?.aborted) return;
+      setRows(r.transfers ?? []);
+      setError("");
+    }).catch((e) => {
+      if (signal?.aborted) return;
+      setRows([]);
+      setError(errorText(e, "Transfers couldn't be loaded."));
+    });
   }
   useEffect(() => {
-    void load(status);
+    const controller = new AbortController();
+    setRows(null);
+    void load(status, controller.signal);
+    return () => controller.abort();
   }, [status]);
 
   async function decide(row: OwnershipTransfer, decision: "approve" | "reject" | "dispute") {
@@ -166,7 +188,17 @@ export function EvidenceQueue() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    care.evidence().then((r) => setRows(r.evidence ?? [])).catch((e) => setError(errorText(e, "Evidence couldn't be loaded.")));
+    const controller = new AbortController();
+    care.evidence(controller.signal).then((r) => {
+      if (controller.signal.aborted) return;
+      setRows(r.evidence ?? []);
+      setError("");
+    }).catch((e) => {
+      if (controller.signal.aborted) return;
+      setRows([]);
+      setError(errorText(e, "Evidence couldn't be loaded."));
+    });
+    return () => controller.abort();
   }, []);
 
   return (

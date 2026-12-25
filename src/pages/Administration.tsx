@@ -47,12 +47,12 @@ function useAdminList<T>(path: string, pick: (body: Record<string, unknown>) => 
         if (!controller.signal.aborted) setState({ data: pick(body), loading: false, error: "" });
       })
       .catch((reason) => {
-        if (!controller.signal.aborted)
-          setState((s) => ({
-            ...s,
-            loading: false,
-            error: reason instanceof Error ? reason.message : "This list could not be loaded.",
-          }));
+        if (controller.signal.aborted) return;
+        setState((s) => ({
+          ...s,
+          loading: false,
+          error: reason instanceof Error ? reason.message : "This list could not be loaded.",
+        }));
       });
     return () => controller.abort();
     // `pick` is a fixed mapper per call site, so it is not a dependency.
