@@ -93,3 +93,8 @@ export function hasBlackTypeCopy(entry: ClaimEntry): boolean {
       entry.firstDamText.trim(),
   );
 }
+
+/** My Targets shows only flags that are true. Empty `No` / `—` rows stay off the card. */
+export function populatedBlackTypeRows(entry: ClaimEntry): BlackTypeRow[] {
+  return blackTypeRows(entry).filter((row) => row.value === true);
+}

@@ -21,6 +21,8 @@
   .cg-scout-pills,
   .cg-pick,
   .cg-target,
+  .cg-target-links,
+  .cg-target-snap,
   .cg-why-copy,
   .cg-pick-actions,
   .cg-watch,
@@ -690,6 +692,9 @@
   border-radius: 20px;
   border: 1px solid var(--gx-border);
 }
+.cg-target {
+  grid-template-columns: minmax(0, 1fr);
+}
 .cg-pick-top {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1096,6 +1101,64 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
+}
+.cg-target-name {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 1.15rem;
+  font-weight: 750;
+  overflow-wrap: break-word;
+}
+.cg-target-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.cg-equibase-link {
+  font-weight: 600;
+  color: var(--gx-text-2);
+}
+.cg-target-snap {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.cg-target-snap-row {
+  display: grid;
+  grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+  gap: 4px 10px;
+  min-width: 0;
+}
+.cg-target-snap dt {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cg-target-snap dd {
+  margin: 0;
+  color: var(--gx-text);
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.cg-bt-empty {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+}
+.cg-target .cg-claim-pill {
+  grid-column: 1;
+  justify-self: start;
+}
+.cg-target .cg-why-pills li {
+  min-height: 32px;
+  height: auto;
+  align-self: start;
 }
 .cg-status-pill {
   display: inline-flex;
@@ -1367,6 +1430,11 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   .cg-pick-list { grid-template-columns: 1fr 1fr; }
   .cg-pick-top { grid-template-columns: auto minmax(0, 1fr); }
   .cg-claim-pill { grid-column: 2; }
+}
+@media (max-width: 420px) {
+  .cg-target-snap-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 880px) {
   /* These paddings sit after the component rules so cards stay full width
