@@ -24,7 +24,7 @@ import {
   type TrackedHorse,
   type WatchItem,
 } from "./parse";
-import { parseWeeklyPicks, rankBoardPicks, type WeeklyPicks } from "./picks";
+import { emptyWeekly, parseWeeklyPicks, rankBoardPicks, type PickWindow, type WeeklyPicks } from "./picks";
 import { raceEntriesQuery, type RaceEntriesQuery } from "./raceEntryRules";
 import {
   DEFAULT_SCOUT_RULES,
@@ -93,14 +93,25 @@ export const claimApi = {
   raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
     parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
-  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES, signal?: AbortSignal): Promise<WeeklyPicks | null> => {
+  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES, signal?: AbortSignal, window?: PickWindow): Promise<WeeklyPicks | null> => {
     const query = rulesQuery(rules, limit);
+    const withWindow = window ? `${query}&window=${encodeURIComponent(window)}` : query;
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal }), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal }), parseEntry);
     } catch (error) {
       if (signal?.aborted) throw error;
-      if (!isMissingRoute(error)) throw error;
+      const rejectedWindow = window && error instanceof ApiError && error.status === 400;
+      if (rejectedWindow) {
+        try {
+          parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal }), parseEntry);
+        } catch (retryError) {
+          if (signal?.aborted) throw retryError;
+          if (!isMissingRoute(retryError)) throw retryError;
+        }
+      } else if (!isMissingRoute(error)) {
+        throw error;
+      }
     }
     const hasServerMatch = Boolean(
       parsed?.picks.some((pick) => pick.matchType === "exact" || pick.matchType === "closest") || parsed?.nearMisses.length,
@@ -114,21 +125,11 @@ export const claimApi = {
           const ranked = rankBoardPicks(board, 60);
           pool = ranked;
           if (!parsed) {
-            return {
+            return emptyWeekly({
               picks: ranked.slice(0, limit),
-              nearMisses: [],
-              weekStart: "",
-              weekEnd: "",
-              updatedAt: "",
               emptyReason: board.emptyReason,
-              rulesSummary: [],
-              exactCount: null,
-              closestCount: null,
-              mostRestrictiveRule: "",
-              mostRestrictiveLabel: "",
-              hint: "",
               pool: ranked,
-            };
+            });
           }
         }
       } catch (error) {
