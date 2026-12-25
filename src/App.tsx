@@ -174,6 +174,10 @@ export default function App() {
     if (!loading && user) preloadPages();
   }, [loading, user]);
 
+  useEffect(() => {
+    if (pathname.startsWith("/h/")) PublicHorse.preload();
+  }, [pathname]);
+
   // The status page must open even while sign-in is still waiting for a server that doesn't answer.
   if (loading && pathname === "/status")
     return (
@@ -181,7 +185,10 @@ export default function App() {
         <ServiceStatus />
       </Suspense>
     );
-  if (loading) {
+  // Shared horse links are public. A first visit, or a slow session check, should not
+  // hide the horse behind "Opening Stayblz…". A device that was signed in last time
+  // still waits so the member profile does not flash the guest preview.
+  if (loading && !(pathname.startsWith("/h/") && sessionHint() !== "in")) {
     return <StartupLoader />;
   }
 

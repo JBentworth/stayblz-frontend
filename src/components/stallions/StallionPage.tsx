@@ -26,6 +26,7 @@ import {
   breedLabel,
   breedingLine,
   dateText,
+  disciplineLabel,
   feeText,
   geneticResult,
   GENETIC_TESTS,
@@ -275,6 +276,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
             {s.name}
             {s.featured && <span className="st-tag is-featured st-title-tag">Featured</span>}
             <ListedByBadge listedBy={s.listedBy} className="st-title-tag" />
+            {s.breed === "quarter_horse" && s.discipline && <span className="st-tag is-discipline st-title-tag">{disciplineLabel(s.discipline)}</span>}
           </>
         }
         lead={breedingLine(s) || undefined}

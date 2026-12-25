@@ -303,7 +303,23 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
     handle: (p, r) => {
       const method = r.request().method();
       if (p === "/api/workspaces") return r.fulfill({ json: { stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] } }), true;
-      if (p === "/api/workspace/billing/overview") return r.fulfill({ status: 503, json: { error: "Billing is temporarily unavailable." } }), true;
+      if (p === "/api/workspace/billing/overview")
+        return (
+          r.fulfill({
+            json: {
+              role: "owner",
+              stableName: "Bishop Racing",
+              settings: { mode: "test", payoutDelayDays: 2, fees: { card: { bps: 299, fixed: 0, cap: 0 }, bank: { bps: 100, fixed: 0, cap: 0 }, keyed: { bps: 350, fixed: 0, cap: 0 }, reader: { bps: 250, fixed: 0, cap: 0 } } },
+              merchant: { stable_id: stable, status: "active", charges_enabled: true, legal_name: "Bishop Racing LLC", business_type: "company", email: "", phone: "", statement_name: "BISHOP", payout: { bankName: "Stayblz Test Bank", last4: "6789" }, invoice_prefix: "BR", next_number: 8, terms_days: 15, default_memo: "", accept_card: true, accept_bank: true, test: true },
+              balance: { available: 0, pending: 0, gross: 0, fees: 0, refunds: 0, paidOut: 0 },
+              invoices: { drafts: 0, open: 0, openTotal: 0, overdue: 0, overdueTotal: 0, paid30: 0 },
+              charges: { unbilled: 0, unbilledTotal: 0 },
+              clients: 1,
+              recentPayments: [],
+            },
+          }),
+          true
+        );
       if (p === "/api/workspace/billing/clients") return r.fulfill({ json: { clients: [{ id: "c1", name: "Eve Evans", email: "eve@example.test", phone: "", company: "", notes: "", archived: false }] } }), true;
       if (p === "/api/workspace/billing/horses") return r.fulfill({ json: { horses: [{ id: "h1", name: "Golden Gate", owners: [], billedBps: 0 }] } }), true;
       if (p === "/api/workspace/billing/invoices" && method === "POST") {

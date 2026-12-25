@@ -23,13 +23,13 @@ function install(page: import("@playwright/test").Page, bank: { empty: boolean }
     }
     if (path === "/api/workspace/billing/bank/accounts") {
       return json(bank.empty ? {
-        categories: [{ id: "feed", label: "Feed", kind: "expense" }, { id: "purses", label: "Purses", kind: "income" }],
+        categories: [{ id: "feed", label: "Feed", kind: "expense" }, { id: "purses", label: "Purses", kind: "income" }, { id: "training-income", label: "Training", kind: "income" }, { id: "training-expense", label: "Training", kind: "expense" }],
         items: [],
         accounts: [],
         horses: [],
         loginRequired: false,
       } : {
-        categories: [{ id: "feed", label: "Feed", kind: "expense" }, { id: "purses", label: "Purses", kind: "income" }],
+        categories: [{ id: "feed", label: "Feed", kind: "expense" }, { id: "purses", label: "Purses", kind: "income" }, { id: "training-income", label: "Training", kind: "income" }, { id: "training-expense", label: "Training", kind: "expense" }],
         loginRequired: true,
         items: [{ id: "item-1", institution_name: "First Platypus Bank", status: "login_required", last_synced_at: "2026-03-02T15:00:00Z" }],
         accounts: [{ id: "acc-1", item_id: "item-1", name: "Operating", mask: "4412", subtype: "checking", current_cents: 2500000, available_cents: 2400000 }],

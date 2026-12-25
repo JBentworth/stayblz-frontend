@@ -4,6 +4,7 @@ import "../community/community-glass.css";
 import "../../care/care.css";
 import "./community-horse.css";
 import type { CommunityHorseView } from "./communityHorseModel";
+import AboutTheSire from "./AboutTheSire";
 
 export default function CommunityHorseProfile({
   view,
@@ -149,6 +150,8 @@ export default function CommunityHorseProfile({
         </section>
       )}
 
+      {sireName(view) ? <AboutTheSire sireName={sireName(view)} breed={breedFrom(view)} /> : null}
+
       <div className="ch-layout">
         <div className="ch-main">
           <section className="cm-card gx-glass" aria-labelledby="cm-history">
@@ -229,6 +232,14 @@ export default function CommunityHorseProfile({
       </div>
     </div>
   );
+}
+
+function sireName(view: CommunityHorseView): string {
+  return view.facts.find((fact) => fact.label === "Sire")?.value.trim() ?? "";
+}
+
+function breedFrom(view: CommunityHorseView): string {
+  return view.facts.find((fact) => fact.label === "Breed")?.value.trim() ?? "";
 }
 
 function initials(name: string): string {

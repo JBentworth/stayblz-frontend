@@ -77,20 +77,17 @@ export default function FormFav({ view }: { view: View }) {
     setParams(next, { replace: true });
   };
 
-  if (statusError)
-    return (
-      <div className="cm-error" role="alert">
-        {statusError}{" "}
-        <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
-          Try again
-        </button>
-      </div>
-    );
-  if (enabled === null) return <Skeletons kind="card" count={6} />;
-
   return (
     <div className="sd-ff">
-      {!enabled && (
+      {statusError ? (
+        <div className="cm-error" role="alert">
+          {statusError}{" "}
+          <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+      {enabled === false && (
         <p className="cm-error" role="status">
           Live Stayblz Racing Data isn't available. Saved racing data is shown when Stayblz has it.
         </p>
@@ -129,6 +126,19 @@ function groupByDate(meetings: Meeting[]) {
 
 function meetingWord(count: number) {
   return count === 1 ? "meeting" : "meetings";
+}
+
+function meetingCountry(country: string | null | undefined) {
+  const value = (country ?? "").trim().toLowerCase();
+  if (value === "usa" || value === "us") return "us";
+  if (value === "can" || value === "ca") return "ca";
+  return value;
+}
+
+function meetingInCountries(meeting: Meeting, countries: string[]) {
+  const country = meetingCountry(meeting.country);
+  if (!country) return countries.length === 2;
+  return countries.includes(country);
 }
 
 function meetingPanelKey(meeting: Meeting) {
@@ -222,14 +232,18 @@ function MeetingsView({
   }, [data, linkTrack, linkRace, linkDate]);
   const error = meetings.error;
 
+  const countryMeetings = useMemo(
+    () => (data?.meetings ?? []).filter((meeting) => meetingInCountries(meeting, countries)),
+    [data, countries],
+  );
   const availableDates = useMemo(() => {
     const dates = new Set<string>();
-    for (const meeting of data?.meetings ?? []) {
+    for (const meeting of countryMeetings) {
       if (!meetingHasRaces(meeting)) continue;
       if (meeting.date >= queryFrom && meeting.date <= queryTo) dates.add(meeting.date);
     }
     return [...dates].sort();
-  }, [data, queryFrom, queryTo]);
+  }, [countryMeetings, queryFrom, queryTo]);
   // Until the list arrives, show the window we asked for. Afterward, show only dates that have meetings.
   const displayFrom = !custom && data ? (availableDates[0] ?? today) : queryFrom;
   const displayTo = !custom && data ? (availableDates[availableDates.length - 1] ?? displayFrom) : queryTo;
@@ -237,19 +251,19 @@ function MeetingsView({
   const multiDay = displayFrom !== displayTo;
   const dayChoices = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const meeting of data?.meetings ?? []) {
+    for (const meeting of countryMeetings) {
       if (!meetingHasRaces(meeting)) continue;
       if (meeting.date < today || meeting.date > horizon) continue;
       counts.set(meeting.date, (counts.get(meeting.date) ?? 0) + 1);
     }
     return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [data, horizon, today]);
+  }, [countryMeetings, horizon, today]);
 
-  const raceCards = useMemo(() => cachedMeetingCards(data?.meetings ?? []), [data, filter]);
+  const raceCards = useMemo(() => cachedMeetingCards(countryMeetings), [countryMeetings, filter]);
   const shown = useMemo(() => {
     const q = filter.trim();
-    return (data?.meetings ?? []).filter((meeting) => meetingHasRaces(meeting) && meetingMatches(meeting, q, raceCards));
-  }, [data, filter, raceCards]);
+    return countryMeetings.filter((meeting) => meetingHasRaces(meeting) && meetingMatches(meeting, q, raceCards));
+  }, [countryMeetings, filter, raceCards]);
   const groups = useMemo(() => groupByDate(shown), [shown]);
   const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? null;
   useEffect(() => {
@@ -348,7 +362,7 @@ function MeetingsView({
         </label>
       </div>
 
-      <LoadNotice loading={meetings.loading && !data} error={error} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
+      <LoadNotice loading={meetings.loading && !data} error={error || (!meetings.loading && !data ? "Meetings couldn't be loaded." : "")} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
       {!data ? null : (
         <>
           {savedRacingNote(data) && (
