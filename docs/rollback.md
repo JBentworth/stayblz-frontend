@@ -1,5 +1,8 @@
 # Rollback
 
+## SB-067 Stayblz AI sheet help-panel overflow
+Before merge, `main` was `0a63efdf76e9821ed07437248520392b10825523`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Stayblz AI sheet scroll containment, the 32px **Got it** control, and header buttons without `title` tooltips. Streaming chat, two-way voice, keyboard lift, and the one-row composer stay. No schema, flag, or production data change.
+
 ## SB-063 Stripe Connect and payout readiness
 Before merge, `main` was `51e368964326d14851dff013930e160d92d0995b`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Barn Office Stripe Connect & Payout Readiness card from Overview and Payouts, and restores invoice Save draft without the in-flight submit lock. No schema, flag, or production data change.
 
