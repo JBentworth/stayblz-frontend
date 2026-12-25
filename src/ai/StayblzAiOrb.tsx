@@ -39,7 +39,7 @@ import {
 import { assistantStatusLabel, sanitizeAssistantHistory } from "./assistantStream";
 import { readSavedThreads, threadTitleFromLines, upsertSavedThread, type SavedOrbThread } from "./assistantThreads";
 import { scheduleWalkthroughHighlight } from "./assistantWalkthrough";
-import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
+import { markWelcomeSeen, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
 import { useAi } from "./context";
 import OrbGlass from "./OrbGlass";
 import { readOrbViewportFit } from "./orbViewport";
@@ -172,7 +172,6 @@ export default function StayblzAiOrb() {
   const [failedAsk, setFailedAsk] = useState("");
   const [walkthroughHelp, setWalkthroughHelp] = useState("");
   const [muted, setMuted] = useState(() => readMuted());
-  const [bubble, setBubble] = useState<{ text: string; reminder?: AssistantReminder } | null>(null);
   const [reminders, setReminders] = useState<AssistantReminder[]>([]);
   const [remindersPending, setRemindersPending] = useState(false);
   const [annaStatus, setAnnaStatus] = useState<AnnaStatus | null>(null);
@@ -194,7 +193,6 @@ export default function StayblzAiOrb() {
   const [cameraFacing, setCameraFacing] = useState<CameraFacing>("environment");
   const [cameraError, setCameraError] = useState("");
   const [liveCaption, setLiveCaption] = useState("");
-  const welcomeBubbleShown = useRef(false);
   mutedRef.current = muted;
   voiceModeRef.current = voiceMode;
   liveVisionRef.current = liveVision;
@@ -248,20 +246,12 @@ export default function StayblzAiOrb() {
       if (seq !== loadSeq.current) return;
       setReminders((current) => mergeReminders(listed.items, current));
       setRemindersPending(listed.migrationPending);
-      const items = listed.items;
-      const first = items.find((item) => item.status === "due");
-      if (first && !open) {
-        setBubble((current) => current ?? { text: first.title, reminder: first });
-      } else if (!first && !open && !welcomeSeen() && !welcomeBubbleShown.current) {
-        welcomeBubbleShown.current = true;
-        setBubble((current) => current ?? { text: WELCOME_BUBBLE });
-      }
     } catch {
       /* Keep the last reminder list if this poll fails. */
     } finally {
       if (seq === loadSeq.current) pollLock.current = false;
     }
-  }, [mergeReminders, open]);
+  }, [mergeReminders]);
 
   useEffect(() => {
     void loadReminders(true);
@@ -285,7 +275,6 @@ export default function StayblzAiOrb() {
       const question = (event as CustomEvent<string>).detail;
       setOpen(true);
       setPane("chat");
-      setBubble(null);
       if (!welcomeSeen()) setWelcomeOpen(true);
       if (typeof question === "string" && question.trim()) {
         markWelcomeSeen();
@@ -478,7 +467,6 @@ export default function StayblzAiOrb() {
   function openDrawer() {
     setOpen(true);
     setPane("chat");
-    setBubble(null);
     setMenuOpen(false);
     setMoreOpen(false);
     if (!welcomeSeen()) setWelcomeOpen(true);
@@ -840,7 +828,6 @@ export default function StayblzAiOrb() {
     setWalkthroughHelp("");
     setLiveStatus("Thinking…");
     setLiveCaption(turn.reply);
-    setBubble({ text: turn.reply });
     if (mutedRef.current) {
       speakingRef.current = false;
       setState("idle");
@@ -1120,20 +1107,17 @@ export default function StayblzAiOrb() {
     await assistantApi.completeReminder(item.id);
     keepReminderIds.current.delete(item.id);
     setReminders((all) => all.filter((row) => row.id !== item.id));
-    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
 
   async function snoozeReminder(item: AssistantReminder) {
     await assistantApi.snoozeReminder(item.id);
     setReminders((all) => all.map((row) => (row.id === item.id ? { ...row, status: "snoozed" } : row)));
-    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
 
   async function deleteReminder(item: AssistantReminder) {
     await assistantApi.deleteReminder(item.id);
     keepReminderIds.current.delete(item.id);
     setReminders((all) => all.filter((row) => row.id !== item.id));
-    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
 
   async function copyReply(line: Line) {
@@ -1186,7 +1170,6 @@ export default function StayblzAiOrb() {
   function jumpReminder(item: AssistantReminder) {
     const path = safeReturnTo(item.path);
     setOpen(false);
-    setBubble(null);
     if (path) navigate(path);
     else {
       setOpen(true);
@@ -1221,46 +1204,20 @@ export default function StayblzAiOrb() {
   const lastAssistant = [...lines].reverse().find((line) => line.role === "assistant");
 
   const launcher = (
-    <>
-      {bubble && !open ? (
-        <div className="ai-orb-bubble" role="note" aria-label="Stayblz AI message">
-          <button
-            type="button"
-            className="ai-orb-bubble-open"
-            onClick={() => {
-              if (bubble.reminder) {
-                setOpen(true);
-                setPane("reminders");
-                setBubble(null);
-                return;
-              }
-              openDrawer();
-            }}
-          >
-            <p>{bubble.text}</p>
-          </button>
-          <button type="button" className="ai-orb-bubble-dismiss" aria-label="Dismiss" onClick={() => setBubble(null)}>
-            ×
-          </button>
-        </div>
-      ) : null}
-
-      <button
-        type="button"
-        className={`ai-ask ai-orb is-compact is-${state}${due.length ? " has-due" : ""}${dockSlot ? " is-docked" : ""}`}
-        aria-label="Ask Stayblz AI"
-        aria-expanded={open}
-        onClick={() => {
-          if (open) closeDrawer();
-          else openDrawer();
-        }}
-      >
-        <span className="ai-orb-halo" aria-hidden="true" />
-        <span className="ai-orb-halo ai-orb-halo-b" aria-hidden="true" />
-        <OrbGlass state={state} />
-        {due.length ? <span className="ai-orb-badge">{due.length > 9 ? "9+" : due.length}</span> : null}
-      </button>
-    </>
+    <button
+      type="button"
+      className={`ai-ask ai-orb is-compact is-${state}${dockSlot ? " is-docked" : ""}`}
+      aria-label="Ask Stayblz AI"
+      aria-expanded={open}
+      onClick={() => {
+        if (open) closeDrawer();
+        else openDrawer();
+      }}
+    >
+      <span className="ai-orb-halo" aria-hidden="true" />
+      <span className="ai-orb-halo ai-orb-halo-b" aria-hidden="true" />
+      <OrbGlass state={state} />
+    </button>
   );
 
   const muteButton = (
