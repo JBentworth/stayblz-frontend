@@ -18,14 +18,28 @@ import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcom
 import { useAi } from "./context";
 import OrbGlass from "./OrbGlass";
 import { readOrbViewportFit } from "./orbViewport";
-import StayblzAiIcon from "./StayblzAiIcon";
 import "../components/billing/stable/anna.css";
 import "./ai.css";
 import "./orb.css";
 
 type OrbState = "idle" | "listening" | "thinking" | "speaking";
-type Line = { id: string; role: "user" | "assistant"; text: string; messageId: string | null; rating?: "up" | "down" };
+type Line = { id: string; role: "user" | "assistant"; text: string; messageId: string | null; rating?: "up" | "down"; navigateTo?: string | null };
 type Tab = "chat" | "reminders";
+
+function shellTheme() {
+  if (typeof document === "undefined") return "light";
+  if (document.documentElement.getAttribute("data-theme") === "dark") return "dark";
+  return document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
+function AssistantMark({ personaAnna }: { personaAnna: boolean }) {
+  if (personaAnna) return <AnnaAvatar size={28} />;
+  return (
+    <span className="ai-orb-mini ai-orb-mark" aria-hidden="true">
+      <OrbGlass state="idle" />
+    </span>
+  );
+}
 
 const POLL_MS = 90_000;
 
@@ -414,14 +428,14 @@ export default function StayblzAiOrb() {
   function applyTurn(turn: AssistantTurn) {
     if (turn.threadId) setThreadId(turn.threadId);
     const lineId = turn.messageId || `a-${Date.now()}`;
-    setLines((all) => [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId }]);
+    const nextPath = safeReturnTo(turn.navigateTo);
+    setLines((all) => [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, navigateTo: nextPath }]);
     setPending(turn.pendingAction);
     setError("");
     setFailedAsk("");
     setWalkthroughHelp("");
     setBubble({ text: turn.reply });
     speak(turn.reply);
-    const nextPath = safeReturnTo(turn.navigateTo);
     if (nextPath) navigate(nextPath);
     if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
   }
@@ -609,7 +623,8 @@ export default function StayblzAiOrb() {
               <button type="button" className="ai-scrim ai-orb-scrim" aria-label="Close Stayblz AI" onClick={closeDrawer} />
               <aside
                 ref={drawerRef}
-                className={`ai-drawer ai-orb-drawer gx-glass gx-layer${personaAnna ? " anna-panel" : ""}${expanded ? " is-expanded" : ""}`}
+                className={`ai-drawer ai-orb-drawer gx-layer${personaAnna ? " anna-panel" : ""}${expanded ? " is-expanded" : ""}`}
+                data-theme={shellTheme()}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
@@ -622,11 +637,53 @@ export default function StayblzAiOrb() {
                   />
                 </div>
                 <header className="ai-drawer-head">
-                  <div className="ai-drawer-title ai-orb-title">
-                    <span className="ai-orb-mini" aria-hidden="true">
-                      <OrbGlass state={state} />
-                    </span>
-                    <h2 id={titleId}>{heading}</h2>
+                  <div className="ai-orb-head-top">
+                    <div className="ai-drawer-title ai-orb-title">
+                      <span className="ai-orb-mini" aria-hidden="true">
+                        <OrbGlass state={state} />
+                      </span>
+                      <h2 id={titleId}>{heading}</h2>
+                    </div>
+                    <div className="ai-orb-head-actions">
+                      <button
+                        type="button"
+                        className="ai-quiet ai-orb-icon ai-orb-help"
+                        aria-label="What can you do?"
+                        onClick={() => {
+                          setTab("chat");
+                          setWelcomeOpen(true);
+                        }}
+                      >
+                        ?
+                      </button>
+                      <button
+                        type="button"
+                        className="ai-quiet ai-orb-icon"
+                        aria-label={muted ? "Unmute" : "Mute"}
+                        aria-pressed={!muted}
+                        onClick={() => {
+                          const next = !muted;
+                          setMuted(next);
+                          writeMuted(next);
+                          if (next) stopSpeaking();
+                        }}
+                      >
+                        {muted ? (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                            <path d="M4 10v4h3l4 3V7L7 10H4z" />
+                            <path d="m16 9 5 6M21 9l-5 6" />
+                          </svg>
+                        ) : (
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                            <path d="M4 10v4h3l4 3V7L7 10H4z" />
+                            <path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
+                          </svg>
+                        )}
+                      </button>
+                      <button ref={closeRef} type="button" className="ai-quiet ai-orb-icon" aria-label="Close" onClick={closeDrawer}>
+                        ×
+                      </button>
+                    </div>
                   </div>
                   <div className="ai-orb-tabs" role="tablist" aria-label="Stayblz AI">
                     <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}>
@@ -634,46 +691,6 @@ export default function StayblzAiOrb() {
                     </button>
                     <button type="button" role="tab" aria-selected={tab === "reminders"} onClick={() => setTab("reminders")}>
                       Reminders
-                    </button>
-                  </div>
-                  <div className="ai-orb-head-actions">
-                    <button
-                      type="button"
-                      className="ai-quiet ai-orb-icon ai-orb-help"
-                      aria-label="What can you do?"
-                      onClick={() => {
-                        setTab("chat");
-                        setWelcomeOpen(true);
-                      }}
-                    >
-                      ?
-                    </button>
-                    <button
-                      type="button"
-                      className="ai-quiet ai-orb-icon"
-                      aria-label={muted ? "Unmute" : "Mute"}
-                      aria-pressed={!muted}
-                      onClick={() => {
-                        const next = !muted;
-                        setMuted(next);
-                        writeMuted(next);
-                        if (next) stopSpeaking();
-                      }}
-                    >
-                      {muted ? (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                          <path d="M4 10v4h3l4 3V7L7 10H4z" />
-                          <path d="m16 9 5 6M21 9l-5 6" />
-                        </svg>
-                      ) : (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                          <path d="M4 10v4h3l4 3V7L7 10H4z" />
-                          <path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
-                        </svg>
-                      )}
-                    </button>
-                    <button ref={closeRef} type="button" className="ai-quiet ai-orb-icon" aria-label="Close" onClick={closeDrawer}>
-                      ×
                     </button>
                   </div>
                 </header>
@@ -744,6 +761,7 @@ export default function StayblzAiOrb() {
                             {WELCOME_POINTS.map((point) => (
                               <li key={point.title}>
                                 <b>{point.title}</b>
+                                <span>{point.text}</span>
                               </li>
                             ))}
                           </ul>
@@ -752,7 +770,7 @@ export default function StayblzAiOrb() {
                               <button
                                 key={prompt}
                                 type="button"
-                                className="ai-quiet"
+                                className="ai-orb-chip"
                                 onClick={() => {
                                   dismissWelcome();
                                   void send(prompt);
@@ -766,7 +784,7 @@ export default function StayblzAiOrb() {
                       ) : null}
                       {lines.length === 0 ? (
                         <div className="ai-orb-msg">
-                          {personaAnna ? <AnnaAvatar size={32} /> : <StayblzAiIcon size={28} />}
+                          <AssistantMark personaAnna={personaAnna} />
                           <p className="ai-orb-line">
                             {personaAnna
                               ? annaStatus?.welcome ?? "Hi, I'm Anna. Ask me who owes money, or how Barn Office works."
@@ -787,9 +805,23 @@ export default function StayblzAiOrb() {
                       ) : null}
                       {lines.map((line) => (
                         <div key={line.id} className={`ai-orb-msg${line.role === "user" ? " is-user" : ""}`}>
-                          {line.role === "assistant" ? personaAnna ? <AnnaAvatar size={32} /> : <StayblzAiIcon size={28} /> : null}
+                          {line.role === "assistant" ? <AssistantMark personaAnna={personaAnna} /> : null}
                           <div>
                             <p className="ai-orb-line">{line.text}</p>
+                            {line.role === "assistant" && line.navigateTo ? (
+                              <button
+                                type="button"
+                                className="ai-orb-chip"
+                                onClick={() => {
+                                  const path = safeReturnTo(line.navigateTo ?? null);
+                                  if (!path) return;
+                                  setOpen(false);
+                                  navigate(path);
+                                }}
+                              >
+                                Open page
+                              </button>
+                            ) : null}
                             {line.role === "assistant" ? (
                               <div className="ai-orb-feedback">
                                 <button type="button" className="ai-quiet ai-orb-icon" aria-label="Helpful" aria-pressed={line.rating === "up"} onClick={() => void rate(line, "up")}>
@@ -841,7 +873,7 @@ export default function StayblzAiOrb() {
                       {lines.length === 0 ? (
                         <div className="anna-prompts">
                           {chips.map((prompt) => (
-                            <button key={prompt} type="button" className="ai-quiet" onClick={() => void send(prompt)}>
+                            <button key={prompt} type="button" className="ai-orb-chip" onClick={() => void send(prompt)}>
                               {prompt}
                             </button>
                           ))}
@@ -849,7 +881,7 @@ export default function StayblzAiOrb() {
                       ) : null}
                       {walkthroughHelp ? (
                         <div className="ai-orb-msg">
-                          {personaAnna ? <AnnaAvatar size={32} /> : <StayblzAiIcon size={28} />}
+                          <AssistantMark personaAnna={personaAnna} />
                           <p className="ai-orb-line">{walkthroughHelp}</p>
                         </div>
                       ) : null}
