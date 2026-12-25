@@ -16,6 +16,10 @@ export interface NetState {
 export const SLOW_AFTER_MS = 8000;
 /** "Back online" only after an outage people could notice, not after a one-request blip. */
 const BACK_AFTER_DOWN_MS = 4000;
+/** Confirm a blip with /api/health before showing "Can't reach Stayblz". */
+export const HEALTH_CONFIRM_MS = 4_500;
+/** "Try now" and the status page can wait a little longer than the automatic confirm probe. */
+const HEALTH_CHECK_MS = 10_000;
 let state: NetState = {
   offline: typeof navigator !== "undefined" && navigator.onLine === false,
   slow: 0,
@@ -33,24 +37,34 @@ function set(next: Partial<NetState>) {
 // hidden), so the notice can say "Back online" by itself instead of leaving people to guess.
 let recheck: number | undefined;
 let delay = 15_000;
+/** Successful foreground answers. A confirm probe must not mark down after a later success. */
+let reachEpoch = 0;
+let confirmInFlight: Promise<void> | null = null;
 function healthUrl() {
-  const base = import.meta.env.PROD ? "" : (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
+  const env = import.meta.env;
+  const base = env?.PROD ? "" : (env?.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
   return `${base}/api/health`;
 }
-async function checkNow(): Promise<boolean> {
+function browserOffline() {
+  return (typeof navigator !== "undefined" && navigator.onLine === false) || state.offline;
+}
+async function probeHealth(timeoutMs: number): Promise<boolean> {
   try {
     const stop = new AbortController();
-    const timer = window.setTimeout(() => stop.abort(), 10_000);
+    const timer = window.setTimeout(() => stop.abort(), timeoutMs);
     const res = await fetch(healthUrl(), { cache: "no-store", credentials: "omit", signal: stop.signal }).finally(() =>
       window.clearTimeout(timer),
     );
     const data = res.ok ? await res.json().catch(() => null) : null;
-    if (data?.ok === true) {
-      netStatus.reachable();
-      return true;
-    }
+    return data?.ok === true;
   } catch {
-    /* still down */
+    return false;
+  }
+}
+async function checkNow(): Promise<boolean> {
+  if (await probeHealth(HEALTH_CHECK_MS)) {
+    netStatus.reachable();
+    return true;
   }
   return false;
 }
@@ -87,6 +101,7 @@ export const netStatus = {
     };
   },
   reachable: () => {
+    reachEpoch += 1;
     if (!state.unreachable) return;
     window.clearTimeout(recheck);
     delay = 15_000;
@@ -97,6 +112,25 @@ export const netStatus = {
     if (state.unreachable) return;
     set({ unreachable: true, downSince: Date.now(), backAt: 0 });
     schedule();
+  },
+  /**
+   * A foreground request failed with a network error or 502/503/504. Ask /api/health before treating Stayblz as
+   * unreachable: one slow or failed widget is not a down server. Concurrent failures share one probe.
+   */
+  confirmDown: () => {
+    if (browserOffline()) {
+      netStatus.unreachable();
+      return;
+    }
+    if (state.unreachable || confirmInFlight) return;
+    const epoch = reachEpoch;
+    confirmInFlight = (async () => {
+      const ok = await probeHealth(HEALTH_CONFIRM_MS);
+      if (ok || reachEpoch !== epoch) return;
+      netStatus.unreachable();
+    })().finally(() => {
+      confirmInFlight = null;
+    });
   },
   /** "Try now" on the notice and the status page. Resolves true when the server answered. */
   checkNow,

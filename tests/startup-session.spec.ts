@@ -79,7 +79,7 @@ test("a background signed-out session clears the cached snapshot and opens log i
   expect(await page.evaluate(() => localStorage.getItem("stayblz.session.user"))).toBeNull();
 });
 
-test("a stalled session check leaves the cached app usable and shows the connection notice", async ({ page }) => {
+test("a stalled session check leaves the cached app usable without a false unreachable banner", async ({ page }) => {
   await seedCachedSession(page);
   await mockSignedInApis(page, async (route) => {
     await new Promise(() => undefined);
@@ -88,7 +88,9 @@ test("a stalled session check leaves the cached app usable and shows the connect
   await page.goto("/account/preferences");
   await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 2500 });
   await expect(page.getByRole("status", { name: "Loading Stayblz" })).toHaveCount(0);
-  await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz", { timeout: 20_000 });
+  // Session checks use their own 5 s timeout. One timed-out request is not an unreachable server.
+  await page.waitForTimeout(6000);
+  await expect(page.getByRole("status", { name: "Connection status" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible();
 });
 

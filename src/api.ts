@@ -202,7 +202,7 @@ async function request<T>(
       } catch (retryError) {
         if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
       }
-      if (!quiet) netStatus.unreachable();
+      // A single request hitting its own time limit is not an unreachable server.
       throw new ApiError(0, friendly.timeout, "timeout");
     }
     // Cancelled on purpose: let callers see the abort as before.
@@ -214,7 +214,7 @@ async function request<T>(
     } catch (retryError) {
       if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
     }
-    if (!quiet) netStatus.unreachable();
+    if (!quiet) netStatus.confirmDown();
     throw new ApiError(0, friendly.network, "network");
   }
   try {
@@ -225,7 +225,7 @@ async function request<T>(
       } catch (retryError) {
         if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
       }
-      if (!quiet) netStatus.unreachable();
+      if (!quiet) netStatus.confirmDown();
     } else if (!quiet) netStatus.reachable();
     if (
       res.status === 401 &&
@@ -308,13 +308,13 @@ export async function apiRaw(path: string, init: RequestInit = {}, renewed = fal
     });
   } catch (error) {
     if (init.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
-    netStatus.unreachable();
+    netStatus.confirmDown();
     throw new ApiError(0, friendly.network, "network");
   }
   if (res.status === 401 && !renewed && !init.signal?.aborted) {
     if (await renewPass()) return apiRaw(path, init, true);
   }
-  if ([502, 503, 504].includes(res.status)) netStatus.unreachable();
+  if ([502, 503, 504].includes(res.status)) netStatus.confirmDown();
   else netStatus.reachable();
   if (!res.ok) {
     let details: Record<string, unknown> = {};
@@ -366,7 +366,7 @@ export async function apiUpload<T>(
       };
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText, retryAfter: xhr.getResponseHeader("Retry-After") });
     xhr.onerror = () => {
-      netStatus.unreachable();
+      netStatus.confirmDown();
       reject(new ApiError(0, friendly.network, "network"));
     };
     xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
@@ -375,7 +375,7 @@ export async function apiUpload<T>(
   if (answer.status === 401 && !renewed) {
     if (await renewPass()) return apiUpload<T>(path, body, headers, onProgress, true);
   }
-  if ([502, 503, 504].includes(answer.status)) netStatus.unreachable();
+  if ([502, 503, 504].includes(answer.status)) netStatus.confirmDown();
   else netStatus.reachable();
   let details: Record<string, unknown> = {};
   try {
