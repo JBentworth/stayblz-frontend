@@ -10,7 +10,17 @@ import { useStableBilling, type AnnaStatus } from "../components/billing/stable/
 import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
-import { reminderKindLabel, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
+import AssistantMarkdown from "./assistantMarkdown";
+import { chipsForRoute, reminderKindLabel, type AssistantChip, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
+import {
+  defaultReminderDueAt,
+  formatReminderDue,
+  parseReminderPhrase,
+  reminderDateTimeInput,
+  reminderDueFromInput,
+  reminderDueInHours,
+  reminderDueTomorrowAt,
+} from "./reminderWhen";
 import { isWalkthroughAsk, pageContextFromDocument, pageOverviewForPath, promptsForPath } from "./assistantPrompts";
 import {
   createSpeechQueue,
@@ -35,7 +45,14 @@ import "./ai.css";
 import "./orb.css";
 
 type OrbState = "idle" | "listening" | "thinking" | "speaking";
-type Line = { id: string; role: "user" | "assistant"; text: string; messageId: string | null; rating?: "up" | "down"; navigateTo?: string | null };
+type Line = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  messageId: string | null;
+  rating?: "up" | "down";
+  chips?: AssistantChip[];
+};
 type Tab = "chat" | "reminders";
 
 function shellTheme() {
@@ -127,8 +144,11 @@ export default function StayblzAiOrb() {
   const [muted, setMuted] = useState(() => readMuted());
   const [bubble, setBubble] = useState<{ text: string; reminder?: AssistantReminder } | null>(null);
   const [reminders, setReminders] = useState<AssistantReminder[]>([]);
+  const [remindersPending, setRemindersPending] = useState(false);
   const [annaStatus, setAnnaStatus] = useState<AnnaStatus | null>(null);
   const [customTitle, setCustomTitle] = useState("");
+  const [customDue, setCustomDue] = useState(() => reminderDateTimeInput(defaultReminderDueAt()));
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const confirmLock = useRef(false);
@@ -181,8 +201,10 @@ export default function StayblzAiOrb() {
     pollLock.current = true;
     lastPoll.current = now;
     try {
-      const items = await assistantApi.proactive();
-      setReminders(items);
+      const listed = await assistantApi.listReminders();
+      setReminders(listed.items);
+      setRemindersPending(listed.migrationPending);
+      const items = listed.items;
       const first = items.find((item) => item.status === "due");
       if (first && !open) {
         setBubble((current) => current ?? { text: first.title, reminder: first });
@@ -582,13 +604,13 @@ export default function StayblzAiOrb() {
   function applyTurn(turn: AssistantTurn) {
     if (turn.threadId) setThreadId(turn.threadId);
     const lineId = turn.messageId || liveLineId.current || `a-${Date.now()}`;
-    const nextPath = safeReturnTo(turn.navigateTo);
+    const chips = chipsForRoute(turn.chips ?? [], pathname);
     const liveId = liveLineId.current;
     setLines((all) => {
       if (liveId && all.some((line) => line.id === liveId)) {
-        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, navigateTo: nextPath } : line));
+        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, chips } : line));
       }
-      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, navigateTo: nextPath }];
+      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, chips }];
     });
     liveLineId.current = null;
     setPending(turn.pendingAction);
@@ -599,7 +621,6 @@ export default function StayblzAiOrb() {
     setBubble({ text: turn.reply });
     if (voiceModeRef.current) speakVoiceReply(turn.reply);
     else speak(turn.reply);
-    if (nextPath) navigate(nextPath);
     if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
   }
 
@@ -808,12 +829,30 @@ export default function StayblzAiOrb() {
     await assistantApi.feedback({ threadId, messageId: line.messageId, rating: "down", note: correction }).catch(() => undefined);
   }
 
+  function syncReminderTitle(value: string) {
+    const next = value.slice(0, 160);
+    setCustomTitle(next);
+    const parsed = parseReminderPhrase(next);
+    if (parsed) setCustomDue(reminderDateTimeInput(parsed));
+  }
+
   async function addReminder() {
     const title = customTitle.trim();
-    if (!title) return;
-    const created = await assistantApi.addReminder({ title, kind: "custom" });
-    setReminders((all) => [created, ...all.filter((item) => item.id !== created.id)]);
-    setCustomTitle("");
+    const dueAt = reminderDueFromInput(customDue);
+    if (!title || !dueAt) return;
+    try {
+      const created = await assistantApi.addReminder({ title, dueAt, kind: "custom" });
+      setReminders((all) => [created, ...all.filter((item) => item.id !== created.id)]);
+      setRemindersPending(false);
+      setCustomTitle("");
+      setCustomDue(reminderDateTimeInput(defaultReminderDueAt()));
+    } catch (caught) {
+      if (caught instanceof ApiError && (caught.code === "migration_pending" || /waiting for database setup/i.test(caught.message))) {
+        setRemindersPending(true);
+        return;
+      }
+      setError(caught instanceof Error ? caught.message : "That reminder couldn't be saved.");
+    }
   }
 
   async function completeReminder(item: AssistantReminder) {
@@ -826,6 +865,22 @@ export default function StayblzAiOrb() {
     await assistantApi.snoozeReminder(item.id);
     setReminders((all) => all.map((row) => (row.id === item.id ? { ...row, status: "snoozed" } : row)));
     setBubble((current) => (current?.reminder?.id === item.id ? null : current));
+  }
+
+  async function deleteReminder(item: AssistantReminder) {
+    await assistantApi.deleteReminder(item.id);
+    setReminders((all) => all.filter((row) => row.id !== item.id));
+    setBubble((current) => (current?.reminder?.id === item.id ? null : current));
+  }
+
+  async function copyReply(line: Line) {
+    try {
+      await navigator.clipboard.writeText(line.text);
+      setCopiedId(line.id);
+      window.setTimeout(() => setCopiedId((current) => (current === line.id ? null : current)), 1600);
+    } catch {
+      setCopiedId(null);
+    }
   }
 
   function jumpReminder(item: AssistantReminder) {
@@ -997,22 +1052,32 @@ export default function StayblzAiOrb() {
                     />
                   ) : tab === "reminders" ? (
                     <section className="ai-orb-reminders" aria-label="Reminders">
-                      {reminders.length === 0 ? <p className="ai-copy">No due reminders right now.</p> : null}
+                      {remindersPending ? (
+                        <p className="ai-orb-pending" role="status">
+                          Reminders storage is waiting for database setup
+                        </p>
+                      ) : null}
+                      {reminders.length === 0 && !remindersPending ? <p className="ai-copy">No due reminders right now.</p> : null}
                       {reminders.map((item) => (
                         <article key={item.id} className="ai-orb-reminder">
                           <p className="ai-micro">{reminderKindLabel(item.kind)}</p>
                           <strong>{item.title}</strong>
                           {item.body ? <p>{item.body}</p> : null}
-                          {item.dueAt ? <p className="ai-copy">Due {item.dueAt}</p> : null}
+                          {item.dueAt ? <p className="ai-copy">{formatReminderDue(item.dueAt) || item.dueAt}</p> : null}
                           <div className="ai-orb-reminder-actions">
-                            <button type="button" className="ai-go" onClick={() => jumpReminder(item)}>
-                              {item.actionLabel || "Open"}
-                            </button>
+                            {item.path ? (
+                              <button type="button" className="ai-go" onClick={() => jumpReminder(item)}>
+                                {item.actionLabel || "Open"}
+                              </button>
+                            ) : null}
                             <button type="button" className="ai-quiet" onClick={() => void snoozeReminder(item)}>
                               Snooze
                             </button>
                             <button type="button" className="ai-quiet" onClick={() => void completeReminder(item)}>
                               Done
+                            </button>
+                            <button type="button" className="ai-quiet" onClick={() => void deleteReminder(item)}>
+                              Delete
                             </button>
                           </div>
                         </article>
@@ -1024,8 +1089,35 @@ export default function StayblzAiOrb() {
                           void addReminder();
                         }}
                       >
-                        <input value={customTitle} onChange={(event) => setCustomTitle(event.target.value)} placeholder="Add a reminder" aria-label="Add a reminder" maxLength={160} />
-                        <button type="submit" className="ai-quiet" disabled={!customTitle.trim()}>
+                        <input
+                          value={customTitle}
+                          onChange={(event) => syncReminderTitle(event.target.value)}
+                          placeholder="Add a reminder"
+                          aria-label="Add a reminder"
+                          maxLength={160}
+                        />
+                        <label className="ai-orb-due">
+                          <span>Date and time</span>
+                          <input
+                            type="datetime-local"
+                            value={customDue}
+                            onChange={(event) => setCustomDue(event.target.value)}
+                            aria-label="Reminder date and time"
+                            required
+                          />
+                        </label>
+                        <div className="ai-orb-due-presets" role="group" aria-label="Quick reminder times">
+                          <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueInHours(1)))}>
+                            In 1 hour
+                          </button>
+                          <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueTomorrowAt(9)))}>
+                            Tomorrow 9 AM
+                          </button>
+                          <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueTomorrowAt(12)))}>
+                            Tomorrow noon
+                          </button>
+                        </div>
+                        <button type="submit" className="ai-quiet" disabled={!customTitle.trim() || !reminderDueFromInput(customDue) || remindersPending}>
                           Add
                         </button>
                       </form>
@@ -1097,23 +1189,38 @@ export default function StayblzAiOrb() {
                         <div key={line.id} className={`ai-orb-msg${line.role === "user" ? " is-user" : ""}`}>
                           {line.role === "assistant" ? <AssistantMark personaAnna={personaAnna} /> : null}
                           <div>
-                            <p className="ai-orb-line">{line.text}</p>
-                            {line.role === "assistant" && line.navigateTo ? (
-                              <button
-                                type="button"
-                                className="ai-orb-chip"
-                                onClick={() => {
-                                  const path = safeReturnTo(line.navigateTo ?? null);
-                                  if (!path) return;
-                                  setOpen(false);
-                                  navigate(path);
-                                }}
-                              >
-                                Open page
-                              </button>
+                            {line.role === "assistant" && !line.id.startsWith("a-live-") ? (
+                              <div className="ai-orb-line">
+                                <AssistantMarkdown text={line.text} />
+                              </div>
+                            ) : (
+                              <p className="ai-orb-line">{line.text}</p>
+                            )}
+                            {line.role === "assistant" && line.chips?.length ? (
+                              <div className="ai-orb-reply-chips">
+                                {line.chips.map((chip) => (
+                                  <button
+                                    key={`${chip.label}-${chip.navigateTo}`}
+                                    type="button"
+                                    className="ai-orb-chip"
+                                    onClick={() => {
+                                      const path = safeReturnTo(chip.navigateTo);
+                                      if (!path) return;
+                                      setOpen(false);
+                                      navigate(path);
+                                      if (chip.highlight) scheduleWalkthroughHighlight(chip.highlight);
+                                    }}
+                                  >
+                                    {chip.label}
+                                  </button>
+                                ))}
+                              </div>
                             ) : null}
                             {line.role === "assistant" && !line.id.startsWith("a-live-") ? (
                               <div className="ai-orb-feedback">
+                                <button type="button" className="ai-quiet ai-orb-copy" onClick={() => void copyReply(line)}>
+                                  {copiedId === line.id ? "Copied" : "Copy"}
+                                </button>
                                 <button type="button" className="ai-quiet ai-orb-icon" aria-label="Helpful" aria-pressed={line.rating === "up"} onClick={() => void rate(line, "up")}>
                                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                                     <path d="M7 11v9H4v-9h3zm3 9h7.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14l.6-3.2A2 2 0 0 0 12.6 4L10 11" />

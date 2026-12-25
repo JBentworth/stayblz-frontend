@@ -76,7 +76,7 @@ async function mockApp(page: Page, options: { prompt?: boolean; inventory?: "ok"
       });
     }
     if (path === "/api/ai/status") return json({ available: true, configured: true, complimentary: true, subscribed: true, hasConsent: true });
-    if (path === "/api/ai/assistant/proactive") return json({ items: [] });
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return json({ reminders: [], items: [], migrationPending: false });
     if (path === "/api/notifications/settings") {
       return json({
         settings: { enabled: false, chatMessages: true, chatRequests: true, paddockCalls: true, previews: true, sound: false, promptedAt: null, devices: 0 },

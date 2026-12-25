@@ -18,7 +18,7 @@ async function signedIn(page: Page, extra?: (path: string, route: Route) => Prom
     if (path === "/api/features") return json({ barnAssistant: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] });
     if (path === "/api/ai/status") return json({ available: true, configured: true, complimentary: true, subscribed: true, hasConsent: true });
-    if (path === "/api/ai/assistant/proactive") return json({ items: [] });
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return json({ reminders: [], items: [], migrationPending: false });
     if (path === "/api/ai/assistant/chat/stream") return json({ error: "Not found", code: "route_not_found" }, 404);
     if (path === "/api/ai/assistant/chat") {
       const message = typeof req.postDataJSON()?.message === "string" ? req.postDataJSON().message : "";
