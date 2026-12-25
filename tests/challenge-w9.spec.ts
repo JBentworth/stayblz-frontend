@@ -48,6 +48,7 @@ test("native e-sign pad validates consent and accepts typed and drawn signatures
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge/nominate");
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /Moonflash Jewel/ }).click();
   await page.getByLabel("No papers yet — pending registration").check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Participant state").selectOption("OK");
@@ -87,7 +88,7 @@ test("payout readiness checklist and W-9 submission hold awards until review", a
   await expect(readiness.getByRole("heading", { name: "Payout Readiness & W-9 Tax Form" })).toBeVisible();
   await expect(page.getByText("Ownership verified", { exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Payout Readiness" }).getByText("W-9 on file", { exact: true })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Payout Readiness" }).getByText("Stripe payout setup", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Payout Readiness" }).getByText("Challenge payout onboarding", { exact: true })).toBeVisible();
   await expect(page.getByText("Held · W-9 required").first()).toBeVisible();
   await expect(readiness.getByLabel("Last 4 digits of SSN or EIN")).toBeVisible();
   await expect(readiness.getByLabel(/social security|full ssn|full ein/i)).toHaveCount(0);
