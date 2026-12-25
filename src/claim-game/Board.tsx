@@ -7,9 +7,12 @@ import { isAbortError } from "./cardDisplay";
 import PickCard, { BlackTypeBlock } from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import TrackTrainers from "./TrackTrainers";
+import TrainerLine from "./TrainerLine";
+import { claimHorseFromEntry } from "./trainerCard";
 import ScoutRulesBar from "./ScoutRulesBar";
 import {
   attachWatchPicks,
+  profileHref,
   publishedLabel,
   statusTarget,
   watchCreateBody,
@@ -417,7 +420,8 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                       ].filter(Boolean).join(" · ")}
                     </p>
                     <BlackTypeBlock entry={entry} />
-                    {entry.track ? <TrackTrainers track={entry.track} /> : null}
+                    <TrainerLine entry={entry} />
+                    {entry.track ? <TrackTrainers track={entry.track} horse={claimHorseFromEntry({ ...entry, profilePath: profileHref(entry) })} /> : null}
                     <button
                       type="button"
                       className={`cg-watch${item.postTimeAlert ? " is-on" : ""}`}

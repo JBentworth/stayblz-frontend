@@ -17,6 +17,8 @@ import { blackTypeRows, flagWord, hasBlackTypeCopy, uniqueRaceLabels } from "./c
 import { scoutProse, whyPillsFor } from "./picks";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
+import TrainerLine from "./TrainerLine";
+import { claimHorseFromEntry } from "./trainerCard";
 
 function claimPill(entry: ClaimEntry): string {
   if (entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel)) {
@@ -249,6 +251,8 @@ export default function PickCard({
     unchecked,
   ].filter(Boolean).join(" · ");
   const watching = Boolean(watch);
+  const [directoryTick, setDirectoryTick] = useState(0);
+  const horse = claimHorseFromEntry({ ...entry, profilePath: profileHref(entry) });
   const pill = claimPill(entry);
   const openRace = entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel);
   const pillParts = claimPillParts(pill);
@@ -263,7 +267,6 @@ export default function PickCard({
     [entry.distance, entry.surface].filter(Boolean).join(" "),
     ...uniqueRaceLabels(entry.raceType, entry.conditions),
     purse ? `Purse ${purse}` : "",
-    entry.trainer ? `Trainer ${entry.trainer}` : "",
     entry.jockey ? `Jockey ${entry.jockey}` : "",
     entry.owner ? `Owner ${entry.owner}` : "",
     entry.morningLine ? `ML ${entry.morningLine}` : "",
@@ -298,7 +301,8 @@ export default function PickCard({
       {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}
-      {entry.track ? <TrackTrainers track={entry.track} /> : null}
+      <TrainerLine entry={entry} onNeedTrainer={entry.track ? () => setDirectoryTick((tick) => tick + 1) : undefined} />
+      {entry.track ? <TrackTrainers track={entry.track} horse={horse} openTick={directoryTick} /> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>
         <p className="cg-micro">Why claim this horse</p>
         {pills.length ? (

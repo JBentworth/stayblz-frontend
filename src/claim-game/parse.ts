@@ -3,6 +3,7 @@
  * A missing field stays blank. Nothing here invents a runner, a black-type line, or a vet check.
  */
 import { fmtDateTime, fmtDay, fmtDayOrDate, fmtTime } from "../appTime";
+import { parseInlineTrainerMeta, type StayblzTrainerMatch, type TrainerStatBlock } from "./trainerCard";
 
 export const OPTIONAL_CAUTION = "Maiden-optional — confirm claim eligibility";
 
@@ -199,6 +200,10 @@ export type ClaimEntry = {
   /** False when the report says the layoff was not checked. */
   layoffChecked: boolean | null;
   trainer: string;
+  /** Stored trainer starts at this track. Null when the payload omitted the field. */
+  trainerTrackStats: TrainerStatBlock | null;
+  trainerStayblzMatched: boolean;
+  trainerStayblz: StayblzTrainerMatch | null;
   jockey: string;
   owner: string;
   morningLine: string;
@@ -912,6 +917,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     vetListChecked: facts.vetListChecked,
     layoffChecked: facts.layoffChecked,
     trainer: facts.trainer,
+    ...parseInlineTrainerMeta({ ...obj, ...flat }),
     tierLabel: facts.tierLabel,
     valueEntryId,
     standoutRank: facts.standoutRank,
@@ -1039,6 +1045,9 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         briefId: pick.briefId || item.entry.briefId,
         scoutBrief: pick.scoutBrief ?? item.entry.scoutBrief,
         status: item.entry.status && item.entry.status !== "new" ? item.entry.status : pick.status,
+        trainerTrackStats: item.entry.trainerTrackStats ?? pick.trainerTrackStats,
+        trainerStayblzMatched: item.entry.trainerStayblzMatched || pick.trainerStayblzMatched,
+        trainerStayblz: item.entry.trainerStayblz ?? pick.trainerStayblz,
       },
     };
   });
@@ -1303,6 +1312,9 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.valueScore == null) next.valueScore = extra.valueScore;
   if (!next.whyValue) next.whyValue = extra.whyValue;
   if (!next.profilePath) next.profilePath = extra.profilePath;
+  if (!next.trainerTrackStats && extra.trainerTrackStats) next.trainerTrackStats = extra.trainerTrackStats;
+  if (!next.trainerStayblzMatched && extra.trainerStayblzMatched) next.trainerStayblzMatched = extra.trainerStayblzMatched;
+  if (!next.trainerStayblz && extra.trainerStayblz) next.trainerStayblz = extra.trainerStayblz;
   if (next.age == null) next.age = extra.age;
   if (!next.sex) next.sex = extra.sex;
   if (!next.breeding) next.breeding = extra.breeding;
@@ -1997,6 +2009,9 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     vetListChecked: null,
     layoffChecked: null,
     trainer: "",
+    trainerTrackStats: null,
+    trainerStayblzMatched: false,
+    trainerStayblz: null,
     jockey: "",
     owner: "",
     morningLine: "",
