@@ -11,6 +11,7 @@ import {
   shouldCacheGet,
   GET_CACHE_TTL_MS,
   STATUS_CACHE_TTL_MS,
+  DASHBOARD_CACHE_TTL_MS,
   writeApiGetCache,
 } from "../src/apiGetCache.ts";
 
@@ -33,6 +34,9 @@ test("GET cache keys keep workspace headers apart and skip auth reads", () => {
   assert.equal(getCacheTtlMs("/api/notifications/settings"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/community/me"), STATUS_CACHE_TTL_MS);
   assert.equal(getCacheTtlMs("/api/messages/unread?since=1"), GET_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/stayblz-data/formfav/overview?track="), DASHBOARD_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/dashboard/growth"), DASHBOARD_CACHE_TTL_MS);
+  assert.equal(getCacheTtlMs("/api/nominations/my-schedule?window=month"), DASHBOARD_CACHE_TTL_MS);
 });
 
 test("in-flight GETs share one promise and a short TTL serves the next reader", async () => {

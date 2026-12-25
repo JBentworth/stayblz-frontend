@@ -4,6 +4,8 @@ import { onAccountChange } from "./accountMemory";
 export const GET_CACHE_TTL_MS = 5_000;
 /** Claim Game and Stayblz AI status change rarely; one shared read covers the signed-in shell. */
 export const STATUS_CACHE_TTL_MS = 60_000;
+/** Dashboard widgets reuse the last good answer when the person comes back to Overview. */
+export const DASHBOARD_CACHE_TTL_MS = 60_000;
 
 const SHELL_STATUS_PREFIXES = [
   "/api/claim-game/status",
@@ -12,6 +14,19 @@ const SHELL_STATUS_PREFIXES = [
   "/api/tv/status",
   "/api/notifications/settings",
   "/api/community/me",
+];
+
+const DASHBOARD_PREFIXES = [
+  "/api/stayblz-data/formfav/status",
+  "/api/stayblz-data/formfav/overview",
+  "/api/my-racing/race-watch",
+  "/api/my-racing/summary",
+  "/api/dashboard/growth",
+  "/api/public/racing-overview",
+  "/api/nominations/my-schedule",
+  "/api/racing/published/workouts",
+  "/api/claim-game/picks",
+  "/api/claim-game/watchlist",
 ];
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
@@ -25,6 +40,7 @@ let generation = 0;
 
 export function getCacheTtlMs(path: string): number {
   if (SHELL_STATUS_PREFIXES.some((prefix) => path.startsWith(prefix))) return STATUS_CACHE_TTL_MS;
+  if (DASHBOARD_PREFIXES.some((prefix) => path.startsWith(prefix))) return DASHBOARD_CACHE_TTL_MS;
   return GET_CACHE_TTL_MS;
 }
 
