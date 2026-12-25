@@ -5,6 +5,7 @@ import SectionNav from "../components/SectionNav";
 import TestModeNotice from "../components/billing/TestModeNotice";
 import { useLoad } from "../components/billing/useLoad";
 import { useStableBilling } from "../components/billing/stable/stableBillingApi";
+import ConnectReadinessCard from "../components/billing/stable/ConnectReadinessCard";
 import FinanceDashboard from "../components/billing/stable/FinanceDashboard";
 import StableInvoices from "../components/billing/stable/StableInvoices";
 import InvoiceEditor from "../components/billing/stable/InvoiceEditor";
@@ -139,6 +140,7 @@ export default function StableBilling() {
           index
           element={
             <>
+              <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
               {flags.quickbooksImport ? <QuickbooksImport /> : null}
               {flags.barnAssistant ? <BarnBillingExtras /> : null}
               {data ? <FinanceDashboard data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading your books…</p> : null}
@@ -151,7 +153,15 @@ export default function StableBilling() {
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />
-        <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />} />
+        <Route
+          path="payouts"
+          element={
+            <>
+              <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
+              <StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />
+            </>
+          }
+        />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />

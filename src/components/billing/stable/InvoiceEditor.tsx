@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../auth";
 import { useConfirm } from "../../ui/Confirm";
@@ -50,6 +50,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   const overview = useLoad(() => billing.overview(), [billing]);
   const [addingClient, setAddingClient] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [error, setError] = useState("");
   const [needPay, setNeedPay] = useState(false);
   const [payTouched, setPayTouched] = useState(false);
@@ -128,11 +129,16 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   }
 
   async function save(andSend: boolean) {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
     setError("");
     let b;
     try {
       b = body();
     } catch (e) {
+      saving.current = false;
+      setBusy(false);
       return setError(e instanceof Error ? e.message : "Check the invoice.");
     }
     if (andSend) {
@@ -145,9 +151,12 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             : `It gets its invoice number and a pay link.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : " Share the pay link with them yourself."} Sent invoices can't be edited, only cancelled.`,
         confirmLabel: "Send invoice",
       });
-      if (!ok) return;
+      if (!ok) {
+        saving.current = false;
+        setBusy(false);
+        return;
+      }
     }
-    setBusy(true);
     try {
       let saved = invoice ? (await billing.saveInvoice(invoice.id, b)).invoice : (await billing.createInvoice(b)).invoice;
       if (!invoice) discard();
@@ -157,6 +166,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
     } catch (e) {
       setError(e instanceof Error ? e.message : "The invoice couldn't be saved.");
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -183,6 +193,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         className="bl-form"
         onSubmit={(e) => {
           e.preventDefault();
+          if (saving.current || busy) return;
           void save(false);
         }}
       >
@@ -389,11 +400,13 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
               className="btn btn-quiet"
               disabled={busy || !clientList.find((c) => c.id === form.clientId)?.phone}
               onClick={() => void (async () => {
+                if (saving.current || busy) return;
                 setNeedPay(false);
                 const who = clientList.find((c) => c.id === form.clientId);
                 const ok = await confirm({ title: `Text this invoice to ${who?.name ?? "the client"}?`, message: "The invoice is sent, then a text goes to their phone with the amount and pay link.", confirmLabel: "Send invoice by text" });
                 if (!ok) return;
                 if (!(await texting.ensure())) return;
+                saving.current = true;
                 setBusy(true);
                 setError("");
                 try {
@@ -414,6 +427,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                   if (smsBlock(e) || (e instanceof ApiError && e.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
                   setError(e instanceof Error ? e.message : "The text could not be sent.");
                 } finally {
+                  saving.current = false;
                   setBusy(false);
                 }
               })()}
