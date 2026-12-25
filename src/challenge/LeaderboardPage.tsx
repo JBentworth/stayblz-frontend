@@ -13,6 +13,7 @@ import {
   isAbortError,
 } from "./api";
 import ActivityTicker from "./ActivityTicker";
+import ChallengeExplainer from "./ChallengeExplainer";
 import SlotWaveCard from "./SlotWaveCard";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
@@ -574,6 +575,7 @@ export default function LeaderboardPage() {
             </div>
           </div>
         </div>
+        <ChallengeExplainer />
         <div className="sq-industry" aria-label="Prize pool support for industry participants">
           <p className="sq-pool-label">Investment support this year</p>
           <ul>
