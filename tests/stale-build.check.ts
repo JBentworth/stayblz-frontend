@@ -8,7 +8,18 @@ import {
   markAppUpdateAvailable,
   resetAppUpdateForTests,
 } from "../src/appUpdate.ts";
-import { deployedBuildChanged, reloadAppForUpdate, reloadForUpdate } from "../src/staleBuild.ts";
+import {
+  activeLazyLoadPending,
+  beginActiveLazyLoad,
+  deployedBuildChanged,
+  endActiveLazyLoad,
+  isStaleBuildError,
+  noteBackgroundStaleChunk,
+  reloadAppForUpdate,
+  reloadForUpdate,
+  resetActiveLazyLoadForTests,
+  watchStaleBuild,
+} from "../src/staleBuild.ts";
 import {
   buildIdFromServiceWorker,
   stampServiceWorkerVersion,
@@ -28,6 +39,7 @@ class Store {
 function installBrowser(options: { online?: boolean } = {}) {
   const session = new Store();
   let reloads = 0;
+  const listeners = new Map<string, Set<(event: Event) => void>>();
   Object.defineProperty(globalThis, "sessionStorage", { value: session, configurable: true });
   Object.defineProperty(globalThis, "navigator", {
     value: { onLine: options.online !== false },
@@ -40,10 +52,20 @@ function installBrowser(options: { online?: boolean } = {}) {
           reloads += 1;
         },
       },
+      addEventListener(type: string, listener: (event: Event) => void) {
+        const set = listeners.get(type) ?? new Set();
+        set.add(listener);
+        listeners.set(type, set);
+      },
+      dispatchEvent(event: Event) {
+        for (const listener of listeners.get(event.type) ?? []) listener(event);
+        return !event.defaultPrevented;
+      },
     },
     configurable: true,
   });
   resetAppUpdateForTests();
+  resetActiveLazyLoadForTests();
   return {
     session,
     reloads: () => reloads,
@@ -131,6 +153,48 @@ test("the update notice stays hidden until the first load settles", () => {
   assert.equal(appUpdate.get(), false);
   armAppUpdateNotice();
   assert.equal(appUpdate.get(), true);
+});
+
+test("stale chunk errors match browser and Vite module-load failures", () => {
+  assert.equal(isStaleBuildError(new Error("Failed to fetch dynamically imported module: /assets/ClaimGamePage.js")), true);
+  assert.equal(isStaleBuildError(new Error("Importing a module script failed.")), true);
+  assert.equal(isStaleBuildError(new Error("Unable to preload CSS for /assets/ai.css")), true);
+  assert.equal(isStaleBuildError(new Error("ChunkLoadError: Loading chunk 12 failed.")), true);
+  assert.equal(
+    isStaleBuildError(new Error('Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of "text/html".')),
+    true,
+  );
+  assert.equal(isStaleBuildError(new Error("Cannot read properties of undefined (reading 'default')")), false);
+  assert.equal(isStaleBuildError(new Error("network down")), false);
+});
+
+test("a background stale chunk shows the update notice and does not reload", () => {
+  const browser = installBrowser();
+  noteBackgroundStaleChunk();
+  assert.equal(appUpdate.get(), true);
+  assert.equal(browser.reloads(), 0);
+});
+
+test("vite:preloadError is left uncancelled so the import can reject", () => {
+  const browser = installBrowser();
+  watchStaleBuild();
+  const event = new Event("vite:preloadError", { cancelable: true });
+  window.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(appUpdate.get(), true);
+  assert.equal(browser.reloads(), 0);
+});
+
+test("vite:preloadError during an active lazy page does not replace the recovery screen with the notice", () => {
+  const browser = installBrowser();
+  watchStaleBuild();
+  beginActiveLazyLoad();
+  assert.equal(activeLazyLoadPending(), true);
+  window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
+  assert.equal(appUpdate.get(), false);
+  assert.equal(browser.reloads(), 0);
+  endActiveLazyLoad();
+  assert.equal(activeLazyLoadPending(), false);
 });
 
 test("dismiss hides the notice for that build and a later build can show again", () => {
