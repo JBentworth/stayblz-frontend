@@ -32,7 +32,7 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
     if (path === "/api/workspaces") return json({ stables: [{ id: stableId, name: "Test stable", role: "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/inventory") {
-      return json({ items: [{ id: horseId, horseName: "Silver Mare", sex: "Mare", breed: "Quarter Horse", status: "Active", ownership: "client", clientName: "Riley Client" }] });
+      return json({ items: [{ id: horseId, horseName: "Silver Mare", sex: "Mare", breed: "Quarter Horse", status: "Breeding", ownership: "client", clientName: "Riley Client" }] });
     }
     if (path === "/api/workspace/reproduction/overview") {
       return json({

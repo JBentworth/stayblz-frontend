@@ -13,18 +13,16 @@ import { useConfirm } from "../components/ui/Confirm";
 import { removeStablePhoto, stablePhotoUrl, uploadStablePhoto } from "../components/stablePhoto";
 import "../components/stable-glass.css";
 import { fmtDay } from "../appTime";
-import { ownerClaimLabel } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
+import { inventoryLinkLabel } from "../inventory/inventoryLinkLabel";
+import "../inventory/link-my-horses.css";
 
 type Whose = "all" | "stable" | "client";
 const isClient = (i: InventoryItem) => i.ownership === "client";
 /** Linked to someone on this stable's team (the server drops the link when they leave). */
 const isTeamClient = (i: InventoryItem) => isClient(i) && !!i.clientUserId;
 const photoOf = (i: InventoryItem) => (i.photoVersion ? stablePhotoUrl(i.id, i.photoVersion) : null);
-const sentByOwner = (claim: InventoryItem["ownerClaim"]) => {
-  const label = ownerClaimLabel(claim);
-  return label ? `Sent by owner · ${label}` : "Sent by owner";
-};
 
 function statusChip(status: string): string {
   switch (status) {
@@ -52,12 +50,21 @@ export default function Inventory() {
   const canManage = stable?.role === "owner" || stable?.role === "manager";
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [linkNotice, setLinkNotice] = useState("");
   const [listVersion, setListVersion] = useState(0);
   useEffect(() => {
     if (params.get("new") !== "1" || !canManage) return;
     setAdding(true);
     const next = new URLSearchParams(params);
     next.delete("new");
+    setParams(next, { replace: true });
+  }, [params, canManage, setParams]);
+  useEffect(() => {
+    if (params.get("link") !== "1" || !canManage) return;
+    setLinking(true);
+    const next = new URLSearchParams(params);
+    next.delete("link");
     setParams(next, { replace: true });
   }, [params, canManage, setParams]);
   // Start the roster read immediately so the list is not waiting on /api/features.
@@ -79,9 +86,19 @@ export default function Inventory() {
       {!ready ? (
         <InventorySkeleton />
       ) : flags.stableInventoryCards ? (
-        <InventoryCards listVersion={listVersion} />
+        <InventoryCards listVersion={listVersion} linkNotice={linkNotice} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
       ) : (
-        <InventoryTable listVersion={listVersion} />
+        <InventoryTable listVersion={listVersion} linkNotice={linkNotice} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
+      )}
+      {linking && (
+        <LinkMyHorsesPicker
+          onClose={() => setLinking(false)}
+          onLinked={(message) => {
+            setLinking(false);
+            setLinkNotice(message);
+            setListVersion((n) => n + 1);
+          }}
+        />
       )}
       {adding && (
         <HorseEditor
@@ -113,7 +130,15 @@ function InventorySkeleton() {
   );
 }
 
-function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
+function InventoryTable({
+  listVersion = 0,
+  linkNotice = "",
+  onLinkHorses,
+}: {
+  listVersion?: number;
+  linkNotice?: string;
+  onLinkHorses?: () => void;
+}) {
   const api = useStableApi();
   const { active: stable } = useWorkspace();
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
@@ -245,13 +270,21 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
       </header>
 
       {canManage && (
-        <button
-          className="ws-button inventory-add"
-          onClick={() => setEditing("new")}
-        >
-          Add horse
-        </button>
+        <div className="sg-inventory-actions">
+          <button
+            className="ws-button inventory-add"
+            onClick={() => setEditing("new")}
+          >
+            Add horse
+          </button>
+          {onLinkHorses && (
+            <button type="button" className="ws-button inventory-link" onClick={onLinkHorses}>
+              Link from My horses
+            </button>
+          )}
+        </div>
       )}
+      {linkNotice ? <p className="inv-link-notice" role="status">{linkNotice}</p> : null}
       {editing && (
         <HorseEditor
           item={editing === "new" ? undefined : editing}
@@ -331,8 +364,8 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                         <div className="n">{i.horseName}</div>
                         <HorsePedigreeLine horse={i} />
                         <div className="b">{i.breed}</div>
-                        {i.ownerHorseId && (
-                          <div className="b">{sentByOwner(i.ownerClaim)}</div>
+                        {inventoryLinkLabel(i) && (
+                          <div className="b">{inventoryLinkLabel(i)}</div>
                         )}
                       </span>
                     </div>
@@ -473,9 +506,9 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                 {selected.status}
               </span>
               {isClient(selected) && <span className="chip grey">Client's horse</span>}
-              {selected.ownerHorseId && (
+              {inventoryLinkLabel(selected) && (
                 <span className="chip grey">
-                  {sentByOwner(selected.ownerClaim)}
+                  {inventoryLinkLabel(selected)}
                 </span>
               )}
               <span className="chip grey">{selected.breed}</span>
