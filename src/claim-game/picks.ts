@@ -1,4 +1,5 @@
 import { addZoneDays, fmtDay, zoneDateInput } from "../appTime";
+import { parseStayblzScore, STAYBLZ_TIER_LABELS, tierFromStayblzScore } from "../stayblz/stayblzScore";
 import { fixMoneyArticles, pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
 
 export type PickWindow = "today" | "tomorrow" | "week";
@@ -178,20 +179,12 @@ export function emptyTodayCopy(nextActiveRacingDate: string | null): string {
 }
 
 function scoreOutOf100(entry: ClaimEntry): number | null {
+  if (entry.stayblzScore != null) return entry.stayblzScore;
   if (entry.overallScore != null) return entry.overallScore;
   if (entry.relativeValueScore != null && entry.relativeValueScore >= 0 && entry.relativeValueScore <= 100) {
     return entry.relativeValueScore;
   }
   return null;
-}
-
-function tierFromScore(score: number | null): 1 | 2 | 3 | 4 | 5 | null {
-  if (score == null) return null;
-  if (score >= 90) return 5;
-  if (score >= 75) return 4;
-  if (score >= 60) return 3;
-  if (score >= 40) return 2;
-  return 1;
 }
 
 export function valueMeterFor(entry: ClaimEntry): {
@@ -202,19 +195,49 @@ export function valueMeterFor(entry: ClaimEntry): {
   line: string;
 } | null {
   const score = scoreOutOf100(entry);
-  const tier = entry.valueTier ?? tierFromScore(score);
+  const tier = entry.valueTier ?? tierFromStayblzScore(score);
   if (!tier && score == null) return null;
   const resolvedTier = tier ?? 1;
-  const label = entry.valueTierLabel || (
-    resolvedTier === 5 ? "Rare Standout"
-      : resolvedTier === 4 ? "Strong Value"
-        : resolvedTier === 3 ? "Solid Value"
-          : resolvedTier === 2 ? "Playable"
-            : "Watchlist"
-  );
-  const phrase = entry.valueTierPhrase;
+  const label = entry.valueTierLabel || STAYBLZ_TIER_LABELS[resolvedTier];
+  const phrase = /^top\s+\d+/i.test(entry.valueTierPhrase)
+    ? entry.valueTierPhrase
+    : entry.topPercent != null && entry.topPercent > 0
+      ? `Top ${Number.isInteger(entry.topPercent) ? entry.topPercent : entry.topPercent.toFixed(1).replace(/\.0$/, "")}% of this week's pool`
+      : "";
   const line = score != null ? `${Math.round(score)} / 100` : [label, phrase].filter(Boolean).join(" · ");
   return { tier: resolvedTier, label, phrase, score, line };
+}
+
+export function stayblzScoreViewFor(entry: ClaimEntry, factors = entry.valueFactors) {
+  if (entry.stayblzScore == null && entry.overallScore == null && entry.relativeValueScore == null && entry.valueTier == null) {
+    return null;
+  }
+  return parseStayblzScore(
+    {
+      stayblzScore: entry.stayblzScore,
+      overallScore: entry.overallScore,
+      relativeValueScore: entry.relativeValueScore,
+      valueTier: entry.valueTier,
+      valueTierLabel: entry.valueTierLabel,
+      valueTierPhrase: entry.valueTierPhrase,
+      topPercent: entry.topPercent,
+      dataConfidence: entry.dataConfidence,
+      factorsOnFile: entry.factorsOnFile,
+      factorsTotal: entry.factorsTotal,
+      sexTrackLabel: entry.sexTrackLabel,
+      claimingTagBasis: entry.claimingTagBasis,
+      claimingPrice: entry.claimingPrice,
+      sex: entry.sexLabel || entry.sex,
+      scoreBreakdown: factors.length
+        ? {
+            factors,
+            factorsAvailableCount: entry.factorsOnFile,
+            factorsTotalCount: entry.factorsTotal ?? (entry.scoreMode === "seven" ? 7 : factors.length),
+          }
+        : undefined,
+    },
+    { sex: entry.sexLabel || entry.sex, claimingPrice: entry.claimingPrice, topPercent: entry.topPercent, valueTierPhrase: entry.valueTierPhrase },
+  );
 }
 
 export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => ClaimEntry | null): WeeklyPicks | null {

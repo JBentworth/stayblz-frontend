@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import {
@@ -9,8 +10,10 @@ import {
   profileHref,
   riskChips,
   sexLine,
+  shownClaimPhoto,
   uncheckedLabel,
   type ClaimEntry,
+  type ClaimPickPhoto,
   type WatchItem,
 } from "./parse";
 import {
@@ -26,7 +29,8 @@ import {
   watchOutsFor,
   whatsGoodFor,
 } from "./cardDisplay";
-import { scoutProse, valueMeterFor, whyPillsFor } from "./picks";
+import { stayblzScoreViewFor, whyPillsFor, scoutProse } from "./picks";
+import StayblzScoreCard from "../stayblz/StayblzScoreCard";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
 
@@ -241,27 +245,12 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
 }
 
 function ValueMeter({ entry }: { entry: ClaimEntry }) {
-  const meter = valueMeterFor(entry);
+  const view = stayblzScoreViewFor(entry, factorRowsFor(entry));
   const commercial = commercialValueView(entry);
-  if (!meter && !commercial) return null;
-  const score = meter?.score != null ? Math.round(meter.score) : null;
+  if (!view && !commercial) return null;
   return (
-    <div className={`cg-value-strip${meter ? ` is-tier-${meter.tier}` : ""}`}>
-      {meter ? (
-        <div className={`cg-value-meter is-tier-${meter.tier}`} aria-label={`Overall score ${score != null ? `${score} / 100` : meter.line}, ${meter.label}`}>
-          <p className="cg-micro">Overall score</p>
-          <div className="cg-value-meter-row">
-            {score != null ? <span className="cg-value-score">{score} / 100</span> : null}
-            <span className="cg-value-tier">{meter.label}</span>
-            <span className="cg-value-segs" aria-hidden="true">
-              {[1, 2, 3, 4, 5].map((step) => (
-                <span key={step} className={`cg-value-seg${step <= meter.tier ? " is-on" : ""}`} />
-              ))}
-            </span>
-          </div>
-          {meter.phrase ? <p className="cg-value-phrase">{meter.phrase}</p> : null}
-        </div>
-      ) : null}
+    <div className={`cg-value-strip${view ? ` is-tier-${view.tier}` : ""}${commercial ? " has-commercial" : ""}`}>
+      {view ? <StayblzScoreCard view={view} horseName={entry.horseName} compact /> : null}
       {commercial ? (
         <div className={`cg-commercial${commercial.pending ? " is-pending" : ""}`}>
           <p className="cg-micro">Est. commercial value</p>
@@ -274,40 +263,6 @@ function ValueMeter({ entry }: { entry: ClaimEntry }) {
   );
 }
 
-function FactorScale({ entry }: { entry: ClaimEntry }) {
-  const rows = factorRowsFor(entry);
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="cg-factors" aria-label={`Value factors for ${entry.horseName}`}>
-      <div className="cg-factors-head">
-        <p className="cg-micro">Value factors</p>
-        <button
-          type="button"
-          className="cg-factors-toggle"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-        >
-          {open ? "Hide factor notes" : "Show factor notes"}
-        </button>
-      </div>
-      <ol className="cg-factor-bar" aria-hidden="true">
-        {rows.map((row) => (
-          <li key={row.id} className={`is-${row.tone}`} title={`${row.label}: ${row.value}`} />
-        ))}
-      </ol>
-      <ul className="cg-factor-grid">
-        {rows.map((row) => (
-          <li key={row.id} className={`cg-factor is-${row.tone}`}>
-            <span className="cg-factor-label">{row.label}</span>
-            <span className="cg-factor-value">{row.value}</span>
-            {open && row.note ? <span className="cg-factor-note">{row.note}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function CalloutGroup({ title, items, tone }: { title: string; items: string[]; tone: "good" | "watch" }) {
   if (!items.length) return null;
   return (
@@ -317,6 +272,111 @@ function CalloutGroup({ title, items, tone }: { title: string; items: string[]; 
         {items.map((item) => <li key={item}>{item}</li>)}
       </ul>
     </div>
+  );
+}
+
+function PickPhotoCredit({ photo }: { photo: ClaimPickPhoto }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ top: number; left: number; width: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const label = photo.credit || "Photo credit";
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const button = root.current?.querySelector("button");
+    if (!button) return;
+    const placePopover = () => {
+      const rect = button.getBoundingClientRect();
+      const width = Math.min(260, window.innerWidth - 16);
+      let left = rect.left;
+      left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+      const height = 96;
+      let top = rect.top - height - 6;
+      if (top < 8) top = Math.min(rect.bottom + 6, window.innerHeight - height - 8);
+      setPlace({ top, left, width });
+    };
+    placePopover();
+    window.addEventListener("resize", placePopover);
+    window.addEventListener("scroll", placePopover, true);
+    return () => {
+      window.removeEventListener("resize", placePopover);
+      window.removeEventListener("scroll", placePopover, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (root.current?.contains(target)) return;
+      if (target instanceof Element && target.closest(".cg-pick-credit-pop")) return;
+      setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open]);
+
+  return (
+    <div className="cg-pick-credit" ref={root}>
+      <button
+        type="button"
+        className="cg-pick-credit-btn"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen((value) => !value);
+        }}
+      >
+        <span aria-hidden="true">ⓘ</span>
+      </button>
+      {open && place ? createPortal(
+        <div
+          className="cg-pick-credit-pop"
+          role="dialog"
+          aria-label="Photo credit"
+          style={{ top: place.top, left: place.left, width: place.width }}
+        >
+          <p>
+            {photo.credit || "Photo credit"}
+            {photo.sourceUrl ? (
+              <>
+                {" · "}
+                <a href={photo.sourceUrl} target="_blank" rel="noreferrer">Source</a>
+              </>
+            ) : null}
+          </p>
+        </div>,
+        document.body,
+      ) : null}
+    </div>
+  );
+}
+
+function PickPhoto({ photo, name }: { photo: ClaimPickPhoto; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !photo.url) return null;
+  return (
+    <span className="cg-pick-photo">
+      <img
+        src={photo.url}
+        alt={name}
+        width={64}
+        height={64}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+      {photo.credit || photo.sourceUrl ? <PickPhotoCredit photo={photo} /> : null}
+    </span>
   );
 }
 
@@ -387,20 +447,24 @@ export default function PickCard({
   const closestLabel = closest
     ? `Closest match · ${missedRules[0] || entry.missedRules[0] || "near your rules"}`
     : "";
+  const photo = shownClaimPhoto(entry.photo);
 
   return (
     <article className={`cg-pick gx-glass${closest ? " is-closest" : ""}`}>
       <div className="cg-pick-top">
         <span className="cg-rank">#{rank}</span>
-        <div className="cg-pick-id">
-          {href ? <Link className="cg-pick-name" to={href}>{entry.horseName}</Link> : <strong className="cg-pick-name">{entry.horseName}</strong>}
-          <p className="cg-pick-meta">
-            {sexLine(entry) ? <span className="cg-pick-sex">{sexLine(entry)}</span> : null}
-            {ageLabel(entry) ? <span className="cg-pick-age">{ageLabel(entry)}</span> : null}
-          </p>
-          {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
-          {feeLine ? <p className="cg-stud-fee">{feeLine}</p> : null}
-          {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
+        <div className="cg-pick-head">
+          {photo ? <PickPhoto key={photo.url} photo={photo} name={entry.horseName} /> : null}
+          <div className="cg-pick-id">
+            {href ? <Link className="cg-pick-name" to={href}>{entry.horseName}</Link> : <strong className="cg-pick-name">{entry.horseName}</strong>}
+            <p className="cg-pick-meta">
+              {sexLine(entry) ? <span className="cg-pick-sex">{sexLine(entry)}</span> : null}
+              {ageLabel(entry) ? <span className="cg-pick-age">{ageLabel(entry)}</span> : null}
+            </p>
+            {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
+            {feeLine ? <p className="cg-stud-fee">{feeLine}</p> : null}
+            {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
+          </div>
         </div>
         {pill ? (
           <span className={`cg-claim-pill${openRace ? " is-open" : ""}`}>
@@ -410,7 +474,6 @@ export default function PickCard({
         ) : null}
       </div>
       <ValueMeter entry={entry} />
-      <FactorScale entry={entry} />
       {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}

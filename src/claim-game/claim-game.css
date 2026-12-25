@@ -706,7 +706,82 @@
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
-.cg-pick-id { min-width: 0; }
+.cg-pick-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.cg-pick-id { min-width: 0; flex: 1 1 auto; }
+.cg-pick-photo {
+  position: relative;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+}
+.cg-pick-photo img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface-strong) 78%, transparent);
+}
+.cg-pick-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+}
+.cg-pick-credit-btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: end;
+  padding: 1px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.cg-pick-credit-btn span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  color: var(--gx-text-2);
+  background: color-mix(in srgb, var(--gx-surface-strong) 86%, transparent);
+  border: 1px solid var(--gx-border);
+  opacity: 0.62;
+  font-size: 12px;
+  line-height: 1;
+}
+.cg-pick-credit-btn:hover span,
+.cg-pick-credit-btn:focus-visible span { opacity: 1; }
+.cg-pick-credit-pop {
+  position: fixed;
+  z-index: 80;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: color-mix(in srgb, var(--gx-surface-strong) 88%, transparent);
+  box-shadow: var(--gx-shadow);
+  color: var(--gx-text);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+.cg-pick-credit-pop p { margin: 0; }
+.cg-pick-credit-pop a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 700;
+}
 .cg-pick-name {
   display: inline-flex;
   align-items: center;
@@ -1367,6 +1442,11 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   .cg-pick-list { grid-template-columns: 1fr 1fr; }
   .cg-pick-top { grid-template-columns: auto minmax(0, 1fr); }
   .cg-claim-pill { grid-column: 2; }
+  .cg-pick-photo,
+  .cg-pick-photo img {
+    width: 64px;
+    height: 64px;
+  }
 }
 @media (max-width: 880px) {
   /* These paddings sit after the component rules so cards stay full width
@@ -1915,7 +1995,7 @@ html[data-theme="dark"] .cg-page,
   min-width: 0;
 }
 @media (min-width: 768px) {
-  .cg-value-strip {
+  .cg-value-strip.has-commercial {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
     align-items: start;
   }

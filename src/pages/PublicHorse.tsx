@@ -35,6 +35,8 @@ import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
 import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
 import HorseProfileFacts from "./HorseProfileFacts";
+import StayblzScoreCard from "../stayblz/StayblzScoreCard";
+import { publicStayblzScore, type StayblzScoreView } from "../stayblz/stayblzScore";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -84,6 +86,7 @@ export default function PublicHorse() {
   const [cardPedigree, setCardPedigree] = useState<HorseCardFacts>({});
   const [cardLookup, setCardLookup] = useState<"loading" | "done">(raceDataId ? "loading" : "done");
   const [workouts, setWorkouts] = useState<HorseWorkout[]>([]);
+  const [stayblzScore, setStayblzScore] = useState<StayblzScoreView | null>(null);
   const historyRef = useRef(history);
   historyRef.current = history;
 
@@ -91,8 +94,10 @@ export default function PublicHorse() {
     if (!isHorseShareId(id)) {
       setPhase("missing");
       setHorse(null);
+      setStayblzScore(null);
       return;
     }
+    setStayblzScore(null);
     const local = previewFromShareId(id);
     const controller = new AbortController();
     const apply = (body: unknown) => {
@@ -104,6 +109,7 @@ export default function PublicHorse() {
         dam: parsed.dam || local?.dam || "",
         breed: parsed.breed || local?.breed || "",
       });
+      setStayblzScore(publicStayblzScore(body, { sex: parsed.sex }));
       setPhase("ready");
       return true;
     };
@@ -194,6 +200,7 @@ export default function PublicHorse() {
           if (controller.signal.aborted) return;
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
+          setStayblzScore((current) => current ?? publicStayblzScore(body, { sex: parsed?.sex || horse?.sex || "" }));
           setHistoryLoading(false);
           const usable = historyHasUsableData(parsed) || historyHasUsableData(historyRef.current);
           if (usable) {
@@ -347,6 +354,7 @@ export default function PublicHorse() {
             </>
           }
         />
+        {stayblzScore ? <StayblzScoreCard view={stayblzScore} horseName={horse.name} expandable /> : null}
         <HorseChallengeNominate
           horseId={horse.id}
           horseName={horse.name}
@@ -404,6 +412,7 @@ export default function PublicHorse() {
             destination={destination}
             search={location.search}
             historyPage={historyPage}
+            stayblzScore={stayblzScore}
           />
           {showHistory ? (
             <HorseProfileFacts
@@ -467,6 +476,7 @@ function HorseCard({
   destination,
   search,
   historyPage,
+  stayblzScore,
 }: {
   horse: HorseSharePreview;
   history: HorseHistory | null;
@@ -478,6 +488,7 @@ function HorseCard({
   destination: string;
   search: string;
   historyPage: boolean;
+  stayblzScore: StayblzScoreView | null;
 }) {
   const sire = horse.sire || history?.sire || claimPedigree.sire || cardPedigree.sire || "";
   const dam = horse.dam || history?.dam || claimPedigree.dam || cardPedigree.dam || "";
@@ -529,6 +540,7 @@ function HorseCard({
       {careerSourceLabel(stats.source, logCount, stats.starts) ? <p className="ph-log">{careerSourceLabel(stats.source, logCount, stats.starts)}</p> : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       {raceFollow ? <RaceFollowBanner /> : null}
+      {stayblzScore ? <StayblzScoreCard view={stayblzScore} horseName={horse.name} expandable /> : null}
       <HorseChallengeNominate
         horseId={horse.id}
         horseName={horse.name}

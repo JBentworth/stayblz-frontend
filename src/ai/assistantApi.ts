@@ -172,6 +172,7 @@ export const assistantApi = {
     } catch (error) {
       if (aborted(error, body.signal)) throw error;
       if (error instanceof ApiError && error.status === 402) throw error;
+      if (error instanceof ApiError && error.code === "timeout") throw error;
       if (!sawDelta && streamUnavailable(error)) return assistantApi.chat(body);
       throw error;
     }
