@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
+import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
-import { DATA_TIMEOUT_MS, runTimed } from "../components/load/useTimedLoad";
+import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
-import { mergeAbortSignals } from "./cardDisplay";
 import PickCard, { BlackTypeBlock } from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import TrackTrainers from "./TrackTrainers";
@@ -115,6 +115,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [watchMissing, setWatchMissing] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState("");
   const [rulesBusy, setRulesBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -123,9 +124,14 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [nearOpen, setNearOpen] = useState(false);
   const picksAbort = useRef<AbortController | null>(null);
 
+  function pickSources(): ClaimEntry[] {
+    const extra = [...(picks?.pool ?? []), ...(picks?.nearMisses ?? []), ...board.nearMisses];
+    return extra.length ? [...board.picks, ...extra] : board.picks;
+  }
+
   function withPicks(list: WatchItem[] | null): WatchItem[] | null {
     if (!list) return list;
-    return attachWatchPicks(list, board.picks);
+    return attachWatchPicks(list, pickSources());
   }
 
   async function reloadWatch() {
@@ -146,11 +152,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     picksAbort.current = controller;
     setLoading(true);
     setError("");
+    setSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) setSlow(true);
+    }, DATA_TIMEOUT_MS);
     try {
-      const weekly = await runTimed(
-        (signal) => claimApi.picks(20, nextRules, mergeAbortSignals(signal, controller.signal), nextWindow),
-        DATA_TIMEOUT_MS,
-      );
+      // Keep waiting past the old 8s cutoff so a slow but successful picks read can still open the board.
+      const weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow);
       if (controller.signal.aborted) return;
       if (!weekly) {
         setPicks(null);
@@ -166,9 +174,13 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
         onPayment(href);
         return;
       }
-      setError(reason instanceof Error ? reason.message : "This week's picks could not be loaded.");
+      setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
     } finally {
-      if (!controller.signal.aborted) setLoading(false);
+      window.clearTimeout(slowTimer);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setSlow(false);
+      }
     }
   }
 
@@ -205,8 +217,8 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   }, [onPayment]);
 
   useEffect(() => {
-    setWatch((current) => (current ? attachWatchPicks(current, board.picks) : current));
-  }, [board.picks]);
+    setWatch((current) => (current ? attachWatchPicks(current, pickSources()) : current));
+  }, [board.picks, board.nearMisses, picks]);
 
   function setTab(next: "picks" | "entries" | "targets") {
     const copy = new URLSearchParams(params);
@@ -522,7 +534,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       ) : tab === "entries" ? (
         <RaceEntries watch={watch} busy={busy} onWatch={onWatch} onPayment={onPayment} />
       ) : loading ? (
-        <StayblzLoading label="Loading this week's picks…" />
+        <StayblzLoading label={slow ? "Still loading this week's picks…" : "Loading this week's picks…"} />
       ) : error ? (
         <section className="cg-empty gx-glass cg-error" role="alert">
           <p className="cg-copy">{error}</p>

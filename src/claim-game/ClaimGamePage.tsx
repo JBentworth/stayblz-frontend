@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
-import { DATA_TIMEOUT_MS, runTimed } from "../components/load/useTimedLoad";
+import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
-import { mergeAbortSignals } from "./cardDisplay";
 import Gate from "./Gate";
 import { CLAIM_GAME_PRICE, billingHref, subscriptionPrice, type ClaimStatus } from "./parse";
 import { IncludedToggle } from "./ValueExplainer";
@@ -15,20 +14,30 @@ type Phase = "loading" | "missing" | "error" | "ready";
 export default function ClaimGamePage() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
+  const [slow, setSlow] = useState(false);
   const [status, setStatus] = useState<ClaimStatus | null>(null);
   const [payHref, setPayHref] = useState("");
   const loadGen = useRef(0);
+  const loadAbort = useRef<AbortController | null>(null);
 
   const load = useCallback(async (unmount?: AbortSignal) => {
     const mine = ++loadGen.current;
+    loadAbort.current?.abort();
+    const controller = new AbortController();
+    loadAbort.current = controller;
+    const onUnmount = () => controller.abort();
+    if (unmount?.aborted) controller.abort();
+    else unmount?.addEventListener("abort", onUnmount, { once: true });
     setPhase("loading");
     setError("");
+    setSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (mine === loadGen.current) setSlow(true);
+    }, DATA_TIMEOUT_MS);
     try {
-      const next = await runTimed(
-        (signal) => claimApi.status(mergeAbortSignals(signal, unmount)),
-        DATA_TIMEOUT_MS,
-      );
-      if (mine !== loadGen.current || unmount?.aborted) return;
+      // Wait for the status read itself. An 8s client abort was dropping answers the server still returned.
+      const next = await claimApi.status(controller.signal);
+      if (mine !== loadGen.current || controller.signal.aborted) return;
       if (!next) {
         setStatus(null);
         setPhase("missing");
@@ -38,7 +47,7 @@ export default function ClaimGamePage() {
       setPayHref(next.hasPaymentMethod ? "" : next.billingReturnPath);
       setPhase("ready");
     } catch (reason) {
-      if (mine !== loadGen.current || unmount?.aborted) return;
+      if (mine !== loadGen.current || controller.signal.aborted || unmount?.aborted) return;
       const href = paymentRequired(reason);
       if (href) {
         setPayHref(href);
@@ -46,13 +55,16 @@ export default function ClaimGamePage() {
         setPhase("ready");
         return;
       }
-      if (isMissingRoute(reason) || (reason instanceof ApiError && reason.status === 503)) {
+      if (isMissingRoute(reason)) {
         setStatus(null);
         setPhase("missing");
         return;
       }
-      setError(reason instanceof Error ? reason.message : "Claim Game could not be opened.");
+      setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
       setPhase("error");
+    } finally {
+      window.clearTimeout(slowTimer);
+      unmount?.removeEventListener("abort", onUnmount);
     }
   }, []);
 
@@ -62,6 +74,7 @@ export default function ClaimGamePage() {
     return () => {
       loadGen.current += 1;
       controller.abort();
+      loadAbort.current?.abort();
     };
   }, [load]);
 
@@ -88,7 +101,9 @@ export default function ClaimGamePage() {
         {comingSoon ? null : <p className="cg-lede">This week's value picks, with the reasons to claim and a place for your targets.</p>}
         {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
-      {phase === "loading" ? <StayblzLoading label="Opening Claim Game…" /> : null}
+      {phase === "loading" ? (
+        <StayblzLoading label={slow ? "Still opening Claim Game…" : "Opening Claim Game…"} />
+      ) : null}
       {comingSoon ? (
         <section className="cg-empty gx-glass">
           <p className="cg-micro">Coming soon</p>
