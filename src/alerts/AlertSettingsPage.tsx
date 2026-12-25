@@ -63,7 +63,8 @@ export default function AlertSettingsPage() {
   const defaultsPending = useRef(alertDefaultsPending());
 
   useEffect(() => {
-    if (!flags.alertSettings) return;
+    // Start the page's own reads on mount. Waiting for /api/features left this
+    // screen idle until the signed-in shell finished its own requests.
     const controller = new AbortController();
     alertsApi
       .prefs(controller.signal)
@@ -90,7 +91,7 @@ export default function AlertSettingsPage() {
       })
       .catch(() => setEmailOn(true));
     return () => controller.abort();
-  }, [flags.alertSettings]);
+  }, []);
 
   useEffect(() => {
     const next: Record<string, boolean> = {};
@@ -121,8 +122,10 @@ export default function AlertSettingsPage() {
     }).catch(() => undefined);
   }, [features.ready, flags.alertSettings, n, params]);
 
-  if (!features.ready) return <StayblzLoading label="Loading alert settings…" />;
-  if (!flags.alertSettings) return <Navigate to={`/account/notifications${params.toString() ? `?${params}` : ""}`} replace />;
+  if (!flags.alertSettings) {
+    if (!features.settled) return <StayblzLoading label="Loading alert settings…" />;
+    return <Navigate to={`/account/notifications${params.toString() ? `?${params}` : ""}`} replace />;
+  }
   if (!prefs || !n.settings) return <StayblzLoading label="Loading alert settings…" />;
 
   async function savePrefs(patch: Partial<AlertPrefs>) {

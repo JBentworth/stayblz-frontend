@@ -229,28 +229,24 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
     const c = new AbortController();
     setLoadError("");
-    const stopIdle = afterShellIdle(() => {
-      if (c.signal.aborted) return;
-      notifyApi
-        .settings(c.signal)
-        .then((d) => {
-          if (c.signal.aborted) return;
-          setSettings(d.settings);
-          setCategories(Array.isArray(d.categories) ? d.categories : []);
-          setPushInfo(d.push);
-        })
-        .catch((e) => !c.signal.aborted && setLoadError(e instanceof Error ? e.message : "Notification settings couldn't be loaded."));
-      notifyApi
-        .alerts(c.signal)
-        .then((d) => {
-          if (c.signal.aborted || !Array.isArray(d?.items)) return;
-          setChatAlerts(d.items);
-          setAlertsUnread(d.unread ?? 0);
-        })
-        .catch(() => undefined);
-    });
+    notifyApi
+      .settings(c.signal)
+      .then((d) => {
+        if (c.signal.aborted) return;
+        setSettings(d.settings);
+        setCategories(Array.isArray(d.categories) ? d.categories : []);
+        setPushInfo(d.push);
+      })
+      .catch((e) => !c.signal.aborted && setLoadError(e instanceof Error ? e.message : "Notification settings couldn't be loaded."));
+    notifyApi
+      .alerts(c.signal)
+      .then((d) => {
+        if (c.signal.aborted || !Array.isArray(d?.items)) return;
+        setChatAlerts(d.items);
+        setAlertsUnread(d.unread ?? 0);
+      })
+      .catch(() => undefined);
     return () => {
-      stopIdle();
       c.abort();
     };
   }, [signedIn, user?.id, reloadKey]);

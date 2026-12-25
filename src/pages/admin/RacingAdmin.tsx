@@ -19,8 +19,13 @@ function useList<T>(path: string) {
     setState((s) => ({ ...s, loading: true, error: "" }));
     api
       .get<T>(path, { signal: controller.signal })
-      .then((data) => !controller.signal.aborted && setState({ data, error: "", loading: false }))
-      .catch((reason) => !controller.signal.aborted && setState((s) => ({ ...s, loading: false, error: reason instanceof Error ? reason.message : "This list could not be loaded." })));
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ data, error: "", loading: false });
+      })
+      .catch((reason) => {
+        if (controller.signal.aborted) return;
+        setState((s) => ({ ...s, loading: false, error: reason instanceof Error ? reason.message : "This list could not be loaded." }));
+      });
     return () => controller.abort();
   }, [path, attempt]);
   return { ...state, reload: useCallback(() => setAttempt((n) => n + 1), []) };

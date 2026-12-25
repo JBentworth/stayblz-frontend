@@ -208,7 +208,7 @@ export const assistantApi = {
 
   listReminders: async (): Promise<ReminderList> => {
     try {
-      return parseReminderList(await api.get<unknown>("/api/ai/assistant/reminders", { background: true, cache: "no-store" }));
+      return parseReminderList(await api.get<unknown>("/api/ai/assistant/reminders", { background: true }));
     } catch (error) {
       if (!missing(error)) throw error;
     }

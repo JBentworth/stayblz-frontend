@@ -11,7 +11,11 @@ const SHELL_STATUS_PREFIXES = [
   "/api/features",
   "/api/tv/status",
   "/api/notifications/settings",
+  "/api/notifications/alerts",
   "/api/community/me",
+  "/api/updates",
+  "/api/ai/assistant/reminders",
+  "/api/workspaces",
 ];
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);

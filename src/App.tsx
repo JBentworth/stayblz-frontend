@@ -20,6 +20,7 @@ import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
 import { page, preloadPages } from "./lazyPages";
+import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
 
 // Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
@@ -116,6 +117,7 @@ const SupremeQPayouts = page(() => import("./challenge/PayoutLedgerPage"));
 
 function preloadActiveRoute(pathname: string) {
   void loadLayout();
+  preloadForPath(pathname);
   if (pathname.startsWith("/stayblz-data")) StayblzData.preload();
   else if (pathname.startsWith("/claim-game")) ClaimGame.preload();
   else if (pathname === "/" || pathname.startsWith("/dashboard") || pathname === "/login" || pathname === "/signup") Dashboard.preload();
@@ -279,6 +281,10 @@ export default function App() {
   if (user.mfaPending) return <MfaChallenge />;
 
   return (
+    <WorkspaceProvider key={user.id}>
+    <PaidFeatureHost />
+    <UpdatesProvider>
+    <NotificationsProvider>
     <Suspense fallback={<PageLoading standalone />}>
     <Routes>
       {/* Already signed in: the home, log in and sign up addresses go straight into Stayblz. */}
@@ -294,18 +300,7 @@ export default function App() {
       <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/auth/not-me" element={<NotMe />} />
       <Route path="/welcome" element={<Welcome />} />
-      <Route
-        element={
-          <WorkspaceProvider key={user.id}>
-            <PaidFeatureHost />
-            <UpdatesProvider>
-              <NotificationsProvider>
-                <Layout />
-              </NotificationsProvider>
-            </UpdatesProvider>
-          </WorkspaceProvider>
-        }
-      >
+      <Route element={<Layout />}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/pps" element={<PastPerformances />} />
         <Route path="/pps/compare" element={<PastPerformances />} />
@@ -568,5 +563,8 @@ export default function App() {
       </Route>
     </Routes>
     </Suspense>
+    </NotificationsProvider>
+    </UpdatesProvider>
+    </WorkspaceProvider>
   );
 }
