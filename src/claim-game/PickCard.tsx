@@ -13,7 +13,19 @@ import {
   type ClaimEntry,
   type WatchItem,
 } from "./parse";
-import { blackTypeRows, flagWord, hasBlackTypeCopy, uniqueRaceLabels } from "./cardDisplay";
+import {
+  STAKES_GRADE_STEPS,
+  blackTypeRows,
+  commercialValueView,
+  factorRowsFor,
+  flagWord,
+  hasBlackTypeCopy,
+  stakesGradeFor,
+  studFeeLine,
+  uniqueRaceLabels,
+  watchOutsFor,
+  whatsGoodFor,
+} from "./cardDisplay";
 import { scoutProse, valueMeterFor, whyPillsFor } from "./picks";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
@@ -172,9 +184,27 @@ export function BlackTypeTable({ entry }: { entry: ClaimEntry }) {
   );
 }
 
+function StakesGradeScale({ entry }: { entry: ClaimEntry }) {
+  const grade = stakesGradeFor(entry);
+  if (!grade) return null;
+  return (
+    <div className="cg-stakes-scale" aria-label={`Stakes grade ${grade.highest}${grade.counts ? `, ${grade.counts}` : ""}`}>
+      <p className="cg-micro">Stakes grade</p>
+      <ol className="cg-stakes-pills">
+        {STAKES_GRADE_STEPS.map((step) => (
+          <li key={step} className={step === grade.highest ? "is-on" : undefined}>{step}</li>
+        ))}
+      </ol>
+      {grade.counts ? <p className="cg-stakes-count">{grade.counts}</p> : null}
+      {grade.note ? <p className="cg-stakes-note">{grade.note}</p> : null}
+    </div>
+  );
+}
+
 export function BlackTypeBlock({ entry }: { entry: ClaimEntry }) {
   return (
     <div className="cg-bt-block">
+      <StakesGradeScale entry={entry} />
       <BlackTypeTable entry={entry} />
       <BlackTypeLines entry={entry} />
     </div>
@@ -212,20 +242,80 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
 
 function ValueMeter({ entry }: { entry: ClaimEntry }) {
   const meter = valueMeterFor(entry);
-  if (!meter) return null;
-  const score = meter.score != null ? String(Math.round(meter.score)) : "";
+  const commercial = commercialValueView(entry);
+  if (!meter && !commercial) return null;
+  const score = meter?.score != null ? Math.round(meter.score) : null;
   return (
-    <div className={`cg-value-meter is-tier-${meter.tier}`} aria-label={`${meter.line}${score ? `, score ${score}` : ""}`}>
-      <div className="cg-value-meter-row">
-        <span className="cg-value-segs" aria-hidden="true">
-          {[1, 2, 3, 4, 5].map((step) => (
-            <span key={step} className={`cg-value-seg${step <= meter.tier ? " is-on" : ""}`} />
-          ))}
-        </span>
-        <span className="cg-value-tier">{meter.label}</span>
-        {score ? <span className="cg-value-score">{score}</span> : null}
+    <div className={`cg-value-strip${meter ? ` is-tier-${meter.tier}` : ""}`}>
+      {meter ? (
+        <div className={`cg-value-meter is-tier-${meter.tier}`} aria-label={`Overall score ${score != null ? `${score} / 100` : meter.line}, ${meter.label}`}>
+          <p className="cg-micro">Overall score</p>
+          <div className="cg-value-meter-row">
+            {score != null ? <span className="cg-value-score">{score} / 100</span> : null}
+            <span className="cg-value-tier">{meter.label}</span>
+            <span className="cg-value-segs" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((step) => (
+                <span key={step} className={`cg-value-seg${step <= meter.tier ? " is-on" : ""}`} />
+              ))}
+            </span>
+          </div>
+          {meter.phrase ? <p className="cg-value-phrase">{meter.phrase}</p> : null}
+        </div>
+      ) : null}
+      {commercial ? (
+        <div className={`cg-commercial${commercial.pending ? " is-pending" : ""}`}>
+          <p className="cg-micro">Est. commercial value</p>
+          <p className="cg-commercial-label">{commercial.label}</p>
+          {commercial.vsClaim ? <p className="cg-commercial-vs">{commercial.vsClaim}</p> : null}
+          {commercial.basis ? <p className="cg-commercial-basis">{commercial.basis}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function FactorScale({ entry }: { entry: ClaimEntry }) {
+  const rows = factorRowsFor(entry);
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="cg-factors" aria-label={`Value factors for ${entry.horseName}`}>
+      <div className="cg-factors-head">
+        <p className="cg-micro">Value factors</p>
+        <button
+          type="button"
+          className="cg-factors-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? "Hide factor notes" : "Show factor notes"}
+        </button>
       </div>
-      {meter.phrase ? <p className="cg-value-phrase">{meter.phrase}</p> : null}
+      <ol className="cg-factor-bar" aria-hidden="true">
+        {rows.map((row) => (
+          <li key={row.id} className={`is-${row.tone}`} title={`${row.label}: ${row.value}`} />
+        ))}
+      </ol>
+      <ul className="cg-factor-grid">
+        {rows.map((row) => (
+          <li key={row.id} className={`cg-factor is-${row.tone}`}>
+            <span className="cg-factor-label">{row.label}</span>
+            <span className="cg-factor-value">{row.value}</span>
+            {open && row.note ? <span className="cg-factor-note">{row.note}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CalloutGroup({ title, items, tone }: { title: string; items: string[]; tone: "good" | "watch" }) {
+  if (!items.length) return null;
+  return (
+    <div className={`cg-callout is-${tone}`}>
+      <p className="cg-micro">{title}</p>
+      <ul>
+        {items.map((item) => <li key={item}>{item}</li>)}
+      </ul>
     </div>
   );
 }
@@ -262,9 +352,12 @@ export default function PickCard({
   const pills = whyPillsFor(entry);
   const prose = scoutProse(entry);
   const risks = riskChips(entry).map((chip) => chip.label);
+  const goods = whatsGoodFor(entry, pills);
+  const watchOuts = watchOutsFor(entry, risks);
+  const feeLine = studFeeLine(entry);
   const unchecked = uncheckedLabel(watch ? watch.salesChecked : entry.salesChecked, watch ? watch.vetChecked : entry.vetChecked);
   const riskLine = [
-    risks.length ? `Risks: ${risks.join(", ")}` : "",
+    watchOuts.length ? "" : (risks.length ? `Risks: ${risks.join(", ")}` : ""),
     entry.scoutBrief?.riskNotes ? `Risks: ${entry.scoutBrief.riskNotes}` : "",
     unchecked,
   ].filter(Boolean).join(" · ");
@@ -306,6 +399,7 @@ export default function PickCard({
             {ageLabel(entry) ? <span className="cg-pick-age">{ageLabel(entry)}</span> : null}
           </p>
           {boardPedigree(entry) ? <p className="cg-pick-ped">{boardPedigree(entry)}</p> : null}
+          {feeLine ? <p className="cg-stud-fee">{feeLine}</p> : null}
           {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
         </div>
         {pill ? (
@@ -316,17 +410,17 @@ export default function PickCard({
         ) : null}
       </div>
       <ValueMeter entry={entry} />
+      <FactorScale entry={entry} />
       {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}
       {entry.track ? <TrackTrainers track={entry.track} /> : null}
       <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>
         <p className="cg-micro">Why claim this horse</p>
-        {pills.length ? (
-          <ul className="cg-why-pills">
-            {pills.map((pill) => <li key={pill}>{pill}</li>)}
-          </ul>
-        ) : null}
+        <div className="cg-callouts">
+          <CalloutGroup title="What's good" items={goods} tone="good" />
+          <CalloutGroup title="Watch-outs" items={watchOuts} tone="watch" />
+        </div>
         {prose.length
           ? prose.map((line) => <p key={line} className="cg-why-copy">{line}</p>)
           : hasBlackTypeCopy(entry)
