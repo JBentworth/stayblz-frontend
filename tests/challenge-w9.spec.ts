@@ -83,9 +83,9 @@ test("payout readiness checklist and W-9 submission hold awards until review", a
   await page.goto("/challenge/payouts");
   const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
   await expect(readiness.getByRole("heading", { name: "Payout Readiness & W-9 Tax Form" })).toBeVisible();
-  await expect(readiness.getByText("Ownership verified")).toBeVisible();
-  await expect(readiness.getByText("W-9 on file")).toBeVisible();
-  await expect(readiness.getByText("Stripe payout setup")).toBeVisible();
+  await expect(readiness.getByText("Ownership verified", { exact: true })).toBeVisible();
+  await expect(readiness.getByText("W-9 on file", { exact: true })).toBeVisible();
+  await expect(readiness.getByText("Stripe payout setup", { exact: true })).toBeVisible();
   await expect(page.getByText("Held · W-9 required").first()).toBeVisible();
   await expect(readiness.getByLabel("Last 4 digits of SSN or EIN")).toBeVisible();
   await expect(readiness.getByLabel(/social security|full ssn|full ein/i)).toHaveCount(0);
@@ -93,7 +93,7 @@ test("payout readiness checklist and W-9 submission hold awards until review", a
   await readiness.getByLabel("Tax classification").selectOption("individual");
   await readiness.getByLabel("Address line 1").fill("100 Main Street");
   await readiness.getByLabel("City").fill("Ada");
-  await readiness.getByLabel("State").selectOption("OK");
+  await readiness.locator("label").filter({ hasText: /^State/ }).locator("select").selectOption("OK");
   await readiness.getByLabel("ZIP code").fill("74820");
   await readiness.getByLabel("TIN type").selectOption("ssn");
   await readiness.getByLabel("Last 4 digits of SSN or EIN").fill("6789");

@@ -102,11 +102,11 @@ test("nomination requires a participant state and official rules before checkout
   await page.getByLabel("No papers yet — pending registration").check();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByLabel("Participant state")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit nomination" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Continue to e-sign" })).toBeDisabled();
   await page.getByLabel("Participant state").selectOption("WA");
   await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
   await expect(page.getByText(/not available for participants in Washington/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Submit nomination" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Continue to e-sign" })).toBeDisabled();
   await page.getByLabel("Participant state").selectOption("OK");
   await expect(page.getByRole("button", { name: "Continue to e-sign" })).toBeEnabled();
   await page.getByRole("button", { name: "Continue to e-sign" }).click();
