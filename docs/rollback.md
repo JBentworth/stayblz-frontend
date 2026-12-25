@@ -1,5 +1,8 @@
 # Rollback
 
+## Stayblz Score UI
+Before merge, `main` was `88eaf6f4b890d9c665b73d7a72f399a45ce88879`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Overall score meter, 8-factor scale, and public horse pages without a Stayblz Score card. Older picks payloads still parse. No schema, flag, or production data change.
+
 ## Marketplace Followed horses tab
 Before merge, `main` was `d542bdfcc625b25a7d39d3870b834154b21ae273`. After a squash-merge, `git revert -m 1 <squash-sha>` restores `/marketplace` as for-sale listings only, with no **Followed horses** tab and no `?tab=followed` discovery list. For-sale filters, listing details, `/marketplace/:id` share pages, Virtual Stayblz public horses, and existing racing follows stay. Notification settings stop listing `pre_race_followed` and `pre_race_community` unless the server still sends those categories. No schema, flag, or production data change.
 

@@ -1,4 +1,5 @@
 import type { ClaimEntry, FactorTone, ValueFactor } from "./parse";
+import { MISSING_FACTOR } from "../stayblz/stayblzScore";
 
 export type BlackTypeFlag = boolean | null;
 
@@ -247,17 +248,33 @@ function fallbackFactorValue(entry: ClaimEntry, id: string): string {
 }
 
 export function factorRowsFor(entry: ClaimEntry): ValueFactor[] {
+  if (entry.scoreMode === "seven" && entry.valueFactors.length) {
+    return entry.valueFactors.map((row) => {
+      const value = row.value.trim();
+      const missing = !value || /^not on file/i.test(value) || row.tone === "unavailable";
+      return {
+        ...row,
+        tone: missing ? "unavailable" : row.tone,
+        value: missing ? MISSING_FACTOR : value,
+        note: row.note?.trim() ?? "",
+        points: missing ? null : row.points,
+      };
+    });
+  }
   const sent = new Map(entry.valueFactors.map((factor) => [factor.id, factor]));
   return VALUE_FACTORS.map((def) => {
     const row = sent.get(def.id);
     const value = (row?.value || fallbackFactorValue(entry, def.id)).trim();
-    const tone: FactorTone = row?.tone && row.tone !== "unavailable" ? row.tone : value ? (row?.tone ?? "unavailable") : "unavailable";
+    const missing = !value || /^not on file/i.test(value);
+    const tone: FactorTone = missing ? "unavailable" : row?.tone && row.tone !== "unavailable" ? row.tone : value ? (row?.tone ?? "unavailable") : "unavailable";
     return {
       id: def.id,
       label: def.label,
-      tone: value ? tone : "unavailable",
-      value: value || "Not on file",
+      tone: missing ? "unavailable" : tone,
+      value: missing ? MISSING_FACTOR : value,
       note: row?.note?.trim() ?? "",
+      points: missing ? null : row?.points ?? null,
+      weight: row?.weight ?? null,
     };
   });
 }

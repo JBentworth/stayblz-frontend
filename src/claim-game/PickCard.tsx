@@ -26,7 +26,8 @@ import {
   watchOutsFor,
   whatsGoodFor,
 } from "./cardDisplay";
-import { scoutProse, valueMeterFor, whyPillsFor } from "./picks";
+import { stayblzScoreViewFor, whyPillsFor, scoutProse } from "./picks";
+import StayblzScoreCard from "../stayblz/StayblzScoreCard";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
 
@@ -241,27 +242,12 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
 }
 
 function ValueMeter({ entry }: { entry: ClaimEntry }) {
-  const meter = valueMeterFor(entry);
+  const view = stayblzScoreViewFor(entry, factorRowsFor(entry));
   const commercial = commercialValueView(entry);
-  if (!meter && !commercial) return null;
-  const score = meter?.score != null ? Math.round(meter.score) : null;
+  if (!view && !commercial) return null;
   return (
-    <div className={`cg-value-strip${meter ? ` is-tier-${meter.tier}` : ""}`}>
-      {meter ? (
-        <div className={`cg-value-meter is-tier-${meter.tier}`} aria-label={`Overall score ${score != null ? `${score} / 100` : meter.line}, ${meter.label}`}>
-          <p className="cg-micro">Overall score</p>
-          <div className="cg-value-meter-row">
-            {score != null ? <span className="cg-value-score">{score} / 100</span> : null}
-            <span className="cg-value-tier">{meter.label}</span>
-            <span className="cg-value-segs" aria-hidden="true">
-              {[1, 2, 3, 4, 5].map((step) => (
-                <span key={step} className={`cg-value-seg${step <= meter.tier ? " is-on" : ""}`} />
-              ))}
-            </span>
-          </div>
-          {meter.phrase ? <p className="cg-value-phrase">{meter.phrase}</p> : null}
-        </div>
-      ) : null}
+    <div className={`cg-value-strip${view ? ` is-tier-${view.tier}` : ""}${commercial ? " has-commercial" : ""}`}>
+      {view ? <StayblzScoreCard view={view} horseName={entry.horseName} compact /> : null}
       {commercial ? (
         <div className={`cg-commercial${commercial.pending ? " is-pending" : ""}`}>
           <p className="cg-micro">Est. commercial value</p>
@@ -271,40 +257,6 @@ function ValueMeter({ entry }: { entry: ClaimEntry }) {
         </div>
       ) : null}
     </div>
-  );
-}
-
-function FactorScale({ entry }: { entry: ClaimEntry }) {
-  const rows = factorRowsFor(entry);
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="cg-factors" aria-label={`Value factors for ${entry.horseName}`}>
-      <div className="cg-factors-head">
-        <p className="cg-micro">Value factors</p>
-        <button
-          type="button"
-          className="cg-factors-toggle"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-        >
-          {open ? "Hide factor notes" : "Show factor notes"}
-        </button>
-      </div>
-      <ol className="cg-factor-bar" aria-hidden="true">
-        {rows.map((row) => (
-          <li key={row.id} className={`is-${row.tone}`} title={`${row.label}: ${row.value}`} />
-        ))}
-      </ol>
-      <ul className="cg-factor-grid">
-        {rows.map((row) => (
-          <li key={row.id} className={`cg-factor is-${row.tone}`}>
-            <span className="cg-factor-label">{row.label}</span>
-            <span className="cg-factor-value">{row.value}</span>
-            {open && row.note ? <span className="cg-factor-note">{row.note}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -410,7 +362,6 @@ export default function PickCard({
         ) : null}
       </div>
       <ValueMeter entry={entry} />
-      <FactorScale entry={entry} />
       {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}
