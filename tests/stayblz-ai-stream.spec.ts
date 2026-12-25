@@ -314,6 +314,77 @@ test("barge-in interrupt cancels speech and the active stream", async ({ page })
   expect(await page.evaluate(() => (window as Window & { __cancelled?: () => number }).__cancelled?.() ?? 0)).toBeGreaterThan(0);
 });
 
+test("streamed barn choices send the follow-up prompt in one tap", async ({ page }) => {
+  const messages: string[] = [];
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    const message = typeof route.request().postDataJSON()?.message === "string" ? route.request().postDataJSON().message : "";
+    messages.push(message);
+    const done = /lg racing/i.test(message)
+      ? {
+          threadId: "t-stream",
+          messageId: "m-bill",
+          reply: "I can bill Ada on LG Racing after you confirm.",
+          pendingAction: { id: "act-bill", title: "Bill Ada", summary: "Create a draft invoice for Ada.", confirmLabel: "Create invoice" },
+          speaker: "Stayblz AI",
+        }
+      : {
+          threadId: "t-stream",
+          messageId: "m-choice",
+          reply: "## Choose a barn\n\nPick the barn for this invoice.",
+          choices: [
+            { label: "Supreme Q Racing", prompt: "Bill Ada on Supreme Q Racing", barnId: "barn-1" },
+            { label: "LG Racing", prompt: "Bill Ada on LG Racing", barnId: "barn-2" },
+          ],
+          speaker: "Stayblz AI",
+        };
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: done.reply } },
+        { event: "done", data: done },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Bill a client");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md h2")).toHaveText("Choose a barn");
+  await drawer.getByRole("group", { name: "Quick choices" }).getByRole("button", { name: "LG Racing" }).click();
+  await expect(drawer.getByRole("group", { name: "Confirm with Stayblz AI" })).toBeVisible();
+  expect(messages.at(-1)).toBe("Bill Ada on LG Racing");
+});
+
+test("streamed Markdown headings and bullets stay readable on a normal reply", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    const reply = "## Foaling season\n\n**Watch the mare.** Then:\n\n- Check twice a day\n- Keep the stall dry";
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: reply } },
+        { event: "done", data: { threadId: "t-stream", messageId: "m-md", reply, speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("How should I watch a mare?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md h2")).toHaveText("Foaling season");
+  await expect(drawer.locator(".ai-orb-md strong")).toHaveText("Watch the mare.");
+  await expect(drawer.locator(".ai-orb-md li")).toHaveCount(2);
+  await expect(drawer.locator(".ai-orb-reply-chips")).toHaveCount(0);
+});
+
 test("finished streamed replies keep the Copy action even without a message id", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await signedIn(page, (path, route) => {

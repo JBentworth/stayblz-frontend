@@ -9,6 +9,8 @@ type Inline =
 
 type Block =
   | { type: "p"; children: Inline[] }
+  | { type: "h2"; children: Inline[] }
+  | { type: "h3"; children: Inline[] }
   | { type: "ul"; items: Inline[][] }
   | { type: "ol"; items: Inline[][] };
 
@@ -97,6 +99,7 @@ export function parseAssistantInline(text: string, depth = 0): Inline[] {
 
 const BULLET = /^[ \t]{0,3}[-*•][ \t]+(\S.*)$/;
 const NUMBER = /^[ \t]{0,3}\d{1,3}[.)][ \t]+(\S.*)$/;
+const HEADING = /^[ \t]{0,3}(#{1,3})[ \t]+(\S.*?)[ \t]*#*[ \t]*$/;
 
 export function parseAssistantMarkdown(text: string): Block[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
@@ -110,8 +113,15 @@ export function parseAssistantMarkdown(text: string): Block[] {
   };
 
   for (const line of lines) {
-    const bullet = BULLET.exec(line);
-    const numbered = bullet ? null : NUMBER.exec(line);
+    const heading = HEADING.exec(line);
+    const bullet = heading ? null : BULLET.exec(line);
+    const numbered = heading || bullet ? null : NUMBER.exec(line);
+    if (heading) {
+      flushPara();
+      const level = heading[1].length <= 2 ? "h2" : "h3";
+      blocks.push({ type: level, children: parseAssistantInline(heading[2]) });
+      continue;
+    }
     if (bullet || numbered) {
       flushPara();
       const item = parseAssistantInline((bullet ?? numbered)![1]);
@@ -170,6 +180,8 @@ export default function AssistantMarkdown({ text }: { text: string }) {
             </ol>
           );
         }
+        if (block.type === "h2") return <h2 key={i}>{renderInline(block.children, String(i))}</h2>;
+        if (block.type === "h3") return <h3 key={i}>{renderInline(block.children, String(i))}</h3>;
         return <p key={i}>{renderInline(block.children, String(i))}</p>;
       })}
     </div>

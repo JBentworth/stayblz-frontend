@@ -12,7 +12,7 @@ import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
 import { captureVideoFrame, compressImageFile, type AssistantImageAttachment } from "./assistantAttach";
 import { cameraErrorMessage, startCamera, stopCamera, type CameraFacing } from "./assistantCamera";
 import AssistantMarkdown from "./assistantMarkdown";
-import { chipsForRoute, reminderKindLabel, type AssistantChip, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
+import { chipsForRoute, reminderKindLabel, type AssistantChip, type AssistantChoice, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
 import {
   defaultReminderDueAt,
   formatReminderDue,
@@ -54,6 +54,8 @@ type Line = {
   messageId: string | null;
   rating?: "up" | "down";
   chips?: AssistantChip[];
+  choices?: AssistantChoice[];
+  choicesUsed?: boolean;
   attachments?: AssistantImageAttachment[];
   done?: boolean;
 };
@@ -62,6 +64,11 @@ type SendExtras = {
   attachments?: AssistantImageAttachment[];
   liveVision?: boolean;
   voiceMode?: boolean;
+  choiceStableId?: string;
+};
+type SettledConfirm = {
+  action: AssistantPendingAction;
+  outcome: "confirmed" | "canceled";
 };
 
 function pendingAmounts(pending: AssistantPendingAction) {
@@ -157,6 +164,7 @@ export default function StayblzAiOrb() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [recent, setRecent] = useState<SavedOrbThread[]>(() => readSavedThreads());
   const [pending, setPending] = useState<AssistantPendingAction | null>(null);
+  const [settled, setSettled] = useState<SettledConfirm | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [failedAsk, setFailedAsk] = useState("");
@@ -542,6 +550,7 @@ export default function StayblzAiOrb() {
     setLines([]);
     setThreadId(null);
     setPending(null);
+    setSettled(null);
     setDraft("");
     setPendingPhotos([]);
     setError("");
@@ -558,6 +567,7 @@ export default function StayblzAiOrb() {
     setThreadId(thread.id);
     setLines(thread.lines.map((line) => ({ ...line, done: true })));
     setPending(null);
+    setSettled(null);
     setPane("chat");
     setMenuOpen(false);
     setWelcomeOpen(false);
@@ -659,11 +669,12 @@ export default function StayblzAiOrb() {
       pageContext: {
         ...pageContextFromDocument(pathname, search),
         barnOffice: personaAnna ? "1" : "0",
-        stableId: active?.id ?? "",
+        stableId: extras.choiceStableId || active?.id || "",
         stableName: active?.name ?? "",
       },
       barnOffice: personaAnna,
-      stableId: active?.id,
+      stableId: extras.choiceStableId || active?.id,
+      choiceStableId: extras.choiceStableId,
     };
   }
 
@@ -686,7 +697,7 @@ export default function StayblzAiOrb() {
     speechQueueRef.current = voiceModeRef.current && !mutedRef.current ? createSpeechQueue(() => finishVoiceTurn()) : null;
     listenRef.current?.stop();
     listenRef.current = null;
-    pendingSend.current = { attachments, liveVision: live, voiceMode: voice };
+    pendingSend.current = { attachments, liveVision: live, voiceMode: voice, choiceStableId: extras.choiceStableId };
     setBusy(true);
     setError("");
     setFailedAsk("");
@@ -701,6 +712,7 @@ export default function StayblzAiOrb() {
     setPendingPhotos([]);
     setComposing(false);
     setAttachOpen(false);
+    setSettled(null);
     setOpen(true);
     setPane("chat");
     if (welcomeOpen) dismissWelcome();
@@ -719,7 +731,7 @@ export default function StayblzAiOrb() {
       enqueueVoiceDelta(chunk);
     };
     setLiveCaption("");
-    const payload = { attachments, liveVision: live, voiceMode: voice };
+    const payload = { attachments, liveVision: live, voiceMode: voice, choiceStableId: extras.choiceStableId };
     try {
       const turn = await assistantApi.chatTurn(chatBody(message, abort.signal, historyLines, payload), {
         onStatus: (status) => {
@@ -776,15 +788,17 @@ export default function StayblzAiOrb() {
     if (turn.threadId) setThreadId(turn.threadId);
     const lineId = turn.messageId || `a-${Date.now()}`;
     const chips = chipsForRoute(turn.chips ?? [], pathname);
+    const choices = turn.choices ?? [];
     const liveId = liveLineId.current;
     setLines((all) => {
       if (liveId && all.some((line) => line.id === liveId)) {
-        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, chips, done: true } : line));
+        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, chips, choices, done: true } : line));
       }
-      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, chips, done: true }];
+      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, chips, choices, done: true }];
     });
     liveLineId.current = null;
     setPending(turn.pendingAction);
+    setSettled(null);
     setError("");
     setFailedAsk("");
     setWalkthroughHelp("");
@@ -810,6 +824,7 @@ export default function StayblzAiOrb() {
         if (!(await ensurePaid())) return;
       }
       await assistantApi.confirm(pending, active?.id);
+      setSettled({ action: pending, outcome: "confirmed" });
       setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null, done: true }]);
       setPending(null);
     } catch (caught) {
@@ -818,6 +833,7 @@ export default function StayblzAiOrb() {
         if (ok && pending) {
           try {
             await assistantApi.confirm(pending, active?.id);
+            setSettled({ action: pending, outcome: "confirmed" });
             setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null, done: true }]);
             setPending(null);
             return;
@@ -840,6 +856,7 @@ export default function StayblzAiOrb() {
     confirmLock.current = true;
     try {
       await assistantApi.cancel(pending, active?.id).catch(() => undefined);
+      setSettled({ action: pending, outcome: "canceled" });
       setPending(null);
       setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Cancelled. Nothing was sent.", messageId: null, done: true }]);
     } finally {
@@ -1504,6 +1521,9 @@ export default function StayblzAiOrb() {
                                 aria-label="Reminder date and time"
                                 required
                               />
+                              {reminderDueFromInput(customDue) ? (
+                                <span className="ai-orb-due-mt">{formatReminderDue(reminderDueFromInput(customDue))}</span>
+                              ) : null}
                             </label>
                             <div className="ai-orb-due-presets" role="group" aria-label="Quick reminder times">
                               <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueInHours(1)))}>
@@ -1606,8 +1626,28 @@ export default function StayblzAiOrb() {
                                     <AssistantMarkdown text={line.text} />
                                   </div>
                                 )}
+                                {line.role === "assistant" && line.choices?.length ? (
+                                  <div className="ai-orb-choice-pills" role="group" aria-label="Quick choices">
+                                    {line.choices.map((choice) => (
+                                      <button
+                                        key={`${choice.label}-${choice.prompt}-${choice.barnId ?? ""}`}
+                                        type="button"
+                                        className="ai-orb-choice"
+                                        disabled={busy || line.choicesUsed}
+                                        onClick={() => {
+                                          const prompt = (choice.prompt || choice.label).trim();
+                                          if (!prompt) return;
+                                          setLines((all) => all.map((row) => (row.id === line.id ? { ...row, choicesUsed: true } : row)));
+                                          void send(prompt, false, choice.barnId ? { choiceStableId: choice.barnId } : {});
+                                        }}
+                                      >
+                                        {choice.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                ) : null}
                                 {line.role === "assistant" && line.chips?.length ? (
-                                  <div className="ai-orb-reply-chips">
+                                  <div className="ai-orb-reply-chips" role="group" aria-label="Page links">
                                     {line.chips.map((chip) => (
                                       <button
                                         key={`${chip.label}-${chip.navigateTo}`}
@@ -1737,7 +1777,7 @@ export default function StayblzAiOrb() {
                             </div>
                           ) : null}
                           {pending ? (
-                            <div className="anna-card" role="group" aria-label={personaAnna ? "Confirm with Anna" : "Confirm with Stayblz AI"}>
+                            <div className="anna-card ai-orb-confirm" role="group" aria-label={personaAnna ? "Confirm with Anna" : "Confirm with Stayblz AI"}>
                               <strong>{pending.title}</strong>
                               <p>{pending.summary}</p>
                               {amounts.map((row) => (
@@ -1751,6 +1791,16 @@ export default function StayblzAiOrb() {
                                   Not now
                                 </button>
                               </div>
+                            </div>
+                          ) : settled ? (
+                            <div
+                              className={`anna-card ai-orb-confirm is-${settled.outcome}`}
+                              role="status"
+                              aria-label={settled.outcome === "confirmed" ? "Confirmed" : "Canceled"}
+                            >
+                              <strong>{settled.action.title}</strong>
+                              <p>{settled.action.summary}</p>
+                              <p className="ai-orb-confirm-state">{settled.outcome === "confirmed" ? "Confirmed" : "Canceled"}</p>
                             </div>
                           ) : null}
                           {lines.length === 0 ? (
