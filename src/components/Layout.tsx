@@ -168,6 +168,13 @@ const AuctionIcon = () => (
     <path d="M9 8h6M9 12h6" />
   </svg>
 );
+const ReproIcon = () => (
+  <svg {...ICON_PROPS}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+    <path d="M6.2 6.2l2.1 2.1M15.7 15.7l2.1 2.1M17.8 6.2l-2.1 2.1M8.3 15.7l-2.1 2.1" />
+  </svg>
+);
 /** A horse's head (Stayblz Stallions). */
 const StallionIcon = () => (
   <svg {...ICON_PROPS}>
@@ -358,6 +365,7 @@ const GROUPS = [
 const WORKSPACE_ITEMS = [
   { to: "/workspace", label: "Workspace overview", icon: <DashboardIcon /> },
   { to: "/inventory", label: "Inventory", icon: <InventoryIcon /> },
+  { to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon />, feature: "reproduction" as const },
   { to: "/tracker", label: "Horse Tracker", icon: <TrackerIcon /> },
   { to: "/workspace/virtual", label: "Virtual Stayblz", icon: <VirtualIcon /> },
   { to: "/team-messages", label: TEAM_CHAT_NAME, icon: <MessagesIcon /> },
@@ -647,7 +655,10 @@ function LayoutFrame() {
             loading={stablesLoading}
             onRetry={() => void reloadStables()}
           />
-          {WORKSPACE_ITEMS.filter((item) => !("staffOnly" in item) || stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable)).map((item) => (
+          {WORKSPACE_ITEMS.filter((item) => {
+            if ("feature" in item && item.feature === "reproduction" && !featureFlags.reproduction) return false;
+            return !("staffOnly" in item) || stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable);
+          }).map((item) => (
             <Link
               key={item.to}
               className={itemClass({ isActive: navActive(item.to) })}
