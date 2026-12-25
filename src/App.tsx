@@ -285,6 +285,7 @@ export default function App() {
       <Route path="/login" element={<SignedInHome />} />
       <Route path="/signup" element={<SignedInHome />} />
       <Route path="/faq" element={<FAQ />} />
+      <Route path="/repro/share/:token" element={<ReproShare />} />
       <Route path="/status" element={<ServiceStatus />} />
       <Route path="/terms" element={<Legal kind="terms" />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
@@ -434,7 +435,6 @@ export default function App() {
         <Route path="/billing/invoices/:id" element={<BillingInvoice />} />
         <Route path="/billing/:section?" element={<Billing />} />
         <Route path="/pay/:token" element={<PayLink />} />
-        <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route
           path="/workspace/reproduction"
           element={
