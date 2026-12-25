@@ -36,6 +36,8 @@ export function canCacheUserSnapshot(user: SnapshotUser | null | undefined): use
 }
 
 function snapshotFrom(user: User): User {
+  // Shell-only fields. Email, password-setup, and MFA state stay off the device cache;
+  // /api/auth/session fills those in when it revalidates.
   const next: User = {
     id: user.id,
     username: user.username,
@@ -43,11 +45,6 @@ function snapshotFrom(user: User): User {
     role: user.role,
   };
   if (user.platformRole) next.platformRole = user.platformRole;
-  if (user.accountStatus) next.accountStatus = user.accountStatus;
-  if (user.email) next.email = user.email;
-  if (typeof user.emailVerified === "boolean") next.emailVerified = user.emailVerified;
-  if (typeof user.passwordSetupRequired === "boolean") next.passwordSetupRequired = user.passwordSetupRequired;
-  if (user.mfa) next.mfa = { enabled: !!user.mfa.enabled, verified: !!user.mfa.verified };
   if (user.profile) {
     next.profile = {
       firstName: user.profile.firstName,
@@ -59,7 +56,6 @@ function snapshotFrom(user: User): User {
       city: user.profile.city,
     };
   }
-  if (user.preferences) next.preferences = user.preferences;
   if (typeof user.teamTasks === "boolean") next.teamTasks = user.teamTasks;
   return next;
 }

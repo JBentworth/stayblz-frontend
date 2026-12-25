@@ -52,6 +52,10 @@ test("a fully signed-in user is stored and restored with the session hint", () =
   assert.equal(sessionHint(), "in");
   assert.equal(cachedUserSnapshot()?.displayName, "Member User");
   assert.equal(cachedUserSnapshot()?.id, member.id);
+  const stored = JSON.parse(local.getItem(USER_SNAPSHOT_KEY) || "null");
+  assert.equal(stored.email, undefined);
+  assert.equal(stored.passwordSetupRequired, undefined);
+  assert.equal(stored.mfa, undefined);
 });
 
 test("2-step pending, twoFactorRequired, and View as sessions are never cached or restored", () => {
