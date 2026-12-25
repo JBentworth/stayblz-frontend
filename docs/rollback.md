@@ -1,5 +1,8 @@
 # Rollback
 
+## Claim Game pick card photos
+Before merge, `main` was `7884a366623650c17dec8a743dedeb6c00571764`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game pick cards with no horse thumbnail and no photo-credit control. Picks payloads without `photo` already render the earlier header. No schema, flag, or production data change.
+
 ## Marketplace Followed horses tab
 Before merge, `main` was `d542bdfcc625b25a7d39d3870b834154b21ae273`. After a squash-merge, `git revert -m 1 <squash-sha>` restores `/marketplace` as for-sale listings only, with no **Followed horses** tab and no `?tab=followed` discovery list. For-sale filters, listing details, `/marketplace/:id` share pages, Virtual Stayblz public horses, and existing racing follows stay. Notification settings stop listing `pre_race_followed` and `pre_race_community` unless the server still sends those categories. No schema, flag, or production data change.
 
