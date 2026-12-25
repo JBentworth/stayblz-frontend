@@ -1,3 +1,5 @@
+import { APP_ZONE, fmt, zoneAbbr } from "../appTime";
+
 /** Contextual suggestion chips for the current signed-in route. */
 export function promptsForPath(pathname: string, barnOffice: boolean): string[] {
   if (barnOffice) {
@@ -55,13 +57,36 @@ export function pageOverviewForPath(pathname: string, barnOffice: boolean) {
   return "This page is part of Stayblz. Use the menu to move around, or ask again once Stayblz AI can reach the server.";
 }
 
+function clip(value: string, max: number) {
+  return value.replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/** Visible race and entry lines, so a reminder cannot invent a run day that is not on the page. */
+export function visibleRaceFacts(root: ParentNode | null = typeof document === "undefined" ? null : document) {
+  if (!root) return "";
+  const bits: string[] = [];
+  const nodes = root.querySelectorAll(
+    ".gd-spot h2, .gd-spot-meta, .gd-spot-races li, .gd-focus-list li, .gd-feature h3, .gd-meta, .gd-entry-when",
+  );
+  for (const node of nodes) {
+    const text = clip(node.textContent ?? "", 180);
+    if (text && !bits.includes(text)) bits.push(text);
+    if (bits.join(" | ").length >= 800) break;
+  }
+  return bits.join(" | ").slice(0, 800);
+}
+
 export function pageContextFromDocument(pathname: string, search: string) {
   const heading = typeof document === "undefined" ? "" : document.querySelector("h1")?.textContent?.trim() ?? "";
   const title = typeof document === "undefined" ? "" : document.title;
+  const today = `${fmt(Date.now(), { weekday: "long", month: "short", day: "numeric", year: "numeric" })} ${zoneAbbr()}`;
   return {
     pathname,
     search,
     heading: heading.slice(0, 160),
     title: title.slice(0, 160),
+    today,
+    timeZone: APP_ZONE,
+    visibleRaces: visibleRaceFacts(),
   };
 }

@@ -84,6 +84,7 @@ test("the orb opens chat, keeps a due badge, and records feedback", async ({ pag
   await page.goto("/dashboard");
   const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
   await expect(orb).toBeVisible();
+  await expect(orb.locator(".ai-orb-canvas")).toBeVisible();
   await expect(orb.locator(".ai-orb-badge")).toHaveText("1");
   await expect(page.getByRole("note", { name: "Stayblz AI message" }).getByText("Collect overdue payment")).toBeVisible();
   await page.getByRole("button", { name: "Dismiss" }).click();
@@ -242,12 +243,22 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   await signedIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
+  const bubble = page.getByRole("note", { name: "Stayblz AI message" });
+  await expect(bubble).toBeVisible();
+  const bubbleBox = await bubble.boundingBox();
+  expect(bubbleBox).toBeTruthy();
+  expect(bubbleBox!.width).toBeLessThanOrEqual(240);
+  await expect(page.locator(".ai-orb-canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
-  const subtitle = page.locator(".ai-orb-drawer .ai-drawer-title .ai-copy");
-  await expect(subtitle).toBeVisible();
-  const subBox = await subtitle.boundingBox();
-  expect(subBox).toBeTruthy();
-  expect(subBox!.height).toBeLessThanOrEqual(40);
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await expect(drawer.getByRole("heading", { name: "Stayblz AI" })).toBeVisible();
+  await expect(drawer.locator(".ai-drawer-title .ai-copy")).toHaveCount(0);
+  const drawerBox = await drawer.boundingBox();
+  expect(drawerBox).toBeTruthy();
+  expect(drawerBox!.height).toBeGreaterThan(480);
+  expect(drawerBox!.height).toBeLessThan(620);
+  await expect(drawer.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+  await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("grid-template-columns", /44px/);
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await page.goto("/workspace/billing");
