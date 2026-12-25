@@ -136,7 +136,7 @@ test("pick card reads stud fee, overall score, factors, and callouts", () => {
   assert.match(commercialValueView(entry!)?.vsClaim ?? "", /\+36%/);
   const factors = factorRowsFor(entry!);
   assert.equal(factors.length, 8);
-  assert.equal(factors[3]?.value, "Not on file");
+  assert.equal(factors[3]?.value, "Not on file (neutral)");
   assert.equal(factors[7]?.value, "$24.4K / start");
   assert.deepEqual(whatsGoodFor(entry!, []), ["Stakes-placed this year", "Sire fee supports the tag"]);
   assert.deepEqual(watchOutsFor(entry!, []), ["Light recent form"]);
@@ -157,7 +157,7 @@ test("older payloads omit stud fee and commercial value without inventing them",
   assert.equal(commercialValueView(entry!), null);
   assert.deepEqual(whatsGoodFor(entry!, ["Dam black type"]), ["Dam black type"]);
   assert.deepEqual(watchOutsFor(entry!, []), ["Long layoff"]);
-  assert.equal(factorRowsFor(entry!)[3]?.value, "Not on file");
+  assert.equal(factorRowsFor(entry!)[3]?.value, "Not on file (neutral)");
 });
 
 test("claim picks parse an optional photo from camelCase or snake_case", () => {

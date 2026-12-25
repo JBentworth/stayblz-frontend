@@ -1995,7 +1995,7 @@ html[data-theme="dark"] .cg-page,
   min-width: 0;
 }
 @media (min-width: 768px) {
-  .cg-value-strip {
+  .cg-value-strip.has-commercial {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
     align-items: start;
   }
