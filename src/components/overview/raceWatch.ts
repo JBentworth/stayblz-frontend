@@ -44,8 +44,13 @@ export function horseNameMissing(name: string | null | undefined) {
   return name == null || name === "";
 }
 
-export const raceWatch = (signal?: AbortSignal, fresh = false) =>
-  api.get<RaceWatch>("/api/my-racing/race-watch", { signal, timeoutMs: 8_000, cache: fresh ? "reload" : undefined });
+export const raceWatch = (signal?: AbortSignal, fresh = false, background = false) =>
+  api.get<RaceWatch>("/api/my-racing/race-watch", {
+    signal,
+    timeoutMs: 8_000,
+    cache: fresh ? "reload" : undefined,
+    background,
+  });
 
 const overviewMemory = new Map<string, Overview>();
 let statusMemory: boolean | null = null;

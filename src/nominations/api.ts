@@ -1075,9 +1075,9 @@ function hubDetail(value: unknown): HubTrack | null {
 }
 
 export const nominationsApi = {
-  mySchedule: (window: WindowFilter, signal?: AbortSignal) =>
+  mySchedule: (window: WindowFilter, signal?: AbortSignal, background = false) =>
     api
-      .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000 })
+      .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000, background })
       .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
 
   /** Every future deadline for this member, one request, no window. */

@@ -46,7 +46,7 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
     const stopIdle = afterShellIdle(() => {
       if (controller.signal.aborted) return;
       api
-        .get<UpdateFeed>("/api/updates?limit=12", { signal: controller.signal })
+        .get<UpdateFeed>("/api/updates?limit=12", { signal: controller.signal, background: true })
         .then((feed) => {
           if (controller.signal.aborted || !Array.isArray(feed?.updates)) return;
           // Pinned posts can be older than the first page; keep both, newest first, once each.

@@ -320,7 +320,8 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 };
 
 export const community = {
-  me: (opts?: { cache?: RequestCache }) => api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
+  me: (opts?: { cache?: RequestCache; background?: boolean }) =>
+    api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
   search: (text: string, signal?: AbortSignal) => api.get<SearchResults>(`${BASE}/search${q({ q: text })}`, { signal }),
   saveSettings: (changes: Partial<Settings>) => api.patch<{ settings: Settings }>(`${BASE}/me/settings`, changes),
 

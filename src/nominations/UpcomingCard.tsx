@@ -19,7 +19,7 @@ export default function UpcomingCard({ number }: { number?: string }) {
   const flags = useFeatures();
   const load = useTimedLoad(
     flags.nominationsCalendar ? "overview-deadlines" : "",
-    (signal) => nominationsApi.mySchedule("month", signal).then(soonest),
+    (signal) => nominationsApi.mySchedule("month", signal, true).then(soonest),
     [flags.nominationsCalendar],
   );
   const items = load.data;

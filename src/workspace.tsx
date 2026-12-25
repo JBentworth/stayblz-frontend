@@ -100,7 +100,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (!stablesRef.current.length && !retrying) setLoading(true);
     if (!retrying) setError("");
     try {
-      const response = await api.get<{ stables: Stable[] }>("/api/workspaces");
+      const response = await api.get<{ stables: Stable[] }>("/api/workspaces", { background: true });
       if (
         !Array.isArray(response.stables) ||
         response.stables.some(
@@ -202,7 +202,7 @@ export function useStableApi() {
   return useMemo(() => {
     const headers = { "X-Stayblz-Stable": active?.id ?? "" };
     return {
-      get: <T,>(path: string, options?: { signal?: AbortSignal; longPoll?: boolean }) =>
+      get: <T,>(path: string, options?: { signal?: AbortSignal; longPoll?: boolean; background?: boolean }) =>
         api.get<T>(path, { ...options, headers }),
       post: <T,>(path: string, body?: unknown) =>
         api.post<T>(path, body, { headers }),

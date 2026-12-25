@@ -85,7 +85,8 @@ onAccountChange(() => {
   overviewMemory = null;
 });
 
-export default function useRacingOverview() {
+export default function useRacingOverview(options?: { background?: boolean }) {
+  const background = options?.background === true;
   const [data, setData] = useState<RacingOverview | null>(overviewMemory);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(!overviewMemory);
@@ -133,6 +134,7 @@ export default function useRacingOverview() {
       try {
         const response = await api.get<unknown>("/api/public/racing-overview", {
           signal: requestController.signal,
+          background,
         });
         if (!validOverview(response))
           throw new Error("Racing data could not be loaded.");
@@ -185,7 +187,7 @@ export default function useRacingOverview() {
       window.removeEventListener("offline", resume);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, []);
+  }, [background]);
   const refresh = useCallback(() => refreshRef.current(), []);
   return { data, error, refreshing, refresh };
 }

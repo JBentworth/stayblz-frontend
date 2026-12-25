@@ -24,8 +24,9 @@ export const ERROR_GUIDE: GuideEntry[] = [
   },
   {
     id: "slow",
-    title: "Still working…",
-    meaning: "Something has been loading for more than 8 seconds. Either your connection or Stayblz is slow at this moment.",
+    title: "Still loading…",
+    meaning:
+      "A Stayblz request has been waiting for more than 8 seconds. When the device is online and other requests are succeeding, the notice says Still loading… or Taking longer than usual. Slow connection is reserved for genuine connectivity trouble, such as several requests timing out.",
     todo: "Give it a few more seconds. The speed check at the top of this page shows which of the two it is.",
   },
   {

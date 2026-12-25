@@ -17,7 +17,7 @@ export default function RacingNotes({
   refreshRef: { current: () => void };
   onOpen: (record: RacingRecord) => void;
 }) {
-  const { data, error, refreshing, refresh } = useRacingOverview();
+  const { data, error, refreshing, refresh } = useRacingOverview({ background: true });
   useEffect(() => {
     refreshRef.current = refresh;
     return () => {

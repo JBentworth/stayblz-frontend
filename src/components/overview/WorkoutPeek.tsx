@@ -32,7 +32,7 @@ export default function WorkoutPeek() {
   useEffect(() => {
     const controller = new AbortController();
     api
-      .get<unknown>("/api/racing/published/workouts", { signal: controller.signal })
+      .get<unknown>("/api/racing/published/workouts", { signal: controller.signal, background: true })
       .then((body) => {
         if (!controller.signal.aborted) setRows(rowsOf(body));
       })

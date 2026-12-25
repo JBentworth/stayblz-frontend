@@ -476,7 +476,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       if (!document.hidden) return soon();
       // Going to the background: stop waiting, and tell the server once that you're away.
       inflight?.abort();
-      void api.get(`/api/messages/unread?presence=idle`).catch(() => undefined);
+      void api.get(`/api/messages/unread?presence=idle`, { background: true }).catch(() => undefined);
       schedule();
     };
     // Going idle or coming back: check in now so friends see Away / Online without waiting.
