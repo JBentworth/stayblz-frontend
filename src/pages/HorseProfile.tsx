@@ -38,6 +38,7 @@ import AboutTheSire from "../components/horses/AboutTheSire";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import PublicFactsFill from "../horses/PublicFactsFill";
+import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
 
 function cleanRaceNote(note: string | null | undefined): string {
   const text = (note ?? "").trim();
@@ -271,6 +272,16 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                       <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
                     </Link>
                   )}
+                  {horse.mine && (
+                    <HorseChallengeNominate
+                      horseId={horse.id}
+                      horseName={horse.name}
+                      sireName={horse.sire}
+                      canNominate
+                      signedIn={!!user}
+                      compact
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -307,6 +318,16 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                 <Link className="cm-btn" to={`/account/horses?edit=${horse.id}${horse.pendingChanges ? "&tab=owners" : ""}`}>
                   <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
                 </Link>
+              )}
+              {(horse.mine || barn?.canEdit) && (
+                <HorseChallengeNominate
+                  horseId={horse.id}
+                  horseName={horse.name}
+                  sireName={horse.sire}
+                  canNominate
+                  signedIn={!!user}
+                  compact
+                />
               )}
             </div>
           )}
@@ -349,6 +370,14 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         {!trainer && <div className="cm-horse-hero-listed">{listedBy}</div>}
       </section>
 
+      <HorseChallengeNominate
+        horseId={horse.id}
+        horseName={horse.name}
+        sireName={horse.sire}
+        canNominate={horse.mine || Boolean(barn?.canEdit)}
+        signedIn={!!user}
+      />
+
       {barn && !trainer && <BarnCard barn={barn} />}
 
       {flags.nominationsCalendar && <RaceYearStrip horseId={horse.id} />}
@@ -363,6 +392,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         {flags.nominationsCalendar && <a href="#suggested-races">Suggested races</a>}
         {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
         {showHistory && <a href="#cm-history">Performance</a>}
+        <a href="#racing-challenge">Racing Challenge</a>
         <a href="#horse-details">Details</a>
       </nav>
 

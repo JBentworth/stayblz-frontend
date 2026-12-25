@@ -40,6 +40,7 @@ import {
 import type { StallionProfile } from "./types";
 import AuctionHistory from "../auction/AuctionHistory";
 import AiLaunch from "../../ai/AiLaunch";
+import HorseChallengeNominate from "../../challenge/HorseChallengeNominate";
 
 function videoLabel(href: string) {
   try {
@@ -372,6 +373,17 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           {s.mine && s.status === "published" && <FeatureStallion stallionId={s.id} name={s.name} featuredUntil={s.featuredUntil} onFeatured={() => setVersion((v) => v + 1)} />}
         </section>
       )}
+
+      {s.mine ? (
+        <HorseChallengeNominate
+          horseId={s.id}
+          horseName={s.name}
+          canNominate
+          signedIn={signedIn}
+          stallion
+          stallionName={s.name}
+        />
+      ) : null}
 
       <div className="st-profile-top">
         <Gallery media={s.media} name={s.name} photo={sourcedStallionPhoto(s) ? s.photo : null} />

@@ -33,7 +33,8 @@ test("a shared race-data horse previews without the API and keeps the referral",
   await expect(cta).toHaveAttribute("href", /ref=member-1/);
   await expect(cta).toHaveAttribute("href", /returnTo=/);
   await expect(cta).toHaveAttribute("href", /promptFollow/);
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to nominate" })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
   const follow = page.locator(".ph-actions").getByRole("link", { name: "Follow", exact: true });
   await expect(follow).toBeVisible();

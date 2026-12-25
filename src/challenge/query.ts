@@ -1,0 +1,24 @@
+import { isYtdPeriod } from "./types";
+
+/**
+ * Live Challenge reads. Quarterly boards keep `quarter=YYYY-Qn`.
+ * Full-year boards use backend PR #357: `period=ytd`, or `period=YYYY-YTD`
+ * when a specific year is selected.
+ */
+export function challengePeriodSearchParams(period: string, year?: number): URLSearchParams {
+  if (!isYtdPeriod(period)) return new URLSearchParams({ quarter: period });
+  const namedYear = /^(\d{4})-YTD$/i.exec(period.trim());
+  if (namedYear) return new URLSearchParams({ period: `${namedYear[1]}-YTD` });
+  if (year != null && Number.isInteger(year)) return new URLSearchParams({ period: `${year}-YTD` });
+  return new URLSearchParams({ period: "ytd" });
+}
+
+export function challengePoolSummaryPath(period: string, year?: number): string {
+  return `/api/challenge/pool-summary?${challengePeriodSearchParams(period, year)}`;
+}
+
+export function challengeLeaderboardPath(division: string, period: string, year?: number): string {
+  const query = challengePeriodSearchParams(period, year);
+  query.set("division", division);
+  return `/api/challenge/leaderboard?${query}`;
+}
