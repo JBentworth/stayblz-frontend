@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { rememberProcessor, useProcessor } from "../processor/processor";
-import { useLoad } from "../useLoad";
 import { connectReadiness } from "./connectReadiness";
 import { useStableBilling, type Merchant } from "./stableBillingApi";
+import type { ProcessorConfig } from "../processor/processor";
+import { billingSetupVisitKey, peekVisit, rememberVisit } from "../../../visitCache";
+
+/** Give a slow Stripe Connect check a short ceiling so the card never sits on Checking…. */
+export const CONNECT_SETUP_TIMEOUT_MS = 5_000;
+
+type SetupPayload = {
+  merchant: Merchant | null;
+  suggested: { legalName: string; statementName: string; invoicePrefix: string };
+  processor?: ProcessorConfig;
+  needsNewSetup?: boolean;
+};
 
 /** Barn-scoped Stripe Connect and payout readiness. Reads GET /setup for the stable in the sidebar. */
 export default function ConnectReadinessCard({
@@ -20,20 +31,48 @@ export default function ConnectReadinessCard({
   const processor = useProcessor();
   const { pathname } = useLocation();
   const onPayouts = pathname.startsWith("/workspace/billing/payouts");
-  const setup = useLoad(() => billing.setup(), [billing]);
+  const cacheKey = billingSetupVisitKey(billing.stableId);
+  const [setupData, setSetupData] = useState<SetupPayload | null>(() => peekVisit<SetupPayload>(cacheKey) ?? null);
+  const [setupError, setSetupError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
   const [opening, setOpening] = useState(false);
   const [actionError, setActionError] = useState("");
   const owner = role === "owner";
 
-  useEffect(() => rememberProcessor(setup.data?.processor), [setup.data]);
+  useEffect(() => {
+    const held = peekVisit<SetupPayload>(cacheKey) ?? null;
+    setSetupData(held);
+    setSetupError("");
+    const controller = new AbortController();
+    let live = true;
+    billing
+      .setup({ signal: controller.signal, timeoutMs: CONNECT_SETUP_TIMEOUT_MS })
+      .then((next) => {
+        if (!live) return;
+        rememberVisit(cacheKey, next);
+        setSetupData(next);
+        setSetupError("");
+      })
+      .catch((err) => {
+        if (!live || controller.signal.aborted) return;
+        setSetupError(err instanceof Error ? err.message : "Stripe Connect and payout readiness couldn't be checked.");
+      });
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [billing, cacheKey, reloadTick]);
 
-  const setupFailed = !!setup.error && !setup.data;
-  const merchant = setup.data ? setup.data.merchant : fallbackReady ? fallbackMerchant : null;
+  useEffect(() => rememberProcessor(setupData?.processor), [setupData]);
+
+  const setupFailed = !!setupError && !setupData;
+  const merchant = setupData ? setupData.merchant : fallbackReady ? fallbackMerchant : null;
   const status =
-    setup.data || (setupFailed && fallbackReady)
-      ? connectReadiness(merchant, { needsNewSetup: setup.data?.needsNewSetup === true, processor: setup.data?.processor ?? processor })
+    setupData || fallbackReady
+      ? connectReadiness(merchant, { needsNewSetup: setupData?.needsNewSetup === true, processor: setupData?.processor ?? processor })
       : null;
   const failed = setupFailed && !fallbackReady;
+  const checking = !status && !failed;
 
   async function finishOnboarding() {
     setActionError("");
@@ -61,17 +100,17 @@ export default function ConnectReadinessCard({
           <span className="bl-pill is-info">Checking…</span>
         )}
       </div>
-      {setup.loading && !setup.data && !setup.error ? (
+      {checking ? (
         <p className="bl-muted" role="status">
           Checking Stripe Connect and payout readiness for this barn…
         </p>
       ) : failed ? (
         <>
           <p className="bl-error" role="alert">
-            {setup.error || "Stripe Connect and payout readiness couldn't be checked."} This barn's connection isn't assumed from a failed status read.
+            {setupError || "Stripe Connect and payout readiness couldn't be checked."} This barn's connection isn't assumed from a failed status read.
           </p>
           <div className="bl-actions">
-            <button type="button" className="btn btn-primary" onClick={() => void setup.reload()}>
+            <button type="button" className="btn btn-primary" onClick={() => setReloadTick((n) => n + 1)}>
               Try again
             </button>
           </div>

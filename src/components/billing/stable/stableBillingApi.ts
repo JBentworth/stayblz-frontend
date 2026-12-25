@@ -272,15 +272,19 @@ export function useStableBilling() {
   const stableId = active?.id ?? "";
   return useMemo(() => {
     const headers = { "X-Stayblz-Stable": stableId };
-    const get = <T,>(path: string, signal?: AbortSignal) => api.get<T>(BASE + path, { headers, signal });
+    const get = <T,>(path: string, signal?: AbortSignal, timeoutMs?: number) => api.get<T>(BASE + path, { headers, signal, timeoutMs });
     const post = <T,>(path: string, body: unknown = {}) => api.post<T>(BASE + path, body, { headers });
     const patch = <T,>(path: string, body: unknown) => api.patch<T>(BASE + path, body, { headers });
     const put = <T,>(path: string, body: unknown) => api.put<T>(BASE + path, body, { headers });
     return {
       stableId,
       overview: (signal?: AbortSignal) => get<StableOverviewData>("/overview", signal),
-      setup: () =>
-        get<{ merchant: Merchant | null; suggested: { legalName: string; statementName: string; invoicePrefix: string }; processor?: ProcessorConfig; needsNewSetup?: boolean }>("/setup"),
+      setup: (options?: { signal?: AbortSignal; timeoutMs?: number }) =>
+        get<{ merchant: Merchant | null; suggested: { legalName: string; statementName: string; invoicePrefix: string }; processor?: ProcessorConfig; needsNewSetup?: boolean }>(
+          "/setup",
+          options?.signal,
+          options?.timeoutMs,
+        ),
       saveSetup: (body: Record<string, unknown>) => put<{ ok: true }>("/setup", body),
       /** The processor's own onboarding page for the owner (null = nothing to do, e.g. the test processor). */
       onboarding: () => post<{ url: string | null }>("/setup/onboarding", {}),

@@ -21,6 +21,7 @@ import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
 import AskAnnaHow from "../components/billing/stable/AskAnnaHow";
 import { useFeatureGate, useFeatures } from "../features/flags";
+import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
 
 const SECTIONS = [
@@ -32,6 +33,17 @@ const SECTIONS = [
   { to: "/workspace/billing/payouts", label: "Payouts", highlight: "payouts" },
   { to: "/workspace/billing/settings", label: "Settings", highlight: "settings" },
 ];
+
+function BooksSkeleton() {
+  return (
+    <div className="bl-books-skel" role="status" aria-label="Loading your books">
+      <span />
+      <span />
+      <span />
+      <span />
+    </div>
+  );
+}
 
 function ClientRoute() {
   const { id = "" } = useParams();
@@ -79,7 +91,18 @@ export default function StableBilling() {
   const bankOn = flags.bankLink;
   const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Bank & profitability" }] : SECTIONS;
   const allowed = active?.role === "owner" || active?.role === "manager";
-  const overview = useLoad(() => (allowed ? billing.overview() : Promise.resolve(null)), [billing, allowed]);
+  const overviewKey = billingOverviewVisitKey(billing.stableId);
+  const overview = useLoad(
+    () =>
+      allowed
+        ? billing.overview().then((body) => {
+            rememberVisit(overviewKey, body);
+            return body;
+          })
+        : Promise.resolve(null),
+    [billing, allowed, overviewKey],
+    () => (allowed ? peekVisit(overviewKey) ?? null : null),
+  );
 
   // Links from alerts carry ?stable=<id>: open that stable if it's one of yours.
   const wanted = params.get("stable");
@@ -143,7 +166,7 @@ export default function StableBilling() {
               <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
               {flags.quickbooksImport ? <QuickbooksImport /> : null}
               {flags.barnAssistant ? <BarnBillingExtras /> : null}
-              {data ? <FinanceDashboard data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading your books…</p> : null}
+              {data ? <FinanceDashboard data={data} /> : !overview.error ? <BooksSkeleton /> : null}
             </>
           }
         />

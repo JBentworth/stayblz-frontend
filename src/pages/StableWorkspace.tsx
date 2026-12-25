@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useWorkspace, StableGate } from "../workspace";
 import { useBarnInventory } from "../barnInventory";
@@ -13,12 +13,39 @@ export default function StableWorkspace() {
   return (
     <div className="overview sg-page sg-overview">
       <WorkspaceHome barn={barn} />
-      <MyStableInvitations />
-      <StableGate>
-        <StableActivity barn={barn} />
-      </StableGate>
+      <DeferredBelowFold>
+        <MyStableInvitations />
+        <StableGate>
+          <StableActivity barn={barn} />
+        </StableGate>
+      </DeferredBelowFold>
     </div>
   );
+}
+
+/** Keep invitations, feed, team messages, and tracker off the first workspace paint. */
+function DeferredBelowFold({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let idle = 0;
+    const start = () => setReady(true);
+    if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(start, { timeout: 400 });
+    else idle = window.setTimeout(start, 50);
+    return () => {
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
+  }, []);
+  if (!ready) {
+    return (
+      <section className="ws-below-skel gx-glass" role="status" aria-label="Loading stable updates">
+        <span />
+        <span />
+        <span />
+      </section>
+    );
+  }
+  return <>{children}</>;
 }
 
 /**

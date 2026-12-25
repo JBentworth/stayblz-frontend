@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { inventoryItemsFrom, type BarnHorse } from "./barnInventoryParse";
+import { inventoryVisitKey, peekVisit, rememberVisit } from "./visitCache";
 import { useStableApi, useWorkspace } from "./workspace";
 
 export type { BarnHorse };
@@ -16,9 +17,10 @@ export type BarnInventory = {
 export function useBarnInventory(): BarnInventory {
   const { active } = useWorkspace();
   const api = useStableApi();
-  const [items, setItems] = useState<BarnHorse[] | null>(null);
+  const cacheKey = active?.id ? inventoryVisitKey(active.id) : "";
+  const [items, setItems] = useState<BarnHorse[] | null>(() => (cacheKey ? peekVisit<BarnHorse[]>(cacheKey) ?? null : null));
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(!!active);
+  const [loading, setLoading] = useState(() => !!active && !peekVisit(cacheKey));
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -28,19 +30,26 @@ export function useBarnInventory(): BarnInventory {
       setLoading(false);
       return;
     }
+    const key = inventoryVisitKey(active.id);
+    const held = peekVisit<BarnHorse[]>(key) ?? null;
+    setItems(held);
+    setLoading(!held);
     const controller = new AbortController();
-    setLoading(true);
     setError("");
     api
       .get<unknown>("/api/inventory", { signal: controller.signal })
       .then((body) => {
         if (controller.signal.aborted) return;
-        setItems(inventoryItemsFrom(body));
+        const next = inventoryItemsFrom(body);
+        rememberVisit(key, next);
+        setItems(next);
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        setItems(null);
-        setError("The horse list couldn't be read just now.");
+        if (!held) {
+          setItems(null);
+          setError("The horse list couldn't be read just now.");
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
