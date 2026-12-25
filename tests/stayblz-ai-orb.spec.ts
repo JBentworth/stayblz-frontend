@@ -81,7 +81,7 @@ test("the orb opens chat, keeps a due badge, and records feedback", async ({ pag
   const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
   await expect(orb).toBeVisible();
   await expect(orb.locator(".ai-orb-badge")).toHaveText("1");
-  await expect(page.getByRole("status").getByText("Collect overdue payment")).toBeVisible();
+  await expect(page.getByRole("note", { name: "Stayblz AI message" }).getByText("Collect overdue payment")).toBeVisible();
   await page.getByRole("button", { name: "Dismiss" }).click();
   await orb.click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
@@ -174,7 +174,7 @@ test("first open shows the welcome card once, and What can you do reopens it", a
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  await expect(page.getByRole("status").getByText("New here? Tap the orb to see what Stayblz AI can do.")).toBeVisible();
+  await expect(page.getByRole("note", { name: "Stayblz AI message" }).getByText("New here? Tap the orb to see what Stayblz AI can do.")).toBeVisible();
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();

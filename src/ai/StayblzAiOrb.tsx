@@ -464,7 +464,7 @@ export default function StayblzAiOrb() {
   return (
     <>
       {bubble && !open ? (
-        <div className="ai-orb-bubble gx-glass" role="status">
+        <div className="ai-orb-bubble gx-glass" role="note" aria-label="Stayblz AI message">
           <p>{bubble.text}</p>
           <div className="ai-orb-bubble-actions">
             {bubble.reminder ? (

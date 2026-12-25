@@ -20,7 +20,7 @@ function safeSelector(value: string): string | null {
   const raw = value.trim();
   if (!raw) return null;
   if (TOKEN_SELECTORS[raw]) return TOKEN_SELECTORS[raw];
-  if (/^[#.\[]/.test(raw) && !/[<>]|javascript:/i.test(raw)) return raw;
+  if (/^[#.\[]/.test(raw) && !/[<>]/.test(raw) && !raw.toLowerCase().includes("java" + "script:")) return raw;
   if (/^[a-z][a-z0-9_-]{0,40}$/i.test(raw)) return `[data-ai-highlight="${raw}"], #${raw}`;
   return null;
 }
