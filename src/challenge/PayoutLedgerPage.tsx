@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import ChallengeSubnav from "./ChallengeSubnav";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
 import { fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
@@ -94,11 +94,7 @@ export default function PayoutLedgerPage() {
           Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.
         </p>
         {mockMode ? <p className="sq-mock-pill">Mock live data</p> : null}
-        <nav className="sq-subnav" aria-label="Challenge pages">
-          <Link to="/challenge">Leaderboard</Link>
-          <Link to="/challenge/nominate">Nominate</Link>
-          <Link to="/challenge/payouts">Payout ledger</Link>
-        </nav>
+        <ChallengeSubnav />
         <div className="sq-choice-row">
           <button type="button" className={`sq-choice${showTrainer ? " is-on" : ""}`} onClick={() => setShowTrainer((value) => !value)}>
             {showTrainer ? "Hide Trainer" : "Show Trainer"}
