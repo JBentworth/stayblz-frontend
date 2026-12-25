@@ -12,12 +12,23 @@ type Block =
   | { type: "ul"; items: Inline[][] }
   | { type: "ol"; items: Inline[][] };
 
-const SAFE_HREF = /^(https?:\/\/[^\s]+|\/[^\s]*)$/i;
+const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
+const HREF_BASE = "https://stayblz-app.com";
 
 function safeHref(raw: string) {
   const href = raw.trim();
-  if (!SAFE_HREF.test(href) || href.startsWith("//") || href.includes("\\") || href.toLowerCase().includes("javascript:")) return null;
-  return href;
+  if (!href || href.startsWith("//") || href.includes("\\") || href.includes(" ")) return null;
+  const relative = href.startsWith("/") && !href.startsWith("//");
+  const absolute = href.startsWith("http://") || href.startsWith("https://");
+  if (!relative && !absolute) return null;
+  try {
+    const url = new URL(href, HREF_BASE);
+    if (!ALLOWED_PROTOCOLS.has(url.protocol)) return null;
+    if (relative && url.origin !== HREF_BASE) return null;
+    return href;
+  } catch {
+    return null;
+  }
 }
 
 function pushText(out: Inline[], text: string) {
