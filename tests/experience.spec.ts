@@ -129,6 +129,10 @@ test.describe("pages that can't be shown", () => {
   });
 
   test("a slow first load says so plainly and offers the speed check, with no free-server or preview wording", async ({ page }) => {
+    await page.route("**/api/auth/session", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 7500));
+      await route.fulfill({ json: { user: null } });
+    });
     await page.route("**/api/auth/me", async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 7500));
       await route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
