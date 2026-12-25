@@ -170,6 +170,23 @@
 .bl-card-note ul {
   padding-left: 18px;
 }
+.bl-connect {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.bl-connect .bl-card-head {
+  align-items: center;
+}
+.bl-connect .bl-pill {
+  white-space: normal;
+  text-align: center;
+}
+.bl-connect-reqs {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--gx-text-2);
+}
 .bl-testmode-tag {
   padding: 2px 8px;
   border-radius: 999px;
