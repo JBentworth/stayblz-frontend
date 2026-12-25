@@ -7,6 +7,7 @@ import StallionCard from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import { stallionsApi } from "./api";
 import { isKnownBreed } from "./breeds";
+import { rememberStallionCards } from "./stallionPreview";
 import { FarmContactList, ListedByBadge, claimConflictMessage } from "./listing";
 import { regionLabel } from "./options";
 import type { FarmPage as Farm, StallionCard as Card, StallionClaim } from "./types";
@@ -43,6 +44,7 @@ export default function FarmPage({ signedIn }: { signedIn: boolean }) {
       .farm(id, page, c.signal)
       .then((farm) => {
         if (c.signal.aborted) return;
+        rememberStallionCards(farm.stallions);
         setState((st) => ({
           loading: false,
           error: "",
