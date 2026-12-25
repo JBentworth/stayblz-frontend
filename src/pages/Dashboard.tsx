@@ -20,7 +20,7 @@ import BreedingPeek from "../components/overview/BreedingPeek";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
 import { useAiOptional } from "../ai/context";
 import DashboardStage from "../components/overview/DashboardStage";
-import { useFeatures } from "../features/flags";
+import { useFeatureGate } from "../features/flags";
 import { useAuth } from "../auth";
 import { usDistance } from "../components/stayblz-data/usDistance";
 import UpcomingCard from "../nominations/UpcomingCard";
@@ -106,11 +106,11 @@ const localToday = () => zoneDateInput();
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const flags = useFeatures();
+  const { flags, settled } = useFeatureGate();
   const ai = useAiOptional();
   const order = useMemo(() => sectionOrder(user), [user]);
   const visible = order.filter((id) => {
-    if (id === "nominations") return flags.nominationsCalendar;
+    if (id === "nominations") return !settled || flags.nominationsCalendar;
     if (id === "ai-tools") return ai?.live === true;
     return true;
   });
@@ -443,7 +443,15 @@ export default function Dashboard() {
             if (id === "nominations")
               return (
                 <div key={id} id="nominations">
-                  <UpcomingCard />
+                  {!settled && !flags.nominationsCalendar ? (
+                    <section className="nom nom-upcoming gx-glass" aria-labelledby="nom-upcoming-title">
+                      <div className="nom-upcoming-head">
+                        <h2 id="nom-upcoming-title">Stakes deadlines</h2>
+                      </div>
+                    </section>
+                  ) : (
+                    <UpcomingCard />
+                  )}
                 </div>
               );
             if (id === "claim-game")
