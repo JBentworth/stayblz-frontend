@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchSlotScarcity, isAbortError, submitChallengeSignature, submitNomination } from "./api";
+import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchPricingQuote, fetchSlotScarcity, isAbortError, submitChallengeSignature, submitNomination } from "./api";
+import MaresBredCalculator from "./MaresBredCalculator";
 import { ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, mergeBarnPicks, type BarnPickHorse } from "./barnHorses";
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
@@ -9,7 +10,8 @@ import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
 import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
 import { NOMINATION_AGREEMENT_VERSION, STALLION_ENROLLMENT_VERSION, type ChallengeSignatureDraft } from "./signatureUi";
-import { stallionSlotFillPct } from "./stallionCap";
+import { DEFAULT_MARES_BRED, foundingFillPct, foundingSlotsClaimed, quoteStallionFee, waveFeesFromConfig, waveLabel } from "./wavePricing";
+import type { PricingQuote } from "./types";
 import { US_STATES, isExcludedState, stateExcludedMessage } from "./states";
 import type { AgeCategory, ChallengeBreed, ChallengeConfig, ChallengeSignature, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
 import { isChallengeBreed, isNominateWaitlist } from "./types";
@@ -56,6 +58,8 @@ export default function NominationPage() {
   const [rulesAccepted, setRulesAccepted] = useState(false);
   const [complianceNote, setComplianceNote] = useState("");
   const [manualMode, setManualMode] = useState(false);
+  const [maresBred, setMaresBred] = useState(DEFAULT_MARES_BRED);
+  const [quote, setQuote] = useState<PricingQuote | null>(null);
 
   const fees = config ?? MOCK_FEES;
   const picks = barnHorses;
@@ -173,11 +177,35 @@ export default function NominationPage() {
 
   const selectedHorse = catalog?.horses.find((horse) => horse.horseId === horseId) ?? null;
   const selectedPick = picks.find((horse) => horse.horseId === horseId) ?? null;
-  const slotsFull = Boolean(slots && slots.filled >= slots.max);
+  const filledSlots = slots?.filled ?? 0;
+  const localQuote = useMemo(
+    () => quoteStallionFee(filledSlots, maresBred, waveFeesFromConfig(config)),
+    [filledSlots, maresBred, config],
+  );
+  const liveQuote = quote ?? {
+    role: "stallion" as const,
+    maresBred,
+    ...localQuote,
+    waveLabel: waveLabel(localQuote.wave),
+  };
   const cartTotal = useMemo(() => {
-    if (kind === "stallion_slot") return fees.stallionAnnualFee;
+    if (kind === "stallion_slot") return liveQuote.amount;
     return nominationFee(ageCategory, fees) + (autoPay ? fees.quarterlySustainingFee : 0);
-  }, [kind, ageCategory, autoPay, fees]);
+  }, [kind, ageCategory, autoPay, fees, liveQuote.amount]);
+
+  useEffect(() => {
+    if (kind !== "stallion_slot") return;
+    const controller = new AbortController();
+    fetchPricingQuote(maresBred, controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setQuote(next);
+      })
+      .catch((reason) => {
+        if (isAbortError(reason, controller.signal)) return;
+        setQuote(null);
+      });
+    return () => controller.abort();
+  }, [kind, maresBred, filledSlots]);
 
   const pickHorse = (id: string) => {
     const pick = picks.find((horse) => horse.horseId === id);
@@ -250,7 +278,7 @@ export default function NominationPage() {
       const compliance = complianceFields();
       const next =
         kind === "stallion_slot"
-          ? await submitNomination({ kind, stallionName, equibaseSireId, breed, ...compliance })
+          ? await submitNomination({ kind, stallionName, equibaseSireId, breed, maresBred, ...compliance })
           : await submitNomination({
               kind: "offspring",
               horseId,
@@ -271,29 +299,6 @@ export default function NominationPage() {
       setStep(4);
     } catch (reason) {
       setError(nominationError(reason, "The nomination could not be submitted."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const joinWaitlist = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const next = await submitNomination({
-        kind: "stallion_slot",
-        stallionName: stallionName || "Waitlist stallion",
-        equibaseSireId: equibaseSireId || "pending",
-        ...(participantState && rulesAccepted ? complianceFields() : {}),
-      });
-      if (isNominateWaitlist(next)) {
-        setWaitlistNote(`Waitlisted. ${next.waitlistCount} on the waitlist.`);
-        return;
-      }
-      setResult(next);
-      setStep(4);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The waitlist request could not be sent.");
     } finally {
       setBusy(false);
     }
@@ -394,7 +399,7 @@ export default function NominationPage() {
               Offspring nomination
             </button>
             <button type="button" className={`sq-choice${kind === "stallion_slot" ? " is-on" : ""}`} onClick={() => setKind("stallion_slot")}>
-              Stallion slot · {money(fees.stallionAnnualFee)}
+              Stallion slot · {money(liveQuote.amount)}
             </button>
           </div>
           <button type="button" className="sq-primary" onClick={() => setStep(1)}>
@@ -423,6 +428,13 @@ export default function NominationPage() {
                 Equibase sire id
                 <input value={equibaseSireId} onChange={(event) => setEquibaseSireId(event.target.value)} />
               </label>
+              <MaresBredCalculator
+                maresBred={maresBred}
+                quote={liveQuote}
+                filled={filledSlots}
+                config={config}
+                onChange={setMaresBred}
+              />
             </>
           ) : (
             <>
@@ -430,7 +442,7 @@ export default function NominationPage() {
                 <div className="sq-empty-sire" role="status">
                   <p>No stallions enrolled yet — enroll your stallion first or check back once stallion slots open.</p>
                   <button type="button" className="sq-primary" onClick={switchToStallion}>
-                    Switch to Enroll a Stallion ({money(fees.stallionAnnualFee)})
+                    Switch to Enroll a Stallion ({money(liveQuote.amount)})
                   </button>
                 </div>
               ) : null}
@@ -575,7 +587,9 @@ export default function NominationPage() {
         <section className="sq-panel">
           <h2>Nomination cart</h2>
           {kind === "stallion_slot" ? (
-            <p>Stallion annual fee {money(fees.stallionAnnualFee)}</p>
+            <p>
+              {liveQuote.waveLabel} stallion program slot {money(liveQuote.amount)}
+            </p>
           ) : (
             <>
               <p>
@@ -689,21 +703,17 @@ export default function NominationPage() {
           <div className="sq-slot-card">
             <p className="sq-pool-label">Stallion slots</p>
             <p className="sq-slot-count">
-              {slots.filled} / {slots.max} Slots Filled
+              Founding 50 Wave ({foundingSlotsClaimed(slots.filled)} / {slots.foundingMax ?? 50} Founding Slots Claimed)
             </p>
             <div className="sq-gap sq-slot-bar" aria-hidden="true">
-              <span className="sq-gap-bar" style={{ width: `${stallionSlotFillPct(slots.filled, slots.max)}%` }} />
+              <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slots.filled)}%` }} />
             </div>
             <p className="sq-pool-sub">
-              {slots.open} open · {slots.waitlistCount} waitlisted
+              {liveQuote.earlyFoundingSlotsLeft} Early Founding slots left · enrollment stays open after 50
             </p>
-            {slotsFull ? (
-              <button type="button" className="sq-primary" onClick={() => void joinWaitlist()} disabled={busy}>
-                Join the waitlist
-              </button>
-            ) : (
-              <p className="sq-pool-sub">Slots remain open. A full book sends stallion applications to the waitlist.</p>
-            )}
+            <p className="sq-pool-sub">
+              {waveLabel(liveQuote.wave)} entry {money(liveQuote.amount)} for this book size
+            </p>
             {waitlistNote ? <p className="sq-pool-sub">{waitlistNote}</p> : null}
           </div>
         ) : null}
@@ -711,7 +721,7 @@ export default function NominationPage() {
           <h2>Live fee summary</h2>
           <p>
             {kind === "stallion_slot"
-              ? `Stallion annual fee ${money(fees.stallionAnnualFee)}`
+              ? `${liveQuote.waveLabel} transferable stallion program slot ${money(liveQuote.amount)}`
               : `${ageCategory === "weanling" ? "Weanling" : ageCategory === "yearling" ? "Yearling" : "2YO Entry"} ${money(nominationFee(ageCategory, fees))}`}
           </p>
           {kind === "offspring" ? (

@@ -61,10 +61,10 @@ test("leaderboard hero, Breeders tab, search, and Top 3 podium", async ({ page }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
   await expect(page.getByRole("heading", { name: "Stayblz Racing Challenge" })).toBeVisible();
-  await expect(page.getByText("Bonus Pool")).toBeVisible();
+  await expect(page.getByText("Bonus Pool", { exact: true })).toBeVisible();
   await expect(page.getByText("Total Industry Payouts")).toBeVisible();
   await expect(page.getByText("Active Nominated Horses")).toBeVisible();
-  await expect(page.getByLabel("Stallion cap 42 / 50")).toBeVisible();
+  await expect(page.getByLabel("Founding 50 Wave 42 / 50 Founding Slots Claimed").first()).toBeVisible();
   await expect(page.getByText("80% Owner · 10% Breeder · 10% Stallion Farm")).toBeVisible();
   await expect(page.getByRole("link", { name: "Nominate a Horse" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Enroll a Stallion" })).toBeVisible();
@@ -246,10 +246,10 @@ test("empty sire slots offer a switch to enroll a stallion", async ({ page }) =>
   await signIn(page, { emptyStallions: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge/nominate?role=offspring");
-  await expect(page.getByText("0 / 50 Slots Filled")).toBeVisible();
+  await expect(page.getByText("Founding 50 Wave (0 / 50 Founding Slots Claimed)")).toBeVisible();
   await expect(page.getByText("No stallions enrolled yet — enroll your stallion first or check back once stallion slots open.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-  await page.getByRole("button", { name: "Switch to Enroll a Stallion ($5,000)" }).click();
+  await page.getByRole("button", { name: "Switch to Enroll a Stallion ($500)" }).click();
   await expect(page.getByRole("heading", { name: "Stallion slot application" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Enroll a stallion" })).toBeVisible();
   await mkdir(ARTIFACTS, { recursive: true });

@@ -186,10 +186,12 @@ test("mock year pool and YTD boards cover every 2026 quarter through the current
   const now = new Date("2026-12-24T12:00:00Z");
   const year = mockYearPoolSummary(now, "YTD");
   assert.equal(year.currentQuarter, "2026-Q4");
-  assert.equal(year.currentQuarterBonusPool, 978_600);
-  assert.equal(year.ytdBonusPool, 568_400 + 690_200 + 828_800 + 978_600);
-  assert.equal(year.ytdPaidBack, 568_400 + 690_200 + 828_800);
-  assert.equal(year.ytdProjectedBack, 978_600);
+  assert.equal(year.currentQuarterBonusPool, 1_118_400);
+  assert.equal(year.ytdBonusPool, 649_600 + 788_800 + 947_200 + 1_118_400);
+  assert.equal(year.ytdPaidBack, 649_600 + 788_800 + 947_200);
+  assert.equal(year.ytdProjectedBack, 1_118_400);
+  assert.equal(year.pursePoolSplit, 80);
+  assert.equal(year.adminReserveSplit, 20);
   assert.ok(year.activeNominatedHorses >= 40);
   assert.equal(year.activeStallionSlots, 42);
   assert.deepEqual(year.quartersIncluded, ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"]);

@@ -2,10 +2,19 @@ import { api, ApiError } from "../api";
 import { challengeApiBase, challengeApiUrl, challengeUsesMock } from "./config";
 import { mockHorseProfile, mockLeaderboard, mockMyBarn, mockPoolSummary, mockYearPoolSummary } from "./mockData";
 import { mockChallengeConfig, mockNominate, mockNominationCatalog, mockPayoutLedger, mockSlotScarcity } from "./mockStage3";
+import {
+  mockActivityFeed,
+  mockMySlots,
+  mockPatchAdminConfig,
+  mockPricingQuote,
+  mockSwapStallion,
+  mockTransferSlot,
+} from "./mockWave";
 import { mockMySignatures, mockSubmitSignature } from "./mockSignatures";
 import { mockAdminVerifications, mockMyVerifications, mockReviewVerification, mockSubmitVerification } from "./mockVerification";
 import { mockAdminW9, mockMyW9, mockReviewW9, mockSubmitW9 } from "./mockW9";
 import {
+  parseActivityFeed,
   parseChallengeConfig,
   parseChallengeSignatureList,
   parseChallengeSignatureResult,
@@ -15,10 +24,13 @@ import {
   parseHorseProfile,
   parseLeaderboard,
   parseMyBarn,
+  parseMyStallionSlot,
+  parseMyStallionSlots,
   parseNominateResponse,
   parseNominationCatalog,
   parsePayoutLedger,
   parsePoolSummary,
+  parsePricingQuote,
   parseSlotScarcity,
   parseVerificationList,
   parseVerificationResult,
@@ -27,6 +39,8 @@ import {
 import { challengeHorseProfilePath, challengeLeaderboardPath, challengePoolSummaryPath } from "./query";
 import { currentQuarterId, isQuarterId, resolveActiveQuarter, yearFromQuarter } from "./quarter";
 import type {
+  AdminFeeConfigPatch,
+  ChallengeActivityFeed,
   ChallengeBreedFilter,
   ChallengeConfig,
   ChallengeDivision,
@@ -39,13 +53,18 @@ import type {
   LeaderboardHorse,
   LeaderboardResponse,
   MyBarnResponse,
+  MyStallionSlot,
+  MyStallionSlotList,
   NominateRequest,
   NominateResponse,
   NominationCatalog,
   OwnershipVerification,
   PayoutLedger,
   PoolSummary,
+  PricingQuote,
   SlotScarcity,
+  SlotSwapRequest,
+  SlotTransferRequest,
   VerificationList,
   VerificationReviewRequest,
   VerificationSubmitRequest,
@@ -53,6 +72,7 @@ import type {
   W9SubmitRequest,
   YearPoolSummary,
 } from "./types";
+import { DEFAULT_MARES_BRED } from "./wavePricing";
 import { CHALLENGE_DIVISIONS, YTD_PERIOD, isYtdPeriod } from "./types";
 
 async function readLive(path: string, signal?: AbortSignal): Promise<unknown> {
@@ -69,11 +89,13 @@ async function readLive(path: string, signal?: AbortSignal): Promise<unknown> {
   return response.json() as Promise<unknown>;
 }
 
-async function writeLive(path: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+async function writeLive(path: string, body: unknown, signal?: AbortSignal, method: "POST" | "PATCH" = "POST"): Promise<unknown> {
   const base = challengeApiBase();
-  if (!base) return api.post<unknown>(path, body, { signal });
+  if (!base) {
+    return method === "PATCH" ? api.patch<unknown>(path, body) : api.post<unknown>(path, body, { signal });
+  }
   const response = await fetch(challengeApiUrl(path), {
-    method: "POST",
+    method,
     credentials: "include",
     signal,
     headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -241,6 +263,73 @@ export async function fetchHorseProfile(
 export async function fetchSlotScarcity(signal?: AbortSignal): Promise<SlotScarcity> {
   if (challengeUsesMock()) return mockSlotScarcity();
   return parseSlotScarcity(await readLive("/api/challenge/slots", signal));
+}
+
+export async function fetchChallengeActivity(signal?: AbortSignal): Promise<ChallengeActivityFeed> {
+  if (challengeUsesMock()) return mockActivityFeed();
+  try {
+    return parseActivityFeed(await readLive("/api/challenge/activity", signal));
+  } catch (error) {
+    if (isAbortError(error, signal)) throw error;
+    return { events: [] };
+  }
+}
+
+export async function fetchPricingQuote(maresBred = DEFAULT_MARES_BRED, signal?: AbortSignal): Promise<PricingQuote> {
+  if (challengeUsesMock()) return mockPricingQuote("stallion", maresBred);
+  const query = new URLSearchParams({ role: "stallion", maresBred: String(maresBred) });
+  return parsePricingQuote(await readLive(`/api/challenge/pricing-quote?${query}`, signal));
+}
+
+export async function fetchMySlots(signal?: AbortSignal): Promise<MyStallionSlotList> {
+  if (challengeUsesMock()) return mockMySlots();
+  try {
+    return parseMyStallionSlots(await readLive("/api/challenge/my-slots", signal));
+  } catch (error) {
+    if (isAbortError(error, signal)) throw error;
+    const catalog = await fetchNominationCatalog(signal);
+    return {
+      slots: catalog.slots.map((slot, index) => ({
+        slotId: slot.sireSlotId || slot.id,
+        slotNumber: index + 1,
+        stallionName: slot.stallionName,
+        equibaseSireId: slot.equibaseSireId ?? "",
+        breed: "",
+        wave: "founding_tier3",
+        lockedRenewalFee: 0,
+        maresBred: 0,
+        swapsUsed: 0,
+        swapsAllowed: 1,
+        status: slot.status,
+      })),
+    };
+  }
+}
+
+export async function swapSlotStallion(slotId: string, body: SlotSwapRequest, signal?: AbortSignal): Promise<MyStallionSlot> {
+  const payload = challengeUsesMock()
+    ? mockSwapStallion(slotId, body)
+    : await writeLive(`/api/challenge/slots/${encodeURIComponent(slotId)}/swap-stallion`, body, signal);
+  const slot = parseMyStallionSlot(payload);
+  if (!slot) throw new Error("The stallion swap could not be saved.");
+  return slot;
+}
+
+export async function transferSlot(slotId: string, body: SlotTransferRequest, signal?: AbortSignal): Promise<MyStallionSlot> {
+  const payload = challengeUsesMock()
+    ? mockTransferSlot(slotId, body)
+    : await writeLive(`/api/challenge/slots/${encodeURIComponent(slotId)}/transfer`, body, signal);
+  const slot = parseMyStallionSlot(payload);
+  if (!slot) throw new Error("The slot transfer could not be saved.");
+  return slot;
+}
+
+export async function patchAdminFeeConfig(body: AdminFeeConfigPatch, signal?: AbortSignal): Promise<ChallengeConfig> {
+  if (challengeUsesMock()) {
+    mockPatchAdminConfig(body);
+    return mockChallengeConfig();
+  }
+  return parseChallengeConfig(await writeLive("/api/challenge/admin/config", body, signal, "PATCH"));
 }
 
 export async function submitNomination(body: NominateRequest, signal?: AbortSignal): Promise<NominateResponse> {

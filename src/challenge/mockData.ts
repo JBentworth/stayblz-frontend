@@ -1,5 +1,6 @@
 import { awardedRacePoints, asRaceClass, classMultiplier, fieldBonus, baseFinishPoints, pointBreakdown, purseShare, roundPoints } from "./points";
 import { mockActiveQuarter, mockSeasonIsEmpty, mockStallionsAreEmpty } from "./mockSeason";
+import { mockPoolSplit } from "./mockWave";
 import { dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
 import { aggregateHorseBoards } from "./standings";
 import type {
@@ -702,18 +703,19 @@ function toLeaderboardHorse(
 }
 
 const GROSS_INFLOWS = 1_398_000;
-const BONUS_POOL = 978_600;
-const ADMIN_RESERVE = 419_400;
 
-const QUARTER_POOLS: Record<string, { grossInflows: number; bonusPool: number; adminReserve: number }> = {
-  "2026-Q1": { grossInflows: 812_000, bonusPool: 568_400, adminReserve: 243_600 },
-  "2026-Q2": { grossInflows: 986_000, bonusPool: 690_200, adminReserve: 295_800 },
-  "2026-Q3": { grossInflows: 1_184_000, bonusPool: 828_800, adminReserve: 355_200 },
-  "2026-Q4": { grossInflows: GROSS_INFLOWS, bonusPool: BONUS_POOL, adminReserve: ADMIN_RESERVE },
+const QUARTER_GROSS: Record<string, number> = {
+  "2026-Q1": 812_000,
+  "2026-Q2": 986_000,
+  "2026-Q3": 1_184_000,
+  "2026-Q4": GROSS_INFLOWS,
 };
 
 function poolForQuarter(quarter: string): { grossInflows: number; bonusPool: number; adminReserve: number } {
-  return QUARTER_POOLS[quarter] ?? { grossInflows: GROSS_INFLOWS, bonusPool: BONUS_POOL, adminReserve: ADMIN_RESERVE };
+  const grossInflows = QUARTER_GROSS[quarter] ?? GROSS_INFLOWS;
+  const split = mockPoolSplit();
+  const bonusPool = Math.round(grossInflows * (split.pursePoolSplit / 100));
+  return { grossInflows, bonusPool, adminReserve: grossInflows - bonusPool };
 }
 
 function quarterIsClosed(quarter: string, now = new Date()): boolean {
@@ -743,8 +745,8 @@ export function mockPoolSummary(now = new Date(), quarter = mockActiveQuarter(no
     grossInflows: money.grossInflows,
     bonusPool: money.bonusPool,
     adminReserve: money.adminReserve,
-    pursePoolSplit: 70,
-    adminReserveSplit: 30,
+    pursePoolSplit: mockPoolSplit().pursePoolSplit,
+    adminReserveSplit: mockPoolSplit().adminReserveSplit,
     activeStallionSlots: mockStallionsAreEmpty() ? 0 : 42,
     maxStallionSlots: 50,
     daysRemaining: daysRemaining(closes, now),
@@ -795,8 +797,8 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
     trainerPayoutPct: 0,
     jockeyPayoutPct: 0,
     quartersIncluded: included,
-    pursePoolSplit: 70,
-    adminReserveSplit: 30,
+    pursePoolSplit: mockPoolSplit().pursePoolSplit,
+    adminReserveSplit: mockPoolSplit().adminReserveSplit,
   };
 }
 

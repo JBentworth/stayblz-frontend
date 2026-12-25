@@ -1,13 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchActiveQuarter, fetchMyBarn, fetchPeriodBoards, fetchPoolSummary, fetchYearPoolSummary, flattenBoards, isAbortError } from "./api";
+import {
+  fetchActiveQuarter,
+  fetchChallengeActivity,
+  fetchChallengeConfig,
+  fetchMyBarn,
+  fetchPeriodBoards,
+  fetchPoolSummary,
+  fetchSlotScarcity,
+  fetchYearPoolSummary,
+  flattenBoards,
+  isAbortError,
+} from "./api";
+import ActivityTicker from "./ActivityTicker";
+import SlotWaveCard from "./SlotWaveCard";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import HorseChallengeDrawer from "./HorseChallengeDrawer";
 import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarterCloseDate, resolveActiveQuarter, seasonQuarterIds } from "./quarter";
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
-import { stallionSlotFillPct } from "./stallionCap";
+import { foundingFillPct, foundingSlotsClaimed } from "./wavePricing";
 import { breedBadgeLabel } from "./breed";
 import {
   filterConnectionStandings,
@@ -30,6 +43,9 @@ import type {
   MyBarnResponse,
   PoolSummary,
   YearPoolSummary,
+  ChallengeActivityEvent,
+  ChallengeConfig,
+  SlotScarcity,
 } from "./types";
 import {
   BREED_FILTER_LABELS,
@@ -337,6 +353,9 @@ export default function LeaderboardPage() {
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+  const [activity, setActivity] = useState<ChallengeActivityEvent[]>([]);
+  const [slots, setSlots] = useState<SlotScarcity | null>(null);
+  const [config, setConfig] = useState<ChallengeConfig | null>(null);
 
   const load = useCallback(
     async (signal?: AbortSignal, silent = false) => {
@@ -363,6 +382,20 @@ export default function LeaderboardPage() {
         } catch (barnError) {
           if (isAbortError(barnError, signal)) return;
           setBarnBoard(null);
+        }
+        try {
+          const [nextActivity, nextSlots, nextConfig] = await Promise.all([
+            fetchChallengeActivity(signal),
+            fetchSlotScarcity(signal),
+            fetchChallengeConfig(signal),
+          ]);
+          if (!signal?.aborted) {
+            setActivity(nextActivity.events);
+            setSlots(nextSlots);
+            setConfig(nextConfig);
+          }
+        } catch (waveError) {
+          if (isAbortError(waveError, signal)) return;
         }
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
@@ -429,8 +462,9 @@ export default function LeaderboardPage() {
     trainer: yearPool?.trainerPayoutPct ?? 0,
     jockey: yearPool?.jockeyPayoutPct ?? 0,
   });
-  const slotFilled = yearPool?.activeStallionSlots ?? pool?.activeStallionSlots ?? 0;
-  const slotMax = yearPool?.maxStallionSlots ?? pool?.maxStallionSlots ?? 50;
+  const slotFilled = slots?.filled ?? yearPool?.activeStallionSlots ?? pool?.activeStallionSlots ?? 0;
+  const foundingClaimed = foundingSlotsClaimed(slotFilled);
+  const foundingMax = slots?.foundingMax ?? 50;
 
   const setParam = (key: string, value: string) => {
     const copy = new URLSearchParams(params);
@@ -510,6 +544,9 @@ export default function LeaderboardPage() {
                   ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
                   : "Loading pool…"}
               </p>
+              <p className="sq-pool-sub">
+                {(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? 80)}% Bonus Pool · {(config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? 20)}% Admin Reserve
+              </p>
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Total Industry Payouts</p>
@@ -524,15 +561,15 @@ export default function LeaderboardPage() {
               <p className="sq-pool-sub">Owners, breeders, and stallion farms on the board</p>
             </div>
             <div className="sq-count-card">
-              <p className="sq-pool-label">Stallion Cap</p>
+              <p className="sq-pool-label">Founding 50 Wave</p>
               <p className="sq-count-value">
-                {slotFilled} / {slotMax}
+                {foundingClaimed} / {foundingMax}
               </p>
               <p className="sq-pool-sub">
-                {Math.max(0, slotMax - slotFilled)} stallion {slotMax - slotFilled === 1 ? "slot" : "slots"} open
+                {foundingClaimed} / {foundingMax} Founding Slots Claimed
               </p>
-              <div className="sq-gap sq-slot-bar" aria-label={`Stallion cap ${slotFilled} / ${slotMax}`}>
-                <span className="sq-gap-bar" style={{ width: `${stallionSlotFillPct(slotFilled, slotMax)}%` }} />
+              <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
+                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled)}%` }} />
               </div>
             </div>
           </div>
@@ -555,6 +592,9 @@ export default function LeaderboardPage() {
           </ul>
         </div>
       </header>
+
+      <ActivityTicker events={activity} liveEmpty={!challengeUsesMock()} />
+      <SlotWaveCard slots={slots} config={config} recent={activity} />
 
       <div className="sq-tabs" role="tablist" aria-label="Standings period">
         <button

@@ -31,15 +31,16 @@ async function drawSignature(page: Page) {
   await page.mouse.up();
 }
 
-test("challenge screens show the 50-stallion cap", async ({ page }) => {
+test("challenge screens show the Founding 50 Wave", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
-  await expect(page.getByText("42 / 50")).toBeVisible();
+  await expect(page.getByText("42 / 50", { exact: true })).toBeVisible();
+  await expect(page.getByText("42 / 50 Founding Slots Claimed").first()).toBeVisible();
   await expect(page.locator(".sq-slot-bar").first()).toBeVisible();
   await page.goto("/challenge/nominate");
-  await expect(page.getByText("42 / 50 Slots Filled")).toBeVisible();
-  await expect(page.getByText("8 open")).toBeVisible();
+  await expect(page.getByText("Founding 50 Wave (42 / 50 Founding Slots Claimed)")).toBeVisible();
+  await expect(page.getByText("0 Early Founding slots left")).toBeVisible();
 });
 
 test("native e-sign pad validates consent and accepts typed and drawn signatures", async ({ page }) => {

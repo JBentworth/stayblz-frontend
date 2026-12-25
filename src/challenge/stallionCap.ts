@@ -1,4 +1,4 @@
-/** Nationwide Stayblz Racing Challenge stallion-slot cap. */
+/** Founding Wave size. Stallion enrollment itself is uncapped after this wave. */
 export const MAX_STALLION_SLOTS = 50;
 
 export function stallionSlotFillPct(filled: number, max = MAX_STALLION_SLOTS): number {

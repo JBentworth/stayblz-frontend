@@ -1,8 +1,10 @@
 import { ChallengeApiError } from "./errors";
 import { MOCK_PAYOUT_HORSE_ID, MOCK_PAYOUT_HORSE_ID_2, applyMockOwnershipToLedger } from "./mockVerification";
 import { applyMockW9ToLedger } from "./mockW9";
-import { MAX_STALLION_SLOTS, stallionSlotsOpen } from "./stallionCap";
+import { MAX_STALLION_SLOTS } from "./stallionCap";
 import { mockActiveQuarter, mockStallionsAreEmpty } from "./mockSeason";
+import { mockHorseNominationFees, mockPoolSplit, mockPricingQuote, mockWaveFees, recordMockEnrollment } from "./mockWave";
+import { DEFAULT_MARES_BRED, foundingSlotsClaimed, quoteStallionFee, waveForFilledCount } from "./wavePricing";
 import { isExcludedState, normalizeParticipantState, stateExcludedMessage } from "./states";
 import type {
   ChallengeConfig,
@@ -17,7 +19,7 @@ import type {
 
 /** Spec fee defaults used until GET /api/challenge/config lands. */
 export const MOCK_FEES: ChallengeFees = {
-  stallionAnnualFee: 5000,
+  stallionAnnualFee: 2500,
   weanlingFee: 700,
   yearlingFee: 700,
   twoYoEntryFee: 1000,
@@ -31,15 +33,27 @@ export function nominationFee(ageCategory: string, fees: ChallengeFees = MOCK_FE
 }
 
 export function mockChallengeConfig(quarter = mockActiveQuarter()): ChallengeConfig {
+  const wave = mockWaveFees();
+  const horse = mockHorseNominationFees();
+  const filled = mockStallionsAreEmpty() ? 0 : 42;
+  const quote = quoteStallionFee(filled, DEFAULT_MARES_BRED, wave);
   return {
     maxStallionSlots: MAX_STALLION_SLOTS,
-    stallionAnnualFee: MOCK_FEES.stallionAnnualFee,
-    weanlingFee: MOCK_FEES.weanlingFee,
-    yearlingFee: MOCK_FEES.yearlingFee,
-    twoYoEntryFee: MOCK_FEES.twoYoEntryFee,
-    quarterlySustainingFee: MOCK_FEES.quarterlySustainingFee,
-    pursePoolSplit: 70,
-    adminReserveSplit: 30,
+    stallionAnnualFee: quote.amount,
+    earlyFoundingFee: wave.earlyFoundingFee,
+    foundingTier2Fee: wave.foundingTier2Fee,
+    foundingTier3Fee: wave.foundingTier3Fee,
+    growthWaveFee: wave.growthWaveFee,
+    openWaveFee: wave.openWaveFee,
+    smallBookMultiplier: wave.smallBookMultiplier,
+    midBookMultiplier: wave.midBookMultiplier,
+    commercialBookMultiplier: wave.commercialBookMultiplier,
+    weanlingFee: horse.weanlingFee,
+    yearlingFee: horse.yearlingFee,
+    twoYoEntryFee: horse.twoYoEntryFee,
+    quarterlySustainingFee: horse.quarterlySustainingFee,
+    pursePoolSplit: mockPoolSplit().pursePoolSplit,
+    adminReserveSplit: mockPoolSplit().adminReserveSplit,
     ownerPayoutPct: 80,
     breederPayoutPct: 10,
     stallionPayoutPct: 10,
@@ -52,10 +66,18 @@ export function mockChallengeConfig(quarter = mockActiveQuarter()): ChallengeCon
 }
 
 export function mockSlotScarcity(): SlotScarcity {
-  if (mockStallionsAreEmpty()) {
-    return { filled: 0, max: MAX_STALLION_SLOTS, open: stallionSlotsOpen(0), waitlistCount: 0 };
-  }
-  return { filled: 42, max: MAX_STALLION_SLOTS, open: stallionSlotsOpen(42), waitlistCount: 0 };
+  const filled = mockStallionsAreEmpty() ? 0 : 42;
+  const foundingFilled = foundingSlotsClaimed(filled);
+  return {
+    filled,
+    max: MAX_STALLION_SLOTS,
+    open: Math.max(0, MAX_STALLION_SLOTS - foundingFilled),
+    waitlistCount: 0,
+    uncapped: true,
+    wave: waveForFilledCount(filled),
+    foundingFilled,
+    foundingMax: MAX_STALLION_SLOTS,
+  };
 }
 
 const MOCK_CATALOG_SLOTS: NominationCatalog["slots"] = [
@@ -183,38 +205,30 @@ function assertMockCompliance(body: NominateRequest): void {
 export function mockNominate(body: NominateRequest, scarcity = mockSlotScarcity()): NominateResponse {
   assertMockCompliance(body);
   if (body.kind === "stallion_slot") {
-    if (scarcity.filled >= scarcity.max) {
-      return {
-        waitlisted: true,
-        kind: "stallion_slot",
-        waitlistId: `wait-${Date.now().toString(16)}`,
-        filled: scarcity.filled,
-        max: scarcity.max,
-        waitlistCount: scarcity.waitlistCount + 1,
-        status: "waitlisted",
-      };
-    }
-    return checkoutStub("stallion_slot", MOCK_FEES.stallionAnnualFee, {
+    const quote = mockPricingQuote("stallion", body.maresBred ?? DEFAULT_MARES_BRED, scarcity.filled);
+    recordMockEnrollment(body.stallionName, quote.amount);
+    return checkoutStub("stallion_slot", quote.amount, {
       slotId: `slot-${Date.now().toString(16)}`,
       applicationId: `slot-${Date.now().toString(16)}`,
       maxStallionSlots: scarcity.max,
     });
   }
+  const horseFees = mockHorseNominationFees();
   if (body.kind === "sustaining") {
-    return checkoutStub("sustaining", MOCK_FEES.quarterlySustainingFee, {
+    return checkoutStub("sustaining", horseFees.quarterlySustainingFee, {
       nominationId: body.nominationId,
       subscription: true,
     });
   }
   const pendingRegistration = !body.registrationNumber;
-  const nomination = checkoutStub("offspring", nominationFee(body.ageCategory), {
+  const nomination = checkoutStub("offspring", nominationFee(body.ageCategory, { ...MOCK_FEES, ...horseFees }), {
     nominationId: `nom-${Date.now().toString(16)}`,
-    sustainingFee: MOCK_FEES.quarterlySustainingFee,
+    sustainingFee: horseFees.quarterlySustainingFee,
     pendingRegistration,
     status: pendingRegistration ? "pending_reg" : "pending_payment",
   });
   if (body.autoPaySustaining) {
-    nomination.sustaining = checkoutStub("sustaining", MOCK_FEES.quarterlySustainingFee, {
+    nomination.sustaining = checkoutStub("sustaining", horseFees.quarterlySustainingFee, {
       nominationId: nomination.nominationId,
       subscription: true,
     });
