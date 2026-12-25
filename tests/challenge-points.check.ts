@@ -13,9 +13,11 @@ import {
   parsePayoutLedger,
   parsePoolSummary,
   parseSlotScarcity,
+  parseYearPoolSummary,
 } from "../src/challenge/parse.ts";
 import { isNominateWaitlist } from "../src/challenge/types.ts";
 import { CHALLENGE_DIVISIONS } from "../src/challenge/types.ts";
+import { challengeLeaderboardPath, challengePoolSummaryPath } from "../src/challenge/query.ts";
 
 test("allowance win with eight horses beaten matches the spec example", () => {
   // 10 pts base × 1.25x Allowance + 4.0 field bonus = 16.5 pts
@@ -125,6 +127,106 @@ test("pool-summary and leaderboard parsers read the backend camelCase contract",
   assert.equal(board.horses[0].rankDelta, 2);
   assert.equal(board.horses[0].totalPoints, 49.75);
   assert.equal(board.horses[0].lastRace?.trackCode, "ALB");
+  assert.equal(board.period, undefined);
+  assert.equal(board.year, undefined);
+  assert.equal(board.quartersIncluded, undefined);
+});
+
+test("live YTD reads call native period=ytd pool-summary and leaderboard paths", () => {
+  assert.equal(challengePoolSummaryPath("YTD"), "/api/challenge/pool-summary?period=ytd");
+  assert.equal(challengePoolSummaryPath("2026-YTD"), "/api/challenge/pool-summary?period=2026-YTD");
+  assert.equal(challengeLeaderboardPath("2YO_CG", "YTD"), "/api/challenge/leaderboard?period=ytd&division=2YO_CG");
+  assert.equal(challengeLeaderboardPath("OLDER_3PLUS", "2026-YTD"), "/api/challenge/leaderboard?period=2026-YTD&division=OLDER_3PLUS");
+  assert.equal(challengePoolSummaryPath("2026-Q4"), "/api/challenge/pool-summary?quarter=2026-Q4");
+  assert.equal(challengeLeaderboardPath("2YO_F", "2026-Q3"), "/api/challenge/leaderboard?quarter=2026-Q3&division=2YO_F");
+});
+
+test("YTD pool-summary and leaderboard parsers read period, year, and quartersIncluded", () => {
+  const pool = parsePoolSummary({
+    quarter: "2026-YTD",
+    period: "ytd",
+    year: 2026,
+    quartersIncluded: ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"],
+    currentQuarter: "2026-Q4",
+    grossInflows: 4380000,
+    bonusPool: 3066000,
+    adminReserve: 1314000,
+    pursePoolSplit: 70,
+    adminReserveSplit: 30,
+    activeStallionSlots: 42,
+    maxStallionSlots: 60,
+    daysRemaining: 7,
+    quarterStartsOn: "2026-01-01",
+    quarterEndsOn: "2026-12-31",
+  });
+  assert.equal(pool.period, "ytd");
+  assert.equal(pool.year, 2026);
+  assert.deepEqual(pool.quartersIncluded, ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"]);
+  assert.equal(pool.currentQuarter, "2026-Q4");
+  assert.equal(pool.bonusPool, 3066000);
+
+  const year = parseYearPoolSummary(
+    {
+      quarter: "2026-YTD",
+      period: "ytd",
+      year: 2026,
+      quartersIncluded: ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"],
+      currentQuarter: "2026-Q4",
+      grossInflows: 4380000,
+      bonusPool: 3066000,
+    },
+    {
+      current: {
+        quarter: "2026-Q4",
+        grossInflows: 1398000,
+        bonusPool: 978600,
+        adminReserve: 419400,
+        pursePoolSplit: 70,
+        adminReserveSplit: 30,
+        activeStallionSlots: 42,
+        maxStallionSlots: 60,
+        daysRemaining: 7,
+        quarterStartsOn: "2026-10-01",
+        quarterEndsOn: "2026-12-31",
+      },
+    },
+  );
+  assert.equal(year.period, "YTD");
+  assert.equal(year.year, 2026);
+  assert.equal(year.ytdBonusPool, 3066000);
+  assert.equal(year.ytdGrossInflows, 4380000);
+  assert.equal(year.currentQuarterBonusPool, 978600);
+  assert.deepEqual(year.quartersIncluded, ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"]);
+
+  const board = parseLeaderboard(
+    {
+      quarter: "2026-YTD",
+      period: "ytd",
+      year: 2026,
+      quartersIncluded: ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"],
+      division: "2YO_CG",
+      bonusPool: 3066000,
+      horses: [
+        {
+          rank: 1,
+          horseId: "h1",
+          horseName: "Flashin The Moon",
+          sireName: "First Moonflash",
+          damName: "Jess Sass Me",
+          totalPoints: 42.5,
+          starts: 6,
+          wins: 3,
+        },
+      ],
+    },
+    "2YO_CG",
+    "YTD",
+  );
+  assert.equal(board.quarter, "YTD");
+  assert.equal(board.period, "ytd");
+  assert.equal(board.year, 2026);
+  assert.deepEqual(board.quartersIncluded, ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"]);
+  assert.equal(board.horses[0].totalPoints, 42.5);
 });
 
 test("slots, nominate, and payout-ledger parsers match backend PR #300", () => {

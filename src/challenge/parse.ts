@@ -26,8 +26,9 @@ import type {
   SlotScarcity,
   VerificationAuditEvent,
   VerificationList,
+  YearPoolSummary,
 } from "./types";
-import { isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType } from "./types";
+import { isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 
 function rec(value: unknown): Record<string, unknown> {
@@ -73,12 +74,30 @@ function parseBadges(value: unknown): ChallengeBadge[] {
     .filter((item): item is ChallengeBadge => (CHALLENGE_BADGES as readonly string[]).includes(item));
 }
 
+export function parseQuartersIncluded(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => str(item).trim()).filter((item) => /^\d{4}-Q[1-4]$/.test(item));
+}
+
+export function parsePeriodMeta(body: unknown): { period?: string; year?: number; quartersIncluded?: string[] } {
+  const src = rec(body);
+  const period = str(src.period).trim();
+  const year = src.year == null || src.year === "" ? undefined : num(src.year);
+  const quartersIncluded = parseQuartersIncluded(src.quartersIncluded ?? src.quarters_included);
+  return {
+    ...(period ? { period } : {}),
+    ...(year && Number.isInteger(year) ? { year } : {}),
+    ...(quartersIncluded.length ? { quartersIncluded } : {}),
+  };
+}
+
 export function parsePoolSummary(body: unknown): PoolSummary {
   const src = rec(body);
+  const currentQuarter = str(src.currentQuarter ?? src.current_quarter).trim();
   return {
     quarter: str(src.quarter),
-    grossInflows: num(src.grossInflows),
-    bonusPool: num(src.bonusPool),
+    grossInflows: num(src.grossInflows ?? src.ytdGrossInflows),
+    bonusPool: num(src.bonusPool ?? src.ytdBonusPool),
     adminReserve: num(src.adminReserve),
     pursePoolSplit: num(src.pursePoolSplit, 70),
     adminReserveSplit: num(src.adminReserveSplit, 30),
@@ -87,6 +106,47 @@ export function parsePoolSummary(body: unknown): PoolSummary {
     daysRemaining: num(src.daysRemaining),
     quarterStartsOn: str(src.quarterStartsOn),
     quarterEndsOn: str(src.quarterEndsOn),
+    ...(currentQuarter ? { currentQuarter } : {}),
+    ...parsePeriodMeta(src),
+  };
+}
+
+export function parseYearPoolSummary(
+  body: unknown,
+  extras: Partial<YearPoolSummary> & { current?: PoolSummary } = {},
+): YearPoolSummary {
+  const src = rec(body);
+  const pool = parsePoolSummary(body);
+  const current = extras.current;
+  const year = extras.year ?? pool.year ?? (Number(String(pool.quarter).slice(0, 4)) || new Date().getFullYear());
+  const currentQuarter = extras.currentQuarter ?? pool.currentQuarter ?? current?.quarter ?? "";
+  const ytdBonusPool = extras.ytdBonusPool ?? num(src.ytdBonusPool, pool.bonusPool);
+  const currentBonus = extras.currentQuarterBonusPool ?? current?.bonusPool ?? 0;
+  return {
+    year,
+    period: extras.period ?? (isYtdPeriod(pool.period) || isYtdPeriod(pool.quarter) || pool.period === "ytd" ? YTD_PERIOD : pool.period || pool.quarter),
+    ytdGrossInflows: extras.ytdGrossInflows ?? num(src.ytdGrossInflows, pool.grossInflows),
+    ytdBonusPool,
+    ytdPaidBack: extras.ytdPaidBack ?? num(src.ytdPaidBack),
+    ytdProjectedBack: extras.ytdProjectedBack ?? num(src.ytdProjectedBack, currentBonus || ytdBonusPool),
+    currentQuarter,
+    currentQuarterBonusPool: currentBonus,
+    currentQuarterGrossInflows: extras.currentQuarterGrossInflows ?? current?.grossInflows ?? 0,
+    currentQuarterAdminReserve: extras.currentQuarterAdminReserve ?? current?.adminReserve ?? 0,
+    activeNominatedHorses: extras.activeNominatedHorses ?? num(src.activeNominatedHorses),
+    activeStallionSlots: extras.activeStallionSlots ?? pool.activeStallionSlots,
+    maxStallionSlots: extras.maxStallionSlots ?? pool.maxStallionSlots,
+    daysRemaining: extras.daysRemaining ?? current?.daysRemaining ?? pool.daysRemaining,
+    quarterStartsOn: extras.quarterStartsOn ?? current?.quarterStartsOn ?? pool.quarterStartsOn,
+    quarterEndsOn: extras.quarterEndsOn ?? current?.quarterEndsOn ?? pool.quarterEndsOn,
+    ownerPayoutPct: extras.ownerPayoutPct ?? num(src.ownerPayoutPct, 80),
+    breederPayoutPct: extras.breederPayoutPct ?? num(src.breederPayoutPct, 10),
+    stallionPayoutPct: extras.stallionPayoutPct ?? num(src.stallionPayoutPct, 10),
+    trainerPayoutPct: extras.trainerPayoutPct ?? num(src.trainerPayoutPct),
+    jockeyPayoutPct: extras.jockeyPayoutPct ?? num(src.jockeyPayoutPct),
+    quartersIncluded: extras.quartersIncluded ?? pool.quartersIncluded ?? [],
+    pursePoolSplit: extras.pursePoolSplit ?? pool.pursePoolSplit,
+    adminReserveSplit: extras.adminReserveSplit ?? pool.adminReserveSplit,
   };
 }
 
@@ -134,11 +194,14 @@ export function parseLeaderboard(body: unknown, fallbackDivision: ChallengeDivis
   const src = rec(body);
   const divisionRaw = str(src.division, fallbackDivision);
   const horses = Array.isArray(src.horses) ? src.horses.map(parseHorse).filter((horse): horse is LeaderboardHorse => !!horse) : [];
+  const meta = parsePeriodMeta(src);
+  const quarterRaw = str(src.quarter, fallbackQuarter);
   return {
-    quarter: str(src.quarter, fallbackQuarter),
+    quarter: isYtdPeriod(quarterRaw) || meta.period === "ytd" ? YTD_PERIOD : quarterRaw,
     division: isChallengeDivision(divisionRaw) ? divisionRaw : fallbackDivision,
     bonusPool: num(src.bonusPool),
     horses,
+    ...meta,
   };
 }
 

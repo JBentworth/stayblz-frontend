@@ -3,7 +3,6 @@ import { challengeApiBase, challengeApiUrl, challengeUsesMock } from "./config";
 import { mockHorseProfile, mockLeaderboard, mockMyBarn, mockPoolSummary, mockYearPoolSummary } from "./mockData";
 import { mockChallengeConfig, mockNominate, mockNominationCatalog, mockPayoutLedger, mockSlotScarcity } from "./mockStage3";
 import { mockAdminVerifications, mockMyVerifications, mockReviewVerification, mockSubmitVerification } from "./mockVerification";
-import { aggregateHorseBoards } from "./standings";
 import {
   parseChallengeConfig,
   parseHorseProfile,
@@ -16,8 +15,10 @@ import {
   parseSlotScarcity,
   parseVerificationList,
   parseVerificationResult,
+  parseYearPoolSummary,
 } from "./parse";
-import { currentQuarterId, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
+import { challengeLeaderboardPath, challengePoolSummaryPath } from "./query";
+import { currentQuarterId, yearFromQuarter } from "./quarter";
 import type {
   ChallengeConfig,
   ChallengeDivision,
@@ -73,8 +74,7 @@ async function writeLive(path: string, body: unknown, signal?: AbortSignal): Pro
 export async function fetchPoolSummary(signal?: AbortSignal, quarter = currentQuarterId()): Promise<PoolSummary> {
   const resolved = isYtdPeriod(quarter) ? currentQuarterId() : quarter;
   if (challengeUsesMock()) return mockPoolSummary(new Date(), resolved);
-  const query = new URLSearchParams({ quarter: resolved });
-  return parsePoolSummary(await readLive(`/api/challenge/pool-summary?${query}`, signal));
+  return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved), signal));
 }
 
 export async function fetchLeaderboard(
@@ -83,73 +83,19 @@ export async function fetchLeaderboard(
   signal?: AbortSignal,
 ): Promise<LeaderboardResponse> {
   if (challengeUsesMock()) return mockLeaderboard(division, quarter);
-  if (isYtdPeriod(quarter)) {
-    const boards = await fetchYearDivisionBoards(division, signal);
-    const horses = aggregateHorseBoards(boards.map((board) => board.horses));
-    return {
-      quarter: YTD_PERIOD,
-      division,
-      bonusPool: boards.reduce((sum, board) => sum + board.bonusPool, 0),
-      horses,
-    };
-  }
-  const query = new URLSearchParams({ quarter, division });
-  return parseLeaderboard(await readLive(`/api/challenge/leaderboard?${query}`, signal), division, quarter);
-}
-
-async function fetchQuarterBoard(
-  division: ChallengeDivision,
-  quarter: string,
-  signal?: AbortSignal,
-): Promise<LeaderboardResponse | null> {
-  try {
-    const query = new URLSearchParams({ quarter, division });
-    return parseLeaderboard(await readLive(`/api/challenge/leaderboard?${query}`, signal), division, quarter);
-  } catch (error) {
-    if (isAbortError(error, signal)) throw error;
-    return null;
-  }
-}
-
-async function fetchYearDivisionBoards(division: ChallengeDivision, signal?: AbortSignal): Promise<LeaderboardResponse[]> {
-  const current = currentQuarterId();
-  const quarters = quartersInYear(yearFromQuarter(current), quarterNumber(current));
-  const boards: LeaderboardResponse[] = [];
-  for (const quarter of quarters) {
-    if (quarter === current) {
-      boards.push(await fetchLeaderboard(division, quarter, signal));
-      continue;
-    }
-    const board = await fetchQuarterBoard(division, quarter, signal);
-    if (board) boards.push(board);
-  }
-  return boards;
-}
-
-async function fetchQuarterPool(quarter: string, signal?: AbortSignal): Promise<PoolSummary | null> {
-  try {
-    return await fetchPoolSummary(signal, quarter);
-  } catch (error) {
-    if (isAbortError(error, signal)) throw error;
-    return null;
-  }
+  const fallbackQuarter = isYtdPeriod(quarter) ? YTD_PERIOD : quarter;
+  return parseLeaderboard(await readLive(challengeLeaderboardPath(division, quarter), signal), division, fallbackQuarter);
 }
 
 export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PERIOD): Promise<YearPoolSummary> {
   if (challengeUsesMock()) return mockYearPoolSummary(new Date(), period);
   const currentQuarter = currentQuarterId();
   const year = yearFromQuarter(currentQuarter);
-  const quarters = quartersInYear(year, quarterNumber(currentQuarter));
-  const current = await fetchPoolSummary(signal, currentQuarter);
-  const pools: PoolSummary[] = [];
-  for (const quarter of quarters) {
-    if (quarter === currentQuarter) {
-      pools.push(current);
-      continue;
-    }
-    const pool = await fetchQuarterPool(quarter, signal);
-    if (pool) pools.push(pool);
-  }
+  const ytdPeriod = isYtdPeriod(period) ? period : YTD_PERIOD;
+  const ytdBody = await readLive(challengePoolSummaryPath(ytdPeriod), signal);
+  const ytdPool = parsePoolSummary(ytdBody);
+  const liveCurrentQuarter = ytdPool.currentQuarter && !isYtdPeriod(ytdPool.currentQuarter) ? ytdPool.currentQuarter : currentQuarter;
+  const current = await fetchPoolSummary(signal, liveCurrentQuarter);
   let config = {
     ownerPayoutPct: 80,
     breederPayoutPct: 10,
@@ -172,37 +118,32 @@ export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PE
   let paidBack = 0;
   let projectedBack = 0;
   try {
-    const ledger = await fetchPayoutLedger(currentQuarter, signal);
+    const ledger = await fetchPayoutLedger(liveCurrentQuarter, signal);
     projectedBack = ledger.horses.reduce((sum, horse) => sum + horse.projectedAmount, 0);
     paidBack = ledger.horses.reduce((sum, horse) => sum + horse.disbursedAmount, 0);
   } catch (error) {
     if (isAbortError(error, signal)) throw error;
     projectedBack = current.bonusPool;
   }
-  const closedBonus = pools.filter((pool) => pool.quarter !== currentQuarter).reduce((sum, pool) => sum + pool.bonusPool, 0);
-  const ytdBonusPool = pools.reduce((sum, pool) => sum + pool.bonusPool, 0);
+  const closedBonus = Math.max(0, ytdPool.bonusPool - current.bonusPool);
   let activeNominatedHorses = 0;
   try {
     const ids = new Set<string>();
     for (const division of CHALLENGE_DIVISIONS) {
-      const board = await fetchLeaderboard(division, currentQuarter, signal);
+      const board = await fetchLeaderboard(division, liveCurrentQuarter, signal);
       for (const horse of board.horses) ids.add(horse.horseId);
     }
     activeNominatedHorses = ids.size;
   } catch (error) {
     if (isAbortError(error, signal)) throw error;
   }
-  return {
-    year,
-    period: isYtdPeriod(period) ? YTD_PERIOD : period,
-    ytdGrossInflows: pools.reduce((sum, pool) => sum + pool.grossInflows, 0),
-    ytdBonusPool,
+  return parseYearPoolSummary(ytdBody, {
+    year: ytdPool.year ?? year,
+    period: YTD_PERIOD,
     ytdPaidBack: paidBack + closedBonus,
     ytdProjectedBack: projectedBack || current.bonusPool,
-    currentQuarter,
-    currentQuarterBonusPool: current.bonusPool,
-    currentQuarterGrossInflows: current.grossInflows,
-    currentQuarterAdminReserve: current.adminReserve,
+    currentQuarter: liveCurrentQuarter,
+    current,
     activeNominatedHorses,
     activeStallionSlots: current.activeStallionSlots,
     maxStallionSlots: current.maxStallionSlots,
@@ -210,10 +151,10 @@ export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PE
     quarterStartsOn: current.quarterStartsOn,
     quarterEndsOn: current.quarterEndsOn,
     ...config,
-    quartersIncluded: isYtdPeriod(period) ? pools.map((pool) => pool.quarter) : [period],
+    quartersIncluded: ytdPool.quartersIncluded?.length ? ytdPool.quartersIncluded : undefined,
     pursePoolSplit: current.pursePoolSplit,
     adminReserveSplit: current.adminReserveSplit,
-  };
+  });
 }
 
 export async function fetchPeriodBoards(period: string, signal?: AbortSignal): Promise<LeaderboardResponse[]> {

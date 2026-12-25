@@ -46,7 +46,8 @@ export function quartersInYear(year: number, throughQuarter = 4): string[] {
 }
 
 export function periodLabel(period: string): string {
-  if (String(period).trim().toUpperCase() === "YTD") return "Full Year (YTD)";
+  const raw = String(period).trim().toUpperCase();
+  if (raw === "YTD" || /^(?:\d{4}-)?YTD$/.test(raw)) return "Full Year (YTD)";
   return quarterLabel(period);
 }
 

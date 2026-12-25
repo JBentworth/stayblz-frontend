@@ -52,8 +52,15 @@ export type LastRace = {
   raceClass: string | null;
 };
 
+/** Optional YTD metadata from backend PR #357 (`period=ytd` or `quarter=YYYY-YTD`). */
+export type ChallengePeriodMeta = {
+  period?: string;
+  year?: number;
+  quartersIncluded?: string[];
+};
+
 /** GET /api/challenge/pool-summary */
-export type PoolSummary = {
+export type PoolSummary = ChallengePeriodMeta & {
   quarter: string;
   grossInflows: number;
   bonusPool: number;
@@ -65,6 +72,7 @@ export type PoolSummary = {
   daysRemaining: number;
   quarterStartsOn: string;
   quarterEndsOn: string;
+  currentQuarter?: string;
 };
 
 /** GET /api/challenge/leaderboard horses[] */
@@ -135,7 +143,7 @@ export type YearPoolSummary = {
   adminReserveSplit: number;
 };
 
-export type LeaderboardResponse = {
+export type LeaderboardResponse = ChallengePeriodMeta & {
   quarter: string;
   division: ChallengeDivision;
   bonusPool: number;
@@ -483,5 +491,5 @@ export function isChallengeView(value: string | null | undefined): value is Chal
 }
 
 export function isYtdPeriod(value: string | null | undefined): boolean {
-  return String(value ?? "").trim().toUpperCase() === YTD_PERIOD;
+  return /^(?:\d{4}-)?YTD$/i.test(String(value ?? "").trim());
 }

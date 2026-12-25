@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mockLeaderboard, mockYearPoolSummary } from "../src/challenge/mockData.ts";
-import { parseLeaderboard } from "../src/challenge/parse.ts";
+import { parseLeaderboard, parsePoolSummary, parseYearPoolSummary } from "../src/challenge/parse.ts";
+import { challengeLeaderboardPath, challengePoolSummaryPath } from "../src/challenge/query.ts";
 import { aggregateHorseBoards, industrySplit, rollupFarms, rollupOwners, rollupStallions } from "../src/challenge/standings.ts";
 import type { LeaderboardHorse } from "../src/challenge/types.ts";
-import { CHALLENGE_DIVISIONS } from "../src/challenge/types.ts";
+import { CHALLENGE_DIVISIONS, isYtdPeriod } from "../src/challenge/types.ts";
 
 function horse(partial: Partial<LeaderboardHorse> & Pick<LeaderboardHorse, "horseId" | "horseName">): LeaderboardHorse {
   return {
@@ -178,4 +179,59 @@ test("mock year pool and YTD boards cover every 2026 quarter through the current
   assert.ok(owners[0].totalPoints >= owners[1].totalPoints);
   const split = industrySplit(year.ytdBonusPool, { owner: 80, breeder: 10, stallion: 10, trainer: 0, jockey: 0 });
   assert.equal(Math.round(split.owner + split.breeder + split.stallion), year.ytdBonusPool);
+});
+
+test("live Full Year paths use native YTD endpoints instead of quarterly loops", () => {
+  assert.equal(isYtdPeriod("YTD"), true);
+  assert.equal(isYtdPeriod("ytd"), true);
+  assert.equal(isYtdPeriod("2026-YTD"), true);
+  assert.equal(isYtdPeriod("2026-Q4"), false);
+  assert.equal(challengePoolSummaryPath("YTD"), "/api/challenge/pool-summary?period=ytd");
+  assert.equal(challengeLeaderboardPath("3YO_OPEN", "YTD"), "/api/challenge/leaderboard?period=ytd&division=3YO_OPEN");
+  assert.match(challengePoolSummaryPath("YTD"), /period=ytd/);
+  assert.doesNotMatch(challengePoolSummaryPath("YTD"), /quarter=2026-Q/);
+  assert.doesNotMatch(challengeLeaderboardPath("2YO_CG", "YTD"), /quarter=2026-Q/);
+});
+
+test("native YTD payloads keep quarterly parser compatibility when period fields are absent", () => {
+  const quarterly = parsePoolSummary({
+    quarter: "2026-Q4",
+    grossInflows: 1398000,
+    bonusPool: 978600,
+    adminReserve: 419400,
+  });
+  assert.equal(quarterly.quarter, "2026-Q4");
+  assert.equal(quarterly.period, undefined);
+  assert.equal(quarterly.quartersIncluded, undefined);
+
+  const ytd = parseYearPoolSummary({
+    quarter: "2026-YTD",
+    period: "ytd",
+    year: 2026,
+    quartersIncluded: ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4", "bad"],
+    grossInflows: 4380000,
+    bonusPool: 3066000,
+  });
+  assert.equal(ytd.year, 2026);
+  assert.equal(ytd.period, "YTD");
+  assert.deepEqual(ytd.quartersIncluded, ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"]);
+
+  const board = parseLeaderboard(
+    {
+      quarter: "2026-Q4",
+      division: "2YO_CG",
+      bonusPool: 978600,
+      horses: [{ rank: 1, horseId: "live-1", horseName: "Fire Moon 9", sireName: "Freighttrain B", totalPoints: 16.5 }],
+    },
+    "2YO_CG",
+    "2026-Q4",
+  );
+  assert.equal(board.quarter, "2026-Q4");
+  assert.equal(board.period, undefined);
+  const owners = rollupOwners(board.horses);
+  const stallions = rollupStallions(board.horses);
+  const farms = rollupFarms(board.horses);
+  assert.equal(owners[0].name, "Owner of Fire Moon 9");
+  assert.equal(stallions[0].name, "Freighttrain B");
+  assert.equal(farms[0].horseCount, 1);
 });
