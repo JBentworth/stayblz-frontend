@@ -338,11 +338,17 @@ function hideZeroSaleCopy(textValue: string): string {
     .join(" ");
 }
 
+/** Periods after these tokens are initials or titles, not sentence ends. */
+const SENTENCE_ABBREVIATION = /(?:^|[^A-Za-z])(?:[A-Za-z]|St|Mt|Mr|Mrs|Dr|Jr|Sr)$/i;
+
 /** Capitalize the first letter of each sentence in why-claim prose. */
 export function sentenceCaseProse(textValue: string): string {
   const cleaned = hideZeroSaleCopy(textValue);
   if (!cleaned) return "";
-  const cased = cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+  const cased = cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (match, lead: string, letter: string, offset: number) => {
+    if (lead.startsWith(".") && SENTENCE_ABBREVIATION.test(cleaned.slice(0, offset))) return match;
+    return `${lead}${letter.toUpperCase()}`;
+  });
   return fixMoneyArticles(cased);
 }
 
