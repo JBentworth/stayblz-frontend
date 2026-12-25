@@ -76,7 +76,9 @@ export default function ReproductionPage() {
   const [pregnancies, setPregnancies] = useState<Pregnancy[]>([]);
   const [frozen, setFrozen] = useState<FrozenEmbryo[]>([]);
   const [walkOpen, setWalkOpen] = useState(false);
+  const [enrollNotice, setEnrollNotice] = useState("");
   const navigate = useNavigate();
+  const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
 
   const load = () => {
     if (!stableId || !flags.reproduction) return;
@@ -109,6 +111,20 @@ export default function ReproductionPage() {
   useEffect(() => {
     load();
   }, [stableId, flags.reproduction, api]);
+
+  useEffect(() => {
+    if (enrolledMares.length > 0) setEnrollNotice("");
+  }, [enrolledMares.length]);
+
+  useEffect(() => {
+    if (tab !== "mares" || !enrollNotice) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("rp-enroll")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const field = document.getElementById("rp-enroll-horse");
+      if (field instanceof HTMLElement) field.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [tab, enrollNotice]);
 
   if (!flags.reproduction) {
     return (
@@ -155,15 +171,37 @@ export default function ReproductionPage() {
           overview={overview}
           names={names}
           onCheck={() => {
-            const first = mares.find((mare) => mare.reproductiveStatus !== "archived");
+            const first = enrolledMares[0];
             if (first) navigate(`/workspace/reproduction/mares/${first.memberHorseId}?check=1`);
-            else setParams({ tab: "mares" });
+            else {
+              setEnrollNotice("Enroll a mare first to log a mare check.");
+              setParams({ tab: "mares" });
+            }
           }}
           onWalk={() => setWalkOpen(true)}
-          onShare={() => setParams({ tab: "mares" })}
+          onShare={() => {
+            if (enrolledMares.length === 0) {
+              setEnrollNotice("Enroll a mare first to share a client pregnancy report.");
+              setParams({ tab: "mares" });
+              return;
+            }
+            setParams({ tab: "mares" });
+          }}
         />
       ) : null}
-      {!schema && tab === "mares" ? <MaresView mares={mares} barn={barn.items ?? []} onEnroll={async (body) => { await api.enroll(body); load(); }} /> : null}
+      {!schema && tab === "mares" ? (
+        <MaresView
+          mares={mares}
+          barn={barn.items ?? []}
+          notice={enrollNotice}
+          onDismissNotice={() => setEnrollNotice("")}
+          onEnroll={async (body) => {
+            await api.enroll(body);
+            setEnrollNotice("");
+            load();
+          }}
+        />
+      ) : null}
       {!schema && tab === "et-recips" ? (
         <>
           <div className="rp-tabs" aria-label="Embryo transfer views">
@@ -300,10 +338,14 @@ function OverviewView({
 function MaresView({
   mares,
   barn,
+  notice,
+  onDismissNotice,
   onEnroll,
 }: {
   mares: Mare[];
   barn: { id: string; horseName: string; sex: string; ownership?: string }[];
+  notice: string;
+  onDismissNotice: () => void;
   onEnroll: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const [ownership, setOwnership] = useState("all");
@@ -322,7 +364,13 @@ function MaresView({
   });
   return (
     <>
-      <section className="rp-card gx-glass">
+      {notice ? (
+        <section className="rp-alert rp-enroll-notice" role="status">
+          <p>{notice}</p>
+          <button type="button" className="rp-btn" onClick={onDismissNotice}>Dismiss</button>
+        </section>
+      ) : null}
+      <section className="rp-card gx-glass" id="rp-enroll">
         <h2>Enroll a mare</h2>
         <div className="rp-fields">
           <div className="rp-field">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { speakReply, speechSupported, startListening, stopSpeaking, unlockSpeech, type ListenHandle } from "../ai/assistantSpeech";
 import { useReproApi } from "./api";
 import { reproError } from "./errors";
@@ -22,6 +23,8 @@ export default function Walkthrough({
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const listenRef = useRef<ListenHandle | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const [cameraError, setCameraError] = useState("");
   const [message, setMessage] = useState("");
   const [history, setHistory] = useState<{ role: string; text: string }[]>([]);
@@ -31,6 +34,19 @@ export default function Walkthrough({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [listening, setListening] = useState(false);
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  };
+
+  const closeWalkthrough = () => {
+    stopCamera();
+    listenRef.current?.stop();
+    stopSpeaking();
+    closeRef.current();
+  };
 
   useEffect(() => {
     let gone = false;
@@ -50,9 +66,25 @@ export default function Walkthrough({
       .catch(() => setCameraError("Camera permission was not granted. Use the photo button instead."));
     return () => {
       gone = true;
-      streamRef.current?.getTracks().forEach((track) => track.stop());
+      stopCamera();
       listenRef.current?.stop();
       stopSpeaking();
+    };
+  }, []);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeWalkthrough();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
     };
   }, []);
 
@@ -122,33 +154,37 @@ export default function Walkthrough({
     setListening(true);
   };
 
-  return (
-    <div className="rp-walk" role="dialog" aria-label="Live ultrasound walkthrough">
+  return createPortal(
+    <div className="rp-walk" role="dialog" aria-modal="true" aria-label="Live ultrasound walkthrough">
       <div className="rp-walk-bar">
         <strong>Live palp walkthrough{horseName ? ` · ${horseName}` : ""}</strong>
-        <button type="button" className="rp-btn" onClick={() => setMuted((value) => !value)}>{muted ? "Unmute" : "Mute"}</button>
-        <button type="button" className="rp-sheet-close" aria-label="Close" onClick={onClose}>×</button>
-      </div>
-      {cameraError ? (
-        <div className="rp-walk-fallback">
-          <p>{cameraError}</p>
-          <label className="rp-btn">
-            Capture photo
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void send(message, file);
-              }}
-            />
-          </label>
+        <div className="rp-walk-bar-actions">
+          <button type="button" className="rp-btn" onClick={() => setMuted((value) => !value)}>{muted ? "Unmute" : "Mute"}</button>
+          <button type="button" className="rp-btn rp-walk-close" aria-label="Close" onClick={closeWalkthrough}>× Close</button>
         </div>
-      ) : (
-        <video ref={videoRef} playsInline muted autoPlay />
-      )}
+      </div>
+      <div className="rp-walk-stage">
+        {cameraError ? (
+          <div className="rp-walk-fallback">
+            <p>{cameraError}</p>
+            <label className="rp-btn">
+              Capture photo
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void send(message, file);
+                }}
+              />
+            </label>
+          </div>
+        ) : (
+          <video ref={videoRef} playsInline autoPlay muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        )}
+      </div>
       <div className="rp-walk-foot">
         {error ? <p role="alert">{error}</p> : null}
         {reply ? <p>{reply}</p> : <p>Point the phone at the ultrasound monitor, then ask a question.</p>}
@@ -173,6 +209,7 @@ export default function Walkthrough({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
