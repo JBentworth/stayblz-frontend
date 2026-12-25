@@ -73,19 +73,39 @@ function installBrowser(options: { online?: boolean } = {}) {
     },
   };
   Object.defineProperty(globalThis, "sessionStorage", { value: session, configurable: true });
+  const deletedCaches: string[] = [];
+  const unregistered: string[] = [];
   Object.defineProperty(globalThis, "navigator", {
     value: {
       onLine: options.online !== false,
       serviceWorker: {
-        getRegistrations: async () => [],
+        getRegistrations: async () => [
+          {
+            scope: "https://stayblz.test/",
+            unregister: async () => {
+              unregistered.push("https://stayblz.test/");
+              return true;
+            },
+          },
+          {
+            scope: "https://stayblz.test/legacy/",
+            unregister: async () => {
+              unregistered.push("https://stayblz.test/legacy/");
+              return true;
+            },
+          },
+        ],
       },
     },
     configurable: true,
   });
   Object.defineProperty(globalThis, "caches", {
     value: {
-      keys: async () => ["stayblz-v14-old"],
-      delete: async () => true,
+      keys: async () => ["stayblz-v14-old", "workbox-precache", "other-app"],
+      delete: async (key: string) => {
+        deletedCaches.push(key);
+        return true;
+      },
     },
     configurable: true,
   });
@@ -112,6 +132,8 @@ function installBrowser(options: { online?: boolean } = {}) {
     location,
     reloads: () => reloads,
     replaced: () => replaced,
+    deletedCaches: () => deletedCaches,
+    unregistered: () => unregistered,
   };
 }
 
@@ -143,6 +165,13 @@ test("the outdated-screen Reload still refreshes after the automatic recovery re
   assert.equal(next.pathname, "/dashboard");
   assert.equal(next.searchParams.get("tab"), "overview");
   assert.ok(next.searchParams.get(UPDATE_CACHE_BUST_PARAM));
+  assert.deepEqual(browser.unregistered(), ["https://stayblz.test/", "https://stayblz.test/legacy/"]);
+  assert.deepEqual(browser.deletedCaches(), ["stayblz-v14-old", "workbox-precache", "other-app"]);
+});
+
+test("the service worker skips waiting on install and fetches navigations with no-store", () => {
+  assert.match(sourceWorker, /self\.addEventListener\("install"[\s\S]*self\.skipWaiting\(\)/);
+  assert.match(sourceWorker, /request\.mode === "navigate"[\s\S]*fetch\(request, \{ cache: "no-store" \}\)/);
 });
 
 test("the cache-busting update flag is removed after reload and a second click does not loop", async () => {

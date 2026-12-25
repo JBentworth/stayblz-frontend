@@ -97,26 +97,19 @@ function markUpdateReload() {
 }
 
 async function clearAppCachesAndWorkers() {
+  // Unregister every worker first so a controlling worker cannot rewrite Cache Storage
+  // while Reload is clearing it. iOS Home Screen apps can otherwise keep a stale shell.
+  try {
+    const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
+    await Promise.all(registrations.map((registration) => registration.unregister().catch(() => false)));
+  } catch {
+    /* Reload anyway. */
+  }
   try {
     if (typeof caches !== "undefined") {
       const keys = await caches.keys();
       await Promise.all(keys.map((key) => caches.delete(key)));
     }
-    const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-    await Promise.all(
-      registrations.map(async (registration) => {
-        try {
-          await registration.update();
-        } catch {
-          /* Continue to unregister. */
-        }
-        try {
-          await registration.unregister();
-        } catch {
-          /* Reload anyway. */
-        }
-      }),
-    );
   } catch {
     /* Reload anyway. */
   }
@@ -150,8 +143,9 @@ export function reloadForUpdate(): boolean {
 
 /**
  * User-initiated update reload. Always does a full document load, even after the automatic
- * once-per-tab recovery already ran. Clears Stayblz caches and workers, then navigates with a
- * cache-busting query so a stale shell cannot keep asking for hashed chunks that 404'd (SB-036).
+ * once-per-tab recovery already ran. Unregisters every service worker, deletes every Cache
+ * Storage entry, then navigates with a cache-busting query so a stale shell cannot keep
+ * asking for hashed chunks that 404'd (SB-036).
  */
 export async function reloadAppForUpdate(): Promise<void> {
   const url = currentUrl();
