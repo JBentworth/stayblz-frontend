@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { stampServiceWorkerVersion } from "../src/swVersion";
 
 const member = { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" };
 const stable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -258,7 +260,8 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   expect(drawerBox!.height).toBeGreaterThan(480);
   expect(drawerBox!.height).toBeLessThan(620);
   await expect(drawer.getByRole("button", { name: "Send", exact: true })).toBeVisible();
-  await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("grid-template-columns", /44px/);
+  await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("flex-wrap", "nowrap");
+  await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("display", "flex");
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
   await page.goto("/workspace/billing");
@@ -339,6 +342,83 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
     const bubbleBox = await mobileBubble.boundingBox();
     expect(bubbleBox).toBeTruthy();
     expect(boxesOverlap(mobileToast!, bubbleBox!), "mobile toast vs orb bubble").toBe(false);
+  }
+});
+
+async function composerRow(page: Page) {
+  const drawer = page.getByRole("dialog");
+  const input = drawer.locator(".ai-orb-compose input");
+  const mic = drawer.locator(".ai-orb-compose .ai-quiet");
+  const send = drawer.getByRole("button", { name: "Send", exact: true });
+  await expect(input).toBeVisible();
+  await expect(mic).toBeVisible();
+  await expect(send).toBeVisible();
+  const inputBox = await input.boundingBox();
+  const micBox = await mic.boundingBox();
+  const sendBox = await send.boundingBox();
+  expect(inputBox && micBox && sendBox).toBeTruthy();
+  expect(Math.abs(sendBox!.y - inputBox!.y), "Send stays on the input row").toBeLessThan(12);
+  expect(Math.abs(micBox!.y - inputBox!.y), "mic stays on the input row").toBeLessThan(12);
+  expect(sendBox!.x, "Send sits to the right of the mic").toBeGreaterThan(micBox!.x);
+  expect(micBox!.x, "mic sits to the right of the input").toBeGreaterThan(inputBox!.x);
+}
+
+test("phone composer keeps input, mic, and Send on one row at 390 and 360", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+    await composerRow(page);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+
+    await page.goto("/workspace/billing");
+    await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+    await composerRow(page);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+  }
+});
+
+test("the New version ready toast stays off the floating orb", async ({ page }) => {
+  const newerWorker = stampServiceWorkerVersion(readFileSync("public/sw.js", "utf8"), "bbbbbbb");
+  await page.addInitScript(() => {
+    (window as Window & { __STAYBLZ_UPDATE_WATCH__?: unknown }).__STAYBLZ_UPDATE_WATCH__ = {
+      runningBuild: "ae5ecdf",
+      settleMs: 200,
+      intervalMs: 60_000,
+    };
+  });
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.route("**/sw.js", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: newerWorker }));
+
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("/dashboard");
+    const toast = page.getByRole("status", { name: "New version available" });
+    await expect(toast).toBeVisible({ timeout: 4000 });
+    const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
+    await expect(orb).toBeVisible();
+    const orbBox = await orb.boundingBox();
+    const toastBox = await toast.boundingBox();
+    expect(orbBox && toastBox).toBeTruthy();
+    expect(boxesOverlap(orbBox!, toastBox!), `${size.width}px toast vs orb`).toBe(false);
+    expect(toastBox!.y + toastBox!.height, `${size.width}px toast stacks above the orb`).toBeLessThanOrEqual(orbBox!.y + 1);
+    await orb.click({ trial: true });
+    const bubble = page.getByRole("note", { name: "Stayblz AI message" });
+    if (await bubble.count()) {
+      const bubbleBox = await bubble.boundingBox();
+      expect(bubbleBox).toBeTruthy();
+      expect(boxesOverlap(toastBox!, bubbleBox!), `${size.width}px toast vs orb bubble`).toBe(false);
+    }
   }
 });
 
