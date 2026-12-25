@@ -9,6 +9,9 @@ import {
   parseStayblzScore,
   type StayblzFactor,
 } from "../stayblz/stayblzScore";
+import type { ClaimPickPhoto } from "./types";
+
+export type { ClaimPickPhoto };
 
 export const OPTIONAL_CAUTION = "Maiden-optional — confirm claim eligibility";
 
@@ -272,6 +275,8 @@ export type ClaimEntry = {
   stakesWins: number | null;
   stakesPlaced: number | null;
   stakesFinishNote: string;
+  /** Exact-horse photo when the picks payload sent one. Null when omitted or unusable. */
+  photo: ClaimPickPhoto | null;
 };
 
 export type FactorTone = "strong" | "good" | "neutral" | "weak" | "unavailable";
@@ -460,6 +465,46 @@ function httpUrl(value: unknown): string {
   } catch {
     return "";
   }
+}
+
+function photoUrl(value: unknown): string {
+  const raw = str(value);
+  if (!raw) return "";
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  return httpUrl(raw);
+}
+
+function optionalText(value: unknown): string | null {
+  const text = str(value);
+  return text || null;
+}
+
+/** Read an optional pick photo. CamelCase and snake_case keys are both accepted. */
+export function parseClaimPhoto(value: unknown): ClaimPickPhoto | null {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    const url = photoUrl(value);
+    return url ? { url, credit: null, sourceUrl: null, sourceType: null, verifiedMatch: true } : null;
+  }
+  const obj = record(value);
+  if (!obj) return null;
+  const url = photoUrl(obj.url ?? obj.photoUrl ?? obj.photo_url ?? obj.src ?? obj.href);
+  if (!url) return null;
+  const verified = explicitBool(obj.verifiedMatch ?? obj.verified_match);
+  return {
+    url,
+    credit: optionalText(obj.credit ?? obj.attribution ?? obj.photographer),
+    sourceUrl: photoUrl(obj.sourceUrl ?? obj.source_url ?? obj.creditUrl ?? obj.credit_url) || null,
+    sourceType: optionalText(obj.sourceType ?? obj.source_type ?? obj.source),
+    verifiedMatch: verified !== false,
+  };
+}
+
+/** Photo the pick card may show. Missing, failed, or unverified photos stay hidden. */
+export function shownClaimPhoto(photo: ClaimPickPhoto | null | undefined): ClaimPickPhoto | null {
+  if (!photo?.url) return null;
+  if (photo.verifiedMatch === false) return null;
+  return photo;
 }
 
 export function money(amount: number): string {
@@ -1051,6 +1096,10 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     ...relativeValueFields(flat, obj),
     ...raceExtras(flat, record(flat.value) ?? record(obj.value)),
     ...pickCardExtras(flat, obj),
+    photo: parseClaimPhoto(firstPresent(
+      [flat, obj, horse, record(flat.value) ?? record(obj.value)],
+      ["photo", "horsePhoto", "horse_photo"],
+    )),
   };
 }
 
@@ -1677,6 +1726,7 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.stakesWins == null) next.stakesWins = extra.stakesWins;
   if (next.stakesPlaced == null) next.stakesPlaced = extra.stakesPlaced;
   if (!next.stakesFinishNote) next.stakesFinishNote = extra.stakesFinishNote;
+  if (!next.photo && extra.photo) next.photo = extra.photo;
   if (!next.whyValue) next.whyValue = extra.whyValue;
   if (!next.profilePath) next.profilePath = extra.profilePath;
   if (next.age == null) next.age = extra.age;
@@ -2426,6 +2476,7 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     stakesWins: null,
     stakesPlaced: null,
     stakesFinishNote: "",
+    photo: parseClaimPhoto(obj.photo ?? obj.horsePhoto ?? obj.horse_photo),
   };
 }
 
