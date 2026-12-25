@@ -59,32 +59,42 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
   return race.breed === breed;
 }
 
-const raceCache = new Map<string, RaceSummary[]>();
+const RACE_PAGE = 100;
 
-async function pageRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
-  const first = await nominationsApi.races({ breed, q: q || undefined, limit: 100, offset: 0 });
-  const races = first.races.filter((race) => belongs(race, breed));
-  if (first.total == null || races.length >= first.total || first.races.length < 100) return races;
-  const offsets: number[] = [];
-  for (let offset = 100; offset < Math.min(first.total, 2000); offset += 100) offsets.push(offset);
-  const pages = await Promise.all(offsets.map((offset) => nominationsApi.races({ breed, q: q || undefined, limit: 100, offset })));
-  for (const page of pages) races.push(...page.races.filter((race) => belongs(race, breed)));
-  return races;
+type RaceFilter = { breed: BreedChoice; q: string; state: string; track: string };
+
+function mergeRaces(current: RaceSummary[], next: RaceSummary[]): RaceSummary[] {
+  const seen = new Set(current.map((race) => race.id).filter(Boolean));
+  const extra = next.filter((race) => race.id && !seen.has(race.id));
+  return extra.length ? current.concat(extra) : current;
 }
 
-async function allRaces(breed: BreedChoice, q: string): Promise<RaceSummary[]> {
-  const key = `${breed}:${q}`;
-  const cached = raceCache.get(key);
-  if (cached) return cached;
-  const races = await pageRaces(breed, q);
-  if (q.trim().length >= 2) {
-    const other = breed === "quarter_horse" ? "thoroughbred" : "quarter_horse";
-    const extra = await pageRaces(other, q);
-    const seen = new Set(races.map((race) => race.id));
-    for (const race of extra) if (!seen.has(race.id)) races.push(race);
-  }
-  raceCache.set(key, races);
-  return races;
+async function loadRacePage(filter: RaceFilter, offset: number): Promise<{ races: RaceSummary[]; total: number | null; rawCount: number }> {
+  const page = await nominationsApi.races({
+    breed: filter.breed,
+    q: filter.q || undefined,
+    state: filter.state || undefined,
+    track: filter.track || undefined,
+    limit: RACE_PAGE,
+    offset,
+  });
+  return {
+    races: page.races.filter((race) => belongs(race, filter.breed)),
+    total: page.total,
+    rawCount: page.races.length,
+  };
+}
+
+async function loadFirstPage(filter: RaceFilter): Promise<{ races: RaceSummary[]; total: number | null; rawCount: number }> {
+  const first = await loadRacePage(filter, 0);
+  if (filter.q.trim().length < 2) return first;
+  const other = filter.breed === "quarter_horse" ? "thoroughbred" : "quarter_horse";
+  const extra = await loadRacePage({ ...filter, breed: other }, 0);
+  return {
+    races: mergeRaces(first.races, extra.races),
+    total: first.total,
+    rawCount: first.rawCount,
+  };
 }
 
 /** Stakes by breed, then state, then track. One list never mixes Quarter Horse and Thoroughbred. */
@@ -108,11 +118,15 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   });
   const [draft, setDraft] = useState(qParam);
   const [races, setRaces] = useState<RaceSummary[] | null>(null);
+  const [raceTotal, setRaceTotal] = useState<number | null>(null);
+  const [pageSize, setPageSize] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [alerts, setAlerts] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [listedStates, setListedStates] = useState<NomFilters["states"]>([]);
+  const [listedTracks, setListedTracks] = useState<NomFilters["tracks"]>([]);
 
   useEffect(() => {
     setDraft(qParam);
@@ -169,10 +183,14 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     nominationsApi
       .filters(breed)
       .then((next) => {
-        if (live) setListedStates(next.states);
+        if (!live) return;
+        setListedStates(next.states);
+        setListedTracks(next.tracks);
       })
       .catch(() => {
-        if (live) setListedStates([]);
+        if (!live) return;
+        setListedStates([]);
+        setListedTracks([]);
       });
     return () => {
       live = false;
@@ -183,19 +201,44 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     if (!breed) return;
     let live = true;
     setError("");
-    allRaces(breed, qParam.trim())
+    setRaces(null);
+    setRaceTotal(null);
+    setPageSize(0);
+    const filter: RaceFilter = { breed, q: qParam.trim(), state, track };
+    loadFirstPage(filter)
       .then((next) => {
-        if (live) setRaces(next);
+        if (!live) return;
+        setRaces(next.races);
+        setRaceTotal(next.total);
+        setPageSize(next.rawCount);
       })
       .catch((reason) => {
         if (!live) return;
         setRaces([]);
+        setRaceTotal(0);
         setError(reason instanceof ApiError ? reason.message : "The stakes couldn't be loaded.");
       });
     return () => {
       live = false;
     };
-  }, [breed, qParam, attempt]);
+  }, [breed, qParam, state, track, attempt]);
+
+  const hasMore = races !== null && pageSize >= RACE_PAGE && (raceTotal == null || pageSize < raceTotal);
+
+  async function loadMore() {
+    if (!breed || loadingMore || !races) return;
+    setLoadingMore(true);
+    try {
+      const next = await loadRacePage({ breed, q: qParam.trim(), state, track }, pageSize);
+      setRaces((current) => mergeRaces(current ?? [], next.races));
+      setRaceTotal(next.total);
+      setPageSize((current) => current + next.rawCount);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "More stakes couldn't be loaded.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   function chooseBreed(next: BreedChoice) {
     localStorage.setItem(BREED_KEY, next);
@@ -229,6 +272,28 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   }, [races, state, track, onlyFits, fits]);
 
   const tracks = useMemo(() => {
+    const previewFor = (slug: string) => {
+      const preview: string[] = [];
+      for (const race of races ?? []) {
+        if ((race.trackSlug || race.trackId) !== slug) continue;
+        if (preview.length >= 3) break;
+        preview.push(race.year != null && !race.name.includes(String(race.year)) ? `${race.name} ${race.year}` : race.name);
+      }
+      return preview;
+    };
+    if (listedTracks.length) {
+      return listedTracks
+        .filter((item) => !state || item.state === state)
+        .map((item) => ({
+          slug: item.slug || item.id,
+          name: item.name || "Track",
+          state: item.state,
+          count: item.count,
+          preview: previewFor(item.slug || item.id),
+        }))
+        .filter((item) => item.slug)
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    }
     const pool = (races ?? []).filter((race) => !state || race.state === state);
     const map = new Map<string, { slug: string; name: string; state: string; count: number; preview: string[] }>();
     const ordered = [...pool].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
@@ -241,7 +306,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       map.set(slug, current);
     }
     return [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [races, state]);
+  }, [listedTracks, races, state]);
 
   const yearGroups = useMemo(() => {
     const map = new Map<string, RaceSummary[]>();
@@ -439,6 +504,13 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
             </ul>
           </section>
         ))}
+      {hasMore ? (
+        <p className="nom-countline">
+          <button type="button" className="nom-btn nom-btn-glass" disabled={loadingMore} onClick={() => void loadMore()}>
+            {loadingMore ? "Loading more stakes…" : "Show more stakes"}
+          </button>
+        </p>
+      ) : null}
       {alerts && <ReminderSheet onClose={() => setAlerts(false)} />}
     </section>
   );
