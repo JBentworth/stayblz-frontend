@@ -1,5 +1,8 @@
 # Rollback
 
+## Claim Game open timeout
+Before merge, `main` was `d50497ff824fb41a73dc5e2a95d56a4ff2e8e46b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 8s Claim Game status and picks abort that could show **Claim Game didn't open** while the server was still answering. `/claim-game` chunk preload, My Targets UUID attach from the picks pool, and Retry after a real status failure stay with this change until that revert. The Chiringo `scout_brief_not_found` PATCH is a backend lookup miss when the watch row has no value-entry UUID. No schema, flag, or production data change.
+
 ## Immediate signup session
 Before merge, `main` was `1421f6598ba38abaac5e49ec6fd6cc07d015e229`. After a squash-merge, `git revert -m 1 <squash-sha>` restores signup that requires `requiresVerification: true` and shows **Registration could not be confirmed. Please try again.** when the API returns an immediate signed-in session. The **Check your inbox** path, `/auth/confirm`, `/auth/not-me`, resend, login `email_not_confirmed`, Google sign-in, passkeys, and password reset stay. No schema, flag, or production data change.
 
