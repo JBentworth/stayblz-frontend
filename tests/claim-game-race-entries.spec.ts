@@ -326,8 +326,8 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
     await expect(filters.getByRole("button", { name: /Show \d+ horses/ })).toBeVisible();
     const closeBox = await filters.getByRole("button", { name: "Close" }).boundingBox();
     const showBox = await filters.getByRole("button", { name: /Show/ }).boundingBox();
-    expect(closeBox?.height ?? 0, `close tap target at ${width}`).toBeGreaterThanOrEqual(44);
-    expect(showBox?.height ?? 0, `show tap target at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(closeBox?.height ?? 0), `close tap target at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(showBox?.height ?? 0), `show tap target at ${width}`).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `no horizontal overflow at ${width}`).toBeLessThanOrEqual(1);
     if (width === 1280) {

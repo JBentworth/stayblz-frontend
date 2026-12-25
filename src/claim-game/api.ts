@@ -171,6 +171,20 @@ export const claimApi = {
       throw error;
     }
   },
+  trainerCard: async (trainer: string, track: string, signal?: AbortSignal) => {
+    const name = trainer.trim();
+    const place = track.trim();
+    if (name.length < 2 || place.length < 2) return null;
+    try {
+      return await api.get<unknown>(
+        `/api/claim-game/trainer-card?trainer=${encodeURIComponent(name)}&track=${encodeURIComponent(place)}`,
+        { signal },
+      );
+    } catch (error) {
+      if (isMissingRoute(error)) return null;
+      throw error;
+    }
+  },
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),
   saveProfile: async (filters: Filters): Promise<ScoutingProfile | null> => parseProfile(await api.put<unknown>("/api/claim-game/profile", profileBody(filters))),
   watchlist: async (): Promise<WatchItem[] | null> => parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist")),
