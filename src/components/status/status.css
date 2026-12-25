@@ -165,7 +165,7 @@
   }
 }
 
-/* Connection notice: compact pill tucked under the top header, never over page cards. */
+/* Connection notice: compact pill. Desktop sits under the top header; phones dock above the tab bar. */
 .net-notice {
   position: fixed;
   top: calc(86px + env(safe-area-inset-top, 0px));
@@ -191,17 +191,26 @@
   animation: net-in 160ms ease-out;
 }
 @media (max-width: 900px) {
+  /* Dock above the tab bar so a slow/offline pill cannot sit on track-card titles. */
   .net-notice {
-    top: calc(74px + env(safe-area-inset-top, 0px));
+    top: auto;
+    bottom: calc(var(--gx-tabbar-space, 82px) + 10px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    right: auto;
+    transform: none;
+    max-width: min(330px, calc(100vw - 12px - 68px));
+    animation-name: net-in-mobile;
   }
 }
 body:has([aria-modal="true"]) .net-notice,
 html.kb-open .net-notice {
   display: none;
 }
-html:has(.net-notice) .gx-main,
-html:has(.net-notice) .gx-public {
-  padding-top: 48px;
+@media (min-width: 901px) {
+  html:has(.net-notice) .gx-main,
+  html:has(.net-notice) .gx-public {
+    padding-top: 48px;
+  }
 }
 .net-notice.is-offline,
 .net-notice.is-down {
@@ -276,6 +285,10 @@ html:has(.net-notice) .gx-public {
 @keyframes net-in {
   from { opacity: 0; transform: translateX(-50%) translateY(-6px); }
   to { opacity: 1; transform: translateX(-50%); }
+}
+@keyframes net-in-mobile {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes net-pulse {
   50% { opacity: 0.35; }

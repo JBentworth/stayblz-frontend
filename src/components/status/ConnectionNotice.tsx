@@ -8,9 +8,11 @@ import "./status.css";
 const minutes = (ms: number) => Math.floor(ms / 60_000);
 
 /**
- * A small pill under the top header for offline, slow, or unreachable server, then "Back online" for a moment
- * when it answers again (netStatus re-checks by itself). Shown on every page. "Details" opens /status. Kept tiny
- * on purpose so it stays out of page cards; the full sentence is read out to screen readers and shown on hover.
+ * A small pill for offline, slow, or unreachable server, then "Back online" for a moment
+ * when it answers again (netStatus re-checks by itself). Shown on every page. Desktop sits
+ * under the top header; phones dock it above the tab bar so it stays off card titles.
+ * "Details" opens /status. Kept tiny on purpose; the full sentence is read out to screen
+ * readers and shown on hover.
  */
 export default function ConnectionNotice() {
   const state = useSyncExternalStore(netStatus.subscribe, netStatus.get, netStatus.get);
