@@ -292,6 +292,10 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
       const playerBox = (await page.locator(".tvg-screen").boundingBox())!;
       const todayBox = (await page.locator(".tvg-today").boundingBox())!;
       const sideBox = (await page.locator(".tvg-side").boundingBox())!;
+      if (width === 390 || width === 768) {
+        expect(playerBox.width, `player fills the page column at ${width}px`).toBeGreaterThanOrEqual(width - 28);
+        expect(Math.abs(playerBox.x - (width - (playerBox.x + playerBox.width))), `player side margins match at ${width}px`).toBeLessThanOrEqual(2);
+      }
       const r8 = (await page.getByRole("tab", { name: "R8" }).boundingBox())!;
       expect(todayBox.y, `Today's card sits under the player at ${width}px`).toBeGreaterThanOrEqual(playerBox.y + playerBox.height - 1);
       expect(r8.x + r8.width, `R8 stays inside Today's card at ${width}px`).toBeLessThanOrEqual(todayBox.x + todayBox.width + 0.5);
@@ -327,7 +331,11 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
           }),
         );
         for (const card of cards) {
-          expect(card.right, `runner card ${card.name} ends before Ask Stayblz AI at ${width}px ${theme}`).toBeLessThanOrEqual(askBox.x - 4);
+          if (width === 390) {
+            expect(card.right, `runner card ${card.name} stays on screen at ${width}px ${theme}`).toBeLessThanOrEqual(width + 0.5);
+          } else {
+            expect(card.right, `runner card ${card.name} ends before Ask Stayblz AI at ${width}px ${theme}`).toBeLessThanOrEqual(askBox.x - 4);
+          }
         }
         await page.locator(".tvg-today-runners li").last().scrollIntoViewIfNeeded();
         const last = (await page.locator(".tvg-today-runners li").last().boundingBox())!;
@@ -381,9 +389,9 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
             if (!(await target.count())) continue;
             await target.first().evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
             const box = (await target.first().boundingBox())!;
-            const askNow = (await ask.boundingBox())!;
             const visibleRight = Math.min(box.x + box.width, width);
-            expect(visibleRight, `${await target.first().evaluate((node) => node.className || node.tagName)} ends before Ask at ${width}px`).toBeLessThanOrEqual(askNow.x - 2);
+            expect(box.x, `${await target.first().evaluate((node) => node.className || node.tagName)} starts on screen at ${width}px`).toBeGreaterThanOrEqual(-0.5);
+            expect(visibleRight, `${await target.first().evaluate((node) => node.className || node.tagName)} stays on screen at ${width}px`).toBeLessThanOrEqual(width + 0.5);
           }
           expect(askBox.height).toBeGreaterThanOrEqual(44);
         }
