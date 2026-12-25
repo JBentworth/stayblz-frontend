@@ -7,6 +7,7 @@ import { useFeatureGate } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import { formFav, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
+import { RaceSexPill } from "./RaceMoneyPills";
 import { RaceDialog } from "./formfavDialogs";
 import { CODES, COUNTRIES, ZONES } from "./formfavUi";
 import { usDistance } from "./usDistance";
@@ -656,6 +657,7 @@ function FallbackResults() {
                                   <span className="sd-ff-rmain">
                                     <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>
                                     <small>{usDistance(r.distance)}</small>
+                                    <RaceSexPill race={r} />
                                   </span>
                                 </button>
                               </li>
