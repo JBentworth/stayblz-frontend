@@ -9,8 +9,9 @@ import { FindHorseButton, PublicLookupNotice } from "../horses/PublicLookupNotic
 import { ageFromYear, sexCode } from "../horses/publicProfile";
 import { usePublicHorseLookup } from "../horses/usePublicHorseLookup";
 import { SEX_LABELS, type HorseSex } from "./community/api";
+import { useBarnClients } from "../reproduction/BarnClientPicker";
 
-type ClientMode = "name" | "member";
+type ClientMode = "name" | "member" | "billing";
 type Members = { status: "idle" | "loading" | "ready" | "error"; list: Teammate[]; error: string };
 const roleNote = (m: Teammate) => (m.role === "owner" ? " (owner)" : m.role === "manager" ? " (manager)" : "");
 export default function HorseEditor({
@@ -49,6 +50,7 @@ export default function HorseEditor({
         clientName: item?.clientName ?? "",
         // User, 2026-12-01: the client can also be someone on the team ("" = a typed name).
         clientUserId: item?.clientUserId ?? "",
+        billingClientId: item?.billingClientId ?? "",
         stable: item?.stable ?? active?.name ?? "",
         valueUsd: item?.valueUsd ?? 0,
         acquiredAt: item?.acquiredAt ?? zoneDateInput(),
@@ -57,7 +59,8 @@ export default function HorseEditor({
   const [values, setValues] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [clientMode, setClientMode] = useState<ClientMode>(item?.clientUserId ? "member" : "name");
+  const [clientMode, setClientMode] = useState<ClientMode>(item?.billingClientId ? "billing" : item?.clientUserId ? "member" : "name");
+  const barnClients = useBarnClients(!mode && values.ownership === "client" ? active?.id ?? "" : "");
   const [clientError, setClientError] = useState("");
   const [members, setMembers] = useState<Members>({ status: "idle", list: [], error: "" });
   const [membersAttempt, setMembersAttempt] = useState(0);
@@ -143,16 +146,23 @@ export default function HorseEditor({
       saddlecloth: values.saddlecloth === "" || values.saddlecloth == null ? 0 : Number(values.saddlecloth),
     };
     if (!tracking) {
-      if (values.ownership !== "client") body = { ...body, clientName: "", clientUserId: null };
-      else if (clientMode === "member") {
+      if (values.ownership !== "client") body = { ...body, clientName: "", clientUserId: null, billingClientId: null };
+      else if (clientMode === "billing") {
+        const picked = barnClients.find((client) => client.id === values.billingClientId);
+        if (!values.billingClientId) {
+          setClientError("Choose a Barn Office client, or type the client's name.");
+          return;
+        }
+        body = { ...values, billingClientId: values.billingClientId, clientName: picked?.name ?? values.clientName, clientUserId: null };
+      } else if (clientMode === "member") {
         const picked = members.list.find((m) => m.id === values.clientUserId);
         if (!values.clientUserId) {
           setClientError("Choose someone on the team, or type the client's name.");
           memberSelect.current?.focus();
           return;
         }
-        body = { ...values, clientName: picked?.displayName ?? values.clientName };
-      } else body = { ...values, clientUserId: null };
+        body = { ...values, clientName: picked?.displayName ?? values.clientName, billingClientId: null };
+      } else body = { ...values, clientUserId: null, billingClientId: null };
     }
     setBusy(true);
     try {
@@ -206,13 +216,14 @@ export default function HorseEditor({
         {item?.ownerHorseId ? <PublicFactsFillLoader horseId={item.ownerHorseId} /> : null}
         <div className="horse-editor-fields">
           {Object.entries(values)
-            .filter(([key]) => key !== "clientUserId" && (key !== "clientName" || values.ownership === "client"))
+            .filter(([key]) => key !== "clientUserId" && key !== "billingClientId" && (key !== "clientName" || values.ownership === "client"))
             .map(([key, value]) => key === "clientName" ? (
             <fieldset className="horse-editor-client" key={key} disabled={busy}>
               <legend>Client</legend>
               <div className="hec-choice">
                 {(
                   [
+                    ...(barnClients.length ? ([["billing", "Barn Office client"]] as const) : []),
                     ["name", "Type a name"],
                     ["member", "Someone on this team"],
                   ] as const
@@ -231,7 +242,28 @@ export default function HorseEditor({
                   </label>
                 ))}
               </div>
-              {clientMode === "name" ? (
+              {clientMode === "billing" ? (
+                <label>
+                  Barn Office client
+                  <select
+                    value={String(values.billingClientId ?? "")}
+                    aria-invalid={!!clientError}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      const picked = barnClients.find((client) => client.id === id);
+                      setClientError("");
+                      setValues((v) => ({ ...v, billingClientId: id, clientName: picked?.name ?? v.clientName }));
+                    }}
+                  >
+                    <option value="">Choose a Barn Office client</option>
+                    {barnClients.map((client) => (
+                      <option key={client.id} value={client.id}>
+                        {client.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : clientMode === "name" ? (
                 <label>
                   {labels.clientName}
                   <input

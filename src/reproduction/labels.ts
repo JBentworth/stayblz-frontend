@@ -157,6 +157,24 @@ export const FROZEN_SEX_LABEL: Record<"unknown" | "colt" | "filly", string> = {
   filly: "Filly",
 };
 
+export const SERVICE_MODE_LABEL: Record<"in_house" | "outsourced", string> = {
+  in_house: "In-house",
+  outsourced: "Outsourced",
+};
+
+export const ICSI_STATUS_LABEL: Record<
+  "scheduled" | "aspirated" | "in_lab" | "embryos_frozen" | "transferred" | "failed" | "canceled",
+  string
+> = {
+  scheduled: "Scheduled",
+  aspirated: "Aspirated",
+  in_lab: "In lab",
+  embryos_frozen: "Embryos frozen",
+  transferred: "Transferred",
+  failed: "Failed",
+  canceled: "Canceled",
+};
+
 export const SHARE_LABEL: Record<ShareType, string> = {
   update: "Barn update",
   pregnancy_report: "Pregnancy report",

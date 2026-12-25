@@ -53,6 +53,8 @@ export interface InventoryItem {
   clientName?: string;
   /** Set when the client is someone on this stable's team (their account id). Null: a typed name, or they've left. */
   clientUserId?: string | null;
+  /** Barn Office billing client, when the horse is linked to one. */
+  billingClientId?: string | null;
   /** Set when the horse has a photo: read it from stablePhotoUrl(id, photoVersion). */
   photoVersion?: string | null;
   /** Set when an owner sent this horse into the barn. */
