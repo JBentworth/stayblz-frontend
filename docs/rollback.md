@@ -1,5 +1,8 @@
 # Rollback
 
+## Immediate signup session
+Before merge, `main` was `74468003bdf818d8e278f5576cb7b49dac8775db`. After a squash-merge, `git revert -m 1 <squash-sha>` restores signup that requires `requiresVerification: true` and shows **Registration could not be confirmed. Please try again.** when the API returns an immediate signed-in session. The **Check your inbox** path, `/auth/confirm`, `/auth/not-me`, resend, login `email_not_confirmed`, Google sign-in, passkeys, and password reset stay. No schema, flag, or production data change.
+
 ## SB-064 Top 20 initials, Surface Good, and scratch start counts
 Before merge, `main` was `f0d0c22522345544a4b8c38c28a5f5d3aade795c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores sentence-case after initials such as `Elba I.`, the race surface field that could show **Surface Good**, and career start counts that included scratches. No schema, flag, or production data change.
 
