@@ -1,5 +1,8 @@
 # Rollback
 
+## Glass Aurora orb, compact bubble, and assistant sheet
+Before merge, `main` was `6227e949`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier CSS orb, full-width speech card, and full-height assistant drawer. No schema or flag change.
+
 ## Barn Office mobile orb and connection toast
 Before merge, `main` was `930fe3ec776f6bac065ae203755c03035c7a696c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the floating 56px orb on Barn Office phones and the earlier connection-toast corner. No schema or flag change.
 
