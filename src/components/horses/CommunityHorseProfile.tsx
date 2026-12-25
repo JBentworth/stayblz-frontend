@@ -201,6 +201,8 @@ export default function CommunityHorseProfile({
                   </tbody>
                 </table>
               </div>
+            ) : racePending ? (
+              <p className="ch-empty" role="status">Loading race history…</p>
             ) : (
               <p className="ch-empty">No finished races are on the public record for {view.name} yet.</p>
             )}

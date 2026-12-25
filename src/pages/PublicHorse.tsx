@@ -46,6 +46,14 @@ export const HORSE_PAGE_TIMEOUT_MS = 15_000;
 const HISTORY_POLL_MS = 750;
 const HISTORY_POLL_CAP = 8;
 
+function historyHasUsableData(history: HorseHistory | null): boolean {
+  if (!history) return false;
+  if (history.races.length > 0) return true;
+  const career = history.profile?.career;
+  if (!career) return false;
+  return career.starts != null || career.wins != null || career.places != null || career.shows != null;
+}
+
 /**
  * /h/:id — a horse shared outside Stayblz.
  * Signed out: a public preview, a hero Follow that sends people to sign in, and a free-account prompt that keeps ref, utm_*, and returnTo.
@@ -187,7 +195,14 @@ export default function PublicHorse() {
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
           setHistoryLoading(false);
-          if (!expired) setHistoryTimedOut(false);
+          const usable = historyHasUsableData(parsed) || historyHasUsableData(historyRef.current);
+          if (usable) {
+            window.clearTimeout(timeoutTimer);
+            expired = false;
+            setHistoryTimedOut(false);
+          } else if (!expired) {
+            setHistoryTimedOut(false);
+          }
           const refreshing = !!(parsed?.historyRefreshing || parsed?.profileRefreshing || parsed?.profile?.refreshing);
           if (refreshing && polls < HISTORY_POLL_CAP && !expired) {
             setProfileRefreshing(true);
@@ -195,7 +210,7 @@ export default function PublicHorse() {
             return;
           }
           stopRefresh();
-          if (refreshing) setHistoryTimedOut(true);
+          if (refreshing && !usable) setHistoryTimedOut(true);
         })
         .catch(() => {
           if (controller.signal.aborted) return;
@@ -323,7 +338,7 @@ export default function PublicHorse() {
         <CommunityHorseProfile
           view={view}
           loading={false}
-          racePending={raceDataId && (historyLoading || cardLookup !== "done")}
+          racePending={raceDataId && (historyLoading || cardLookup !== "done" || (profileRefreshing && view.races.length === 0))}
           banner={raceFollow ? <RaceFollowBanner /> : null}
           actions={
             <>
