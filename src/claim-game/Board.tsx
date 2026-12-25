@@ -17,7 +17,15 @@ import {
   type PipelineStatus,
   type WatchItem,
 } from "./parse";
-import { weekLabel, type WeeklyPicks } from "./picks";
+import {
+  PICK_WINDOWS,
+  emptyTodayCopy,
+  readPickWindow,
+  windowLabel,
+  windowTabLabel,
+  type PickWindow,
+  type WeeklyPicks,
+} from "./picks";
 import {
   DEFAULT_SCOUT_RULES,
   activeRuleChips,
@@ -75,6 +83,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
+  const [dayWindow, setDayWindow] = useState<PickWindow>(() => readPickWindow(params.get("window")) || "today");
   const [picks, setPicks] = useState<WeeklyPicks | null>(null);
   const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
   const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
@@ -109,14 +118,14 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     }
   }
 
-  async function loadPicks(nextRules: ScoutRules) {
+  async function loadPicks(nextRules: ScoutRules, nextWindow: PickWindow = dayWindow) {
     picksAbort.current?.abort();
     const controller = new AbortController();
     picksAbort.current = controller;
     setLoading(true);
     setError("");
     try {
-      const weekly = await claimApi.picks(20, nextRules, controller.signal);
+      const weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow);
       if (controller.signal.aborted) return;
       if (!weekly) {
         setPicks(null);
@@ -155,7 +164,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       if (gone || boot.signal.aborted) return;
       setRules(next);
       setDraft(next);
-      await loadPicks(next);
+      await loadPicks(next, dayWindow);
       if (gone || boot.signal.aborted) return;
       await reloadWatch();
     })();
@@ -175,6 +184,16 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     if (next === "picks") copy.delete("tab");
     else copy.set("tab", next);
     setParams(copy, { replace: true });
+  }
+
+  function chooseWindow(next: PickWindow) {
+    if (next === dayWindow && !loading) return;
+    setDayWindow(next);
+    const copy = new URLSearchParams(params);
+    if (next === "today") copy.delete("window");
+    else copy.set("window", next);
+    setParams(copy, { replace: true });
+    void loadPicks(rules, next);
   }
 
   function applyWatch(saved: WatchItem | null) {
@@ -306,7 +325,11 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const ruleChips = activeRuleChips(rules);
   const matchCount = rows.length;
   const updated = picks?.updatedAt ? publishedLabel(picks.updatedAt) : "";
-  const range = weekLabel(picks);
+  const range = windowLabel(picks);
+  const windowsOn = Boolean(picks?.windowsSupported);
+  const todayEmpty = windowsOn && dayWindow === "today" && picks?.todayPickCount === 0;
+  const tomorrowCount = picks?.tomorrowPickCount ?? picks?.windows?.tomorrow.pickCount ?? 0;
+  const weekCount = picks?.weekPickCount ?? picks?.windows?.week.pickCount ?? 0;
 
   function resetRules() {
     const blank = { ...DEFAULT_SCOUT_RULES, sexes: DEFAULT_SCOUT_RULES.sexes.slice() };
@@ -344,6 +367,24 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           {watch && watch.length > 0 ? <span className="cg-tab-count">{watch.length}</span> : null}
         </button>
       </div>
+
+      {tab === "picks" && windowsOn ? (
+        <div className="cg-day-toggle" role="tablist" aria-label="Pick day">
+          {PICK_WINDOWS.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              className="cg-day-tab"
+              role="tab"
+              aria-selected={dayWindow === row.id}
+              disabled={loading}
+              onClick={() => chooseWindow(row.id)}
+            >
+              {windowTabLabel(row.id, picks)}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {tab === "picks" ? (
         <ScoutRulesBar
@@ -433,12 +474,33 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
 
           {rows.length === 0 ? (
             <section className="cg-empty gx-glass">
-              <h3>{rulesOn ? matchCountLabel(matchCount) : "No picks published yet"}</h3>
-              <p className="cg-copy">
-                {rulesOn
-                  ? "No horse on this week's board matches every Scout Rule. Reset the rules to see the full list."
-                  : picks?.emptyReason || "This week's value picks will appear here once they are published."}
-              </p>
+              {todayEmpty ? (
+                <>
+                  <h3>No claiming picks today</h3>
+                  <p className="cg-copy">{emptyTodayCopy(picks?.nextActiveRacingDate ?? null)}</p>
+                  <div className="cg-empty-jumps">
+                    {tomorrowCount > 0 ? (
+                      <button type="button" className="cg-go" onClick={() => chooseWindow("tomorrow")}>
+                        See Tomorrow
+                      </button>
+                    ) : null}
+                    {weekCount > 0 ? (
+                      <button type="button" className="cg-quiet" onClick={() => chooseWindow("week")}>
+                        See This Week
+                      </button>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3>{rulesOn ? matchCountLabel(matchCount) : "No picks published yet"}</h3>
+                  <p className="cg-copy">
+                    {rulesOn
+                      ? "No horse on this week's board matches every Scout Rule. Reset the rules to see the full list."
+                      : picks?.emptyReason || "This week's value picks will appear here once they are published."}
+                  </p>
+                </>
+              )}
               {rulesOn ? (
                 <button type="button" className="cg-go" disabled={rulesBusy || loading} onClick={resetRules}>
                   Reset rules
