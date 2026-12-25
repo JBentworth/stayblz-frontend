@@ -1,5 +1,8 @@
 # Rollback
 
+## Stayblz AI sheet visual redesign
+Before merge, `main` was `895396623c6b8a3d9da2c524ade40d7206445d6b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier frosted assistant sheet, mint and lavender chat bubbles, and outlined Chat/Reminders and header controls. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, and page context stay on that earlier sheet. No schema or flag change.
+
 ## iPhone Stayblz AI keyboard, dictation, and page context
 Before merge, `main` was `2f982da5a5f0f4ace59fed0d3530646f34afe71b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the assistant sheet that stays pinned to the layout viewport, the composer that can keep its placeholder during iOS dictation, and page context without horse or stallion ids. No schema or flag change.
 
