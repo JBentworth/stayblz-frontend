@@ -12,7 +12,7 @@ export default function ClaimStandouts() {
     "overview-claim-standouts",
     async (signal) => {
       const statusWait = claimApi.status(signal);
-      const picksWait = claimApi.picks(20, DEFAULT_SCOUT_RULES, signal);
+      const picksWait = claimApi.picks(20, DEFAULT_SCOUT_RULES, signal, undefined, { background: true });
       picksWait.catch(() => {});
       const next = await statusWait;
       if (!next || next.available === false) return { status: next, rows: [] };

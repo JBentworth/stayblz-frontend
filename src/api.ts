@@ -1,4 +1,4 @@
-import { netStatus } from "./netStatus";
+import { netStatus, tracksSlowRequest } from "./netStatus";
 import { markPass } from "./passClock";
 import { apiGetCacheKey, clearApiGetCache, releaseApiGet, shareApiGet, shouldCacheGet } from "./apiGetCache";
 
@@ -161,12 +161,12 @@ async function request<T>(
   quietPass = 0,
 ): Promise<T> {
   const token = getToken();
-  // A long-poll waits on the server on purpose: it must never count as "slow" (the "Still working…" notice).
+  // A long-poll waits on the server on purpose: it must never count as "slow" (the "Still loading…" notice).
   // A background call (alerts, unread) is the same: one blip must not raise the connection notice.
   const { longPoll, timeoutMs, background, ...init } = options;
   options = init;
   const quiet = background === true;
-  const settle = longPoll || quiet ? () => undefined : netStatus.track();
+  const settle = tracksSlowRequest({ longPoll, background }) ? netStatus.track() : () => undefined;
   const again = async () => {
     if (!quiet || quietPass > 0) return null;
     await pause(700, options.signal);
@@ -196,6 +196,7 @@ async function request<T>(
   } catch (error) {
     finish();
     if (limit.timedOut()) {
+      if (!quiet) netStatus.noteTimeout();
       try {
         const retried = await again();
         if (retried) return retried;
@@ -241,6 +242,7 @@ async function request<T>(
       data = await res.json();
     } catch {
       if (limit.timedOut() || options.signal?.aborted) {
+        if (limit.timedOut() && !quiet) netStatus.noteTimeout();
         throw new ApiError(0, friendly.timeout, "timeout");
       }
       // Not our JSON: a proxy page, a sleeping server, or a missing route.
@@ -451,14 +453,34 @@ export const api = {
       return request<T>(path, options);
     }
     const key = apiGetCacheKey(path, options?.headers);
-    const shared = shareApiGet(key, path, (signal) => request<T>(path, { ...options, signal }));
-    return waitForSharedGet(shared.promise, key, options?.signal);
+    // Track at the waiter so a later primary caller still counts if a background widget started the same GET.
+    const shared = shareApiGet(key, path, (signal) => request<T>(path, { ...options, signal, background: true }));
+    const foreground = options?.background !== true;
+    const settle = foreground ? netStatus.track() : () => undefined;
+    return waitForSharedGet(shared.promise, key, options?.signal).then(
+      (value) => {
+        settle();
+        if (foreground) netStatus.reachable();
+        return value;
+      },
+      (error) => {
+        settle();
+        if (foreground && error instanceof ApiError && error.code === "timeout") netStatus.noteTimeout();
+        if (
+          foreground &&
+          error instanceof ApiError &&
+          (error.code === "network" || error.code === "server_unavailable")
+        )
+          netStatus.confirmDown();
+        throw error;
+      },
+    );
   },
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(
     path: string,
     body?: unknown,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number },
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number; background?: boolean },
   ) =>
     mutate(() =>
       request<T>(path, {

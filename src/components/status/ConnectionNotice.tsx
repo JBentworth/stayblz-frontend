@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
-import { netStatus } from "../../netStatus";
+import { netStatus, SLOW_NOTICE_COPY } from "../../netStatus";
 import { useAuth } from "../../auth";
 import "./status.css";
 
@@ -45,7 +45,7 @@ export default function ConnectionNotice() {
       "Can't reach Stayblz",
       `${down >= 1 ? `Not answering for ${down} min. ` : ""}The server may be restarting. We'll tell you when it's back.`,
     ],
-    slow: ["Slow connection", "This is taking longer than usual. The server may be busy."],
+    slow: SLOW_NOTICE_COPY[state.slowTone],
     back: ["Back online", "Stayblz is answering again. You can carry on."],
   }[kind];
 

@@ -59,7 +59,7 @@ export function trackOnboardingEvent(
   const key = JSON.stringify(body);
   if (posted.has(key)) return;
   posted.add(key);
-  void api.post("/api/dashboard/growth/events", body).catch((error: unknown) => {
+  void api.post("/api/dashboard/growth/events", body, { background: true }).catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) return;
   });
 }

@@ -214,9 +214,9 @@ export function GettingStarted() {
     const controller = new AbortController();
     const stopIdle = afterShellIdle(() => {
       Promise.all([
-        raceWatch(controller.signal).catch(() => null),
-        community.me().catch(() => null),
-        claimApi.watchlist().catch(() => null),
+        raceWatch(controller.signal, false, true).catch(() => null),
+        community.me({ background: true }).catch(() => null),
+        claimApi.watchlist({ background: true }).catch(() => null),
       ]).then(([watch, mine, watchlist]) => {
         if (controller.signal.aborted) return;
         const list = watch?.horses ?? [];

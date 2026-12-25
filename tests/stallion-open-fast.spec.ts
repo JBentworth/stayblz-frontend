@@ -196,7 +196,7 @@ test("the Slow connection pill stays under the header and clear of page cards at
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/stallions/${ID_A}`);
   const toast = page.getByRole("status", { name: "Connection status" });
-  await expect(toast).toContainText("Slow connection", { timeout: 12_000 });
+  await expect(toast).toContainText("Still loading…", { timeout: 12_000 });
   await expect(toast).toContainText("Details");
   const header = page.locator(".gx-header, .pg-header").first();
   await expect(header).toBeVisible();

@@ -111,7 +111,7 @@ export function PushOptInPrompt() {
     const controller = new AbortController();
     const stopIdle = afterShellIdle(() => {
       if (controller.signal.aborted) return;
-      raceWatch(controller.signal)
+      raceWatch(controller.signal, false, true)
         .then((body) => {
           const entered = body.horses?.find((horse) => horse.race?.nextEntry);
           const entry = entered?.race?.nextEntry;

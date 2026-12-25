@@ -93,18 +93,25 @@ export const claimApi = {
   raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
     parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
-  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES, signal?: AbortSignal, window?: PickWindow): Promise<WeeklyPicks | null> => {
+  picks: async (
+    limit = 20,
+    rules: ScoutRules = DEFAULT_SCOUT_RULES,
+    signal?: AbortSignal,
+    window?: PickWindow,
+    options?: { background?: boolean },
+  ): Promise<WeeklyPicks | null> => {
     const query = rulesQuery(rules, limit);
     const withWindow = window ? `${query}&window=${encodeURIComponent(window)}` : query;
+    const background = options?.background === true;
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal }), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background }), parseEntry);
     } catch (error) {
       if (signal?.aborted) throw error;
       const rejectedWindow = window && error instanceof ApiError && error.status === 400;
       if (rejectedWindow) {
         try {
-          parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal }), parseEntry);
+          parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal, background }), parseEntry);
         } catch (retryError) {
           if (signal?.aborted) throw retryError;
           if (!isMissingRoute(retryError)) throw retryError;
@@ -120,7 +127,7 @@ export const claimApi = {
     let pool = parsed?.pool ?? [];
     if (!parsed || needsPool) {
       try {
-        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0", { signal }));
+        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0", { signal, background }));
         if (board) {
           const ranked = rankBoardPicks(board, 60);
           pool = ranked;
@@ -174,7 +181,8 @@ export const claimApi = {
   },
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),
   saveProfile: async (filters: Filters): Promise<ScoutingProfile | null> => parseProfile(await api.put<unknown>("/api/claim-game/profile", profileBody(filters))),
-  watchlist: async (): Promise<WatchItem[] | null> => parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist")),
+  watchlist: async (options?: { background?: boolean }): Promise<WatchItem[] | null> =>
+    parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist", { background: options?.background === true })),
   addWatch: async (body: Record<string, unknown>): Promise<WatchItem | null> => parseWatchItem(await api.post<unknown>("/api/claim-game/watchlist", body)),
   patchWatch: async (id: string, body: Record<string, unknown>): Promise<WatchItem | null> =>
     parseWatchItem(await api.patch<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, body)),

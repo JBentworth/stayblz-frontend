@@ -8,7 +8,7 @@ type AccountSummary = { following: number; notes: number; conversations: number 
 
 export default function MyRacingPanel({ number }: { number: string }) {
   const load = useTimedLoad("overview-account", async (signal) => {
-    const found = await api.get<AccountSummary>("/api/my-racing/summary", { signal, timeoutMs: 8_000 });
+    const found = await api.get<AccountSummary>("/api/my-racing/summary", { signal, timeoutMs: 8_000, background: true });
     if (!found || !["following", "notes", "conversations"].every((key) => typeof found[key as keyof AccountSummary] === "number")) {
       throw new Error("Your account summary couldn't be loaded.");
     }

@@ -4,7 +4,7 @@ import type { AlertPrefs } from "./alertContract";
 /** A missing alerts route must not surface on pages that only record an open or a prompt. */
 async function quietPost(path: string, body: unknown) {
   try {
-    await api.post(path, body);
+    await api.post(path, body, { background: true });
   } catch {
     /* The alerts deploy can lag the frontend. A 404 stays silent. */
   }
