@@ -117,6 +117,7 @@ const SupremeQPayouts = page(() => import("./challenge/PayoutLedgerPage"));
 function preloadActiveRoute(pathname: string) {
   void loadLayout();
   if (pathname.startsWith("/stayblz-data")) StayblzData.preload();
+  else if (pathname.startsWith("/claim-game")) ClaimGame.preload();
   else if (pathname === "/" || pathname.startsWith("/dashboard") || pathname === "/login" || pathname === "/signup") Dashboard.preload();
 }
 
