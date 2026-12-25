@@ -1,5 +1,6 @@
 import { awardedRacePoints, asRaceClass, classMultiplier, fieldBonus, baseFinishPoints, pointBreakdown, purseShare, roundPoints } from "./points";
-import { currentQuarterId, dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
+import { mockActiveQuarter, mockSeasonIsEmpty } from "./mockSeason";
+import { dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
 import { aggregateHorseBoards } from "./standings";
 import type {
   ChallengeBadge,
@@ -521,8 +522,8 @@ function syntheticQuarterRaces(seed: SeedHorse, quarter: string): RaceLogEntry[]
 
 function racesForPeriod(seed: SeedHorse, period: string): RaceLogEntry[] {
   if (isYtdPeriod(period)) {
-    const year = yearFromQuarter(currentQuarterId());
-    return quartersInYear(year, quarterNumber(currentQuarterId())).flatMap((quarter) => racesForPeriod(seed, quarter));
+    const year = yearFromQuarter(mockActiveQuarter());
+    return quartersInYear(year, quarterNumber(mockActiveQuarter())).flatMap((quarter) => racesForPeriod(seed, quarter));
   }
   const current = raceLogs(seed).filter((race) => dateInQuarter(race.date, period));
   if (current.length) return current;
@@ -564,7 +565,7 @@ type Standing = {
   wins: number;
 };
 
-function standingsFor(division: ChallengeDivision, period = currentQuarterId()): Standing[] {
+function standingsFor(division: ChallengeDivision, period = mockActiveQuarter()): Standing[] {
   return SEEDS.filter((seed) => seed.division === division)
     .map((seed) => {
       const races = racesForPeriod(seed, period);
@@ -664,8 +665,8 @@ function quarterBounds(quarter: string): { start: string; end: string } {
   };
 }
 
-export function mockPoolSummary(now = new Date(), quarter = currentQuarterId(now)): PoolSummary {
-  const resolved = isYtdPeriod(quarter) ? currentQuarterId(now) : quarter;
+export function mockPoolSummary(now = new Date(), quarter = mockActiveQuarter(now)): PoolSummary {
+  const resolved = isYtdPeriod(quarter) ? mockActiveQuarter(now) : quarter;
   const bounds = quarterBounds(resolved);
   const closes = quarterCloseDate(resolved);
   const money = poolForQuarter(resolved);
@@ -685,7 +686,7 @@ export function mockPoolSummary(now = new Date(), quarter = currentQuarterId(now
 }
 
 export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): YearPoolSummary {
-  const currentQuarter = currentQuarterId(now);
+  const currentQuarter = mockActiveQuarter(now);
   const year = yearFromQuarter(currentQuarter);
   const quarters = quartersInYear(year, quarterNumber(currentQuarter));
   const included = isYtdPeriod(period) ? quarters : [period];
@@ -714,7 +715,7 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
     currentQuarterBonusPool: current.bonusPool,
     currentQuarterGrossInflows: current.grossInflows,
     currentQuarterAdminReserve: current.adminReserve,
-    activeNominatedHorses: SEEDS.length,
+    activeNominatedHorses: mockSeasonIsEmpty() ? 0 : SEEDS.length,
     activeStallionSlots: current.activeStallionSlots,
     maxStallionSlots: current.maxStallionSlots,
     daysRemaining: current.daysRemaining,
@@ -732,8 +733,9 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
 }
 
 function boardForQuarter(division: ChallengeDivision, quarter: string, now = new Date()): LeaderboardResponse {
-  const rows = standingsFor(division, quarter);
   const pool = poolForQuarter(quarter);
+  if (mockSeasonIsEmpty()) return { quarter, division, bonusPool: pool.bonusPool, horses: [] };
+  const rows = standingsFor(division, quarter);
   const divisionPool = pool.bonusPool / CHALLENGE_DIVISIONS.length;
   const earned = quarterIsClosed(quarter, now);
   const horses = rows.map((row, index) => {
@@ -745,19 +747,37 @@ function boardForQuarter(division: ChallengeDivision, quarter: string, now = new
   return { quarter, division, bonusPool: pool.bonusPool, horses: horses.slice(0, 50) };
 }
 
-export function mockLeaderboard(division: ChallengeDivision, quarter = currentQuarterId(), now = new Date()): LeaderboardResponse {
+export function mockLeaderboard(division: ChallengeDivision, quarter = mockActiveQuarter(), now = new Date()): LeaderboardResponse {
   if (isYtdPeriod(quarter)) {
-    const year = yearFromQuarter(currentQuarterId(now));
-    const quarters = quartersInYear(year, quarterNumber(currentQuarterId(now)));
-    const horses = aggregateHorseBoards(quarters.map((item) => boardForQuarter(division, item, now).horses));
+    const active = mockActiveQuarter(now);
+    const year = yearFromQuarter(active);
+    const quarters = quartersInYear(year, quarterNumber(active));
+    const horses = mockSeasonIsEmpty()
+      ? []
+      : aggregateHorseBoards(quarters.map((item) => boardForQuarter(division, item, now).horses));
     const ytdPool = quarters.reduce((sum, item) => sum + poolForQuarter(item).bonusPool, 0);
     return { quarter: YTD_PERIOD, division, bonusPool: ytdPool, horses: horses.slice(0, 50) };
   }
   return boardForQuarter(division, quarter, now);
 }
 
-export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
-  const period = isYtdPeriod(quarter) ? currentQuarterId() : quarter;
+export function mockMyBarn(quarter = mockActiveQuarter()): MyBarnResponse {
+  const period = isYtdPeriod(quarter) ? mockActiveQuarter() : quarter;
+  if (mockSeasonIsEmpty()) {
+    return {
+      quarter: period,
+      top: null,
+      divisions: CHALLENGE_DIVISIONS.map((division) => ({
+        division,
+        horseId: null,
+        horseName: null,
+        rank: null,
+        totalPoints: 0,
+        pointsNeededForTop10: null,
+        pointsToNextTier: null,
+      })),
+    };
+  }
   const divisions = CHALLENGE_DIVISIONS.map((division) => {
     const barnSeed = SEEDS.find((seed) => seed.barn && seed.division === division);
     if (!barnSeed) {
@@ -790,7 +810,8 @@ export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
   return { quarter: period, top: ranked[0] ?? null, divisions };
 }
 
-export function mockHorseProfile(horseId: string, quarter = currentQuarterId()): HorseChallengeProfile | null {
+export function mockHorseProfile(horseId: string, quarter = mockActiveQuarter()): HorseChallengeProfile | null {
+  if (mockSeasonIsEmpty()) return null;
   const seed = SEEDS.find((item) => item.id === horseId);
   if (!seed) return null;
   const board = mockLeaderboard(seed.division, quarter);

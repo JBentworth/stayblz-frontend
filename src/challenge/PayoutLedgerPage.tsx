@@ -83,7 +83,7 @@ export default function PayoutLedgerPage() {
   return (
     <div className="sq-page">
       <header className="sq-hero">
-        <p className="sq-kicker">Supreme Q Racing Challenge</p>
+        <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>Payout ledger</h1>
         <p className="sq-lede">
           Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.

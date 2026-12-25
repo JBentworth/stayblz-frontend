@@ -248,6 +248,7 @@ export function parseHorseProfile(
   fallbackDivision?: ChallengeDivision,
 ): HorseChallengeProfile | null {
   const src = rec(body);
+  if (src.nominated === false || src.nominated === "false" || src.nominated === 0 || src.nominated === "0") return null;
   const horseId = str(src.horseId);
   const horseName = str(src.horseName);
   const divisionRaw = str(src.division);

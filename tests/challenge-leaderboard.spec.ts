@@ -19,7 +19,7 @@ async function signIn(page: Page) {
   });
 }
 
-test("Supreme Q leaderboard shows the pool, divisions, podium, and horse drawer", async ({ page }) => {
+test("Stayblz Racing Challenge leaderboard shows the pool, divisions, podium, and horse drawer", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
@@ -28,7 +28,7 @@ test("Supreme Q leaderboard shows the pool, divisions, podium, and horse drawer"
   await expect(page.getByText("70% Quarterly Bonus Pool")).toBeVisible();
   await expect(page.getByText("$978,600")).toBeVisible();
   await expect(page.getByText("Standings update automatically from Stayblz race results throughout the year.")).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Full Year (YTD)" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Full Year 2026" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Horses" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "2YO C&G" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
@@ -84,8 +84,8 @@ test("YTD and quarter toggle switches nationwide Horses, Owners, Stallions, and 
   await expect(page.getByRole("tab", { name: "Q1 2026" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: /Flashin The Moon|Jess A Zoomin|Hecks Yeah/ }).first()).toBeVisible();
 
-  await page.getByRole("tab", { name: "Full Year (YTD)" }).click();
-  await expect(page.getByRole("tab", { name: "Full Year (YTD)" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Full Year 2026" }).click();
+  await expect(page.getByRole("tab", { name: "Full Year 2026" })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("tab", { name: "Owners" }).click();
   await expect(page.getByRole("tab", { name: "Owners" })).toHaveAttribute("aria-selected", "true");
@@ -109,7 +109,7 @@ test("YTD and quarter toggle switches nationwide Horses, Owners, Stallions, and 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/challenge");
   await expect(page.getByRole("heading", { name: "Nationwide year-long challenge" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Full Year (YTD)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Full Year 2026" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Horses" })).toBeVisible();
   await expect(page.locator(".sq-pool-value").first()).toHaveText("$3,066,000");
   await expect(page.locator(".sq-pool-value-quarter")).toHaveText("$978,600");
@@ -142,7 +142,7 @@ test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({
   await expect(page.getByText("Nomination cart")).toBeVisible();
   await expect(page.getByText(/Due now/)).toBeVisible();
   await page.getByLabel("Participant state").selectOption("OK");
-  await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
+  await page.getByLabel("I accept the official Stayblz Racing Challenge rules (2026-v1)").check();
   await page.getByRole("button", { name: "Continue to e-sign" }).click();
   await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
   await page.getByLabel("Signer legal name").fill("Jason Berry");

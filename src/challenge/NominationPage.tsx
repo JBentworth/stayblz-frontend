@@ -160,7 +160,7 @@ export default function NominationPage() {
       return;
     }
     if (!rulesAccepted) {
-      setComplianceNote("Accept the official Supreme Q rules before checkout.");
+      setComplianceNote("Accept the official Stayblz Racing Challenge rules before checkout.");
       return;
     }
     if (isExcludedState(participantState, excludedStates)) {
@@ -180,7 +180,7 @@ export default function NominationPage() {
       return;
     }
     if (!rulesAccepted) {
-      setComplianceNote("Accept the official Supreme Q rules before checkout.");
+      setComplianceNote("Accept the official Stayblz Racing Challenge rules before checkout.");
       setBusy(false);
       return;
     }
@@ -297,7 +297,7 @@ export default function NominationPage() {
   return (
     <div className="sq-page">
       <header className="sq-hero">
-        <p className="sq-kicker">Supreme Q Racing Challenge</p>
+        <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>Nominate a horse</h1>
         <p className="sq-lede">Apply for a stallion slot or nominate offspring. Pending papers can still enter the cart.</p>
         {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
@@ -345,7 +345,7 @@ export default function NominationPage() {
       {nominatedHorse ? (
         <section className="sq-panel">
           <h2>{nominatedHorse.horseName} is already nominated</h2>
-          <p>This horse is already in the current Supreme Q Racing Challenge quarter.</p>
+          <p>This horse is already in the current Stayblz Racing Challenge quarter.</p>
           <Link className="sq-primary" to="/challenge">
             See Challenge standing
           </Link>
@@ -491,7 +491,7 @@ export default function NominationPage() {
           </label>
           <label className="sq-check">
             <input type="checkbox" checked={rulesAccepted} onChange={(event) => setRulesAccepted(event.target.checked)} />
-            I accept the official Supreme Q Racing Challenge rules ({rulesVersion})
+            I accept the official Stayblz Racing Challenge rules ({rulesVersion})
           </label>
           {complianceNote ? <p className="sq-error">{complianceNote}</p> : null}
           {participantState && isExcludedState(participantState, excludedStates) ? (

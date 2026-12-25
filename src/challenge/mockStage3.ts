@@ -2,7 +2,7 @@ import { ChallengeApiError } from "./errors";
 import { MOCK_PAYOUT_HORSE_ID, MOCK_PAYOUT_HORSE_ID_2, applyMockOwnershipToLedger } from "./mockVerification";
 import { applyMockW9ToLedger } from "./mockW9";
 import { MAX_STALLION_SLOTS, stallionSlotsOpen } from "./stallionCap";
-import { currentQuarterId } from "./quarter";
+import { mockActiveQuarter } from "./mockSeason";
 import { isExcludedState, normalizeParticipantState, stateExcludedMessage } from "./states";
 import type {
   ChallengeConfig,
@@ -30,7 +30,7 @@ export function nominationFee(ageCategory: string, fees: ChallengeFees = MOCK_FE
   return fees.twoYoEntryFee;
 }
 
-export function mockChallengeConfig(quarter = currentQuarterId()): ChallengeConfig {
+export function mockChallengeConfig(quarter = mockActiveQuarter()): ChallengeConfig {
   return {
     maxStallionSlots: MAX_STALLION_SLOTS,
     stallionAnnualFee: MOCK_FEES.stallionAnnualFee,
@@ -55,7 +55,7 @@ export function mockSlotScarcity(): SlotScarcity {
   return { filled: 42, max: MAX_STALLION_SLOTS, open: stallionSlotsOpen(42), waitlistCount: 0 };
 }
 
-export function mockNominationCatalog(quarter = currentQuarterId()): NominationCatalog {
+export function mockNominationCatalog(quarter = mockActiveQuarter()): NominationCatalog {
   return {
     quarter,
     slots: [
@@ -153,7 +153,7 @@ function assertMockCompliance(body: NominateRequest): void {
   const version = String(body.rulesVersion ?? "").trim();
   const active = mockChallengeConfig().activeRulesVersion;
   if (version && version !== active) {
-    throw new ChallengeApiError(422, `rulesVersion must match the active Supreme Q rules (${active}).`, "rules_version_mismatch");
+    throw new ChallengeApiError(422, `rulesVersion must match the active Stayblz Racing Challenge rules (${active}).`, "rules_version_mismatch");
   }
 }
 
@@ -199,7 +199,7 @@ export function mockNominate(body: NominateRequest, scarcity = mockSlotScarcity(
   return nomination;
 }
 
-export function mockPayoutLedger(quarter = currentQuarterId()): PayoutLedger {
+export function mockPayoutLedger(quarter = mockActiveQuarter()): PayoutLedger {
   const stakeholder = (
     role: PayoutLedger["horses"][number]["stakeholders"][number]["role"],
     amount: number,

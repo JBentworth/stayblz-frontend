@@ -50,7 +50,7 @@ test("native e-sign pad validates consent and accepts typed and drawn signatures
   await page.getByLabel("No papers yet — pending registration").check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Participant state").selectOption("OK");
-  await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
+  await page.getByLabel("I accept the official Stayblz Racing Challenge rules (2026-v1)").check();
   await page.getByRole("button", { name: "Continue to e-sign" }).click();
   await expect(page.getByRole("heading", { name: "E-sign the nomination agreement" })).toBeVisible();
   await page.getByRole("button", { name: "Sign document" }).click();

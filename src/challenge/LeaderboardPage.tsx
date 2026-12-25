@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchMyBarn, fetchPeriodBoards, fetchPoolSummary, fetchYearPoolSummary, flattenBoards, isAbortError } from "./api";
+import { fetchActiveQuarter, fetchMyBarn, fetchPeriodBoards, fetchPoolSummary, fetchYearPoolSummary, flattenBoards, isAbortError } from "./api";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import HorseChallengeDrawer from "./HorseChallengeDrawer";
-import { countdownParts, currentQuarterId, periodLabel, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
+import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarterCloseDate, resolveActiveQuarter, seasonQuarterIds } from "./quarter";
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import { stallionSlotFillPct } from "./stallionCap";
@@ -114,8 +114,30 @@ function PodiumCard({
   );
 }
 
-function ConnectionRows({ rows, empty }: { rows: ConnectionStanding[]; empty: string }) {
-  if (!rows.length) return <p className="sq-loading">{empty}</p>;
+function EmptyStandingsCard({
+  title,
+  body,
+  nominate = false,
+}: {
+  title: string;
+  body: string;
+  nominate?: boolean;
+}) {
+  return (
+    <section className="sq-empty" aria-label={title}>
+      <h2>{title}</h2>
+      <p>{body}</p>
+      {nominate ? (
+        <Link className="sq-primary" to="/challenge/nominate">
+          Nominate a horse
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
+function ConnectionRows({ rows, emptyTitle, empty }: { rows: ConnectionStanding[]; emptyTitle: string; empty: string }) {
+  if (!rows.length) return <EmptyStandingsCard title={emptyTitle} body={empty} />;
   return (
     <ol className="sq-rows">
       {rows.map((row) => (
@@ -152,9 +174,9 @@ function parsePeriod(value: string | null): string {
 }
 
 export default function LeaderboardPage() {
-  const currentQuarter = currentQuarterId();
-  const year = yearFromQuarter(currentQuarter);
-  const quarterOptions = quartersInYear(year, quarterNumber(currentQuarter));
+  const [activeQuarter, setActiveQuarter] = useState<string | null>(null);
+  const quarterOptions = activeQuarter ? seasonQuarterIds(activeQuarter) : [];
+  const fullYearLabel = activeQuarter ? fullYearTabLabel(activeQuarter) : "Full Year";
   const [params, setParams] = useSearchParams();
   const divisionParam = params.get("division");
   const division: ChallengeDivision = isChallengeDivision(divisionParam) ? divisionParam : "2YO_CG";
@@ -174,17 +196,21 @@ export default function LeaderboardPage() {
       setLoading(true);
       setError("");
       try {
+        const nextActive = await fetchActiveQuarter(signal);
+        if (signal?.aborted) return;
+        setActiveQuarter(nextActive);
         const [nextPool, nextYear, nextBoards] = await Promise.all([
-          fetchPoolSummary(signal, isYtdPeriod(period) ? currentQuarter : period),
+          fetchPoolSummary(signal, isYtdPeriod(period) ? nextActive : period),
           fetchYearPoolSummary(signal, period),
           fetchPeriodBoards(period, signal),
         ]);
         if (signal?.aborted) return;
+        setActiveQuarter(resolveActiveQuarter(nextYear.currentQuarter, nextPool.currentQuarter, nextActive));
         setPool(nextPool);
         setYearPool(nextYear);
         setBoards(nextBoards);
         try {
-          const nextBarn = await fetchMyBarn(isYtdPeriod(period) ? currentQuarter : period, signal);
+          const nextBarn = await fetchMyBarn(isYtdPeriod(period) ? nextActive : period, signal);
           if (!signal?.aborted) setBarnBoard(nextBarn);
         } catch (barnError) {
           if (isAbortError(barnError, signal)) return;
@@ -192,12 +218,13 @@ export default function LeaderboardPage() {
         }
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
+        setActiveQuarter((current) => current ?? currentQuarterId());
         setError(reason instanceof Error ? reason.message : "The Stayblz Racing Challenge dashboard could not be loaded.");
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [period, currentQuarter],
+    [period],
   );
 
   useEffect(() => {
@@ -345,7 +372,7 @@ export default function LeaderboardPage() {
           className={`sq-tab${isYtdPeriod(period) ? " is-on" : ""}`}
           onClick={() => setParam("period", YTD_PERIOD)}
         >
-          Full Year (YTD)
+          {fullYearLabel}
         </button>
         {quarterOptions.map((quarter) => (
           <button
@@ -412,6 +439,14 @@ export default function LeaderboardPage() {
         </section>
       ) : null}
 
+      {view === "horses" && !loading && !error && (board?.horses.length ?? 0) === 0 ? (
+        <EmptyStandingsCard
+          title="No horses nominated yet"
+          body="This Challenge board is waiting for the first nominated horses. Nominate a horse to start the season standings."
+          nominate
+        />
+      ) : null}
+
       {view === "horses" && rest.length ? (
         <ol className="sq-rows" start={4}>
           {rest.map((horse) => {
@@ -459,9 +494,15 @@ export default function LeaderboardPage() {
         </ol>
       ) : null}
 
-      {view === "owners" ? <ConnectionRows rows={owners} empty="No owner standings are available for this period." /> : null}
-      {view === "stallions" ? <ConnectionRows rows={stallions} empty="No stallion standings are available for this period." /> : null}
-      {view === "farms" ? <ConnectionRows rows={farms} empty="No stallion farm standings are available for this period." /> : null}
+      {view === "owners" ? (
+        <ConnectionRows rows={owners} emptyTitle="No owner standings yet" empty="No owner standings are available for this period." />
+      ) : null}
+      {view === "stallions" ? (
+        <ConnectionRows rows={stallions} emptyTitle="No stallion standings yet" empty="No stallion standings are available for this period." />
+      ) : null}
+      {view === "farms" ? (
+        <ConnectionRows rows={farms} emptyTitle="No stallion farm standings yet" empty="No stallion farm standings are available for this period." />
+      ) : null}
 
       {view === "horses" && barn ? (
         <div className="sq-barn-wrap">

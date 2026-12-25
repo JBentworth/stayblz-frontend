@@ -62,13 +62,15 @@ async function signIn(page: Page, profile: ReturnType<typeof horse>) {
   });
 }
 
-test("owner horse profile nominates into Supreme Q with the horse pre-selected", async ({ page }) => {
+test("owner horse profile nominates into the Stayblz Racing Challenge with the horse pre-selected", async ({ page }) => {
   await mkdir(ARTIFACTS, { recursive: true });
   const profile = horse(ELIGIBLE, "Moonflash Jewel", "First Moonflash");
   await signIn(page, profile);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${ELIGIBLE}`);
   await expect(page.getByRole("heading", { name: "Moonflash Jewel", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz Racing Challenge" })).toBeVisible();
+  await expect(page.getByText("Nominated this quarter")).toHaveCount(0);
   const nominate = page.getByRole("link", { name: "Nominate to Racing Challenge" }).first();
   await expect(nominate).toBeVisible();
   await expect(nominate).toHaveAttribute("href", new RegExp(`/challenge/nominate\\?horseId=${ELIGIBLE}`));

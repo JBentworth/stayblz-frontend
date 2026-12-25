@@ -104,7 +104,7 @@ test("nomination requires a participant state and official rules before checkout
   await expect(page.getByLabel("Participant state")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue to e-sign" })).toBeDisabled();
   await page.getByLabel("Participant state").selectOption("WA");
-  await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
+  await page.getByLabel("I accept the official Stayblz Racing Challenge rules (2026-v1)").check();
   await expect(page.getByText(/not available for participants in Washington/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue to e-sign" })).toBeDisabled();
   await page.getByLabel("Participant state").selectOption("OK");
@@ -159,7 +159,7 @@ test("light-mode payout and nominate screenshots at 1280 and 390", async ({ page
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Participant state").selectOption("OK");
-  await page.getByLabel("I accept the official Supreme Q Racing Challenge rules (2026-v1)").check();
+  await page.getByLabel("I accept the official Stayblz Racing Challenge rules (2026-v1)").check();
   await page.getByLabel("Participant state").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${ARTIFACTS}/challenge_nominate_compliance_1280.png`, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });

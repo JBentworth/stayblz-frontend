@@ -322,7 +322,7 @@ const GROUPS = [
       { to: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
-      { to: "/challenge", label: "Supreme Q", icon: <ChallengeIcon /> },
+      { to: "/challenge", label: "Racing Challenge", icon: <ChallengeIcon /> },
       { to: "/ai", label: "Stayblz AI", icon: <AiIcon />, ai: true },
     ],
   },

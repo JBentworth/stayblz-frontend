@@ -624,6 +624,36 @@ a.sq-primary {
 .sq-barn-name { font-weight: 700; }
 .sq-barn-meta { color: var(--sq-muted); font-size: 13px; }
 
+.sq-empty {
+  margin: 12px 4px;
+  padding: 20px 18px;
+  background: var(--sq-card);
+  border: 1px solid var(--sq-line);
+  border-radius: var(--sq-radius);
+  box-shadow: var(--sq-shadow);
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.sq-empty h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--sq-ink);
+}
+
+.sq-empty p {
+  margin: 0;
+  color: var(--sq-ink-2);
+  max-width: 52ch;
+}
+
+.sq-empty .sq-primary {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .sq-loading,
 .sq-error,
 .sq-drawer-loading,

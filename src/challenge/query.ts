@@ -22,3 +22,10 @@ export function challengeLeaderboardPath(division: string, period: string, year?
   query.set("division", division);
   return `/api/challenge/leaderboard?${query}`;
 }
+
+/** Horse-profile lookup. `optional=1` asks the backend to return `{ nominated: false }` instead of 404. */
+export function challengeHorseProfilePath(horseId: string, quarter: string, optional = true): string {
+  const query = new URLSearchParams({ quarter });
+  if (optional) query.set("optional", "1");
+  return `/api/challenge/horses/${encodeURIComponent(horseId)}?${query}`;
+}
