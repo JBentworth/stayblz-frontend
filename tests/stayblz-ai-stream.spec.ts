@@ -1,0 +1,319 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+const member = { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" };
+const stable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+function sseBody(events: { event: string; data: unknown }[]) {
+  return events.map((row) => `event: ${row.event}\ndata: ${JSON.stringify(row.data)}\n\n`).join("");
+}
+
+async function signedIn(page: Page, extra?: (path: string, route: Route) => Promise<boolean> | boolean) {
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route: Route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (extra && (await extra(path, route))) return;
+    if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: member });
+    if (path === "/api/features") return json({ barnAssistant: true });
+    if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] });
+    if (path === "/api/ai/status") return json({ available: true, configured: true, complimentary: true, subscribed: true, hasConsent: true });
+    if (path === "/api/ai/assistant/proactive") return json({ items: [] });
+    if (path === "/api/ai/assistant/chat/stream") return json({ error: "Not found", code: "route_not_found" }, 404);
+    if (path === "/api/ai/assistant/chat") {
+      const message = typeof req.postDataJSON()?.message === "string" ? req.postDataJSON().message : "";
+      return json({ threadId: "t-orb", messageId: "m-orb", reply: `You asked: ${message}`, speaker: "Stayblz AI" });
+    }
+    if (path === "/api/ai/assistant/feedback") return json({ ok: true });
+    return json({});
+  });
+}
+
+async function mockVoice(page: Page) {
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    const state = { cancelled: 0, rec: null as FakeRec | null };
+    class FakeUtterance {
+      text: string;
+      volume = 1;
+      rate = 1;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    class FakeRec {
+      continuous = false;
+      interimResults = true;
+      lang = "en-US";
+      onresult: ((event: { resultIndex: number; results: { length: number; 0: { isFinal: boolean; 0: { transcript: string } } } }) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event?: { error?: string }) => void) | null = null;
+      start() {
+        state.rec = this;
+      }
+      stop() {
+        this.onend?.();
+      }
+      abort() {
+        this.onend?.();
+      }
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: FakeUtterance });
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        speaking: false,
+        cancel() {
+          state.cancelled += 1;
+        },
+        speak(utterance: FakeUtterance) {
+          if (utterance.text.trim()) spoken.push(utterance.text);
+          queueMicrotask(() => utterance.onend?.());
+        },
+      },
+    });
+    Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: FakeRec });
+    Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value: FakeRec });
+    (window as Window & { __spoken?: string[]; __voice?: typeof state; __say?: (text: string) => void; __cancelled?: () => number }).__spoken = spoken;
+    (window as Window & { __voice?: typeof state }).__voice = state;
+    (window as Window & { __cancelled?: () => number }).__cancelled = () => state.cancelled;
+    (window as Window & { __say?: (text: string) => void }).__say = (text: string) => {
+      const rec = state.rec;
+      if (!rec) return;
+      rec.onresult?.({
+        resultIndex: 0,
+        results: { length: 1, 0: { isFinal: true, 0: { transcript: text } } },
+      });
+      rec.onend?.();
+    };
+  });
+}
+
+test("streamed chat shows live status, paints deltas, and keeps done.reply", async ({ page }) => {
+  const bodies: unknown[] = [];
+  await signedIn(page, async (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" },
+      body: sseBody([
+        { event: "status", data: { phase: "thinking" } },
+        { event: "status", data: { phase: "searching", kind: "race" } },
+        { event: "delta", data: { text: "Kiss n rose " } },
+        { event: "delta", data: { text: "runs Saturday." } },
+        {
+          event: "done",
+          data: {
+            threadId: "t-stream",
+            conversationId: "t-stream",
+            messageId: "m-stream",
+            reply: "Kiss n rose runs Saturday at Los Alamitos.",
+            speaker: "Stayblz AI",
+          },
+        },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as Window & { __statuses?: string[] }).__statuses = seen;
+    const obs = new MutationObserver(() => {
+      const status = document.querySelector("[data-live-status]")?.getAttribute("data-live-status");
+      if (status) seen.push(status);
+    });
+    obs.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  await drawer.getByLabel("Message Stayblz AI").fill("When does Kiss n rose run?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("Kiss n rose runs Saturday at Los Alamitos.")).toBeVisible();
+  await expect(drawer.getByText("Kiss n rose runs Saturday.", { exact: true })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as Window & { __statuses?: string[] }).__statuses ?? [])).toContain("Searching races…");
+  expect(bodies).toHaveLength(1);
+  const body = bodies[0] as { message?: string; history?: unknown; threadId?: unknown; pathname?: string };
+  expect(body.message).toBe("When does Kiss n rose run?");
+  expect(body.pathname).toBe("/dashboard");
+  expect(Array.isArray(body.history)).toBe(true);
+});
+
+test("missing stream route falls back to JSON chat", async ({ page }) => {
+  let jsonChats = 0;
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/chat") {
+      jsonChats += 1;
+      return route.fulfill({ json: { threadId: "t-json", messageId: "m-json", reply: "JSON fallback reply.", speaker: "Stayblz AI" } }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Message Stayblz AI").fill("Hello there");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("JSON fallback reply.")).toBeVisible();
+  expect(jsonChats).toBe(1);
+});
+
+test("Stop aborts an in-flight stream and leaves the sheet usable", async ({ page }) => {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await signedIn(page, async (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    await held;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "status", data: { phase: "thinking" } },
+        { event: "done", data: { threadId: "t-stream", messageId: "m-late", reply: "Too late.", speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Message Stayblz AI").fill("Hold on");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByRole("status").filter({ hasText: "Thinking…" })).toBeVisible();
+  const stop = drawer.getByRole("button", { name: "Stop", exact: true });
+  await expect(stop).toBeVisible();
+  const stopBox = await stop.boundingBox();
+  expect(stopBox).toBeTruthy();
+  expect(stopBox!.height).toBeGreaterThanOrEqual(44);
+  await stop.click();
+  await expect(drawer.getByRole("status").filter({ hasText: "Thinking…" })).toHaveCount(0);
+  release?.();
+  await expect(drawer.getByText("Too late.")).toHaveCount(0);
+  await drawer.getByLabel("Message Stayblz AI").fill("Still here");
+  await expect(drawer.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+});
+
+test("follow-up stream sends prior history turns", async ({ page }) => {
+  const histories: unknown[] = [];
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    const body = route.request().postDataJSON() as { message?: string; history?: unknown };
+    histories.push(body.history ?? []);
+    const reply = /april/i.test(body.message ?? "") ? "About 12 foals in April." : "Foaling season is in spring.";
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: reply } },
+        { event: "done", data: { threadId: "t-stream", conversationId: "t-stream", messageId: `m-${histories.length}`, reply, speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Message Stayblz AI").fill("When is foaling season");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("Foaling season is in spring.")).toBeVisible();
+  await drawer.getByLabel("Message Stayblz AI").fill("How many in April every year");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("About 12 foals in April.")).toBeVisible();
+  expect(histories).toHaveLength(2);
+  expect(histories[1]).toEqual([
+    { role: "user", content: "When is foaling season" },
+    { role: "assistant", content: "Foaling season is in spring." },
+  ]);
+});
+
+test("tap-to-dictate still fills the composer for review", async ({ page }) => {
+  await mockVoice(page);
+  await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Speak" }).click();
+  await expect(drawer.getByRole("button", { name: "Listening…" })).toBeVisible();
+  await page.evaluate(() => (window as Window & { __say?: (text: string) => void }).__say?.("equibase entries"));
+  await expect(drawer.getByLabel("Message Stayblz AI")).toHaveValue("equibase entries");
+  await expect(drawer.getByText("You asked: equibase entries")).toHaveCount(0);
+});
+
+test("two-way voice auto-sends, speaks sentences, resumes listening, and End Voice stops", async ({ page }) => {
+  await mockVoice(page);
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "status", data: { phase: "searching", kind: "account" } },
+        { event: "delta", data: { text: "You have two horses. " } },
+        { event: "delta", data: { text: "Both are in work." } },
+        { event: "done", data: { threadId: "t-voice", messageId: "m-voice", reply: "You have two horses. Both are in work.", speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  const start = drawer.getByRole("button", { name: "Start voice chat" });
+  await expect(start).toBeVisible();
+  const startBox = await start.boundingBox();
+  expect(startBox).toBeTruthy();
+  expect(startBox!.height).toBeGreaterThanOrEqual(44);
+  await start.click();
+  const end = drawer.getByRole("button", { name: "End Voice" });
+  await expect(end).toBeVisible();
+  const endBox = await end.boundingBox();
+  expect(endBox).toBeTruthy();
+  expect(endBox!.height).toBeGreaterThanOrEqual(44);
+  await expect(drawer.getByText("Listening…").first()).toBeVisible();
+  await page.evaluate(() => (window as Window & { __say?: (text: string) => void }).__say?.("How many horses do I have?"));
+  await expect(drawer.getByText("You have two horses. Both are in work.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as Window & { __spoken?: string[] }).__spoken ?? [])).toEqual(
+    expect.arrayContaining(["You have two horses.", "Both are in work."]),
+  );
+  await expect(drawer.getByText("Listening…").first()).toBeVisible();
+  await end.click();
+  await expect(drawer.getByRole("button", { name: "Start voice chat" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "End Voice" })).toHaveCount(0);
+});
+
+test("barge-in interrupt cancels speech and the active stream", async ({ page }) => {
+  await mockVoice(page);
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await signedIn(page, async (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    await held;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([{ event: "done", data: { reply: "Should not appear.", threadId: "t-voice", messageId: "m-x", speaker: "Stayblz AI" } }]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Start voice chat" }).click();
+  await page.evaluate(() => (window as Window & { __say?: (text: string) => void }).__say?.("Hold this turn"));
+  await expect(drawer.locator(".ai-orb-thinking")).toBeVisible();
+  await drawer.getByRole("button", { name: "Interrupt" }).click();
+  await expect(drawer.locator(".ai-orb-thinking")).toHaveCount(0);
+  await expect(drawer.getByText("Listening…").first()).toBeVisible();
+  release?.();
+  await expect(drawer.getByText("Should not appear.")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as Window & { __cancelled?: () => number }).__cancelled?.() ?? 0)).toBeGreaterThan(0);
+});

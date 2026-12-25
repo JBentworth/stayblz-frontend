@@ -12,7 +12,19 @@ import { useWorkspace } from "../workspace";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
 import { reminderKindLabel, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
 import { isWalkthroughAsk, pageContextFromDocument, pageOverviewForPath, promptsForPath } from "./assistantPrompts";
-import { readMuted, speakReply, speechSupported, startListening, stopSpeaking, writeMuted } from "./assistantSpeech";
+import {
+  createSpeechQueue,
+  readMuted,
+  speakReply,
+  speechSupported,
+  startListening,
+  stopSpeaking,
+  takeCompleteSentences,
+  unlockSpeech,
+  writeMuted,
+  type SpeechQueue,
+} from "./assistantSpeech";
+import { assistantStatusLabel, sanitizeAssistantHistory } from "./assistantStream";
 import { scheduleWalkthroughHighlight } from "./assistantWalkthrough";
 import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
 import { useAi } from "./context";
@@ -88,6 +100,17 @@ export default function StayblzAiOrb() {
   const pollLock = useRef(false);
   const lastPoll = useRef(0);
   const listenRef = useRef<{ stop: () => void } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const turnSeq = useRef(0);
+  const liveLineId = useRef<string | null>(null);
+  const voiceModeRef = useRef(false);
+  const mutedRef = useRef(false);
+  const speechQueueRef = useRef<SpeechQueue | null>(null);
+  const spokenTail = useRef("");
+  const spokenFull = useRef("");
+  const voiceListenRef = useRef<() => void>(() => undefined);
+  const linesRef = useRef<Line[]>([]);
+  const busyRef = useRef(false);
 
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
@@ -114,7 +137,12 @@ export default function StayblzAiOrb() {
   const [statusFailed, setStatusFailed] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(() => !welcomeSeen());
   const [expanded, setExpanded] = useState(false);
+  const [liveStatus, setLiveStatus] = useState("Thinking…");
+  const [voiceMode, setVoiceMode] = useState(false);
   const welcomeBubbleShown = useRef(false);
+  mutedRef.current = muted;
+  voiceModeRef.current = voiceMode;
+  busyRef.current = busy;
 
   const due = reminders.filter((item) => item.status === "due");
   const personaAnna = barnOffice;
@@ -303,8 +331,14 @@ export default function StayblzAiOrb() {
   }, [open, expanded, tab]);
 
   useEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
+
+  useEffect(() => {
     return () => {
+      abortRef.current?.abort();
       listenRef.current?.stop();
+      speechQueueRef.current?.cancel();
       stopSpeaking();
     };
   }, []);
@@ -322,23 +356,96 @@ export default function StayblzAiOrb() {
     if (!welcomeSeen()) setWelcomeOpen(true);
   }
 
-  function closeDrawer() {
-    if (welcomeOpen) dismissWelcome();
-    setOpen(false);
-    setExpanded(false);
-    setComposing(false);
+  function haltTurn(opts?: { keepVoice?: boolean }) {
+    turnSeq.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    liveLineId.current = null;
+    speechQueueRef.current?.cancel();
+    speechQueueRef.current = null;
+    spokenTail.current = "";
+    spokenFull.current = "";
     listenRef.current?.stop();
+    listenRef.current = null;
     stopSpeaking();
+    setBusy(false);
+    setLiveStatus("Thinking…");
+    if (!opts?.keepVoice) {
+      voiceModeRef.current = false;
+      setVoiceMode(false);
+    }
     setState("idle");
   }
 
-  function speak(text: string) {
-    if (muted || !text.trim()) {
+  function closeDrawer() {
+    if (welcomeOpen) dismissWelcome();
+    haltTurn();
+    setOpen(false);
+    setExpanded(false);
+    setComposing(false);
+  }
+
+  function speak(text: string, onEnd?: () => void) {
+    if (mutedRef.current || !text.trim()) {
       setState("idle");
+      onEnd?.();
       return;
     }
     setState("speaking");
-    speakReply(text, () => setState("idle"));
+    speakReply(text, () => {
+      setState("idle");
+      onEnd?.();
+    });
+  }
+
+  function finishVoiceTurn() {
+    if (!voiceModeRef.current) {
+      setState("idle");
+      return;
+    }
+    setState("idle");
+    window.setTimeout(() => {
+      if (voiceModeRef.current && !listenRef.current) voiceListenRef.current();
+    }, 180);
+  }
+
+  function speakVoiceReply(reply: string) {
+    if (mutedRef.current || !reply.trim()) {
+      finishVoiceTurn();
+      return;
+    }
+    const queue = speechQueueRef.current ?? createSpeechQueue(() => finishVoiceTurn());
+    speechQueueRef.current = queue;
+    const spoken = spokenFull.current;
+    if (spoken && !reply.startsWith(spoken) && reply.trim() !== spoken.trim()) {
+      queue.cancel();
+      const next = createSpeechQueue(() => finishVoiceTurn());
+      speechQueueRef.current = next;
+      spokenTail.current = "";
+      spokenFull.current = reply;
+      setState("speaking");
+      next.flush(reply);
+      return;
+    }
+    const rest = reply.startsWith(spoken) ? reply.slice(spoken.length) : spoken ? "" : reply;
+    const tail = `${spokenTail.current}${rest}`.trim();
+    spokenTail.current = "";
+    spokenFull.current = reply;
+    setState("speaking");
+    queue.flush(tail);
+  }
+
+  function enqueueVoiceDelta(chunk: string) {
+    if (!voiceModeRef.current || mutedRef.current) return;
+    spokenFull.current += chunk;
+    spokenTail.current += chunk;
+    const taken = takeCompleteSentences(spokenTail.current);
+    spokenTail.current = taken.rest;
+    if (!taken.sentences.length) return;
+    const queue = speechQueueRef.current ?? createSpeechQueue(() => finishVoiceTurn());
+    speechQueueRef.current = queue;
+    setState("speaking");
+    for (const sentence of taken.sentences) queue.enqueue(sentence);
   }
 
   async function openConsentFromBlock(caught: unknown) {
@@ -357,60 +464,99 @@ export default function StayblzAiOrb() {
     setFailedAsk(message);
     setWalkthroughHelp(isWalkthroughAsk(message) ? pageOverviewForPath(pathname, personaAnna) : "");
     setState("idle");
+    if (voiceModeRef.current) finishVoiceTurn();
+  }
+
+  function chatBody(message: string, signal: AbortSignal, historyLines: Line[]) {
+    return {
+      message,
+      threadId,
+      pathname,
+      search,
+      history: sanitizeAssistantHistory(historyLines),
+      signal,
+      pageContext: {
+        ...pageContextFromDocument(pathname, search),
+        barnOffice: personaAnna ? "1" : "0",
+        stableId: active?.id ?? "",
+        stableName: active?.name ?? "",
+      },
+      barnOffice: personaAnna,
+      stableId: active?.id,
+    };
   }
 
   async function send(text: string, retry = false) {
     const message = text.trim();
-    if (!message || busy) return;
+    if (!message) return;
+    if (busy) haltTurn({ keepVoice: voiceModeRef.current });
+    unlockSpeech();
+    const seq = ++turnSeq.current;
+    const abort = new AbortController();
+    abortRef.current = abort;
+    liveLineId.current = null;
+    spokenTail.current = "";
+    spokenFull.current = "";
+    speechQueueRef.current?.cancel();
+    speechQueueRef.current = voiceModeRef.current && !mutedRef.current ? createSpeechQueue(() => finishVoiceTurn()) : null;
+    listenRef.current?.stop();
+    listenRef.current = null;
     setBusy(true);
     setError("");
     setFailedAsk("");
     setWalkthroughHelp("");
+    setLiveStatus("Thinking…");
     setState("thinking");
+    const historyLines = retry && linesRef.current.at(-1)?.role === "user" ? linesRef.current.slice(0, -1) : linesRef.current;
     if (!retry) setLines((all) => [...all, { id: `u-${Date.now()}`, role: "user", text: message, messageId: null }]);
     setDraft("");
     setComposing(false);
     setOpen(true);
     setTab("chat");
     if (welcomeOpen) dismissWelcome();
-    try {
-      const turn = await assistantApi.chat({
-        message,
-        threadId,
-        pathname,
-        search,
-        pageContext: {
-          ...pageContextFromDocument(pathname, search),
-          barnOffice: personaAnna ? "1" : "0",
-          stableId: active?.id ?? "",
-          stableName: active?.name ?? "",
-        },
-        barnOffice: personaAnna,
-        stableId: active?.id,
+    const showDelta = (chunk: string) => {
+      if (seq !== turnSeq.current) return;
+      setLines((all) => {
+        const liveId = liveLineId.current;
+        if (liveId) {
+          return all.map((line) => (line.id === liveId ? { ...line, text: `${line.text}${chunk}` } : line));
+        }
+        const id = `a-live-${Date.now()}`;
+        liveLineId.current = id;
+        return [...all, { id, role: "assistant", text: chunk, messageId: null }];
       });
+      enqueueVoiceDelta(chunk);
+    };
+    try {
+      const turn = await assistantApi.chatTurn(chatBody(message, abort.signal, historyLines), {
+        onStatus: (status) => {
+          if (seq !== turnSeq.current) return;
+          setLiveStatus(assistantStatusLabel(status));
+        },
+        onDelta: showDelta,
+      });
+      if (seq !== turnSeq.current) return;
       applyTurn(turn);
     } catch (caught) {
+      if (seq !== turnSeq.current || abort.signal.aborted || (caught instanceof DOMException && caught.name === "AbortError")) {
+        return;
+      }
       if (caught instanceof ApiError && caught.status === 402 && personaAnna) {
         const ok = await openConsentFromBlock(caught);
         if (ok) {
           try {
-            const turn = await assistantApi.chat({
-              message,
-              threadId,
-              pathname,
-              search,
-              pageContext: {
-                ...pageContextFromDocument(pathname, search),
-                barnOffice: "1",
-                stableId: active?.id ?? "",
-                stableName: active?.name ?? "",
+            const turn = await assistantApi.chatTurn(chatBody(message, abort.signal, historyLines), {
+              onStatus: (status) => {
+                if (seq !== turnSeq.current) return;
+                setLiveStatus(assistantStatusLabel(status));
               },
-              barnOffice: true,
-              stableId: active?.id,
+              onDelta: showDelta,
             });
+            if (seq !== turnSeq.current) return;
             applyTurn(turn);
             return;
           } catch (retryCaught) {
+            if (seq !== turnSeq.current || abort.signal.aborted) return;
             failSend(message, retryCaught);
             return;
           }
@@ -418,24 +564,41 @@ export default function StayblzAiOrb() {
         setState("idle");
         return;
       }
+      if (liveLineId.current) {
+        const liveId = liveLineId.current;
+        liveLineId.current = null;
+        setLines((all) => all.filter((line) => line.id !== liveId));
+      }
       failSend(message, caught);
     } finally {
-      setBusy(false);
+      if (seq === turnSeq.current) {
+        abortRef.current = null;
+        setBusy(false);
+      }
     }
   }
   sendRef.current = send;
 
   function applyTurn(turn: AssistantTurn) {
     if (turn.threadId) setThreadId(turn.threadId);
-    const lineId = turn.messageId || `a-${Date.now()}`;
+    const lineId = turn.messageId || liveLineId.current || `a-${Date.now()}`;
     const nextPath = safeReturnTo(turn.navigateTo);
-    setLines((all) => [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, navigateTo: nextPath }]);
+    const liveId = liveLineId.current;
+    setLines((all) => {
+      if (liveId && all.some((line) => line.id === liveId)) {
+        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, navigateTo: nextPath } : line));
+      }
+      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, navigateTo: nextPath }];
+    });
+    liveLineId.current = null;
     setPending(turn.pendingAction);
     setError("");
     setFailedAsk("");
     setWalkthroughHelp("");
+    setLiveStatus("Thinking…");
     setBubble({ text: turn.reply });
-    speak(turn.reply);
+    if (voiceModeRef.current) speakVoiceReply(turn.reply);
+    else speak(turn.reply);
     if (nextPath) navigate(nextPath);
     if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
   }
@@ -495,19 +658,29 @@ export default function StayblzAiOrb() {
     setDraft(value.slice(0, 500));
   }
 
+  function speechUnavailable() {
+    setError(personaAnna ? "This browser can't hear speech. Type to Anna instead." : "This browser can't hear speech. Type instead.");
+    setFailedAsk("");
+    setWalkthroughHelp("");
+    setOpen(true);
+    setState("idle");
+  }
+
   function listen() {
+    if (voiceModeRef.current) {
+      interruptVoice();
+      return;
+    }
     if (state === "listening") {
       listenRef.current?.stop();
       setState("idle");
       return;
     }
     if (!speechSupported()) {
-      setError(personaAnna ? "This browser can't hear speech. Type to Anna instead." : "This browser can't hear speech. Type instead.");
-      setFailedAsk("");
-      setWalkthroughHelp("");
-      setOpen(true);
+      speechUnavailable();
       return;
     }
+    unlockSpeech();
     setError("");
     setState("listening");
     listenRef.current = startListening(
@@ -516,8 +689,109 @@ export default function StayblzAiOrb() {
         listenRef.current = null;
         setState((current) => (current === "listening" ? "idle" : current));
       },
+      { interim: true },
     );
     setOpen(true);
+  }
+
+  function startVoiceListen() {
+    if (!voiceModeRef.current) return;
+    if (!speechSupported()) {
+      speechUnavailable();
+      voiceModeRef.current = false;
+      setVoiceMode(false);
+      return;
+    }
+    listenRef.current?.stop();
+    setError("");
+    setDraft("");
+    setState("listening");
+    setOpen(true);
+    setTab("chat");
+    let heard = "";
+    let submitted = false;
+    const handle = startListening(
+      (said) => {
+        heard = said;
+        setDraft(said);
+      },
+      () => {
+        listenRef.current = null;
+        if (!voiceModeRef.current) {
+          setState((current) => (current === "listening" ? "idle" : current));
+          return;
+        }
+        if (submitted) return;
+        const said = heard.trim();
+        if (said) {
+          submitted = true;
+          setDraft("");
+          void sendRef.current(said);
+          return;
+        }
+        setState((current) => (current === "listening" ? "idle" : current));
+        window.setTimeout(() => {
+          if (voiceModeRef.current && !listenRef.current && !busyRef.current) startVoiceListen();
+        }, 240);
+      },
+      {
+        interim: true,
+        onFinal: (said) => {
+          heard = said;
+          setDraft(said);
+        },
+        onError: (code) => {
+          if (code === "not-allowed" || code === "service-not-allowed") {
+            setError("Microphone access is needed for voice chat. You can still type, or tap Speak to dictate.");
+            voiceModeRef.current = false;
+            setVoiceMode(false);
+            setState("idle");
+          }
+        },
+      },
+    );
+    listenRef.current = handle;
+    if (!handle) {
+      speechUnavailable();
+      voiceModeRef.current = false;
+      setVoiceMode(false);
+    }
+  }
+  voiceListenRef.current = startVoiceListen;
+
+  function startVoiceMode() {
+    unlockSpeech();
+    if (!speechSupported()) {
+      speechUnavailable();
+      return;
+    }
+    if (welcomeOpen) dismissWelcome();
+    voiceModeRef.current = true;
+    setVoiceMode(true);
+    setOpen(true);
+    setTab("chat");
+    startVoiceListen();
+  }
+
+  function endVoiceMode() {
+    haltTurn();
+  }
+
+  function interruptVoice() {
+    if (!voiceModeRef.current) {
+      haltTurn();
+      return;
+    }
+    haltTurn({ keepVoice: true });
+    startVoiceListen();
+  }
+
+  function stopLiveTurn() {
+    if (voiceModeRef.current) {
+      interruptVoice();
+      return;
+    }
+    haltTurn();
   }
 
   async function rate(line: Line, rating: "up" | "down") {
@@ -664,8 +938,15 @@ export default function StayblzAiOrb() {
                         onClick={() => {
                           const next = !muted;
                           setMuted(next);
+                          mutedRef.current = next;
                           writeMuted(next);
-                          if (next) stopSpeaking();
+                          if (next) {
+                            speechQueueRef.current?.cancel();
+                            speechQueueRef.current = null;
+                            stopSpeaking();
+                            if (voiceModeRef.current && state === "speaking") finishVoiceTurn();
+                            else if (state === "speaking") setState("idle");
+                          }
                         }}
                       >
                         {muted ? (
@@ -694,7 +975,14 @@ export default function StayblzAiOrb() {
                     </button>
                   </div>
                 </header>
-                <div className={`ai-drawer-body${personaAnna ? " anna-log" : ""}`} ref={logRef}>
+                <div
+                  className={`ai-drawer-body${personaAnna ? " anna-log" : ""}`}
+                  ref={logRef}
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest("button, input, a, textarea, label")) return;
+                    if (voiceMode && (state === "speaking" || state === "thinking")) interruptVoice();
+                  }}
+                >
                   {showPricing && personaAnna ? (
                     <AnnaShowcase
                       offer={annaStatus?.offer}
@@ -822,7 +1110,7 @@ export default function StayblzAiOrb() {
                                 Open page
                               </button>
                             ) : null}
-                            {line.role === "assistant" ? (
+                            {line.role === "assistant" && !line.id.startsWith("a-live-") ? (
                               <div className="ai-orb-feedback">
                                 <button type="button" className="ai-quiet ai-orb-icon" aria-label="Helpful" aria-pressed={line.rating === "up"} onClick={() => void rate(line, "up")}>
                                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -854,7 +1142,7 @@ export default function StayblzAiOrb() {
                         </div>
                       ))}
                       {state === "thinking" ? (
-                        <div className="ai-orb-msg ai-orb-thinking" role="status" aria-live="polite">
+                        <div className="ai-orb-msg ai-orb-thinking" role="status" aria-live="polite" data-live-status={liveStatus}>
                           <span className="ai-orb-mini ai-orb-mark" aria-hidden="true">
                             <OrbGlass state="thinking" />
                           </span>
@@ -864,8 +1152,19 @@ export default function StayblzAiOrb() {
                               <i />
                               <i />
                             </span>
-                            Thinking…
+                            {liveStatus}
                           </p>
+                          <button type="button" className="ai-quiet ai-orb-stop" onClick={stopLiveTurn} aria-label="Stop">
+                            Stop
+                          </button>
+                        </div>
+                      ) : null}
+                      {voiceMode && (state === "speaking" || state === "listening" || state === "thinking") ? (
+                        <div className="ai-orb-voice-live" role="status" aria-live="polite">
+                          <p>{state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : liveStatus}</p>
+                          <button type="button" className="ai-quiet ai-orb-stop" onClick={interruptVoice} aria-label="Interrupt">
+                            Interrupt
+                          </button>
                         </div>
                       ) : null}
                       {pending ? (
@@ -914,6 +1213,21 @@ export default function StayblzAiOrb() {
                   )}
                 </div>
                 {tab === "chat" && !showPricing ? (
+                  <>
+                  <div className="ai-orb-voicebar">
+                    {voiceMode ? (
+                      <>
+                        <p className="ai-orb-voicebar-status">{state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : state === "thinking" ? liveStatus : "Voice chat on"}</p>
+                        <button type="button" className="ai-go ai-orb-end-voice" onClick={endVoiceMode} aria-label="End Voice">
+                          End Voice
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="ai-quiet ai-orb-voice-start" onClick={startVoiceMode} aria-label="Start voice chat">
+                        Voice chat
+                      </button>
+                    )}
+                  </div>
                   <form
                     className="ai-orb-compose anna-compose"
                     onSubmit={(event) => {
@@ -949,7 +1263,7 @@ export default function StayblzAiOrb() {
                       autoComplete="off"
                       className={`${draft || composing ? "has-value" : ""}${composing ? " is-composing" : ""}`.trim() || undefined}
                     />
-                    <button type="button" className="ai-quiet" onClick={listen} disabled={busy} aria-pressed={state === "listening"} aria-label={state === "listening" ? "Listening…" : "Speak"}>
+                    <button type="button" className="ai-quiet" onClick={listen} disabled={busy && !voiceMode} aria-pressed={state === "listening"} aria-label={state === "listening" ? "Listening…" : "Speak"}>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                         <rect x="9" y="3" width="6" height="11" rx="3" />
                         <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
@@ -971,6 +1285,7 @@ export default function StayblzAiOrb() {
                       )}
                     </button>
                   </form>
+                  </>
                 ) : null}
               </aside>
             </>,

@@ -21,6 +21,9 @@ async function signedIn(page: Page, extra?: (path: string, route: Route) => Prom
         items: [{ id: "due-1", kind: "collect_payment", title: "Collect overdue payment", body: "Ada is 15 days late.", path: "/workspace/billing/invoices", actionLabel: "Open invoices", status: "due" }],
       });
     }
+    if (path === "/api/ai/assistant/chat/stream") {
+      return json({ error: "Not found", code: "route_not_found" }, 404);
+    }
     if (path === "/api/ai/assistant/chat") {
       const message = typeof req.postDataJSON()?.message === "string" ? req.postDataJSON().message : "";
       return json({
