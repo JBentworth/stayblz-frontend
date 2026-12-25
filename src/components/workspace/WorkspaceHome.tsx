@@ -8,12 +8,10 @@ import { useStableBilling } from "../billing/stable/stableBillingApi";
 import StableSwitcher from "../StableSwitcher";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi, type ScheduleItem } from "../../nominations/api";
-import type { InventoryItem } from "../../types";
-import { useStableApi, useWorkspace } from "../../workspace";
+import { useWorkspace } from "../../workspace";
+import { type BarnHorse, type BarnInventory } from "../../barnInventory";
 import { PaidFeatureRecord, usePaidFeature } from "../billing/PaidFeature";
 import "./workspace-home.css";
-
-type BarnHorse = InventoryItem & { trainer?: Record<string, unknown> };
 
 type Pulse = {
   horses: BarnHorse[] | null;
@@ -46,9 +44,8 @@ function hasTrainer(horse: BarnHorse) {
 }
 
 /** The barn's live counts and the work that needs a person. Numbers come only from the APIs. */
-export default function WorkspaceHome() {
+export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
   const { active, stables, select } = useWorkspace();
-  const stableApi = useStableApi();
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
@@ -65,16 +62,7 @@ export default function WorkspaceHome() {
     const controller = new AbortController();
     setLoading(true);
     const next: Pulse = { ...EMPTY, horses: null };
-    const jobs: Promise<void>[] = [
-      stableApi
-        .get<{ items: BarnHorse[] }>("/api/inventory", { signal: controller.signal })
-        .then((body) => {
-          next.horses = Array.isArray(body.items) ? body.items : [];
-        })
-        .catch(() => {
-          next.horsesError = "The horse list couldn't be read just now.";
-        }),
-    ];
+    const jobs: Promise<void>[] = [];
     if (staff) {
       jobs.push(
         billing
@@ -126,7 +114,7 @@ export default function WorkspaceHome() {
       setLoading(false);
     });
     return () => controller.abort();
-  }, [active?.id, staff, flags.nominationsCalendar, stableApi, billing]);
+  }, [active?.id, staff, flags.nominationsCalendar, billing]);
 
   if (!active) {
     return (
@@ -138,10 +126,11 @@ export default function WorkspaceHome() {
     );
   }
 
-  const horses = pulse.horses ?? [];
+  const horses = barn.items ?? [];
   const trainerCount = horses.filter(hasTrainer).length;
   const invoices = pulse.billing?.invoices;
-  const attention = attentionItems(pulse, staff);
+  const attention = attentionItems({ ...pulse, horses: barn.items, horsesError: barn.error }, staff);
+  const horsesPending = barn.loading && barn.items === null;
 
   return (
     <div className="ws-home">
@@ -176,10 +165,10 @@ export default function WorkspaceHome() {
       <section className="ws-pulse" aria-label="Barn at a glance">
         <Link className="ws-kpi gx-glass" to="/inventory">
           <span className="ws-kpi-label">Horses in barn</span>
-          <strong>{loading && pulse.horses === null ? "…" : pulse.horsesError ? "—" : horses.length}</strong>
+          <strong>{horsesPending ? "…" : barn.error ? "—" : horses.length}</strong>
           <small>
-            {pulse.horsesError
-              ? pulse.horsesError
+            {barn.error
+              ? barn.error
               : trainerCount > 0
                 ? `${trainerCount} with a trainer record`
                 : "Roster, care, and trainer notes"}
@@ -288,7 +277,7 @@ export default function WorkspaceHome() {
 
       <section className="ws-attention gx-glass" aria-labelledby="ws-attn-h">
         <h2 id="ws-attn-h">Needs attention</h2>
-        {loading && attention.length === 0 ? (
+        {(loading || horsesPending) && attention.length === 0 ? (
           <p>Reading the barn…</p>
         ) : attention.length === 0 ? (
           <p>Nothing is waiting on you. Overdue bills, new horses, and upcoming stakes will show up here.</p>

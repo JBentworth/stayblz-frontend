@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useWorkspace, StableGate } from "../workspace";
+import { useBarnInventory } from "../barnInventory";
 import StableActivity from "../components/overview/StableActivity";
 import MyStableInvitations from "../components/overview/MyStableInvitations";
 import WorkspaceHome from "../components/workspace/WorkspaceHome";
@@ -8,12 +9,13 @@ import "../components/overview/overview.css";
 import "../components/stable-glass.css";
 export default function StableWorkspace() {
   useStableFromLink();
+  const barn = useBarnInventory();
   return (
     <div className="overview sg-page sg-overview">
-      <WorkspaceHome />
+      <WorkspaceHome barn={barn} />
       <MyStableInvitations />
       <StableGate>
-        <StableActivity />
+        <StableActivity barn={barn} />
       </StableGate>
     </div>
   );
