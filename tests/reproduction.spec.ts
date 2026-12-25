@@ -74,6 +74,8 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
       return json({ presets: [{ id: "palp_ultrasound", label: "Palpation / ultrasound", category: "breeding", unitCents: 7500, description: "Mare palpation and ultrasound" }] });
     }
     if (path === "/api/workspace/reproduction/shares") return json({ shares: [] });
+    if (path === "/api/workspace/reproduction/icsi-sessions") return json({ sessions: [] });
+    if (path === "/api/workspace/billing/clients") return json({ clients: [] });
     if (path === "/api/workspace/reproduction/frozen-embryos") {
       return json({
         items: [{
@@ -358,3 +360,220 @@ test("live ultrasound walkthrough keeps the header and composer padded", async (
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog", { name: "Live ultrasound walkthrough" })).toHaveCount(0);
 });
+
+const billingClient = { id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Riley Client", email: "", phone: "", company: "", notes: "", archived: false };
+const icsiId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+
+async function mockHybrid(page: Page) {
+  await mockBarn(page);
+  const posted: { path: string; body: Record<string, unknown> }[] = [];
+  let sessions: Record<string, unknown>[] = [];
+  let frozenItems: Record<string, unknown>[] = [];
+  let mares = [{
+    ...mare,
+    serviceMode: "outsourced",
+    providerName: "North Clinic",
+    locationName: "At Clinic",
+    billingClientId: billingClient.id,
+  }];
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [billingClient] } }));
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      posted.push({ path: "mares", body });
+      mares = [{ ...mares[0], ...body, horseName: "Silver Mare", memberHorseId: horseId }];
+      return route.fulfill({ status: 201, json: { mare: mares[0] } });
+    }
+    return route.fulfill({ json: { mares } });
+  });
+  await page.route("**/api/workspace/reproduction/embryo-transfers", async (route) => {
+    if (route.request().method() === "POST") {
+      posted.push({ path: "et", body: route.request().postDataJSON() as Record<string, unknown> });
+      return route.fulfill({ status: 201, json: { embryoTransfer: { id: "et1" } } });
+    }
+    return route.fulfill({
+      json: {
+        embryoTransfers: [{
+          id: "et1",
+          donorHorseId: horseId,
+          cycleId: null,
+          flushDate: "2026-12-20",
+          embryoCount: 1,
+          embryoGrade: 1,
+          embryoStage: "",
+          embryoSize: "",
+          transferType: "fresh",
+          transferDate: null,
+          recipHorseId: null,
+          outcome: "pending",
+          notes: "",
+          billingChargeId: null,
+          serviceMode: "outsourced",
+          providerName: "West Lab",
+          locationName: "Recipient Farm",
+          createdAt: "2026-12-20T12:00:00.000Z",
+          updatedAt: "2026-12-20T12:00:00.000Z",
+        }],
+      },
+    });
+  });
+  await page.route("**/api/workspace/reproduction/icsi-sessions", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      posted.push({ path: "icsi", body });
+      sessions = [{
+        id: icsiId,
+        donorHorseId: horseId,
+        donorMareName: "Silver Mare",
+        stallionName: String(body.stallionName ?? "Dash stallion"),
+        aspirationDate: body.aspirationDate ?? "2026-12-25",
+        clinicName: body.clinicName ?? "North Clinic",
+        labName: body.labName ?? "North Lab",
+        serviceMode: body.serviceMode ?? "outsourced",
+        providerName: body.providerName ?? "North Clinic",
+        locationName: body.locationName ?? "At Clinic",
+        status: "in_lab",
+        oocytesCollected: 12,
+        oocytesMatured: 9,
+        oocytesCleaved: 6,
+        embryosProduced: 3,
+        ownership: body.ownership ?? "client",
+        billingClientId: body.billingClientId ?? billingClient.id,
+        clientName: body.clientName ?? "Riley Client",
+        notes: "",
+        createdAt: "2026-12-25T12:00:00.000Z",
+        updatedAt: "2026-12-25T12:00:00.000Z",
+      }];
+      return route.fulfill({ status: 201, json: { session: sessions[0] } });
+    }
+    return route.fulfill({ json: { sessions } });
+  });
+  await page.route(`**/api/workspace/reproduction/icsi-sessions/${icsiId}/freeze`, async (route) => {
+    posted.push({ path: "freeze", body: route.request().postDataJSON() as Record<string, unknown> });
+    sessions = sessions.map((session) => ({ ...session, status: "embryos_frozen" }));
+    frozenItems = [{
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      stableId,
+      ownership: "client",
+      billingClientId: billingClient.id,
+      clientName: "Riley Client",
+      donorHorseId: horseId,
+      donorMareName: "Silver Mare",
+      stallionId: null,
+      stallionName: "Dash stallion",
+      origin: "icsi",
+      grade: "1",
+      stage: "blastocyst",
+      sex: "unknown",
+      freezeDate: "2026-12-25",
+      labName: "North Lab",
+      storageFacility: "Ranch tank room",
+      tankName: "Tank B",
+      canister: "1",
+      caneCode: "C-2",
+      strawId: "S-9",
+      status: "in_storage",
+      embryoTransferId: null,
+      acquisitionCostCents: null,
+      notes: "",
+      createdAt: "2026-12-25T12:00:00.000Z",
+      updatedAt: "2026-12-25T12:00:00.000Z",
+    }];
+    return route.fulfill({ json: { session: sessions[0], items: frozenItems } });
+  });
+  await page.route("**/api/workspace/reproduction/frozen-embryos", (route) => route.fulfill({ json: { items: frozenItems } }));
+  return posted;
+}
+
+test("in-house and outsourced toggles show clinic fields and badges", async ({ page }) => {
+  await mockHybrid(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=mares");
+  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "In-house (Ranch)" })).toBeVisible();
+  await page.getByRole("radio", { name: "Outsourced (Clinic / Lab)" }).click();
+  await expect(page.getByLabel("Clinic / Lab")).toBeVisible();
+  await page.getByLabel("Clinic / Lab").fill("North Clinic");
+  await page.getByLabel("Current location").fill("At Clinic");
+  await expect(page.getByText("Outsourced · North Clinic")).toBeVisible();
+  await expect(page.getByText("At Clinic")).toBeVisible();
+  await page.getByLabel("Service").selectOption("outsourced");
+  await expect(page.getByRole("link", { name: /Silver Mare/ })).toBeVisible();
+  await page.getByLabel("Service").selectOption("in_house");
+  await expect(page.getByRole("link", { name: /Silver Mare/ })).toHaveCount(0);
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "ET & Recips" }).click();
+  await expect(page.getByText("Outsourced · West Lab")).toBeVisible();
+  await expect(page.getByText("Recipient Farm")).toBeVisible();
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("ICSI session creation can freeze embryos into inventory", async ({ page }) => {
+  const posted = await mockHybrid(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=icsi");
+  await expect(page.getByRole("heading", { name: "ICSI sessions" })).toBeVisible();
+  await page.getByRole("button", { name: "New ICSI session" }).click();
+  const form = page.getByRole("dialog", { name: "New ICSI session" });
+  await expect(form.getByRole("radio", { name: "Outsourced (Clinic / Lab)" })).toHaveAttribute("aria-checked", "true");
+  await form.getByLabel("Donor mare").selectOption(horseId);
+  await form.getByLabel("Stallion name").fill("Dash stallion");
+  await form.getByLabel("Clinic / Lab").fill("North Clinic");
+  await form.getByLabel("Clinic", { exact: true }).fill("North Clinic");
+  await form.getByLabel("Lab", { exact: true }).fill("North Lab");
+  await form.getByLabel("Ownership").selectOption("client");
+  await form.getByLabel("Barn Office client").selectOption(billingClient.id);
+  await form.getByRole("button", { name: "Save ICSI session" }).click();
+  await expect(page.getByRole("heading", { name: "Silver Mare × Dash stallion" })).toBeVisible();
+  await expect(page.getByRole("listitem").getByText("In lab")).toBeVisible();
+  expect(posted.find((item) => item.path === "icsi")?.body).toMatchObject({
+    donorHorseId: horseId,
+    stallionName: "Dash stallion",
+    serviceMode: "outsourced",
+    ownership: "client",
+    billingClientId: billingClient.id,
+  });
+  await page.getByRole("button", { name: "Freeze into Embryos" }).click();
+  const freeze = page.getByRole("dialog", { name: "Freeze into Embryos" });
+  await freeze.getByLabel("Embryo count").fill("3");
+  await freeze.getByLabel("Storage facility").fill("Ranch tank room");
+  await freeze.getByLabel("Tank").fill("Tank B");
+  await freeze.getByLabel("Canister").fill("1");
+  await freeze.getByLabel("Cane").fill("C-2");
+  await freeze.getByLabel("Straw").fill("S-9");
+  await freeze.getByRole("button", { name: "Freeze into Embryos" }).click();
+  await expect(page.getByRole("listitem").getByText("Embryos frozen")).toBeVisible();
+  expect(posted.find((item) => item.path === "freeze")?.body).toMatchObject({
+    count: 3,
+    storageFacility: "Ranch tank room",
+    tankName: "Tank B",
+    canister: "1",
+    caneCode: "C-2",
+    strawId: "S-9",
+    grade: "1",
+  });
+  await page.getByRole("button", { name: "Frozen Embryos" }).click();
+  await expect(page.getByRole("heading", { name: "ICSI & frozen embryos" })).toBeVisible();
+  await expect(page.getByText("Silver Mare × Dash stallion")).toBeVisible();
+  await expect(page.getByText("Tank B")).toBeVisible();
+});
+
+test("Barn Office client picker links client mares and frozen embryos", async ({ page }) => {
+  await mockHybrid(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=mares");
+  await page.locator("#rp-enroll-own").selectOption("client");
+  await expect(page.getByLabel("Barn Office client")).toBeVisible();
+  await page.getByLabel("Barn Office client").selectOption(billingClient.id);
+  await page.getByRole("button", { name: "Frozen Embryos" }).click();
+  await page.getByRole("button", { name: "Add embryo" }).click();
+  const form = page.getByRole("dialog", { name: "Add frozen embryo" });
+  await form.getByLabel("Ownership").selectOption("client");
+  await expect(form.getByLabel("Barn Office client")).toBeVisible();
+  await form.getByLabel("Barn Office client").selectOption(billingClient.id);
+  await expect(form.getByLabel("Barn Office client")).toHaveValue(billingClient.id);
+});
+

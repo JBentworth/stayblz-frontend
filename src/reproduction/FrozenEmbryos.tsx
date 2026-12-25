@@ -3,12 +3,15 @@ import ReproSheet from "./ReproSheet";
 import { stallionsApi } from "../components/stallions/api";
 import type { MyStallion } from "../components/stallions/types";
 import { useEffect } from "react";
+import { useWorkspace } from "../workspace";
+import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
 import { moneyCents, showDay, tankLabel, todayDay } from "./format";
 import { FROZEN_ORIGIN_LABEL, FROZEN_SEX_LABEL, FROZEN_STATUS_LABEL } from "./labels";
 import type { FrozenEmbryo, FrozenOrigin, FrozenSex, FrozenStatus, Mare } from "./types";
 
 const emptyDraft = () => ({
   ownership: "stable" as "stable" | "client",
+  billingClientId: "",
   clientName: "",
   donorHorseId: "",
   donorMareName: "",
@@ -57,6 +60,8 @@ export default function FrozenEmbryos({
   const [transferNotes, setTransferNotes] = useState("");
   const [stallions, setStallions] = useState<MyStallion[]>([]);
   const [busy, setBusy] = useState(false);
+  const { active } = useWorkspace();
+  const clients = useBarnClients(active?.id ?? "");
 
   useEffect(() => {
     stallionsApi.mine().then((body) => setStallions(body.stallions ?? [])).catch(() => setStallions([]));
@@ -79,6 +84,7 @@ export default function FrozenEmbryos({
       item
         ? {
             ownership: item.ownership,
+            billingClientId: item.billingClientId ?? "",
             clientName: item.clientName,
             donorHorseId: item.donorHorseId ?? "",
             donorMareName: item.donorMareName,
@@ -111,7 +117,8 @@ export default function FrozenEmbryos({
       await onSave(
         {
           ownership: draft.ownership,
-          clientName: draft.clientName,
+          billingClientId: draft.ownership === "client" ? draft.billingClientId || null : null,
+          clientName: draft.ownership === "client" ? draft.clientName : "",
           donorHorseId: draft.donorHorseId || null,
           donorMareName: draft.donorMareName,
           stallionId: draft.stallionId || null,
@@ -210,10 +217,14 @@ export default function FrozenEmbryos({
                 </select>
               </div>
               {draft.ownership === "client" ? (
-                <div className="rp-field">
-                  <label htmlFor="fe-client">Client name</label>
-                  <input id="fe-client" value={draft.clientName} onChange={(e) => setDraft({ ...draft, clientName: e.target.value })} />
-                </div>
+                <BarnClientPicker
+                  id="fe-client"
+                  clients={clients}
+                  billingClientId={draft.billingClientId}
+                  clientName={draft.clientName}
+                  onPick={(billingClientId, clientName) => setDraft({ ...draft, billingClientId, clientName })}
+                  onName={(clientName) => setDraft({ ...draft, clientName, billingClientId: "" })}
+                />
               ) : null}
               <div className="rp-field">
                 <label htmlFor="fe-donor">Donor mare</label>

@@ -21,14 +21,19 @@ import {
   TRANSFER_LABEL,
 } from "./labels";
 import FrozenEmbryos from "./FrozenEmbryos";
+import IcsiSessions from "./IcsiSessions";
 import SchemaNotice from "./SchemaNotice";
 import Walkthrough from "./Walkthrough";
+import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
+import { ServiceFields, ServicePills } from "./ServiceMode";
+import { matchesServiceFilter, servicePayload, withServiceFields } from "./service";
 import type {
   AlertLevel,
   EmbryoTransfer,
   EtOutcome,
   Foaling,
   FrozenEmbryo,
+  IcsiSession,
   Mare,
   MareRole,
   Overview,
@@ -37,6 +42,7 @@ import type {
   Reminder,
   ReminderStatus,
   ReproStatus,
+  ServiceMode,
   TransferType,
   WatchLog,
 } from "./types";
@@ -48,6 +54,7 @@ const TABS = [
   { id: "reminders", label: "Reminders" },
   { id: "foaling", label: "Foaling" },
   { id: "et-recips", label: "ET & Recips" },
+  { id: "icsi", label: "ICSI Sessions" },
   { id: "frozen", label: "Frozen Embryos" },
 ] as const;
 
@@ -78,6 +85,8 @@ export default function ReproductionPage() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [pregnancies, setPregnancies] = useState<Pregnancy[]>([]);
   const [frozen, setFrozen] = useState<FrozenEmbryo[]>([]);
+  const [icsi, setIcsi] = useState<IcsiSession[]>([]);
+  const clients = useBarnClients(stableId);
   const [walkOpen, setWalkOpen] = useState(false);
   const [enrollNotice, setEnrollNotice] = useState("");
   const navigate = useNavigate();
@@ -94,16 +103,18 @@ export default function ReproductionPage() {
       api.reminders(),
       api.pregnancies(),
       api.frozenEmbryos().catch(() => ({ items: [] as FrozenEmbryo[] })),
+      api.icsiSessions().catch(() => ({ sessions: [] as IcsiSession[] })),
     ])
-      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, frozenBody]) => {
+      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, frozenBody, icsiBody]) => {
         setSchema(false);
         setOverview(ov);
-        setMares(mareBody.mares ?? []);
-        setRecips(recipBody.recips ?? []);
-        setEts(etBody.embryoTransfers ?? []);
+        setMares((mareBody.mares ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
+        setRecips((recipBody.recips ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
+        setEts((etBody.embryoTransfers ?? []).map((et) => withServiceFields(et as unknown as Record<string, unknown>) as EmbryoTransfer));
         setReminders(remBody.reminders ?? []);
         setPregnancies(pregBody.pregnancies ?? []);
         setFrozen(frozenBody.items ?? []);
+        setIcsi(icsiBody.sessions ?? []);
       })
       .catch((reason) => {
         if (isSchemaPending(reason)) setSchema(true);
@@ -152,7 +163,7 @@ export default function ReproductionPage() {
         <div>
           <p className="rp-kicker">{active?.name ?? "Stable"} · Reproduction</p>
           <h1>Reproduction & foaling</h1>
-          <p>Cooled AI, frozen AI, live cover, mare checks, ultrasound AI, and foaling. Embryo transfer and frozen inventory sit alongside.</p>
+          <p>In-house ranch breeding plus outsourced ICSI and embryo transfer. Track donors and recips at the ranch or offsite, then freeze lab embryos into inventory.</p>
         </div>
       </header>
       <nav className="rp-tabs" aria-label="Reproduction views">
@@ -196,6 +207,7 @@ export default function ReproductionPage() {
         <MaresView
           mares={mares}
           barn={barn.items ?? []}
+          clients={clients}
           notice={enrollNotice}
           onDismissNotice={() => setEnrollNotice("")}
           onReloadBarn={() => barn.reload()}
@@ -230,6 +242,26 @@ export default function ReproductionPage() {
             />
           )}
         </>
+      ) : null}
+      {!schema && tab === "icsi" ? (
+        <IcsiSessions
+          sessions={icsi}
+          mares={mares}
+          clients={clients}
+          onSave={async (body, id) => {
+            if (id) await api.patchIcsiSession(id, body);
+            else await api.createIcsiSession(body);
+            load();
+          }}
+          onDelete={async (id) => {
+            await api.deleteIcsiSession(id);
+            load();
+          }}
+          onFreeze={async (id, body) => {
+            await api.freezeIcsiSession(id, body);
+            load();
+          }}
+        />
       ) : null}
       {!schema && tab === "frozen" ? (
         <FrozenEmbryos
@@ -342,13 +374,15 @@ function OverviewView({
 function MaresView({
   mares,
   barn,
+  clients,
   notice,
   onDismissNotice,
   onReloadBarn,
   onEnroll,
 }: {
   mares: Mare[];
-  barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string }[];
+  barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string; clientName?: string; billingClientId?: string | null }[];
+  clients: ReturnType<typeof useBarnClients>;
   notice: string;
   onDismissNotice: () => void;
   onReloadBarn: () => void;
@@ -357,8 +391,15 @@ function MaresView({
   const [ownership, setOwnership] = useState("all");
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
+  const [service, setService] = useState("all");
   const [horseId, setHorseId] = useState("");
   const [enrollRole, setEnrollRole] = useState<MareRole>("broodmare");
+  const [enrollOwnership, setEnrollOwnership] = useState<"stable" | "client">("stable");
+  const [billingClientId, setBillingClientId] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [serviceMode, setServiceMode] = useState<ServiceMode>("in_house");
+  const [providerName, setProviderName] = useState("");
+  const [locationName, setLocationName] = useState("At Ranch");
   const [showAllMares, setShowAllMares] = useState(false);
   const [linking, setLinking] = useState(false);
   const [linkNotice, setLinkNotice] = useState("");
@@ -369,6 +410,7 @@ function MaresView({
     if (ownership !== "all" && mare.ownership !== ownership) return false;
     if (role !== "all" && mare.role !== role) return false;
     if (status !== "all" && mare.reproductiveStatus !== status) return false;
+    if (!matchesServiceFilter(mare.serviceMode, service)) return false;
     return true;
   });
   return (
@@ -384,7 +426,19 @@ function MaresView({
         <div className="rp-fields">
           <div className="rp-field">
             <label htmlFor="rp-enroll-horse">Horse from inventory</label>
-            <select id="rp-enroll-horse" value={candidates.some((horse) => horse.id === horseId) ? horseId : ""} onChange={(e) => setHorseId(e.target.value)}>
+            <select
+              id="rp-enroll-horse"
+              value={candidates.some((horse) => horse.id === horseId) ? horseId : ""}
+              onChange={(e) => {
+                const id = e.target.value;
+                setHorseId(id);
+                const horse = barn.find((item) => item.id === id);
+                const nextOwnership = horse?.ownership === "client" ? "client" : "stable";
+                setEnrollOwnership(nextOwnership);
+                setClientName(horse?.clientName ?? "");
+                setBillingClientId(horse?.billingClientId ?? "");
+              }}
+            >
               <option value="">Choose a mare</option>
               {candidates.map((horse) => <option key={horse.id} value={horse.id}>{horse.horseName}</option>)}
             </select>
@@ -419,8 +473,54 @@ function MaresView({
               {Object.entries(ROLE_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </div>
+          <div className="rp-field">
+            <label htmlFor="rp-enroll-own">Ownership</label>
+            <select id="rp-enroll-own" value={enrollOwnership} onChange={(e) => setEnrollOwnership(e.target.value as "stable" | "client")}>
+              <option value="stable">Stable</option>
+              <option value="client">Client</option>
+            </select>
+          </div>
+          {enrollOwnership === "client" ? (
+            <BarnClientPicker
+              id="rp-enroll-client"
+              clients={clients}
+              billingClientId={billingClientId}
+              clientName={clientName}
+              onPick={(id, name) => {
+                setBillingClientId(id);
+                setClientName(name);
+              }}
+              onName={(name) => {
+                setClientName(name);
+                setBillingClientId("");
+              }}
+            />
+          ) : null}
+          <ServiceFields
+            id="rp-enroll"
+            serviceMode={serviceMode}
+            providerName={providerName}
+            locationName={locationName}
+            onMode={setServiceMode}
+            onProvider={setProviderName}
+            onLocation={setLocationName}
+          />
         </div>
-        <button type="button" className="rp-btn is-primary" disabled={!horseId} onClick={() => void onEnroll({ memberHorseId: horseId, role: enrollRole })}>
+        <button
+          type="button"
+          className="rp-btn is-primary"
+          disabled={!horseId}
+          onClick={() =>
+            void onEnroll({
+              memberHorseId: horseId,
+              role: enrollRole,
+              ownership: enrollOwnership,
+              billingClientId: enrollOwnership === "client" ? billingClientId || null : null,
+              clientName: enrollOwnership === "client" ? clientName : "",
+              ...servicePayload({ serviceMode, providerName, locationName }),
+            })
+          }
+        >
           Enroll in reproduction
         </button>
       </section>
@@ -448,6 +548,11 @@ function MaresView({
           <option value="all">All statuses</option>
           {Object.entries(STATUS_LABEL).filter(([id]) => id !== "archived").map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
+        <select aria-label="Service" value={service} onChange={(e) => setService(e.target.value)}>
+          <option value="all">All service</option>
+          <option value="in_house">In-house</option>
+          <option value="outsourced">Outsourced</option>
+        </select>
       </div>
       <ul className="rp-list">
         {shown.map((mare) => (
@@ -457,6 +562,7 @@ function MaresView({
                 <h3>{mare.horseName}</h3>
                 <HorsePedigreeLine horse={mare} />
                 <p className="rp-muted">{mare.ownership === "client" ? mare.clientName || "Client" : "Stable"} · {ROLE_LABEL[mare.role]}</p>
+                <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
               </div>
               <span className="rp-pill">{STATUS_LABEL[mare.reproductiveStatus as ReproStatus]}</span>
             </Link>
@@ -485,6 +591,7 @@ function RecipView({ recips, names, ets }: { recips: Mare[]; names: Map<string, 
                       Sync {showDay(mare.recipSyncDate)}
                       {pairing ? ` · Donor ${names.get(pairing.donorHorseId) ?? "mare"}` : ""}
                     </p>
+                    <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
                   </div>
                   <Link className="rp-btn" to={`/workspace/reproduction/mares/${mare.memberHorseId}`}>Open</Link>
                 </li>
@@ -521,8 +628,13 @@ function EtView({
   const [transferDate, setTransferDate] = useState("");
   const [recipHorseId, setRecipHorseId] = useState("");
   const [outcome, setOutcome] = useState<EtOutcome>("pending");
+  const [serviceMode, setServiceMode] = useState<ServiceMode>("in_house");
+  const [providerName, setProviderName] = useState("");
+  const [locationName, setLocationName] = useState("");
+  const [service, setService] = useState("all");
   const donors = mares.filter((mare) => mare.role === "donor" || mare.role === "both" || mare.role === "broodmare");
   const recips = mares.filter((mare) => mare.role === "recip" || mare.role === "both");
+  const shown = ets.filter((et) => matchesServiceFilter(et.serviceMode, service));
   return (
     <>
       <section className="rp-card gx-glass">
@@ -564,6 +676,15 @@ function EtView({
               {Object.entries(ET_OUTCOME_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </div>
+          <ServiceFields
+            id="rp-et"
+            serviceMode={serviceMode}
+            providerName={providerName}
+            locationName={locationName}
+            onMode={setServiceMode}
+            onProvider={setProviderName}
+            onLocation={setLocationName}
+          />
         </div>
         <button
           type="button"
@@ -580,20 +701,29 @@ function EtView({
               transferDate: transferDate || null,
               recipHorseId: recipHorseId || null,
               outcome,
+              ...servicePayload({ serviceMode, providerName, locationName }),
             })
           }
         >
           Save embryo transfer
         </button>
       </section>
+      <div className="rp-filters">
+        <select aria-label="Transfer service" value={service} onChange={(e) => setService(e.target.value)}>
+          <option value="all">All service</option>
+          <option value="in_house">In-house</option>
+          <option value="outsourced">Outsourced</option>
+        </select>
+      </div>
       <ul className="rp-list">
-        {ets.map((et) => (
+        {shown.map((et) => (
           <li key={et.id} className="rp-row">
             <div>
               <strong>{names.get(et.donorHorseId) ?? "Donor"} → {et.recipHorseId ? names.get(et.recipHorseId) ?? "Recip" : "Unassigned"}</strong>
               <p className="rp-muted">
                 Flush {showDay(et.flushDate)} · {et.embryoCount ?? 0} embryo · Grade {et.embryoGrade ?? "—"} · {TRANSFER_LABEL[et.transferType]} · {ET_OUTCOME_LABEL[et.outcome]}
               </p>
+              <ServicePills serviceMode={et.serviceMode} providerName={et.providerName} locationName={et.locationName} />
               {et.billingChargeId ? <span className="rp-badge-billed">Billed</span> : null}
             </div>
             <div className="rp-actions">

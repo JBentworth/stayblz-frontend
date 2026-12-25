@@ -151,6 +151,31 @@
 }
 .rp-pill.is-warn { background: color-mix(in srgb, #c2410c 18%, transparent); }
 .rp-pill.is-ok { background: color-mix(in srgb, #047857 18%, transparent); }
+.rp-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rp-seg button {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--gx-surface-solid, #ffffff);
+  color: var(--gx-text, #0b1324);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rp-seg button.is-on {
+  border-color: transparent;
+  color: var(--gx-accent-ink, #ffffff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+}
+.rp-seg button:focus-visible {
+  outline: 2px solid var(--gx-accent, #0d9f74);
+  outline-offset: 2px;
+}
 .rp-filters,
 .rp-form,
 .rp-actions {
@@ -504,6 +529,7 @@
   .rp-sheet { padding: 18px 20px calc(22px + env(safe-area-inset-bottom, 0px)); }
   .rp-sheet .rp-actions,
   .rp-modal .rp-actions { grid-template-columns: 1fr; }
+  .rp-seg { grid-template-columns: 1fr; }
 }
 @media (min-width: 760px) {
   .rp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
