@@ -367,11 +367,70 @@ html[data-theme="dark"] .ai-orb.ai-ask {
 .ai-orb-msg:not(.is-user) .ai-orb-line {
   border-bottom-left-radius: 6px;
 }
+.ai-orb-thinking {
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+}
 .ai-orb-thinking .ai-orb-line {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--gx-text-2, #334155);
+}
+.ai-orb-stop,
+.ai-orb-end-voice,
+.ai-orb-voice-start {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ai-orb-stop {
+  width: auto;
+  border: 0;
+  background: var(--gx-field, rgba(15, 23, 42, 0.06));
+  color: var(--gx-text, #0b1324);
+}
+.ai-orb-voice-live {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.ai-orb-voice-live p {
+  margin: 0;
+  font-weight: 650;
+}
+.ai-orb-voicebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 0;
+  background: var(--gx-surface-solid, #ffffff);
+}
+.ai-orb-voicebar-status {
+  margin: 0;
+  min-width: 0;
+  font-weight: 650;
+  color: var(--gx-text-2, #334155);
+}
+.ai-orb-voice-start {
+  width: 100%;
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+  background: var(--gx-field, rgba(15, 23, 42, 0.04));
+  color: var(--gx-text, #0b1324);
+}
+.ai-orb-end-voice {
+  width: auto;
+  min-width: 112px;
+  border: 0;
+  background: #0b1324;
+  color: #ffffff;
 }
 .ai-orb-think-dots {
   display: inline-flex;

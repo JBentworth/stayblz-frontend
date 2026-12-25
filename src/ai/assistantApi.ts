@@ -2,6 +2,13 @@ import { api, ApiError } from "../api";
 import { aiApi } from "./api";
 import { isMissingRoute } from "./contract";
 import { parseAssistantTurn, parseProactive, parseReminder, type AssistantReminder, type AssistantTurn } from "./assistantParse";
+import {
+  readAssistantChatStream,
+  streamUnavailable,
+  type AssistantChatPayload,
+  type AssistantHistoryTurn,
+  type AssistantStreamHandlers,
+} from "./assistantStream";
 
 export const ASSISTANT_CHAT_TIMEOUT_MS = 60_000;
 const LOCAL_REMINDERS = "stayblz.ai.reminders";
@@ -14,7 +21,26 @@ export type AssistantChatBody = {
   pageContext?: Record<string, string>;
   barnOffice?: boolean;
   stableId?: string;
+  history?: AssistantHistoryTurn[];
+  signal?: AbortSignal;
 };
+
+function chatPayload(body: AssistantChatBody) {
+  return {
+    message: body.message,
+    threadId: body.threadId ?? null,
+    conversationId: body.threadId ?? null,
+    pathname: body.pathname,
+    route: body.pathname,
+    search: body.search ?? "",
+    pageContext: body.pageContext ?? {},
+    history: body.history ?? [],
+  };
+}
+
+function aborted(error: unknown, signal?: AbortSignal) {
+  return !!signal?.aborted || (error instanceof DOMException && error.name === "AbortError");
+}
 
 /** A missing assistant route can fall back. A 503, timeout, or network error is a real send failure. */
 function missing(error: unknown): boolean {
@@ -54,20 +80,14 @@ export const assistantApi = {
   chat: async (body: AssistantChatBody): Promise<AssistantTurn> => {
     try {
       const turn = parseAssistantTurn(
-        await api.post<unknown>(
-          "/api/ai/assistant/chat",
-          {
-            message: body.message,
-            threadId: body.threadId ?? null,
-            pathname: body.pathname,
-            search: body.search ?? "",
-            pageContext: body.pageContext ?? {},
-          },
-          { timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS },
-        ),
+        await api.post<unknown>("/api/ai/assistant/chat", chatPayload(body), {
+          timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS,
+          signal: body.signal,
+        }),
       );
       if (turn) return turn;
     } catch (error) {
+      if (aborted(error, body.signal)) throw error;
       if (!missing(error) && !(error instanceof ApiError && error.status === 402)) throw error;
       if (error instanceof ApiError && error.status === 402) throw error;
     }
@@ -78,7 +98,7 @@ export const assistantApi = {
           await api.post<unknown>(
             "/api/workspace/billing/assistant/chat",
             { message: body.message, threadId: body.threadId ?? null },
-            { timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS, headers: stableHeaders(body.stableId) },
+            { timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS, headers: stableHeaders(body.stableId), signal: body.signal },
           ),
           "anna",
         );
@@ -111,6 +131,29 @@ export const assistantApi = {
 
     throw new ApiError(503, ASSISTANT_SEND_FAILED, "assistant_unavailable");
   },
+
+  chatTurn: async (body: AssistantChatBody, handlers: AssistantStreamHandlers = {}): Promise<AssistantTurn> => {
+    let sawDelta = false;
+    try {
+      return await readAssistantChatStream(
+        chatPayload(body) as AssistantChatPayload,
+        {
+          onStatus: handlers.onStatus,
+          onDelta: (text) => {
+            sawDelta = true;
+            handlers.onDelta?.(text);
+          },
+        },
+        body.signal,
+      );
+    } catch (error) {
+      if (aborted(error, body.signal)) throw error;
+      if (error instanceof ApiError && error.status === 402) throw error;
+      if (!sawDelta && streamUnavailable(error)) return assistantApi.chat(body);
+      throw error;
+    }
+  },
+
 
   confirm: async (pending: { id: string; source: "assistant" | "anna" }, stableId?: string) => {
     if (pending.source === "anna" && stableId) {
