@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import { isAbortError } from "./cardDisplay";
-import PickCard, { BlackTypeBlock } from "./PickCard";
+import PickCard from "./PickCard";
 import RaceEntries from "./RaceEntries";
-import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
+import TargetCard from "./TargetCard";
 import {
   attachWatchPicks,
   publishedLabel,
@@ -35,25 +34,6 @@ import {
   type ScoutRuleId,
   type ScoutRules,
 } from "./scoutRules";
-
-const TARGET_STATUSES: { status: PipelineStatus; label: string }[] = [
-  { status: "watching", label: "Watching" },
-  { status: "shortlisted", label: "Targeting" },
-  { status: "claimed", label: "Claimed" },
-  { status: "dismissed", label: "Passed" },
-];
-
-function countdown(entry: ClaimEntry): string {
-  if (!entry.postTime.includes("T")) return "";
-  const at = Date.parse(entry.postTime);
-  if (!Number.isFinite(at)) return "";
-  const minutes = Math.round((at - Date.now()) / 60000);
-  if (minutes < 0) return "Posted";
-  if (minutes < 60) return `${minutes} min to post`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ${minutes % 60}m to post`;
-  return `${Math.floor(hours / 24)}d to post`;
-}
 
 function blankBoard(picks: ClaimEntry[]): ScoutBoard {
   return {
@@ -397,75 +377,21 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
             <p className="cg-copy">No targets yet. Watch &amp; Alert on a pick saves that horse here.</p>
           ) : (
             <ol className="cg-target-list">
-              {(watch ?? []).map((item) => {
-                const entry = item.entry;
-                const status = TARGET_STATUSES.some((row) => row.status === entry.status) ? entry.status : "watching";
-                const notesOpen = openNotes === item.id;
-                return (
-                  <li key={item.id} className="cg-target gx-glass">
-                    <div className="cg-target-top">
-                      <strong>{item.horseName}</strong>
-                      <span className="cg-status-pill">{TARGET_STATUSES.find((row) => row.status === status)?.label ?? "Watching"}</span>
-                    </div>
-                    <p className="cg-pick-strip">
-                      {[
-                        countdown(entry),
-                        entry.track,
-                        entry.raceNumber ? `Race ${entry.raceNumber}` : "",
-                        entry.raceDate ? fmtDayOrDate(entry.raceDate) : "",
-                        entry.postTimeLocal || entry.postTime,
-                      ].filter(Boolean).join(" · ")}
-                    </p>
-                    <BlackTypeBlock entry={entry} />
-                    {entry.track ? <TrackTrainers track={entry.track} /> : null}
-                    <button
-                      type="button"
-                      className={`cg-watch${item.postTimeAlert ? " is-on" : ""}`}
-                      aria-pressed={item.postTimeAlert}
-                      disabled={busy === item.id}
-                      onClick={() => void onAlert(item, !item.postTimeAlert)}
-                    >
-                      {item.postTimeAlert ? "Alert on · day of and 10 min before post" : "Alert off · day of and 10 min before post"}
-                    </button>
-                    <div className="cg-status-row" role="group" aria-label={`Claim status for ${item.horseName}`}>
-                      {TARGET_STATUSES.map((row) => (
-                        <button
-                          key={row.status}
-                          type="button"
-                          className="cg-status-btn"
-                          aria-pressed={status === row.status}
-                          disabled={busy === item.id}
-                          onClick={() => void onStatus(item, row.status)}
-                        >
-                          {row.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="cg-pick-actions">
-                      <button type="button" className="cg-quiet-link" aria-expanded={notesOpen} onClick={() => setOpenNotes(notesOpen ? "" : item.id)}>
-                        Barn and vet notes
-                      </button>
-                      <button type="button" className="cg-quiet-link" disabled={busy === item.id} onClick={() => void onRemove(item)}>
-                        Remove
-                      </button>
-                    </div>
-                    {notesOpen ? (
-                      <div className="cg-notes">
-                        <label>
-                          Notes
-                          <textarea
-                            value={drafts[item.id] ?? item.notes}
-                            onChange={(event) => setDrafts((prev) => ({ ...prev, [item.id]: event.target.value }))}
-                          />
-                        </label>
-                        <button type="button" className="cg-watch" disabled={busy === item.id} onClick={() => void saveNotes(item)}>
-                          Save notes
-                        </button>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
+              {(watch ?? []).map((item) => (
+                <TargetCard
+                  key={item.id}
+                  item={item}
+                  busy={busy === item.id}
+                  notesOpen={openNotes === item.id}
+                  notesDraft={drafts[item.id] ?? item.notes}
+                  onAlert={(on) => void onAlert(item, on)}
+                  onStatus={(status) => void onStatus(item, status)}
+                  onToggleNotes={() => setOpenNotes(openNotes === item.id ? "" : item.id)}
+                  onNotesDraft={(value) => setDrafts((prev) => ({ ...prev, [item.id]: value }))}
+                  onSaveNotes={() => void saveNotes(item)}
+                  onRemove={() => void onRemove(item)}
+                />
+              ))}
             </ol>
           )}
         </section>

@@ -162,9 +162,15 @@ export type ClaimEntry = {
   age: number | null;
   /** Short sex word, such as Colt. Blank when the payload did not send a sex. */
   sexLabel: string;
+  /** Combined sex and age, such as `Filly — 4yo`. Blank when the payload omitted it. */
+  sexAgeLabel: string;
   breeding: BreedingKind;
   /** In-app path, including the follow prompt, when the payload sent a Stayblz profile. */
   profilePath: string;
+  /** Equibase horse profile URL from the row or scout brief. Blank when none was sent. */
+  equibaseUrl: string;
+  /** Weekly pick score when the snapshot sent one. */
+  pickScore: number | null;
   ownBlackType: boolean;
   ownBlackTypeText: string;
   damBlackType: boolean;
@@ -884,8 +890,11 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     scoutBrief,
     age: facts.age,
     sexLabel: facts.sexLabel,
+    sexAgeLabel: pick(flat, ["sexAgeLabel", "sex_age_label"]),
     breeding: facts.breeding,
     profilePath: facts.profilePath,
+    equibaseUrl: httpUrl(flat.equibaseUrl ?? flat.equibase_url) || scoutBrief?.equibaseUrl || "",
+    pickScore: num(flat.pickScore ?? flat.pick_score),
     ownBlackType: facts.ownBlackType,
     ownBlackTypeText: facts.ownBlackTypeText,
     damBlackType: facts.damBlackType,
@@ -1000,7 +1009,7 @@ function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown
     whyPills: pills,
     whySummary: pick(flat, ["whySummary", "why_summary"]) || (value ? pick(value, ["whySummary", "why_summary"]) : ""),
     firstDamText: pick(flat, ["firstDamText", "first_dam_text"]) || (value ? pick(value, ["firstDamText", "first_dam_text"]) : ""),
-    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"]) || (sales ? pick(sales, ["text", "summary", "line"]) : ""),
+    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"]) || (sales ? pick(sales, ["text", "summary", "line", "salesPq", "sales_pq"]) : ""),
   };
 }
 
@@ -1969,8 +1978,11 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     scoutBrief: readBrief(obj.scoutBrief ?? obj.scout_brief ?? obj, ["id", "briefId", "brief_id", "scoutBriefId", "scout_brief_id"]),
     age: null,
     sexLabel: "",
+    sexAgeLabel: "",
     breeding: "",
     profilePath: "",
+    equibaseUrl: "",
+    pickScore: null,
     ownBlackType: false,
     ownBlackTypeText: "",
     damBlackType: false,
@@ -2038,7 +2050,7 @@ export function parseWatchItem(value: unknown): WatchItem | null {
 
 export function parseWatchlist(value: unknown): WatchItem[] | null {
   const obj = record(value);
-  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.horses ?? obj.entries : null;
+  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.targets ?? obj.horses ?? obj.entries : null;
   if (!Array.isArray(list)) return null;
   return list.flatMap((item) => {
     const row = record(item);
