@@ -1688,6 +1688,16 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   border-radius: 50%;
   background: var(--gx-text);
 }
+.cg-choice.is-toggle[aria-pressed="true"] .cg-choice-mark::after {
+  width: 5px;
+  height: 9px;
+  margin-top: -1px;
+  border-radius: 0;
+  border: solid var(--gx-text);
+  border-width: 0 1.5px 1.5px 0;
+  background: transparent;
+  transform: rotate(45deg);
+}
 .cg-choice-label { min-width: 0; overflow-wrap: anywhere; }
 .cg-choice-count { color: var(--gx-muted); font-variant-numeric: tabular-nums; }
 .cg-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }

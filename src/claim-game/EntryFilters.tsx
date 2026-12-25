@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { RaceKind, RaceKindCounts, RaceSex, RaceSignal, RaceSort } from "./raceEntryRules";
-import { RACE_PAGE_SIZES, RACE_SIGNALS, type RacePageSize } from "./raceEntryRules";
+import { RACE_PAGE_SIZES, RACE_SEXES, RACE_SIGNALS, type RacePageSize } from "./raceEntryRules";
 
 export const RACE_SORTS: { id: RaceSort; label: string }[] = [
   { id: "hottest", label: "Hottest claims first" },
@@ -14,14 +14,6 @@ const RACE_CHOICES: { id: RaceKind; label: string }[] = [
   { id: "claiming", label: "Claiming only" },
   { id: "open", label: "Non-claiming" },
 ];
-
-const SEX_CHOICES: { id: RaceSex; label: string }[] = [
-  { id: "", label: "Any sex" },
-  { id: "fm", label: "Mares & Fillies" },
-  { id: "ce", label: "Colts & Entires" },
-  { id: "gelding", label: "Geldings" },
-];
-
 
 function shellTheme(): "light" | "dark" {
   if (typeof document === "undefined") return "light";
@@ -312,22 +304,34 @@ function DropList({
   );
 }
 
-function SignalChoices({
+function toggleValue<T extends string>(selected: T[], id: T, order: T[]): T[] {
+  const next = selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id];
+  return order.filter((item) => next.includes(item));
+}
+
+function MultiChoices<T extends string>({
+  label,
+  anyLabel,
   selected,
+  options,
   onChange,
 }: {
-  selected: RaceSignal[];
-  onChange: (signals: RaceSignal[]) => void;
+  label: string;
+  anyLabel: string;
+  selected: T[];
+  options: { id: T; label: string }[];
+  onChange: (next: T[]) => void;
 }) {
+  const order = options.map((option) => option.id);
   return (
     <div className="cg-field">
-      <span className="cg-micro">Signals & Black Type</span>
-      <div className="cg-choice-list" role="group" aria-label="Signals & Black Type">
+      <span className="cg-micro">{label}</span>
+      <div className="cg-choice-list" role="group" aria-label={label}>
         <button type="button" className="cg-choice is-toggle" aria-pressed={selected.length === 0} onClick={() => onChange([])}>
           <span className="cg-choice-mark" aria-hidden="true" />
-          <span className="cg-choice-label">Any</span>
+          <span className="cg-choice-label">{anyLabel}</span>
         </button>
-        {RACE_SIGNALS.map((option) => {
+        {options.map((option) => {
           const on = selected.includes(option.id);
           return (
             <button
@@ -335,7 +339,7 @@ function SignalChoices({
               type="button"
               className="cg-choice is-toggle"
               aria-pressed={on}
-              onClick={() => onChange(on ? selected.filter((item) => item !== option.id) : [...selected, option.id])}
+              onClick={() => onChange(toggleValue(selected, option.id, order))}
             >
               <span className="cg-choice-mark" aria-hidden="true" />
               <span className="cg-choice-label">{option.label}</span>
@@ -365,7 +369,7 @@ export function FiltersDrawer({
   minClaim,
   maxClaim,
   sire,
-  sex,
+  sexes,
   signals,
   tracks,
   dates,
@@ -377,7 +381,7 @@ export function FiltersDrawer({
   onMinClaim,
   onMaxClaim,
   onSire,
-  onSex,
+  onSexes,
   onSignals,
   onClear,
   onApply,
@@ -391,7 +395,7 @@ export function FiltersDrawer({
   minClaim: number | null;
   maxClaim: number | null;
   sire: string;
-  sex: RaceSex;
+  sexes: RaceSex[];
   signals: RaceSignal[];
   tracks: string[];
   dates: { value: string; label: string }[];
@@ -403,7 +407,7 @@ export function FiltersDrawer({
   onMinClaim: (value: number | null) => void;
   onMaxClaim: (value: number | null) => void;
   onSire: (value: string) => void;
-  onSex: (value: RaceSex) => void;
+  onSexes: (value: RaceSex[]) => void;
   onSignals: (value: RaceSignal[]) => void;
   onClear: () => void;
   onApply: () => void;
@@ -549,8 +553,8 @@ export function FiltersDrawer({
                 </>
               ) : null}
             </div>
-            <Choices label="Sex" value={sex} options={SEX_CHOICES} onChange={(id) => onSex(id as RaceSex)} />
-            <SignalChoices selected={signals} onChange={onSignals} />
+            <MultiChoices label="Sex" anyLabel="Any sex" selected={sexes} options={RACE_SEXES} onChange={onSexes} />
+            <MultiChoices label="Signals & Black Type" anyLabel="Any" selected={signals} options={RACE_SIGNALS} onChange={onSignals} />
           </SheetSection>
         </div>
         <footer className="cg-filter-foot">
