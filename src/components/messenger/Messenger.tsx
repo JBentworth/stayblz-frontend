@@ -13,17 +13,11 @@ import { CHAT_NAME, TEAM_CHAT_NAME } from "./brand";
 import { startChatCall } from "./callLink";
 import { ChatApiContext, ChatMediaReadyContext } from "./ChatAvatar";
 import { afterShellIdle } from "../../shellIdle";
-import ChatInfo from "./ChatInfo";
-import ChatSettingsDialog from "./ChatSettingsDialog";
 import ChatSidebar, { type ChatAction } from "./ChatSidebar";
 import ChatThread from "./ChatThread";
 import { notifyChatsChanged, peopleApi, useChatApi } from "./chatApi";
 import { setChatLimits, type StagedFile } from "./files";
-import ForwardDialog from "./ForwardDialog";
-import { ChatLimitsDialog } from "./ChatLimits";
 import InviteAccept from "./InviteAccept";
-import NewChatDialog from "./NewChatDialog";
-import PeoplePanel from "./PeoplePanel";
 import { AddPeopleDialog, FolderNameDialog, MuteDialog, RenameDialog } from "./SmallDialogs";
 import type { ChatFolder, ChatMessage, ChatMode, ChatPreview, ChatSettings, ThreadResponse } from "./types";
 import { useChatList } from "./useChatList";
@@ -37,6 +31,12 @@ import "./chat-extras.css";
 
 // Only a few accounts can open it, so its code loads on first use.
 const ScheduledUpdates = lazy(() => import("./ScheduledUpdates"));
+const ChatInfo = lazy(() => import("./ChatInfo"));
+const ChatSettingsDialog = lazy(() => import("./ChatSettingsDialog"));
+const ForwardDialog = lazy(() => import("./ForwardDialog"));
+const ChatLimitsDialog = lazy(() => import("./ChatLimits").then((m) => ({ default: m.ChatLimitsDialog })));
+const NewChatDialog = lazy(() => import("./NewChatDialog"));
+const PeoplePanel = lazy(() => import("./PeoplePanel"));
 
 /** The app fills the window under the site header, so the message box is always on screen. */
 function useFitToWindow() {
@@ -175,18 +175,24 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
   }, [stableParam, mode, stables, stable?.id, select, search, setSearch]);
 
   useEffect(() => {
+    if (list.status !== "ready" && list.status !== "error") return;
     const c = new AbortController();
-    // Folders and profile run with the chat list; the list paints as soon as /api/messages returns.
-    void Promise.allSettled([
-      peopleApi.folders(c.signal).then((d) => !c.signal.aborted && setFolders(Array.isArray(d?.folders) ? d.folders : [])),
-      peopleApi.profile(c.signal).then((d) => {
-        if (c.signal.aborted) return;
-        setChatLimits(d?.limits);
-        setCanSchedule(d?.scheduledUpdates === true);
-      }),
-    ]);
-    return () => c.abort();
-  }, []);
+    // Paint the chat list first. Folders and profile are secondary and wait until that list is up.
+    const stopIdle = afterShellIdle(() => {
+      void Promise.allSettled([
+        peopleApi.folders(c.signal).then((d) => !c.signal.aborted && setFolders(Array.isArray(d?.folders) ? d.folders : [])),
+        peopleApi.profile(c.signal).then((d) => {
+          if (c.signal.aborted) return;
+          setChatLimits(d?.limits);
+          setCanSchedule(d?.scheduledUpdates === true);
+        }),
+      ]);
+    }, 180);
+    return () => {
+      stopIdle();
+      c.abort();
+    };
+  }, [list.status]);
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(""), 3200);
@@ -567,7 +573,13 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
           onNewFolder={(assignTo) => setDialog({ kind: "folder", assignTo })}
           onAction={onAction}
           openPeople={peopleSignal}
-          people={team ? undefined : <PeoplePanel onOpen={(data) => opened(data, { invite: false })} />}
+          people={
+            team ? undefined : (
+              <Suspense fallback={null}>
+                <PeoplePanel onOpen={(data) => opened(data, { invite: false })} />
+              </Suspense>
+            )
+          }
           notice={!team ? <InviteAccept onJoined={(id) => open(id)} /> : null}
         />
 
@@ -617,41 +629,43 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
 
         {showInfo && thread.thread && (
           <div className="mx-info-pane">
-            <ChatInfo
-              key={thread.thread.id}
-              mode={mode}
-              thread={thread.thread}
-              chatApi={chatApi}
-              folders={folders}
-              userId={user?.id ?? ""}
-              inviteOpen={inviteOpen}
-              onClose={() => toggleInfo(false)}
-              onSetting={(changes) => thread.thread && void applySetting(thread.thread, changes)}
-              onMute={() => thread.thread && setDialog({ kind: "mute", chat: thread.thread })}
-              onLeave={() => thread.thread && void leave(thread.thread)}
-              onBlock={(on) => void block(on)}
-              onAddPeople={() => setDialog({ kind: "add" })}
-              onRemoveMember={(id, who) => void removeMember(id, who)}
-              onMessageMember={(id) => void messageMember(id)}
-              onRename={() => setDialog({ kind: "rename" })}
-              onPhotoChanged={(photo) => {
-                const id = thread.thread!.id;
-                thread.setThread((old) => (old && old.id === id ? { ...old, photo } : old));
-                list.patch(id, { photo });
-                setToast(photo ? "Group photo updated." : "Group photo removed.");
-              }}
-              onSearch={() => {
-                if (narrowInfo()) toggleInfo(false);
-                setSearchSignal((n) => n + 1);
-              }}
-              onPinned={() => setPinnedSignal((n) => n + 1)}
-              onJump={jumpTo}
-              onOpenImage={(m, _url, all) => setViewer({ list: all?.length ? all : [m], start: m.id })}
-              onAbout={() => setDialog({ kind: "about" })}
-              onNewFolder={() => setDialog({ kind: "folder", assignTo: thread.thread!.id })}
-              onError={setToast}
-              fileLoader={fileLoader}
-            />
+            <Suspense fallback={null}>
+              <ChatInfo
+                key={thread.thread.id}
+                mode={mode}
+                thread={thread.thread}
+                chatApi={chatApi}
+                folders={folders}
+                userId={user?.id ?? ""}
+                inviteOpen={inviteOpen}
+                onClose={() => toggleInfo(false)}
+                onSetting={(changes) => thread.thread && void applySetting(thread.thread, changes)}
+                onMute={() => thread.thread && setDialog({ kind: "mute", chat: thread.thread })}
+                onLeave={() => thread.thread && void leave(thread.thread)}
+                onBlock={(on) => void block(on)}
+                onAddPeople={() => setDialog({ kind: "add" })}
+                onRemoveMember={(id, who) => void removeMember(id, who)}
+                onMessageMember={(id) => void messageMember(id)}
+                onRename={() => setDialog({ kind: "rename" })}
+                onPhotoChanged={(photo) => {
+                  const id = thread.thread!.id;
+                  thread.setThread((old) => (old && old.id === id ? { ...old, photo } : old));
+                  list.patch(id, { photo });
+                  setToast(photo ? "Group photo updated." : "Group photo removed.");
+                }}
+                onSearch={() => {
+                  if (narrowInfo()) toggleInfo(false);
+                  setSearchSignal((n) => n + 1);
+                }}
+                onPinned={() => setPinnedSignal((n) => n + 1)}
+                onJump={jumpTo}
+                onOpenImage={(m, _url, all) => setViewer({ list: all?.length ? all : [m], start: m.id })}
+                onAbout={() => setDialog({ kind: "about" })}
+                onNewFolder={() => setDialog({ kind: "folder", assignTo: thread.thread!.id })}
+                onError={setToast}
+                fileLoader={fileLoader}
+              />
+            </Suspense>
           </div>
         )}
 
@@ -662,18 +676,22 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
         )}
 
         {dialog?.kind === "new" && user && (
-          <NewChatDialog mode={mode} chatApi={chatApi} userId={user.id} onClose={() => setDialog(null)} onOpened={opened} />
+          <Suspense fallback={null}>
+            <NewChatDialog mode={mode} chatApi={chatApi} userId={user.id} onClose={() => setDialog(null)} onOpened={opened} />
+          </Suspense>
         )}
         {dialog?.kind === "settings" && (
-          <ChatSettingsDialog
-            name={name}
-            folders={folders}
-            onNewFolder={() => setDialog({ kind: "folder" })}
-            onRenameFolder={(f) => setDialog({ kind: "folder", folder: f })}
-            onDeleteFolder={deleteFolder}
-            onAbout={() => setDialog({ kind: "about" })}
-            onClose={() => setDialog(null)}
-          />
+          <Suspense fallback={null}>
+            <ChatSettingsDialog
+              name={name}
+              folders={folders}
+              onNewFolder={() => setDialog({ kind: "folder" })}
+              onRenameFolder={(f) => setDialog({ kind: "folder", folder: f })}
+              onDeleteFolder={deleteFolder}
+              onAbout={() => setDialog({ kind: "about" })}
+              onClose={() => setDialog(null)}
+            />
+          </Suspense>
         )}
         {dialog?.kind === "folder" && (
           <FolderNameDialog
@@ -707,18 +725,20 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
           />
         )}
         {dialog?.kind === "forward" && chatId && (
-          <ForwardDialog
-            chatApi={chatApi}
-            fromId={chatId}
-            message={dialog.message}
-            chats={list.items}
-            onClose={() => setDialog(null)}
-            onDone={(n) => {
-              setDialog(null);
-              setToast(n > 1 ? `Forwarded to ${n} chats.` : "Forwarded.");
-              notifyChatsChanged();
-            }}
-          />
+          <Suspense fallback={null}>
+            <ForwardDialog
+              chatApi={chatApi}
+              fromId={chatId}
+              message={dialog.message}
+              chats={list.items}
+              onClose={() => setDialog(null)}
+              onDone={(n) => {
+                setDialog(null);
+                setToast(n > 1 ? `Forwarded to ${n} chats.` : "Forwarded.");
+                notifyChatsChanged();
+              }}
+            />
+          </Suspense>
         )}
         {dialog?.kind === "add" && thread.thread && (
           <AddPeopleDialog
@@ -733,7 +753,11 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
             }}
           />
         )}
-        {dialog?.kind === "about" && <ChatLimitsDialog onClose={() => setDialog(null)} />}
+        {dialog?.kind === "about" && (
+          <Suspense fallback={null}>
+            <ChatLimitsDialog onClose={() => setDialog(null)} />
+          </Suspense>
+        )}
         {dialog?.kind === "schedule" && (
           <Suspense fallback={null}>
             <ScheduledUpdates

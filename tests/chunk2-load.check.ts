@@ -13,6 +13,16 @@ test("challenge leaderboard paints the active division before the other boards",
   assert.match(source, /fetchLeaderboard\(firstDivision/);
   assert.match(source, /fetchYearPoolPayouts/);
   assert.equal(source.includes("await fetchActiveQuarter"), false);
+  assert.equal(source.includes("missing.map((id) => fetchLeaderboard"), false);
+  assert.match(source, /afterShellIdle\(loadSecondary/);
+  assert.match(source, /challengeVisitKey/);
+});
+
+test("challenge year pool paints from the YTD summary without waiting on the current quarter", () => {
+  const source = readFileSync(new URL("../src/challenge/api.ts", import.meta.url), "utf8");
+  assert.match(source, /First paint uses the YTD pool only/);
+  assert.match(source, /export async function fillYearPoolCurrentQuarter/);
+  assert.match(source, /CHALLENGE_READ_FRESH_MS/);
 });
 
 test("nominations gate starts race reads without waiting on a fresh features answer", () => {
@@ -25,5 +35,6 @@ test("nominations gate starts race reads without waiting on a fresh features ans
 test("nominations shop starts with a breed instead of waiting on horse lookup", () => {
   const source = readFileSync(new URL("../src/nominations/StakesDirectory.tsx", import.meta.url), "utf8");
   assert.match(source, /return "quarter_horse"/);
-  assert.match(source, /Promise\.all\(offsets\.map/);
+  assert.match(source, /loadFirstPage/);
+  assert.doesNotMatch(source, /Promise\.all\(offsets\.map/);
 });

@@ -18,6 +18,8 @@ test("messages starts list, profile, and folders together and defers chat photos
   assert.match(messenger, /Promise\.allSettled/);
   assert.match(messenger, /peopleApi\.folders/);
   assert.match(messenger, /peopleApi\.profile/);
+  assert.match(messenger, /afterShellIdle/);
+  assert.match(messenger, /list\.status !== "ready"/);
   assert.match(messenger, /ChatMediaReadyContext/);
   assert.match(avatar, /IntersectionObserver/);
   assert.match(avatar, /mediaReady && inView/);
