@@ -98,6 +98,24 @@
   .page-note { gap: 4px; padding: 4px 2px 4px 8px; font-size: 14px; line-height: 1.25; }
 }
 #page-note-slot:empty { display: none; }
+.shell-note-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+#shell-note-slot:empty { display: none; }
+.shell-note-slot .page-note { margin: 0; }
+body:has([aria-modal="true"]) #shell-note-slot { display: none; }
+@media (max-width: 390px) {
+  .shell-note-slot { gap: 6px; }
+  .shell-note-slot .page-note {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 6px 8px 10px;
+  }
+  .shell-note-slot .page-note p { flex: 1 1 12rem; }
+}
 .brief-notice-icon {
   flex: none;
   display: grid;

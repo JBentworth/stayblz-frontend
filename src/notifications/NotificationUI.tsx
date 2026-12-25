@@ -108,13 +108,13 @@ function ToastCard({ alert, onOpen, onClose }: { alert: AppAlert; onOpen: () => 
   );
 }
 
-/** On Care and a horse profile the note sits at the top of the page, so it cannot cover the stats or the access controls. */
+/** Prefer a page slot (Care, Claim Game, horse profile, TV). Otherwise the shell slot keeps the note in the main column. The corner toast is only for pages outside the shell. */
 function NotificationNote({ pathname, onClose, onSetup }: { pathname: string; onClose: () => void; onSetup: () => void }) {
   const { search } = useLocation();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const find = () => {
-      const next = document.getElementById("page-note-slot");
+      const next = document.getElementById("page-note-slot") ?? document.getElementById("shell-note-slot");
       setSlot((current) => (current === next ? current : next));
     };
     find();

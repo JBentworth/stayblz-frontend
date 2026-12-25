@@ -22,6 +22,33 @@ function boxesOverlap(
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+async function visibleBox(page: Page, selector: string) {
+  const loc = page.locator(selector).first();
+  if ((await loc.count()) === 0 || !(await loc.isVisible())) return null;
+  return loc.boundingBox();
+}
+
+async function assertNoOverlap(
+  page: Page,
+  box: { x: number; y: number; width: number; height: number },
+  label: string,
+  width: number,
+) {
+  const targets: Array<[string, string]> = [
+    [".gx-content", "page content"],
+    [".gx-sidebar", "sidebar"],
+    [".gd-spot-ai", "Race briefing"],
+    [".nt-stack", "notification toasts"],
+    ['[aria-label="Ask Stayblz AI"]', "Stayblz AI orb"],
+    ['[aria-label="Stayblz AI message"]', "AI tip"],
+  ];
+  for (const [selector, name] of targets) {
+    const other = await visibleBox(page, selector);
+    if (!other || other.width < 2 || other.height < 2) continue;
+    expect(boxesOverlap(box, other), `${label} ${name} overlap at ${width}`).toBe(false);
+  }
+}
+
 async function mockApp(page: Page, options: { prompt?: boolean; inventory?: "ok" | "fail" } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
@@ -109,6 +136,10 @@ test("dashboard push prompt stays clear of Race briefing and the Stayblz AI orb"
     await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
     const prompt = page.getByRole("dialog", { name: /Want an alert when Daybreak runs/ });
     await expect(prompt).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator("#shell-note-slot").getByRole("dialog", { name: /Want an alert when Daybreak runs/ })).toBeVisible();
+    await expect(page.locator(".as-backdrop")).toHaveCount(0);
+    await expect(prompt).not.toHaveAttribute("aria-modal", "true");
+    expect(await prompt.evaluate((node) => getComputedStyle(node).position)).toBe("static");
     const promptBox = await prompt.boundingBox();
     const briefing = page.locator(".gd-spot-ai");
     await expect(briefing).toBeVisible();
@@ -119,6 +150,12 @@ test("dashboard push prompt stays clear of Race briefing and the Stayblz AI orb"
     expect(promptBox && briefingBox && orbBox).toBeTruthy();
     expect(boxesOverlap(promptBox!, briefingBox!), `Race briefing overlap at ${width}`).toBe(false);
     expect(boxesOverlap(promptBox!, orbBox!), `Stayblz AI orb overlap at ${width}`).toBe(false);
+    await assertNoOverlap(page, promptBox!, "push prompt", width);
+    const note = page.getByRole("note", { name: "Turn on notifications" });
+    await expect(note).toBeVisible({ timeout: 12_000 });
+    const noteBox = await note.boundingBox();
+    expect(noteBox).toBeTruthy();
+    await assertNoOverlap(page, noteBox!, "notification note", width);
     await page.screenshot({ path: `${SHOTS}/sb066-dashboard-prompt-${width}.png` });
     await page.evaluate(() => {
       localStorage.removeItem("stayblz.alerts.promptDismissedAt");
@@ -135,6 +172,9 @@ test("workspace Turn on notifications stays clear of the Stayblz AI tip and orb"
     await page.goto("/workspace");
     const note = page.getByRole("note", { name: "Turn on notifications" });
     await expect(note).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator("#shell-note-slot").getByRole("note", { name: "Turn on notifications" })).toBeVisible();
+    await expect(page.locator("#page-note-slot")).toHaveCount(0);
+    expect(await note.evaluate((node) => getComputedStyle(node).position)).not.toBe("fixed");
     const noteBox = await note.boundingBox();
     const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
     await expect(orb).toBeVisible();
@@ -145,6 +185,7 @@ test("workspace Turn on notifications stays clear of the Stayblz AI tip and orb"
     expect(noteBox && orbBox).toBeTruthy();
     expect(boxesOverlap(noteBox!, orbBox!), `orb overlap at ${width}`).toBe(false);
     if (bubbleBox) expect(boxesOverlap(noteBox!, bubbleBox), `AI tip overlap at ${width}`).toBe(false);
+    await assertNoOverlap(page, noteBox!, "notification note", width);
     await page.screenshot({ path: `${SHOTS}/sb066-workspace-notify-${width}.png` });
   }
 });
