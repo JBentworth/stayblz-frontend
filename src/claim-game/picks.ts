@@ -177,6 +177,23 @@ export function emptyTodayCopy(nextActiveRacingDate: string | null): string {
   return "No claiming picks running today";
 }
 
+function scoreOutOf100(entry: ClaimEntry): number | null {
+  if (entry.overallScore != null) return entry.overallScore;
+  if (entry.relativeValueScore != null && entry.relativeValueScore >= 0 && entry.relativeValueScore <= 100) {
+    return entry.relativeValueScore;
+  }
+  return null;
+}
+
+function tierFromScore(score: number | null): 1 | 2 | 3 | 4 | 5 | null {
+  if (score == null) return null;
+  if (score >= 90) return 5;
+  if (score >= 75) return 4;
+  if (score >= 60) return 3;
+  if (score >= 40) return 2;
+  return 1;
+}
+
 export function valueMeterFor(entry: ClaimEntry): {
   tier: 1 | 2 | 3 | 4 | 5;
   label: string;
@@ -184,17 +201,20 @@ export function valueMeterFor(entry: ClaimEntry): {
   score: number | null;
   line: string;
 } | null {
-  if (!entry.valueTier) return null;
+  const score = scoreOutOf100(entry);
+  const tier = entry.valueTier ?? tierFromScore(score);
+  if (!tier && score == null) return null;
+  const resolvedTier = tier ?? 1;
   const label = entry.valueTierLabel || (
-    entry.valueTier === 5 ? "Rare Standout"
-      : entry.valueTier === 4 ? "Strong Value"
-        : entry.valueTier === 3 ? "Solid Value"
-          : entry.valueTier === 2 ? "Playable"
+    resolvedTier === 5 ? "Rare Standout"
+      : resolvedTier === 4 ? "Strong Value"
+        : resolvedTier === 3 ? "Solid Value"
+          : resolvedTier === 2 ? "Playable"
             : "Watchlist"
   );
   const phrase = entry.valueTierPhrase;
-  const line = [label, phrase].filter(Boolean).join(" · ");
-  return { tier: entry.valueTier, label, phrase, score: entry.relativeValueScore, line };
+  const line = score != null ? `${Math.round(score)} / 100` : [label, phrase].filter(Boolean).join(" · ");
+  return { tier: resolvedTier, label, phrase, score, line };
 }
 
 export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => ClaimEntry | null): WeeklyPicks | null {
