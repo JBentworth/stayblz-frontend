@@ -95,8 +95,9 @@ test("value meter reads all five tiers and stays off when fields are omitted", (
     assert.ok(meter);
     assert.equal(meter!.tier, row.valueTier);
     assert.equal(meter!.label, row.valueTierLabel);
-    assert.equal(meter!.line, `${row.valueTierLabel} · ${row.valueTierPhrase}`);
+    assert.equal(meter!.line, `${row.relativeValueScore} / 100`);
     assert.equal(meter!.score, row.relativeValueScore);
+    assert.equal(meter!.label, row.valueTierLabel);
   }
   const bare = parseEntry({ id: "bare-1", horseName: "Bare Horse" });
   assert.equal(valueMeterFor(bare!), null);

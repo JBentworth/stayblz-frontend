@@ -1,5 +1,8 @@
 # Rollback
 
+## Claim Game pick card value UI
+Before merge, `main` was `aa9b12f41eeac326294833d568bfb3bf978557c6`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier pick-card value meter, Yes/No black-type table without the stakes-grade strip, and why-claim pills. Older picks payloads still parse. No schema, flag, or production data change.
+
 ## Claim Game open timeout
 Before merge, `main` was `d50497ff824fb41a73dc5e2a95d56a4ff2e8e46b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 8s Claim Game status and picks abort that could show **Claim Game didn't open** while the server was still answering. `/claim-game` chunk preload, My Targets UUID attach from the picks pool, and Retry after a real status failure stay with this change until that revert. The Chiringo `scout_brief_not_found` PATCH is a backend lookup miss when the watch row has no value-entry UUID. No schema, flag, or production data change.
 
