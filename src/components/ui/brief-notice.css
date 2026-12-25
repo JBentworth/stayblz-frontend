@@ -151,13 +151,13 @@
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
 }
-/* Desktop: bottom-right of the page, in the main column, clear of the sidebar. */
+/* Desktop: bottom-left of the main column, clear of the sidebar and the Stayblz AI orb. */
 @media (min-width: 901px) {
   .corner-notes {
-    left: auto;
-    right: 16px;
+    left: max(16px, calc(var(--gx-side-w, 268px) + 16px));
+    right: auto;
     bottom: 16px;
-    align-items: flex-end;
+    align-items: flex-start;
   }
   html.has-corner-note .gx-main,
   html.has-corner-note .cm-horse-page {
@@ -168,7 +168,7 @@
 @media (max-width: 900px) {
   .corner-notes {
     left: 8px;
-    right: 8px;
+    right: 80px;
     max-width: none;
     bottom: calc(var(--gx-tabbar-space, 86px) + 8px);
     align-items: stretch;
