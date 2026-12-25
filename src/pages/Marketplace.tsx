@@ -7,6 +7,7 @@ import { canUse } from "../components/account/roles";
 import ListingForm from "../components/marketplace/ListingForm";
 import ListingDetails from "../components/marketplace/ListingDetails";
 import MessageSellerDialog from "../components/marketplace/MessageSellerDialog";
+import FollowedHorsesTab from "../components/marketplace/FollowedHorsesTab";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
 import FacebookSharePack from "../components/marketplace/FacebookSharePack";
 import ListingSelect from "../components/marketplace/ListingSelect";
@@ -82,7 +83,7 @@ function readFilters(params: URLSearchParams) {
   return out;
 }
 
-function useListings(query: string, version: number) {
+function useListings(query: string | null, version: number) {
   const [state, setState] = useState<{
     loading: boolean;
     error: string;
@@ -90,6 +91,11 @@ function useListings(query: string, version: number) {
     more: boolean;
   }>({ loading: true, error: "", listings: [], more: false });
   useEffect(() => {
+    // Followed horses uses a different list; skip the for-sale request until that tab is open.
+    if (query === null) {
+      setState({ loading: false, error: "", listings: [], more: false });
+      return;
+    }
     // A newer filter choice aborts the older request, so late answers never show.
     const c = new AbortController();
     setState((s) => ({ ...s, loading: true, error: "" }));
@@ -223,8 +229,9 @@ export default function Marketplace() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const query = filters.toString();
+  const followed = params.get("tab") === "followed";
   const [version, setVersion] = useState(0);
-  const [{ loading, error, listings, more }, setListings] = useListings(query, version);
+  const [{ loading, error, listings, more }, setListings] = useListings(followed ? null : query, version);
   const [form, setForm] = useState<{ editing: Listing | null } | null>(null);
   // The listing open in the photo gallery.
   const [viewing, setViewing] = useState<Listing | null>(null);
@@ -321,8 +328,24 @@ export default function Marketplace() {
     }
   }
 
+  function keepTab(next: URLSearchParams) {
+    if (params.get("tab") === "followed") next.set("tab", "followed");
+    return next;
+  }
+  function setMarketTab(nextTab: "sale" | "followed") {
+    setShowFilters(false);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (nextTab === "followed") next.set("tab", "followed");
+        else next.delete("tab");
+        return next;
+      },
+      { replace: true },
+    );
+  }
   function update(changes: Record<string, string>) {
-    const next = new URLSearchParams(filters);
+    const next = keepTab(new URLSearchParams(filters));
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -330,7 +353,7 @@ export default function Marketplace() {
     setParams(next, { replace: true });
   }
   function clearFilters() {
-    const next = new URLSearchParams();
+    const next = keepTab(new URLSearchParams());
     if (mine) next.set("mine", "1");
     if (filters.get("sort")) next.set("sort", filters.get("sort")!);
     setLocation("");
@@ -550,21 +573,54 @@ export default function Marketplace() {
           <h1>
             Marketplace<span>.</span>
           </h1>
-          <p>Browse horses listed by Stayblz members, or list your own.</p>
+          <p>
+            {followed
+              ? "Follow horses Stayblz members are watching, or switch back to horses for sale."
+              : "Browse horses listed by Stayblz members, or list your own."}
+          </p>
           <p className="mp-related"><Link to="/stallions">Stallions</Link></p>
         </div>
-        <button type="button" className="mp-btn mp-btn-primary mp-add" onClick={() => setForm({ editing: null })}>
-          <PlusIcon /> List a horse
-        </button>
-        <dl className="mp-stats">
-          {stats.map((s) => (
-            <div key={s.label} className="mp-stat">
-              <dt>{s.label}</dt>
-              <dd>{s.value}</dd>
-            </div>
-          ))}
-        </dl>
+        {!followed && (
+          <button type="button" className="mp-btn mp-btn-primary mp-add" onClick={() => setForm({ editing: null })}>
+            <PlusIcon /> List a horse
+          </button>
+        )}
+        {!followed && (
+          <dl className="mp-stats">
+            {stats.map((s) => (
+              <div key={s.label} className="mp-stat">
+                <dt>{s.label}</dt>
+                <dd>{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </header>
+
+      <div className="mp-tabs gx-glass" role="tablist" aria-label="Marketplace">
+        <button
+          type="button"
+          role="tab"
+          id="mp-tab-sale"
+          aria-selected={!followed}
+          aria-controls="mp-panel-sale"
+          className="mp-tab"
+          onClick={() => setMarketTab("sale")}
+        >
+          For sale
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="mp-tab-followed"
+          aria-selected={followed}
+          aria-controls="mp-panel-followed"
+          className="mp-tab"
+          onClick={() => setMarketTab("followed")}
+        >
+          Followed horses
+        </button>
+      </div>
 
       {notice && (
         <p className="mp-alert mp-alert-ok" role="status">
@@ -583,6 +639,12 @@ export default function Marketplace() {
         </p>
       )}
 
+      {followed ? (
+        <div id="mp-panel-followed" role="tabpanel" aria-labelledby="mp-tab-followed">
+          <FollowedHorsesTab />
+        </div>
+      ) : (
+        <div id="mp-panel-sale" role="tabpanel" aria-labelledby="mp-tab-sale">
       {/* ---------- Toolbar ---------- */}
       <div className="mp-toolbar gx-glass">
         <div className="mp-seg" role="group" aria-label="Which listings">
@@ -747,6 +809,8 @@ export default function Marketplace() {
           <MarketDisclaimer className="mp-footnote" />
         </section>
       </div>
+        </div>
+      )}
 
       {viewing && !form && (
         <ListingDetails listing={viewing} onClose={closeViewing} onEdit={(l) => setForm({ editing: l })} />

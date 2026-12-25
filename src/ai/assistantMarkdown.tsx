@@ -12,7 +12,8 @@ type Block =
   | { type: "h2"; children: Inline[] }
   | { type: "h3"; children: Inline[] }
   | { type: "ul"; items: Inline[][] }
-  | { type: "ol"; items: Inline[][] };
+  | { type: "ol"; items: Inline[][] }
+  | { type: "table"; headers: Inline[][]; rows: Inline[][][] };
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 const HREF_BASE = "https://stayblz-app.com";
@@ -100,6 +101,27 @@ export function parseAssistantInline(text: string, depth = 0): Inline[] {
 const BULLET = /^[ \t]{0,3}[-*•][ \t]+(\S.*)$/;
 const NUMBER = /^[ \t]{0,3}\d{1,3}[.)][ \t]+(\S.*)$/;
 const HEADING = /^[ \t]{0,3}(#{1,3})[ \t]+(\S.*?)[ \t]*#*[ \t]*$/;
+const TABLE_SEP = /^:?-{3,}:?$/;
+
+function splitTableRow(line: string): string[] | null {
+  const trimmed = line.trim();
+  if (!trimmed.includes("|")) return null;
+  let raw = trimmed;
+  if (raw.startsWith("|")) raw = raw.slice(1);
+  if (raw.endsWith("|")) raw = raw.slice(0, -1);
+  const cells = raw.split("|").map((cell) => cell.trim());
+  return cells.length ? cells : null;
+}
+
+function isTableSeparator(line: string): boolean {
+  const cells = splitTableRow(line);
+  return !!cells?.length && cells.every((cell) => TABLE_SEP.test(cell.replace(/\s+/g, "")));
+}
+
+function tableCells(line: string): Inline[][] | null {
+  const cells = splitTableRow(line);
+  return cells ? cells.map((cell) => parseAssistantInline(cell)) : null;
+}
 
 export function parseAssistantMarkdown(text: string): Block[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
@@ -112,10 +134,26 @@ export function parseAssistantMarkdown(text: string): Block[] {
     if (joined) blocks.push({ type: "p", children: parseAssistantInline(joined) });
   };
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
     const heading = HEADING.exec(line);
     const bullet = heading ? null : BULLET.exec(line);
     const numbered = heading || bullet ? null : NUMBER.exec(line);
+    const headers = !heading && !bullet && !numbered ? tableCells(line) : null;
+    if (headers && isTableSeparator(lines[i + 1] ?? "")) {
+      flushPara();
+      const rows: Inline[][][] = [];
+      i += 2;
+      while (i < lines.length) {
+        const row = tableCells(lines[i] ?? "");
+        if (!row || isTableSeparator(lines[i] ?? "")) break;
+        rows.push(row);
+        i += 1;
+      }
+      i -= 1;
+      blocks.push({ type: "table", headers, rows });
+      continue;
+    }
     if (heading) {
       flushPara();
       const level = heading[1].length <= 2 ? "h2" : "h3";
@@ -182,6 +220,30 @@ export default function AssistantMarkdown({ text }: { text: string }) {
         }
         if (block.type === "h2") return <h2 key={i}>{renderInline(block.children, String(i))}</h2>;
         if (block.type === "h3") return <h3 key={i}>{renderInline(block.children, String(i))}</h3>;
+        if (block.type === "table") {
+          return (
+            <div key={i} className="ai-orb-md-table">
+              <table>
+                <thead>
+                  <tr>
+                    {block.headers.map((cell, j) => (
+                      <th key={j}>{renderInline(cell, `${i}-h-${j}`)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, r) => (
+                    <tr key={r}>
+                      {block.headers.map((_, c) => (
+                        <td key={c}>{renderInline(row[c] ?? [], `${i}-${r}-${c}`)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
         return <p key={i}>{renderInline(block.children, String(i))}</p>;
       })}
     </div>

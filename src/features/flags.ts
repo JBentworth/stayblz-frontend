@@ -87,6 +87,8 @@ export type FeatureFlags = {
   barnAssistant: boolean;
   /** QuickBooks import. On when /api/features sends quickbooksImport or FEATURE_QUICKBOOKS_IMPORT true or "on". */
   quickbooksImport: boolean;
+  /** Reproduction and foaling. On when /api/features sends reproduction true or "on". A missing key stays off. */
+  reproduction: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -136,6 +138,7 @@ const OFF: FeatureFlags = {
   communityHorseProfile1223: false,
   barnAssistant: false,
   quickbooksImport: false,
+  reproduction: false,
 };
 
 function flagOn(value: unknown) {
@@ -253,6 +256,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.communityHorseProfile1223 = source.communityHorseProfile1223 === "on" || viteCommunityHorseProfile1223On();
   next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
   next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
+  next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
   return next;
 }
 

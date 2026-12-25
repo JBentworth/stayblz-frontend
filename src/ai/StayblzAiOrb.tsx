@@ -579,6 +579,7 @@ export default function StayblzAiOrb() {
   }
 
   function speechFailed() {
+    if (mutedRef.current) return;
     setError("Voice playback didn't start. Tap the speaker icon to try again.");
   }
 
@@ -664,6 +665,13 @@ export default function StayblzAiOrb() {
     return ok;
   }
 
+  function dropLiveAssistantLine() {
+    if (!liveLineId.current) return;
+    const liveId = liveLineId.current;
+    liveLineId.current = null;
+    setLines((all) => all.filter((line) => line.id !== liveId));
+  }
+
   function failSend(message: string, caught: unknown) {
     const fallback = personaAnna ? "Anna couldn't answer just now. Please try again." : ASSISTANT_SEND_FAILED;
     const raw = caught instanceof Error ? caught.message.trim() : "";
@@ -706,7 +714,7 @@ export default function StayblzAiOrb() {
     if (!message && attachments?.length) message = live ? "What do you see?" : "Please look at this photo.";
     if (!message) return;
     if (busy) haltTurn({ keepVoice: voiceModeRef.current });
-    unlockSpeech();
+    if (!mutedRef.current) unlockSpeech();
     listenRef.current?.stop();
     listenRef.current = null;
     markMicStopped();
@@ -762,11 +770,14 @@ export default function StayblzAiOrb() {
         onDelta: showDelta,
       });
       if (seq !== turnSeq.current) return;
-      applyTurn(turn);
-    } catch (caught) {
-      if (seq !== turnSeq.current || abort.signal.aborted || (caught instanceof DOMException && caught.name === "AbortError")) {
+      if (!turn.reply.trim()) {
+        dropLiveAssistantLine();
+        failSend(message, new ApiError(503, ASSISTANT_SEND_FAILED, "empty_reply"));
         return;
       }
+      applyTurn(turn);
+    } catch (caught) {
+      if (seq !== turnSeq.current || abort.signal.aborted) return;
       if (caught instanceof ApiError && caught.status === 402 && personaAnna) {
         const ok = await openConsentFromBlock(caught);
         if (ok) {
@@ -779,10 +790,16 @@ export default function StayblzAiOrb() {
               onDelta: showDelta,
             });
             if (seq !== turnSeq.current) return;
+            if (!turn.reply.trim()) {
+              dropLiveAssistantLine();
+              failSend(message, new ApiError(503, ASSISTANT_SEND_FAILED, "empty_reply"));
+              return;
+            }
             applyTurn(turn);
             return;
           } catch (retryCaught) {
             if (seq !== turnSeq.current || abort.signal.aborted) return;
+            dropLiveAssistantLine();
             failSend(message, retryCaught);
             return;
           }
@@ -790,16 +807,14 @@ export default function StayblzAiOrb() {
         setState("idle");
         return;
       }
-      if (liveLineId.current) {
-        const liveId = liveLineId.current;
-        liveLineId.current = null;
-        setLines((all) => all.filter((line) => line.id !== liveId));
-      }
+      dropLiveAssistantLine();
       failSend(message, caught);
     } finally {
       if (seq === turnSeq.current) {
         abortRef.current = null;
+        busyRef.current = false;
         setBusy(false);
+        setState((current) => (current === "thinking" ? "idle" : current));
       }
     }
   }
@@ -826,7 +841,11 @@ export default function StayblzAiOrb() {
     setLiveStatus("Thinking…");
     setLiveCaption(turn.reply);
     setBubble({ text: turn.reply });
-    if (voiceModeRef.current) speakVoiceReply(turn.reply);
+    if (mutedRef.current) {
+      speakingRef.current = false;
+      setState("idle");
+      if (voiceModeRef.current) finishVoiceTurn();
+    } else if (voiceModeRef.current) speakVoiceReply(turn.reply);
     else speak(turn.reply);
     if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
   }
