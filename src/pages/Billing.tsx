@@ -14,6 +14,9 @@ import { billingApi, type CatalogItem, type Invoice, type Overview, type Subscri
 import LoadNotice from "../components/load/LoadNotice";
 import { runTimed } from "../components/load/useTimedLoad";
 import "../components/billing/billing.css";
+import OwnerAnna from "../components/billing/OwnerAnna";
+import ConsentHistory from "../components/billing/ConsentHistory";
+import { useFeatures } from "../features/flags";
 
 const SECTIONS = [
   { to: "/billing", label: "Overview" },
@@ -29,6 +32,7 @@ export default function Billing() {
   const returnTo = search.get("returnTo") ?? "";
   const back = returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.includes("://") ? returnTo.slice(0, 200) : "";
   const { user } = useAuth();
+  const flags = useFeatures();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -80,6 +84,7 @@ export default function Billing() {
       </header>
       <SectionNav label="Billing sections" links={SECTIONS} />
       <TestModeNotice />
+      {flags.barnAssistant ? <OwnerAnna /> : null}
       {notice && (
         <p className="bl-ok" role="status">
           {notice}
@@ -114,8 +119,10 @@ export default function Billing() {
             <>
               {back && <p><Link to={back}>Back to your sale</Link></p>}
               <PaymentMethods data={data} onChanged={load} notify={setNotice} />
+              <ConsentHistory />
             </>
           )}
+          {section === "" && <ConsentHistory />}
         </>
       )}
       {checkout && <CheckoutDialog item={checkout} onClose={() => setCheckout(null)} onDone={load} />}

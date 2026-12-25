@@ -680,6 +680,20 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-older-card .sd-track { color: var(--gx-warn, var(--gold)); }
 
 /* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page. */
+.cm.sd .cm-hero { overflow: visible; }
+.cm.sd .cm-hero h1 {
+  position: sticky;
+  top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) * 2);
+  z-index: 21;
+  scroll-margin-top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) + 12px);
+  padding: 4px 0;
+  background: var(--gx-surface-solid);
+}
+@media (max-width: 900px) {
+  .cm.sd .cm-hero h1 {
+    top: calc(var(--gx-header-h, 58px) + 8px + env(safe-area-inset-top, 0px));
+  }
+}
 .cm.sd .cm-kicker { color: var(--gx-text-2); }
 .cm.sd .cm-pulse {
   background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));

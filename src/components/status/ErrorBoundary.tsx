@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import StatusPage, { type StatusKind } from "./StatusPage";
-import { isStaleBuildError, reloadForUpdate } from "../../staleBuild";
+import { isStaleBuildError, reloadAppForUpdate, reloadForUpdate } from "../../staleBuild";
 
 interface Props {
   children: ReactNode;
@@ -38,7 +38,7 @@ export default class ErrorBoundary extends Component<Props, State> {
    * A page file that didn't download reloads straight away (the saved copy of Stayblz makes that quick).
    */
   retry = () => {
-    if (this.state.file || this.state.tries >= 1) window.location.reload();
+    if (this.state.file || this.state.tries >= 1) void reloadAppForUpdate();
     else this.setState({ failed: null, tries: this.state.tries + 1 });
   };
 

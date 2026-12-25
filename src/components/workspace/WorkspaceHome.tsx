@@ -275,13 +275,13 @@ export default function WorkspaceHome() {
       </section>
 
       {flags.sms && texting.feature ? (
-        <section className="pf-note gx-glass" aria-labelledby="ws-sms-h">
+        <section className="paidf-note gx-glass" aria-labelledby="ws-sms-h">
           <h3 id="ws-sms-h">{texting.feature.title}</h3>
-          <p className="pf-copy">{texting.feature.priceSummary}</p>
+          <p className="paidf-copy">{texting.feature.priceSummary}</p>
           {texting.feature.approved ? (
             <PaidFeatureRecord feature={texting.feature} />
           ) : (
-            <button type="button" className="pf-go" onClick={() => void texting.ensure()}>Review Stayblz Texting</button>
+            <button type="button" className="paidf-go" onClick={() => void texting.ensure()}>Review Stayblz Texting</button>
           )}
         </section>
       ) : null}

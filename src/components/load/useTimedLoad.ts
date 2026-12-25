@@ -78,24 +78,30 @@ export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Prom
     if (held) setData(held);
     const controller = new AbortController();
     let live = true;
+    let settled = false;
     setLoading(true);
     setError("");
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     loadRef.current(controller.signal)
       .then((value) => {
-        if (!live || controller.signal.aborted) return;
+        // A finished answer stays, even if the timeout signal fired in the same moment.
+        if (!live) return;
+        settled = true;
         remember(key, value);
         setData(value);
         setError("");
       })
       .catch((reason) => {
         if (!live) return;
+        settled = true;
         if (controller.signal.aborted) setError(loadError(reason, true));
         else setError(loadError(reason, false));
       })
       .finally(() => {
         window.clearTimeout(timer);
-        if (live) setLoading(false);
+        if (!live) return;
+        setLoading(false);
+        if (!settled && !readStored(key)) setError((current) => current || "This couldn't be loaded just now.");
       });
     return () => {
       live = false;

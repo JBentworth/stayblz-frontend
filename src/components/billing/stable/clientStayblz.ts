@@ -90,12 +90,13 @@ export function mailtoHref(email: string, subject: string, body: string): string
   return `mailto:${email.trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-export function readPublicInvite(body: unknown): { barnName: string; clientName: string; status: string } {
+export function readPublicInvite(body: unknown): { barnName: string; clientName: string; status: string; valid: boolean } {
   const root = record(body);
   const invite = record(root.invite);
+  const valid = root.valid !== false && invite.valid !== false;
   const barn =
-    text(invite.barnName) || text(invite.stableName) || text(root.barnName) || text(root.stableName) || "A barn";
-  const clientName = text(invite.clientName) || text(invite.name) || text(root.clientName) || text(root.name);
-  const status = text(invite.status) || text(root.status) || "pending";
-  return { barnName: barn, clientName, status };
+    text(invite.barnName) || text(invite.stableName) || text(root.barnName) || text(root.stableName) || (valid ? "A barn" : "");
+  const clientName = text(invite.clientName) || text(invite.name) || text(root.clientName) || text(root.name) || text(root.clientFirstName);
+  const status = text(invite.status) || text(root.status) || (root.alreadyAccepted === true ? "accepted" : "pending");
+  return { barnName: barn, clientName, status, valid };
 }

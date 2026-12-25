@@ -12,11 +12,25 @@ import type { SearchResult, StallionCard as Card } from "./types";
 const TEXT_KEYS = ["q", "sire", "ancestor"] as const;
 const FLAG_KEYS = ["privateFee", "video", "inData", "saved"] as const;
 const KEYS = ["region", "feeMin", "feeMax", "availability", "method", ...TEXT_KEYS, ...FLAG_KEYS] as const;
+const DISCIPLINES = [
+  { value: "racing", label: "Racing" },
+  { value: "barrel", label: "Barrel" },
+  { value: "performance", label: "Performance" },
+] as const;
+
+/** Racing is the default Quarter Horse view. Other breeds ignore discipline. */
+function disciplineOf(params: URLSearchParams, breed: string) {
+  if (breed !== "quarter_horse") return "";
+  const value = (params.get("discipline") ?? "").trim();
+  return DISCIPLINES.some((item) => item.value === value) ? value : "racing";
+}
 
 /** Only known filters reach the request. Breed comes from the route, never from a clearable filter. */
 function queryOf(params: URLSearchParams, page: number, breed: string) {
   const out = new URLSearchParams();
   out.set("breed", breed);
+  const discipline = disciplineOf(params, breed);
+  if (discipline) out.set("discipline", discipline);
   for (const k of KEYS) {
     const v = (params.get(k) ?? "").trim();
     if (v) out.set(k, v.slice(0, 60));
@@ -189,6 +203,25 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
 
       <BreedSwitch current={breed} search={search} counts={facets.current ? counts : undefined} hideOther={otherBreed} />
       {otherBreed && <OtherBreedLinks current={breed} search={search} counts={facets.current ? counts : undefined} />}
+      {breed === "quarter_horse" && (
+        <div className="st-discipline-tabs" role="tablist" aria-label="Quarter Horse discipline">
+          {DISCIPLINES.map((item) => {
+            const on = disciplineOf(params, breed) === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={`st-discipline-tab${on ? " is-on" : ""}`}
+                onClick={() => set({ discipline: item.value === "racing" ? "" : item.value })}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <StallionsUnderWork />
 

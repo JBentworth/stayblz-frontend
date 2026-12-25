@@ -6,6 +6,9 @@ import { Icon } from "../community/ui";
 
 export const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
+/** A detail dialog stops saying Loading after this long and offers Try again. */
+export const DETAIL_TIMEOUT_MS = 15_000;
+
 export function useDetail<T>(load: () => Promise<T>) {
   const [state, setState] = useState<{ data: T | null; error: string }>({ data: null, error: "" });
   const [attempt, setAttempt] = useState(0);
@@ -14,12 +17,17 @@ export function useDetail<T>(load: () => Promise<T>) {
   useEffect(() => {
     let live = true;
     setState({ data: null, error: "" });
+    const timer = window.setTimeout(() => {
+      if (live) setState((current) => (current.data ? current : { data: null, error: "This is taking too long to load." }));
+    }, DETAIL_TIMEOUT_MS);
     loadRef
       .current()
       .then((data) => live && setState({ data, error: "" }))
-      .catch((e) => live && setState({ data: null, error: errorText(e, "This record couldn't be loaded.") }));
+      .catch((e) => live && setState({ data: null, error: errorText(e, "This record couldn't be loaded.") }))
+      .finally(() => window.clearTimeout(timer));
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
   }, [attempt]);
   return { ...state, retry: () => setAttempt((n) => n + 1) };
