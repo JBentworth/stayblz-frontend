@@ -29,6 +29,7 @@ export type AssistantChatBody = {
   pageContext?: Record<string, string>;
   barnOffice?: boolean;
   stableId?: string;
+  choiceStableId?: string;
   history?: AssistantHistoryTurn[];
   attachments?: AssistantImageAttachment[];
   liveVision?: boolean;
@@ -49,6 +50,7 @@ function chatPayload(body: AssistantChatBody) {
     attachments: body.attachments ?? [],
     liveVision: body.liveVision === true,
     voiceMode: body.voiceMode === true,
+    ...(body.choiceStableId ? { stableId: body.choiceStableId, barnId: body.choiceStableId } : {}),
   };
 }
 
@@ -97,6 +99,7 @@ export const assistantApi = {
         await api.post<unknown>("/api/ai/assistant/chat", chatPayload(body), {
           timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS,
           signal: body.signal,
+          headers: stableHeaders(body.choiceStableId),
         }),
       );
       if (turn) return turn;
@@ -137,6 +140,7 @@ export const assistantApi = {
           highlight: null,
           speaker: "Stayblz AI",
           chips: [],
+          choices: [],
         };
       }
     } catch (error) {
@@ -151,7 +155,11 @@ export const assistantApi = {
     let sawDelta = false;
     try {
       return await readAssistantChatStream(
-        chatPayload(body) as AssistantChatPayload,
+        {
+          ...(chatPayload(body) as AssistantChatPayload),
+          stableId: body.choiceStableId,
+          barnId: body.choiceStableId,
+        },
         {
           onStatus: handlers.onStatus,
           onDelta: (text) => {

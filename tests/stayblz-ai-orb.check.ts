@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAssistantMarkdown } from "../src/ai/assistantMarkdown.tsx";
-import { chipsForRoute, parseAssistantTurn, parseCreatedReminder, parseProactive, parseReminderList, reminderKindLabel } from "../src/ai/assistantParse.ts";
+import { chipsForRoute, parseAssistantChoices, parseAssistantTurn, parseCreatedReminder, parseProactive, parseReminderList, reminderKindLabel } from "../src/ai/assistantParse.ts";
 import { ASSISTANT_IMAGE_MAX_SIDE, ASSISTANT_IMAGE_QUALITY } from "../src/ai/assistantAttach.ts";
 import { threadTitleFromLines } from "../src/ai/assistantThreads.ts";
 import { formatReminderDue, parseReminderPhrase } from "../src/ai/reminderWhen.ts";
@@ -25,6 +25,21 @@ test("assistant chat reads reply, confirm card, and walkthrough fields", () => {
   assert.equal(turn.navigateTo, "/workspace/billing/invoices");
   assert.equal(turn.highlight, "invoices");
   assert.deepEqual(turn.chips, []);
+  assert.deepEqual(turn.choices, []);
+});
+
+test("assistant chat reads barn choice pills", () => {
+  const turn = parseAssistantTurn({
+    reply: "Which barn should I use?",
+    choices: [
+      { label: "Supreme Q Racing", prompt: "Add the horse to Supreme Q Racing", barnId: "barn-1" },
+      { label: "LG Racing", prompt: "Add the horse to LG Racing", barnId: "barn-2" },
+    ],
+  });
+  assert.equal(turn?.choices.length, 2);
+  assert.equal(turn?.choices[0]?.prompt, "Add the horse to Supreme Q Racing");
+  assert.equal(turn?.choices[1]?.barnId, "barn-2");
+  assert.deepEqual(parseAssistantChoices(["North Barn"]), [{ label: "North Barn", prompt: "North Barn", barnId: null }]);
 });
 
 test("assistant chat keeps labeled chips and drops unsafe ones", () => {
@@ -95,6 +110,14 @@ test("assistant markdown reads lists, bold, italic, and inline code", () => {
   assert.equal(blocks[1]?.type, "ul");
   assert.equal(blocks[1] && blocks[1].type === "ul" ? blocks[1].items.length : 0, 2);
   assert.equal(blocks[2]?.type, "p");
+});
+
+test("assistant markdown reads h2 and h3 headings", () => {
+  const blocks = parseAssistantMarkdown("## Race day\n\nBring water.\n\n### Checklist\n\n- Hay\n- Tack");
+  assert.equal(blocks[0]?.type, "h2");
+  assert.equal(blocks[1]?.type, "p");
+  assert.equal(blocks[2]?.type, "h3");
+  assert.equal(blocks[3]?.type, "ul");
 });
 
 test("route chips stay specific to Barn Office and nominations", () => {
