@@ -73,7 +73,7 @@ async function existingVirtualId(entry: ClaimEntry): Promise<string> {
 
 export const claimApi = {
   status: async (signal?: AbortSignal): Promise<ClaimStatus | null> =>
-    parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true, signal })),
+    parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true, signal, priority: "high" })),
   consent: async (consentVersion = ""): Promise<ClaimStatus | null> =>
     parseStatus(await api.post<unknown>("/api/claim-game/consent", consentVersion ? { accepted: true, consentVersion } : { accepted: true })),
   reports: async () => {
@@ -91,7 +91,7 @@ export const claimApi = {
   },
   /** One page of the 14-day race window. Never walks days=60 across a page loop. */
   raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
-    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal })),
+    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal, priority: "high" })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
   picks: async (
     limit = 20,
@@ -105,7 +105,7 @@ export const claimApi = {
     const background = options?.background === true;
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background }), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background, priority: "high" }), parseEntry);
     } catch (error) {
       if (signal?.aborted) throw error;
       const rejectedWindow = window && error instanceof ApiError && error.status === 400;

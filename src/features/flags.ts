@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { whenRouteReadyPromise } from "../routeReady";
 
 export type FeatureFlags = {
   ownershipStates: boolean;
@@ -354,7 +355,8 @@ function fallbackFlags(): FeatureFlags {
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
-    pending = fetchFeatures()
+    pending = whenRouteReadyPromise()
+      .then(() => fetchFeatures())
       .catch(() => {
         alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
         failed = true;

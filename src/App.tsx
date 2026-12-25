@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-router-dom";
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
@@ -24,6 +24,7 @@ import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
 import { bindRoutePrefetch, prefetchNavChunks, prefetchPath, registerRoutePrefetch } from "./routePrefetch";
 import { prefetchRouteData } from "./routeDataPrefetch";
+import { holdRouteReady, markRouteReady } from "./routeReady";
 
 // Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
 // below is its own small file: the one being opened is fetched first, the rest quietly a moment later
@@ -138,19 +139,15 @@ registerRoutePrefetch((path) => path === "/tv" || path.startsWith("/tv/"), () =>
 registerRoutePrefetch((path) => path.startsWith("/paddock"), () => Paddock.preload());
 registerRoutePrefetch((path) => path === "/billing" || path.startsWith("/billing/"), () => {
   Billing.preload();
-  prefetchRouteData("/billing");
 });
 registerRoutePrefetch((path) => path === "/marketplace" || path.startsWith("/marketplace/"), () => {
   Marketplace.preload();
-  prefetchRouteData("/marketplace");
 });
 registerRoutePrefetch((path) => path === "/account/horses" || path.startsWith("/account/horses/") || path === "/my-horses", () => {
   MyHorses.preload();
-  prefetchRouteData("/account/horses");
 });
 registerRoutePrefetch((path) => path === "/nominations" || path.startsWith("/nominations/"), () => {
   MySchedule.preload();
-  prefetchRouteData("/nominations");
 });
 registerRoutePrefetch((path) => path === "/challenge" || path.startsWith("/challenge/"), () => SupremeQChallenge.preload());
 registerRoutePrefetch((path) => path.startsWith("/my-racing"), () => MyRacing.preload());
@@ -214,6 +211,10 @@ function SignedOutFallback() {
 export default function App() {
   const { user, loading, restoring } = useAuth();
   const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    if (pathname.startsWith("/claim-game")) holdRouteReady();
+    else markRouteReady();
+  }, [pathname]);
 
   // Once the first screen is up, fetch the other pages quietly so moving around doesn't wait.
   useEffect(() => {

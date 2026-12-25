@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadFeatures, useFeatures } from "../features/flags";
 import {
   Link,
@@ -49,6 +49,7 @@ import {
 } from "./tabBar";
 import { AiProvider } from "../ai/context";
 import { afterShellIdle } from "../shellIdle";
+import { holdRouteReady, markRouteReady, whenRouteReady } from "../routeReady";
 import { noteNavigationIntent } from "../lazyPages";
 import { preloadForPath } from "../routePreload";
 import { prefetchRouteData } from "../routeDataPrefetch";
@@ -470,6 +471,10 @@ function LayoutFrame() {
   const location = useLocation();
   const path = location.pathname;
   const search = location.search;
+  useLayoutEffect(() => {
+    if (path.startsWith("/claim-game")) holdRouteReady();
+    else markRouteReady();
+  }, [path]);
   const navActive = (to: string) => isNavActive(to, path, search);
   const liveTv = useLiveBroadcasts();
   const [open, setOpen] = useState(false);
@@ -492,7 +497,10 @@ function LayoutFrame() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    void loadFeatures();
+    const stop = whenRouteReady(() => {
+      void loadFeatures();
+    });
+    return stop;
   }, []);
 
   // Warm the destination as soon as a link is aimed at, and keep background page
