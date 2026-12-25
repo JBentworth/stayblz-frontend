@@ -226,3 +226,135 @@ test("reproduction overview and frozen embryos fit a 390px phone", async ({ page
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+test("empty barn quick actions explain that a mare must be enrolled", async ({ page }) => {
+  await mockBarn(page);
+  let enrolled = false;
+  await page.route("**/api/workspace/reproduction/overview", (route) =>
+    route.fulfill({
+      json: {
+        activeMares: enrolled ? 1 : 0,
+        maresDueForCheckToday: 0,
+        openSyncedRecips: 0,
+        activeEmbryoTransfers: 0,
+        inFoalCount: 0,
+        foalWatchCount: 0,
+        frozenEmbryosInStorage: 0,
+        upcomingReminders: [],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      enrolled = true;
+      return route.fulfill({ json: { mare } });
+    }
+    return route.fulfill({ json: { mares: enrolled ? [mare] : [] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction");
+  await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible();
+  await expect(page.locator(".rp-kpi").filter({ hasText: "Active mares" }).locator("strong")).toHaveText("0");
+  await page.getByRole("button", { name: "Log Mare Check" }).click();
+  await expect(page).toHaveURL(/tab=mares/);
+  await expect(page.getByRole("status").filter({ hasText: "Enroll a mare first to log a mare check." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible();
+  await expect(page.locator("#rp-enroll-horse")).toBeFocused();
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByText("Enroll a mare first to log a mare check.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Overview" }).click();
+  await page.getByRole("button", { name: "Share Client Update" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Enroll a mare first to share a client pregnancy report." })).toBeVisible();
+  await page.locator("#rp-enroll-horse").selectOption(horseId);
+  await page.getByRole("button", { name: "Enroll in reproduction" }).click();
+  await expect(page.getByRole("link", { name: /Silver Mare/ })).toBeVisible();
+  await expect(page.getByText("Enroll a mare first to share a client pregnancy report.")).toHaveCount(0);
+});
+
+test("live ultrasound walkthrough keeps the header and composer padded", async ({ page }) => {
+  await mockBarn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction");
+  await page.getByRole("button", { name: "Live Ultrasound AI" }).click();
+  const walk = page.getByRole("dialog", { name: "Live ultrasound walkthrough" });
+  await expect(walk).toBeVisible();
+  await expect(walk.getByText("Live palp walkthrough")).toBeVisible();
+  const bar = walk.locator(".rp-walk-bar");
+  const barBox = await bar.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const title = el.querySelector("strong")!.getBoundingClientRect();
+    const actions = el.querySelector(".rp-walk-bar-actions")!.getBoundingClientRect();
+    return {
+      paddingTop: Number.parseFloat(style.paddingTop),
+      paddingLeft: Number.parseFloat(style.paddingLeft),
+      justify: style.justifyContent,
+      titleLeft: title.left,
+      actionsRight: actions.right,
+      barRight: el.getBoundingClientRect().right,
+    };
+  });
+  expect(barBox.paddingTop).toBeGreaterThanOrEqual(14);
+  expect(barBox.paddingLeft).toBeGreaterThanOrEqual(16);
+  expect(barBox.justify).toBe("space-between");
+  expect(barBox.actionsRight).toBeGreaterThan(barBox.titleLeft + 80);
+  expect(barBox.barRight - barBox.actionsRight).toBeGreaterThanOrEqual(12);
+  await expect(walk.getByText("Camera permission was not granted. Use the photo button instead.")).toBeVisible();
+  const fallbackPad = await walk.locator(".rp-walk-fallback").evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingLeft));
+  expect(fallbackPad).toBeGreaterThanOrEqual(16);
+  const foot = walk.locator(".rp-walk-foot");
+  const footBox = await foot.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      paddingLeft: Number.parseFloat(style.paddingLeft),
+      paddingBottom: Number.parseFloat(style.paddingBottom),
+    };
+  });
+  expect(footBox.paddingLeft).toBeGreaterThanOrEqual(16);
+  expect(footBox.paddingBottom).toBeGreaterThanOrEqual(12);
+  await expect(walk.getByRole("button", { name: "Ask" })).toBeVisible();
+  const close = walk.getByRole("button", { name: "Close" });
+  await expect(close).toBeVisible();
+  await expect(close).toHaveText("× Close");
+  const closeBox = await close.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return { height: rect.height, width: rect.width, top: rect.top };
+  });
+  expect(closeBox.height).toBeGreaterThanOrEqual(44);
+  expect(closeBox.width).toBeGreaterThanOrEqual(44);
+  expect(closeBox.top).toBeGreaterThanOrEqual(14);
+  const overlay = await walk.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    const stage = el.querySelector(".rp-walk-stage")!.getBoundingClientRect();
+    const foot = el.querySelector(".rp-walk-foot")!.getBoundingClientRect();
+    return {
+      position: style.position,
+      overflow: style.overflow,
+      height: rect.height,
+      bottom: rect.bottom,
+      viewport: window.innerHeight,
+      bodyOverflow: document.body.style.overflow,
+      stageBottom: stage.bottom,
+      footBottom: foot.bottom,
+      footTop: foot.top,
+    };
+  });
+  expect(overlay.position).toBe("fixed");
+  expect(overlay.overflow).toBe("hidden");
+  expect(overlay.height).toBeLessThanOrEqual(overlay.viewport + 1);
+  expect(overlay.bottom).toBeLessThanOrEqual(overlay.viewport + 1);
+  expect(overlay.bodyOverflow).toBe("hidden");
+  expect(overlay.stageBottom).toBeLessThanOrEqual(overlay.footTop + 1);
+  expect(overlay.footBottom).toBeLessThanOrEqual(overlay.viewport + 1);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await expect(walk).toHaveCount(0);
+  await page.getByRole("button", { name: "Live Ultrasound AI" }).click();
+  await expect(page.getByRole("dialog", { name: "Live ultrasound walkthrough" })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const desktopBar = await page.locator(".rp-walk-bar").evaluate((el) => getComputedStyle(el).justifyContent);
+  expect(desktopBar).toBe("space-between");
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog", { name: "Live ultrasound walkthrough" })).toHaveCount(0);
+});
