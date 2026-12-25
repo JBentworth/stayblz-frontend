@@ -15,6 +15,7 @@ import HorseShareSheet from "../../share/HorseShareSheet";
 import AiLaunch from "../../ai/AiLaunch";
 import { previewFromHorse, type HorseSharePreview } from "../../share/horseLinks";
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
+import { peekVisit, personalVirtualVisitKey, racingFollowsVisitKey, rememberVisit } from "../../visitCache";
 import { horseBreedLabel } from "./breedLabel";
 import {
   SOURCE_LABELS,
@@ -198,8 +199,10 @@ export default function TrackedHub({
   onOpen: (id: string) => void;
 }) {
   const confirm = useConfirm();
-  const [horses, setHorses] = useState<VirtualListHorse[] | null>(null);
-  const [follows, setFollows] = useState<Follow[] | null>(null);
+  const horsesKey = personalVirtualVisitKey();
+  const followsKey = racingFollowsVisitKey();
+  const [horses, setHorses] = useState<VirtualListHorse[] | null>(() => peekVisit<VirtualListHorse[]>(horsesKey) ?? null);
+  const [follows, setFollows] = useState<Follow[] | null>(() => peekVisit<Follow[]>(followsKey) ?? null);
   const [horsesError, setHorsesError] = useState("");
   const [followsError, setFollowsError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -214,33 +217,42 @@ export default function TrackedHub({
 
   useEffect(() => {
     const c = new AbortController();
+    const heldHorses = peekVisit<VirtualListHorse[]>(horsesKey);
+    const heldFollows = peekVisit<Follow[]>(followsKey);
     setHorsesError("");
     setFollowsError("");
-    setHorses(null);
-    setFollows(null);
+    if (heldHorses) setHorses(heldHorses);
+    else setHorses(null);
+    if (heldFollows) setFollows(heldFollows);
+    else setFollows(null);
     client
       .list(c.signal)
       .then((r) => {
         if (c.signal.aborted) return;
         if (!Array.isArray(r.horses)) throw Error("Your tracked horses couldn't be loaded.");
+        rememberVisit(horsesKey, r.horses);
         setHorses(r.horses);
         preloadHorseCovers(r.horses.map((horse) => horse.live?.coverImageId));
       })
       .catch((e) => {
-        if (!c.signal.aborted) setHorsesError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded.");
+        if (!c.signal.aborted && !heldHorses) setHorsesError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded.");
       });
     followsApi
       .list(c.signal)
       .then((d) => {
-        if (!c.signal.aborted) setFollows(Array.isArray(d.follows) ? d.follows : []);
+        if (c.signal.aborted) return;
+        const next = Array.isArray(d.follows) ? d.follows : [];
+        rememberVisit(followsKey, next);
+        setFollows(next);
       })
       .catch((e) => {
-        if (!c.signal.aborted) setFollowsError(e instanceof Error ? e.message : "Your follows could not be loaded.");
+        if (!c.signal.aborted && !heldFollows) setFollowsError(e instanceof Error ? e.message : "Your follows could not be loaded.");
       });
     return () => c.abort();
-  }, [client, version, attempt]);
+  }, [client, version, attempt, horsesKey, followsKey]);
 
-  const pending = (horses === null && !horsesError) || (follows === null && !followsError);
+  // Paint tracked horses as soon as that list returns. Families and people fill in when follows arrive.
+  const pending = horses === null && !horsesError;
   const merged = useMemo(() => mergeHorses(horses ?? [], follows ?? []), [horses, follows]);
   const q = filter.trim().toLowerCase();
   const horsesShown = merged.filter((h) => !q || h.name.toLowerCase().includes(q));
@@ -258,10 +270,12 @@ export default function TrackedHub({
   const showHorses = kind === "all" || kind === "horses";
   const showFamilies = kind === "all" || kind === "families";
   const showPeople = kind === "all" || kind === "people";
-  const horsesEmpty = !horsesError && (horses?.length ?? 0) === 0;
-  const followsEmpty = !followsError && (follows?.length ?? 0) === 0;
+  const horsesSettled = horses !== null || !!horsesError;
+  const followsSettled = follows !== null || !!followsError;
+  const horsesEmpty = horsesSettled && !horsesError && (horses?.length ?? 0) === 0;
+  const followsEmpty = followsSettled && !followsError && (follows?.length ?? 0) === 0;
   const noCards = merged.length === 0 && counts.families === 0 && counts.people === 0;
-  const showEmpty = !pending && noCards && !q && (horsesEmpty || followsEmpty);
+  const showEmpty = horsesSettled && followsSettled && noCards && !q && (horsesEmpty || followsEmpty);
 
   async function unfollow(f: Follow) {
     const target = f.horse?.id ?? f.person?.id;
