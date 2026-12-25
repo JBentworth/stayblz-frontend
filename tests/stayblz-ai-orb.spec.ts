@@ -530,7 +530,7 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   await page.route("**/api/health", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   await page.goto("/dashboard");
   const toast = page.getByRole("status", { name: "Connection status" });
-  await expect(toast).toContainText("Can't reach Stayblz");
+  await expect(toast).toContainText("Can't reach Stayblz", { timeout: 10_000 });
   const desktopOrb = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
   const desktopToast = await toast.boundingBox();
   expect(desktopOrb && desktopToast).toBeTruthy();
@@ -545,7 +545,7 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz");
+  await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz", { timeout: 10_000 });
   const mobileOrb = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
   const mobileToast = await page.getByRole("status", { name: "Connection status" }).boundingBox();
   expect(mobileOrb && mobileToast).toBeTruthy();

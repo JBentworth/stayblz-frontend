@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
-import { clearAuthReturn } from "../../authDestination";
+import { clearAuthReturn, rememberAuthReturn } from "../../authDestination";
 import { api, ApiError } from "../../api";
 import PasswordField from "../PasswordField";
 import { TERMS_UPDATED, TERMS_VERSION } from "../../content/legal";
@@ -11,6 +11,7 @@ import LegalDocs from "../legal/LegalDocs";
 import { useDraft } from "../ui/useDraft";
 import { useQuickTransition } from "../usePublicMotion";
 import { inboxFor, passwordRules } from "./inbox";
+import { immediateSignupUser, signupLanding, type SignupAnswer } from "./signup";
 import { attributionFromSearch } from "../../share/links";
 import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../../realPersonName";
 import OtherSignIn from "./OtherSignIn";
@@ -37,6 +38,7 @@ interface Props {
 /**
  * The Stayblz account card: log in, sign up (name, email, password, one agreement), forgot password, and
  * "Check your inbox" after we email a link. Verification and password resets work by link only (no codes).
+ * When signup returns an immediate session, the new account is signed in here instead of waiting on email.
  */
 export default function AuthForm({ mode, onModeChange, destination, intent, googleProblem = "", firstNotice = "" }: Props) {
   const { login, finishSignIn, restoreError } = useAuth();
@@ -184,7 +186,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     const current = ++operation.current;
     const email = signup.email.trim();
     try {
-      const answer = await api.post<{ requiresVerification: boolean; message: string }>("/api/auth/signup", {
+      const answer = await api.post<SignupAnswer>("/api/auth/signup", {
         firstName: signup.firstName,
         lastName: signup.lastName,
         email,
@@ -197,12 +199,22 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
         ...attributionFromSearch(locationSearch),
       });
       if (operation.current !== current) return;
-      if (!answer.requiresVerification) throw new Error("Registration could not be confirmed. Please try again.");
+      const signedIn = immediateSignupUser(answer);
+      if (!signedIn && !answer.requiresVerification) throw new Error("Registration could not be confirmed. Please try again.");
       setPassword("");
       setConfirmPassword("");
       // The account exists now: forget what was typed on this device (shared computers).
       clearSignup();
       setAgreed(false);
+      if (signedIn) {
+        const landing = signupLanding(destination, signedIn);
+        // Signed-in /signup is handled by SignedInHome, which reads this return path.
+        rememberAuthReturn(landing);
+        finishSignIn(signedIn, answer.token);
+        if (landing === "/dashboard") clearAuthReturn();
+        navigate(landing, { replace: true });
+        return;
+      }
       showInbox("verify", email);
     } catch (reason) {
       if (operation.current !== current) return;

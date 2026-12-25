@@ -198,7 +198,7 @@ test("live but ended before playback: the page re-checks and shows off air", asy
   await expect(page.locator("video")).toHaveCount(0);
 });
 
-for (const width of [320, 375]) {
+for (const width of [320, 375, 390]) {
   test(`phone ${width}px: no overflow, player fills the width (inside the page margins) at 16:9`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await mockTv(page, {
@@ -212,7 +212,8 @@ for (const width of [320, 375]) {
     // The glass redesign keeps a small page margin on phones (no longer edge to edge).
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.width).toBeGreaterThanOrEqual(width - 32 - 68);
+    expect(box.width).toBeGreaterThanOrEqual(width - 28);
+    expect(Math.abs(box.x - (width - (box.x + box.width)))).toBeLessThanOrEqual(2);
     // The video area under the Live strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
