@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import StatusPage, { type StatusKind } from "./StatusPage";
+import { hideAppUpdateNotice } from "../../appUpdate";
 import { isStaleBuildError, reloadAppForUpdate } from "../../staleBuild";
 
 interface Props {
@@ -30,6 +31,7 @@ export default class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     // Only the developer console sees details. The outdated screen is the recovery path (SB-036 / SB-055).
     console.error("Stayblz page error", error, info.componentStack);
+    if (isStaleBuildError(error)) hideAppUpdateNotice();
   }
 
   /**

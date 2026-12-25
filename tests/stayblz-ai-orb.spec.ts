@@ -15,6 +15,30 @@ async function closeSheet(page: Page) {
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
 }
 
+async function expectQuietOrb(page: Page) {
+  const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
+  await expect(orb).toBeVisible();
+  await expect(orb.locator(".ai-orb-badge")).toHaveCount(0);
+  await expect(page.getByRole("note", { name: "Stayblz AI message" })).toHaveCount(0);
+  await expect(page.locator(".ai-orb-bubble")).toHaveCount(0);
+}
+
+async function orbCanvasBrightness(page: Page) {
+  return page.locator(".ai-orb-canvas").first().evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx || canvas.width < 2 || canvas.height < 2) return 0;
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      if (data[i + 3] < 24) continue;
+      sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+      count += 1;
+    }
+    return count ? sum / count : 0;
+  });
+}
+
 async function signedIn(page: Page, extra?: (path: string, route: Route) => Promise<boolean> | boolean) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route: Route) => {
@@ -108,7 +132,7 @@ async function signedIn(page: Page, extra?: (path: string, route: Route) => Prom
   });
 }
 
-test("the orb opens chat, keeps a due badge, and records feedback", async ({ page }) => {
+test("the orb stays quiet on load, opens chat, and records feedback", async ({ page }) => {
   const feedback: unknown[] = [];
   await signedIn(page, (path, route) => {
     if (path === "/api/ai/assistant/feedback") {
@@ -120,11 +144,8 @@ test("the orb opens chat, keeps a due badge, and records feedback", async ({ pag
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/dashboard");
   const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
-  await expect(orb).toBeVisible();
+  await expectQuietOrb(page);
   await expect(orb.locator(".ai-orb-canvas")).toBeVisible();
-  await expect(orb.locator(".ai-orb-badge")).toHaveText("1");
-  await expect(page.getByRole("note", { name: "Stayblz AI message" }).getByText("Collect overdue payment")).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss" }).click();
   await orb.click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer).toBeVisible();
@@ -227,7 +248,8 @@ test("first open shows the welcome card once, and What can you do reopens it", a
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  await expect(page.getByRole("note", { name: "Stayblz AI message" }).getByText("New here? Tap the orb to see what Stayblz AI can do.")).toBeVisible();
+  await expectQuietOrb(page);
+  await expect(page.getByText("New here? Tap the orb to see what Stayblz AI can do.")).toHaveCount(0);
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();
@@ -374,11 +396,7 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   await signedIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  const bubble = page.getByRole("note", { name: "Stayblz AI message" });
-  await expect(bubble).toBeVisible();
-  const bubbleBox = await bubble.boundingBox();
-  expect(bubbleBox).toBeTruthy();
-  expect(bubbleBox!.width).toBeLessThanOrEqual(240);
+  await expectQuietOrb(page);
   await expect(page.locator(".ai-orb-canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
@@ -508,19 +526,15 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   await expect(orb).toBeVisible();
   await expect(orb).toHaveClass(/is-docked/);
   await expect(page.locator(".anna-help .ai-orb")).toHaveCount(1);
-  const bubble = page.getByRole("note", { name: "Stayblz AI message" });
-  await expect(bubble).toBeVisible();
+  await expectQuietOrb(page);
   const orbBox = await orb.boundingBox();
   const headingBox = await heading.boundingBox();
   const copyBox = await copy.boundingBox();
   const cardBox = await page.locator(".barn-extras").boundingBox();
-  const bubbleBox = await bubble.boundingBox();
-  expect(orbBox && headingBox && copyBox && cardBox && bubbleBox).toBeTruthy();
+  expect(orbBox && headingBox && copyBox && cardBox).toBeTruthy();
   expect(boxesOverlap(orbBox!, headingBox!), "orb vs day-rate heading").toBe(false);
   expect(boxesOverlap(orbBox!, copyBox!), "orb vs day-rate copy").toBe(false);
   expect(boxesOverlap(orbBox!, cardBox!), "orb vs day-rate card").toBe(false);
-  expect(boxesOverlap(bubbleBox!, headingBox!), "bubble vs day-rate heading").toBe(false);
-  expect(boxesOverlap(bubbleBox!, copyBox!), "bubble vs day-rate copy").toBe(false);
 
   await heading.evaluate((node) => node.scrollIntoView({ block: "center" }));
   const scrolledOrb = await orb.boundingBox();
@@ -540,7 +554,8 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   const desktopToast = await toast.boundingBox();
   expect(desktopOrb && desktopToast).toBeTruthy();
   expect(boxesOverlap(desktopOrb!, desktopToast!), "desktop toast vs orb").toBe(false);
-  expect(desktopToast!.y + desktopToast!.height, "desktop toast stacks above the orb").toBeLessThanOrEqual(desktopOrb!.y + 1);
+  expect(desktopToast!.y, "desktop toast sits under the header").toBeGreaterThanOrEqual(64);
+  expect(desktopToast!.y + desktopToast!.height, "desktop toast stays in the top band").toBeLessThan(180);
   const desktopBubble = page.getByRole("note", { name: "Stayblz AI message" });
   if (await desktopBubble.count()) {
     const bubbleBox = await desktopBubble.boundingBox();
@@ -549,13 +564,16 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/health", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   await page.goto("/dashboard");
   await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz", { timeout: 10_000 });
+  const mobileHeader = await page.locator(".gx-header").boundingBox();
   const mobileOrb = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
   const mobileToast = await page.getByRole("status", { name: "Connection status" }).boundingBox();
-  expect(mobileOrb && mobileToast).toBeTruthy();
+  expect(mobileHeader && mobileOrb && mobileToast).toBeTruthy();
   expect(boxesOverlap(mobileOrb!, mobileToast!), "mobile toast vs orb").toBe(false);
-  expect(mobileToast!.y + mobileToast!.height, "mobile toast stacks above the orb").toBeLessThanOrEqual(mobileOrb!.y + 1);
+  expect(mobileToast!.y, "mobile toast sits under the header").toBeGreaterThanOrEqual(mobileHeader!.y + mobileHeader!.height - 1);
+  expect(mobileToast!.y + mobileToast!.height, "mobile toast stays in the top band").toBeLessThan(220);
   const mobileBubble = page.getByRole("note", { name: "Stayblz AI message" });
   if (await mobileBubble.count()) {
     const bubbleBox = await mobileBubble.boundingBox();
@@ -1032,4 +1050,28 @@ test("adding a reminder shows it immediately even if the list GET is still empty
   await expect(page.getByText("Call the farrier tomorrow at noon")).toBeVisible();
   await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
   await expect(page.getByText("No due reminders right now.")).toHaveCount(0);
+});
+
+test("the floating orb stays quiet and light until the user opens Stayblz AI", async ({ page }) => {
+  await signedIn(page);
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("/dashboard");
+    await expectQuietOrb(page);
+    await expect(page.getByText("Collect overdue payment")).toHaveCount(0);
+    await expect(page.getByText("New here? Tap the orb to see what Stayblz AI can do.")).toHaveCount(0);
+    const brightness = await orbCanvasBrightness(page);
+    expect(brightness, `${size.width}px orb stays light`).toBeGreaterThan(175);
+    await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+    const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+    await expect(drawer).toBeVisible();
+    await drawer.getByLabel("Ask Stayblz AI").fill("Hello there");
+    await drawer.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(drawer.getByText("You asked: Hello there")).toBeVisible();
+    await closeSheet(page);
+    await expectQuietOrb(page);
+  }
 });

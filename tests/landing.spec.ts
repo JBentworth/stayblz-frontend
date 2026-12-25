@@ -24,7 +24,7 @@ test("the front door is only log in / sign up: no marketing sections, no racing 
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   // A few quiet links stay at the bottom.
-  for (const name of ["Terms & Privacy", "Help", "Updates"])
+  for (const name of ["Terms of Service & Privacy", "Help", "Updates"])
     await expect(page.getByRole("navigation", { name: "More from Stayblz" }).getByRole("link", { name })).toBeVisible();
 });
 

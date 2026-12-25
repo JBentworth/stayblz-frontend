@@ -5,6 +5,7 @@ import {
   appUpdate,
   armAppUpdateNotice,
   dismissAppUpdate,
+  hideAppUpdateNotice,
   markAppUpdateAvailable,
   resetAppUpdateForTests,
 } from "../src/appUpdate.ts";
@@ -18,6 +19,8 @@ import {
   reloadAppForUpdate,
   reloadForUpdate,
   resetActiveLazyLoadForTests,
+  stripUpdateCacheBustParam,
+  UPDATE_CACHE_BUST_PARAM,
   watchStaleBuild,
 } from "../src/staleBuild.ts";
 import {
@@ -39,19 +42,77 @@ class Store {
 function installBrowser(options: { online?: boolean } = {}) {
   const session = new Store();
   let reloads = 0;
+  let replaced = "";
   const listeners = new Map<string, Set<(event: Event) => void>>();
+  const location = {
+    href: "https://stayblz.test/dashboard?tab=overview",
+    pathname: "/dashboard",
+    search: "?tab=overview",
+    hash: "",
+    reload: () => {
+      reloads += 1;
+    },
+    replace: (url: string) => {
+      replaced = url;
+      reloads += 1;
+      location.href = url;
+      const parsed = new URL(url);
+      location.pathname = parsed.pathname;
+      location.search = parsed.search;
+      location.hash = parsed.hash;
+    },
+  };
+  const history = {
+    state: null as unknown,
+    replaceState(_state: unknown, _title: string, url: string) {
+      const parsed = new URL(url, "https://stayblz.test");
+      location.pathname = parsed.pathname;
+      location.search = parsed.search;
+      location.hash = parsed.hash;
+      location.href = parsed.toString();
+    },
+  };
   Object.defineProperty(globalThis, "sessionStorage", { value: session, configurable: true });
+  const deletedCaches: string[] = [];
+  const unregistered: string[] = [];
   Object.defineProperty(globalThis, "navigator", {
-    value: { onLine: options.online !== false },
+    value: {
+      onLine: options.online !== false,
+      serviceWorker: {
+        getRegistrations: async () => [
+          {
+            scope: "https://stayblz.test/",
+            unregister: async () => {
+              unregistered.push("https://stayblz.test/");
+              return true;
+            },
+          },
+          {
+            scope: "https://stayblz.test/legacy/",
+            unregister: async () => {
+              unregistered.push("https://stayblz.test/legacy/");
+              return true;
+            },
+          },
+        ],
+      },
+    },
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "caches", {
+    value: {
+      keys: async () => ["stayblz-v14-old", "workbox-precache", "other-app"],
+      delete: async (key: string) => {
+        deletedCaches.push(key);
+        return true;
+      },
+    },
     configurable: true,
   });
   Object.defineProperty(globalThis, "window", {
     value: {
-      location: {
-        reload: () => {
-          reloads += 1;
-        },
-      },
+      location,
+      history,
       addEventListener(type: string, listener: (event: Event) => void) {
         const set = listeners.get(type) ?? new Set();
         set.add(listener);
@@ -68,7 +129,11 @@ function installBrowser(options: { online?: boolean } = {}) {
   resetActiveLazyLoadForTests();
   return {
     session,
+    location,
     reloads: () => reloads,
+    replaced: () => replaced,
+    deletedCaches: () => deletedCaches,
+    unregistered: () => unregistered,
   };
 }
 
@@ -96,6 +161,31 @@ test("the outdated-screen Reload still refreshes after the automatic recovery re
   assert.equal(reloadForUpdate(), false);
   await reloadAppForUpdate();
   assert.equal(browser.reloads(), 2);
+  const next = new URL(browser.replaced());
+  assert.equal(next.pathname, "/dashboard");
+  assert.equal(next.searchParams.get("tab"), "overview");
+  assert.ok(next.searchParams.get(UPDATE_CACHE_BUST_PARAM));
+  assert.deepEqual(browser.unregistered(), ["https://stayblz.test/", "https://stayblz.test/legacy/"]);
+  assert.deepEqual(browser.deletedCaches(), ["stayblz-v14-old", "workbox-precache", "other-app"]);
+});
+
+test("the service worker skips waiting on install and fetches navigations with no-store", () => {
+  assert.match(sourceWorker, /self\.addEventListener\("install"[\s\S]*self\.skipWaiting\(\)/);
+  assert.match(sourceWorker, /request\.mode === "navigate"[\s\S]*fetch\(request, \{ cache: "no-store" \}\)/);
+});
+
+test("the cache-busting update flag is removed after reload and a second click does not loop", async () => {
+  const browser = installBrowser();
+  await reloadAppForUpdate();
+  assert.equal(browser.reloads(), 1);
+  stripUpdateCacheBustParam();
+  assert.equal(browser.location.search.includes(UPDATE_CACHE_BUST_PARAM), false);
+  assert.equal(browser.location.search.includes("tab=overview"), true);
+
+  browser.location.href = `https://stayblz.test/dashboard?${UPDATE_CACHE_BUST_PARAM}=1`;
+  browser.location.search = `?${UPDATE_CACHE_BUST_PARAM}=1`;
+  await reloadAppForUpdate();
+  assert.equal(browser.reloads(), 1);
 });
 
 test("the production worker stamp changes with the build id", () => {
@@ -195,6 +285,17 @@ test("vite:preloadError during an active lazy page does not replace the recovery
   assert.equal(browser.reloads(), 0);
   endActiveLazyLoad();
   assert.equal(activeLazyLoadPending(), false);
+});
+
+test("hiding the notice for the recovery screen does not dismiss later builds", () => {
+  installBrowser();
+  armAppUpdateNotice();
+  markAppUpdateAvailable("bbbbbbb");
+  assert.equal(appUpdate.get(), true);
+  hideAppUpdateNotice();
+  assert.equal(appUpdate.get(), false);
+  markAppUpdateAvailable("bbbbbbb");
+  assert.equal(appUpdate.get(), true);
 });
 
 test("dismiss hides the notice for that build and a later build can show again", () => {

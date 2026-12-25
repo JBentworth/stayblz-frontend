@@ -58,6 +58,12 @@
       ]
     },
     {
+      "source": "/((?!api/|assets/|fonts/|images/|icons/|speed/|boot.js|startup.css|favicon.svg|manifest.webmanifest|sw.js).*)",
+      "headers": [
+        {"key":"Cache-Control","value":"no-cache, no-store, must-revalidate"}
+      ]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         {"key":"Cache-Control","value":"no-cache, no-store, must-revalidate"},

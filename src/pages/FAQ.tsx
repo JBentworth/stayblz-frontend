@@ -37,7 +37,12 @@ const topics = [
       {
         question: "How do I create an account?",
         answer:
-          "Choose Sign up, enter your name and email address, set a password and agree to the Terms. We email you a link: open it to verify your account. Then add your country and your part in racing on “Finish your profile” (you can skip it and do it later from your profile). Your part in racing is profile information. It does not change what you can access.",
+          "Choose Sign up, enter your name and email address, set a password and agree to the Terms of Service. We email you a link: open it to verify your account. Then add your country and your part in racing on “Finish your profile” (you can skip it and do it later from your profile). Your part in racing is profile information. It does not change what you can access.",
+      },
+      {
+        question: "Where are the Terms of Service?",
+        answer:
+          "The Terms of Service and Privacy Notice are on the Terms of Service page and the combined Terms & Privacy page. They apply to the public website and to the signed-in app. Using Stayblz means you agree to them. They prohibit copying Stayblz and using bots or other automated tools to access the service.",
       },
       {
         question: "Why hasn’t my confirmation email arrived?",
