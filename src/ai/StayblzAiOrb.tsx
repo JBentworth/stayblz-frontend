@@ -17,6 +17,7 @@ import { scheduleWalkthroughHighlight } from "./assistantWalkthrough";
 import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
 import { useAi } from "./context";
 import OrbGlass from "./OrbGlass";
+import { readOrbViewportFit } from "./orbViewport";
 import StayblzAiIcon from "./StayblzAiIcon";
 import "../components/billing/stable/anna.css";
 import "./ai.css";
@@ -68,6 +69,8 @@ export default function StayblzAiOrb() {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const composeRef = useRef<HTMLInputElement>(null);
   const pollLock = useRef(false);
   const lastPoll = useRef(0);
   const listenRef = useRef<{ stop: () => void } | null>(null);
@@ -77,6 +80,7 @@ export default function StayblzAiOrb() {
   const [state, setState] = useState<OrbState>("idle");
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState("");
+  const [composing, setComposing] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [pending, setPending] = useState<AssistantPendingAction | null>(null);
   const [busy, setBusy] = useState(false);
@@ -241,11 +245,48 @@ export default function StayblzAiOrb() {
     void reloadPaid();
   }, [billing, open, personaAnna, reloadPaid]);
 
+  function scrollLogToLatest(smooth = false) {
+    const log = logRef.current;
+    if (!log) return;
+    if (welcomeOpen && lines.length === 0) log.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+    else log.scrollTo({ top: log.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  }
+
   useEffect(() => {
-    if (!logRef.current) return;
-    if (welcomeOpen && lines.length === 0) logRef.current.scrollTo({ top: 0 });
-    else logRef.current.scrollTo({ top: logRef.current.scrollHeight });
+    scrollLogToLatest(false);
   }, [lines, pending, open, tab, welcomeOpen, error, walkthroughHelp]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    const vv = window.visualViewport;
+    const apply = () => {
+      const fit = readOrbViewportFit();
+      if (fit.keyboardOpen) {
+        drawer.classList.add("is-kb");
+        drawer.style.setProperty("--ai-orb-kb-bottom", `${fit.bottom}px`);
+        drawer.style.setProperty("--ai-orb-kb-height", `${fit.height}px`);
+        requestAnimationFrame(() => scrollLogToLatest(true));
+      } else {
+        drawer.classList.remove("is-kb");
+        drawer.style.removeProperty("--ai-orb-kb-bottom");
+        drawer.style.removeProperty("--ai-orb-kb-height");
+      }
+    };
+    apply();
+    vv?.addEventListener("resize", apply);
+    vv?.addEventListener("scroll", apply);
+    window.addEventListener("resize", apply);
+    return () => {
+      vv?.removeEventListener("resize", apply);
+      vv?.removeEventListener("scroll", apply);
+      window.removeEventListener("resize", apply);
+      drawer.classList.remove("is-kb");
+      drawer.style.removeProperty("--ai-orb-kb-bottom");
+      drawer.style.removeProperty("--ai-orb-kb-height");
+    };
+  }, [open, expanded, tab]);
 
   useEffect(() => {
     return () => {
@@ -271,6 +312,7 @@ export default function StayblzAiOrb() {
     if (welcomeOpen) dismissWelcome();
     setOpen(false);
     setExpanded(false);
+    setComposing(false);
     listenRef.current?.stop();
     stopSpeaking();
     setState("idle");
@@ -313,6 +355,7 @@ export default function StayblzAiOrb() {
     setState("thinking");
     if (!retry) setLines((all) => [...all, { id: `u-${Date.now()}`, role: "user", text: message, messageId: null }]);
     setDraft("");
+    setComposing(false);
     setOpen(true);
     setTab("chat");
     if (welcomeOpen) dismissWelcome();
@@ -342,6 +385,12 @@ export default function StayblzAiOrb() {
               threadId,
               pathname,
               search,
+              pageContext: {
+                ...pageContextFromDocument(pathname, search),
+                barnOffice: "1",
+                stableId: active?.id ?? "",
+                stableName: active?.name ?? "",
+              },
               barnOffice: true,
               stableId: active?.id,
             });
@@ -426,6 +475,10 @@ export default function StayblzAiOrb() {
     } finally {
       confirmLock.current = false;
     }
+  }
+
+  function syncDraft(value: string) {
+    setDraft(value.slice(0, 500));
   }
 
   function listen() {
@@ -555,6 +608,7 @@ export default function StayblzAiOrb() {
             <>
               <button type="button" className="ai-scrim ai-orb-scrim" aria-label="Close Stayblz AI" onClick={closeDrawer} />
               <aside
+                ref={drawerRef}
                 className={`ai-drawer ai-orb-drawer gx-glass gx-layer${personaAnna ? " anna-panel" : ""}${expanded ? " is-expanded" : ""}`}
                 role="dialog"
                 aria-modal="true"
@@ -820,7 +874,34 @@ export default function StayblzAiOrb() {
                       void send(draft);
                     }}
                   >
-                    <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={composerLabel} aria-label={composerLabel} maxLength={500} />
+                    <input
+                      ref={composeRef}
+                      value={draft}
+                      onChange={(event) => syncDraft(event.target.value)}
+                      onInput={(event) => syncDraft(event.currentTarget.value)}
+                      onCompositionStart={(event) => {
+                        event.currentTarget.classList.add("is-composing", "has-value");
+                        setComposing(true);
+                        if (event.currentTarget.value) syncDraft(event.currentTarget.value);
+                      }}
+                      onCompositionUpdate={(event) => {
+                        const live = event.currentTarget.value || event.data || "";
+                        if (live) {
+                          event.currentTarget.classList.add("has-value");
+                          syncDraft(live);
+                        }
+                      }}
+                      onCompositionEnd={(event) => {
+                        event.currentTarget.classList.remove("is-composing");
+                        setComposing(false);
+                        syncDraft(event.currentTarget.value);
+                      }}
+                      placeholder={draft || composing ? "" : composerLabel}
+                      aria-label={composerLabel}
+                      maxLength={500}
+                      autoComplete="off"
+                      className={`${draft || composing ? "has-value" : ""}${composing ? " is-composing" : ""}`.trim() || undefined}
+                    />
                     <button type="button" className="ai-quiet" onClick={listen} disabled={busy} aria-pressed={state === "listening"} aria-label={state === "listening" ? "Listening…" : "Speak"}>
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                         <rect x="9" y="3" width="6" height="11" rx="3" />
