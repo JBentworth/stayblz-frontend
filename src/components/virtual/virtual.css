@@ -192,6 +192,17 @@
 .vs-status.is-injured { color: var(--danger-ink); border-color: var(--danger-line); }
 /* The track button sits in the last column; its panel opens on a full-width line under the row. */
 .vs-pcell-track, .vs-pcell-track .vs-add { display: contents; }
+.vs-pcell-track.is-follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.vs-pcell-track.is-follow .vs-add { display: block; }
+.vs-follow-wrap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vs-follow { min-height: 34px; padding: 0 12px; }
+.vs-follow.is-on { color: var(--green-ink); border-color: var(--green-line); background: var(--green-tint); }
 .vs-prow .vs-add-toggle { justify-self: end; min-height: 34px; padding: 0 12px; }
 .vs-prow .vs-add-panel { grid-column: 1 / -1; margin-top: 6px; }
 
@@ -207,6 +218,9 @@
     text-transform: uppercase; color: var(--gx-muted);
   }
   .vs-prow .vs-add-toggle { grid-column: 1 / -1; justify-self: stretch; margin-top: 4px; }
+  .vs-pcell-track.is-follow { grid-column: 1 / -1; justify-content: stretch; }
+  .vs-pcell-track.is-follow .vs-follow,
+  .vs-pcell-track.is-follow .vs-add-toggle { flex: 1 1 120px; min-height: 44px; }
 }
 @media (max-width: 720px) {
   .vs-pfilter-toggle { display: inline-flex; }
@@ -417,6 +431,11 @@ small.vs-followers { margin-top: 4px; width: fit-content; }
 .vs-rpills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .vs-rcard-actions { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; }
 .vs-rcard-actions .vs-add { flex: 1 1 180px; }
+.vs-rcard-actions .vs-follow { min-height: 38px; }
+@media (max-width: 640px) {
+  .vs-rcard-actions .vs-follow,
+  .vs-rcard-actions .vs-add-toggle { min-height: 44px; }
+}
 .vs-rdialog-actions { margin-top: 10px; }
 .vs-racedata { display: grid; gap: 10px; min-width: 0; }
 .vs-racedata .vs-block-head { flex-wrap: wrap; gap: 8px; }

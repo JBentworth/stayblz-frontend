@@ -22,6 +22,42 @@ export {
 } from "./assistantStreamParse";
 
 export const ASSISTANT_STREAM_PATH = "/api/ai/assistant/chat/stream";
+export const ASSISTANT_STREAM_TIMEOUT_MS = 60_000;
+
+function streamTimeout(signal?: AbortSignal) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, ASSISTANT_STREAM_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+  return {
+    signal: controller.signal,
+    timedOut: () => timedOut,
+    done: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    },
+  };
+}
+
+function readChunk(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal: AbortSignal,
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  if (signal.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      void reader.cancel().catch(() => undefined);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    reader.read().then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
 
 export type AssistantChatAttachment = {
   type: "image";
@@ -77,11 +113,12 @@ export async function readAssistantChatStream(
   handlers: AssistantStreamHandlers = {},
   signal?: AbortSignal,
 ): Promise<AssistantTurn> {
+  const limit = streamTimeout(signal);
   let res: Response;
   try {
     res = await apiRaw(ASSISTANT_STREAM_PATH, {
       method: "POST",
-      signal,
+      signal: limit.signal,
       headers: {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
@@ -90,6 +127,8 @@ export async function readAssistantChatStream(
       body: streamBody(body),
     });
   } catch (error) {
+    limit.done();
+    if (limit.timedOut()) throw new ApiError(0, friendly.timeout, "timeout");
     if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
     if (error instanceof ApiError && (error.status === 404 || error.status === 405 || error.status === 501)) {
       throw new ApiError(error.status, error.message, "stream_unavailable", error.retryAfterSeconds, error.details);
@@ -99,6 +138,7 @@ export async function readAssistantChatStream(
 
   const contentType = res.headers.get("content-type") ?? "";
   if (!contentType.includes("text/event-stream") || !res.body) {
+    limit.done();
     throw new ApiError(res.status, friendly.unavailable, "stream_unavailable");
   }
 
@@ -145,7 +185,7 @@ export async function readAssistantChatStream(
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await readChunk(reader, limit.signal);
       if (done) break;
       for (const event of parser.push(decoder.decode(value, { stream: true }))) {
         handle(event);
@@ -166,6 +206,7 @@ export async function readAssistantChatStream(
     } catch {
       /* The stream already closed. */
     }
+    if (limit.timedOut()) throw new ApiError(0, friendly.timeout, "timeout");
     if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
     if (error instanceof ApiError) {
       if (!sawDelta && streamUnavailable(error)) throw error;
@@ -173,10 +214,12 @@ export async function readAssistantChatStream(
     }
     if (!sawDelta) throw new ApiError(0, friendly.network, "network");
     throw error instanceof Error ? error : new ApiError(0, friendly.network, "network");
+  } finally {
+    limit.done();
   }
 
   const finished = doneTurn as AssistantTurn | null;
-  if (finished) {
+  if (finished?.reply.trim()) {
     if (!finished.threadId && body.threadId) return { ...finished, threadId: body.threadId };
     return finished;
   }
@@ -184,5 +227,5 @@ export async function readAssistantChatStream(
     const fallback = parseAssistantTurn({ reply: assembled, threadId: body.threadId ?? null });
     if (fallback) return fallback;
   }
-  throw new ApiError(0, friendly.network, sawDelta ? "stream_incomplete" : "stream_unavailable");
+  throw new ApiError(0, friendly.network, sawDelta || finished ? "stream_incomplete" : "stream_unavailable");
 }

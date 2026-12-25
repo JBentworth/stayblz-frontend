@@ -179,7 +179,7 @@ test("returning to Barn Office paints the last Connect status immediately", asyn
   delays.setupDelayMs = 8_000;
   delays.overviewDelayMs = 8_000;
   const started = Date.now();
-  await page.locator('a.gx-nav-item[href="/workspace/billing"]').click();
+  await page.locator('a.gx-nav-item[href="/workspace/billing"]').first().click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 2_000 });
   await expect(page.getByRole("heading", { name: "Collected (paid)" })).toBeVisible({ timeout: 2_000 });
   expect(Date.now() - started).toBeLessThan(3_000);

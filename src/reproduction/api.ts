@@ -1,0 +1,138 @@
+import { useMemo } from "react";
+import { API_BASE, api, apiRaw } from "../api";
+import type {
+  BillingCharge,
+  BillingPreset,
+  Check,
+  CheckDraft,
+  Cycle,
+  EmbryoTransfer,
+  Foaling,
+  FrozenEmbryo,
+  Mare,
+  MareDetail,
+  Media,
+  Overview,
+  Pregnancy,
+  PublicReport,
+  Reminder,
+  Share,
+  TimingRecommendation,
+  UltrasoundAnalysis,
+  WalkthroughFindings,
+  WatchLog,
+} from "./types";
+
+const BASE = "/api/workspace/reproduction";
+
+export function reproHeaders(stableId: string) {
+  return { "X-Stayblz-Stable": stableId };
+}
+
+export function useReproApi(stableId: string) {
+  return useMemo(() => {
+  const headers = reproHeaders(stableId);
+  const get = <T,>(path: string, signal?: AbortSignal) => api.get<T>(BASE + path, { headers, signal });
+  const post = <T,>(path: string, body: unknown = {}, timeoutMs?: number) =>
+    api.post<T>(BASE + path, body, { headers, timeoutMs });
+  const patch = <T,>(path: string, body: unknown) => api.patch<T>(BASE + path, body, { headers });
+  const del = <T,>(path: string) => api.delete<T>(BASE + path, { headers });
+
+  return {
+    overview: (signal?: AbortSignal) => get<Overview>("/overview", signal),
+    mares: (signal?: AbortSignal) => get<{ mares: Mare[] }>("/mares", signal),
+    recips: (signal?: AbortSignal) => get<{ recips: Mare[] }>("/recips", signal),
+    enroll: (body: Record<string, unknown>) => post<{ mare: Mare }>("/mares", body),
+    mare: (horseId: string, signal?: AbortSignal) => get<MareDetail>(`/mares/${encodeURIComponent(horseId)}`, signal),
+    patchMare: (horseId: string, body: Record<string, unknown>) => patch<{ mare: Mare }>(`/mares/${encodeURIComponent(horseId)}`, body),
+    archiveMare: (horseId: string) => del<{ ok: true }>(`/mares/${encodeURIComponent(horseId)}`),
+    cycles: (memberHorseId?: string, signal?: AbortSignal) =>
+      get<{ cycles: Cycle[] }>(`/cycles${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),
+    createCycle: (body: Record<string, unknown>) => post<{ cycle: Cycle }>("/cycles", body),
+    patchCycle: (id: string, body: Record<string, unknown>) => patch<{ cycle: Cycle }>(`/cycles/${encodeURIComponent(id)}`, body),
+    cancelCycle: (id: string) => del<{ ok: true }>(`/cycles/${encodeURIComponent(id)}`),
+    embryoTransfers: (signal?: AbortSignal) => get<{ embryoTransfers: EmbryoTransfer[] }>("/embryo-transfers", signal),
+    createEt: (body: Record<string, unknown>) => post<{ embryoTransfer: EmbryoTransfer }>("/embryo-transfers", body),
+    patchEt: (id: string, body: Record<string, unknown>) => patch<{ embryoTransfer: EmbryoTransfer }>(`/embryo-transfers/${encodeURIComponent(id)}`, body),
+    deleteEt: (id: string) => del<{ ok: true }>(`/embryo-transfers/${encodeURIComponent(id)}`),
+    checks: (memberHorseId?: string, signal?: AbortSignal) =>
+      get<{ checks: Check[] }>(`/checks${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),
+    createCheck: (body: CheckDraft & { memberHorseId: string }) =>
+      post<{ check: Check; recommendation: TimingRecommendation }>("/checks", body),
+    check: (id: string, signal?: AbortSignal) => get<{ check: Check; media: Media[] }>(`/checks/${encodeURIComponent(id)}`, signal),
+    patchCheck: (id: string, body: CheckDraft) => patch<{ check: Check }>(`/checks/${encodeURIComponent(id)}`, body),
+    deleteCheck: (id: string) => del<{ ok: true }>(`/checks/${encodeURIComponent(id)}`),
+    timing: (body: Record<string, unknown>) => post<{ recommendation: TimingRecommendation }>("/timing-recommendation", body),
+    listMedia: (checkId: string, signal?: AbortSignal) => get<{ media: Media[] }>(`/checks/${encodeURIComponent(checkId)}/media`, signal),
+    uploadMedia: async (checkId: string, file: Blob, mimeType: string) => {
+      const response = await apiRaw(`${BASE}/checks/${encodeURIComponent(checkId)}/media`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": mimeType },
+        body: file,
+      });
+      return (await response.json()) as { media: Media };
+    },
+    mediaBlob: async (mediaId: string) => {
+      const response = await apiRaw(`${BASE}/media/${encodeURIComponent(mediaId)}`, { headers });
+      return response.blob();
+    },
+    deleteMedia: (mediaId: string) => del<{ ok: true }>(`/media/${encodeURIComponent(mediaId)}`),
+    analyze: (body: Record<string, unknown>) =>
+      post<{ analysis: UltrasoundAnalysis }>("/ai/analyze-ultrasound", body, 50_000),
+    walkthrough: (body: Record<string, unknown>) =>
+      post<{ spokenReply: string; extractedFindings: WalkthroughFindings }>("/ai/walkthrough", body, 50_000),
+    reminders: (query: { status?: string; memberHorseId?: string } = {}, signal?: AbortSignal) => {
+      const params = new URLSearchParams();
+      if (query.status) params.set("status", query.status);
+      if (query.memberHorseId) params.set("memberHorseId", query.memberHorseId);
+      const suffix = params.toString() ? `?${params}` : "";
+      return get<{ reminders: Reminder[] }>(`/reminders${suffix}`, signal);
+    },
+    createReminder: (body: Record<string, unknown>) => post<{ reminder: Reminder }>("/reminders", body),
+    patchReminder: (id: string, body: Record<string, unknown>) => patch<{ reminder: Reminder }>(`/reminders/${encodeURIComponent(id)}`, body),
+    completeReminder: (id: string) => post<{ reminder: Reminder }>(`/reminders/${encodeURIComponent(id)}/complete`, {}),
+    dismissReminder: (id: string) => post<{ reminder: Reminder }>(`/reminders/${encodeURIComponent(id)}/dismiss`, {}),
+    presets: (signal?: AbortSignal) => get<{ presets: BillingPreset[] }>("/billing/presets", signal),
+    charge: (body: Record<string, unknown>) => post<{ charge: BillingCharge }>("/billing/charge", body),
+    pregnancies: (status?: string, signal?: AbortSignal) =>
+      get<{ pregnancies: Pregnancy[] }>(`/pregnancies${status ? `?status=${encodeURIComponent(status)}` : ""}`, signal),
+    createPregnancy: (body: Record<string, unknown>) => post<{ pregnancy: Pregnancy }>("/pregnancies", body),
+    pregnancy: (id: string, signal?: AbortSignal) =>
+      get<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null }>(`/pregnancies/${encodeURIComponent(id)}`, signal),
+    patchPregnancy: (id: string, body: Record<string, unknown>) => patch<{ pregnancy: Pregnancy }>(`/pregnancies/${encodeURIComponent(id)}`, body),
+    watchLogs: (id: string, signal?: AbortSignal) => get<{ watchLogs: WatchLog[] }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, signal),
+    addWatchLog: (id: string, body: Record<string, unknown>) =>
+      post<{ watchLog: WatchLog }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, body),
+    recordFoaling: (id: string, body: Record<string, unknown>) => post<{ foaling: Foaling }>(`/pregnancies/${encodeURIComponent(id)}/foal`, body),
+    createFoal: (foalingId: string, name?: string) =>
+      post<{ horse: { id: string; horseName?: string }; foaling: Foaling }>(`/foalings/${encodeURIComponent(foalingId)}/create-foal`, name ? { name } : {}),
+    shares: (memberHorseId?: string, signal?: AbortSignal) =>
+      get<{ shares: Share[] }>(`/shares${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),
+    createShare: (body: Record<string, unknown>) =>
+      post<{ share: Share; sharePath: string; emailSent: boolean; smsSent: boolean }>("/shares", body),
+    revokeShare: (id: string) => post<{ share: Share }>(`/shares/${encodeURIComponent(id)}/revoke`, {}),
+    frozenEmbryos: (query: { status?: string; ownership?: string; origin?: string } = {}, signal?: AbortSignal) => {
+      const params = new URLSearchParams();
+      if (query.status) params.set("status", query.status);
+      if (query.ownership) params.set("ownership", query.ownership);
+      if (query.origin) params.set("origin", query.origin);
+      const suffix = params.toString() ? `?${params}` : "";
+      return get<{ items: FrozenEmbryo[] }>(`/frozen-embryos${suffix}`, signal);
+    },
+    createFrozenEmbryo: (body: Record<string, unknown>) => post<{ item: FrozenEmbryo }>("/frozen-embryos", body),
+    patchFrozenEmbryo: (id: string, body: Record<string, unknown>) =>
+      patch<{ item: FrozenEmbryo }>(`/frozen-embryos/${encodeURIComponent(id)}`, body),
+    deleteFrozenEmbryo: (id: string) => del<{ ok: true }>(`/frozen-embryos/${encodeURIComponent(id)}`),
+    transferFrozenEmbryo: (id: string, body: { recipHorseId: string; transferDate: string; notes?: string }) =>
+      post<{ item: FrozenEmbryo; transfer: EmbryoTransfer }>(`/frozen-embryos/${encodeURIComponent(id)}/transfer`, body),
+  };
+  }, [stableId]);
+}
+
+export async function loadPublicReport(token: string, signal?: AbortSignal) {
+  return api.get<{ report: PublicReport }>(`/api/reproduction/share/${encodeURIComponent(token)}`, { signal });
+}
+
+export function publicMediaUrl(token: string, mediaId: string) {
+  return `${API_BASE}/api/reproduction/share/${encodeURIComponent(token)}/media/${encodeURIComponent(mediaId)}`;
+}
