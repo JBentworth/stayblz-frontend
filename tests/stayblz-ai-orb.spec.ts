@@ -188,6 +188,71 @@ test("first open shows the welcome card once, and What can you do reopens it", a
   await expect(page.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();
 });
 
+test("a failed chat or walkthrough send shows an error and Retry", async ({ page }) => {
+  let chats = 0;
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/chat") {
+      chats += 1;
+      if (chats === 1) return route.fulfill({ status: 503, json: { error: "unavailable" } }), true;
+      return route.fulfill({
+        json: { threadId: "t-orb", messageId: "m-retry", reply: "This dashboard shows your horses and race activity.", speaker: "Stayblz AI" },
+      }), true;
+    }
+    if (path === "/api/ai/barn-copilot") return route.fulfill({ status: 503, json: { error: "unavailable" } }), true;
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Show me how this page works" }).click();
+  await expect(drawer.getByText("Show me how this page works")).toBeVisible();
+  await expect(drawer.getByRole("alert")).toContainText(/couldn't answer just now|try again/i);
+  await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(drawer.getByText(/This is your dashboard/)).toBeVisible();
+  await drawer.getByRole("button", { name: "Retry" }).click();
+  await expect(drawer.getByText("This dashboard shows your horses and race activity.")).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  expect(chats).toBe(2);
+});
+
+test("a network error on send stays visible with Retry", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/chat") return route.abort("failed"), true;
+    return false;
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Message Stayblz AI").fill("Hello there");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByRole("alert")).toContainText(/can't reach Stayblz|try again/i);
+  await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+test("mobile drawer subtitle stays on one or two lines, and Barn Office can scroll past the orb", async ({ page }) => {
+  await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const subtitle = page.locator(".ai-orb-drawer .ai-drawer-title .ai-copy");
+  await expect(subtitle).toBeVisible();
+  const subBox = await subtitle.boundingBox();
+  expect(subBox).toBeTruthy();
+  expect(subBox!.height).toBeLessThanOrEqual(40);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.goto("/workspace/billing");
+  const hint = page.getByText("Leave the lay-up rate blank");
+  await expect(hint).toBeVisible();
+  await hint.evaluate((node) => node.scrollIntoView({ block: "end" }));
+  await page.mouse.wheel(0, 280);
+  const hintBox = await hint.boundingBox();
+  const orbBox = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
+  expect(hintBox && orbBox).toBeTruthy();
+  expect(hintBox!.y + hintBox!.height, "Day-rate hint can scroll above the orb").toBeLessThanOrEqual(orbBox!.y + 1);
+});
+
 test("missing assistant routes fall back without a billing prompt", async ({ page }) => {
   await signedIn(page, (path, route) => {
     if (path === "/api/ai/assistant/chat" || path === "/api/ai/assistant/proactive") {
