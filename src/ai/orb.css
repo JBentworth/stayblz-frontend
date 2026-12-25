@@ -1167,7 +1167,7 @@ html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
     max-width: calc(100vw - 16px);
   }
   html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .net-notice {
-    max-width: min(100%, calc(100vw - 16px - 56px - 22px));
+    max-width: min(100%, calc(100vw - 12px - 56px - 22px));
   }
   html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .ai-orb-bubble {
     bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 20px + 40px + 10px + env(safe-area-inset-bottom, 0px));

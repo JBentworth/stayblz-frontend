@@ -101,8 +101,8 @@
 .sd-ff-toolbar .cm-seg { min-width: 0; }
 .sd-ff-grid { align-items: start; }
 @media (max-width: 900px) {
-  .sd-ff-grid,
-  .sd-results { padding-right: 64px; }
+  /* Track cards and Results use the same 12px shell inset as the rest of the phone layout.
+     The Stayblz AI orb sits over the corner, so the old 64px right gutter is gone. */
   .sd-ff-race-panel { padding-right: 0; padding-bottom: 88px; }
 }
 .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 220px + env(safe-area-inset-bottom, 0px)); }
@@ -404,7 +404,7 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-card.sd-ff-row { gap: 4px; }
 .sd-entry-matches { display: grid; gap: 8px; margin: 0 0 12px; padding-bottom: 24px; }
 @media (max-width: 900px) {
-  .sd-entry-matches { padding-right: 72px; padding-bottom: 96px; }
+  .sd-entry-matches { padding-bottom: 96px; }
 }
 .sd-entry-row .sd-facts { white-space: normal; }
 .sd-card.sd-entry-row {
@@ -679,8 +679,16 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-older-head p { margin: 2px 0 0; font-size: 0.82rem; color: var(--gx-muted, var(--muted)); }
 .sd-older-card .sd-track { color: var(--gx-warn, var(--gold)); }
 
-/* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page. */
+/* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page.
+   overflow stays visible so the sticky page title can pin under the header; the glow is
+   kept inside the hero so it cannot widen the page by ~100px on a phone. */
 .cm.sd .cm-hero { overflow: visible; }
+.cm.sd .cm-hero::after {
+  right: 0;
+  top: -80px;
+  width: min(280px, 78%);
+  height: min(280px, 78%);
+}
 .cm.sd .cm-hero h1 {
   position: sticky;
   top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) * 2);

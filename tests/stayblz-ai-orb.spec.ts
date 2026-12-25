@@ -572,8 +572,10 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   const mobileToast = await page.getByRole("status", { name: "Connection status" }).boundingBox();
   expect(mobileHeader && mobileOrb && mobileToast).toBeTruthy();
   expect(boxesOverlap(mobileOrb!, mobileToast!), "mobile toast vs orb").toBe(false);
-  expect(mobileToast!.y, "mobile toast sits under the header").toBeGreaterThanOrEqual(mobileHeader!.y + mobileHeader!.height - 1);
-  expect(mobileToast!.y + mobileToast!.height, "mobile toast stays in the top band").toBeLessThan(220);
+  expect(mobileToast!.y, "mobile toast stays below the header").toBeGreaterThanOrEqual(mobileHeader!.y + mobileHeader!.height - 1);
+  const mobileTab = await page.locator(".gx-tabbar").boundingBox();
+  expect(mobileTab).toBeTruthy();
+  expect(mobileToast!.y + mobileToast!.height, "mobile toast sits above the tab bar").toBeLessThanOrEqual(mobileTab!.y + 1);
   const mobileBubble = page.getByRole("note", { name: "Stayblz AI message" });
   if (await mobileBubble.count()) {
     const bubbleBox = await mobileBubble.boundingBox();

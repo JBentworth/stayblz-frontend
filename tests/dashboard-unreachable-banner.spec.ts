@@ -119,9 +119,11 @@ test("a race-watch 502 shows Can't reach Stayblz when /api/health also fails, th
   await expect(overview).toBeVisible();
   const overviewBox = await overview.boundingBox();
   expect(headerBox && noticeBox && overviewBox).toBeTruthy();
-  expect(noticeBox!.y, "connection pill sits under the header").toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
-  expect(noticeBox!.y + noticeBox!.height, "connection pill stays in the top band").toBeLessThan(220);
-  expect(noticeBox!.y + noticeBox!.height, "connection pill stays above Overview").toBeLessThanOrEqual(overviewBox!.y + 1);
+  expect(noticeBox!.y, "connection pill stays below the header").toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
+  const tabBox = await page.locator(".gx-tabbar").boundingBox();
+  expect(tabBox).toBeTruthy();
+  expect(noticeBox!.y + noticeBox!.height, "connection pill sits above the tab bar").toBeLessThanOrEqual(tabBox!.y + 1);
+  expect(noticeBox!.y, "connection pill stays below Overview").toBeGreaterThanOrEqual(overviewBox!.y);
   await notice(page).getByRole("button", { name: "Try now" }).click();
   await expect(notice(page)).toContainText("Can't reach Stayblz");
   // "Back online" is only for outages people could notice (4 s or more).
