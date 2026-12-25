@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // SB-036: after a stale hashed chunk 404, the outdated screen's Reload must do a full
-// document load and leave "A newer version of Stayblz is ready", even though the automatic
-// once-per-tab recovery reload has already run.
+// document load and leave "A newer version of Stayblz is ready".
 
 const stable = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Bishop Racing", role: "owner" };
 
