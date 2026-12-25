@@ -62,6 +62,10 @@ async function signedIn(page: Page, extra?: (path: string, route: Route) => Prom
     if (path === "/api/workspace/billing/feature-consents") {
       return json({ hasPaymentMethod: true, features: [{ featureKey: "barn_assistant", title: "Anna", description: "", priceSummary: "", priceCents: 4900, billingUnit: "monthly", termsVersion: "2026-12-17", approved: true, acceptedAt: "2026-12-24T00:00:00Z", acceptedByUserId: "m" }] });
     }
+    if (path === "/api/workspace/billing/day-rates") {
+      return json({ explanation: "No day rate is saved yet. Add a default barn day rate so board and training days can bill.", rates: null });
+    }
+    if (path === "/api/workspace/billing/late-fees") return json({ explanation: "" });
     if (path.startsWith("/api/workspace/billing/")) return json({ invoices: [], clients: [], horses: [], charges: [], payments: [] });
     return json({});
   });
@@ -230,6 +234,10 @@ test("a network error on send stays visible with Retry", async ({ page }) => {
   await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
 });
 
+function boxesOverlap(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) {
+  return !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+}
+
 test("mobile drawer subtitle stays on one or two lines, and Barn Office can scroll past the orb", async ({ page }) => {
   await signedIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -250,7 +258,77 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   const hintBox = await hint.boundingBox();
   const orbBox = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
   expect(hintBox && orbBox).toBeTruthy();
-  expect(hintBox!.y + hintBox!.height, "Day-rate hint can scroll above the orb").toBeLessThanOrEqual(orbBox!.y + 1);
+  expect(boxesOverlap(hintBox!, orbBox!), "Day-rate hint stays clear of the orb").toBe(false);
+});
+
+test("Barn Office at 390x844 keeps the orb off card text and stacks the connection toast above a floating orb", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [] } }), true;
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/billing");
+  const heading = page.getByRole("heading", { name: "Day rates, bills, and late fees" });
+  const copy = page.getByText("No day rate is saved yet");
+  await expect(heading).toBeVisible();
+  await expect(copy).toBeVisible();
+  const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
+  await expect(orb).toBeVisible();
+  await expect(orb).toHaveClass(/is-docked/);
+  await expect(page.locator(".anna-help .ai-orb")).toHaveCount(1);
+  const bubble = page.getByRole("note", { name: "Stayblz AI message" });
+  await expect(bubble).toBeVisible();
+  const orbBox = await orb.boundingBox();
+  const headingBox = await heading.boundingBox();
+  const copyBox = await copy.boundingBox();
+  const cardBox = await page.locator(".barn-extras").boundingBox();
+  const bubbleBox = await bubble.boundingBox();
+  expect(orbBox && headingBox && copyBox && cardBox && bubbleBox).toBeTruthy();
+  expect(boxesOverlap(orbBox!, headingBox!), "orb vs day-rate heading").toBe(false);
+  expect(boxesOverlap(orbBox!, copyBox!), "orb vs day-rate copy").toBe(false);
+  expect(boxesOverlap(orbBox!, cardBox!), "orb vs day-rate card").toBe(false);
+  expect(boxesOverlap(bubbleBox!, headingBox!), "bubble vs day-rate heading").toBe(false);
+  expect(boxesOverlap(bubbleBox!, copyBox!), "bubble vs day-rate copy").toBe(false);
+
+  await heading.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const scrolledOrb = await orb.boundingBox();
+  const scrolledHeading = await heading.boundingBox();
+  const scrolledCopy = await copy.boundingBox();
+  expect(scrolledOrb && scrolledHeading && scrolledCopy).toBeTruthy();
+  expect(boxesOverlap(scrolledOrb!, scrolledHeading!), "scrolled heading vs orb").toBe(false);
+  expect(boxesOverlap(scrolledOrb!, scrolledCopy!), "scrolled copy vs orb").toBe(false);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/api/ai/usage", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+  await page.goto("/dashboard");
+  const toast = page.getByRole("status", { name: "Connection status" });
+  await expect(toast).toContainText("Can't reach Stayblz");
+  const desktopOrb = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
+  const desktopToast = await toast.boundingBox();
+  expect(desktopOrb && desktopToast).toBeTruthy();
+  expect(boxesOverlap(desktopOrb!, desktopToast!), "desktop toast vs orb").toBe(false);
+  expect(desktopToast!.y + desktopToast!.height, "desktop toast stacks above the orb").toBeLessThanOrEqual(desktopOrb!.y + 1);
+  const desktopBubble = page.getByRole("note", { name: "Stayblz AI message" });
+  if (await desktopBubble.count()) {
+    const bubbleBox = await desktopBubble.boundingBox();
+    expect(bubbleBox).toBeTruthy();
+    expect(boxesOverlap(desktopToast!, bubbleBox!), "desktop toast vs orb bubble").toBe(false);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz");
+  const mobileOrb = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
+  const mobileToast = await page.getByRole("status", { name: "Connection status" }).boundingBox();
+  expect(mobileOrb && mobileToast).toBeTruthy();
+  expect(boxesOverlap(mobileOrb!, mobileToast!), "mobile toast vs orb").toBe(false);
+  expect(mobileToast!.y + mobileToast!.height, "mobile toast stacks above the orb").toBeLessThanOrEqual(mobileOrb!.y + 1);
+  const mobileBubble = page.getByRole("note", { name: "Stayblz AI message" });
+  if (await mobileBubble.count()) {
+    const bubbleBox = await mobileBubble.boundingBox();
+    expect(bubbleBox).toBeTruthy();
+    expect(boxesOverlap(mobileToast!, bubbleBox!), "mobile toast vs orb bubble").toBe(false);
+  }
 });
 
 test("missing assistant routes fall back without a billing prompt", async ({ page }) => {
