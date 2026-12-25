@@ -11,7 +11,8 @@ import type { CommandResult } from "./commands";
 import MediaViewer, { mediaItems } from "./MediaViewer";
 import { CHAT_NAME, TEAM_CHAT_NAME } from "./brand";
 import { startChatCall } from "./callLink";
-import { ChatApiContext } from "./ChatAvatar";
+import { ChatApiContext, ChatMediaReadyContext } from "./ChatAvatar";
+import { afterShellIdle } from "../../shellIdle";
 import ChatInfo from "./ChatInfo";
 import ChatSettingsDialog from "./ChatSettingsDialog";
 import ChatSidebar, { type ChatAction } from "./ChatSidebar";
@@ -137,6 +138,7 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
   const [calling, setCalling] = useState(false);
   const [toast, setToast] = useState("");
   const [folders, setFolders] = useState<ChatFolder[]>([]);
+  const [mediaReady, setMediaReady] = useState(false);
   /** Chat info → Media: the viewer steps through that list. */
   const [viewer, setViewer] = useState<{ list: ChatMessage[]; start: string } | null>(null);
   const [searchSignal, setSearchSignal] = useState(0);
@@ -172,19 +174,15 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
 
   useEffect(() => {
     const c = new AbortController();
-    peopleApi
-      .folders(c.signal)
-      .then((d) => !c.signal.aborted && setFolders(Array.isArray(d?.folders) ? d.folders : []))
-      .catch(() => undefined);
-    // The real file limits (bigger when the server stores files in Cloudflare R2).
-    peopleApi
-      .profile(c.signal)
-      .then((d) => {
+    // Folders and profile run with the chat list; the list paints as soon as /api/messages returns.
+    void Promise.allSettled([
+      peopleApi.folders(c.signal).then((d) => !c.signal.aborted && setFolders(Array.isArray(d?.folders) ? d.folders : [])),
+      peopleApi.profile(c.signal).then((d) => {
         if (c.signal.aborted) return;
         setChatLimits(d?.limits);
         setCanSchedule(d?.scheduledUpdates === true);
-      })
-      .catch(() => undefined);
+      }),
+    ]);
     return () => c.abort();
   }, []);
   useEffect(() => {
@@ -192,6 +190,10 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
     const t = window.setTimeout(() => setToast(""), 3200);
     return () => window.clearTimeout(t);
   }, [toast]);
+  useEffect(() => {
+    if (list.status !== "ready" && list.status !== "error") return;
+    return afterShellIdle(() => setMediaReady(true), 180);
+  }, [list.status]);
   const toggleInfo = (next = !infoOpen) => {
     setInfoOpen(next);
     try {
@@ -530,6 +532,7 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
   const narrowInfo = () => window.matchMedia(INFO_OVERLAY).matches;
   return (
     <ChatApiContext.Provider value={chatApi}>
+    <ChatMediaReadyContext.Provider value={mediaReady}>
       <div
         ref={appRef}
         className={`mx${chatId ? " mx-has-thread" : ""}${showInfo ? " mx-has-info" : ""}`}
@@ -756,6 +759,7 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
           />
         )}
       </div>
+    </ChatMediaReadyContext.Provider>
     </ChatApiContext.Provider>
   );
 }
