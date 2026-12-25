@@ -32,6 +32,9 @@ import SharePanel from "./SharePanel";
 import TimingPanel from "./TimingPanel";
 import UltrasoundScan from "./UltrasoundScan";
 import Walkthrough from "./Walkthrough";
+import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
+import { ServiceFields, ServicePills } from "./ServiceMode";
+import { readServiceMode, servicePayload } from "./service";
 import type {
   BillingPreset,
   BreedingMethod,
@@ -44,6 +47,7 @@ import type {
   MareDetail as MareDetailData,
   Media,
   PregnancyStatus,
+  ServiceMode,
 } from "./types";
 
 const emptyCheck = (): CheckDraft => ({
@@ -63,6 +67,9 @@ const emptyCheck = (): CheckDraft => ({
   heartbeatDetected: null,
   treatmentGiven: "",
   notes: "",
+  serviceMode: "in_house",
+  providerName: "",
+  locationName: "",
 });
 
 function draftFrom(check: Check): CheckDraft {
@@ -83,6 +90,9 @@ function draftFrom(check: Check): CheckDraft {
     heartbeatDetected: check.heartbeatDetected,
     treatmentGiven: check.treatmentGiven,
     notes: check.notes,
+    serviceMode: readServiceMode(check.serviceMode),
+    providerName: check.providerName ?? "",
+    locationName: check.locationName ?? "",
   };
 }
 
@@ -106,6 +116,7 @@ export default function MareDetail({ horseId }: { horseId: string }) {
   const [busy, setBusy] = useState(false);
   const [params, setParams] = useSearchParams();
   const [checkOpen, setCheckOpen] = useState(params.get("check") === "1");
+  const clients = useBarnClients(stableId);
 
   const reload = () => {
     if (!stableId) return;
@@ -183,6 +194,7 @@ export default function MareDetail({ horseId }: { horseId: string }) {
             {ROLE_LABEL[mare.role]} · {STATUS_LABEL[mare.reproductiveStatus]}
             {mare.ownership === "client" && mare.clientName ? ` · ${mare.clientName}` : " · Stable-owned"}
           </p>
+          <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
         </div>
         <div className="rp-actions">
           <Link className="rp-btn" to="/workspace/reproduction?tab=mares">All mares</Link>
@@ -193,31 +205,14 @@ export default function MareDetail({ horseId }: { horseId: string }) {
       </header>
       {error ? <p role="alert">{error}</p> : null}
 
-      <section className="rp-card gx-glass">
-        <h2>Profile</h2>
-        <div className="rp-fields">
-          <div className="rp-field">
-            <label htmlFor="rp-role">Role</label>
-            <select
-              id="rp-role"
-              value={mare.role}
-              onChange={(e) => void api.patchMare(horseId, { role: e.target.value }).then(reload)}
-            >
-              {Object.entries(ROLE_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </div>
-          <div className="rp-field">
-            <label htmlFor="rp-status">Reproductive status</label>
-            <select
-              id="rp-status"
-              value={mare.reproductiveStatus}
-              onChange={(e) => void api.patchMare(horseId, { reproductiveStatus: e.target.value }).then(reload)}
-            >
-              {Object.entries(STATUS_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </div>
-        </div>
-      </section>
+      <MareProfile
+        mare={mare}
+        clients={clients}
+        onSave={async (body) => {
+          await api.patchMare(horseId, body);
+          reload();
+        }}
+      />
 
       <CycleEditor
         horseId={horseId}
@@ -315,6 +310,7 @@ export default function MareDetail({ horseId }: { horseId: string }) {
                 <p className="rp-muted">
                   L {check.leftFollicleMm ?? "—"} mm · R {check.rightFollicleMm ?? "—"} mm · Edema {check.uterineEdemaGrade ?? "—"} · {PREG_LABEL[check.pregnancyStatus]}
                 </p>
+                <ServicePills serviceMode={check.serviceMode} providerName={check.providerName} locationName={check.locationName} />
                 {check.billingChargeId ? <span className="rp-badge-billed">Billed</span> : null}
                 <div className="rp-gallery">
                   {(mediaByCheck[check.id] ?? []).map((item) => (
@@ -480,7 +476,114 @@ function CheckFields({
         <label htmlFor="rp-notes">Notes</label>
         <textarea id="rp-notes" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
       </div>
+      <ServiceFields
+        id="rp-check"
+        serviceMode={draft.serviceMode}
+        providerName={draft.providerName}
+        locationName={draft.locationName}
+        onMode={(serviceMode) => set({ serviceMode })}
+        onProvider={(providerName) => set({ providerName })}
+        onLocation={(locationName) => set({ locationName })}
+      />
     </div>
+  );
+}
+
+function MareProfile({
+  mare,
+  clients,
+  onSave,
+}: {
+  mare: MareDetailData["mare"];
+  clients: ReturnType<typeof useBarnClients>;
+  onSave: (body: Record<string, unknown>) => Promise<void>;
+}) {
+  const [role, setRole] = useState(mare.role);
+  const [status, setStatus] = useState(mare.reproductiveStatus);
+  const [ownership, setOwnership] = useState(mare.ownership);
+  const [billingClientId, setBillingClientId] = useState(mare.billingClientId ?? "");
+  const [clientName, setClientName] = useState(mare.clientName);
+  const [serviceMode, setServiceMode] = useState<ServiceMode>(readServiceMode(mare.serviceMode));
+  const [providerName, setProviderName] = useState(mare.providerName ?? "");
+  const [locationName, setLocationName] = useState(mare.locationName ?? "");
+
+  useEffect(() => {
+    setRole(mare.role);
+    setStatus(mare.reproductiveStatus);
+    setOwnership(mare.ownership);
+    setBillingClientId(mare.billingClientId ?? "");
+    setClientName(mare.clientName);
+    setServiceMode(readServiceMode(mare.serviceMode));
+    setProviderName(mare.providerName ?? "");
+    setLocationName(mare.locationName ?? "");
+  }, [mare]);
+
+  return (
+    <section className="rp-card gx-glass">
+      <h2>Profile</h2>
+      <div className="rp-fields">
+        <div className="rp-field">
+          <label htmlFor="rp-role">Role</label>
+          <select id="rp-role" value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
+            {Object.entries(ROLE_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </div>
+        <div className="rp-field">
+          <label htmlFor="rp-status">Reproductive status</label>
+          <select id="rp-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+            {Object.entries(STATUS_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </div>
+        <div className="rp-field">
+          <label htmlFor="rp-own">Ownership</label>
+          <select id="rp-own" value={ownership} onChange={(e) => setOwnership(e.target.value as "stable" | "client")}>
+            <option value="stable">Stable</option>
+            <option value="client">Client</option>
+          </select>
+        </div>
+        {ownership === "client" ? (
+          <BarnClientPicker
+            id="rp-mare-client"
+            clients={clients}
+            billingClientId={billingClientId}
+            clientName={clientName}
+            onPick={(id, name) => {
+              setBillingClientId(id);
+              setClientName(name);
+            }}
+            onName={(name) => {
+              setClientName(name);
+              setBillingClientId("");
+            }}
+          />
+        ) : null}
+        <ServiceFields
+          id="rp-mare"
+          serviceMode={serviceMode}
+          providerName={providerName}
+          locationName={locationName}
+          onMode={setServiceMode}
+          onProvider={setProviderName}
+          onLocation={setLocationName}
+        />
+      </div>
+      <button
+        type="button"
+        className="rp-btn is-primary"
+        onClick={() =>
+          void onSave({
+            role,
+            reproductiveStatus: status,
+            ownership,
+            billingClientId: ownership === "client" ? billingClientId || null : null,
+            clientName: ownership === "client" ? clientName : "",
+            ...servicePayload({ serviceMode, providerName, locationName }),
+          })
+        }
+      >
+        Save mare profile
+      </button>
+    </section>
   );
 }
 
@@ -510,6 +613,9 @@ function CycleEditor({
   const [inductionAt, setInductionAt] = useState("");
   const [ovulationAt, setOvulationAt] = useState("");
   const [notes, setNotes] = useState("");
+  const [serviceMode, setServiceMode] = useState<ServiceMode>("in_house");
+  const [providerName, setProviderName] = useState("");
+  const [locationName, setLocationName] = useState("");
 
   const start = (cycle?: Cycle) => {
     setEditing(cycle ?? null);
@@ -524,6 +630,9 @@ function CycleEditor({
     setInductionAt(toLocalInput(cycle?.inductionAt));
     setOvulationAt(toLocalInput(cycle?.ovulationAt));
     setNotes(cycle?.notes ?? "");
+    setServiceMode(readServiceMode(cycle?.serviceMode));
+    setProviderName(cycle?.providerName ?? "");
+    setLocationName(cycle?.locationName ?? "");
     setOpen(true);
   };
 
@@ -541,6 +650,7 @@ function CycleEditor({
               <p className="rp-muted">
                 {METHOD_LABEL[cycle.breedingMethod]} · {cycle.stallionName || "Stallion not set"} · {CYCLE_LABEL[cycle.status]}
               </p>
+              <ServicePills serviceMode={cycle.serviceMode} providerName={cycle.providerName} locationName={cycle.locationName} />
             </div>
             <div className="rp-actions">
               <button type="button" className="rp-btn" onClick={() => start(cycle)}>Edit</button>
@@ -616,6 +726,15 @@ function CycleEditor({
               <label htmlFor="rp-cnotes">Notes</label>
               <textarea id="rp-cnotes" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
+            <ServiceFields
+              id="rp-cycle"
+              serviceMode={serviceMode}
+              providerName={providerName}
+              locationName={locationName}
+              onMode={setServiceMode}
+              onProvider={setProviderName}
+              onLocation={setLocationName}
+            />
           </div>
           <div className="rp-actions">
             <button
@@ -636,6 +755,7 @@ function CycleEditor({
                     inductionAt: fromLocalInput(inductionAt),
                     ovulationAt: fromLocalInput(ovulationAt),
                     notes,
+                    ...servicePayload({ serviceMode, providerName, locationName }),
                   },
                   editing?.id,
                 ).then(() => setOpen(false))

@@ -1,3 +1,4 @@
+export type ServiceMode = "in_house" | "outsourced";
 export type MareRole = "broodmare" | "donor" | "recip" | "both";
 export type ReproStatus =
   | "open"
@@ -42,6 +43,12 @@ export type AlertLevel = "normal" | "watching" | "imminent";
 export type ShareType = "update" | "pregnancy_report" | "foaling_report" | "mare_check";
 export type InductionPref = "deslorelin" | "natural" | "hcg";
 
+export type ServiceFields = {
+  serviceMode?: ServiceMode | string | null;
+  providerName?: string | null;
+  locationName?: string | null;
+};
+
 export type Mare = {
   id: string;
   memberHorseId: string;
@@ -51,7 +58,11 @@ export type Mare = {
   damSire?: string;
   ownership: "stable" | "client";
   clientName: string;
+  billingClientId?: string | null;
   ownerHorseId: string | null;
+  serviceMode?: ServiceMode | string | null;
+  providerName?: string | null;
+  locationName?: string | null;
   role: MareRole;
   reproductiveStatus: ReproStatus;
   recipStatus: RecipStatus | null;
@@ -78,6 +89,9 @@ export type Cycle = {
   ovulationAt: string | null;
   status: CycleStatus;
   notes: string;
+  serviceMode?: ServiceMode | string | null;
+  providerName?: string | null;
+  locationName?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -104,6 +118,9 @@ export type Check = {
   notes: string;
   aiAnalysis: unknown;
   billingChargeId: string | null;
+  serviceMode?: ServiceMode | string | null;
+  providerName?: string | null;
+  locationName?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -123,6 +140,9 @@ export type EmbryoTransfer = {
   outcome: EtOutcome;
   notes: string;
   billingChargeId: string | null;
+  serviceMode?: ServiceMode | string | null;
+  providerName?: string | null;
+  locationName?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -280,6 +300,40 @@ export type Overview = {
   upcomingReminders: Reminder[];
 };
 
+export type IcsiStatus =
+  | "scheduled"
+  | "aspirated"
+  | "in_lab"
+  | "embryos_frozen"
+  | "transferred"
+  | "failed"
+  | "canceled";
+
+export type IcsiSession = {
+  id: string;
+  donorHorseId: string | null;
+  donorMareName: string;
+  stallionId: string | null;
+  stallionName: string;
+  aspirationDate: string | null;
+  clinicName: string;
+  labName: string;
+  serviceMode: ServiceMode;
+  providerName: string | null;
+  locationName: string | null;
+  status: IcsiStatus;
+  oocytesCollected: number | null;
+  oocytesMatured: number | null;
+  oocytesCleaved: number | null;
+  embryosProduced: number | null;
+  ownership: "stable" | "client";
+  billingClientId: string | null;
+  clientName: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type FrozenOrigin = "icsi" | "flushed_frozen" | "purchased";
 export type FrozenSex = "unknown" | "colt" | "filly";
 export type FrozenStatus = "in_storage" | "shipped" | "thawed" | "transferred" | "sold" | "discarded";
@@ -404,4 +458,7 @@ export type CheckDraft = {
   heartbeatDetected: boolean | null;
   treatmentGiven: string;
   notes: string;
+  serviceMode: ServiceMode;
+  providerName: string;
+  locationName: string;
 };

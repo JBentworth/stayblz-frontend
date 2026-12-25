@@ -9,6 +9,7 @@ import type {
   EmbryoTransfer,
   Foaling,
   FrozenEmbryo,
+  IcsiSession,
   Mare,
   MareDetail,
   Media,
@@ -22,6 +23,7 @@ import type {
   WalkthroughFindings,
   WatchLog,
 } from "./types";
+import { icsiSessionsFrom, normalizeIcsiSession } from "./service";
 
 const BASE = "/api/workspace/reproduction";
 
@@ -125,6 +127,28 @@ export function useReproApi(stableId: string) {
     deleteFrozenEmbryo: (id: string) => del<{ ok: true }>(`/frozen-embryos/${encodeURIComponent(id)}`),
     transferFrozenEmbryo: (id: string, body: { recipHorseId: string; transferDate: string; notes?: string }) =>
       post<{ item: FrozenEmbryo; transfer: EmbryoTransfer }>(`/frozen-embryos/${encodeURIComponent(id)}/transfer`, body),
+    icsiSessions: async (signal?: AbortSignal) => {
+      const body = await get<unknown>("/icsi-sessions", signal);
+      return { sessions: icsiSessionsFrom(body) };
+    },
+    createIcsiSession: async (body: Record<string, unknown>) => {
+      const saved = await post<{ session?: unknown; item?: unknown }>("/icsi-sessions", body);
+      const session = normalizeIcsiSession(saved.session ?? saved.item ?? saved);
+      if (!session) throw new Error("The ICSI session couldn't be saved.");
+      return { session };
+    },
+    patchIcsiSession: async (id: string, body: Record<string, unknown>) => {
+      const saved = await patch<{ session?: unknown; item?: unknown }>(`/icsi-sessions/${encodeURIComponent(id)}`, body);
+      const session = normalizeIcsiSession(saved.session ?? saved.item ?? saved);
+      if (!session) throw new Error("The ICSI session couldn't be updated.");
+      return { session };
+    },
+    deleteIcsiSession: (id: string) => del<{ ok: true }>(`/icsi-sessions/${encodeURIComponent(id)}`),
+    freezeIcsiSession: (id: string, body: Record<string, unknown>) =>
+      post<{ session?: IcsiSession; items?: FrozenEmbryo[]; embryos?: FrozenEmbryo[] }>(
+        `/icsi-sessions/${encodeURIComponent(id)}/freeze`,
+        body,
+      ),
   };
   }, [stableId]);
 }
