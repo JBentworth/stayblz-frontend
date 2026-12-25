@@ -1,5 +1,8 @@
 # Rollback
 
+## Claim Game pick card photos
+Before merge, `main` was `8da93b87a9886335f963f17a933b23c267a2cfda`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game pick cards with the Stayblz Score layout and no horse thumbnail or photo-credit control. Picks payloads without `photo` already render the earlier header. No schema, flag, or production data change.
+
 ## Stayblz Score UI
 Before merge, `main` was `88eaf6f4b890d9c665b73d7a72f399a45ce88879`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Overall score meter, 8-factor scale, and public horse pages without a Stayblz Score card. Older picks payloads still parse. No schema, flag, or production data change.
 
