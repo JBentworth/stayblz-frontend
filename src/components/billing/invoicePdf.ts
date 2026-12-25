@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { categoryLabel, channelLabel, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
+import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
 
 /**
  * An invoice or receipt as a real PDF file, for the devices whose browser can't print a page (see PrintInvoice.tsx).
@@ -283,8 +283,10 @@ async function paymentList(sheet: Sheet, invoice: Invoice) {
   sheet.y -= 20;
   for (const p of payments) {
     const status = p.status === "succeeded" ? "Paid" : p.status === "processing" ? "Clearing" : "Failed";
+    const fee = p.status === "succeeded" ? clientCardFee(p) : null;
     const notes = [
       p.status === "failed" ? p.failureMessage : "",
+      fee ? `Invoice ${money(fee.invoiceAmount)} · Card processing fee ${money(fee.fee)} · Total ${money(fee.total)}` : "",
       p.refunded > 0 ? `Refunded ${money(p.refunded)}` : "",
     ].filter(Boolean);
     const amount = `${status}   ${money(p.amount)}`;

@@ -78,6 +78,28 @@ export function payoutFor(race: ResultRaceChart, horse: string) {
   return (race.wpsPayouts ?? []).find((row) => row.horse === horse) ?? null;
 }
 
+const MARGIN_WORDS: Record<string, string> = {
+  no: "nose",
+  ns: "nose",
+  nose: "nose",
+  hd: "head",
+  head: "head",
+  nk: "neck",
+  neck: "neck",
+  shd: "short head",
+  snk: "short neck",
+  dist: "distance",
+};
+
+/** Chart margins such as `by no` or `-no` become nose, head, neck, or lengths. */
+export function formatRaceMargin(margin: string | null | undefined): string {
+  const raw = (margin ?? "").trim();
+  if (!raw) return "";
+  const cleaned = raw.replace(/^by\s+/i, "").replace(/^-/, "").trim().toLowerCase();
+  if (MARGIN_WORDS[cleaned]) return MARGIN_WORDS[cleaned];
+  return raw;
+}
+
 /** Drop a margin already printed beside the name when the chart also has its own margin. */
 export function horseNameWithoutMargin(name: string, margin: string | null | undefined) {
   const raw = name.trim();

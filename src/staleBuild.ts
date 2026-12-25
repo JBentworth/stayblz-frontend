@@ -1,13 +1,22 @@
 // After a new release, a tab opened earlier still asks for the old page files, which no longer exist, so a lazy page
 // fails to load ("Failed to fetch dynamically imported module"). Reload once to pick up the new version instead of
 // showing an error; the reload is skipped when offline, or when we already reloaded a moment ago (no loops).
-// Preloaded chunks can also stay in memory after a deploy and open without throwing. Those tabs compare this
-// build with the live /sw.js stamp on the next in-app navigation (sw.js is never cached) and reload once if it changed.
+// Open tabs also compare this build with the live /sw.js stamp (sw.js is never cached) and offer a Reload notice
+// when a newer build is live, without interrupting the page.
 
+import { armAppUpdateNotice, markAppUpdateAvailable } from "./appUpdate";
 import { buildIdFromServiceWorker } from "./swVersion";
 
 const BUILD = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "local";
 const KEY = `stayblz.reloadedForUpdate.${BUILD}`;
+const SETTLE_MS = 8_000;
+const INTERVAL_MS = 5 * 60_000;
+
+type UpdateWatchTest = {
+  runningBuild?: string;
+  settleMs?: number;
+  intervalMs?: number;
+};
 
 export function isStaleBuildError(error: unknown): boolean {
   const text = String((error as { message?: unknown } | null)?.message ?? error ?? "");
@@ -31,6 +40,30 @@ export function reloadForUpdate(): boolean {
   return true;
 }
 
+/**
+ * User-initiated update reload. Always does a full document load, even after the automatic
+ * once-per-tab recovery already ran. Clears Stayblz caches so a stale shell cannot keep
+ * asking for hashed chunks that 404'd (SB-036).
+ */
+export async function reloadAppForUpdate(): Promise<void> {
+  try {
+    sessionStorage.setItem("stayblz.skipServiceWorkerReload", "1");
+  } catch {
+    /* Reload anyway. */
+  }
+  try {
+    if (typeof caches !== "undefined") {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => key.startsWith("stayblz-")).map((key) => caches.delete(key)));
+    }
+    const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
+    await Promise.all(registrations.map((registration) => registration.update().catch(() => undefined)));
+  } catch {
+    /* Reload anyway. */
+  }
+  window.location.reload();
+}
+
 /** Vite reports a failed page-file load here first. */
 export function watchStaleBuild() {
   window.addEventListener("vite:preloadError", (event) => {
@@ -50,14 +83,24 @@ async function readDeployedServiceWorker(): Promise<string> {
   }
 }
 
+function testWatch(): UpdateWatchTest | null {
+  if (typeof import.meta.env === "undefined" || !import.meta.env.DEV || typeof window === "undefined") return null;
+  return (window as Window & { __STAYBLZ_UPDATE_WATCH__?: UpdateWatchTest }).__STAYBLZ_UPDATE_WATCH__ ?? null;
+}
+
+function runningBuildId() {
+  return testWatch()?.runningBuild || BUILD;
+}
+
 /**
- * Reloads once when the live service worker belongs to a different build.
- * Same build, offline, a failed read, or an unstamped worker leaves the tab alone.
+ * True when the live service worker belongs to a different build.
+ * Same build, local/dev, offline, a failed read, or an unstamped worker leaves the tab alone.
  */
-export async function reloadIfDeployedBuildChanged(
-  runningBuild = BUILD,
+export async function deployedBuildChanged(
+  runningBuild = runningBuildId(),
   readWorker: () => Promise<string> = readDeployedServiceWorker,
 ): Promise<boolean> {
+  if (!runningBuild || runningBuild === "local") return false;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   let source: string;
   try {
@@ -67,26 +110,49 @@ export async function reloadIfDeployedBuildChanged(
   }
   const deployed = buildIdFromServiceWorker(source);
   if (!deployed || deployed === runningBuild) return false;
-  return reloadForUpdate();
+  return true;
+}
+
+/** Build id from the live worker, or "" when it cannot be read. */
+export async function readDeployedBuildId(
+  readWorker: () => Promise<string> = readDeployedServiceWorker,
+): Promise<string> {
+  try {
+    return buildIdFromServiceWorker(await readWorker()) ?? "";
+  } catch {
+    return "";
+  }
 }
 
 let watchingDeployedBuild = false;
 
-/** Production tabs: check the live build when the route changes or the tab is shown again. */
+/** Production tabs: look for a newer build after first load, then on focus, visibility, and a modest interval. */
 export function watchDeployedBuild() {
   if (watchingDeployedBuild || typeof window === "undefined") return;
-  if (typeof import.meta.env === "undefined" || !import.meta.env.PROD) return;
+  const test = testWatch();
+  const prod = typeof import.meta.env !== "undefined" && import.meta.env.PROD;
+  if (!prod && !test) return;
+  if (runningBuildId() === "local") return;
   watchingDeployedBuild = true;
 
+  const settleMs = test?.settleMs ?? SETTLE_MS;
+  const intervalMs = test?.intervalMs ?? INTERVAL_MS;
   let pending = false;
   let again = false;
+  let settled = false;
+
   const check = () => {
+    if (!settled) return;
     if (pending) {
       again = true;
       return;
     }
     pending = true;
-    void reloadIfDeployedBuildChanged().finally(() => {
+    void (async () => {
+      const newer = await deployedBuildChanged();
+      if (!newer) return;
+      markAppUpdateAvailable(await readDeployedBuildId());
+    })().finally(() => {
       pending = false;
       if (again) {
         again = false;
@@ -95,20 +161,25 @@ export function watchDeployedBuild() {
     });
   };
 
-  window.addEventListener("popstate", check);
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    armAppUpdateNotice();
+    check();
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") check();
+    }, intervalMs);
+  };
+
+  const startSettle = () => {
+    window.setTimeout(settle, settleMs);
+  };
+  if (document.readyState === "complete") startSettle();
+  else window.addEventListener("load", startSettle, { once: true });
+
+  window.addEventListener("focus", check);
   window.addEventListener("pageshow", check);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") check();
   });
-
-  const wrap = (method: "pushState" | "replaceState") => {
-    const original = history[method].bind(history);
-    history[method] = ((...args: Parameters<History["pushState"]>) => {
-      const result = original(...args);
-      check();
-      return result;
-    }) as History["pushState"];
-  };
-  wrap("pushState");
-  wrap("replaceState");
 }
