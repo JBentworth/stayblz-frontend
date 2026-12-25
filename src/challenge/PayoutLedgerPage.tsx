@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
-import { fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
+import { fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
+import AdminFeeControls from "./AdminFeeControls";
 import AdminVerificationReview from "./AdminVerificationReview";
 import AdminW9Review from "./AdminW9Review";
+import MyStallionSlots from "./MyStallionSlots";
 import { challengeUsesMock } from "./config";
 import { moneyExact, ordinal } from "./format";
 import OwnershipVerifyPanel from "./OwnershipVerifyPanel";
 import { ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL, statusWords } from "./ownershipUi";
 import W9PayoutReadiness from "./W9PayoutReadiness";
 import { w9Pill } from "./w9Ui";
-import type { NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
+import type { MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
 
@@ -27,6 +29,7 @@ export default function PayoutLedgerPage() {
   const mockMode = challengeUsesMock();
   const [ledger, setLedger] = useState<PayoutLedger | null>(null);
   const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
+  const [mySlots, setMySlots] = useState<MyStallionSlot[]>([]);
   const [error, setError] = useState("");
   const [showTrainer, setShowTrainer] = useState(false);
   const [showJockey, setShowJockey] = useState(false);
@@ -40,11 +43,12 @@ export default function PayoutLedgerPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([fetchPayoutLedger(undefined, controller.signal), fetchNominationCatalog(controller.signal)])
-      .then(([nextLedger, nextCatalog]) => {
+    Promise.all([fetchPayoutLedger(undefined, controller.signal), fetchNominationCatalog(controller.signal), fetchMySlots(controller.signal)])
+      .then(([nextLedger, nextCatalog, nextSlots]) => {
         if (controller.signal.aborted) return;
         setLedger(nextLedger);
         setCatalog(nextCatalog);
+        setMySlots(nextSlots.slots);
       })
       .catch((reason) => {
         if (isAbortError(reason, controller.signal)) return;
@@ -82,8 +86,9 @@ export default function PayoutLedgerPage() {
 
   return (
     <div className="sq-page">
-      <header className="sq-hero">
-        <p className="sq-kicker">Supreme Q Racing Challenge</p>
+      <div className="sq-payout-shell">
+      <header className="sq-hero sq-span-all">
+        <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>Payout ledger</h1>
         <p className="sq-lede">
           Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.
@@ -112,13 +117,14 @@ export default function PayoutLedgerPage() {
         </div>
       </header>
 
-      {error ? <p className="sq-error">{error}</p> : null}
-      {!ledger && !error ? <p className="sq-loading">Loading payout ledger…</p> : null}
+      {error ? <p className="sq-error sq-span-all">{error}</p> : null}
+      {!ledger && !error ? <p className="sq-loading sq-span-all">Loading payout ledger…</p> : null}
 
       <W9PayoutReadiness ledger={ledger} onChanged={reload} />
+      <MyStallionSlots slots={mySlots} onChanged={reload} />
 
       {ledger ? (
-        <>
+        <div className="sq-payout-main">
           <p className="sq-pool-sub sq-ledger-status">{ledger.quarter}</p>
           <div className="sq-stake-grid">
             {visible.map((card) => {
@@ -182,9 +188,14 @@ export default function PayoutLedgerPage() {
               </li>
             ))}
           </ol>
-          {adminVisible ? <AdminVerificationReview onReviewed={reload} /> : null}
-          {adminVisible ? <AdminW9Review onReviewed={reload} /> : null}
-        </>
+        </div>
+      ) : null}
+      {adminVisible ? (
+        <div className="sq-payout-admin">
+          <AdminFeeControls onSaved={reload} />
+          <AdminVerificationReview onReviewed={reload} />
+          <AdminW9Review onReviewed={reload} />
+        </div>
       ) : null}
 
       <OwnershipVerifyPanel
@@ -194,6 +205,7 @@ export default function PayoutLedgerPage() {
         onClose={() => setVerifyOpen(false)}
         onSubmitted={reload}
       />
+      </div>
     </div>
   );
 }

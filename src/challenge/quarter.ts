@@ -5,6 +5,28 @@ export function currentQuarterId(now = new Date()): string {
   return `${now.getFullYear()}-Q${quarter}`;
 }
 
+export function isQuarterId(value: string | null | undefined): value is string {
+  return Boolean(value && /^\d{4}-Q[1-4]$/.test(value.trim()));
+}
+
+/** Prefer the backend season quarter, then fall back to the calendar quarter. */
+export function resolveActiveQuarter(...candidates: Array<string | null | undefined>): string {
+  for (const candidate of candidates) {
+    const value = String(candidate ?? "").trim();
+    if (isQuarterId(value)) return value;
+  }
+  return currentQuarterId();
+}
+
+/** All four quarter ids for the active season year, e.g. 2027-Q1 → 2027-Q1…2027-Q4. */
+export function seasonQuarterIds(activeQuarter: string): string[] {
+  return quartersInYear(yearFromQuarter(resolveActiveQuarter(activeQuarter)), 4);
+}
+
+export function fullYearTabLabel(activeQuarter: string): string {
+  return `Full Year ${yearFromQuarter(resolveActiveQuarter(activeQuarter))}`;
+}
+
 export function quarterLabel(quarterId: string): string {
   const match = /^(\d{4})-Q([1-4])$/.exec(quarterId);
   if (!match) return quarterId;

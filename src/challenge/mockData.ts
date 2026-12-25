@@ -1,5 +1,7 @@
 import { awardedRacePoints, asRaceClass, classMultiplier, fieldBonus, baseFinishPoints, pointBreakdown, purseShare, roundPoints } from "./points";
-import { currentQuarterId, dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
+import { mockActiveQuarter, mockSeasonIsEmpty, mockStallionsAreEmpty } from "./mockSeason";
+import { mockPoolSplit } from "./mockWave";
+import { dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
 import { aggregateHorseBoards } from "./standings";
 import type {
   ChallengeBadge,
@@ -138,6 +140,7 @@ type SeedHorse = {
   sustaining: boolean;
   barn?: boolean;
   rankDelta: number;
+  breed?: "QH" | "TB";
   races: Array<{
     track: number;
     date: string;
@@ -424,6 +427,68 @@ const SEEDS: SeedHorse[] = [
   { id: "sq-old-15", name: "Special Tres", division: "OLDER_3PLUS", silk: silkAt(6), nomination: "eligible", sustaining: true, rankDelta: 0, races: [
     { track: 10, date: "2026-11-30", raceClass: "Claiming", finish: 5, field: 9, earnings: 700, speed: 83 },
   ]},
+
+  // Thoroughbreds across every division
+  { id: "tb-2cg-01", name: "Flightline Kid", division: "2YO_CG", silk: silkAt(0), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 1, races: [
+    { track: 0, date: "2026-10-11", raceClass: "Maiden", finish: 1, field: 9, earnings: 28400, speed: 98 },
+    { track: 1, date: "2026-11-08", raceClass: "Allowance", finish: 1, field: 8, earnings: 34600, speed: 101 },
+    { track: 0, date: "2026-12-06", raceClass: "Stakes", finish: 2, field: 10, earnings: 42000, speed: 103 },
+  ]},
+  { id: "tb-2cg-02", name: "Cody Bell", division: "2YO_CG", silk: silkAt(1), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: -1, races: [
+    { track: 2, date: "2026-10-18", raceClass: "Maiden", finish: 1, field: 10, earnings: 26200, speed: 96 },
+    { track: 3, date: "2026-11-15", raceClass: "Allowance", finish: 2, field: 9, earnings: 12100, speed: 97 },
+  ]},
+  { id: "tb-2cg-03", name: "Gulfstream Dash", division: "2YO_CG", silk: silkAt(2), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 2, races: [
+    { track: 4, date: "2026-10-24", raceClass: "Maiden", finish: 2, field: 8, earnings: 8200, speed: 93 },
+    { track: 5, date: "2026-12-12", raceClass: "Allowance", finish: 1, field: 9, earnings: 21800, speed: 98 },
+  ]},
+  { id: "tb-2cg-04", name: "Keeneland Star", division: "2YO_CG", silk: silkAt(3), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 0, races: [
+    { track: 6, date: "2026-11-14", raceClass: "Maiden", finish: 1, field: 8, earnings: 19800, speed: 94 },
+  ]},
+  { id: "tb-2f-01", name: "Pretty Mischief", division: "2YO_F", silk: silkAt(4), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 1, races: [
+    { track: 0, date: "2026-10-12", raceClass: "Maiden", finish: 1, field: 9, earnings: 27600, speed: 97 },
+    { track: 1, date: "2026-11-09", raceClass: "Allowance", finish: 1, field: 8, earnings: 33200, speed: 100 },
+    { track: 0, date: "2026-12-07", raceClass: "Graded", finish: 1, field: 10, earnings: 145000, speed: 105 },
+  ]},
+  { id: "tb-2f-02", name: "Tapit Rose", division: "2YO_F", silk: silkAt(5), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: -1, races: [
+    { track: 2, date: "2026-10-19", raceClass: "Maiden", finish: 1, field: 8, earnings: 24900, speed: 95 },
+    { track: 3, date: "2026-12-13", raceClass: "Stakes", finish: 2, field: 9, earnings: 36000, speed: 99 },
+  ]},
+  { id: "tb-2f-03", name: "Justify Jewel", division: "2YO_F", silk: silkAt(6), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 2, races: [
+    { track: 4, date: "2026-11-22", raceClass: "Maiden", finish: 1, field: 8, earnings: 20500, speed: 94 },
+    { track: 4, date: "2026-12-12", raceClass: "Allowance", finish: 3, field: 10, earnings: 7400, speed: 93 },
+  ]},
+  { id: "tb-2f-04", name: "Into Mischief Lady", division: "2YO_F", silk: silkAt(7), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 0, races: [
+    { track: 7, date: "2026-12-14", raceClass: "Maiden", finish: 1, field: 8, earnings: 18900, speed: 92 },
+  ]},
+  { id: "tb-3o-01", name: "Authentic Run", division: "3YO_OPEN", silk: silkAt(0), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 0, races: [
+    { track: 0, date: "2026-10-10", raceClass: "Allowance", finish: 1, field: 8, earnings: 31200, speed: 102 },
+    { track: 1, date: "2026-11-07", raceClass: "Stakes", finish: 1, field: 9, earnings: 98000, speed: 106 },
+  ]},
+  { id: "tb-3o-02", name: "Essential Quality", division: "3YO_OPEN", silk: silkAt(1), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 2, races: [
+    { track: 2, date: "2026-10-17", raceClass: "Allowance", finish: 2, field: 9, earnings: 8600, speed: 98 },
+    { track: 3, date: "2026-12-05", raceClass: "Stakes", finish: 1, field: 8, earnings: 76000, speed: 104 },
+  ]},
+  { id: "tb-3o-03", name: "Mandaloun", division: "3YO_OPEN", silk: silkAt(2), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: -2, races: [
+    { track: 4, date: "2026-11-21", raceClass: "Allowance", finish: 1, field: 8, earnings: 24500, speed: 99 },
+  ]},
+  { id: "tb-3o-04", name: "Known Agenda", division: "3YO_OPEN", silk: silkAt(3), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 1, races: [
+    { track: 5, date: "2026-12-08", raceClass: "Allowance", finish: 3, field: 9, earnings: 6900, speed: 95 },
+  ]},
+  { id: "tb-old-01", name: "Flightline", division: "OLDER_3PLUS", silk: silkAt(4), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 0, races: [
+    { track: 0, date: "2026-10-12", raceClass: "Stakes", finish: 1, field: 8, earnings: 188000, speed: 110 },
+    { track: 1, date: "2026-11-09", raceClass: "Graded", finish: 1, field: 7, earnings: 240000, speed: 112 },
+  ]},
+  { id: "tb-old-02", name: "Life Is Good", division: "OLDER_3PLUS", silk: silkAt(5), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 1, races: [
+    { track: 2, date: "2026-10-19", raceClass: "Stakes", finish: 2, field: 8, earnings: 64000, speed: 105 },
+    { track: 3, date: "2026-12-13", raceClass: "Allowance", finish: 1, field: 8, earnings: 28600, speed: 103 },
+  ]},
+  { id: "tb-old-03", name: "Country Grammer", division: "OLDER_3PLUS", silk: silkAt(6), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: -1, races: [
+    { track: 4, date: "2026-11-22", raceClass: "Allowance", finish: 1, field: 8, earnings: 25500, speed: 100 },
+  ]},
+  { id: "tb-old-04", name: "Hot Rod Charlie", division: "OLDER_3PLUS", silk: silkAt(7), nomination: "eligible", sustaining: true, breed: "TB", rankDelta: 2, races: [
+    { track: 5, date: "2026-12-08", raceClass: "Allowance", finish: 2, field: 9, earnings: 9100, speed: 97 },
+  ]},
 ];
 
 function hashName(id: string, list: string[]): string {
@@ -521,8 +586,8 @@ function syntheticQuarterRaces(seed: SeedHorse, quarter: string): RaceLogEntry[]
 
 function racesForPeriod(seed: SeedHorse, period: string): RaceLogEntry[] {
   if (isYtdPeriod(period)) {
-    const year = yearFromQuarter(currentQuarterId());
-    return quartersInYear(year, quarterNumber(currentQuarterId())).flatMap((quarter) => racesForPeriod(seed, quarter));
+    const year = yearFromQuarter(mockActiveQuarter());
+    return quartersInYear(year, quarterNumber(mockActiveQuarter())).flatMap((quarter) => racesForPeriod(seed, quarter));
   }
   const current = raceLogs(seed).filter((race) => dateInQuarter(race.date, period));
   if (current.length) return current;
@@ -564,8 +629,12 @@ type Standing = {
   wins: number;
 };
 
-function standingsFor(division: ChallengeDivision, period = currentQuarterId()): Standing[] {
-  return SEEDS.filter((seed) => seed.division === division)
+function seedBreed(seed: SeedHorse): "QH" | "TB" {
+  return seed.breed === "TB" ? "TB" : "QH";
+}
+
+function standingsFor(division: ChallengeDivision, period = mockActiveQuarter(), breed?: "all" | "QH" | "TB"): Standing[] {
+  return SEEDS.filter((seed) => seed.division === division && (!breed || breed === "all" || seedBreed(seed) === breed))
     .map((seed) => {
       const races = racesForPeriod(seed, period);
       const points = roundPoints(races.reduce((sum, race) => sum + race.pointsAwarded, 0));
@@ -614,6 +683,7 @@ function toLeaderboardHorse(
     damName: hashName(`${row.seed.id}-dam`, DAMS),
     sex,
     foalYear,
+    breed: seedBreed(row.seed),
     totalPoints: row.points,
     starts: row.starts,
     wins: row.wins,
@@ -633,18 +703,19 @@ function toLeaderboardHorse(
 }
 
 const GROSS_INFLOWS = 1_398_000;
-const BONUS_POOL = 978_600;
-const ADMIN_RESERVE = 419_400;
 
-const QUARTER_POOLS: Record<string, { grossInflows: number; bonusPool: number; adminReserve: number }> = {
-  "2026-Q1": { grossInflows: 812_000, bonusPool: 568_400, adminReserve: 243_600 },
-  "2026-Q2": { grossInflows: 986_000, bonusPool: 690_200, adminReserve: 295_800 },
-  "2026-Q3": { grossInflows: 1_184_000, bonusPool: 828_800, adminReserve: 355_200 },
-  "2026-Q4": { grossInflows: GROSS_INFLOWS, bonusPool: BONUS_POOL, adminReserve: ADMIN_RESERVE },
+const QUARTER_GROSS: Record<string, number> = {
+  "2026-Q1": 812_000,
+  "2026-Q2": 986_000,
+  "2026-Q3": 1_184_000,
+  "2026-Q4": GROSS_INFLOWS,
 };
 
 function poolForQuarter(quarter: string): { grossInflows: number; bonusPool: number; adminReserve: number } {
-  return QUARTER_POOLS[quarter] ?? { grossInflows: GROSS_INFLOWS, bonusPool: BONUS_POOL, adminReserve: ADMIN_RESERVE };
+  const grossInflows = QUARTER_GROSS[quarter] ?? GROSS_INFLOWS;
+  const split = mockPoolSplit();
+  const bonusPool = Math.round(grossInflows * (split.pursePoolSplit / 100));
+  return { grossInflows, bonusPool, adminReserve: grossInflows - bonusPool };
 }
 
 function quarterIsClosed(quarter: string, now = new Date()): boolean {
@@ -664,8 +735,8 @@ function quarterBounds(quarter: string): { start: string; end: string } {
   };
 }
 
-export function mockPoolSummary(now = new Date(), quarter = currentQuarterId(now)): PoolSummary {
-  const resolved = isYtdPeriod(quarter) ? currentQuarterId(now) : quarter;
+export function mockPoolSummary(now = new Date(), quarter = mockActiveQuarter(now)): PoolSummary {
+  const resolved = isYtdPeriod(quarter) ? mockActiveQuarter(now) : quarter;
   const bounds = quarterBounds(resolved);
   const closes = quarterCloseDate(resolved);
   const money = poolForQuarter(resolved);
@@ -674,9 +745,9 @@ export function mockPoolSummary(now = new Date(), quarter = currentQuarterId(now
     grossInflows: money.grossInflows,
     bonusPool: money.bonusPool,
     adminReserve: money.adminReserve,
-    pursePoolSplit: 70,
-    adminReserveSplit: 30,
-    activeStallionSlots: 42,
+    pursePoolSplit: mockPoolSplit().pursePoolSplit,
+    adminReserveSplit: mockPoolSplit().adminReserveSplit,
+    activeStallionSlots: mockStallionsAreEmpty() ? 0 : 42,
     maxStallionSlots: 50,
     daysRemaining: daysRemaining(closes, now),
     quarterStartsOn: bounds.start,
@@ -685,7 +756,7 @@ export function mockPoolSummary(now = new Date(), quarter = currentQuarterId(now
 }
 
 export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): YearPoolSummary {
-  const currentQuarter = currentQuarterId(now);
+  const currentQuarter = mockActiveQuarter(now);
   const year = yearFromQuarter(currentQuarter);
   const quarters = quartersInYear(year, quarterNumber(currentQuarter));
   const included = isYtdPeriod(period) ? quarters : [period];
@@ -714,7 +785,7 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
     currentQuarterBonusPool: current.bonusPool,
     currentQuarterGrossInflows: current.grossInflows,
     currentQuarterAdminReserve: current.adminReserve,
-    activeNominatedHorses: SEEDS.length,
+    activeNominatedHorses: mockSeasonIsEmpty() ? 0 : SEEDS.length,
     activeStallionSlots: current.activeStallionSlots,
     maxStallionSlots: current.maxStallionSlots,
     daysRemaining: current.daysRemaining,
@@ -726,14 +797,15 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
     trainerPayoutPct: 0,
     jockeyPayoutPct: 0,
     quartersIncluded: included,
-    pursePoolSplit: 70,
-    adminReserveSplit: 30,
+    pursePoolSplit: mockPoolSplit().pursePoolSplit,
+    adminReserveSplit: mockPoolSplit().adminReserveSplit,
   };
 }
 
-function boardForQuarter(division: ChallengeDivision, quarter: string, now = new Date()): LeaderboardResponse {
-  const rows = standingsFor(division, quarter);
+function boardForQuarter(division: ChallengeDivision, quarter: string, now = new Date(), breed?: "all" | "QH" | "TB"): LeaderboardResponse {
   const pool = poolForQuarter(quarter);
+  if (mockSeasonIsEmpty()) return { quarter, division, bonusPool: pool.bonusPool, horses: [] };
+  const rows = standingsFor(division, quarter, breed);
   const divisionPool = pool.bonusPool / CHALLENGE_DIVISIONS.length;
   const earned = quarterIsClosed(quarter, now);
   const horses = rows.map((row, index) => {
@@ -745,19 +817,42 @@ function boardForQuarter(division: ChallengeDivision, quarter: string, now = new
   return { quarter, division, bonusPool: pool.bonusPool, horses: horses.slice(0, 50) };
 }
 
-export function mockLeaderboard(division: ChallengeDivision, quarter = currentQuarterId(), now = new Date()): LeaderboardResponse {
+export function mockLeaderboard(
+  division: ChallengeDivision,
+  quarter = mockActiveQuarter(),
+  now = new Date(),
+  breed?: "all" | "QH" | "TB",
+): LeaderboardResponse {
   if (isYtdPeriod(quarter)) {
-    const year = yearFromQuarter(currentQuarterId(now));
-    const quarters = quartersInYear(year, quarterNumber(currentQuarterId(now)));
-    const horses = aggregateHorseBoards(quarters.map((item) => boardForQuarter(division, item, now).horses));
+    const active = mockActiveQuarter(now);
+    const year = yearFromQuarter(active);
+    const quarters = quartersInYear(year, quarterNumber(active));
+    const horses = mockSeasonIsEmpty()
+      ? []
+      : aggregateHorseBoards(quarters.map((item) => boardForQuarter(division, item, now, breed).horses));
     const ytdPool = quarters.reduce((sum, item) => sum + poolForQuarter(item).bonusPool, 0);
     return { quarter: YTD_PERIOD, division, bonusPool: ytdPool, horses: horses.slice(0, 50) };
   }
-  return boardForQuarter(division, quarter, now);
+  return boardForQuarter(division, quarter, now, breed);
 }
 
-export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
-  const period = isYtdPeriod(quarter) ? currentQuarterId() : quarter;
+export function mockMyBarn(quarter = mockActiveQuarter()): MyBarnResponse {
+  const period = isYtdPeriod(quarter) ? mockActiveQuarter() : quarter;
+  if (mockSeasonIsEmpty()) {
+    return {
+      quarter: period,
+      top: null,
+      divisions: CHALLENGE_DIVISIONS.map((division) => ({
+        division,
+        horseId: null,
+        horseName: null,
+        rank: null,
+        totalPoints: 0,
+        pointsNeededForTop10: null,
+        pointsToNextTier: null,
+      })),
+    };
+  }
   const divisions = CHALLENGE_DIVISIONS.map((division) => {
     const barnSeed = SEEDS.find((seed) => seed.barn && seed.division === division);
     if (!barnSeed) {
@@ -790,7 +885,8 @@ export function mockMyBarn(quarter = currentQuarterId()): MyBarnResponse {
   return { quarter: period, top: ranked[0] ?? null, divisions };
 }
 
-export function mockHorseProfile(horseId: string, quarter = currentQuarterId()): HorseChallengeProfile | null {
+export function mockHorseProfile(horseId: string, quarter = mockActiveQuarter()): HorseChallengeProfile | null {
+  if (mockSeasonIsEmpty()) return null;
   const seed = SEEDS.find((item) => item.id === horseId);
   if (!seed) return null;
   const board = mockLeaderboard(seed.division, quarter);
