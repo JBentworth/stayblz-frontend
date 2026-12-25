@@ -48,6 +48,7 @@ import {
   type TabId,
 } from "./tabBar";
 import { AiProvider, useAi } from "../ai/context";
+import { afterShellIdle } from "../shellIdle";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
 import AiDrawer, { AskStayblz } from "../ai/AiDrawer";
 import BackButton from "./ui/BackButton";
@@ -386,17 +387,20 @@ function useClaimLive() {
   const [live, setLive] = useState<boolean | null>(null);
   useEffect(() => {
     let gone = false;
-    api
-      .get<unknown>("/api/claim-game/status", { background: true })
-      .then((body) => {
-        const parsed = parseClaimStatus(body);
-        if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
-      })
-      .catch(() => {
-        if (!gone) setLive(false);
-      });
+    const stopIdle = afterShellIdle(() => {
+      api
+        .get<unknown>("/api/claim-game/status", { background: true })
+        .then((body) => {
+          const parsed = parseClaimStatus(body);
+          if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
+        })
+        .catch(() => {
+          if (!gone) setLive(false);
+        });
+    });
     return () => {
       gone = true;
+      stopIdle();
     };
   }, []);
   return live;

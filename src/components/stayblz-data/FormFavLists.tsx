@@ -245,6 +245,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
           card={open.card}
           onClose={() => setOpen(null)}
           onRace={(where) => {
+            formFav.prefetchRace(where);
             setOpen(null);
             setRace(where);
           }}

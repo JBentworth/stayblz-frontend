@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon, Skeletons } from "../components/community/ui";
+import FormFav from "../components/stayblz-data/FormFav";
 import "../components/stayblz-data/stayblz-data.css";
 
-const FormFav = lazy(() => import("../components/stayblz-data/FormFav"));
 const ResultsView = lazy(() => import("../components/stayblz-data/ResultsView"));
 
 type Tab = "meeting" | "horses" | "stats";

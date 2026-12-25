@@ -395,6 +395,11 @@ export function cachedRaceDetail(where: RaceWhere): RaceDetail | null {
   return raceDetails.get(raceDetailKey(where)) ?? null;
 }
 
+/** Start the race card request now so a click does not wait for the dialog effect. */
+export function prefetchRaceDetail(where: RaceWhere): void {
+  void loadRaceDetail(where);
+}
+
 function racePath(where: RaceWhere) {
   return `${base}/race?${qs({ date: where.date, track: where.track, race: where.race, race_code: where.code, country: where.country, timezone: where.tz })}`;
 }
@@ -439,6 +444,7 @@ export const formFav = {
     if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
     return withSignal(loadRaceDetail(w), signal);
   },
+  prefetchRace: prefetchRaceDetail,
   searchRunners: (q: string, code: RaceCode, signal?: AbortSignal) =>
     api.get<SearchResults<RunnerHit>>(`${base}/search?${qs({ kind: "runner", q, race_code: code })}`, { signal }),
   person: (kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean) =>

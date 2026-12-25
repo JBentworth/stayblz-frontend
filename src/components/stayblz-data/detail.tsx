@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Modal from "../Modal";
 import { Icon } from "../community/ui";
 
@@ -14,7 +14,7 @@ export function useDetail<T>(load: () => Promise<T>) {
   const [attempt, setAttempt] = useState(0);
   const loadRef = useRef(load);
   loadRef.current = load;
-  useEffect(() => {
+  useLayoutEffect(() => {
     let live = true;
     setState({ data: null, error: "" });
     const timer = window.setTimeout(() => {

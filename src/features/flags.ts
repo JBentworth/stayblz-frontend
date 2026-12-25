@@ -414,9 +414,10 @@ export function catalogScreensOn(flags: Pick<FeatureFlags, "catalogLookup" | "ca
 }
 
 /** Flags, whether the request finished, and whether it failed. Catalog stays off until it answers. */
-export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed: boolean; retry: () => void } {
+export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled: boolean; failed: boolean; retry: () => void } {
   const [flags, setFlags] = useState<FeatureFlags>(startingFlags);
   const [ready, setReady] = useState(cache !== null || lastKnownFeatures() !== null);
+  const [settled, setSettled] = useState(cache !== null);
   const [failedNow, setFailedNow] = useState(false);
   const [gen, setGen] = useState(0);
   useEffect(() => {
@@ -429,6 +430,7 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed:
       if (!bad) setFlags(next);
       else if (fallback) setFlags(fallback);
       setReady(true);
+      setSettled(true);
     });
     return () => {
       live = false;
@@ -437,9 +439,11 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed:
   return {
     flags,
     ready,
+    settled,
     failed: failedNow,
     retry: () => {
       setReady(false);
+      setSettled(false);
       setFailedNow(false);
       reloadFeatures();
       setGen((n) => n + 1);
