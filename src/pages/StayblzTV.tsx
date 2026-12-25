@@ -19,7 +19,6 @@ import {
   channelLiveUrl,
   replayEmbedUrl,
   isYoutubePlaceholderFrame,
-  thumbnailMaxUrl,
   thumbnailUrl,
   useYouTubeReplays,
   videoLength,
@@ -1378,9 +1377,9 @@ export default function StayblzTV() {
 
 function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: string; heading: string }) {
   const id = videoId && isVideoId(videoId) ? videoId : "";
-  const [quality, setQuality] = useState<"max" | "hq" | "poster">(id ? "max" : "poster");
+  const [quality, setQuality] = useState<"hq" | "poster">(id ? "hq" : "poster");
   useEffect(() => {
-    setQuality(id ? "max" : "poster");
+    setQuality(id ? "hq" : "poster");
   }, [id]);
   if (!id || quality === "poster") {
     return (
@@ -1394,13 +1393,13 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   return (
     <img
       className="tvg-live-thumb"
-      src={quality === "max" ? thumbnailMaxUrl(id) : thumbnailUrl(id)}
+      src={thumbnailUrl(id)}
       alt=""
       crossOrigin="anonymous"
-      onError={() => setQuality((current) => (current === "max" ? "hq" : "poster"))}
+      onError={() => setQuality("poster")}
       onLoad={(event) => {
         if (!isYoutubePlaceholderFrame(event.currentTarget)) return;
-        setQuality((current) => (current === "max" ? "hq" : "poster"));
+        setQuality("poster");
       }}
     />
   );

@@ -314,7 +314,7 @@ test("replays open on the track channels; the Channel menu groups them by breed;
   await expect(card).toContainText("Paul Jones sets an all-time Quarter Horse win record!");
   await expect(card.locator(".tvg-podium")).toContainText("First post5:10 PM");
   await expect(card.locator(".tvg-duration")).toHaveText("4:02:00");
-  await expect(card.locator(".tile-still")).toHaveAttribute("data-poster", "https://i.ytimg.com/vi/cJA4RJ5teuw/maxresdefault.jpg");
+  await expect(card.locator(".tile-still")).toHaveAttribute("data-poster", "https://i.ytimg.com/vi/cJA4RJ5teuw/hqdefault.jpg");
 
   await page.getByRole("button", { name: "Race cards", exact: true }).click();
   await expect(page).toHaveURL(/type=card/);
@@ -1194,24 +1194,27 @@ test("cast: HLS without AirPlay or Remote Playback opens the helpful popover", a
   await expect(pop).toContainText("Cast to send this Stayblz tab");
 });
 
-test("live now: YouTube thumbnail covers the card, with hq and poster fallbacks", async ({ page }) => {
+test("live now: YouTube hq thumbnail covers the card, with poster fallback", async ({ page }) => {
+  const thumbs: string[] = [];
   await mockTv(page, { status: LIVE_TRACKS, playback: trackPlayback, youtube: YT });
   await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
   await page.route("https://i.ytimg.com/**", (route) => {
     const url = route.request().url();
+    thumbs.push(url);
     const cors = { "Access-Control-Allow-Origin": "*" };
-    if (url.includes("/LIVEvideo01/maxresdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG, headers: cors });
-    if (url.includes("/DMlive00001/maxresdefault.jpg")) return route.fulfill({ status: 404, body: "", headers: cors });
-    if (url.includes("/DMlive00001/hqdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG, headers: cors });
+    if (url.includes("/LIVEvideo01/hqdefault.jpg")) return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG, headers: cors });
+    if (url.includes("/DMlive00001/hqdefault.jpg")) return route.fulfill({ status: 404, body: "", headers: cors });
     return route.fulfill({ status: 404, body: "", headers: cors });
   });
   await page.goto("/tv");
   const liveNow = page.getByRole("region", { name: "Live now" });
   const alamitos = liveNow.getByRole("button", { name: "Watch live: Los Alamitos Race Course" });
-  await expect(alamitos.locator(".tvg-live-thumb")).toHaveAttribute("src", "https://i.ytimg.com/vi/LIVEvideo01/maxresdefault.jpg");
+  await expect(alamitos.locator(".tvg-live-thumb")).toHaveAttribute("src", "https://i.ytimg.com/vi/LIVEvideo01/hqdefault.jpg");
   await expect(alamitos.locator(".tvg-brand-poster")).toHaveCount(0);
   const delMar = liveNow.getByRole("button", { name: "Watch live: Del Mar" });
-  await expect(delMar.locator(".tvg-live-thumb")).toHaveAttribute("src", "https://i.ytimg.com/vi/DMlive00001/hqdefault.jpg");
+  await expect(delMar.locator(".tvg-live-thumb")).toHaveCount(0);
+  await expect(delMar.locator(".tvg-brand-poster")).toContainText("Del Mar");
+  expect(thumbs.some((url) => url.includes("maxresdefault.jpg"))).toBeFalsy();
 });
 
 test("live now: YouTube's gray placeholder falls back to the branded poster", async ({ page }) => {
