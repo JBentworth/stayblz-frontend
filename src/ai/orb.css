@@ -1,6 +1,6 @@
 .ai-orb.ai-ask {
-  --ai-orb-halo: rgba(13, 159, 116, 0.46);
-  --ai-orb-halo-b: rgba(59, 108, 246, 0.28);
+  --ai-orb-halo: rgba(255, 255, 255, 0.78);
+  --ai-orb-halo-b: rgba(13, 159, 116, 0.22);
   width: 56px;
   min-width: 56px;
   height: 56px;
@@ -13,14 +13,16 @@
   right: max(12px, env(safe-area-inset-right, 0px));
   bottom: calc(var(--gx-tabbar-space, 0px) + 12px + env(safe-area-inset-bottom, 0px));
   overflow: visible;
-  background: transparent;
-  color: #fff;
-  box-shadow: none;
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(255, 255, 255, 0.92);
   isolation: isolate;
 }
 html[data-theme="dark"] .ai-orb.ai-ask {
-  --ai-orb-halo: rgba(95, 227, 169, 0.5);
-  --ai-orb-halo-b: rgba(67, 198, 192, 0.32);
+  --ai-orb-halo: rgba(255, 255, 255, 0.42);
+  --ai-orb-halo-b: rgba(95, 227, 169, 0.28);
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.7);
 }
 .ai-orb-halo {
   position: absolute;
@@ -496,6 +498,29 @@ html[data-theme="dark"] .ai-orb.ai-ask {
 .ai-orb-md a {
   color: #0d9f74;
   overflow-wrap: anywhere;
+}
+.ai-orb-md-table {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ai-orb-md table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.ai-orb-md th,
+.ai-orb-md td {
+  border: 1px solid rgba(31, 31, 31, 0.12);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.ai-orb-md th {
+  background: rgba(31, 31, 31, 0.04);
+  font-weight: 700;
 }
 .ai-orb-choice-pills,
 .ai-orb-reply-chips {

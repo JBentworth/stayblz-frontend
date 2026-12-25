@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-/** Where the full wording lives: Terms of Use → "Marketplace and Stallions" (content/legal.ts, section id "marketplace"). */
+/** Where the full wording lives: Terms of Service → "Marketplace and Stallions" (content/legal.ts, section id "marketplace"). */
 export const MARKET_RULES = "/terms#marketplace";
 
 /**

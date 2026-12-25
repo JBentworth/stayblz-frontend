@@ -712,7 +712,7 @@ export default function StallionForm() {
           ) : (
             <label className="st-check st-confirm">
               <input type="checkbox" checked={form.confirm} onChange={(e) => set("confirm", e.target.checked)} />
-              I own or manage this stallion, and these details are true. I agree to the <Link to="/legal">Terms of Use</Link>.
+              I own or manage this stallion, and these details are true. I agree to the <Link to="/legal">Terms of Service</Link>.
             </label>
           )}
           {error && (

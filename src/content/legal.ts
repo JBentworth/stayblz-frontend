@@ -1,9 +1,11 @@
-// Plain-language Terms of Use and Privacy Notice for the development preview.
+// Plain-language Terms of Service (Terms of Use) and Privacy Notice.
 // When these change in a way people must agree to again, bump TERMS_VERSION here AND in
 // stayblz-backend/src/lib/profileInput.ts, and post an Update.
+// TERMS_VERSION stays 2026-12-03 until the backend accepts a new version. Signup still sends this value.
 export const TERMS_VERSION = "2026-12-03";
-// 3 December 2026: "Marketplace and Stallions" (boss's disclaimer, added 30 Nov) now also says listings come as they are.
-export const TERMS_UPDATED = "3 December 2026";
+// 25 December 2026: Terms of Service expanded with intellectual-property, anti-copying, anti-bot,
+// internal-use, enforcement, disclaimer, and contact sections. Version bump waits on the backend.
+export const TERMS_UPDATED = "25 December 2026";
 
 export interface LegalSection {
   id: string;
@@ -14,19 +16,66 @@ export interface LegalSection {
 export const terms: LegalSection[] = [
   {
     id: "about",
-    heading: "About these terms",
+    heading: "Acceptance of these terms",
     paragraphs: [
-      "These terms apply when you use Stayblz: the website, your account, and any stable workspace you create or join. By creating an account you agree to them.",
+      "These Terms of Service (also called the Terms of Use) are the agreement between you and Stayblz. They apply when you use Stayblz in any way: the public website, customer-facing pages, sign-in and sign-up, your account, Stayblz Chat, Paddock, Marketplace, Stallions, and any stable workspace or other signed-in surface you open.",
+      "By visiting Stayblz, creating an account, logging in, or otherwise using the service, you agree to these terms and to the Privacy Notice. If you do not agree, do not use Stayblz.",
+      "You must be 18 or older to create an account. If you use Stayblz for a stable, farm, or other organisation, you confirm that you are allowed to accept these terms for that organisation.",
       "Stayblz is a development preview. Features can change, break or be removed, and some information may be missing or wrong while we build. Please don't rely on Stayblz for decisions that involve money, horse welfare or safety.",
+    ],
+  },
+  {
+    id: "scope",
+    heading: "Who and what these terms cover",
+    paragraphs: [
+      "These terms cover every person who uses Stayblz, including guests on public pages, members with an account, stable staff, and anyone who opens a shared link, pay link, catalog, or other Stayblz surface.",
+      "They cover the customer-facing web experience and the internal, authenticated app: dashboards, workspaces, inventory, billing, admin tools, APIs that the app calls, and any data or screens shown after you sign in.",
+      "A feature, preview, or shared page may show extra rules. Those rules sit alongside these terms. If they conflict, the more specific rule for that feature applies to that feature only.",
     ],
   },
   {
     id: "account",
     heading: "Your account",
     paragraphs: [
-      "You must be 18 or older to create an account. Give accurate details, keep your password private, and turn on 2-step login if you can.",
+      "Give accurate details, keep your password private, and turn on 2-step login if you can.",
       "You're responsible for what happens under your account. Tell us straight away if you think someone else has used it.",
       "Your role in racing (owner, trainer, fan and so on) describes you to other members. It does not give you any special access or permissions.",
+    ],
+  },
+  {
+    id: "intellectual-property",
+    heading: "Intellectual property and ownership",
+    paragraphs: [
+      "Stayblz, including the application, software, code, APIs, databases, design, user interface, user experience, layouts, workflows, features, text, graphics, logos, names, and other content we provide, is owned by Stayblz or its licensors. All rights are reserved.",
+      "We give you a limited, personal, non-exclusive, non-transferable, revocable licence to use Stayblz for its intended purpose, in line with these terms. That licence does not sell or assign any Stayblz intellectual property to you.",
+      "Stayblz names, logos, and branding may not be used without our prior written permission, except as needed to identify the service in ordinary conversation.",
+    ],
+  },
+  {
+    id: "no-copying",
+    heading: "No copying or knock-offs",
+    paragraphs: [
+      "You may not copy, clone, reproduce, republish, mirror, frame, scrape into another product, reverse engineer, decompile, disassemble, or create derivative works of Stayblz, or of any part of its UI/UX, layouts, workflows, features, content, or code.",
+      "This ban applies on the customer-facing website and inside the signed-in app. It also applies if you try to rebuild Stayblz, a look-alike product, or a competing service from what you see or download here.",
+      "You may not remove, hide, or alter copyright, trademark, or other ownership notices. You may not present Stayblz screens, workflows, or materials as your own.",
+    ],
+  },
+  {
+    id: "no-bots",
+    heading: "No bots or automated access",
+    paragraphs: [
+      "You may not use bots, scrapers, crawlers, spiders, automated scripts, headless browsers, AI agents, or any other automated means to access, interact with, extract data from, monitor, or overload Stayblz or its APIs.",
+      "This includes automated account creation, automated messaging, bulk downloading of racing records, listings, catalogs, or member data, and any attempt to get around rate limits, sign-in, or other technical controls.",
+      "Ordinary use of a web browser or the installed Stayblz app by a person is allowed. Search engines may index the public pages that robots.txt allows. Any other automated access needs our prior written permission.",
+    ],
+  },
+  {
+    id: "internal-use",
+    heading: "Internal and signed-in use",
+    paragraphs: [
+      "Signed-in screens, stable workspaces, inventory, billing, admin tools, messages, and internal workflows are confidential to the people allowed to see them. You may not copy, export, screenshot for republication, share, or reproduce those interfaces, workflows, or data except as Stayblz itself lets you do for your own permitted work.",
+      "You may not give another person your login, session, or invite so they can view internal surfaces. You may not use an account to collect internal layouts, feature behaviour, or non-public data in order to copy Stayblz or to feed another product.",
+      "Private stable records and conversations stay with their members. Stayblz staff roles do not open them. Seeing a screen because you have access does not give you a right to take that screen, its design, or its data elsewhere.",
     ],
   },
   {
@@ -35,7 +84,7 @@ export const terms: LegalSection[] = [
     paragraphs: [
       "Be respectful in messages, team feeds and notes. Don't harass people, share someone else's private information, impersonate anyone or post anything illegal.",
       "Only add horses, records and documents you have the right to share. Don't try to access stables, conversations or data that aren't yours, overload the service, or get around its security.",
-      "We may suspend accounts that break these rules or put other members at risk.",
+      "Do not interfere with Stayblz, probe it for weaknesses without permission, or use it to send malware or spam.",
     ],
   },
   {
@@ -64,16 +113,41 @@ export const terms: LegalSection[] = [
     heading: "Your content",
     paragraphs: [
       "You keep ownership of what you add. You let Stayblz store and show it to the people you share it with, so the service can work.",
-      "Private stable records and conversations are only shown to their members. Stayblz staff roles do not open them.",
+      "You confirm you have the right to add that content. You may not upload material that copies someone else's work without permission, including copies of Stayblz itself.",
+    ],
+  },
+  {
+    id: "enforcement",
+    heading: "Enforcement, suspension and termination",
+    paragraphs: [
+      "We may investigate suspected breaches of these terms, including copying, knock-off products, bots, scraping, and unauthorised export of internal screens or data.",
+      "We may suspend or close accounts, block access, remove content, or take other action if you break these terms, put other members at risk, or threaten the security or integrity of Stayblz. We may do this with or without notice where the law allows.",
+      "You can stop using Stayblz at any time. To close your account, contact us and we'll remove it. Terms that by their nature should survive, including ownership, prohibited copying and automation, disclaimers, and limits of liability, continue after your access ends.",
+    ],
+  },
+  {
+    id: "disclaimers",
+    heading: "Disclaimers and limitation of liability",
+    paragraphs: [
+      "Stayblz is provided as it is and as available during the preview. As far as the law allows, we make no warranty that the service will be uninterrupted, error-free, or fit for a particular purpose.",
+      "As far as the law allows, Stayblz, its owners and its team aren't responsible for losses caused by outages, errors, missing information, or your use of the service, including lost profits, lost data, or business interruption.",
+      "Nothing in these terms limits liability that the law does not allow us to limit.",
     ],
   },
   {
     id: "changes",
-    heading: "Changes and ending your account",
+    heading: "Changes to these terms",
     paragraphs: [
       "We'll post important changes to these terms on Updates and may ask you to accept them again.",
-      "You can stop using Stayblz at any time. To close your account, contact us and we'll remove it.",
-      "Stayblz is provided as it is during the preview. As far as the law allows, we aren't responsible for losses caused by outages, errors or missing information.",
+      "The date at the top of this page shows when the terms last changed. Continued use of Stayblz after an update means you accept the revised terms, unless we ask you to agree again in the app.",
+    ],
+  },
+  {
+    id: "contact",
+    heading: "Contact",
+    paragraphs: [
+      "Questions about these Terms of Service or the Privacy Notice: start with Help & FAQ on Stayblz at https://stayblz-app.com/faq, or use the contact options on your Stayblz account.",
+      "Stayblz is the racing ledger at https://stayblz-app.com. These terms are the rules for using that service, on the public website and inside the signed-in app.",
     ],
   },
 ];
