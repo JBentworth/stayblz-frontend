@@ -213,6 +213,12 @@ self.addEventListener("pushsubscriptionchange", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  // Reload asks a waiting worker to take over. iPhone Home Screen apps can otherwise
+  // keep the previous controller after the notice's Reload tap.
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("install", (event) => {
   // Take over immediately so a deploy is not stuck behind an old Home Screen client.
   self.skipWaiting();

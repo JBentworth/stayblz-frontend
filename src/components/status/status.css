@@ -349,13 +349,18 @@ html.kb-open .net-notice {
   margin: 12px var(--pg-gutter, 14px) 0;
 }
 
-/* Newer build is live: a compact corner notice with Reload. Never covers the tab bar or a form. */
+/* Newer build is live: a compact notice with Reload. Desktop sits in the corner;
+   phones dock a slim bar above the tab bar so it cannot float over the page. */
 .update-notice {
+  position: fixed;
+  left: max(16px, calc(var(--gx-side-w, 268px) + 16px));
+  bottom: 16px;
+  z-index: 72;
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 100%;
+  max-width: min(330px, calc(100vw - 32px));
   min-height: 44px;
   padding: 6px 6px 6px 12px;
   border-radius: 16px;
@@ -413,10 +418,69 @@ html.kb-open .net-notice {
   background: var(--gx-hover, var(--surface-2));
   color: var(--gx-text, inherit);
 }
-@media (max-width: 390px) {
+@media (max-width: 900px) {
   .update-notice {
-    flex-wrap: wrap;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    min-height: 48px;
+    padding: 4px 4px 4px 12px;
+    border-radius: 14px;
+    flex-wrap: nowrap;
+    animation-name: net-in-mobile;
   }
+  body:has(.gx-tabbar) .update-notice {
+    /* Sit on the tab bar: 66px bar + home-indicator inset + 8px gap. */
+    bottom: calc(66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px);
+  }
+  .update-notice-copy {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .update-notice-copy span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .update-notice-reload,
+  .update-notice-hide {
+    min-height: 40px;
+  }
+  .update-notice-hide {
+    width: 40px;
+    height: 40px;
+  }
+  /* Connection pill stays above the update bar when both are on screen. */
+  body:has(.update-notice) .net-notice {
+    bottom: calc(66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px + 52px + 8px);
+  }
+  body:has(.gx-tabbar):has(.update-notice) .net-notice {
+    bottom: calc(66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px + 52px + 8px);
+  }
+}
+@media (max-width: 767px) {
+  .update-notice-copy span {
+    display: none;
+  }
+}
+html.kb-open .update-notice,
+body:has([aria-modal="true"]) .update-notice,
+body:has(.ai-orb-drawer) .update-notice {
+  display: none;
+}
+/* iOS left the layout viewport offset: pin the bar to the visible bottom, same as the tab bar. */
+html.vv-drift .update-notice {
+  bottom: calc(100dvh - var(--vv-bottom, 100dvh) + 12px + env(safe-area-inset-bottom, 0px));
+}
+html.vv-drift body:has(.gx-tabbar) .update-notice {
+  bottom: calc(100dvh - var(--vv-bottom, 100dvh) + 66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px);
+}
+html.vv-drift body:has(.update-notice) .net-notice {
+  bottom: calc(100dvh - var(--vv-bottom, 100dvh) + 66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px + 52px + 8px);
 }
 
 @media (prefers-reduced-motion: reduce) {

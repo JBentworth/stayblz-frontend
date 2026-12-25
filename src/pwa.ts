@@ -5,16 +5,19 @@
  * Only registered in production builds (dev and tests run without it).
  */
 import { markAppUpdateAvailable } from "./appUpdate";
+import { deployedBuildChanged, readDeployedBuildId, updateReloadPending } from "./staleBuild";
 
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  // A worker was already running: when a new one takes over, offer Reload instead of refreshing
-  // under the person. The chunk-mismatch path still reloads once if a page file is gone.
-  if (navigator.serviceWorker.controller) {
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      markAppUpdateAvailable();
-    });
-  }
+  // A new worker taking over is not itself a new build. iPhone PWAs fire controllerchange
+  // after Reload even when this tab already has the live app, which used to reopen the notice.
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (updateReloadPending()) return;
+    void (async () => {
+      if (!(await deployedBuildChanged())) return;
+      markAppUpdateAvailable(await readDeployedBuildId());
+    })();
+  });
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       /* The site still works without it. */

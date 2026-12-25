@@ -7,6 +7,7 @@ import {
   dismissAppUpdate,
   hideAppUpdateNotice,
   markAppUpdateAvailable,
+  rememberReloadedUpdate,
   resetAppUpdateForTests,
 } from "../src/appUpdate.ts";
 import {
@@ -73,6 +74,12 @@ function installBrowser(options: { online?: boolean } = {}) {
     },
   };
   Object.defineProperty(globalThis, "sessionStorage", { value: session, configurable: true });
+  Object.defineProperty(globalThis, "fetch", {
+    value: async () => {
+      throw new Error("offline");
+    },
+    configurable: true,
+  });
   const deletedCaches: string[] = [];
   const unregistered: string[] = [];
   Object.defineProperty(globalThis, "navigator", {
@@ -171,6 +178,7 @@ test("the outdated-screen Reload still refreshes after the automatic recovery re
 
 test("the service worker skips waiting on install and fetches navigations with no-store", () => {
   assert.match(sourceWorker, /self\.addEventListener\("install"[\s\S]*self\.skipWaiting\(\)/);
+  assert.match(sourceWorker, /event\.data\.type === "SKIP_WAITING"/);
   assert.match(sourceWorker, /request\.mode === "navigate"[\s\S]*fetch\(request, \{ cache: "no-store" \}\)/);
 });
 
@@ -310,4 +318,20 @@ test("dismiss hides the notice for that build and a later build can show again",
   assert.equal(appUpdate.get(), false);
   markAppUpdateAvailable("ccccccc");
   assert.equal(appUpdate.get(), true);
+});
+
+test("Reload records the live build so the same notice cannot come back in a loop", async () => {
+  const browser = installBrowser();
+  armAppUpdateNotice();
+  rememberReloadedUpdate("bbbbbbb");
+  markAppUpdateAvailable("bbbbbbb");
+  assert.equal(appUpdate.get(), false);
+  markAppUpdateAvailable("ccccccc");
+  assert.equal(appUpdate.get(), true);
+  hideAppUpdateNotice();
+  await reloadAppForUpdate();
+  assert.equal(browser.session.getItem("stayblz.reloadedUpdateBuild"), "unknown");
+  armAppUpdateNotice();
+  markAppUpdateAvailable("bbbbbbb");
+  assert.equal(appUpdate.get(), false);
 });

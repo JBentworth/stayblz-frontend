@@ -5,7 +5,7 @@
 // Open tabs also compare this build with the live /sw.js stamp (sw.js is never cached) and offer a Reload notice
 // when a newer build is live, without interrupting the page.
 
-import { armAppUpdateNotice, markAppUpdateAvailable } from "./appUpdate";
+import { armAppUpdateNotice, markAppUpdateAvailable, rememberReloadedUpdate } from "./appUpdate";
 import { buildIdFromServiceWorker } from "./swVersion";
 
 const BUILD = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "local";
@@ -16,6 +16,7 @@ const INTERVAL_MS = 5 * 60_000;
 export const UPDATE_CACHE_BUST_PARAM = "_sv";
 const UPDATE_RELOAD_AT = "stayblz.updateReloadAt";
 const UPDATE_RELOAD_GUARD_MS = 8_000;
+const ACTIVATE_WAIT_MS = 1_500;
 
 type UpdateWatchTest = {
   runningBuild?: string;
@@ -87,12 +88,52 @@ function recentlyReloadedForUpdate() {
   }
 }
 
+/** True while this tab is in the short window after a user-initiated update reload. */
+export function updateReloadPending() {
+  return recentlyReloadedForUpdate();
+}
+
 function markUpdateReload() {
   try {
     sessionStorage.setItem("stayblz.skipServiceWorkerReload", "1");
     sessionStorage.setItem(UPDATE_RELOAD_AT, String(Date.now()));
   } catch {
     /* Reload anyway. */
+  }
+}
+
+async function activateWaitingWorker() {
+  const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+  if (!sw?.getRegistration) return;
+  try {
+    const registration = await sw.getRegistration();
+    if (!registration) return;
+    await registration.update().catch(() => undefined);
+    const worker = registration.waiting || registration.installing;
+    if (!worker) return;
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sw.removeEventListener("controllerchange", finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ACTIVATE_WAIT_MS);
+      sw.addEventListener("controllerchange", finish);
+      try {
+        worker.postMessage({ type: "SKIP_WAITING" });
+      } catch {
+        finish();
+        return;
+      }
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "activated" || worker.state === "redundant") finish();
+      });
+    });
+  } catch {
+    /* Reload anyway: iPhone Safari sometimes never fires controllerchange. */
   }
 }
 
@@ -154,7 +195,10 @@ export async function reloadAppForUpdate(): Promise<void> {
     // A second click while the first cache-bust navigation is still in flight must not loop.
     return;
   }
+  const deployed = await readDeployedBuildId();
+  rememberReloadedUpdate(deployed || "unknown");
   markUpdateReload();
+  await activateWaitingWorker();
   await clearAppCachesAndWorkers();
   navigateFresh();
 }

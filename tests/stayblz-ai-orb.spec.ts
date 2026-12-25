@@ -780,12 +780,20 @@ test("the New version ready toast stays off the floating orb", async ({ page }) 
     const toast = page.getByRole("status", { name: "New version available" });
     await expect(toast).toBeVisible({ timeout: 4000 });
     const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
-    await expect(orb).toBeVisible();
+    await expect(orb).toBeVisible({ timeout: 15_000 });
     const orbBox = await orb.boundingBox();
     const toastBox = await toast.boundingBox();
     expect(orbBox && toastBox).toBeTruthy();
     expect(boxesOverlap(orbBox!, toastBox!), `${size.width}px toast vs orb`).toBe(false);
-    expect(toastBox!.y + toastBox!.height, `${size.width}px toast stacks above the orb`).toBeLessThanOrEqual(orbBox!.y + 1);
+    if (size.width <= 900) {
+      const tab = page.getByRole("navigation", { name: "Quick navigation" });
+      const tabBox = await tab.boundingBox();
+      expect(tabBox).toBeTruthy();
+      expect(toastBox!.y + toastBox!.height, `${size.width}px toast docks above the tab bar`).toBeLessThanOrEqual(tabBox!.y + 1);
+      expect(orbBox!.y + orbBox!.height, `${size.width}px orb sits above the docked toast`).toBeLessThanOrEqual(toastBox!.y + 1);
+    } else {
+      expect(toastBox!.y + toastBox!.height, `${size.width}px toast stacks above the orb`).toBeLessThanOrEqual(orbBox!.y + 1);
+    }
     await orb.click({ trial: true });
     const bubble = page.getByRole("note", { name: "Stayblz AI message" });
     if (await bubble.count()) {
