@@ -111,7 +111,7 @@ export default function Dashboard() {
   const order = useMemo(() => sectionOrder(user), [user]);
   const visible = order.filter((id) => {
     if (id === "nominations") return !settled || flags.nominationsCalendar;
-    if (id === "ai-tools") return ai?.live === true;
+    if (id === "ai-tools") return ai?.live === true || ai?.live === null;
     return true;
   });
   const [version, setVersion] = useState(0);
@@ -446,11 +446,12 @@ export default function Dashboard() {
                   {!settled && !flags.nominationsCalendar ? (
                     <section className="nom nom-upcoming gx-glass" aria-labelledby="nom-upcoming-title">
                       <div className="nom-upcoming-head">
+                        <span className="gd-num" aria-hidden="true">{number}</span>
                         <h2 id="nom-upcoming-title">Stakes deadlines</h2>
                       </div>
                     </section>
                   ) : (
-                    <UpcomingCard />
+                    <UpcomingCard number={number} />
                   )}
                 </div>
               );
@@ -474,14 +475,18 @@ export default function Dashboard() {
               );
             if (id === "ai-tools")
               return (
-                <Section key={id} id="ai-tools" number={number} title="Stayblz AI" subtitle="Race briefings and barn tools" link="/ai">
-                  <Link className="gd-focus-link" to="/ai">
-                    <StayblzAiIcon size={34} />
-                    <span>
-                      <strong>Open Stayblz AI</strong>
-                      <small>Drafts stay marked Not checked</small>
-                    </span>
-                  </Link>
+                <Section key={id} id="ai-tools" number={number} title="Stayblz AI" subtitle="Race briefings and barn tools" link={ai?.live === true ? "/ai" : undefined}>
+                  {ai?.live === true ? (
+                    <Link className="gd-focus-link" to="/ai">
+                      <StayblzAiIcon size={34} />
+                      <span>
+                        <strong>Open Stayblz AI</strong>
+                        <small>Drafts stay marked Not checked</small>
+                      </span>
+                    </Link>
+                  ) : (
+                    <p className="gd-empty">Checking Stayblz AI…</p>
+                  )}
                 </Section>
               );
             if (id === "racing-desk")

@@ -15,7 +15,7 @@ function soonest(rows: ScheduleItem[]) {
 }
 
 /** The next few deadlines, on the overview and on My horses. Hidden when the flag is off. */
-export default function UpcomingCard() {
+export default function UpcomingCard({ number }: { number?: string }) {
   const flags = useFeatures();
   const load = useTimedLoad(
     flags.nominationsCalendar ? "overview-deadlines" : "",
@@ -29,6 +29,7 @@ export default function UpcomingCard() {
   return (
     <section className="nom nom-upcoming gx-glass" aria-labelledby="nom-upcoming-title">
       <div className="nom-upcoming-head">
+        {number ? <span className="gd-num" aria-hidden="true">{number}</span> : null}
         <h2 id="nom-upcoming-title">Upcoming deadlines</h2>
         <Link className="nom-link" to="/nominations">
           My schedule
