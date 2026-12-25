@@ -4,6 +4,8 @@
  * Nothing here invents a score, a factor value, or a confidence band.
  */
 
+import { normalizeRaceSexRestriction } from "../components/stayblz-data/raceSexRestriction";
+
 export const MISSING_FACTOR = "Not on file (neutral)";
 
 export const STAYBLZ_TIER_LABELS: Record<1 | 2 | 3 | 4 | 5, string> = {
@@ -155,13 +157,49 @@ export function sexTrackFromSex(sex: string): string {
   return "";
 }
 
+function titleCaseCode(value: string): string {
+  return value
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+/** Human label for a score-card sex track or race-eligibility code such as `fillies_mares`. */
+export function formatStayblzSexTrack(value: string): string {
+  const raw = value.replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  const coded = /[_-]/.test(raw) || raw === raw.toLowerCase();
+  if (coded) {
+    const race = normalizeRaceSexRestriction(raw);
+    if (race) return race;
+    if (/[_-]/.test(raw)) return titleCaseCode(raw);
+  }
+  const mapped = sexTrackFromSex(raw);
+  if (mapped) return mapped;
+  const race = normalizeRaceSexRestriction(raw);
+  if (race) return race;
+  if (/[_-]/.test(raw)) return titleCaseCode(raw);
+  return raw;
+}
+
 function sexTrackLabelOf(sources: Array<Record<string, unknown> | null>, sex: string): string {
   const sent = sources.map((source) => pick(source, ["sexTrackLabel", "sex_track_label", "sexTrack", "sex_track", "scoreTrack", "score_track"])).find(Boolean) ?? "";
-  if (sent) {
-    const mapped = sexTrackFromSex(sent);
-    return mapped || sent;
-  }
-  return sexTrackFromSex(sex);
+  if (sent) return formatStayblzSexTrack(sent) || sent;
+  return sexTrackFromSex(sex) || formatStayblzSexTrack(sex);
+}
+
+/** True when two factor strings are the same after trim and case folding. */
+export function sameFactorText(left: string, right: string): boolean {
+  const a = left.replace(/\s+/g, " ").trim().toLowerCase();
+  const b = right.replace(/\s+/g, " ").trim().toLowerCase();
+  return Boolean(a) && a === b;
+}
+
+function distinctFactorNote(value: string, note: string): string {
+  const trimmed = note.replace(/\s+/g, " ").trim();
+  if (!trimmed || sameFactorText(value, trimmed)) return "";
+  return trimmed;
 }
 
 function sourcesFrom(body: unknown): Array<Record<string, unknown> | null> {
@@ -245,7 +283,7 @@ function parseFactor(def: { id: string; label: string }, value: unknown): Staybl
     label: pick(obj, ["label", "name"]) || def.label,
     tone: missing ? "unavailable" : tone,
     value: missing ? MISSING_FACTOR : display,
-    note: pick(obj, ["note", "detail", "basis", "summary"]),
+    note: distinctFactorNote(missing ? MISSING_FACTOR : display, pick(obj, ["note", "detail", "basis", "summary"])),
     points: missing ? null : points,
     weight,
     onFile: !missing,

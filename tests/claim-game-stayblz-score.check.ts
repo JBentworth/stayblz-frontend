@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { factorRowsFor } from "../src/claim-game/cardDisplay.ts";
 import { parseEntry } from "../src/claim-game/parse.ts";
 import { stayblzScoreViewFor, valueMeterFor } from "../src/claim-game/picks.ts";
-import { parseStayblzScore, publicStayblzScore, tierFromStayblzScore } from "../src/stayblz/stayblzScore.ts";
+import { formatStayblzSexTrack, parseStayblzScore, publicStayblzScore, sameFactorText, tierFromStayblzScore } from "../src/stayblz/stayblzScore.ts";
 
 const sevenFactors = [
   { key: "earningsStartVsTag", label: "Earnings/start vs tag", score: 16, maxWeight: 20, tier: "strong", displayValue: "1.8× tag" },
@@ -118,6 +118,60 @@ test("8-factor and legacy Value Meter payloads still parse", () => {
   assert.equal(valueMeterFor(legacy!)?.score, 72);
   assert.equal(valueMeterFor(legacy!)?.label, "Solid Value");
   assert.equal(valueMeterFor(legacy!)?.phrase, "Top 28% of this week's pool");
+});
+
+test("snake_case sex tracks format as race-eligibility labels", () => {
+  assert.equal(formatStayblzSexTrack("fillies_mares"), "Fillies & Mares");
+  assert.equal(formatStayblzSexTrack("fillies"), "Fillies");
+  assert.equal(formatStayblzSexTrack("mares"), "Mares");
+  assert.equal(formatStayblzSexTrack("colts_geldings"), "Colts & Geldings");
+  assert.equal(formatStayblzSexTrack("colts"), "Colts");
+  assert.equal(formatStayblzSexTrack("open"), "Open");
+  assert.equal(formatStayblzSexTrack("Fillies & Mares"), "Fillies & Mares");
+  assert.equal(formatStayblzSexTrack("unknown_track_code"), "Unknown Track Code");
+  const view = parseStayblzScore({
+    stayblzScore: 71,
+    sexTrackLabel: "fillies_mares",
+    claimingLabel: "CLAIM FOR $5,000",
+    scoreBreakdown: { factors: sevenFactors, factorsTotalCount: 7 },
+  });
+  assert.equal(view?.sexTrackLabel, "Fillies & Mares");
+  assert.equal(view?.claimingTagBasis, "CLAIM FOR $5,000");
+});
+
+test("duplicate factor notes that repeat the bold value are dropped", () => {
+  assert.equal(sameFactorText("2 of the last 3 starts were in the money", "  2 of the last 3 starts were in the money  "), true);
+  const view = parseStayblzScore({
+    stayblzScore: 71,
+    factorsTotalCount: 7,
+    scoreBreakdown: {
+      factorsTotalCount: 7,
+      factors: [
+        {
+          key: "formSoundnessWear",
+          label: "FORM, SOUNDNESS & WEAR",
+          displayValue: "2 of the last 3 starts were in the money",
+          note: "2 of the last 3 starts were in the money",
+          tier: "good",
+          score: 11,
+          maxWeight: 15,
+        },
+        {
+          key: "consistencyItm",
+          label: "CONSISTENCY (ITM %)",
+          displayValue: "52.2% ITM",
+          note: "52.2% in the money across 23 starts, after a 23-start sample shrink.",
+          tier: "good",
+          score: 9,
+          maxWeight: 15,
+        },
+      ],
+    },
+  });
+  assert.equal(view?.factors[1]?.value, "2 of the last 3 starts were in the money");
+  assert.equal(view?.factors[1]?.note, "");
+  assert.equal(view?.factors[2]?.value, "52.2% ITM");
+  assert.equal(view?.factors[2]?.note, "52.2% in the money across 23 starts, after a 23-start sample shrink.");
 });
 
 test("public horse Stayblz Score reads stayblzScore and scoreBreakdown only", () => {
