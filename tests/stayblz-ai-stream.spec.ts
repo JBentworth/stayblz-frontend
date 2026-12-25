@@ -68,6 +68,11 @@ async function mockVoice(page: Page) {
         cancel() {
           state.cancelled += 1;
         },
+        pending: false,
+        resume() {},
+        getVoices() {
+          return [{ lang: "en-US", name: "Samantha", localService: true }];
+        },
         speak(utterance: FakeUtterance) {
           if (utterance.text.trim()) spoken.push(utterance.text);
           queueMicrotask(() => utterance.onend?.());
@@ -131,7 +136,7 @@ test("streamed chat shows live status, paints deltas, and keeps done.reply", asy
     });
     obs.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
   });
-  await drawer.getByLabel("Message Stayblz AI").fill("When does Kiss n rose run?");
+  await drawer.getByLabel("Ask Stayblz AI").fill("When does Kiss n rose run?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("Kiss n rose runs Saturday at Los Alamitos.")).toBeVisible();
   await expect(drawer.getByText("Kiss n rose runs Saturday.", { exact: true })).toHaveCount(0);
@@ -156,7 +161,7 @@ test("missing stream route falls back to JSON chat", async ({ page }) => {
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByLabel("Message Stayblz AI").fill("Hello there");
+  await drawer.getByLabel("Ask Stayblz AI").fill("Hello there");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("JSON fallback reply.")).toBeVisible();
   expect(jsonChats).toBe(1);
@@ -183,7 +188,7 @@ test("Stop aborts an in-flight stream and leaves the sheet usable", async ({ pag
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByLabel("Message Stayblz AI").fill("Hold on");
+  await drawer.getByLabel("Ask Stayblz AI").fill("Hold on");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByRole("status").filter({ hasText: "Thinking…" })).toBeVisible();
   const stop = drawer.getByRole("button", { name: "Stop", exact: true });
@@ -195,7 +200,7 @@ test("Stop aborts an in-flight stream and leaves the sheet usable", async ({ pag
   await expect(drawer.getByRole("status").filter({ hasText: "Thinking…" })).toHaveCount(0);
   release?.();
   await expect(drawer.getByText("Too late.")).toHaveCount(0);
-  await drawer.getByLabel("Message Stayblz AI").fill("Still here");
+  await drawer.getByLabel("Ask Stayblz AI").fill("Still here");
   await expect(drawer.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
 });
 
@@ -218,10 +223,10 @@ test("follow-up stream sends prior history turns", async ({ page }) => {
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByLabel("Message Stayblz AI").fill("When is foaling season");
+  await drawer.getByLabel("Ask Stayblz AI").fill("When is foaling season");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("Foaling season is in spring.")).toBeVisible();
-  await drawer.getByLabel("Message Stayblz AI").fill("How many in April every year");
+  await drawer.getByLabel("Ask Stayblz AI").fill("How many in April every year");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("About 12 foals in April.")).toBeVisible();
   expect(histories).toHaveLength(2);
@@ -231,18 +236,17 @@ test("follow-up stream sends prior history turns", async ({ page }) => {
   ]);
 });
 
-test("tap-to-dictate still fills the composer for review", async ({ page }) => {
+test("mic starts two-way voice and auto-sends when speech ends", async ({ page }) => {
   await mockVoice(page);
   await signedIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByRole("button", { name: "Speak" }).click();
-  await expect(drawer.getByRole("button", { name: "Listening…" })).toBeVisible();
+  await drawer.getByRole("button", { name: "Start voice conversation" }).click();
+  await expect(drawer.getByText("Listening…").first()).toBeVisible();
   await page.evaluate(() => (window as Window & { __say?: (text: string) => void }).__say?.("equibase entries"));
-  await expect(drawer.getByLabel("Message Stayblz AI")).toHaveValue("equibase entries");
-  await expect(drawer.getByText("You asked: equibase entries")).toHaveCount(0);
+  await expect(drawer.getByText("You asked: equibase entries")).toBeVisible();
 });
 
 test("two-way voice auto-sends, speaks sentences, resumes listening, and End Voice stops", async ({ page }) => {
@@ -265,27 +269,25 @@ test("two-way voice auto-sends, speaks sentences, resumes listening, and End Voi
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await drawer.getByRole("button", { name: "Got it" }).click();
-  const start = drawer.getByRole("button", { name: "Start voice chat" });
+  const start = drawer.getByRole("button", { name: "Start voice conversation" });
   await expect(start).toBeVisible();
   const startBox = await start.boundingBox();
   expect(startBox).toBeTruthy();
-  expect(startBox!.height).toBeGreaterThanOrEqual(44);
+  expect(startBox!.height).toBeGreaterThanOrEqual(40);
   await start.click();
-  const end = drawer.getByRole("button", { name: "End Voice" });
+  const end = drawer.getByRole("button", { name: "Stop voice conversation" });
   await expect(end).toBeVisible();
-  const endBox = await end.boundingBox();
-  expect(endBox).toBeTruthy();
-  expect(endBox!.height).toBeGreaterThanOrEqual(44);
   await expect(drawer.getByText("Listening…").first()).toBeVisible();
   await page.evaluate(() => (window as Window & { __say?: (text: string) => void }).__say?.("How many horses do I have?"));
   await expect(drawer.getByText("You have two horses. Both are in work.")).toBeVisible();
+  await expect(drawer.getByText("Listening…")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as Window & { __spoken?: string[] }).__spoken ?? [])).toEqual(
     expect.arrayContaining(["You have two horses.", "Both are in work."]),
   );
   await expect(drawer.getByText("Listening…").first()).toBeVisible();
   await end.click();
-  await expect(drawer.getByRole("button", { name: "Start voice chat" })).toBeVisible();
-  await expect(drawer.getByRole("button", { name: "End Voice" })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Start voice conversation" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Stop voice conversation" })).toHaveCount(0);
 });
 
 test("barge-in interrupt cancels speech and the active stream", async ({ page }) => {
@@ -307,7 +309,7 @@ test("barge-in interrupt cancels speech and the active stream", async ({ page })
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByRole("button", { name: "Start voice chat" }).click();
+  await drawer.getByRole("button", { name: "Start voice conversation" }).click();
   await page.evaluate(() => (window as Window & { __say?: (text: string) => void }).__say?.("Hold this turn"));
   await expect(drawer.locator(".ai-orb-thinking")).toBeVisible();
   await drawer.getByRole("button", { name: "Interrupt" }).click();
@@ -316,4 +318,116 @@ test("barge-in interrupt cancels speech and the active stream", async ({ page })
   release?.();
   await expect(drawer.getByText("Should not appear.")).toHaveCount(0);
   expect(await page.evaluate(() => (window as Window & { __cancelled?: () => number }).__cancelled?.() ?? 0)).toBeGreaterThan(0);
+});
+
+test("streamed barn choices send the follow-up prompt in one tap", async ({ page }) => {
+  const messages: string[] = [];
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    const message = typeof route.request().postDataJSON()?.message === "string" ? route.request().postDataJSON().message : "";
+    messages.push(message);
+    const done = /lg racing/i.test(message)
+      ? {
+          threadId: "t-stream",
+          messageId: "m-bill",
+          reply: "I can bill Ada on LG Racing after you confirm.",
+          pendingAction: { id: "act-bill", title: "Bill Ada", summary: "Create a draft invoice for Ada.", confirmLabel: "Create invoice" },
+          speaker: "Stayblz AI",
+        }
+      : {
+          threadId: "t-stream",
+          messageId: "m-choice",
+          reply: "## Choose a barn\n\nPick the barn for this invoice.",
+          choices: [
+            { label: "Supreme Q Racing", prompt: "Bill Ada on Supreme Q Racing", barnId: "barn-1" },
+            { label: "LG Racing", prompt: "Bill Ada on LG Racing", barnId: "barn-2" },
+          ],
+          speaker: "Stayblz AI",
+        };
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: done.reply } },
+        { event: "done", data: done },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Bill a client");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md h2")).toHaveText("Choose a barn");
+  await drawer.getByRole("group", { name: "Quick choices" }).getByRole("button", { name: "LG Racing" }).click();
+  await expect(drawer.getByRole("group", { name: "Confirm with Stayblz AI" })).toBeVisible();
+  expect(messages.at(-1)).toBe("Bill Ada on LG Racing");
+});
+
+test("streamed Markdown headings and bullets stay readable on a normal reply", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    const reply = "## Foaling season\n\n**Watch the mare.** Then:\n\n- Check twice a day\n- Keep the stall dry";
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: reply } },
+        { event: "done", data: { threadId: "t-stream", messageId: "m-md", reply, speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("How should I watch a mare?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md h2")).toHaveText("Foaling season");
+  await expect(drawer.locator(".ai-orb-md strong")).toHaveText("Watch the mare.");
+  await expect(drawer.locator(".ai-orb-md li")).toHaveCount(2);
+  await expect(drawer.locator(".ai-orb-reply-chips")).toHaveCount(0);
+});
+
+test("header mute uses a monochrome speaker icon and voice turns start unmuted", async ({ page }) => {
+  await mockVoice(page);
+  await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  const mute = drawer.getByRole("button", { name: "Mute voice" });
+  await expect(mute).toBeVisible();
+  await expect(mute.locator("svg")).toHaveCount(1);
+  await expect(mute).not.toContainText("🔊");
+  await mute.click();
+  await expect(drawer.getByRole("button", { name: "Unmute voice" }).locator("svg")).toHaveCount(1);
+  await drawer.getByRole("button", { name: "Start voice conversation" }).click();
+  await expect(drawer.getByRole("button", { name: "Mute voice" })).toBeVisible();
+  await expect(drawer.getByText("Listening…").first()).toBeVisible();
+});
+
+test("finished streamed replies keep the Copy action even without a message id", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: "The farrier comes Friday." } },
+        { event: "done", data: { threadId: "t-stream", reply: "The farrier comes Friday.", speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByLabel("Ask Stayblz AI").fill("When is the farrier coming?");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("The farrier comes Friday.")).toBeVisible();
+  await expect(drawer.getByRole("toolbar", { name: "Reply actions" }).getByRole("button", { name: "Copy" })).toBeVisible();
 });

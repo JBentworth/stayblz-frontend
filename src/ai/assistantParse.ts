@@ -29,6 +29,12 @@ export type AssistantChip = {
   highlight: string | null;
 };
 
+export type AssistantChoice = {
+  label: string;
+  prompt: string;
+  barnId: string | null;
+};
+
 export type AssistantTurn = {
   threadId: string | null;
   messageId: string | null;
@@ -39,6 +45,7 @@ export type AssistantTurn = {
   highlight: string | null;
   speaker: string;
   chips: AssistantChip[];
+  choices: AssistantChoice[];
 };
 
 export type ReminderList = {
@@ -127,6 +134,26 @@ export function parseAssistantChips(value: unknown): AssistantChip[] {
   return chips;
 }
 
+export function parseAssistantChoices(value: unknown): AssistantChoice[] {
+  if (!Array.isArray(value)) return [];
+  const choices: AssistantChoice[] = [];
+  for (const item of value) {
+    if (typeof item === "string" && item.trim()) {
+      const label = item.trim();
+      choices.push({ label, prompt: label, barnId: null });
+      continue;
+    }
+    const row = record(item);
+    if (!row) continue;
+    const label = text(row.label) || text(row.title) || text(row.name) || text(row.text);
+    const prompt = text(row.prompt) || text(row.message) || text(row.value) || label;
+    if (!label || !prompt) continue;
+    const barnId = text(row.barnId) || text(row.stableId) || null;
+    choices.push({ label, prompt, barnId });
+  }
+  return choices;
+}
+
 export function chipsForRoute(chips: AssistantChip[], pathname: string): AssistantChip[] {
   const here = pathname.split("?")[0] || "/";
   return chips.filter((chip) => {
@@ -143,6 +170,8 @@ export function parseAssistantTurn(value: unknown, source: AssistantPendingActio
   const prompts = Array.isArray(root.suggestedPrompts)
     ? root.suggestedPrompts.flatMap((item) => (typeof item === "string" && item.trim() ? [item.trim()] : []))
     : [];
+  const facts = record(root.facts);
+  const choices = parseAssistantChoices(root.choices ?? root.quickChoices ?? facts?.choices);
   return {
     threadId: text(root.threadId) || text(root.thread_id) || null,
     messageId: text(root.messageId) || text(root.turnId) || text(root.id) || null,
@@ -153,6 +182,7 @@ export function parseAssistantTurn(value: unknown, source: AssistantPendingActio
     highlight: text(root.highlight) || null,
     speaker: text(root.speaker) || (source === "anna" ? "Anna" : "Stayblz AI"),
     chips: parseAssistantChips(root.chips),
+    choices,
   };
 }
 
@@ -166,7 +196,8 @@ function reminderKind(value: unknown): ReminderKind {
 
 export function parseReminder(value: unknown): AssistantReminder | null {
   const root = record(value);
-  const row = record(root?.reminder) ?? root;
+  const nested = record(root?.reminder) ?? record(root?.item) ?? record(root?.data);
+  const row = nested && (text(nested.id) || text(nested.title) || text(nested.label)) ? nested : root;
   if (!row) return null;
   const id = text(row.id);
   const title = text(row.title) || text(row.label);
@@ -208,6 +239,14 @@ export function parseReminderList(value: unknown): ReminderList {
 
 export function parseProactive(value: unknown): AssistantReminder[] {
   return parseReminderList(value).items;
+}
+
+/** POST /reminders may return `{ reminder }`, a top-level reminder, or a one-item list. */
+export function parseCreatedReminder(value: unknown): AssistantReminder | null {
+  const direct = parseReminder(value);
+  if (direct) return direct;
+  const listed = parseReminderList(value).items;
+  return listed[0] ?? null;
 }
 
 export function reminderKindLabel(kind: ReminderKind): string {
