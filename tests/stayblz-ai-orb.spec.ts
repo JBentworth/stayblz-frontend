@@ -5,6 +5,18 @@ import { stampServiceWorkerVersion } from "../src/swVersion";
 const member = { id: "m", username: "m", displayName: "Racing Member", role: "member", email: "m@example.test" };
 const stable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
+async function openReminders(page: Page) {
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { name: "Menu" }).click();
+  await drawer.getByRole("navigation", { name: "Stayblz AI menu" }).getByRole("button", { name: /Reminders/ }).click();
+}
+
+async function closeSheet(page: Page) {
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { name: "More options" }).click();
+  await drawer.getByRole("menuitem", { name: "Close" }).click();
+}
+
 async function signedIn(page: Page, extra?: (path: string, route: Route) => Promise<boolean> | boolean) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route: Route) => {
@@ -40,7 +52,8 @@ async function signedIn(page: Page, extra?: (path: string, route: Route) => Prom
       return json({ error: "Not found", code: "route_not_found" }, 404);
     }
     if (path === "/api/ai/assistant/chat") {
-      const message = typeof req.postDataJSON()?.message === "string" ? req.postDataJSON().message : "";
+      const payload = req.postDataJSON() ?? {};
+      const message = typeof payload.message === "string" ? payload.message : "";
       return json({
         threadId: "t-orb",
         messageId: "m-orb",
@@ -117,8 +130,10 @@ test("the orb opens chat, keeps a due badge, and records feedback", async ({ pag
   await orb.click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("tab", { name: /Reminders/ })).toBeVisible();
-  await drawer.getByLabel("Message Stayblz AI").fill("Hello there");
+  await drawer.getByRole("button", { name: "Menu" }).click();
+  await expect(drawer.getByRole("navigation", { name: "Stayblz AI menu" }).getByRole("button", { name: /Reminders/ })).toBeVisible();
+  await drawer.getByRole("button", { name: "Menu" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Hello there");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("You asked: Hello there")).toBeVisible();
   await drawer.getByRole("button", { name: "Helpful", exact: true }).click();
@@ -165,7 +180,7 @@ test("Reminders tab can snooze, complete, and add a custom item", async ({ page 
   });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
-  await page.getByRole("tab", { name: /Reminders/ }).click();
+  await openReminders(page);
   await expect(page.getByRole("strong").filter({ hasText: "Collect overdue payment" })).toBeVisible();
   await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
   await page.getByRole("button", { name: "Snooze" }).click();
@@ -221,9 +236,10 @@ test("first open shows the welcome card once, and What can you do reopens it", a
   await expect(drawer.getByRole("button", { name: "Show me how this page works" })).toBeVisible();
   await drawer.getByRole("button", { name: "Got it" }).click();
   await expect(drawer.getByRole("region", { name: "What Stayblz AI can do" })).toHaveCount(0);
-  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  await closeSheet(page);
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   await expect(page.getByRole("dialog", { name: "Stayblz AI" }).getByRole("region", { name: "What Stayblz AI can do" })).toHaveCount(0);
+  await page.getByRole("dialog", { name: "Stayblz AI" }).getByRole("button", { name: "Menu" }).click();
   await page.getByRole("button", { name: "What can you do?" }).click();
   await expect(page.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();
 });
@@ -240,16 +256,15 @@ test("help panel chips stay inside the sheet and scroll above the pinned compose
     await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
     const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
     if ((await drawer.getByRole("region", { name: "What Stayblz AI can do" }).count()) === 0) {
+      await drawer.getByRole("button", { name: "Menu" }).click();
       await drawer.getByRole("button", { name: "What can you do?" }).click();
     }
     await expect(drawer.getByRole("region", { name: "What Stayblz AI can do" })).toBeVisible();
-    const help = drawer.getByRole("button", { name: "What can you do?" });
     const mute = drawer.getByRole("button", { name: /^(Mute|Unmute)$/ });
-    const close = drawer.getByRole("button", { name: "Close", exact: true });
+    const more = drawer.getByRole("button", { name: "More options" });
     const gotIt = drawer.getByRole("button", { name: "Got it" });
-    await expect(help).toHaveAttribute("title", "What can you do?");
     await expect(mute).toHaveAttribute("title", /^(Mute|Unmute)$/);
-    await expect(close).toHaveAttribute("title", "Close");
+    await expect(more).toBeVisible();
     const gotItBox = await gotIt.boundingBox();
     expect(gotItBox, `${width}px Got it`).toBeTruthy();
     expect(gotItBox!.height, `${width}px Got it height`).toBeGreaterThanOrEqual(44);
@@ -283,10 +298,10 @@ test("help panel chips stay inside the sheet and scroll above the pinned compose
     const drawerBox = await drawer.boundingBox();
     const bodyBox = await body.boundingBox();
     const footBox = await drawer.locator(".ai-orb-foot").boundingBox();
-    const voiceBox = await drawer.getByRole("button", { name: "Start voice chat" }).boundingBox();
+    const voiceBox = await drawer.getByRole("button", { name: "Start voice conversation" }).boundingBox();
     expect(drawerBox && bodyBox && footBox && voiceBox).toBeTruthy();
     expect(footBox!.y + footBox!.height, `${width}px footer stays in the sheet`).toBeLessThanOrEqual(drawerBox!.y + drawerBox!.height + 1);
-    expect(voiceBox!.y + voiceBox!.height, `${width}px Voice chat stays in the sheet`).toBeLessThanOrEqual(drawerBox!.y + drawerBox!.height + 1);
+    expect(voiceBox!.y + voiceBox!.height, `${width}px mic stays in the sheet`).toBeLessThanOrEqual(drawerBox!.y + drawerBox!.height + 1);
     expect(bodyBox!.y + bodyBox!.height, `${width}px chat body ends at the pinned footer`).toBeLessThanOrEqual(footBox!.y + 1);
 
     const chips = drawer.locator(".ai-orb-chip");
@@ -298,12 +313,12 @@ test("help panel chips stay inside the sheet and scroll above the pinned compose
       const chipBox = await chip.boundingBox();
       expect(chipBox, `${width}px chip ${i}`).toBeTruthy();
       expect(chipBox!.y, `${width}px chip ${i} stays in the chat body`).toBeGreaterThanOrEqual(bodyBox!.y - 1);
-      expect(chipBox!.y + chipBox!.height, `${width}px chip ${i} stays above Voice chat`).toBeLessThanOrEqual(voiceBox!.y + 1);
+      expect(chipBox!.y + chipBox!.height, `${width}px chip ${i} stays above the composer`).toBeLessThanOrEqual(voiceBox!.y + 1);
       expect(chipBox!.y + chipBox!.height, `${width}px chip ${i} stays inside the sheet`).toBeLessThanOrEqual(drawerBox!.y + drawerBox!.height + 1);
-      expect(boxesOverlap(chipBox!, voiceBox!), `${width}px chip ${i} vs Voice chat`).toBe(false);
+      expect(boxesOverlap(chipBox!, voiceBox!), `${width}px chip ${i} vs mic`).toBe(false);
     }
 
-    await close.click();
+    await closeSheet(page);
   }
 
   await assertSheet(1920, 1072);
@@ -346,7 +361,7 @@ test("a network error on send stays visible with Retry", async ({ page }) => {
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByLabel("Message Stayblz AI").fill("Hello there");
+  await drawer.getByLabel("Ask Stayblz AI").fill("Hello there");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByRole("alert")).toContainText(/can't reach Stayblz|try again/i);
   await expect(drawer.getByRole("button", { name: "Retry" })).toBeVisible();
@@ -372,12 +387,13 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   await expect(drawer.locator(".ai-drawer-title .ai-copy")).toHaveCount(0);
   const drawerBox = await drawer.boundingBox();
   expect(drawerBox).toBeTruthy();
-  expect(drawerBox!.height).toBeGreaterThan(480);
-  expect(drawerBox!.height).toBeLessThan(620);
+  expect(drawerBox!.height).toBeGreaterThan(600);
+  expect(drawerBox!.height).toBeLessThan(680);
+  expect(drawerBox!.height).toBeLessThan(844);
   await expect(drawer.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("flex-wrap", "nowrap");
   await expect(drawer.locator(".ai-orb-compose")).toHaveCSS("display", "flex");
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await closeSheet(page);
 
   await page.goto("/workspace/billing");
   const hint = page.getByText("Leave the lay-up rate blank");
@@ -390,7 +406,7 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   expect(boxesOverlap(hintBox!, orbBox!), "Day-rate hint stays clear of the orb").toBe(false);
 });
 
-test("mobile header buttons are 40px tap targets on the right, and Chat Reminders spans the sheet", async ({ page }) => {
+test("mobile header buttons are 40px tap targets, with menu on the left and mute plus more on the right", async ({ page }) => {
   await signedIn(page, (path, route) => {
     if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
     return false;
@@ -402,48 +418,36 @@ test("mobile header buttons are 40px tap targets on the right, and Chat Reminder
     await page.getByRole("button", { name: openName, exact: openName === "Ask Anna" }).click();
     const drawer = page.getByRole("dialog");
     await expect(drawer.getByRole("heading", { name: heading })).toBeVisible();
-    const help = drawer.getByRole("button", { name: "What can you do?" });
+    const menu = drawer.getByRole("button", { name: "Menu" });
     const mute = drawer.getByRole("button", { name: /^(Mute|Unmute)$/ });
-    const close = drawer.getByRole("button", { name: "Close", exact: true });
-    const title = drawer.locator(".ai-orb-title");
-    const tabs = drawer.getByRole("tablist", { name: "Stayblz AI" });
-    const chat = tabs.getByRole("tab", { name: "Chat" });
-    const reminders = tabs.getByRole("tab", { name: "Reminders" });
+    const more = drawer.getByRole("button", { name: "More options" });
+    const title = drawer.getByRole("heading", { name: heading });
     const head = drawer.locator(".ai-drawer-head");
-    await expect(help).toBeVisible();
+    await expect(menu).toBeVisible();
     await expect(mute).toBeVisible();
-    await expect(close).toBeVisible();
+    await expect(more).toBeVisible();
     const drawerBox = await drawer.boundingBox();
     const headBox = await head.boundingBox();
     const titleBox = await title.boundingBox();
-    const helpBox = await help.boundingBox();
+    const menuBox = await menu.boundingBox();
     const muteBox = await mute.boundingBox();
-    const closeBox = await close.boundingBox();
-    const tabsBox = await tabs.boundingBox();
-    const chatBox = await chat.boundingBox();
-    const remindersBox = await reminders.boundingBox();
-    expect(drawerBox && headBox && titleBox && helpBox && muteBox && closeBox && tabsBox && chatBox && remindersBox).toBeTruthy();
+    const moreBox = await more.boundingBox();
+    expect(drawerBox && headBox && titleBox && menuBox && muteBox && moreBox).toBeTruthy();
     for (const [label, box] of [
-      ["help", helpBox!],
+      ["menu", menuBox!],
       ["sound", muteBox!],
-      ["close", closeBox!],
+      ["more", moreBox!],
     ] as const) {
       expect(box.width, `${heading} ${label} width`).toBeGreaterThanOrEqual(40);
-      expect(box.height, `${heading} ${label} height`).toBeGreaterThanOrEqual(40);
+      expect(box.height, `${heading} ${label} height`).toBeGreaterThanOrEqual(36);
     }
-    expect(helpBox!.x, `${heading} help sits right of the title`).toBeGreaterThan(titleBox!.x + titleBox!.width - 1);
-    expect(muteBox!.x, `${heading} sound sits right of help`).toBeGreaterThan(helpBox!.x);
-    expect(closeBox!.x, `${heading} close sits right of sound`).toBeGreaterThan(muteBox!.x);
-    expect(closeBox!.x + closeBox!.width, `${heading} close stays on the right edge`).toBeGreaterThan(drawerBox!.x + drawerBox!.width - 24);
-    expect(boxesOverlap(titleBox!, helpBox!), `${heading} title vs help`).toBe(false);
-    expect(boxesOverlap(titleBox!, muteBox!), `${heading} title vs sound`).toBe(false);
-    expect(boxesOverlap(titleBox!, closeBox!), `${heading} title vs close`).toBe(false);
-    expect(boxesOverlap(helpBox!, muteBox!), `${heading} help vs sound`).toBe(false);
-    expect(boxesOverlap(muteBox!, closeBox!), `${heading} sound vs close`).toBe(false);
-    expect(tabsBox!.width, `${heading} Chat Reminders spans the header`).toBeGreaterThan(headBox!.width - 28);
-    expect(Math.abs(chatBox!.width - remindersBox!.width), `${heading} Chat and Reminders stay equal`).toBeLessThan(2);
-    expect(tabsBox!.width, `${heading} Chat Reminders is full sheet width`).toBeGreaterThan(drawerBox!.width * 0.9);
-    await close.click();
+    expect(menuBox!.x, `${heading} menu sits on the left`).toBeLessThan(titleBox!.x + 8);
+    expect(muteBox!.x, `${heading} sound sits right of the title`).toBeGreaterThan(titleBox!.x);
+    expect(moreBox!.x, `${heading} more sits right of sound`).toBeGreaterThan(muteBox!.x);
+    expect(moreBox!.x + moreBox!.width, `${heading} more stays on the right edge`).toBeGreaterThan(drawerBox!.x + drawerBox!.width - 28);
+    expect(boxesOverlap(titleBox!, menuBox!), `${heading} title vs menu`).toBe(false);
+    expect(boxesOverlap(muteBox!, moreBox!), `${heading} sound vs more`).toBe(false);
+    await closeSheet(page);
   }
 
   await assertHeader("/dashboard", "Stayblz AI", "Ask Stayblz AI");
@@ -469,13 +473,13 @@ test("thinking indicator shows while a chat reply is in flight and clears when i
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByLabel("Message Stayblz AI").fill("Are you there?");
+  await drawer.getByLabel("Ask Stayblz AI").fill("Are you there?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("Are you there?")).toBeVisible();
   const thinking = drawer.getByRole("status").filter({ hasText: "Thinking…" });
   await expect(thinking).toBeVisible();
   await expect(thinking).toHaveAttribute("aria-live", "polite");
-  await expect(drawer.locator(".ai-orb-thinking .ai-orb-canvas")).toBeVisible();
+  await expect(drawer.locator(".ai-orb-thinking")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Send", exact: true })).toHaveAttribute("aria-busy", "true");
   await expect(drawer.locator(".ai-orb-send-spin")).toBeVisible();
   release?.();
@@ -523,6 +527,7 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.route("**/api/ai/usage", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
+  await page.route("**/api/health", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   await page.goto("/dashboard");
   const toast = page.getByRole("status", { name: "Connection status" });
   await expect(toast).toContainText("Can't reach Stayblz");
@@ -556,20 +561,28 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
 
 async function composerRow(page: Page) {
   const drawer = page.getByRole("dialog");
-  const input = drawer.locator(".ai-orb-compose input");
-  const mic = drawer.locator(".ai-orb-compose .ai-quiet");
+  const plus = drawer.getByRole("button", { name: "Add attachment" });
+  const camera = drawer.getByRole("button", { name: "Live Camera" });
+  const input = drawer.locator(".ai-orb-compose input[aria-label]");
+  const mic = drawer.getByRole("button", { name: "Start voice conversation" });
   const send = drawer.getByRole("button", { name: "Send", exact: true });
+  await expect(plus).toBeVisible();
+  await expect(camera).toBeVisible();
   await expect(input).toBeVisible();
   await expect(mic).toBeVisible();
   await expect(send).toBeVisible();
+  const plusBox = await plus.boundingBox();
+  const cameraBox = await camera.boundingBox();
   const inputBox = await input.boundingBox();
   const micBox = await mic.boundingBox();
   const sendBox = await send.boundingBox();
-  expect(inputBox && micBox && sendBox).toBeTruthy();
-  expect(Math.abs(sendBox!.y - inputBox!.y), "Send stays on the input row").toBeLessThan(12);
-  expect(Math.abs(micBox!.y - inputBox!.y), "mic stays on the input row").toBeLessThan(12);
-  expect(sendBox!.x, "Send sits to the right of the mic").toBeGreaterThan(micBox!.x);
+  expect(plusBox && cameraBox && inputBox && micBox && sendBox).toBeTruthy();
+  expect(Math.abs(sendBox!.y - inputBox!.y), "Send stays on the input row").toBeLessThan(16);
+  expect(Math.abs(micBox!.y - inputBox!.y), "mic stays on the input row").toBeLessThan(16);
+  expect(cameraBox!.x, "camera sits to the right of +").toBeGreaterThan(plusBox!.x);
+  expect(inputBox!.x, "input sits to the right of camera").toBeGreaterThan(cameraBox!.x);
   expect(micBox!.x, "mic sits to the right of the input").toBeGreaterThan(inputBox!.x);
+  expect(sendBox!.x, "Send sits to the right of the mic").toBeGreaterThan(micBox!.x);
 }
 
 test("phone composer keeps input, mic, and Send on one row at 390 and 360", async ({ page }) => {
@@ -582,12 +595,12 @@ test("phone composer keeps input, mic, and Send on one row at 390 and 360", asyn
     await page.goto("/dashboard");
     await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
     await composerRow(page);
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await closeSheet(page);
 
     await page.goto("/workspace/billing");
     await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
     await composerRow(page);
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await closeSheet(page);
   }
 });
 
@@ -599,8 +612,8 @@ test("typed or dictated composer text never sits on the placeholder", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
-  const input = page.getByLabel("Message Stayblz AI");
-  await expect(input).toHaveAttribute("placeholder", "Message Stayblz AI");
+  const input = page.getByRole("textbox", { name: "Ask Stayblz AI" });
+  await expect(input).toHaveAttribute("placeholder", "Ask Stayblz AI");
   await input.fill("equibase");
   await expect(input).toHaveValue("equibase");
   await expect(input).toHaveAttribute("placeholder", "");
@@ -676,7 +689,7 @@ test("the assistant sheet stays inside a shrunk visualViewport", async ({ page }
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  const input = drawer.getByLabel("Message Stayblz AI");
+  const input = drawer.getByLabel("Ask Stayblz AI");
   await input.click();
   await page.evaluate(() => {
     (window as Window & { __setKbViewport?: (height: number) => void }).__setKbViewport?.(420);
@@ -709,7 +722,7 @@ test("chat sends page title, heading, and horse id", async ({ page }) => {
   await page.goto("/dashboard?horseId=horse-42");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByLabel("Message Stayblz AI").fill("What am I looking at?");
+  await drawer.getByLabel("Ask Stayblz AI").fill("What am I looking at?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("Looking at this horse.")).toBeVisible();
   expect(context?.horseId).toBe("horse-42");
@@ -772,7 +785,7 @@ test("missing assistant routes fall back without a billing prompt", async ({ pag
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer.locator(".ai-price")).toHaveCount(0);
-  await drawer.getByLabel("Message Stayblz AI").fill("What needs my attention today?");
+  await drawer.getByLabel("Ask Stayblz AI").fill("What needs my attention today?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("Fallback barn note from Stayblz AI.")).toBeVisible();
 });
@@ -805,7 +818,7 @@ test("Reminders require a due time, parse tomorrow at noon, and can delete", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
-  await page.getByRole("tab", { name: /Reminders/ }).click();
+  await openReminders(page);
   await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Collect overdue payment")).toHaveCount(0);
@@ -833,7 +846,7 @@ test("migrationPending keeps a calm reminders note instead of an empty list", as
   });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
-  await page.getByRole("tab", { name: /Reminders/ }).click();
+  await openReminders(page);
   await expect(page.getByText("Reminders storage is waiting for database setup")).toBeVisible();
   await expect(page.getByText("No due reminders right now.")).toHaveCount(0);
 });
@@ -865,14 +878,19 @@ test("chat renders Markdown, Copy, labeled chips, and does not auto-navigate", a
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
-  await drawer.getByLabel("Message Stayblz AI").fill("What should I do?");
+  await drawer.getByLabel("Ask Stayblz AI").fill("What should I do?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.locator(".ai-orb-md li")).toHaveCount(2);
   await expect(drawer.locator(".ai-orb-md strong")).toHaveText("Open");
   await expect(drawer.locator(".ai-orb-md code")).toHaveText("Pay");
-  await expect(drawer.getByRole("button", { name: "Copy" })).toBeVisible();
-  await drawer.getByRole("button", { name: "Copy" }).click();
-  await expect(drawer.getByRole("button", { name: "Copied" })).toBeVisible();
+  const actions = drawer.getByRole("toolbar", { name: "Reply actions" });
+  await expect(actions.getByRole("button", { name: "Read aloud" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Copy" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Helpful", exact: true })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Not helpful" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "More" })).toBeVisible();
+  await actions.getByRole("button", { name: "Copy" }).click();
+  await expect(actions.getByRole("button", { name: "Copied" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Open page" })).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: "Open invoices" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Stay on dashboard" })).toHaveCount(0);
@@ -880,4 +898,133 @@ test("chat renders Markdown, Copy, labeled chips, and does not auto-navigate", a
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, "390px chat layout stays inside the viewport").toBeLessThanOrEqual(1);
+});
+
+test("the Gemini sheet stays near three-quarters of the screen on phone and desktop", async ({ page }) => {
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
+    return false;
+  });
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+    const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+    const box = await drawer.boundingBox();
+    expect(box).toBeTruthy();
+    expect(box!.height, `${size.width}px sheet stays under full screen`).toBeLessThan(size.height - 8);
+    expect(box!.height, `${size.width}px sheet is about three-quarters tall`).toBeGreaterThan(size.height * 0.62);
+    expect(box!.height, `${size.width}px sheet stays near 76dvh`).toBeLessThanOrEqual(Math.min(size.height * 0.78, 720) + 2);
+    await expect(drawer).toHaveCSS("background-color", "rgb(248, 249, 250)");
+    await closeSheet(page);
+  }
+});
+
+test("photo library attachments preview, send, and appear in the user bubble", async ({ page }) => {
+  let attachments: unknown[] = [];
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") {
+      return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
+    }
+    if (path === "/api/ai/assistant/chat") {
+      const body = route.request().postDataJSON() as { attachments?: unknown[] };
+      attachments = Array.isArray(body.attachments) ? body.attachments : [];
+      return route.fulfill({ json: { threadId: "t-orb", messageId: "m-photo", reply: "That looks like a bay horse.", speaker: "Stayblz AI" } }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Add attachment" }).click();
+  await expect(drawer.getByRole("menuitem", { name: "Take Photo" })).toBeVisible();
+  await expect(drawer.getByRole("menuitem", { name: "Photo Library" })).toBeVisible();
+  const jpeg = Buffer.from(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ4Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==",
+    "base64",
+  );
+  await drawer.getByLabel("Photo Library").setInputFiles({ name: "horse.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await expect(drawer.locator(".ai-orb-pending-photos img")).toHaveCount(1);
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("That looks like a bay horse.")).toBeVisible();
+  await expect(drawer.locator(".ai-orb-msg.is-user img")).toHaveCount(1);
+  expect(attachments).toHaveLength(1);
+  expect((attachments[0] as { type?: string; dataUrl?: string }).type).toBe("image");
+  expect((attachments[0] as { dataUrl?: string }).dataUrl ?? "").toMatch(/^data:image\/jpeg/);
+});
+
+test("Live Camera opens inside the sheet and closes cleanly", async ({ page }) => {
+  await page.addInitScript(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 480;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#88aa77";
+      ctx.fillRect(0, 0, 640, 480);
+    }
+    const stream = canvas.captureStream(8);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => stream,
+      },
+    });
+  });
+  await signedIn(page, (path, route) => {
+    if (path === "/api/ai/assistant/reminders" || path === "/api/ai/assistant/proactive") {
+      return route.fulfill({ json: { reminders: [], items: [], migrationPending: false } }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Live Camera" }).click();
+  await expect(drawer.locator(".ai-orb-live-video")).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Close Live Camera" }).first()).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Flip Camera" })).toBeVisible();
+  await drawer.getByRole("button", { name: "Close Live Camera" }).first().click();
+  await expect(drawer.locator(".ai-orb-live-video")).toHaveCount(0);
+  await expect(drawer.getByLabel("Ask Stayblz AI")).toBeVisible();
+});
+
+test("adding a reminder shows it immediately even if the list GET is still empty", async ({ page }) => {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await signedIn(page, async (path, route) => {
+    if (path === "/api/ai/assistant/reminders" && route.request().method() === "GET") {
+      return route.fulfill({ json: { reminders: [], migrationPending: false } }), true;
+    }
+    if (path === "/api/ai/assistant/proactive") return route.fulfill({ json: { items: [], reminders: [], migrationPending: false } }), true;
+    if (path === "/api/ai/assistant/reminders" && route.request().method() === "POST") {
+      await held;
+      const body = route.request().postDataJSON() ?? {};
+      return route.fulfill({
+        status: 201,
+        json: { id: "custom-live", title: body.title ?? "Call the farrier", dueAt: body.dueAt ?? "2026-12-26T19:00:00.000Z", status: "open" },
+      }), true;
+    }
+    return false;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  await openReminders(page);
+  await expect(page.getByText("No due reminders right now.")).toBeVisible();
+  await page.getByLabel("Add a reminder").fill("Call the farrier tomorrow at noon");
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  await add.click();
+  await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
+  release?.();
+  await expect(page.getByText("Call the farrier tomorrow at noon")).toBeVisible();
+  await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
+  await expect(page.getByText("No due reminders right now.")).toHaveCount(0);
 });

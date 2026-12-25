@@ -4,12 +4,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { money } from "../components/billing/billingApi";
 import { askPaidFeature, paidFeatureBlock, safeReturnTo, type PaidFeatureOffer } from "../components/billing/PaidFeature";
-import AnnaAvatar from "../components/billing/stable/AnnaAvatar";
 import AnnaShowcase from "../components/billing/stable/AnnaShowcase";
 import { useStableBilling, type AnnaStatus } from "../components/billing/stable/stableBillingApi";
 import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
+import { captureVideoFrame, compressImageFile, type AssistantImageAttachment } from "./assistantAttach";
+import { cameraErrorMessage, startCamera, stopCamera, type CameraFacing } from "./assistantCamera";
 import AssistantMarkdown from "./assistantMarkdown";
 import { chipsForRoute, reminderKindLabel, type AssistantChip, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
 import {
@@ -35,6 +36,7 @@ import {
   type SpeechQueue,
 } from "./assistantSpeech";
 import { assistantStatusLabel, sanitizeAssistantHistory } from "./assistantStream";
+import { readSavedThreads, threadTitleFromLines, upsertSavedThread, type SavedOrbThread } from "./assistantThreads";
 import { scheduleWalkthroughHighlight } from "./assistantWalkthrough";
 import { markWelcomeSeen, WELCOME_BUBBLE, WELCOME_POINTS, welcomePrompts, welcomeSeen } from "./assistantWelcome";
 import { useAi } from "./context";
@@ -52,25 +54,15 @@ type Line = {
   messageId: string | null;
   rating?: "up" | "down";
   chips?: AssistantChip[];
+  attachments?: AssistantImageAttachment[];
+  done?: boolean;
 };
-type Tab = "chat" | "reminders";
-
-function shellTheme() {
-  if (typeof document === "undefined") return "light";
-  if (document.documentElement.getAttribute("data-theme") === "dark") return "dark";
-  return document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light";
-}
-
-function AssistantMark({ personaAnna }: { personaAnna: boolean }) {
-  if (personaAnna) return <AnnaAvatar size={28} />;
-  return (
-    <span className="ai-orb-mini ai-orb-mark" aria-hidden="true">
-      <OrbGlass state="idle" />
-    </span>
-  );
-}
-
-const POLL_MS = 90_000;
+type Pane = "chat" | "reminders";
+type SendExtras = {
+  attachments?: AssistantImageAttachment[];
+  liveVision?: boolean;
+  voiceMode?: boolean;
+};
 
 function pendingAmounts(pending: AssistantPendingAction) {
   const rows: string[] = [];
@@ -98,6 +90,19 @@ function hiddenPath(pathname: string, search: string) {
   return false;
 }
 
+function finishedAssistant(line: Line) {
+  return line.role === "assistant" && line.done !== false && !line.id.startsWith("a-live-");
+}
+
+function historyText(line: Line) {
+  const text = line.text.trim();
+  if (text) return text;
+  if (line.attachments?.length) return line.attachments.length === 1 ? "Photo attached." : `${line.attachments.length} photos attached.`;
+  return "";
+}
+
+const POLL_MS = 90_000;
+
 export default function StayblzAiOrb() {
   const ai = useAi();
   const { pathname, search } = useLocation();
@@ -114,13 +119,20 @@ export default function StayblzAiOrb() {
   const logRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const composeRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const libraryInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const pollLock = useRef(false);
   const lastPoll = useRef(0);
+  const loadSeq = useRef(0);
+  const keepReminderIds = useRef(new Set<string>());
   const listenRef = useRef<{ stop: () => void } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const turnSeq = useRef(0);
   const liveLineId = useRef<string | null>(null);
   const voiceModeRef = useRef(false);
+  const liveVisionRef = useRef(false);
   const mutedRef = useRef(false);
   const speechQueueRef = useRef<SpeechQueue | null>(null);
   const spokenTail = useRef("");
@@ -128,14 +140,22 @@ export default function StayblzAiOrb() {
   const voiceListenRef = useRef<() => void>(() => undefined);
   const linesRef = useRef<Line[]>([]);
   const busyRef = useRef(false);
+  const addingLock = useRef(false);
+  const pendingSend = useRef<SendExtras>({});
 
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>("chat");
+  const [pane, setPane] = useState<Pane>("chat");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [replyMore, setReplyMore] = useState<string | null>(null);
   const [state, setState] = useState<OrbState>("idle");
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState("");
   const [composing, setComposing] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState<AssistantImageAttachment[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [recent, setRecent] = useState<SavedOrbThread[]>(() => readSavedThreads());
   const [pending, setPending] = useState<AssistantPendingAction | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -148,20 +168,26 @@ export default function StayblzAiOrb() {
   const [annaStatus, setAnnaStatus] = useState<AnnaStatus | null>(null);
   const [customTitle, setCustomTitle] = useState("");
   const [customDue, setCustomDue] = useState(() => reminderDateTimeInput(defaultReminderDueAt()));
+  const [addingReminder, setAddingReminder] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const confirmLock = useRef(false);
-  const sendRef = useRef<(text: string, retry?: boolean) => Promise<void>>(async () => undefined);
+  const sendRef = useRef<(text: string, retry?: boolean, extras?: SendExtras) => Promise<void>>(async () => undefined);
   const [showPricing, setShowPricing] = useState(false);
   const [statusFailed, setStatusFailed] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(() => !welcomeSeen());
-  const [expanded, setExpanded] = useState(false);
   const [liveStatus, setLiveStatus] = useState("Thinking…");
   const [voiceMode, setVoiceMode] = useState(false);
+  const [liveVision, setLiveVision] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<CameraFacing>("environment");
+  const [cameraError, setCameraError] = useState("");
+  const [liveCaption, setLiveCaption] = useState("");
   const welcomeBubbleShown = useRef(false);
   mutedRef.current = muted;
   voiceModeRef.current = voiceMode;
+  liveVisionRef.current = liveVision;
   busyRef.current = busy;
 
   const due = reminders.filter((item) => item.status === "due");
@@ -194,15 +220,23 @@ export default function StayblzAiOrb() {
     };
   }, [barnOffice, hide, pathname]);
 
+  const mergeReminders = useCallback((server: AssistantReminder[], local: AssistantReminder[]) => {
+    const extras = local.filter((item) => keepReminderIds.current.has(item.id) && !server.some((row) => row.id === item.id));
+    for (const item of server) keepReminderIds.current.delete(item.id);
+    return [...extras, ...server];
+  }, []);
+
   const loadReminders = useCallback(async (force = false) => {
-    if (pollLock.current) return;
+    if (pollLock.current && !force) return;
     const now = Date.now();
     if (!force && now - lastPoll.current < POLL_MS - 1000) return;
+    const seq = ++loadSeq.current;
     pollLock.current = true;
     lastPoll.current = now;
     try {
       const listed = await assistantApi.listReminders();
-      setReminders(listed.items);
+      if (seq !== loadSeq.current) return;
+      setReminders((current) => mergeReminders(listed.items, current));
       setRemindersPending(listed.migrationPending);
       const items = listed.items;
       const first = items.find((item) => item.status === "due");
@@ -215,9 +249,9 @@ export default function StayblzAiOrb() {
     } catch {
       /* Keep the last reminder list if this poll fails. */
     } finally {
-      pollLock.current = false;
+      if (seq === loadSeq.current) pollLock.current = false;
     }
-  }, [open]);
+  }, [mergeReminders, open]);
 
   useEffect(() => {
     void loadReminders(true);
@@ -240,7 +274,7 @@ export default function StayblzAiOrb() {
     const hear = (event: Event) => {
       const question = (event as CustomEvent<string>).detail;
       setOpen(true);
-      setTab("chat");
+      setPane("chat");
       setBubble(null);
       if (!welcomeSeen()) setWelcomeOpen(true);
       if (typeof question === "string" && question.trim()) {
@@ -257,11 +291,23 @@ export default function StayblzAiOrb() {
     if (!open) return;
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeDrawer();
+      if (event.key === "Escape") {
+        if (liveVisionRef.current) {
+          stopLiveVision();
+          return;
+        }
+        if (menuOpen || moreOpen || attachOpen) {
+          setMenuOpen(false);
+          setMoreOpen(false);
+          setAttachOpen(false);
+          return;
+        }
+        closeDrawer();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, menuOpen, moreOpen, attachOpen]);
 
   const reloadPaid = useCallback(async () => {
     if (!active?.id) {
@@ -318,7 +364,7 @@ export default function StayblzAiOrb() {
 
   useEffect(() => {
     scrollLogToLatest(false);
-  }, [lines, pending, open, tab, welcomeOpen, error, walkthroughHelp, state]);
+  }, [lines, pending, open, pane, welcomeOpen, error, walkthroughHelp, state, pendingPhotos]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -350,11 +396,27 @@ export default function StayblzAiOrb() {
       drawer.style.removeProperty("--ai-orb-kb-bottom");
       drawer.style.removeProperty("--ai-orb-kb-height");
     };
-  }, [open, expanded, tab]);
+  }, [open, pane, liveVision]);
 
   useEffect(() => {
     linesRef.current = lines;
   }, [lines]);
+
+  useEffect(() => {
+    if (!threadId || lines.length === 0) return;
+    const saved = upsertSavedThread({
+      id: threadId,
+      title: threadTitleFromLines(lines),
+      updatedAt: Date.now(),
+      lines: lines.filter((line) => line.done !== false && !line.id.startsWith("a-live-")).map((line) => ({
+        id: line.id,
+        role: line.role,
+        text: historyText(line),
+        messageId: line.messageId,
+      })),
+    });
+    setRecent(saved);
+  }, [threadId, lines]);
 
   useEffect(() => {
     return () => {
@@ -362,8 +424,41 @@ export default function StayblzAiOrb() {
       listenRef.current?.stop();
       speechQueueRef.current?.cancel();
       stopSpeaking();
+      stopCamera(streamRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!liveVision) {
+      stopCamera(streamRef.current);
+      streamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
+      return;
+    }
+    let cancelled = false;
+    setCameraError("");
+    startCamera(cameraFacing)
+      .then((stream) => {
+        if (cancelled) {
+          stopCamera(stream);
+          return;
+        }
+        stopCamera(streamRef.current);
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          void videoRef.current.play().catch(() => undefined);
+        }
+      })
+      .catch((caught) => {
+        if (!cancelled) setCameraError(cameraErrorMessage(caught));
+      });
+    return () => {
+      cancelled = true;
+      stopCamera(streamRef.current);
+      streamRef.current = null;
+    };
+  }, [liveVision, cameraFacing]);
 
   function dismissWelcome() {
     markWelcomeSeen();
@@ -372,9 +467,10 @@ export default function StayblzAiOrb() {
 
   function openDrawer() {
     setOpen(true);
-    setTab("chat");
+    setPane("chat");
     setBubble(null);
-    setExpanded(false);
+    setMenuOpen(false);
+    setMoreOpen(false);
     if (!welcomeSeen()) setWelcomeOpen(true);
   }
 
@@ -390,6 +486,7 @@ export default function StayblzAiOrb() {
     listenRef.current?.stop();
     listenRef.current = null;
     stopSpeaking();
+    setSpeakingId(null);
     setBusy(false);
     setLiveStatus("Thinking…");
     if (!opts?.keepVoice) {
@@ -399,12 +496,71 @@ export default function StayblzAiOrb() {
     setState("idle");
   }
 
+  function stopLiveVision() {
+    liveVisionRef.current = false;
+    setLiveVision(false);
+    setCameraError("");
+    setLiveCaption("");
+    stopCamera(streamRef.current);
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }
+
   function closeDrawer() {
     if (welcomeOpen) dismissWelcome();
     haltTurn();
+    stopLiveVision();
+    persistCurrentThread();
     setOpen(false);
-    setExpanded(false);
     setComposing(false);
+    setMenuOpen(false);
+    setMoreOpen(false);
+    setAttachOpen(false);
+    setReplyMore(null);
+  }
+
+  function persistCurrentThread() {
+    if (!threadId || linesRef.current.length === 0) return;
+    setRecent(
+      upsertSavedThread({
+        id: threadId,
+        title: threadTitleFromLines(linesRef.current),
+        updatedAt: Date.now(),
+        lines: linesRef.current.filter((line) => !line.id.startsWith("a-live-")).map((line) => ({
+          id: line.id,
+          role: line.role,
+          text: historyText(line),
+          messageId: line.messageId,
+        })),
+      }),
+    );
+  }
+
+  function startNewChat() {
+    persistCurrentThread();
+    haltTurn();
+    setLines([]);
+    setThreadId(null);
+    setPending(null);
+    setDraft("");
+    setPendingPhotos([]);
+    setError("");
+    setFailedAsk("");
+    setWalkthroughHelp("");
+    setPane("chat");
+    setMenuOpen(false);
+    setWelcomeOpen(false);
+  }
+
+  function openSavedThread(thread: SavedOrbThread) {
+    persistCurrentThread();
+    haltTurn();
+    setThreadId(thread.id);
+    setLines(thread.lines.map((line) => ({ ...line, done: true })));
+    setPending(null);
+    setPane("chat");
+    setMenuOpen(false);
+    setWelcomeOpen(false);
   }
 
   function speak(text: string, onEnd?: () => void) {
@@ -489,13 +645,16 @@ export default function StayblzAiOrb() {
     if (voiceModeRef.current) finishVoiceTurn();
   }
 
-  function chatBody(message: string, signal: AbortSignal, historyLines: Line[]) {
+  function chatBody(message: string, signal: AbortSignal, historyLines: Line[], extras: SendExtras) {
     return {
       message,
       threadId,
       pathname,
       search,
-      history: sanitizeAssistantHistory(historyLines),
+      history: sanitizeAssistantHistory(historyLines.map((line) => ({ role: line.role, text: historyText(line) }))),
+      attachments: extras.attachments ?? [],
+      liveVision: extras.liveVision === true,
+      voiceMode: extras.voiceMode === true || voiceModeRef.current,
       signal,
       pageContext: {
         ...pageContextFromDocument(pathname, search),
@@ -508,8 +667,12 @@ export default function StayblzAiOrb() {
     };
   }
 
-  async function send(text: string, retry = false) {
-    const message = text.trim();
+  async function send(text: string, retry = false, extras: SendExtras = {}) {
+    const attachments = extras.attachments ?? (retry ? pendingSend.current.attachments : pendingPhotos);
+    const live = extras.liveVision === true || liveVisionRef.current;
+    const voice = extras.voiceMode === true || voiceModeRef.current;
+    let message = text.trim();
+    if (!message && attachments?.length) message = live ? "What do you see?" : "Please look at this photo.";
     if (!message) return;
     if (busy) haltTurn({ keepVoice: voiceModeRef.current });
     unlockSpeech();
@@ -523,6 +686,7 @@ export default function StayblzAiOrb() {
     speechQueueRef.current = voiceModeRef.current && !mutedRef.current ? createSpeechQueue(() => finishVoiceTurn()) : null;
     listenRef.current?.stop();
     listenRef.current = null;
+    pendingSend.current = { attachments, liveVision: live, voiceMode: voice };
     setBusy(true);
     setError("");
     setFailedAsk("");
@@ -530,14 +694,19 @@ export default function StayblzAiOrb() {
     setLiveStatus("Thinking…");
     setState("thinking");
     const historyLines = retry && linesRef.current.at(-1)?.role === "user" ? linesRef.current.slice(0, -1) : linesRef.current;
-    if (!retry) setLines((all) => [...all, { id: `u-${Date.now()}`, role: "user", text: message, messageId: null }]);
+    if (!retry) {
+      setLines((all) => [...all, { id: `u-${Date.now()}`, role: "user", text: message, messageId: null, attachments, done: true }]);
+    }
     setDraft("");
+    setPendingPhotos([]);
     setComposing(false);
+    setAttachOpen(false);
     setOpen(true);
-    setTab("chat");
+    setPane("chat");
     if (welcomeOpen) dismissWelcome();
     const showDelta = (chunk: string) => {
       if (seq !== turnSeq.current) return;
+      setLiveCaption((current) => `${current}${chunk}`);
       setLines((all) => {
         const liveId = liveLineId.current;
         if (liveId) {
@@ -545,12 +714,14 @@ export default function StayblzAiOrb() {
         }
         const id = `a-live-${Date.now()}`;
         liveLineId.current = id;
-        return [...all, { id, role: "assistant", text: chunk, messageId: null }];
+        return [...all, { id, role: "assistant", text: chunk, messageId: null, done: false }];
       });
       enqueueVoiceDelta(chunk);
     };
+    setLiveCaption("");
+    const payload = { attachments, liveVision: live, voiceMode: voice };
     try {
-      const turn = await assistantApi.chatTurn(chatBody(message, abort.signal, historyLines), {
+      const turn = await assistantApi.chatTurn(chatBody(message, abort.signal, historyLines, payload), {
         onStatus: (status) => {
           if (seq !== turnSeq.current) return;
           setLiveStatus(assistantStatusLabel(status));
@@ -567,7 +738,7 @@ export default function StayblzAiOrb() {
         const ok = await openConsentFromBlock(caught);
         if (ok) {
           try {
-            const turn = await assistantApi.chatTurn(chatBody(message, abort.signal, historyLines), {
+            const turn = await assistantApi.chatTurn(chatBody(message, abort.signal, historyLines, payload), {
               onStatus: (status) => {
                 if (seq !== turnSeq.current) return;
                 setLiveStatus(assistantStatusLabel(status));
@@ -603,14 +774,14 @@ export default function StayblzAiOrb() {
 
   function applyTurn(turn: AssistantTurn) {
     if (turn.threadId) setThreadId(turn.threadId);
-    const lineId = turn.messageId || liveLineId.current || `a-${Date.now()}`;
+    const lineId = turn.messageId || `a-${Date.now()}`;
     const chips = chipsForRoute(turn.chips ?? [], pathname);
     const liveId = liveLineId.current;
     setLines((all) => {
       if (liveId && all.some((line) => line.id === liveId)) {
-        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, chips } : line));
+        return all.map((line) => (line.id === liveId ? { ...line, id: lineId, text: turn.reply, messageId: turn.messageId, chips, done: true } : line));
       }
-      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, chips }];
+      return [...all, { id: lineId, role: "assistant", text: turn.reply, messageId: turn.messageId, chips, done: true }];
     });
     liveLineId.current = null;
     setPending(turn.pendingAction);
@@ -618,6 +789,7 @@ export default function StayblzAiOrb() {
     setFailedAsk("");
     setWalkthroughHelp("");
     setLiveStatus("Thinking…");
+    setLiveCaption(turn.reply);
     setBubble({ text: turn.reply });
     if (voiceModeRef.current) speakVoiceReply(turn.reply);
     else speak(turn.reply);
@@ -638,7 +810,7 @@ export default function StayblzAiOrb() {
         if (!(await ensurePaid())) return;
       }
       await assistantApi.confirm(pending, active?.id);
-      setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null }]);
+      setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null, done: true }]);
       setPending(null);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 402 && personaAnna) {
@@ -646,7 +818,7 @@ export default function StayblzAiOrb() {
         if (ok && pending) {
           try {
             await assistantApi.confirm(pending, active?.id);
-            setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null }]);
+            setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Done. I saved that after you confirmed.", messageId: null, done: true }]);
             setPending(null);
             return;
           } catch (retryCaught) {
@@ -669,7 +841,7 @@ export default function StayblzAiOrb() {
     try {
       await assistantApi.cancel(pending, active?.id).catch(() => undefined);
       setPending(null);
-      setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Cancelled. Nothing was sent.", messageId: null }]);
+      setLines((all) => [...all, { id: `a-${Date.now()}`, role: "assistant", text: "Cancelled. Nothing was sent.", messageId: null, done: true }]);
     } finally {
       confirmLock.current = false;
     }
@@ -687,32 +859,31 @@ export default function StayblzAiOrb() {
     setState("idle");
   }
 
-  function listen() {
-    if (voiceModeRef.current) {
-      interruptVoice();
-      return;
+  async function addPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    setAttachOpen(false);
+    try {
+      const next: AssistantImageAttachment[] = [];
+      for (const file of Array.from(files).slice(0, 4)) {
+        if (!file.type.startsWith("image/")) continue;
+        next.push(await compressImageFile(file));
+      }
+      if (next.length) setPendingPhotos((all) => [...all, ...next].slice(0, 4));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "That photo couldn't be attached.");
     }
-    if (state === "listening") {
-      listenRef.current?.stop();
-      setState("idle");
-      return;
-    }
-    if (!speechSupported()) {
-      speechUnavailable();
-      return;
-    }
-    unlockSpeech();
-    setError("");
-    setState("listening");
-    listenRef.current = startListening(
-      (said) => setDraft(said),
-      () => {
-        listenRef.current = null;
-        setState((current) => (current === "listening" ? "idle" : current));
-      },
-      { interim: true },
-    );
-    setOpen(true);
+  }
+
+  function liveFrameAttachment(): AssistantImageAttachment | null {
+    const video = videoRef.current;
+    if (!video) return null;
+    return captureVideoFrame(video);
+  }
+
+  function sendLive(text = "") {
+    const frame = liveFrameAttachment();
+    const attachments = frame ? [frame] : [];
+    void send(text, false, { attachments, liveVision: true, voiceMode: true });
   }
 
   function startVoiceListen() {
@@ -728,7 +899,7 @@ export default function StayblzAiOrb() {
     setDraft("");
     setState("listening");
     setOpen(true);
-    setTab("chat");
+    setPane("chat");
     let heard = "";
     let submitted = false;
     const handle = startListening(
@@ -747,7 +918,8 @@ export default function StayblzAiOrb() {
         if (said) {
           submitted = true;
           setDraft("");
-          void sendRef.current(said);
+          if (liveVisionRef.current) sendLive(said);
+          else void sendRef.current(said, false, { voiceMode: true });
           return;
         }
         setState((current) => (current === "listening" ? "idle" : current));
@@ -790,7 +962,7 @@ export default function StayblzAiOrb() {
     voiceModeRef.current = true;
     setVoiceMode(true);
     setOpen(true);
-    setTab("chat");
+    setPane("chat");
     startVoiceListen();
   }
 
@@ -813,6 +985,24 @@ export default function StayblzAiOrb() {
       return;
     }
     haltTurn();
+  }
+
+  function toggleVoice() {
+    if (voiceModeRef.current) {
+      endVoiceMode();
+      return;
+    }
+    startVoiceMode();
+  }
+
+  function openLiveVision() {
+    setAttachOpen(false);
+    setPane("chat");
+    setCameraFacing("environment");
+    liveVisionRef.current = true;
+    setLiveVision(true);
+    setLiveCaption("");
+    if (!voiceModeRef.current) startVoiceMode();
   }
 
   async function rate(line: Line, rating: "up" | "down") {
@@ -839,24 +1029,32 @@ export default function StayblzAiOrb() {
   async function addReminder() {
     const title = customTitle.trim();
     const dueAt = reminderDueFromInput(customDue);
-    if (!title || !dueAt) return;
+    if (!title || !dueAt || addingLock.current) return;
+    addingLock.current = true;
+    setAddingReminder(true);
     try {
       const created = await assistantApi.addReminder({ title, dueAt, kind: "custom" });
+      keepReminderIds.current.add(created.id);
       setReminders((all) => [created, ...all.filter((item) => item.id !== created.id)]);
       setRemindersPending(false);
       setCustomTitle("");
       setCustomDue(reminderDateTimeInput(defaultReminderDueAt()));
+      void loadReminders(true);
     } catch (caught) {
       if (caught instanceof ApiError && (caught.code === "migration_pending" || /waiting for database setup/i.test(caught.message))) {
         setRemindersPending(true);
         return;
       }
       setError(caught instanceof Error ? caught.message : "That reminder couldn't be saved.");
+    } finally {
+      addingLock.current = false;
+      setAddingReminder(false);
     }
   }
 
   async function completeReminder(item: AssistantReminder) {
     await assistantApi.completeReminder(item.id);
+    keepReminderIds.current.delete(item.id);
     setReminders((all) => all.filter((row) => row.id !== item.id));
     setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
@@ -869,6 +1067,7 @@ export default function StayblzAiOrb() {
 
   async function deleteReminder(item: AssistantReminder) {
     await assistantApi.deleteReminder(item.id);
+    keepReminderIds.current.delete(item.id);
     setReminders((all) => all.filter((row) => row.id !== item.id));
     setBubble((current) => (current?.reminder?.id === item.id ? null : current));
   }
@@ -883,6 +1082,32 @@ export default function StayblzAiOrb() {
     }
   }
 
+  function speakLine(line: Line) {
+    if (speakingId === line.id) {
+      stopSpeaking();
+      setSpeakingId(null);
+      setState("idle");
+      return;
+    }
+    unlockSpeech();
+    stopSpeaking();
+    setSpeakingId(line.id);
+    setState("speaking");
+    speakReply(line.text, () => {
+      setSpeakingId((current) => (current === line.id ? null : current));
+      setState("idle");
+    });
+  }
+
+  function retryLine(line: Line) {
+    const index = lines.findIndex((item) => item.id === line.id);
+    const prior = [...lines.slice(0, index)].reverse().find((item) => item.role === "user");
+    setReplyMore(null);
+    if (!prior) return;
+    setLines((all) => all.filter((item) => item.id !== line.id));
+    void send(prior.text, true, { attachments: prior.attachments });
+  }
+
   function jumpReminder(item: AssistantReminder) {
     const path = safeReturnTo(item.path);
     setOpen(false);
@@ -890,7 +1115,22 @@ export default function StayblzAiOrb() {
     if (path) navigate(path);
     else {
       setOpen(true);
-      setTab("reminders");
+      setPane("reminders");
+    }
+  }
+
+  function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    mutedRef.current = next;
+    writeMuted(next);
+    if (next) {
+      speechQueueRef.current?.cancel();
+      speechQueueRef.current = null;
+      stopSpeaking();
+      setSpeakingId(null);
+      if (voiceModeRef.current && state === "speaking") finishVoiceTurn();
+      else if (state === "speaking") setState("idle");
     }
   }
 
@@ -898,7 +1138,9 @@ export default function StayblzAiOrb() {
 
   const amounts = pending ? pendingAmounts(pending) : [];
   const heading = personaAnna ? "Anna · Barn Office" : "Stayblz AI";
-  const composerLabel = personaAnna ? "Ask Anna" : "Message Stayblz AI";
+  const composerLabel = personaAnna ? "Ask Anna" : "Ask Stayblz AI";
+  const canSend = !!draft.trim() || pendingPhotos.length > 0;
+  const lastAssistant = [...lines].reverse().find((line) => line.role === "assistant");
 
   const launcher = (
     <>
@@ -910,7 +1152,7 @@ export default function StayblzAiOrb() {
             onClick={() => {
               if (bubble.reminder) {
                 setOpen(true);
-                setTab("reminders");
+                setPane("reminders");
                 setBubble(null);
                 return;
               }
@@ -936,10 +1178,24 @@ export default function StayblzAiOrb() {
         }}
       >
         <span className="ai-orb-halo" aria-hidden="true" />
+        <span className="ai-orb-halo ai-orb-halo-b" aria-hidden="true" />
         <OrbGlass state={state} />
         {due.length ? <span className="ai-orb-badge">{due.length > 9 ? "9+" : due.length}</span> : null}
       </button>
     </>
+  );
+
+  const muteButton = (
+    <button
+      type="button"
+      className="ai-orb-pill-btn"
+      aria-label={muted ? "Unmute" : "Mute"}
+      title={muted ? "Unmute" : "Mute"}
+      aria-pressed={!muted}
+      onClick={toggleMute}
+    >
+      {muted ? "🔇" : "🔊"}
+    </button>
   );
 
   return (
@@ -952,450 +1208,698 @@ export default function StayblzAiOrb() {
               <button type="button" className="ai-scrim ai-orb-scrim" aria-label="Close Stayblz AI" onClick={closeDrawer} />
               <aside
                 ref={drawerRef}
-                className={`ai-drawer ai-orb-drawer gx-layer${personaAnna ? " anna-panel" : ""}${expanded ? " is-expanded" : ""}`}
-                data-theme={shellTheme()}
+                className={`ai-drawer ai-orb-drawer gx-layer${personaAnna ? " anna-panel" : ""}${liveVision ? " is-live" : ""}`}
+                data-theme="light"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
               >
-                <div className="ai-orb-handle">
-                  <button
-                    type="button"
-                    aria-label={expanded ? "Collapse assistant" : "Expand assistant"}
-                    onClick={() => setExpanded((current) => !current)}
-                  />
+                <div className="ai-orb-handle" aria-hidden="true">
+                  <span />
                 </div>
-                <header className="ai-drawer-head">
-                  <div className="ai-orb-head-top">
-                    <div className="ai-drawer-title ai-orb-title">
-                      <span className="ai-orb-mini" aria-hidden="true">
-                        <OrbGlass state={state} />
-                      </span>
-                      <h2 id={titleId}>{heading}</h2>
-                    </div>
-                    <div className="ai-orb-head-actions">
-                      <button
-                        type="button"
-                        className="ai-quiet ai-orb-icon ai-orb-help"
-                        aria-label="What can you do?"
-                        title="What can you do?"
-                        onClick={() => {
-                          setTab("chat");
-                          setWelcomeOpen(true);
-                        }}
-                      >
-                        ?
-                      </button>
-                      <button
-                        type="button"
-                        className="ai-quiet ai-orb-icon"
-                        aria-label={muted ? "Unmute" : "Mute"}
-                        title={muted ? "Unmute" : "Mute"}
-                        aria-pressed={!muted}
-                        onClick={() => {
-                          const next = !muted;
-                          setMuted(next);
-                          mutedRef.current = next;
-                          writeMuted(next);
-                          if (next) {
-                            speechQueueRef.current?.cancel();
-                            speechQueueRef.current = null;
-                            stopSpeaking();
-                            if (voiceModeRef.current && state === "speaking") finishVoiceTurn();
-                            else if (state === "speaking") setState("idle");
-                          }
-                        }}
-                      >
-                        {muted ? (
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                            <path d="M4 10v4h3l4 3V7L7 10H4z" />
-                            <path d="m16 9 5 6M21 9l-5 6" />
-                          </svg>
-                        ) : (
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                            <path d="M4 10v4h3l4 3V7L7 10H4z" />
-                            <path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
-                          </svg>
-                        )}
-                      </button>
-                      <button ref={closeRef} type="button" className="ai-quiet ai-orb-icon" aria-label="Close" title="Close" onClick={closeDrawer}>
-                        ×
-                      </button>
-                    </div>
-                  </div>
-                  <div className="ai-orb-tabs" role="tablist" aria-label="Stayblz AI">
-                    <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")}>
-                      Chat
+                {!liveVision ? (
+                  <header className="ai-drawer-head ai-orb-float-head">
+                    <button
+                      ref={closeRef}
+                      type="button"
+                      className="ai-orb-round"
+                      aria-label="Menu"
+                      aria-expanded={menuOpen}
+                      onClick={() => {
+                        setMoreOpen(false);
+                        setMenuOpen((current) => !current);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path d="M5 7h14M5 12h14M5 17h14" />
+                      </svg>
                     </button>
-                    <button type="button" role="tab" aria-selected={tab === "reminders"} onClick={() => setTab("reminders")}>
+                    <h2 id={titleId} className="ai-orb-float-title">
+                      {heading}
+                    </h2>
+                    <div className="ai-orb-frost-pill">
+                      {muteButton}
+                      <button
+                        type="button"
+                        className="ai-orb-pill-btn"
+                        aria-label="More options"
+                        aria-expanded={moreOpen}
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setMoreOpen((current) => !current);
+                        }}
+                      >
+                        …
+                      </button>
+                    </div>
+                  </header>
+                ) : (
+                  <h2 id={titleId} className="ai-orb-sr-close">
+                    {heading}
+                  </h2>
+                )}
+
+                {menuOpen ? (
+                  <nav className="ai-orb-menu" aria-label="Stayblz AI menu">
+                    <button type="button" onClick={startNewChat}>
+                      New Chat
+                    </button>
+                    <div className="ai-orb-menu-block">
+                      <p>Recent Chats</p>
+                      {recent.length === 0 ? <span className="ai-copy">No recent chats yet.</span> : null}
+                      {recent.map((thread) => (
+                        <button key={thread.id} type="button" onClick={() => openSavedThread(thread)}>
+                          {thread.title}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPane("reminders");
+                        setMenuOpen(false);
+                      }}
+                    >
+                      Reminders
+                      {due.length ? <span className="ai-orb-menu-badge">{due.length > 9 ? "9+" : due.length}</span> : null}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPane("chat");
+                        setWelcomeOpen(true);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      What can you do?
+                    </button>
+                    <button type="button" onClick={closeDrawer}>
+                      Close
+                    </button>
+                  </nav>
+                ) : null}
+
+                {moreOpen ? (
+                  <div className="ai-orb-more" role="menu" aria-label="More options">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setPane("reminders");
+                        setMoreOpen(false);
+                      }}
+                    >
                       Reminders
                     </button>
-                  </div>
-                </header>
-                <div
-                  className={`ai-drawer-body${personaAnna ? " anna-log" : ""}`}
-                  ref={logRef}
-                  onClick={(event) => {
-                    if ((event.target as HTMLElement).closest("button, input, a, textarea, label")) return;
-                    if (voiceMode && (state === "speaking" || state === "thinking")) interruptVoice();
-                  }}
-                >
-                  {showPricing && personaAnna ? (
-                    <AnnaShowcase
-                      offer={annaStatus?.offer}
-                      statusFailed={statusFailed}
-                      onApprove={() => {
-                        void ensurePaid().then((ok) => {
-                          if (ok) setShowPricing(false);
-                        });
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        startNewChat();
+                        setMoreOpen(false);
                       }}
-                    />
-                  ) : tab === "reminders" ? (
-                    <section className="ai-orb-reminders" aria-label="Reminders">
-                      {remindersPending ? (
-                        <p className="ai-orb-pending" role="status">
-                          Reminders storage is waiting for database setup
-                        </p>
-                      ) : null}
-                      {reminders.length === 0 && !remindersPending ? <p className="ai-copy">No due reminders right now.</p> : null}
-                      {reminders.map((item) => (
-                        <article key={item.id} className="ai-orb-reminder">
-                          <p className="ai-micro">{reminderKindLabel(item.kind)}</p>
-                          <strong>{item.title}</strong>
-                          {item.body ? <p>{item.body}</p> : null}
-                          {item.dueAt ? <p className="ai-copy">{formatReminderDue(item.dueAt) || item.dueAt}</p> : null}
-                          <div className="ai-orb-reminder-actions">
-                            {item.path ? (
-                              <button type="button" className="ai-go" onClick={() => jumpReminder(item)}>
-                                {item.actionLabel || "Open"}
-                              </button>
-                            ) : null}
-                            <button type="button" className="ai-quiet" onClick={() => void snoozeReminder(item)}>
-                              Snooze
-                            </button>
-                            <button type="button" className="ai-quiet" onClick={() => void completeReminder(item)}>
-                              Done
-                            </button>
-                            <button type="button" className="ai-quiet" onClick={() => void deleteReminder(item)}>
-                              Delete
-                            </button>
-                          </div>
-                        </article>
-                      ))}
+                    >
+                      Clear chat
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        toggleMute();
+                        setMoreOpen(false);
+                      }}
+                    >
+                      {muted ? "Turn voice output on" : "Turn voice output off"}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setPane("chat");
+                        setWelcomeOpen(true);
+                        setMoreOpen(false);
+                      }}
+                    >
+                      What can you do?
+                    </button>
+                    <button type="button" role="menuitem" onClick={closeDrawer}>
+                      Close
+                    </button>
+                  </div>
+                ) : null}
+
+                {liveVision ? (
+                  <div className="ai-orb-live">
+                    <video ref={videoRef} className="ai-orb-live-video" playsInline muted autoPlay />
+                    {cameraError ? (
+                      <div className="ai-orb-live-error" role="alert">
+                        <p>{cameraError}</p>
+                      </div>
+                    ) : null}
+                    <div className="ai-orb-live-top">
+                      <button type="button" className="ai-orb-round is-frost" aria-label="Close Live Camera" onClick={stopLiveVision}>
+                        ×
+                      </button>
+                      <div className="ai-orb-frost-pill">
+                        <button
+                          type="button"
+                          className="ai-orb-pill-btn"
+                          aria-label="Flip Camera"
+                          onClick={() => setCameraFacing((current) => (current === "environment" ? "user" : "environment"))}
+                        >
+                          Flip
+                        </button>
+                        {muteButton}
+                      </div>
+                    </div>
+                    <p className="ai-orb-live-caption" aria-live="polite">
+                      {liveCaption || (state === "listening" ? "Listening…" : state === "thinking" ? liveStatus : "")}
+                    </p>
+                    <div className="ai-orb-live-foot">
                       <form
-                        className="ai-orb-add"
+                        className="ai-orb-compose ai-orb-compose-live"
                         onSubmit={(event) => {
                           event.preventDefault();
-                          void addReminder();
+                          sendLive(draft);
                         }}
                       >
-                        <input
-                          value={customTitle}
-                          onChange={(event) => syncReminderTitle(event.target.value)}
-                          placeholder="Add a reminder"
-                          aria-label="Add a reminder"
-                          maxLength={160}
-                        />
-                        <label className="ai-orb-due">
-                          <span>Date and time</span>
-                          <input
-                            type="datetime-local"
-                            value={customDue}
-                            onChange={(event) => setCustomDue(event.target.value)}
-                            aria-label="Reminder date and time"
-                            required
-                          />
-                        </label>
-                        <div className="ai-orb-due-presets" role="group" aria-label="Quick reminder times">
-                          <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueInHours(1)))}>
-                            In 1 hour
-                          </button>
-                          <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueTomorrowAt(9)))}>
-                            Tomorrow 9 AM
-                          </button>
-                          <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueTomorrowAt(12)))}>
-                            Tomorrow noon
-                          </button>
-                        </div>
-                        <button type="submit" className="ai-quiet" disabled={!customTitle.trim() || !reminderDueFromInput(customDue) || remindersPending}>
-                          Add
+                        <button type="button" className="ai-orb-round" aria-label="Close Live Camera" onClick={stopLiveVision}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                            <path d="M4 8h3l2-2h6l2 2h3v10H4V8z" />
+                            <circle cx="12" cy="13" r="3.2" />
+                          </svg>
+                        </button>
+                        <span className={`ai-orb-live-indicator${state === "listening" ? " is-listening" : ""}${state === "speaking" ? " is-speaking" : ""}`}>
+                          {state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : state === "thinking" ? liveStatus : "Live"}
+                        </span>
+                        <button
+                          type="button"
+                          className="ai-orb-round"
+                          aria-label={voiceMode ? "Stop voice conversation" : "Start voice conversation"}
+                          aria-pressed={voiceMode}
+                          onClick={toggleVoice}
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                            <rect x="9" y="3" width="6" height="11" rx="3" />
+                            <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+                          </svg>
+                        </button>
+                        <button type="submit" className="ai-orb-send" aria-label="Send" disabled={busy}>
+                          Send
                         </button>
                       </form>
-                    </section>
-                  ) : (
-                    <>
-                      {personaAnna && paidFeature && !paidFeature.approved ? (
-                        <p className="anna-price-link">
-                          <button type="button" className="bl-link" onClick={() => setShowPricing(true)}>
-                            See Anna pricing and details
-                          </button>
-                        </p>
-                      ) : null}
-                      {welcomeOpen ? (
-                        <section className="ai-orb-welcome" aria-label="What Stayblz AI can do">
-                          <div className="ai-orb-welcome-head">
-                            <strong>What Stayblz AI can do</strong>
-                            <button type="button" className="ai-quiet" onClick={dismissWelcome}>
-                              Got it
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div
+                      className={`ai-drawer-body${personaAnna ? " anna-log" : ""}`}
+                      ref={logRef}
+                      onClick={(event) => {
+                        if ((event.target as HTMLElement).closest("button, input, a, textarea, label")) return;
+                        setMenuOpen(false);
+                        setMoreOpen(false);
+                        setAttachOpen(false);
+                        setReplyMore(null);
+                        if (voiceMode && (state === "speaking" || state === "thinking")) interruptVoice();
+                      }}
+                    >
+                      {showPricing && personaAnna ? (
+                        <AnnaShowcase
+                          offer={annaStatus?.offer}
+                          statusFailed={statusFailed}
+                          onApprove={() => {
+                            void ensurePaid().then((ok) => {
+                              if (ok) setShowPricing(false);
+                            });
+                          }}
+                        />
+                      ) : pane === "reminders" ? (
+                        <section className="ai-orb-reminders" aria-label="Reminders">
+                          <div className="ai-orb-pane-head">
+                            <strong>Reminders</strong>
+                            <button type="button" className="ai-quiet" onClick={() => setPane("chat")}>
+                              Back to chat
                             </button>
                           </div>
-                          <ul>
-                            {WELCOME_POINTS.map((point) => (
-                              <li key={point.title}>
-                                <b>{point.title}</b>
-                                <span>{point.text}</span>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="anna-prompts">
-                            {welcomePrompts(personaAnna).map((prompt) => (
-                              <button
-                                key={prompt}
-                                type="button"
-                                className="ai-orb-chip"
-                                onClick={() => {
-                                  dismissWelcome();
-                                  void send(prompt);
-                                }}
-                              >
-                                {prompt}
-                              </button>
-                            ))}
-                          </div>
-                        </section>
-                      ) : null}
-                      {lines.length === 0 ? (
-                        <div className="ai-orb-msg">
-                          <AssistantMark personaAnna={personaAnna} />
-                          <p className="ai-orb-line">
-                            {personaAnna
-                              ? annaStatus?.welcome ?? "Hi, I'm Anna. Ask me who owes money, or how Barn Office works."
-                              : "Hi, I'm Stayblz AI. Ask me about this page, a due task, or where to go next."}
-                          </p>
-                        </div>
-                      ) : null}
-                      {personaAnna && annaStatus?.checklist && annaStatus.checklist.done < annaStatus.checklist.total && lines.length === 0 ? (
-                        <div className="anna-card">
-                          <strong>Setup checklist</strong>
-                          <p>
-                            {annaStatus.checklist.done} of {annaStatus.checklist.total} done
-                          </p>
-                          <button type="button" className="ai-quiet" onClick={() => void send("Walk me through Barn Office setup")}>
-                            Walk me through setup
-                          </button>
-                        </div>
-                      ) : null}
-                      {lines.map((line) => (
-                        <div key={line.id} className={`ai-orb-msg${line.role === "user" ? " is-user" : ""}`}>
-                          {line.role === "assistant" ? <AssistantMark personaAnna={personaAnna} /> : null}
-                          <div>
-                            {line.role === "assistant" && !line.id.startsWith("a-live-") ? (
-                              <div className="ai-orb-line">
-                                <AssistantMarkdown text={line.text} />
+                          {remindersPending ? (
+                            <p className="ai-orb-pending" role="status">
+                              Reminders storage is waiting for database setup
+                            </p>
+                          ) : null}
+                          {reminders.length === 0 && !remindersPending ? <p className="ai-copy">No due reminders right now.</p> : null}
+                          {reminders.map((item) => (
+                            <article key={item.id} className="ai-orb-reminder">
+                              <p className="ai-micro">{reminderKindLabel(item.kind)}</p>
+                              <strong>{item.title}</strong>
+                              {item.body ? <p>{item.body}</p> : null}
+                              {item.dueAt ? <p className="ai-copy">{formatReminderDue(item.dueAt) || item.dueAt}</p> : null}
+                              <div className="ai-orb-reminder-actions">
+                                {item.path ? (
+                                  <button type="button" className="ai-go" onClick={() => jumpReminder(item)}>
+                                    {item.actionLabel || "Open"}
+                                  </button>
+                                ) : null}
+                                <button type="button" className="ai-quiet" onClick={() => void snoozeReminder(item)}>
+                                  Snooze
+                                </button>
+                                <button type="button" className="ai-quiet" onClick={() => void completeReminder(item)}>
+                                  Done
+                                </button>
+                                <button type="button" className="ai-quiet" onClick={() => void deleteReminder(item)}>
+                                  Delete
+                                </button>
                               </div>
-                            ) : (
-                              <p className="ai-orb-line">{line.text}</p>
-                            )}
-                            {line.role === "assistant" && line.chips?.length ? (
-                              <div className="ai-orb-reply-chips">
-                                {line.chips.map((chip) => (
+                            </article>
+                          ))}
+                          <form
+                            className="ai-orb-add"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void addReminder();
+                            }}
+                          >
+                            <input
+                              value={customTitle}
+                              onChange={(event) => syncReminderTitle(event.target.value)}
+                              placeholder="Add a reminder"
+                              aria-label="Add a reminder"
+                              maxLength={160}
+                            />
+                            <label className="ai-orb-due">
+                              <span>Date and time</span>
+                              <input
+                                type="datetime-local"
+                                value={customDue}
+                                onChange={(event) => setCustomDue(event.target.value)}
+                                aria-label="Reminder date and time"
+                                required
+                              />
+                            </label>
+                            <div className="ai-orb-due-presets" role="group" aria-label="Quick reminder times">
+                              <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueInHours(1)))}>
+                                In 1 hour
+                              </button>
+                              <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueTomorrowAt(9)))}>
+                                Tomorrow 9 AM
+                              </button>
+                              <button type="button" className="ai-quiet" onClick={() => setCustomDue(reminderDateTimeInput(reminderDueTomorrowAt(12)))}>
+                                Tomorrow noon
+                              </button>
+                            </div>
+                            <button
+                              type="submit"
+                              className="ai-quiet"
+                              disabled={addingReminder || !customTitle.trim() || !reminderDueFromInput(customDue) || remindersPending}
+                            >
+                              {addingReminder ? "Adding…" : "Add"}
+                            </button>
+                          </form>
+                        </section>
+                      ) : (
+                        <>
+                          {personaAnna && paidFeature && !paidFeature.approved ? (
+                            <p className="anna-price-link">
+                              <button type="button" className="bl-link" onClick={() => setShowPricing(true)}>
+                                See Anna pricing and details
+                              </button>
+                            </p>
+                          ) : null}
+                          {welcomeOpen ? (
+                            <section className="ai-orb-welcome" aria-label="What Stayblz AI can do">
+                              <div className="ai-orb-welcome-head">
+                                <strong>What Stayblz AI can do</strong>
+                                <button type="button" className="ai-quiet" onClick={dismissWelcome}>
+                                  Got it
+                                </button>
+                              </div>
+                              <ul>
+                                {WELCOME_POINTS.map((point) => (
+                                  <li key={point.title}>
+                                    <b>{point.title}</b>
+                                    <span>{point.text}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                              <div className="anna-prompts">
+                                {welcomePrompts(personaAnna).map((prompt) => (
                                   <button
-                                    key={`${chip.label}-${chip.navigateTo}`}
+                                    key={prompt}
                                     type="button"
                                     className="ai-orb-chip"
                                     onClick={() => {
-                                      const path = safeReturnTo(chip.navigateTo);
-                                      if (!path) return;
-                                      setOpen(false);
-                                      navigate(path);
-                                      if (chip.highlight) scheduleWalkthroughHighlight(chip.highlight);
+                                      dismissWelcome();
+                                      void send(prompt);
                                     }}
                                   >
-                                    {chip.label}
+                                    {prompt}
                                   </button>
                                 ))}
                               </div>
-                            ) : null}
-                            {line.role === "assistant" && !line.id.startsWith("a-live-") ? (
-                              <div className="ai-orb-feedback">
-                                <button type="button" className="ai-quiet ai-orb-copy" onClick={() => void copyReply(line)}>
-                                  {copiedId === line.id ? "Copied" : "Copy"}
+                            </section>
+                          ) : null}
+                          {lines.length === 0 ? (
+                            <div className="ai-orb-msg">
+                              <p className="ai-orb-line">
+                                {personaAnna
+                                  ? annaStatus?.welcome ?? "Hi, I'm Anna. Ask me who owes money, or how Barn Office works."
+                                  : "Hi, I'm Stayblz AI. Ask me about this page, a due task, or where to go next."}
+                              </p>
+                            </div>
+                          ) : null}
+                          {personaAnna && annaStatus?.checklist && annaStatus.checklist.done < annaStatus.checklist.total && lines.length === 0 ? (
+                            <div className="anna-card">
+                              <strong>Setup checklist</strong>
+                              <p>
+                                {annaStatus.checklist.done} of {annaStatus.checklist.total} done
+                              </p>
+                              <button type="button" className="ai-quiet" onClick={() => void send("Walk me through Barn Office setup")}>
+                                Walk me through setup
+                              </button>
+                            </div>
+                          ) : null}
+                          {lines.map((line) => (
+                            <div key={line.id} className={`ai-orb-msg${line.role === "user" ? " is-user" : ""}`}>
+                              <div>
+                                {line.role === "user" ? (
+                                  <div className="ai-orb-line">
+                                    {line.attachments?.length ? (
+                                      <div className="ai-orb-thumbs">
+                                        {line.attachments.map((photo) => (
+                                          <img key={photo.dataUrl.slice(-24)} src={photo.dataUrl} alt={photo.name} />
+                                        ))}
+                                      </div>
+                                    ) : null}
+                                    {line.text ? <p>{line.text}</p> : null}
+                                  </div>
+                                ) : (
+                                  <div className="ai-orb-line">
+                                    <AssistantMarkdown text={line.text} />
+                                  </div>
+                                )}
+                                {line.role === "assistant" && line.chips?.length ? (
+                                  <div className="ai-orb-reply-chips">
+                                    {line.chips.map((chip) => (
+                                      <button
+                                        key={`${chip.label}-${chip.navigateTo}`}
+                                        type="button"
+                                        className="ai-orb-chip"
+                                        onClick={() => {
+                                          const path = safeReturnTo(chip.navigateTo);
+                                          if (!path) return;
+                                          setOpen(false);
+                                          navigate(path);
+                                          if (chip.highlight) scheduleWalkthroughHighlight(chip.highlight);
+                                        }}
+                                      >
+                                        {chip.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                ) : null}
+                                {finishedAssistant(line) ? (
+                                  <div className="ai-orb-feedback" role="toolbar" aria-label="Reply actions">
+                                    <button
+                                      type="button"
+                                      className="ai-orb-icon"
+                                      aria-label={speakingId === line.id ? "Stop speaking" : "Read aloud"}
+                                      onClick={() => speakLine(line)}
+                                    >
+                                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                        <path d="M4 10v4h3l4 3V7L7 10H4z" />
+                                        <path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" />
+                                      </svg>
+                                    </button>
+                                    <button type="button" className="ai-orb-icon ai-orb-copy" aria-label={copiedId === line.id ? "Copied" : "Copy"} onClick={() => void copyReply(line)}>
+                                      {copiedId === line.id ? (
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                          <path d="m5 12 5 5 9-10" />
+                                        </svg>
+                                      ) : (
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                          <rect x="8" y="8" width="11" height="11" rx="2" />
+                                          <path d="M5 16V6a2 2 0 0 1 2-2h10" />
+                                        </svg>
+                                      )}
+                                    </button>
+                                    <button type="button" className="ai-orb-icon" aria-label="Helpful" aria-pressed={line.rating === "up"} onClick={() => void rate(line, "up")}>
+                                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                        <path d="M7 11v9H4v-9h3zm3 9h7.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14l.6-3.2A2 2 0 0 0 12.6 4L10 11" />
+                                      </svg>
+                                    </button>
+                                    <button type="button" className="ai-orb-icon" aria-label="Not helpful" aria-pressed={line.rating === "down"} onClick={() => void rate(line, "down")}>
+                                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                        <path d="M17 13V4h3v9h-3zm-3-9H6.8a2 2 0 0 0-2 1.6l-1.2 6A2 2 0 0 0 5.6 14H10l-.6 3.2A2 2 0 0 0 11.4 20L14 13" />
+                                      </svg>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="ai-orb-icon"
+                                      aria-label="More"
+                                      aria-expanded={replyMore === line.id}
+                                      onClick={() => setReplyMore((current) => (current === line.id ? null : line.id))}
+                                    >
+                                      …
+                                    </button>
+                                    {replyMore === line.id ? (
+                                      <div className="ai-orb-reply-more" role="menu">
+                                        <button type="button" role="menuitem" onClick={() => retryLine(line)}>
+                                          Retry
+                                        </button>
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          onClick={() => {
+                                            setReplyMore(null);
+                                            setPane("reminders");
+                                          }}
+                                        >
+                                          Reminders
+                                        </button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                                {noteFor === line.id ? (
+                                  <form
+                                    className="ai-orb-note"
+                                    onSubmit={(event) => {
+                                      event.preventDefault();
+                                      void sendNote(line);
+                                    }}
+                                  >
+                                    <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="What should I change?" aria-label="Correction note" maxLength={240} />
+                                    <button type="submit" className="ai-quiet">
+                                      Send note
+                                    </button>
+                                  </form>
+                                ) : null}
+                              </div>
+                            </div>
+                          ))}
+                          {state === "thinking" && !lastAssistant?.id.startsWith("a-live-") ? (
+                            <div className="ai-orb-msg ai-orb-thinking" role="status" aria-live="polite" data-live-status={liveStatus}>
+                              <p className="ai-orb-line">
+                                <span className="ai-orb-think-dots" aria-hidden="true">
+                                  <i />
+                                  <i />
+                                  <i />
+                                </span>
+                                {liveStatus}
+                              </p>
+                              <button type="button" className="ai-quiet ai-orb-stop" onClick={stopLiveTurn} aria-label="Stop">
+                                Stop
+                              </button>
+                            </div>
+                          ) : null}
+                          {state === "thinking" && lastAssistant?.id.startsWith("a-live-") ? (
+                            <div className="ai-orb-stream-status" role="status" aria-live="polite" data-live-status={liveStatus}>
+                              <button type="button" className="ai-quiet ai-orb-stop" onClick={stopLiveTurn} aria-label="Stop">
+                                Stop
+                              </button>
+                            </div>
+                          ) : null}
+                          {voiceMode && (state === "speaking" || state === "listening" || state === "thinking") ? (
+                            <div className="ai-orb-voice-live" role="status" aria-live="polite">
+                              <p>{state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : liveStatus}</p>
+                              <button type="button" className="ai-quiet ai-orb-stop" onClick={interruptVoice} aria-label="Interrupt">
+                                Interrupt
+                              </button>
+                            </div>
+                          ) : null}
+                          {pending ? (
+                            <div className="anna-card" role="group" aria-label={personaAnna ? "Confirm with Anna" : "Confirm with Stayblz AI"}>
+                              <strong>{pending.title}</strong>
+                              <p>{pending.summary}</p>
+                              {amounts.map((row) => (
+                                <p key={row}>{row}</p>
+                              ))}
+                              <div className="anna-actions">
+                                <button type="button" className="btn btn-primary" onClick={() => void confirm()} disabled={busy}>
+                                  {pending.confirmLabel}
                                 </button>
-                                <button type="button" className="ai-quiet ai-orb-icon" aria-label="Helpful" aria-pressed={line.rating === "up"} onClick={() => void rate(line, "up")}>
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                                    <path d="M7 11v9H4v-9h3zm3 9h7.2a2 2 0 0 0 2-1.6l1.2-6A2 2 0 0 0 18.4 10H14l.6-3.2A2 2 0 0 0 12.6 4L10 11" />
-                                  </svg>
-                                </button>
-                                <button type="button" className="ai-quiet ai-orb-icon" aria-label="Not helpful" aria-pressed={line.rating === "down"} onClick={() => void rate(line, "down")}>
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                                    <path d="M17 13V4h3v9h-3zm-3-9H6.8a2 2 0 0 0-2 1.6l-1.2 6A2 2 0 0 0 5.6 14H10l-.6 3.2A2 2 0 0 0 11.4 20L14 13" />
-                                  </svg>
+                                <button type="button" className="btn btn-quiet" onClick={() => void cancelPending()} disabled={busy}>
+                                  Not now
                                 </button>
                               </div>
-                            ) : null}
-                            {noteFor === line.id ? (
-                              <form
-                                className="ai-orb-note"
-                                onSubmit={(event) => {
-                                  event.preventDefault();
-                                  void sendNote(line);
-                                }}
-                              >
-                                <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="What should I change?" aria-label="Correction note" maxLength={240} />
-                                <button type="submit" className="ai-quiet">
-                                  Send note
-                                </button>
-                              </form>
-                            ) : null}
-                          </div>
-                        </div>
-                      ))}
-                      {state === "thinking" ? (
-                        <div className="ai-orb-msg ai-orb-thinking" role="status" aria-live="polite" data-live-status={liveStatus}>
-                          <span className="ai-orb-mini ai-orb-mark" aria-hidden="true">
-                            <OrbGlass state="thinking" />
-                          </span>
-                          <p className="ai-orb-line">
-                            <span className="ai-orb-think-dots" aria-hidden="true">
-                              <i />
-                              <i />
-                              <i />
-                            </span>
-                            {liveStatus}
-                          </p>
-                          <button type="button" className="ai-quiet ai-orb-stop" onClick={stopLiveTurn} aria-label="Stop">
-                            Stop
-                          </button>
-                        </div>
-                      ) : null}
-                      {voiceMode && (state === "speaking" || state === "listening" || state === "thinking") ? (
-                        <div className="ai-orb-voice-live" role="status" aria-live="polite">
-                          <p>{state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : liveStatus}</p>
-                          <button type="button" className="ai-quiet ai-orb-stop" onClick={interruptVoice} aria-label="Interrupt">
-                            Interrupt
-                          </button>
-                        </div>
-                      ) : null}
-                      {pending ? (
-                        <div className="anna-card" role="group" aria-label={personaAnna ? "Confirm with Anna" : "Confirm with Stayblz AI"}>
-                          <strong>{pending.title}</strong>
-                          <p>{pending.summary}</p>
-                          {amounts.map((row) => (
-                            <p key={row}>{row}</p>
-                          ))}
-                          <div className="anna-actions">
-                            <button type="button" className="btn btn-primary" onClick={() => void confirm()} disabled={busy}>
-                              {pending.confirmLabel}
-                            </button>
-                            <button type="button" className="btn btn-quiet" onClick={() => void cancelPending()} disabled={busy}>
-                              Not now
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-                      {lines.length === 0 ? (
-                        <div className="anna-prompts">
-                          {chips.map((prompt) => (
-                            <button key={prompt} type="button" className="ai-orb-chip" onClick={() => void send(prompt)}>
-                              {prompt}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                      {walkthroughHelp ? (
-                        <div className="ai-orb-msg">
-                          <AssistantMark personaAnna={personaAnna} />
-                          <p className="ai-orb-line">{walkthroughHelp}</p>
-                        </div>
-                      ) : null}
-                      {error ? (
-                        <div className="ai-orb-fail" role="alert">
-                          <p>{error}</p>
-                          {failedAsk ? (
-                            <button type="button" className="ai-go" onClick={() => void send(failedAsk, true)} disabled={busy}>
-                              Retry
-                            </button>
+                            </div>
                           ) : null}
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-                {tab === "chat" && !showPricing ? (
-                  <div className="ai-orb-foot">
-                    <div className="ai-orb-voicebar">
-                      {voiceMode ? (
-                        <>
-                          <p className="ai-orb-voicebar-status">{state === "listening" ? "Listening…" : state === "speaking" ? "Speaking…" : state === "thinking" ? liveStatus : "Voice chat on"}</p>
-                          <button type="button" className="ai-go ai-orb-end-voice" onClick={endVoiceMode} aria-label="End Voice">
-                            End Voice
-                          </button>
+                          {lines.length === 0 ? (
+                            <div className="anna-prompts">
+                              {chips.map((prompt) => (
+                                <button key={prompt} type="button" className="ai-orb-chip" onClick={() => void send(prompt)}>
+                                  {prompt}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                          {walkthroughHelp ? (
+                            <div className="ai-orb-msg">
+                              <p className="ai-orb-line">{walkthroughHelp}</p>
+                            </div>
+                          ) : null}
+                          {error ? (
+                            <div className="ai-orb-fail" role="alert">
+                              <p>{error}</p>
+                              {failedAsk ? (
+                                <button type="button" className="ai-go" onClick={() => void send(failedAsk, true, pendingSend.current)} disabled={busy}>
+                                  Retry
+                                </button>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </>
-                      ) : (
-                        <button type="button" className="ai-quiet ai-orb-voice-start" onClick={startVoiceMode} aria-label="Start voice chat">
-                          Voice chat
-                        </button>
                       )}
                     </div>
-                    <form
-                      className="ai-orb-compose anna-compose"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void send(draft);
-                      }}
-                    >
-                      <input
-                        ref={composeRef}
-                        value={draft}
-                        onChange={(event) => syncDraft(event.target.value)}
-                        onInput={(event) => syncDraft(event.currentTarget.value)}
-                        onCompositionStart={(event) => {
-                          event.currentTarget.classList.add("is-composing", "has-value");
-                          setComposing(true);
-                          if (event.currentTarget.value) syncDraft(event.currentTarget.value);
-                        }}
-                        onCompositionUpdate={(event) => {
-                          const live = event.currentTarget.value || event.data || "";
-                          if (live) {
-                            event.currentTarget.classList.add("has-value");
-                            syncDraft(live);
-                          }
-                        }}
-                        onCompositionEnd={(event) => {
-                          event.currentTarget.classList.remove("is-composing");
-                          setComposing(false);
-                          syncDraft(event.currentTarget.value);
-                        }}
-                        placeholder={draft || composing ? "" : composerLabel}
-                        aria-label={composerLabel}
-                        maxLength={500}
-                        autoComplete="off"
-                        className={`${draft || composing ? "has-value" : ""}${composing ? " is-composing" : ""}`.trim() || undefined}
-                      />
-                      <button type="button" className="ai-quiet" onClick={listen} disabled={busy && !voiceMode} aria-pressed={state === "listening"} aria-label={state === "listening" ? "Listening…" : "Speak"}>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                          <rect x="9" y="3" width="6" height="11" rx="3" />
-                          <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
-                        </svg>
-                      </button>
-                      <button
-                        type="submit"
-                        className={`ai-go${state === "thinking" ? " is-busy" : ""}`}
-                        disabled={busy || !draft.trim()}
-                        aria-label="Send"
-                        aria-busy={state === "thinking" || undefined}
-                      >
-                        {state === "thinking" ? (
-                          <span className="ai-orb-send-spin" aria-hidden="true" />
-                        ) : (
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                            <path d="M5 12h12M13 6l6 6-6 6" />
-                          </svg>
-                        )}
-                      </button>
-                    </form>
-                  </div>
-                ) : null}
+                    {pane === "chat" && !showPricing ? (
+                      <div className="ai-orb-foot">
+                        {pendingPhotos.length ? (
+                          <div className="ai-orb-pending-photos">
+                            {pendingPhotos.map((photo, index) => (
+                              <figure key={`${photo.name}-${index}`}>
+                                <img src={photo.dataUrl} alt={photo.name} />
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${photo.name}`}
+                                  onClick={() => setPendingPhotos((all) => all.filter((_, i) => i !== index))}
+                                >
+                                  ×
+                                </button>
+                              </figure>
+                            ))}
+                          </div>
+                        ) : null}
+                        {attachOpen ? (
+                          <div className="ai-orb-attach" role="menu" aria-label="Add attachment">
+                            <button type="button" role="menuitem" onClick={() => cameraInputRef.current?.click()}>
+                              Take Photo
+                            </button>
+                            <button type="button" role="menuitem" onClick={() => libraryInputRef.current?.click()}>
+                              Photo Library
+                            </button>
+                          </div>
+                        ) : null}
+                        <input
+                          ref={cameraInputRef}
+                          className="ai-orb-file"
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          aria-label="Take Photo"
+                          onChange={(event) => {
+                            void addPhotos(event.target.files);
+                            event.target.value = "";
+                          }}
+                        />
+                        <input
+                          ref={libraryInputRef}
+                          className="ai-orb-file"
+                          type="file"
+                          accept="image/*"
+                          aria-label="Photo Library"
+                          onChange={(event) => {
+                            void addPhotos(event.target.files);
+                            event.target.value = "";
+                          }}
+                        />
+                        <form
+                          className="ai-orb-compose anna-compose"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            void send(draft);
+                          }}
+                        >
+                          <span className="ai-orb-wave" aria-hidden="true" />
+                          <button
+                            type="button"
+                            className="ai-orb-round"
+                            aria-label="Add attachment"
+                            aria-expanded={attachOpen}
+                            onClick={() => setAttachOpen((current) => !current)}
+                          >
+                            +
+                          </button>
+                          <button type="button" className="ai-orb-round" aria-label="Live Camera" onClick={openLiveVision}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                              <path d="M4 8h3l2-2h6l2 2h3v10H4V8z" />
+                              <circle cx="12" cy="13" r="3.2" />
+                            </svg>
+                          </button>
+                          <input
+                            ref={composeRef}
+                            value={draft}
+                            onChange={(event) => syncDraft(event.target.value)}
+                            onInput={(event) => syncDraft(event.currentTarget.value)}
+                            onCompositionStart={(event) => {
+                              event.currentTarget.classList.add("is-composing", "has-value");
+                              setComposing(true);
+                              if (event.currentTarget.value) syncDraft(event.currentTarget.value);
+                            }}
+                            onCompositionUpdate={(event) => {
+                              const live = event.currentTarget.value || event.data || "";
+                              if (live) {
+                                event.currentTarget.classList.add("has-value");
+                                syncDraft(live);
+                              }
+                            }}
+                            onCompositionEnd={(event) => {
+                              event.currentTarget.classList.remove("is-composing");
+                              setComposing(false);
+                              syncDraft(event.currentTarget.value);
+                            }}
+                            placeholder={draft || composing ? "" : composerLabel}
+                            aria-label={composerLabel}
+                            maxLength={500}
+                            autoComplete="off"
+                            className={`${draft || composing ? "has-value" : ""}${composing ? " is-composing" : ""}`.trim() || undefined}
+                          />
+                          <button
+                            type="button"
+                            className="ai-orb-round"
+                            onClick={toggleVoice}
+                            disabled={busy && !voiceMode}
+                            aria-pressed={voiceMode || state === "listening"}
+                            aria-label={voiceMode ? "Stop voice conversation" : "Start voice conversation"}
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                              <rect x="9" y="3" width="6" height="11" rx="3" />
+                              <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+                            </svg>
+                          </button>
+                          <button
+                            type="submit"
+                            className={`ai-orb-send${state === "thinking" ? " is-busy" : ""}`}
+                            disabled={busy || !canSend}
+                            aria-label="Send"
+                            aria-busy={state === "thinking" || undefined}
+                          >
+                            {state === "thinking" ? <span className="ai-orb-send-spin" aria-hidden="true" /> : "Send"}
+                          </button>
+                        </form>
+                      </div>
+                    ) : null}
+                  </>
+                )}
               </aside>
             </>,
             document.body,

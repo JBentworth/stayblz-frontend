@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAssistantMarkdown } from "../src/ai/assistantMarkdown.tsx";
-import { chipsForRoute, parseAssistantTurn, parseProactive, parseReminderList, reminderKindLabel } from "../src/ai/assistantParse.ts";
+import { chipsForRoute, parseAssistantTurn, parseCreatedReminder, parseProactive, parseReminderList, reminderKindLabel } from "../src/ai/assistantParse.ts";
+import { ASSISTANT_IMAGE_MAX_SIDE, ASSISTANT_IMAGE_QUALITY } from "../src/ai/assistantAttach.ts";
+import { threadTitleFromLines } from "../src/ai/assistantThreads.ts";
 import { formatReminderDue, parseReminderPhrase } from "../src/ai/reminderWhen.ts";
 import { entityIdsFromLocation, isWalkthroughAsk, pageContextFromDocument, pageHeadingFromDocument, pageOverviewForPath, promptsForPath, visibleRaceFacts } from "../src/ai/assistantPrompts.ts";
 import { welcomePrompts } from "../src/ai/assistantWelcome.ts";
@@ -153,6 +155,24 @@ test("keyboard visualViewport lifts the assistant sheet above the keys", () => {
   assert.equal(open.keyboardOpen, true);
   assert.equal(open.bottom, 480);
   assert.equal(open.height, 364);
+});
+
+test("created reminders parse wrapped and top-level POST bodies", () => {
+  const wrapped = parseCreatedReminder({
+    reminder: { id: "custom-1", title: "Call the farrier", dueAt: "2026-12-26T19:00:00.000Z", status: "open" },
+    migrationPending: false,
+  });
+  assert.equal(wrapped?.id, "custom-1");
+  assert.equal(wrapped?.dueAt, "2026-12-26T19:00:00.000Z");
+  const top = parseCreatedReminder({ id: "custom-2", title: "Check water", dueAt: "2026-12-26T19:00:00.000Z", status: "due" });
+  assert.equal(top?.id, "custom-2");
+  assert.equal(top?.title, "Check water");
+});
+
+test("assistant photo prep stays near 1280px JPEG quality 0.82", () => {
+  assert.equal(ASSISTANT_IMAGE_MAX_SIDE, 1280);
+  assert.equal(ASSISTANT_IMAGE_QUALITY, 0.82);
+  assert.equal(threadTitleFromLines([{ role: "user", text: "Call the farrier tomorrow at noon please" }]).startsWith("Call the farrier"), true);
 });
 
 test("welcome starters include a Barn Office Anna prompt", () => {
