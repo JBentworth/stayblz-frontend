@@ -846,9 +846,12 @@ test("getting started hides once all 6 steps are completed", async ({ page }) =>
   await expect(page.locator(".gd-start")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Getting started/ })).toHaveCount(0);
   await expect(page.getByText(/6 of 6 completed/)).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/dashboard-checklist-complete-1440.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".gd-start")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/dashboard-checklist-complete-390.png" });
 });
 
 test("getting started links stay on real routes and Claim Game checks off", async ({ page }) => {
