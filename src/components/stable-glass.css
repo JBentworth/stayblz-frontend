@@ -454,6 +454,26 @@
   .sg-page .ws-button:hover:not(:disabled) { transform: none; }
 }
 
+.sg-inv-skel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.sg-inv-skel span {
+  display: block;
+  min-height: 168px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, var(--gx-field), var(--gx-hover), var(--gx-field));
+  background-size: 200% 100%;
+  animation: sg-inv-skel 1.2s ease-in-out infinite;
+}
+@keyframes sg-inv-skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-inv-skel span { animation: none; }
+}
 .sg-inventory-cards { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 1100px; }
 .sg-inventory-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sg-inventory-tools input[type="search"] {

@@ -11,6 +11,7 @@ import { nominationsApi, type ScheduleItem } from "../../nominations/api";
 import { useWorkspace } from "../../workspace";
 import { type BarnHorse, type BarnInventory } from "../../barnInventory";
 import { PaidFeatureRecord, usePaidFeature } from "../billing/PaidFeature";
+import { peekVisit, rememberVisit, workspacePulseVisitKey } from "../../visitCache";
 import "./workspace-home.css";
 
 type Pulse = {
@@ -49,8 +50,9 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
-  const [pulse, setPulse] = useState<Pulse>(EMPTY);
-  const [loading, setLoading] = useState(!!active);
+  const pulseKey = active?.id ? workspacePulseVisitKey(active.id) : "";
+  const [pulse, setPulse] = useState<Pulse>(() => (pulseKey ? peekVisit<Pulse>(pulseKey) ?? EMPTY : EMPTY));
+  const [loading, setLoading] = useState(() => !!active && !peekVisit(pulseKey));
   const staff = active?.role === "owner" || active?.role === "manager";
 
   useEffect(() => {
@@ -59,61 +61,88 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
       setLoading(false);
       return;
     }
+    const key = workspacePulseVisitKey(active.id);
+    const held = peekVisit<Pulse>(key);
+    if (held) {
+      setPulse(held);
+      setLoading(false);
+    } else {
+      setPulse(EMPTY);
+      setLoading(true);
+    }
     const controller = new AbortController();
-    setLoading(true);
-    const next: Pulse = { ...EMPTY, horses: null };
-    const jobs: Promise<void>[] = [];
+    const patch = (partial: Partial<Pulse>) => {
+      if (controller.signal.aborted) return;
+      setPulse((prev) => {
+        const next = { ...prev, ...partial };
+        rememberVisit(key, next);
+        return next;
+      });
+    };
+
+    const atf: Promise<void>[] = [];
     if (staff) {
-      jobs.push(
+      atf.push(
         billing
           .overview(controller.signal)
           .then((body) => {
-            if (body && typeof body.invoices?.open === "number" && typeof body.clients === "number") next.billing = body;
-            else next.billingError = "Barn office couldn't be read just now.";
+            if (body && typeof body.invoices?.open === "number" && typeof body.clients === "number") patch({ billing: body, billingError: "" });
+            else patch({ billingError: "Barn office couldn't be read just now." });
           })
           .catch(() => {
-            next.billingError = "Barn office couldn't be read just now.";
-          }),
-        billing
-          .invoices("overdue")
-          .then((body) => {
-            next.overdue = Array.isArray(body.invoices) ? body.invoices.slice(0, 4) : [];
-          })
-          .catch(() => {
-            next.overdue = [];
+            if (!held?.billing) patch({ billingError: "Barn office couldn't be read just now." });
           }),
       );
     }
     if (flags.nominationsCalendar) {
-      jobs.push(
+      atf.push(
         nominationsApi
           .mySchedule("month", controller.signal)
           .then((items) => {
             const upcoming = items.filter((item) => !item.passed && item.dueOn);
-            next.deadlineCount = upcoming.length;
-            next.deadlines = upcoming.slice(0, 4);
+            patch({ deadlineCount: upcoming.length, deadlines: upcoming.slice(0, 4), deadlinesError: "" });
           })
           .catch(() => {
-            next.deadlinesError = "Upcoming stakes couldn't be read just now.";
+            if (!held?.deadlines.length) patch({ deadlinesError: "Upcoming stakes couldn't be read just now." });
           }),
       );
     }
-    jobs.push(
-      api
+    void Promise.all(atf).then(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    if (!staff && !flags.nominationsCalendar) setLoading(false);
+
+    const startSecondary = () => {
+      if (controller.signal.aborted) return;
+      if (staff) {
+        void billing
+          .invoices("overdue")
+          .then((body) => {
+            patch({ overdue: Array.isArray(body.invoices) ? body.invoices.slice(0, 4) : [] });
+          })
+          .catch(() => {
+            if (!held?.overdue.length) patch({ overdue: [] });
+          });
+      }
+      void api
         .get<{ methods?: unknown[] }>("/api/billing/overview", { signal: controller.signal })
         .then((body) => {
-          next.methods = Array.isArray(body.methods) ? body.methods.length : null;
+          patch({ methods: Array.isArray(body.methods) ? body.methods.length : null });
         })
         .catch(() => {
-          next.methods = null;
-        }),
-    );
-    void Promise.all(jobs).then(() => {
-      if (controller.signal.aborted) return;
-      setPulse(next);
-      setLoading(false);
-    });
-    return () => controller.abort();
+          if (held?.methods == null) patch({ methods: null });
+        });
+    };
+    const idle =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(startSecondary, { timeout: 350 })
+        : window.setTimeout(startSecondary, 40);
+
+    return () => {
+      controller.abort();
+      if (typeof window.requestIdleCallback === "function" && typeof idle === "number") window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle as number);
+    };
   }, [active?.id, staff, flags.nominationsCalendar, billing]);
 
   if (!active) {

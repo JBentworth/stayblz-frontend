@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { notifyChatsChanged, type ChatApi } from "./chatApi";
 import { activityAt, toMs } from "./format";
 import type { ChatPreview } from "./types";
+import { peekVisit, rememberVisit } from "../../visitCache";
 
 const LIST_POLL_MS = 25_000;
 /** Newest activity first: a reaction moves a chat up like a message does. */
@@ -14,9 +15,10 @@ const byNewest = (list: ChatPreview[]) =>
  * `isOpenAndRead(id)`: the chat you're looking at. A refresh that lands before the server has recorded that you read
  * it (or a thread answer from just before) must not bring its unread highlight back.
  */
-export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boolean = () => false) {
-  const [items, setItems] = useState<ChatPreview[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boolean = () => false, cacheKey = "") {
+  const cached = cacheKey ? peekVisit<ChatPreview[]>(cacheKey) : undefined;
+  const [items, setItems] = useState<ChatPreview[]>(() => cached ?? []);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(() => (cached ? "ready" : "loading"));
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
   const loaded = useRef(false);
@@ -32,7 +34,9 @@ export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boo
         if (signal?.aborted) return;
         loaded.current = true;
         const rows = (Array.isArray(data?.conversations) ? data.conversations : []).map(keepRead);
-        setItems(byNewest(rows));
+        const next = byNewest(rows);
+        if (cacheKey) rememberVisit(cacheKey, next);
+        setItems(next);
         setStatus("ready");
         setError("");
         setStale(false);
@@ -56,14 +60,21 @@ export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boo
     },
     // keepRead reads the latest choice through a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chatApi],
+    [chatApi, cacheKey],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    loaded.current = false;
-    setItems([]);
-    setStatus("loading");
+    const held = cacheKey ? peekVisit<ChatPreview[]>(cacheKey) : undefined;
+    if (held) {
+      loaded.current = true;
+      setItems(held);
+      setStatus("ready");
+    } else {
+      loaded.current = false;
+      setItems([]);
+      setStatus("loading");
+    }
     void load(controller.signal);
     const refresh = () => {
       if (!document.hidden) void load(controller.signal);
@@ -84,7 +95,7 @@ export function useChatList(chatApi: ChatApi, isOpenAndRead: (id: string) => boo
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("stayblz:chat-activity", activity);
     };
-  }, [load]);
+  }, [load, cacheKey]);
 
   const retry = useCallback(() => {
     setStatus((s) => (s === "error" ? "loading" : s));

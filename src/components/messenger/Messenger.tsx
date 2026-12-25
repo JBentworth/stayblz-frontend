@@ -26,6 +26,7 @@ import PeoplePanel from "./PeoplePanel";
 import { AddPeopleDialog, FolderNameDialog, MuteDialog, RenameDialog } from "./SmallDialogs";
 import type { ChatFolder, ChatMessage, ChatMode, ChatPreview, ChatSettings, ThreadResponse } from "./types";
 import { useChatList } from "./useChatList";
+import { teamChatsVisitKey } from "../../visitCache";
 import { normalizeThread, previewOf, useThread } from "./useThread";
 import "./messenger.css";
 import "./thread.css";
@@ -111,6 +112,7 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
   const list = useChatList(
     chatApi,
     (id) => id === openChat.current.id && !openChat.current.markedUnread && document.visibilityState === "visible",
+    mode === "team" && stable?.id ? teamChatsVisitKey(stable.id) : "",
   );
   const thread = useThread(chatApi, chatId, {
     userId: user?.id ?? "",

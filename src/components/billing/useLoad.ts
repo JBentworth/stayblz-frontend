@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * Loads something for a page: loading ≠ empty ≠ error, the last good data stays on screen when a refresh
  * fails, and an answer that arrives after the inputs changed is ignored.
  */
-export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T | null>(null);
+export function useLoad<T>(fn: () => Promise<T>, deps: unknown[], seed?: () => T | null) {
+  const seedRef = useRef(seed);
+  seedRef.current = seed;
+  const [data, setData] = useState<T | null>(() => seed?.() ?? null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => (seed?.() ?? null) == null);
   const generation = useRef(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
@@ -26,7 +28,9 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
     }
   }, []);
   useEffect(() => {
-    setData(null);
+    const held = seedRef.current?.() ?? null;
+    setData(held);
+    setLoading(held == null);
     void reload();
     return () => {
       generation.current++;

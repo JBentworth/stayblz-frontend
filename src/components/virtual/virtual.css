@@ -15,6 +15,26 @@
 }
 .vs-intro p { margin: 4px 0 0; color: var(--gx-muted); max-width: 70ch; }
 .vs-muted { color: var(--gx-muted); font-size: 0.88rem; margin: 0; }
+.vs-skel {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.vs-skel span {
+  display: block;
+  min-height: 132px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--gx-field), var(--gx-hover), var(--gx-field));
+  background-size: 200% 100%;
+  animation: vs-skel 1.2s ease-in-out infinite;
+}
+@keyframes vs-skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-skel span { animation: none; }
+}
 .vs-foot { margin-top: 8px; font-size: 0.8rem; }
 .vs-notice, .vs-ok {
   margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 0.88rem;
