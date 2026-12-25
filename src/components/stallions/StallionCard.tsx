@@ -4,6 +4,7 @@ import { stallionPicture } from "./api";
 import { isKnownBreed } from "./breeds";
 import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, cspSafeImage, farmLabel, sourcedStallionPhoto } from "./listing";
 import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, disciplineLabel, feeText, hands, labelOf, recordText, regionLabel } from "./options";
+import { warmStallionOpen } from "./stallionProfileLoad";
 import type { StallionCard as Card } from "./types";
 
 export const CrestIcon = ({ size = 34 }: { size?: number }) => (
@@ -60,10 +61,22 @@ export default function StallionCard({
   const farm = farmLabel(s);
   const place = s.location || s.farmContact?.location || "";
   const sourced = sourcedStallionPhoto(s);
+  const openTo = `/stallions/${s.id}`;
+  const openState = { stallionPreview: s };
+  const warm = () => warmStallionOpen(s);
   return (
     <article className={`st-card gx-glass${s.featured ? " is-featured" : ""}`}>
       <div className="st-card-media">
-      <Link to={`/stallions/${s.id}`} className="st-card-link" aria-label={`${s.name}, ${feeText(s)}. Open his page`}>
+      <Link
+        to={openTo}
+        state={openState}
+        className="st-card-link"
+        aria-label={`${s.name}, ${feeText(s)}. Open his page`}
+        onPointerDown={warm}
+        onTouchStart={warm}
+        onMouseEnter={warm}
+        onFocus={warm}
+      >
         <StallionPhoto stallion={s} className="st-card-photo" />
         <span className="st-card-badges">
           {s.featured && <span className="st-tag is-featured">Featured</span>}
@@ -77,7 +90,9 @@ export default function StallionCard({
       <div className="st-card-body">
         <div className="st-card-title">
           <h3>
-            <Link to={`/stallions/${s.id}`}>{s.name}</Link>
+            <Link to={openTo} state={openState} onPointerDown={warm} onTouchStart={warm} onMouseEnter={warm} onFocus={warm}>
+              {s.name}
+            </Link>
           </h3>
           <span className="st-card-fee">
             {feeText(s)}

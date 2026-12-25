@@ -6,6 +6,7 @@ import { OTHER_BREEDS, countLabel, directoryLead, directoryTitle, rememberDirect
 import { AVAILABILITY, FEE_STEPS, METHODS, REGION_GROUPS, SORTS, labelOf, regionLabel } from "./options";
 import StallionCard from "./StallionCard";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
+import { rememberStallionCards } from "./stallionPreview";
 import { StallionsUnderWork } from "./UnderWork";
 import type { SearchResult, StallionCard as Card } from "./types";
 
@@ -96,6 +97,7 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
         if (data.facets) facets.current = data.facets;
         // If the server ever ignores ?breed=, keep this page to the route's breed.
         const stallions = data.stallions.filter((s) => s.breed === breed);
+        rememberStallionCards(stallions);
         const dropped = data.stallions.length - stallions.length;
         setOffBreed((n) => (page === 0 ? dropped : n + dropped));
         setState((s) => ({ loading: false, error: "", data, list: page === 0 ? stallions : [...s.list, ...stallions.filter((x) => !s.list.some((y) => y.id === x.id))] }));
