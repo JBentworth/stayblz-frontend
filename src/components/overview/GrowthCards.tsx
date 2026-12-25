@@ -165,7 +165,7 @@ export function SinceLastVisit() {
   );
 }
 
-/** Getting started stays at the top of Overview. Collapse tucks it into a slim bar. */
+/** Getting started stays at the top of Overview until every step is done. Collapse tucks it into a slim bar. */
 export function GettingStarted() {
   const growth = useGrowth();
   const { user } = useAuth();
@@ -196,7 +196,7 @@ export function GettingStarted() {
   });
   const done = steps.filter((step) => step.done).length;
   const total = steps.length;
-  const finished = total > 0 && done === total;
+  const finished = total > 0 && done >= total;
 
   useEffect(() => {
     setLocalDone(user ? readOnboardingDone(user.id) : new Set());
@@ -294,65 +294,67 @@ export function GettingStarted() {
   const active = steps.find((step) => onboardingAction(step) === sheet);
   return (
     <>
-      <section className={`gd-start gx-glass${collapsed ? " is-collapsed" : ""}`} aria-labelledby="gd-start-title">
-        <header className="gd-start-head">
-          <div className="gd-start-lead">
-            <h2 id="gd-start-title">
-              <span>Getting started</span>
-              <b>{done} of {total} completed</b>
-            </h2>
-            <div
-              className="gd-progress"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-valuenow={done}
-              aria-label={`${done} of ${total} completed`}
-            >
-              <span style={{ width: `${pct}%` }} />
+      {!finished && (
+        <section className={`gd-start gx-glass${collapsed ? " is-collapsed" : ""}`} aria-labelledby="gd-start-title">
+          <header className="gd-start-head">
+            <div className="gd-start-lead">
+              <h2 id="gd-start-title">
+                <span>Getting started</span>
+                <b>{done} of {total} completed</b>
+              </h2>
+              <div
+                className="gd-progress"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={done}
+                aria-label={`${done} of ${total} completed`}
+              >
+                <span style={{ width: `${pct}%` }} />
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            className="gd-start-dismiss"
-            aria-expanded={!collapsed}
-            aria-controls="gd-start-steps"
-            onClick={toggleCollapsed}
-          >
-            {collapsed ? "Expand" : "Minimize"}
-          </button>
-        </header>
-        {!collapsed && (
-          <ol className="gd-start-grid" id="gd-start-steps">
-            {steps.map((step) => {
-              const className = step.done ? "is-done" : undefined;
-              const action = onboardingAction(step);
-              const inner = (
-                <>
-                  <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
-                  <span className="gd-step-copy">
-                    <strong>{step.label}</strong>
-                    {step.hint ? <small>{step.hint}</small> : null}
-                  </span>
-                </>
-              );
-              return (
-                <li key={step.key}>
-                  {action === "follow" || action === "alerts" ? (
-                    <button type="button" className={className} onClick={() => open(step, action)}>
-                      {inner}
-                    </button>
-                  ) : (
-                    <Link className={className} to={step.href || "/account"} onClick={() => visit(step)}>
-                      {inner}
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+            <button
+              type="button"
+              className="gd-start-dismiss"
+              aria-expanded={!collapsed}
+              aria-controls="gd-start-steps"
+              onClick={toggleCollapsed}
+            >
+              {collapsed ? "Expand" : "Minimize"}
+            </button>
+          </header>
+          {!collapsed && (
+            <ol className="gd-start-grid" id="gd-start-steps">
+              {steps.map((step) => {
+                const className = step.done ? "is-done" : undefined;
+                const action = onboardingAction(step);
+                const inner = (
+                  <>
+                    <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
+                    <span className="gd-step-copy">
+                      <strong>{step.label}</strong>
+                      {step.hint ? <small>{step.hint}</small> : null}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={step.key}>
+                    {action === "follow" || action === "alerts" ? (
+                      <button type="button" className={className} onClick={() => open(step, action)}>
+                        {inner}
+                      </button>
+                    ) : (
+                      <Link className={className} to={step.href || "/account"} onClick={() => visit(step)}>
+                        {inner}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
       {finished && !profileAnchored(user) ? <ProfileNudge /> : null}
       {sheet === "follow" && active && (
         <FollowHorseSheet onClose={() => setSheet(null)} onFollowed={() => mark(active.key, "follow", "onboarding_horse_followed")} />

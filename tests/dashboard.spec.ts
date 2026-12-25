@@ -807,6 +807,50 @@ test("getting started is a compact strip and the overview stays in view", async 
   await strip.screenshot({ path: "/opt/cursor/artifacts/dashboard-checklist-390.png" });
 });
 
+test("getting started hides once all 6 steps are completed", async ({ page }) => {
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        user: {
+          id: "member",
+          username: "member",
+          displayName: "Racing Member",
+          role: "member",
+          profile: { firstName: "Racing", lastName: "Member", country: "US", racingRole: "owner" },
+        },
+      },
+    }),
+  );
+  await page.route("**/api/community/me", (route) =>
+    route.fulfill({
+      json: {
+        settings: {},
+        person: { id: "member", name: "Racing Member", horses: 1, followingCount: 2, followers: 0, posts: 0, isFollowing: false, followsYou: false, me: true },
+      },
+    }),
+  );
+  await page.route("**/api/notifications/settings", (route) =>
+    route.fulfill({
+      json: {
+        settings: { enabled: true, chatMessages: true, chatRequests: true, paddockCalls: true, previews: true, sound: true, promptedAt: null, devices: 0 },
+        categories: [],
+        push: { available: false, publicKey: null },
+      },
+    }),
+  );
+  await page.route("**/api/claim-game/watchlist", (route) =>
+    route.fulfill({ json: { watchlist: [{ id: "watch-1", horseName: "Fast Fox", horseKey: "race:gallops|fast fox" }] } }),
+  );
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  await expect(page.locator(".gd-start")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Getting started/ })).toHaveCount(0);
+  await expect(page.getByText(/6 of 6 completed/)).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".gd-start")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+});
+
 test("getting started links stay on real routes and Claim Game checks off", async ({ page }) => {
   const events: { event?: string; stepKey?: string; channel?: string; surface?: string; completedCount?: number }[] = [];
   await page.route("**/api/dashboard/growth/events", async (route) => {

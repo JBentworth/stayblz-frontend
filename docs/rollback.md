@@ -1,5 +1,8 @@
 # Rollback
 
+## Getting started hides when complete
+Before merge, `main` was `6227e94974ba90cc682c0df705ec04c2c172635f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the collapsed Getting started bar on Overview after all six steps are done. Incomplete checklists stay as they are. No schema or flag change.
+
 ## Barn Office mobile orb and connection toast
 Before merge, `main` was `930fe3ec776f6bac065ae203755c03035c7a696c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the floating 56px orb on Barn Office phones and the earlier connection-toast corner. No schema or flag change.
 
