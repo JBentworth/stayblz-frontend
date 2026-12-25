@@ -171,6 +171,15 @@ export function foundingSlotsClaimed(filled: number): number {
   return Math.max(0, Math.min(FOUNDING_WAVE_SIZE, Math.floor(filled)));
 }
 
+/** Founding 50 progress. Stallion enrollment stays uncapped after this wave. */
+export function foundingSlotCounterCopy(claimed: number, max = FOUNDING_WAVE_SIZE): string {
+  return `${claimed} / ${max} Founding Slots · Uncapped`;
+}
+
+export function foundingFiftyClaimedCopy(claimed: number, max = FOUNDING_WAVE_SIZE): string {
+  return `Founding 50: ${claimed} / ${max} claimed (uncapped total)`;
+}
+
 export function foundingFillPct(filled: number): number {
   return Math.max(0, Math.min(100, (foundingSlotsClaimed(filled) / FOUNDING_WAVE_SIZE) * 100));
 }

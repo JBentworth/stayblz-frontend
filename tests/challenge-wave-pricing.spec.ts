@@ -33,7 +33,7 @@ test("leaderboard shows the five-step wave ladder, Early Founding remainder, and
   await expect(page.getByText("80% Bonus Pool · 20% Admin Reserve")).toBeVisible();
   const wave = page.getByLabel("Slot Wave and Renewal-Savings");
   await expect(wave).toBeVisible();
-  await expect(wave.getByText("Founding 50 Wave (42 / 50 Founding Slots Claimed)")).toBeVisible();
+  await expect(wave.getByText("Founding 50: 42 / 50 claimed (uncapped total)")).toBeVisible();
   await expect(wave.getByText("0 Early Founding $500 slots left")).toBeVisible();
   await expect(wave.getByLabel("Stallion slot wave pricing ladder")).toContainText("Early Founding");
   await expect(wave.getByLabel("Stallion slot wave pricing ladder")).toContainText("$500");

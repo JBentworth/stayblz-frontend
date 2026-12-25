@@ -71,8 +71,8 @@ test("YTD and quarter toggle switches nationwide Horses, Owners, Stallions, and 
   await expect(page.getByRole("heading", { name: "Stayblz Racing Challenge" })).toBeVisible();
   await expect(page.getByText("Total Industry Payouts")).toBeVisible();
   await expect(page.getByText("Active Nominated Horses")).toBeVisible();
-  await expect(page.getByText("42 / 50", { exact: true })).toBeVisible();
-  await expect(page.getByText("42 / 50 Founding Slots Claimed").first()).toBeVisible();
+  await expect(page.getByText("42 / 50 Founding Slots · Uncapped").first()).toBeVisible();
+  await expect(page.getByText("Founding 50: 42 / 50 claimed (uncapped total)").first()).toBeVisible();
   await expect(page.getByText("80% Owner · 10% Breeder · 10% Stallion Farm")).toBeVisible();
   await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Owners");
   await expect(page.getByLabel("Prize pool support for industry participants")).toContainText("Stallion owners / farms");
@@ -132,7 +132,7 @@ test("YTD and quarter toggle switches nationwide Horses, Owners, Stallions, and 
 test("nomination cart walks kind, details, cart, e-sign, and checkout", async ({ page }) => {
   await signIn(page);
   await page.goto("/challenge/nominate");
-  await expect(page.getByText("Founding 50 Wave (42 / 50 Founding Slots Claimed)")).toBeVisible();
+  await expect(page.getByText("Founding 50: 42 / 50 claimed (uncapped total)").first()).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   const horsePicker = page.getByRole("button", { name: /Moonflash Jewel/ });
   const sirePicker = page.locator("label", { hasText: /^Sire slot/ }).locator("select");

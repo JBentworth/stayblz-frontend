@@ -10,7 +10,7 @@ import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
 import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
 import { NOMINATION_AGREEMENT_VERSION, STALLION_ENROLLMENT_VERSION, type ChallengeSignatureDraft } from "./signatureUi";
-import { DEFAULT_MARES_BRED, foundingFillPct, foundingSlotsClaimed, quoteStallionFee, waveFeesFromConfig, waveLabel } from "./wavePricing";
+import { DEFAULT_MARES_BRED, foundingFillPct, foundingFiftyClaimedCopy, foundingSlotCounterCopy, foundingSlotsClaimed, quoteStallionFee, waveFeesFromConfig, waveLabel } from "./wavePricing";
 import type { PricingQuote } from "./types";
 import { US_STATES, isExcludedState, stateExcludedMessage } from "./states";
 import type { AgeCategory, ChallengeBreed, ChallengeConfig, ChallengeSignature, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
@@ -710,7 +710,10 @@ export default function NominationPage() {
           <div className="sq-slot-card">
             <p className="sq-pool-label">Stallion slots</p>
             <p className="sq-slot-count">
-              Founding 50 Wave ({foundingSlotsClaimed(slots.filled)} / {slots.foundingMax ?? 50} Founding Slots Claimed)
+              {foundingFiftyClaimedCopy(foundingSlotsClaimed(slots.filled), slots.foundingMax ?? 50)}
+            </p>
+            <p className="sq-pool-sub">
+              {foundingSlotCounterCopy(foundingSlotsClaimed(slots.filled), slots.foundingMax ?? 50)}
             </p>
             <div className="sq-gap sq-slot-bar" aria-hidden="true">
               <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slots.filled)}%` }} />

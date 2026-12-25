@@ -64,7 +64,7 @@ test("leaderboard hero, Breeders tab, search, and Top 3 podium", async ({ page }
   await expect(page.getByText("Bonus Pool", { exact: true })).toBeVisible();
   await expect(page.getByText("Total Industry Payouts")).toBeVisible();
   await expect(page.getByText("Active Nominated Horses")).toBeVisible();
-  await expect(page.getByLabel("Founding 50 Wave 42 / 50 Founding Slots Claimed").first()).toBeVisible();
+  await expect(page.getByLabel("Founding 50: 42 / 50 claimed (uncapped total)").first()).toBeVisible();
   await expect(page.getByText("80% Owner · 10% Breeder · 10% Stallion Farm")).toBeVisible();
   await expect(page.getByRole("link", { name: "Nominate a Horse" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Enroll a Stallion" })).toBeVisible();
@@ -95,10 +95,10 @@ test("pre-season empty state invites the first nomination", async ({ page }) => 
   await signIn(page, { empty: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
-  const empty = page.getByRole("region", { name: "Season Opening — Be First on the Board" });
+  const empty = page.getByRole("region", { name: "No horses on the board" });
   await expect(empty).toBeVisible();
-  await expect(empty).toContainText("80% Owner · 10% Breeder · 10% Stallion Farm");
-  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring");
+  await expect(empty).toContainText("No horses are on the board for this filter yet");
+  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate");
   await expect(empty.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion");
   await mkdir(ARTIFACTS, { recursive: true });
   await empty.scrollIntoViewIfNeeded();
@@ -246,7 +246,7 @@ test("empty sire slots offer a switch to enroll a stallion", async ({ page }) =>
   await signIn(page, { emptyStallions: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge/nominate?role=offspring");
-  await expect(page.getByText("Founding 50 Wave (0 / 50 Founding Slots Claimed)")).toBeVisible();
+  await expect(page.getByText("Founding 50: 0 / 50 claimed (uncapped total)")).toBeVisible();
   await expect(page.getByText("No stallions enrolled yet — enroll your stallion first or check back once stallion slots open.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByRole("button", { name: "Switch to Enroll a Stallion ($500)" }).click();

@@ -35,11 +35,11 @@ test("challenge screens show the Founding 50 Wave", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/challenge");
-  await expect(page.getByText("42 / 50", { exact: true })).toBeVisible();
-  await expect(page.getByText("42 / 50 Founding Slots Claimed").first()).toBeVisible();
+  await expect(page.getByText("42 / 50 Founding Slots · Uncapped").first()).toBeVisible();
+  await expect(page.getByText("Founding 50: 42 / 50 claimed (uncapped total)").first()).toBeVisible();
   await expect(page.locator(".sq-slot-bar").first()).toBeVisible();
   await page.goto("/challenge/nominate");
-  await expect(page.getByText("Founding 50 Wave (42 / 50 Founding Slots Claimed)")).toBeVisible();
+  await expect(page.getByText("Founding 50: 42 / 50 claimed (uncapped total)")).toBeVisible();
   await expect(page.getByText("0 Early Founding slots left")).toBeVisible();
 });
 

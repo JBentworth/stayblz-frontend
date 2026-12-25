@@ -935,6 +935,30 @@ a.sq-choice {
   color: var(--sq-ink-2);
 }
 
+.sq-split-skeleton {
+  min-height: 1.1em;
+}
+
+.sq-skeleton-bar {
+  display: block;
+  width: min(240px, 72%);
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--sq-line) 80%, var(--sq-card)),
+    color-mix(in srgb, var(--sq-muted) 28%, var(--sq-card)),
+    color-mix(in srgb, var(--sq-line) 80%, var(--sq-card))
+  );
+  background-size: 200% 100%;
+  animation: sq-skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes sq-skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
 .sq-loading,
 .sq-error,
 .sq-drawer-loading,

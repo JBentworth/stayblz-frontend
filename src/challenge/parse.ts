@@ -119,6 +119,9 @@ export function parsePoolSummary(body: unknown): PoolSummary {
     quarterStartsOn: str(src.quarterStartsOn),
     quarterEndsOn: str(src.quarterEndsOn),
     ...(currentQuarter ? { currentQuarter } : {}),
+    ...(src.activeNominatedHorses == null && src.active_nominated_horses == null
+      ? {}
+      : { activeNominatedHorses: num(src.activeNominatedHorses ?? src.active_nominated_horses) }),
     ...parsePeriodMeta(src),
   };
 }
