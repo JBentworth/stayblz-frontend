@@ -49,7 +49,8 @@ import {
 } from "./tabBar";
 import { AiProvider, useAi } from "../ai/context";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
-import AiDrawer, { AskStayblz } from "../ai/AiDrawer";
+import AiDrawer from "../ai/AiDrawer";
+import StayblzAiOrb from "../ai/StayblzAiOrb";
 import BackButton from "./ui/BackButton";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
@@ -1167,7 +1168,7 @@ function LayoutFrame() {
           <MiniCall />
         </Suspense>
       )}
-      <AskStayblz />
+      <StayblzAiOrb />
       <AiDrawer />
     </div>
   );

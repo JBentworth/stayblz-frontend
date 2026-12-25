@@ -159,30 +159,19 @@
   align-items: center;
 }
 .anna-open {
-  display: none;
+  display: inline-flex;
 }
 .bl-page {
   padding-bottom: 96px;
 }
-.bl-page:has(.anna-launch),
-.bl-page:has(.anna-panel),
 .bl-page:has(.qb-import) {
   padding-bottom: 160px;
-}
-body:has(.bl-page) .ai-ask {
-  visibility: hidden;
 }
 .qb-import .anna-card {
   margin-top: 0;
 }
-body:has(.anna-panel) .ai-ask {
-  visibility: hidden;
-}
-/* Keep the notifications note off Ask Anna and the Anna composer. */
-html.has-corner-note .anna-launch {
-  bottom: calc(var(--gx-tabbar-space, 0px) + 16px + var(--corner-note-h, 72px) + 12px);
-}
-body:has(.anna-panel) .corner-notes {
+/* Keep the notifications note off the unified orb while Anna's composer is open. */
+body:has(.ai-orb-drawer) .corner-notes {
   display: none;
 }
 @media (max-width: 720px) {

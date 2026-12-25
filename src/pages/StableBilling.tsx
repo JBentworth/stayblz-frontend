@@ -15,7 +15,6 @@ import ClientDetail from "../components/billing/stable/ClientDetail";
 import StablePayouts from "../components/billing/stable/StablePayouts";
 import StableSetup from "../components/billing/stable/StableSetup";
 import BankProfit from "../components/billing/stable/BankProfit";
-import AnnaPanel from "../components/billing/stable/AnnaPanel";
 import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
@@ -24,13 +23,13 @@ import { useFeatureGate, useFeatures } from "../features/flags";
 import "../components/billing/billing.css";
 
 const SECTIONS = [
-  { to: "/workspace/billing", label: "Overview" },
+  { to: "/workspace/billing", label: "Overview", highlight: "billing" },
   // Clients second (user, 2026-12-01): it's what Barn office users open most.
-  { to: "/workspace/billing/clients", label: "Clients" },
-  { to: "/workspace/billing/invoices", label: "Invoices" },
-  { to: "/workspace/billing/charges", label: "Charges" },
-  { to: "/workspace/billing/payouts", label: "Payouts" },
-  { to: "/workspace/billing/settings", label: "Settings" },
+  { to: "/workspace/billing/clients", label: "Clients", highlight: "clients" },
+  { to: "/workspace/billing/invoices", label: "Invoices", highlight: "invoices" },
+  { to: "/workspace/billing/charges", label: "Charges", highlight: "charges" },
+  { to: "/workspace/billing/payouts", label: "Payouts", highlight: "payouts" },
+  { to: "/workspace/billing/settings", label: "Settings", highlight: "settings" },
 ];
 
 function ClientRoute() {
@@ -158,7 +157,6 @@ export default function StableBilling() {
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
       </Routes>
-      {flags.barnAssistant ? <AnnaPanel /> : null}
     </div>
   );
 }
