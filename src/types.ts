@@ -74,6 +74,9 @@ export interface TrackedHorse {
   name: string;
   breed: string;
   age: number;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
   trainer: string;
   jockey: string;
   status: string;

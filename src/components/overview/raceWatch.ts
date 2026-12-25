@@ -18,6 +18,9 @@ export type WatchList =
 export type WatchHorse = {
   key: string;
   name: string;
+  sire?: string | null;
+  dam?: string | null;
+  damSire?: string | null;
   /** Linked to race data (owned horses can be listed without a link). */
   linked: boolean;
   raceData: { name: string; code: IndexCode } | null;

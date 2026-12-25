@@ -173,8 +173,7 @@ test("public catalog page shows stored pedigree, papers copy, and a video fallba
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/marketplace/${ID}`);
   await expect(page.getByRole("heading", { name: "Gold Furlong" })).toBeVisible();
-  await expect(page.getByText("Into Mischief × Leslie's Lady")).toBeVisible();
-  await expect(page.getByText("Broodmare sire A.P. Indy")).toBeVisible();
+  await expect(page.getByText("Into Mischief x Leslie's Lady (A.P. Indy)")).toBeVisible();
   await expect(page.getByText("KY-bred")).toBeVisible();
   await expect(page.getByText("Registry papers on file").first()).toBeVisible();
   await expect(page.getByText("Verified owner")).toHaveCount(0);

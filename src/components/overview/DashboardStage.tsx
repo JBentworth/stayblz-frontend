@@ -16,6 +16,7 @@ const WorkoutPeek = lazy(() => import("./WorkoutPeek"));
 import type { User } from "../../types";
 import { zoneDateInput } from "../../appTime";
 import LiveTvPill from "../tv/LiveTvPill";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import type { LiveBroadcast } from "../../tv/liveBroadcasts";
 
@@ -206,6 +207,7 @@ export default function DashboardStage({
                         }}
                       >
                         <strong>{horse.name}</strong>
+                        <HorsePedigreeLine horse={horse} />
                         <small className="gd-entry-when">
                           {meta.line.join(" · ")}
                           {meta.day ? (

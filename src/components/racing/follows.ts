@@ -21,7 +21,7 @@ export interface Follow {
   id: string;
   kind: FollowKind;
   since: string;
-  horse: { id: string; name: string; country: string; foaled: number | null; sex: string; sire: string; dam: string; breed: string } | null;
+  horse: { id: string; name: string; country: string; foaled: number | null; sex: string; sire: string; dam: string; damSire?: string; breed: string } | null;
   person: { id: string; name: string; kind: string } | null;
   relatives: number | null;
   next: Start | null;

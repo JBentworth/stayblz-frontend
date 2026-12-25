@@ -6,6 +6,7 @@ import { useWorkspace } from "../workspace";
 import { useReproApi } from "./api";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, isMareSex, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import {
   ALERT_LABEL,
   ET_OUTCOME_LABEL,
@@ -412,6 +413,7 @@ function MaresView({
             <Link className="rp-row" to={`/workspace/reproduction/mares/${mare.memberHorseId}`}>
               <div>
                 <h3>{mare.horseName}</h3>
+                <HorsePedigreeLine horse={mare} />
                 <p className="rp-muted">{mare.ownership === "client" ? mare.clientName || "Client" : "Stable"} · {ROLE_LABEL[mare.role]}</p>
               </div>
               <span className="rp-pill">{STATUS_LABEL[mare.reproductiveStatus as ReproStatus]}</span>

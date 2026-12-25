@@ -6,6 +6,7 @@ import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { catalogBreed, showDate } from "./format";
 import { ExampleNote, ResultBadge } from "./parts";
 import { closeCatalogNames } from "./catalogCloseNames";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import {
   catalogHitPath,
   catalogHousesForBreed,
@@ -489,9 +490,9 @@ function MatchLink({
       {kind === "possible" ? <p className="sc-match-kicker">Possible catalog match</p> : null}
       {kind === "exact" ? <p className="sc-match-kicker">Sale catalog</p> : null}
       <h3>{catalogMatchTitle(hit, horseName)}</h3>
+      <HorsePedigreeLine horse={hit} />
       {hit.sale ? <p className="sc-find-sub">{hit.sale}</p> : null}
       {hip ? <p className="sc-find-hip">{hip}</p> : null}
-      {(hit.sire || hit.dam) ? <p className="sc-find-cross">{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</p> : null}
       {foaled ? <p className="sc-find-foaled">{foaled}</p> : null}
       {stats ? <p className="sc-find-stats">{stats}</p> : null}
       {note ? <p className="sc-find-note">{note}</p> : null}
@@ -554,7 +555,7 @@ function SuggestionCard({
       {item.purchased ? <p className="sc-match-kicker">Yours to keep</p> : null}
       <p className="sc-suggest-sale">{item.saleName}</p>
       <p className="sc-hip-badge">Hip {item.hip}</p>
-      <p className="sc-suggest-cross">{item.sire} × {item.dam}</p>
+      <HorsePedigreeLine horse={item} />
       {item.year ? <p className="sc-suggest-year">Foaled {item.year}</p> : null}
       {mine && item.status === "suggested" && kind === "possible" && horseName ? (
         <div className="sc-match-actions">

@@ -66,6 +66,7 @@ export interface Runner extends RacePurseFields {
   sex: string | null;
   sire: string | null;
   dam: string | null;
+  damSire?: string | null;
   careerPrizeMoney: string | null;
   form: string | null;
   last20Starts: string | null;
@@ -268,6 +269,9 @@ export interface HorseRow {
   } | null;
   jockey: string | null;
   trainer: string | null;
+  sire?: string | null;
+  dam?: string | null;
+  damSire?: string | null;
 }
 export interface HorseStart {
   date: string;

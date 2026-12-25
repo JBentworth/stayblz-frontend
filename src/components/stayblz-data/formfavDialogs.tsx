@@ -13,6 +13,7 @@ import AiLaunch from "../../ai/AiLaunch";
 import { RunnerCards } from "./runnerSheet";
 import { raceConditions, raceWagers, wagerParts } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -59,14 +60,21 @@ export function RaceDialog({
     onHorse({ name, code: horseCode, card: raw ? factsFromRunner(raw, form, where) : { raceDate: where.date, raceNumber: where.race, slug: where.track, country: where.country, timezone: where.tz, code: horseCode, post: form?.startTime, distance: form?.distance, track: form?.track } });
   };
   // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
-  const runner = (name: string | null) =>
-    name && onHorse && horseCode ? (
+  const runner = (name: string | null, row?: unknown) => {
+    const label = name && onHorse && horseCode ? (
       <button type="button" className="cm-link sd-runner sd-horse-link" onClick={() => openHorse(name)}>
         {name}
       </button>
     ) : (
       <strong>{name ?? "—"}</strong>
     );
+    return (
+      <>
+        {label}
+        <HorsePedigreeLine horse={row ?? { name }} />
+      </>
+    );
+  };
   const person = (kind: "jockey" | "trainer", name: string | null) =>
     name ? (
       <button type="button" className="cm-link" onClick={() => onStats({ kind, name, code: where.code })}>
@@ -179,7 +187,7 @@ export function RaceDialog({
                       cells: [
                         p.rank ?? "—",
                         <SaddleTowel program={p.number} />,
-                        runner(p.name),
+                        runner(p.name, p),
                         <Bar value={p.winProb} />,
                         <Bar value={p.placeProb} />,
                       ],
@@ -207,7 +215,7 @@ export function RaceDialog({
                         p.scratched ? "SCR" : (p.position ?? "—"),
                         <SaddleTowel program={p.number} />,
                         <>
-                          {runner(p.name)}
+                          {runner(p.name, p)}
                           <RunnerClaimTag race={form} runner={runnerPrice(p)} />
                         </>,
                         formatRaceMargin(p.margin) || "—",

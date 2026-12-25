@@ -15,10 +15,10 @@ export { dedupeEntryHits, entryHitsFromBody, entryPageFromBody, entrySubtitle, h
  * Older horses too (boss, 2026-11-30: "all the horses … even the old horse data"): US/Canada horses out of the 30-day
  * window (Stayblz race history, then FormFav's profiles) and the earlier published racing records (/racing/horses/:id).
  */
-export type RaceHit = { name: string; code: IndexCode; countries: string[]; starts: number; wins: number; to: string };
-export type VirtualHit = { id: string; name: string; breed: string; to: string };
-export type OlderHit = { key: string; name: string; code: IndexCode; source: "history" | "formfav"; facts: string; to: string };
-export type PublishedHit = { id: string; name: string; facts: string; to: string };
+export type RaceHit = { name: string; code: IndexCode; countries: string[]; starts: number; wins: number; to: string; sire?: string; dam?: string; damSire?: string };
+export type VirtualHit = { id: string; name: string; breed: string; to: string; sire?: string; dam?: string; damSire?: string };
+export type OlderHit = { key: string; name: string; code: IndexCode; source: "history" | "formfav"; facts: string; to: string; sire?: string; dam?: string; damSire?: string };
+export type PublishedHit = { id: string; name: string; facts: string; to: string; sire?: string; dam?: string; damSire?: string };
 export const raceHorsePath = (name: string, code: IndexCode) =>
   `/stayblz-data?tab=horses&q=${encodeURIComponent(name)}&horse=${encodeURIComponent(name)}&hcode=${code}`;
 /** A horse only FormFav knows (no race-by-race results here): Entries & Results → Horses opens its FormFav profile. */

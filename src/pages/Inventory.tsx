@@ -14,6 +14,7 @@ import { removeStablePhoto, stablePhotoUrl, uploadStablePhoto } from "../compone
 import "../components/stable-glass.css";
 import { fmtDay } from "../appTime";
 import { ownerClaimLabel } from "../care/api";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 type Whose = "all" | "stable" | "client";
 const isClient = (i: InventoryItem) => i.ownership === "client";
@@ -328,6 +329,7 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                       </span>
                       <span>
                         <div className="n">{i.horseName}</div>
+                        <HorsePedigreeLine horse={i} />
                         <div className="b">{i.breed}</div>
                         {i.ownerHorseId && (
                           <div className="b">{sentByOwner(i.ownerClaim)}</div>
@@ -427,6 +429,7 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                 {selected.saddlecloth}
               </span>
               <h2>{selected.horseName}</h2>
+              <HorsePedigreeLine horse={selected} wrap />
             </div>
           </div>
 

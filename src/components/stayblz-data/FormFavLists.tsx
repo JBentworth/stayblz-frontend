@@ -17,6 +17,7 @@ import PagedList from "./PagedList";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
 import type { OlderHorse } from "./formfavApi";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /**
  * Stayblz Data → Horses and Stats: A–Z lists, 20 per scroll, built on our server from FormFav's US/Canada race cards
@@ -350,9 +351,9 @@ function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: E
               <span className="sd-pill sd-entry-badge">{hit.badge}</span>
             </span>
             <strong className="sd-title">{hit.name}</strong>
+            <HorsePedigreeLine horse={hit} />
             {hit.subtitle ? <span className="sd-facts">{hit.subtitle}</span> : null}
             {hit.lastLine ? <span className="sd-facts">{hit.lastLine}</span> : null}
-            {hit.pedigree ? <span className="sd-facts">{hit.pedigree}</span> : null}
             {hit.trainer ? <span className="sd-facts">Trainer {hit.trainer}</span> : null}
           </button>
           <SearchFollowButton hit={hit} />
@@ -376,6 +377,7 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
         {horse.countries.map(regionName).join(" · ")} · {codeLabel(horse.code)}
       </span>
       <strong className="sd-title">{horse.name}</strong>
+      <HorsePedigreeLine horse={horse} />
       <span className="sd-facts">
         Last 30 days: {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"} · {horse.places} top 3
       </span>

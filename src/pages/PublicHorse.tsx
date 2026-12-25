@@ -23,6 +23,7 @@ import {
 } from "../share/horseLinks";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
 import { careerRaceCount, careerSourceLabel, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
@@ -506,7 +507,6 @@ function HorseCard({
     ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(history?.profile?.sex) || horseSexLabel(claimSex)
     : displaySex(horse.sex);
   const facts = [breed, historyPage ? "" : sex, horse.age || (history?.profile?.age != null ? String(history.profile.age) : ""), horse.color || history?.color || history?.profile?.color].filter(Boolean).join(" · ");
-  const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
   const logCount = history ? careerRaceCount(history) : horse.logCount;
@@ -519,10 +519,10 @@ function HorseCard({
         <div className="ph-id">
           <span className={`ph-kicker${horse.raceData ? " is-race" : ""}`}>{horse.raceData ? "Race data" : "Horse"}</span>
           <h1>{horse.name}</h1>
+          <HorsePedigreeLine horse={{ sire, dam, damSire }} wrap />
           {historyPage && sex ? <p className="ph-sex-near">{sex}</p> : null}
           {facts && <p>{facts}</p>}
           {(currentTrainerName(horse.trainer, history) || horse.trainer) && <p>Trainer {currentTrainerName(horse.trainer, history) || horse.trainer}</p>}
-          {parents && <p>{parents}</p>}
         </div>
         <div className="ph-actions">
           {raceFollow ? <RaceHeroFollowButton /> : !signedIn ? <GuestHeroFollow destination={destination} search={search} name={horse.name} /> : null}

@@ -4,6 +4,7 @@ import { stallionsApi } from "../components/stallions/api";
 import type { MyStallion } from "../components/stallions/types";
 import { useWorkspace } from "../workspace";
 import { useReproApi } from "./api";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { reproError } from "./errors";
 import {
   boolSelect,
@@ -177,6 +178,7 @@ export default function MareDetail({ horseId }: { horseId: string }) {
         <div>
           <p className="rp-kicker">Mare detail</p>
           <h1>{mare.horseName}</h1>
+          <HorsePedigreeLine horse={mare} wrap />
           <p>
             {ROLE_LABEL[mare.role]} · {STATUS_LABEL[mare.reproductiveStatus]}
             {mare.ownership === "client" && mare.clientName ? ` · ${mare.clientName}` : " · Stable-owned"}

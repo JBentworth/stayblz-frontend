@@ -15,6 +15,7 @@ import HorseShareSheet from "../../share/HorseShareSheet";
 import AiLaunch from "../../ai/AiLaunch";
 import { previewFromHorse, type HorseSharePreview } from "../../share/horseLinks";
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { peekVisit, personalVirtualVisitKey, racingFollowsVisitKey, rememberVisit } from "../../visitCache";
 import { horseBreedLabel } from "./breedLabel";
 import {
@@ -42,14 +43,6 @@ function normName(name: string) {
 }
 function nameOf(f: Follow) {
   return f.horse?.name ?? f.person?.name ?? "Removed record";
-}
-function pedigree(sire?: string | null, dam?: string | null) {
-  const s = sire?.trim();
-  const d = dam?.trim();
-  if (s && d) return `By ${s} out of ${d}`;
-  if (s) return `By ${s}`;
-  if (d) return `Out of ${d}`;
-  return "";
 }
 function sameHorse(virtual: VirtualListHorse, follow: Follow) {
   const id = follow.horse?.id;
@@ -390,7 +383,6 @@ export default function TrackedHub({
           {showHorses && horsesShown.length > 0 && (
             <ul className="vs-cards">
               {horsesShown.map((item, index) => {
-                const parents = pedigree(item.follow?.horse?.sire || item.virtual?.sire, item.follow?.horse?.dam || item.virtual?.dam);
                 return (
                   <li key={item.key} className="vs-hub-card">
                     <div className="vs-hub-top">
@@ -402,7 +394,7 @@ export default function TrackedHub({
                         <h3>
                           <Link className="vs-hub-name" to={profileHref(item)}>{item.name}</Link>
                         </h3>
-                        {parents && <p className="vs-hub-ped">{parents}</p>}
+                        <HorsePedigreeLine horse={{ sire: item.follow?.horse?.sire || item.virtual?.sire, dam: item.follow?.horse?.dam || item.virtual?.dam, damSire: item.follow?.horse?.damSire || item.virtual?.damSire }} />
                         {item.virtual && <HorseFacts h={item.virtual} />}
                         {item.follow?.next && <StartLine label="Next" start={item.follow.next} follow={item.follow} />}
                         {item.follow?.last && <StartLine label="Last" start={item.follow.last} follow={item.follow} />}
@@ -533,7 +525,7 @@ function FollowCard({ follow, busy, onUnfollow }: { follow: Follow; busy: boolea
         <p className="vs-hub-kicker">{label}</p>
         <h3>{to ? <Link className="vs-hub-name" to={to}>{nameOf(follow)}</Link> : nameOf(follow)}</h3>
         {detail && <p className="vs-hub-meta">{detail}</p>}
-        {follow.kind === "family" && horse && pedigree(horse.sire, horse.dam) && <p className="vs-hub-ped">{pedigree(horse.sire, horse.dam)}</p>}
+        {follow.kind === "family" && horse ? <HorsePedigreeLine horse={horse} /> : null}
         {follow.next && <StartLine label="Next" start={follow.next} follow={follow} />}
         {follow.last && <StartLine label="Last" start={follow.last} follow={follow} />}
         {!follow.next && !follow.last && <p className="vs-hub-quiet">No published starts yet.</p>}

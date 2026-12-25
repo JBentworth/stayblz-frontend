@@ -18,6 +18,7 @@ import {
 import { useFeatures } from "../features/flags";
 import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -54,7 +55,7 @@ const AUDIENCE: { value: Visibility; label: string; hint: string }[] = [
 export default function MyHorses() {
   const flags = useFeatures();
   const [params, setParams] = useSearchParams();
-  const [caring, setCaring] = useState<{ horseId: string; name: string; breed: string; providerType: "trainer" | "vet" | "farrier"; access: "view" | "edit_records" | "edit_records_and_bill" }[]>([]);
+  const [caring, setCaring] = useState<{ horseId: string; name: string; breed: string; providerType: "trainer" | "vet" | "farrier"; access: "view" | "edit_records" | "edit_records_and_bill"; sire?: string; dam?: string; damSire?: string }[]>([]);
   const [horses, setHorses] = useState<Horse[] | null>(null);
   const [me, setMe] = useState<Person | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -196,6 +197,7 @@ export default function MyHorses() {
                 <Link to={`/account/horses/${row.horseId}/care`}>
                   <span>
                     <strong>{row.name}</strong>
+                    <HorsePedigreeLine horse={row} />
                     <small>{[displayBreed(row.breed), PROVIDER_LABEL[row.providerType], ACCESS_LABEL[row.access]].filter(Boolean).join(" · ")}</small>
                   </span>
                   <span className="care-caring-open">Open care</span>

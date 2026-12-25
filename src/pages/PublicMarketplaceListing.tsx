@@ -38,8 +38,8 @@ import {
   isMarketplaceListingId,
   marketplaceListingPath,
   marketplaceLoginPath,
-  pedigreeLine,
 } from "../share/marketplaceShare";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import "../components/layout-glass.css";
 import "./landing.css";
 import "./faq.css";
@@ -147,9 +147,13 @@ export default function PublicMarketplaceListing() {
     [listing],
   );
   const year = listing ? catalog?.foaledYear ?? foaledYearOf(listing) : null;
-  const pedigree = listing
-    ? pedigreeLine({ sire: catalog?.pedigree.sire || listing.sire, dam: catalog?.pedigree.dam || listing.dam })
-    : "";
+  const pedigreeHorse = listing
+    ? {
+        sire: catalog?.pedigree.sire || listing.sire,
+        dam: catalog?.pedigree.dam || listing.dam,
+        damSire: catalog?.pedigree.damSire || "",
+      }
+    : null;
 
   const facts = useMemo(() => {
     if (!listing || !catalog) return [];
@@ -246,8 +250,7 @@ export default function PublicMarketplaceListing() {
                   </div>
                 </div>
                 <h1>{listing.name}</h1>
-                {pedigree ? <p className="mc-pedigree">{pedigree}</p> : null}
-                {catalog.pedigree.damSire ? <p className="mc-meta">Broodmare sire {catalog.pedigree.damSire}</p> : null}
+                {pedigreeHorse ? <HorsePedigreeLine horse={pedigreeHorse} wrap /> : null}
                 <p className={`mc-price${askingPrice ? "" : " is-inquiry"}`}>
                   {askingPrice || "Price on inquiry"}
                   {askingPrice && catalog.offerTerms ? <span> · {offerTermsLabel(catalog.offerTerms)}</span> : null}

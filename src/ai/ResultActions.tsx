@@ -7,11 +7,12 @@ import type { SaleHip } from "../components/auction/types";
 import { useStableBilling } from "../components/billing/stable/stableBillingApi";
 import type { AiLine, AiResult, StallionMatch } from "./contract";
 import SaddleTowel from "../components/SaddleTowel";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import { formatHorsePedigree } from "../horses/horsePedigree";
 import { stallionsApi } from "../components/stallions/api";
 import {
   hasBloodstock,
   hasConnections,
-  pedigreeLine,
   RACE_BRIEF_DISCLOSURE,
   type BloodstockFamily,
   type BriefRunner,
@@ -421,7 +422,7 @@ function badgeLine(label: string, detail: string): string {
 }
 
 function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
-  const pedigree = pedigreeLine(runner);
+  const pedigree = formatHorsePedigree(runner);
   const connections = [runner.jockey, runner.trainer].filter(Boolean).join(" · ");
   const identity = [runner.age ? `${runner.age}yo` : "", runner.sex].filter(Boolean).join(" ");
   const formShown = Boolean(runner.form && normalizeFact(runner.formRead).includes(normalizeFact(runner.form)));
@@ -454,7 +455,7 @@ function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
         <strong>{runner.horseName}</strong>
         {identity ? <span className="ai-status">{identity}</span> : null}
       </div>
-      {pedigree ? <p className="ai-brief-ped">{pedigree}</p> : null}
+      <HorsePedigreeLine horse={runner} />
       {connections ? <p className="ai-status">{connections}</p> : null}
       {runner.formRead ? <p className="ai-copy">{runner.formRead}</p> : null}
       {pills.length ? (

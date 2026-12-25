@@ -7,6 +7,7 @@ import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import PickCard, { BlackTypeBlock } from "./PickCard";
 import RaceEntries from "./RaceEntries";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
 import {
@@ -467,6 +468,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
                   <li key={item.id} className="cg-target gx-glass">
                     <div className="cg-target-top">
                       <strong>{item.horseName}</strong>
+                      <HorsePedigreeLine horse={entry} />
                       <span className="cg-status-pill">{TARGET_STATUSES.find((row) => row.status === status)?.label ?? "Watching"}</span>
                     </div>
                     <p className="cg-pick-strip">

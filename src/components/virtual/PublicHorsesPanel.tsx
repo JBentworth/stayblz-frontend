@@ -17,6 +17,7 @@ import AddToVirtualButton from "./AddToVirtualButton";
 import OneTapFollowButton from "./OneTapFollowButton";
 import { initials } from "./AddVirtualHorseDialog";
 import { HorseCover, preloadHorseCovers } from "../community/horseCover";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 const EMPTY: Required<Omit<PublicHorseFilters, "raced">> & { raced: boolean } = {
   q: "",
@@ -223,7 +224,7 @@ export default function PublicHorsesPanel({
                     </span>
                     <span className="vs-result-text">
                       <strong>{h.name}</strong>
-                      <small>{[h.sire, h.dam].filter(Boolean).join(" – ") || "Pedigree not added"}</small>
+                      <HorsePedigreeLine horse={h} />
                       {h.followers !== undefined && <small className="vs-followers">{h.followers} following</small>}
                     </span>
                   </button>

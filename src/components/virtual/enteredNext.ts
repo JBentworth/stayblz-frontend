@@ -5,6 +5,7 @@ import type { HorseRow, HorseStart, IndexCode, Predictions, RaceForm, RaceWhere,
 import { formatRaceAmount, positiveAmount, raceMoneyView } from "../stayblz-data/raceMoney";
 import { morningLineLabel, readRunnerCard } from "../stayblz-data/runnerSheet";
 import { usDistance } from "../stayblz-data/usDistance";
+import { formatHorsePedigree } from "../../horses/horsePedigree";
 
 export type NextEntry = NonNullable<HorseRow["nextEntry"]>;
 
@@ -76,13 +77,8 @@ function formatRecord(line: StatLine) {
   return `${starts} starts · ${wins} wins`;
 }
 
-export function pedigreeLine(sire: string | null | undefined, dam: string | null | undefined) {
-  const left = (sire ?? "").trim();
-  const right = (dam ?? "").trim();
-  if (left && right) return `${left} × ${right}`;
-  if (left) return left;
-  if (right) return right;
-  return null;
+export function pedigreeLine(sire: string | null | undefined, dam: string | null | undefined, damSire?: string | null) {
+  return formatHorsePedigree({ sire, dam, damSire }) || null;
 }
 
 export function ageSexLabel(age: string | number | null | undefined, sex: string | null | undefined) {

@@ -9,6 +9,7 @@ import type { RacingHorseRow, VirtualApi, VirtualMode } from "./api";
 import AddToVirtualButton from "./AddToVirtualButton";
 import OneTapFollowButton from "./OneTapFollowButton";
 import "../stayblz-data/stayblz-data.css";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /**
  * Virtual Stayblz → Public horses → race horses: race-data horses (US and Canada race cards, about the last 30 days
@@ -121,6 +122,7 @@ export default function RacingHorsesPanel({
               </span>
               <button type="button" className="vs-rname" onClick={() => (id ? onOpenTracked(id) : setOpen({ name: h.name, code: h.code }))}>
                 <strong className="sd-title">{h.name}</strong>
+                <HorsePedigreeLine horse={h} />
               </button>
               <span className="vs-rpills">
                 <span className="vs-followers" aria-label={`${h.followers} following on Stayblz`}>

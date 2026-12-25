@@ -32,6 +32,7 @@ export type VirtualHorse = {
   color: string;
   sire: string;
   dam: string;
+  damSire?: string;
   trainer: string;
   ownerName: string;
   location: string;

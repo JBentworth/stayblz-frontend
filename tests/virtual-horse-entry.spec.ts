@@ -232,7 +232,7 @@ test("entry notification lands on the Entered next dossier", async ({ page }) =>
   await expect(card).toContainText("$30,000");
   await expect(card).toContainText("Joel Rosario");
   await expect(card).toContainText("5/2");
-  await expect(card).toContainText("Into Mischief × Starry Night");
+  await expect(card).toContainText("Into Mischief x Starry Night");
   await expect(card).toContainText("12-3-7");
   await expect(card).toContainText("$125,000");
   await expect(card).toContainText("1-2-3");

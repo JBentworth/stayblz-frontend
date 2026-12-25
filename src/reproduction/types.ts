@@ -46,6 +46,9 @@ export type Mare = {
   id: string;
   memberHorseId: string;
   horseName: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
   ownership: "stable" | "client";
   clientName: string;
   ownerHorseId: string | null;

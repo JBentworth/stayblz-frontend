@@ -23,6 +23,7 @@ import { isEarningsNote } from "../components/community/earningsNote";
 import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "../care/api";
 import { useFeatures } from "../features/flags";
 import SectionBoundary from "../components/status/SectionBoundary";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import DocumentCenter from "../registry/DocumentCenter";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm, { needsBreedConfirm } from "../registry/BreedConfirm";
@@ -292,6 +293,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <Icon.Share />
             </button>
           </div>
+          <HorsePedigreeLine horse={horse} wrap />
           <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
           {horse.mine ? <PublicFactsFill horse={horse} onSaved={(next) => setHorse((cur) => (cur ? { ...cur, ...next } : next))} /> : null}
           {trainer && barn && (
