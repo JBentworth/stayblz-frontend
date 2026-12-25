@@ -117,7 +117,7 @@ test("the paywall shows $19/month, 100 runs, and $0.25, then records consent", a
   await expect(page.getByText(/100 Stayblz AI runs each month/)).toBeVisible();
   await expect(page.getByText(/\$0\.25 each\. Cancel anytime\./)).toBeVisible();
   await expect(page.locator(".ai-lede")).not.toContainText("$");
-  await expect(page.getByRole("link", { name: "Stayblz AI", exact: true }).first()).not.toContainText("$");
+  await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).not.toContainText("$");
   const ask = page.getByRole("button", { name: "Ask Stayblz AI" });
   await expect(ask).not.toContainText("$");
   await ask.click();
@@ -406,7 +406,8 @@ test("assistant Markdown headings and lists render cleanly without unsolicited n
 test("Ask Stayblz AI opens the copilot, and the hub fits light and dark", async ({ page }) => {
   await install(page, "suite");
   await page.goto("/dashboard");
-  await expect(page.getByRole("link", { name: "Stayblz AI", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Stayblz AI", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).toBeVisible();
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer).toBeVisible();
