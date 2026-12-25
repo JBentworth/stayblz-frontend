@@ -144,25 +144,26 @@ export default function W9PayoutReadiness({
   };
 
   return (
-    <section className="sq-panel" aria-label="Payout Readiness and W-9 Tax Form">
+    <>
+    <ol className="sq-ready-bar sq-span-all" aria-label="Payout Readiness">
+      <li>
+        <span>Ownership verified</span>
+        <span className={`sq-pill sq-pill-${ownership.tone}`}>{ownershipVerified ? "Verified" : ownership.text}</span>
+      </li>
+      <li>
+        <span>W-9 on file</span>
+        <span className={`sq-pill sq-pill-${w9Status.tone}`}>{w9Ready ? "W-9 on file" : w9Status.text}</span>
+      </li>
+      <li>
+        <span>Stripe payout setup</span>
+        <span className={`sq-pill sq-pill-${checklistTone(stripeReady)}`}>{stripeReady ? "Ready" : "Setup needed"}</span>
+      </li>
+    </ol>
+    <section className="sq-panel sq-w9-panel" aria-label="Payout Readiness and W-9 Tax Form">
       <h2>Payout Readiness & W-9 Tax Form</h2>
       <p className="sq-pool-sub">
         Related parties — owners, breeders, stallion owners and farms, trainers, and jockeys — complete ownership verification, a W-9, and Stripe payout setup before awards can leave hold.
       </p>
-      <ol className="sq-ready-list">
-        <li>
-          <span>Ownership verified</span>
-          <span className={`sq-pill sq-pill-${ownership.tone}`}>{ownershipVerified ? "Verified" : ownership.text}</span>
-        </li>
-        <li>
-          <span>W-9 on file</span>
-          <span className={`sq-pill sq-pill-${w9Status.tone}`}>{w9Ready ? "W-9 on file" : w9Status.text}</span>
-        </li>
-        <li>
-          <span>Stripe payout setup</span>
-          <span className={`sq-pill sq-pill-${checklistTone(stripeReady)}`}>{stripeReady ? "Ready" : "Setup needed"}</span>
-        </li>
-      </ol>
       {error ? <p className="sq-error">{error}</p> : null}
       {w9 && w9.status !== "rejected" ? (
         <div className="sq-sign-receipt">
@@ -270,5 +271,6 @@ export default function W9PayoutReadiness({
         </form>
       ) : null}
     </section>
+    </>
   );
 }

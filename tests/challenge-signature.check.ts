@@ -7,10 +7,19 @@ import { parseChallengeSignature, parseChallengeSignatureList, parseSlotScarcity
 import { ESIGN_CONSENT_TEXT, signatureDraftError } from "../src/challenge/signatureUi.ts";
 import { MAX_STALLION_SLOTS, stallionSlotFillPct } from "../src/challenge/stallionCap.ts";
 
-test("stallion cap defaults and mock scarcity use 50 slots", () => {
+test("stallion cap defaults and mock scarcity use 50 founding slots", () => {
   assert.equal(MAX_STALLION_SLOTS, 50);
   assert.equal(mockChallengeConfig().maxStallionSlots, 50);
-  assert.deepEqual(mockSlotScarcity(), { filled: 42, max: 50, open: 8, waitlistCount: 0 });
+  assert.deepEqual(mockSlotScarcity(), {
+    filled: 42,
+    max: 50,
+    open: 8,
+    waitlistCount: 0,
+    uncapped: true,
+    wave: "founding_tier3",
+    foundingFilled: 42,
+    foundingMax: 50,
+  });
   assert.equal(parseSlotScarcity({ filled: 42 }).max, 50);
   assert.equal(stallionSlotFillPct(42, 50), 84);
 });

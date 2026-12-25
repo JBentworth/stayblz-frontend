@@ -4,18 +4,42 @@ export const CHALLENGE_DIVISIONS = ["2YO_CG", "2YO_F", "3YO_OPEN", "OLDER_3PLUS"
 export type ChallengeDivision = (typeof CHALLENGE_DIVISIONS)[number];
 
 export const DIVISION_LABELS: Record<ChallengeDivision, string> = {
-  "2YO_CG": "2YO C&G",
+  "2YO_CG": "2YO Colts & Geldings",
   "2YO_F": "2YO Fillies",
   "3YO_OPEN": "3YO Open",
   OLDER_3PLUS: "Older 3+",
 };
 
-export const CHALLENGE_VIEWS = ["horses", "owners", "stallions", "farms"] as const;
+export const CHALLENGE_DIVISION_FILTERS = ["ALL", ...CHALLENGE_DIVISIONS] as const;
+export type ChallengeDivisionFilter = (typeof CHALLENGE_DIVISION_FILTERS)[number];
+
+export const DIVISION_FILTER_LABELS: Record<ChallengeDivisionFilter, string> = {
+  ALL: "All Divisions",
+  ...DIVISION_LABELS,
+};
+
+export const CHALLENGE_BREEDS = ["QH", "TB"] as const;
+export type ChallengeBreed = (typeof CHALLENGE_BREEDS)[number];
+export type ChallengeBreedFilter = "all" | ChallengeBreed;
+
+export const BREED_FILTER_LABELS: Record<ChallengeBreedFilter, string> = {
+  all: "All Breeds",
+  QH: "Quarter Horses",
+  TB: "Thoroughbreds",
+};
+
+export const BREED_SHORT_LABELS: Record<ChallengeBreed, string> = {
+  QH: "QH",
+  TB: "TB",
+};
+
+export const CHALLENGE_VIEWS = ["horses", "owners", "breeders", "stallions", "farms"] as const;
 export type ChallengeView = (typeof CHALLENGE_VIEWS)[number];
 
 export const VIEW_LABELS: Record<ChallengeView, string> = {
   horses: "Horses",
   owners: "Owners",
+  breeders: "Breeders",
   stallions: "Stallions",
   farms: "Stallion Farms",
 };
@@ -85,6 +109,7 @@ export type LeaderboardHorse = {
   damName: string;
   sex: string;
   foalYear: number;
+  breed: ChallengeBreed | "";
   totalPoints: number;
   starts: number;
   wins: number;
@@ -114,6 +139,7 @@ export type ConnectionStanding = {
   totalPoints: number;
   projectedPayout: number;
   earnedPayout: number;
+  breed?: ChallengeBreed | "";
 };
 
 export type YearPoolSummary = {
@@ -220,6 +246,10 @@ export type SlotScarcity = {
   max: number;
   open: number;
   waitlistCount: number;
+  uncapped?: boolean;
+  wave?: "early_founding" | "founding_tier2" | "founding_tier3" | "growth" | "open";
+  foundingFilled?: number;
+  foundingMax?: number;
 };
 
 /** Optional nationwide compliance fields on POST /api/challenge/nominate (backend PR #351). */
@@ -235,7 +265,9 @@ export type NominateRequest = NominationComplianceFields &
     | {
         kind: "stallion_slot";
         stallionName: string;
-        equibaseSireId: string;
+        equibaseSireId?: string;
+        breed?: ChallengeBreed;
+        maresBred?: number;
       }
     | {
         kind: "offspring";
@@ -246,6 +278,7 @@ export type NominateRequest = NominationComplianceFields &
         ageCategory: AgeCategory;
         registrationNumber?: string;
         autoPaySustaining?: boolean;
+        breed?: ChallengeBreed;
       }
     | {
         kind: "sustaining";
@@ -294,6 +327,14 @@ export function isNominateWaitlist(value: NominateResponse): value is NominateWa
 export type ChallengeConfig = {
   maxStallionSlots: number;
   stallionAnnualFee: number;
+  earlyFoundingFee: number;
+  foundingTier2Fee: number;
+  foundingTier3Fee: number;
+  growthWaveFee: number;
+  openWaveFee: number;
+  smallBookMultiplier: number;
+  midBookMultiplier: number;
+  commercialBookMultiplier: number;
   weanlingFee: number;
   yearlingFee: number;
   twoYoEntryFee: number;
@@ -321,6 +362,7 @@ export type NominationCatalogHorse = {
   horseName: string;
   foalYear: number | null;
   sex: string | null;
+  breed: ChallengeBreed | "";
   registrationNumber: string | null;
   damName: string | null;
   sireName: string | null;
@@ -561,6 +603,28 @@ export function isChallengeDivision(value: string | null | undefined): value is 
   return !!value && (CHALLENGE_DIVISIONS as readonly string[]).includes(value);
 }
 
+export function isChallengeDivisionFilter(value: string | null | undefined): value is ChallengeDivisionFilter {
+  return !!value && (CHALLENGE_DIVISION_FILTERS as readonly string[]).includes(value);
+}
+
+export function isChallengeBreed(value: string | null | undefined): value is ChallengeBreed {
+  return value === "QH" || value === "TB";
+}
+
+export function parseBreedFilter(value: string | null | undefined): ChallengeBreedFilter {
+  const raw = String(value ?? "").trim().toUpperCase();
+  if (raw === "QH" || raw === "TB") return raw;
+  return "all";
+}
+
+export function breedFromLabel(value: string | null | undefined): ChallengeBreed | "" {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (!raw) return "";
+  if (raw === "qh" || raw.includes("quarter")) return "QH";
+  if (raw === "tb" || raw.includes("thoroughbred")) return "TB";
+  return "";
+}
+
 export function isChallengeView(value: string | null | undefined): value is ChallengeView {
   return !!value && (CHALLENGE_VIEWS as readonly string[]).includes(value);
 }
@@ -568,3 +632,79 @@ export function isChallengeView(value: string | null | undefined): value is Chal
 export function isYtdPeriod(value: string | null | undefined): boolean {
   return /^(?:\d{4}-)?YTD$/i.test(String(value ?? "").trim());
 }
+
+export const ACTIVITY_KINDS = ["stallion_enrollment", "horse_nomination", "stallion_swap", "slot_transfer"] as const;
+export type ChallengeActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+export type ChallengeActivityEvent = {
+  id: string;
+  kind: ChallengeActivityKind;
+  message: string;
+  createdAt: string;
+  poolDelta: number;
+};
+
+export type ChallengeActivityFeed = {
+  events: ChallengeActivityEvent[];
+};
+
+export type PricingQuote = {
+  role: "stallion";
+  maresBred: number;
+  slotNumber: number;
+  wave: "early_founding" | "founding_tier2" | "founding_tier3" | "growth" | "open";
+  waveLabel: string;
+  bookSize: "small" | "mid" | "commercial";
+  bookMultiplier: number;
+  baseFee: number;
+  amount: number;
+  foundingRenewalLock: boolean;
+  lockedRenewalFee: number;
+  openWaveAmount: number;
+  renewalSavings: number;
+  earlyFoundingSlotsLeft: number;
+};
+
+export type MyStallionSlot = {
+  slotId: string;
+  slotNumber: number;
+  stallionName: string;
+  equibaseSireId: string;
+  breed: ChallengeBreed | "";
+  wave: "early_founding" | "founding_tier2" | "founding_tier3" | "growth" | "open";
+  lockedRenewalFee: number;
+  maresBred: number;
+  swapsUsed: number;
+  swapsAllowed: number;
+  status: string;
+};
+
+export type MyStallionSlotList = {
+  slots: MyStallionSlot[];
+};
+
+export type SlotSwapRequest = {
+  stallionName: string;
+  equibaseSireId: string;
+};
+
+export type SlotTransferRequest = {
+  recipientAccount: string;
+};
+
+export type AdminFeeConfigPatch = {
+  earlyFoundingFee?: number;
+  foundingTier2Fee?: number;
+  foundingTier3Fee?: number;
+  growthWaveFee?: number;
+  openWaveFee?: number;
+  smallBookMultiplier?: number;
+  midBookMultiplier?: number;
+  commercialBookMultiplier?: number;
+  weanlingFee?: number;
+  yearlingFee?: number;
+  twoYoEntryFee?: number;
+  quarterlySustainingFee?: number;
+  pursePoolSplit?: number;
+  adminReserveSplit?: number;
+};
