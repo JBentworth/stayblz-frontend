@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
@@ -11,8 +11,8 @@ import { useFeatures } from "../../features/flags";
 import { horseNameMissing, shiftIso, useRaceWatch, type WatchHorse } from "./raceWatch";
 import { StayblzLoading } from "../StartupLoader";
 import { personasFor, personaLabel, overviewLead } from "./dashboardProfile";
-import ClaimStandouts from "./ClaimStandouts";
-import WorkoutPeek from "./WorkoutPeek";
+const ClaimStandouts = lazy(() => import("./ClaimStandouts"));
+const WorkoutPeek = lazy(() => import("./WorkoutPeek"));
 import type { User } from "../../types";
 import { zoneDateInput } from "../../appTime";
 import LiveTvPill from "../tv/LiveTvPill";
@@ -269,7 +269,9 @@ export default function DashboardStage({
                 ))}
               </ul>
             ) : (
-              <ClaimStandouts />
+              <Suspense fallback={<p className="gd-spot-empty">Loading Claim Game…</p>}>
+                <ClaimStandouts />
+              </Suspense>
             )}
             <Link className="gd-spot-more" to="/claim-game">
               Open Claim Game
@@ -280,7 +282,9 @@ export default function DashboardStage({
         {showWorkouts ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">Workouts</p>
-            <WorkoutPeek />
+            <Suspense fallback={<p className="gd-spot-empty">Loading workouts…</p>}>
+              <WorkoutPeek />
+            </Suspense>
           </article>
         ) : null}
 

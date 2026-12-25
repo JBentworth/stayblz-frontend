@@ -64,6 +64,7 @@ test("Reload on the notice refreshes the page", async ({ page }) => {
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reload" }).click()]);
   const after = await page.evaluate(() => performance.timeOrigin);
   expect(after).not.toBe(before);
+  await expect(page).not.toHaveURL(/[?&]_sv=/);
 });
 
 test("the notice fits a phone and a desktop without covering the page heading", async ({ page }) => {

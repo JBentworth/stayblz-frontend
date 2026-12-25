@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { onAccountChange } from "../../accountMemory";
 import { api } from "../../api";
 import { errorText } from "../stayblz-data/detail";
 import { formFav, type HorseRow, type IndexCode, type Overview } from "../stayblz-data/formfavApi";
@@ -43,7 +44,30 @@ export function horseNameMissing(name: string | null | undefined) {
   return name == null || name === "";
 }
 
-export const raceWatch = (signal?: AbortSignal) => api.get<RaceWatch>("/api/my-racing/race-watch", { signal, timeoutMs: 8_000 });
+export const raceWatch = (signal?: AbortSignal, fresh = false) =>
+  api.get<RaceWatch>("/api/my-racing/race-watch", { signal, timeoutMs: 8_000, cache: fresh ? "reload" : undefined });
+
+const overviewMemory = new Map<string, Overview>();
+let statusMemory: boolean | null = null;
+let watchMemory: RaceWatch | null = null;
+
+function overviewKey(track: string) {
+  return track || "";
+}
+
+function readOverview(track: string) {
+  return overviewMemory.get(overviewKey(track)) ?? null;
+}
+
+function writeOverview(track: string, value: Overview) {
+  overviewMemory.set(overviewKey(track), value);
+}
+
+onAccountChange(() => {
+  overviewMemory.clear();
+  statusMemory = null;
+  watchMemory = null;
+});
 
 /** Where a row opens: your own horse's profile, else your list's copy, else the stable's. */
 export function watchHref(h: WatchHorse) {
@@ -77,32 +101,36 @@ const RACE_BUILDING_POLL_MS = 5_000;
  * (`building`), checks again every 5 s. After 30 s the page stops waiting and asks the owner to retry.
  */
 export function useFormFavOverview(track: string, version: number) {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [data, setData] = useState<Overview | null>(null);
+  const cached = readOverview(track);
+  const [enabled, setEnabled] = useState<boolean | null>(statusMemory);
+  const [data, setData] = useState<Overview | null>(cached);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(true);
+  const [refreshing, setRefreshing] = useState(!cached);
   const [again, setAgain] = useState(0);
   const [buildingTimedOut, setBuildingTimedOut] = useState(false);
   const buildingSince = useRef(0);
   useEffect(() => {
+    const held = readOverview(track);
+    if (held) setData(held);
+    if (statusMemory !== null) setEnabled(statusMemory);
     const c = new AbortController();
     let timer = 0;
     setRefreshing(true);
     setError("");
+    const fresh = version > 0;
     (async () => {
       try {
-        const overviewWait = formFav.overview({ track: track || undefined }, c.signal);
-        overviewWait.catch(() => {});
-        const s = await formFav.status();
-        if (c.signal.aborted) {
-          await overviewWait.catch(() => {});
-          return;
-        }
-        setEnabled(s.enabled);
-        const o = await overviewWait;
+        const [status, overview] = await Promise.all([
+          formFav.status(fresh),
+          formFav.overview({ track: track || undefined }, c.signal, fresh),
+        ]);
         if (c.signal.aborted) return;
+        statusMemory = status.enabled;
+        setEnabled(status.enabled);
+        const o = overview;
         if (!o || !Array.isArray(o.upcoming) || !Array.isArray(o.results) || !o.leaders || !o.stakes)
           throw new Error("Race data couldn't be loaded.");
+        writeOverview(track, o);
         setData(o);
         if (o.building) {
           if (!buildingSince.current) buildingSince.current = Date.now();
@@ -137,23 +165,25 @@ export function useFormFavOverview(track: string, version: number) {
 
 /** "Your horses" for the dashboard; `version` reloads it. Polls while race data is still building, then times out. */
 export function useRaceWatch(version: number) {
-  const [data, setData] = useState<RaceWatch | null>(null);
+  const [data, setData] = useState<RaceWatch | null>(watchMemory);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!watchMemory);
   const [again, setAgain] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [buildingTimedOut, setBuildingTimedOut] = useState(false);
   const buildingSince = useRef(0);
   useEffect(() => {
+    if (watchMemory) setData(watchMemory);
     const c = new AbortController();
     let timer = 0;
-    setLoading(true);
+    setLoading(!watchMemory);
     setError("");
     (async () => {
       try {
-        const found = await raceWatch(c.signal);
+        const found = await raceWatch(c.signal, version > 0 || attempt > 0);
         if (c.signal.aborted) return;
         if (!found || !Array.isArray(found.horses)) throw new Error("Your horses couldn't be loaded.");
+        watchMemory = found;
         setData(found);
         if (found.building) {
           if (!buildingSince.current) buildingSince.current = Date.now();
