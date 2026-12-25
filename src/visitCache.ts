@@ -65,3 +65,19 @@ export function virtualListVisitKey(stableId: string) {
 export function teamChatsVisitKey(stableId: string) {
   return `team-chats.${stableId}`;
 }
+
+export function challengeVisitKey(period: string, breed: string) {
+  return `challenge.${period}.${breed}`;
+}
+
+export function personalVirtualVisitKey() {
+  return "virtual.personal";
+}
+
+export function racingFollowsVisitKey() {
+  return "my-racing.follows";
+}
+
+export function teamTasksVisitKey() {
+  return "team-tasks";
+}
