@@ -59,7 +59,7 @@ test("mock enrollment stays open past 50 and activity includes pool deltas", () 
   const scarcity = mockSlotScarcity();
   assert.equal(scarcity.uncapped, true);
   const pastCap = mockNominate(
-    { kind: "stallion_slot", stallionName: "Open Wave Sire", equibaseSireId: "QH-OPEN", maresBred: 40 },
+    { kind: "stallion_slot", stallionName: "Open Wave Sire", maresBred: 40 },
     { ...scarcity, filled: 50 },
   );
   assert.equal("waitlisted" in pastCap, false);

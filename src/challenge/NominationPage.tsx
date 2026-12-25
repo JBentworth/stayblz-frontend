@@ -278,7 +278,14 @@ export default function NominationPage() {
       const compliance = complianceFields();
       const next =
         kind === "stallion_slot"
-          ? await submitNomination({ kind, stallionName, equibaseSireId, breed, maresBred, ...compliance })
+          ? await submitNomination({
+              kind,
+              stallionName: stallionName.trim(),
+              ...(equibaseSireId.trim() ? { equibaseSireId: equibaseSireId.trim() } : {}),
+              breed,
+              maresBred,
+              ...compliance,
+            })
           : await submitNomination({
               kind: "offspring",
               horseId,
@@ -425,7 +432,7 @@ export default function NominationPage() {
                 <input value={stallionName} onChange={(event) => setStallionName(event.target.value)} />
               </label>
               <label>
-                Equibase sire id
+                Equibase sire id (optional — we match automatically)
                 <input value={equibaseSireId} onChange={(event) => setEquibaseSireId(event.target.value)} />
               </label>
               <MaresBredCalculator
@@ -575,7 +582,7 @@ export default function NominationPage() {
               type="button"
               className="sq-primary"
               onClick={() => setStep(2)}
-              disabled={kind === "stallion_slot" ? !stallionName || !equibaseSireId : !offspringReady}
+              disabled={kind === "stallion_slot" ? !stallionName.trim() : !offspringReady}
             >
               Continue
             </button>

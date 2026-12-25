@@ -265,7 +265,7 @@ export type NominateRequest = NominationComplianceFields &
     | {
         kind: "stallion_slot";
         stallionName: string;
-        equibaseSireId: string;
+        equibaseSireId?: string;
         breed?: ChallengeBreed;
         maresBred?: number;
       }
