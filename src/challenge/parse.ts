@@ -35,7 +35,7 @@ import type {
 } from "./types";
 import { ACTIVITY_KINDS, breedFromLabel, isChallengeBreed, isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
 import type { ChallengeActivityKind } from "./types";
-import { DEFAULT_WAVE_FEES, earlyFoundingSlotsLeft, isSlotWaveId, waveForFilledCount, waveLabel } from "./wavePricing";
+import { DEFAULT_WAVE_FEES, earlyFoundingSlotsLeft, isSlotWaveId, waveForFilledCount, waveLabel, type SlotWaveId } from "./wavePricing";
 import type { ChallengeBreed } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 import { MAX_STALLION_SLOTS } from "./stallionCap";
@@ -62,6 +62,28 @@ function bool(value: unknown, fallback = false): boolean {
   if (value === "true" || value === 1 || value === "1") return true;
   if (value === "false" || value === 0 || value === "0") return false;
   return fallback;
+}
+
+function nominatedHorsesFromPool(src: Record<string, unknown>): number | undefined {
+  if (src.activeNominatedHorses != null || src.active_nominated_horses != null) {
+    return num(src.activeNominatedHorses ?? src.active_nominated_horses);
+  }
+  const breeds = rec(src.breeds);
+  if (!Object.keys(breeds).length) return undefined;
+  const qh = rec(breeds.QH ?? breeds.qh);
+  const tb = rec(breeds.TB ?? breeds.tb);
+  return num(qh.activeHorses ?? qh.active_horses) + num(tb.activeHorses ?? tb.active_horses);
+}
+
+function parseWaveId(value: unknown, filled: number): SlotWaveId {
+  const raw = str(value).trim();
+  if (isSlotWaveId(raw)) return raw;
+  if (raw === "founding_1" || raw === "earlyFounding") return "early_founding";
+  if (raw === "founding_2") return "founding_tier2";
+  if (raw === "founding_3" || raw === "founding") return "founding_tier3";
+  if (raw === "growth_wave") return "growth";
+  if (raw === "open_wave") return "open";
+  return waveForFilledCount(filled);
 }
 
 function parseLastRace(value: unknown): LastRace | null {
@@ -115,6 +137,9 @@ export function parsePoolSummary(body: unknown): PoolSummary {
     adminReserveSplit: num(src.adminReserveSplit ?? src.adminReservePct ?? src.admin_reserve_pct, 20),
     activeStallionSlots: num(src.activeStallionSlots),
     maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
+    foundingStallionSlots: num(src.foundingStallionSlots ?? src.foundingWaveSlots ?? src.foundingMax, MAX_STALLION_SLOTS),
+    uncappedStallions: src.uncappedStallions == null && src.uncapped == null ? true : bool(src.uncappedStallions ?? src.uncapped, true),
+    ...(nominatedHorsesFromPool(src) != null ? { activeNominatedHorses: nominatedHorsesFromPool(src) } : {}),
     daysRemaining: num(src.daysRemaining),
     quarterStartsOn: str(src.quarterStartsOn),
     quarterEndsOn: str(src.quarterEndsOn),
@@ -145,9 +170,11 @@ export function parseYearPoolSummary(
     currentQuarterBonusPool: currentBonus,
     currentQuarterGrossInflows: extras.currentQuarterGrossInflows ?? current?.grossInflows ?? 0,
     currentQuarterAdminReserve: extras.currentQuarterAdminReserve ?? current?.adminReserve ?? 0,
-    activeNominatedHorses: extras.activeNominatedHorses ?? num(src.activeNominatedHorses),
+    activeNominatedHorses: extras.activeNominatedHorses ?? pool.activeNominatedHorses ?? num(src.activeNominatedHorses),
     activeStallionSlots: extras.activeStallionSlots ?? pool.activeStallionSlots,
     maxStallionSlots: extras.maxStallionSlots ?? pool.maxStallionSlots,
+    foundingStallionSlots: extras.foundingStallionSlots ?? pool.foundingStallionSlots,
+    uncappedStallions: extras.uncappedStallions ?? pool.uncappedStallions,
     daysRemaining: extras.daysRemaining ?? current?.daysRemaining ?? pool.daysRemaining,
     quarterStartsOn: extras.quarterStartsOn ?? current?.quarterStartsOn ?? pool.quarterStartsOn,
     quarterEndsOn: extras.quarterEndsOn ?? current?.quarterEndsOn ?? pool.quarterEndsOn,
@@ -299,14 +326,14 @@ export function parseHorseProfile(
 export function parseSlotScarcity(body: unknown): SlotScarcity {
   const src = rec(body);
   const filled = num(src.filled);
-  const foundingMax = num(src.foundingMax, MAX_STALLION_SLOTS);
+  const foundingMax = num(src.foundingMax ?? src.foundingStallionSlots ?? src.foundingWaveSlots, MAX_STALLION_SLOTS);
   return {
     filled,
-    max: num(src.max, foundingMax),
-    open: num(src.open, Math.max(0, foundingMax - filled)),
+    max: src.max == null ? foundingMax : num(src.max, foundingMax),
+    open: src.open == null ? Math.max(0, foundingMax - Math.min(filled, foundingMax)) : num(src.open, Math.max(0, foundingMax - filled)),
     waitlistCount: num(src.waitlistCount),
-    uncapped: src.uncapped == null ? true : bool(src.uncapped, true),
-    wave: isSlotWaveId(str(src.wave)) ? (str(src.wave) as SlotScarcity["wave"]) : waveForFilledCount(filled),
+    uncapped: src.uncapped == null && src.uncappedStallions == null ? true : bool(src.uncapped ?? src.uncappedStallions, true),
+    wave: parseWaveId(src.wave ?? src.currentWave, filled),
     foundingFilled: num(src.foundingFilled, Math.min(filled, foundingMax)),
     foundingMax,
   };
@@ -416,10 +443,12 @@ export function parseChallengeConfig(body: unknown): ChallengeConfig {
   const src = rec(body);
   return {
     maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
+    foundingStallionSlots: num(src.foundingStallionSlots ?? src.foundingWaveSlots ?? src.maxStallionSlots, MAX_STALLION_SLOTS),
+    uncappedStallions: src.uncappedStallions == null ? true : bool(src.uncappedStallions, true),
     stallionAnnualFee: num(src.stallionAnnualFee, DEFAULT_WAVE_FEES.foundingTier3Fee),
-    earlyFoundingFee: num(src.earlyFoundingFee ?? src.early_founding_fee, DEFAULT_WAVE_FEES.earlyFoundingFee),
-    foundingTier2Fee: num(src.foundingTier2Fee ?? src.founding_tier2_fee, DEFAULT_WAVE_FEES.foundingTier2Fee),
-    foundingTier3Fee: num(src.foundingTier3Fee ?? src.founding_tier3_fee ?? src.foundingWaveFee, DEFAULT_WAVE_FEES.foundingTier3Fee),
+    earlyFoundingFee: num(src.earlyFoundingFee ?? src.founding1Fee ?? src.foundingWaveFee ?? src.early_founding_fee, DEFAULT_WAVE_FEES.earlyFoundingFee),
+    foundingTier2Fee: num(src.foundingTier2Fee ?? src.founding2Fee ?? src.founding_tier2_fee, DEFAULT_WAVE_FEES.foundingTier2Fee),
+    foundingTier3Fee: num(src.foundingTier3Fee ?? src.founding3Fee ?? src.founding_tier3_fee, DEFAULT_WAVE_FEES.foundingTier3Fee),
     growthWaveFee: num(src.growthWaveFee ?? src.growth_wave_fee, DEFAULT_WAVE_FEES.growthWaveFee),
     openWaveFee: num(src.openWaveFee ?? src.open_wave_fee, DEFAULT_WAVE_FEES.openWaveFee),
     smallBookMultiplier: num(src.smallBookMultiplier, DEFAULT_WAVE_FEES.smallBookMultiplier),
@@ -706,7 +735,7 @@ export function parseActivityFeed(body: unknown): ChallengeActivityFeed {
 export function parsePricingQuote(body: unknown): PricingQuote {
   const src = rec(body);
   const slotNumber = num(src.slotNumber ?? src.slot_number, 1);
-  const wave = isSlotWaveId(str(src.wave)) ? (str(src.wave) as PricingQuote["wave"]) : waveForFilledCount(Math.max(0, slotNumber - 1));
+  const wave = parseWaveId(src.wave ?? src.currentWave, Math.max(0, slotNumber - 1));
   const bookSize = src.bookSize === "small" || src.bookSize === "commercial" || src.bookSize === "mid" ? src.bookSize : "mid";
   return {
     role: "stallion",

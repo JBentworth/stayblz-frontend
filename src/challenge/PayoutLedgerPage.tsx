@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
-import { fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
+import { fetchChallengeConfig, fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
+import { foundingStallionSlots, stallionsAreUncapped } from "./foundingSlots";
+import { poolSplitCopy } from "./poolSplit";
 import AdminFeeControls from "./AdminFeeControls";
 import AdminVerificationReview from "./AdminVerificationReview";
 import AdminW9Review from "./AdminW9Review";
@@ -13,7 +15,7 @@ import OwnershipVerifyPanel from "./OwnershipVerifyPanel";
 import { ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL, statusWords } from "./ownershipUi";
 import W9PayoutReadiness from "./W9PayoutReadiness";
 import { w9Pill } from "./w9Ui";
-import type { MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
+import type { ChallengeConfig, MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
 
@@ -29,6 +31,7 @@ export default function PayoutLedgerPage() {
   const mockMode = challengeUsesMock();
   const [ledger, setLedger] = useState<PayoutLedger | null>(null);
   const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
+  const [config, setConfig] = useState<ChallengeConfig | null>(null);
   const [mySlots, setMySlots] = useState<MyStallionSlot[]>([]);
   const [error, setError] = useState("");
   const [showTrainer, setShowTrainer] = useState(false);
@@ -43,12 +46,18 @@ export default function PayoutLedgerPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([fetchPayoutLedger(undefined, controller.signal), fetchNominationCatalog(controller.signal), fetchMySlots(controller.signal)])
-      .then(([nextLedger, nextCatalog, nextSlots]) => {
+    Promise.all([
+      fetchPayoutLedger(undefined, controller.signal),
+      fetchNominationCatalog(controller.signal),
+      fetchMySlots(controller.signal),
+      fetchChallengeConfig(controller.signal),
+    ])
+      .then(([nextLedger, nextCatalog, nextSlots, nextConfig]) => {
         if (controller.signal.aborted) return;
         setLedger(nextLedger);
         setCatalog(nextCatalog);
         setMySlots(nextSlots.slots);
+        setConfig(nextConfig);
       })
       .catch((reason) => {
         if (isAbortError(reason, controller.signal)) return;
@@ -92,6 +101,10 @@ export default function PayoutLedgerPage() {
         <h1>Payout ledger</h1>
         <p className="sq-lede">
           Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.
+          {" "}
+          {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}. Quarter Horses and Thoroughbreds share this ledger.
+          Founding {foundingStallionSlots(config)} slots lock the renewal rate
+          {stallionsAreUncapped(config) ? "; stallion enrollment stays open past that wave" : ""}.
         </p>
         {mockMode ? <p className="sq-mock-pill">Mock live data</p> : null}
         <nav className="sq-subnav" aria-label="Challenge pages">

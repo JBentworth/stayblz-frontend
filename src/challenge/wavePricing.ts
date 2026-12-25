@@ -167,12 +167,14 @@ export function quoteStallionFee(
   };
 }
 
-export function foundingSlotsClaimed(filled: number): number {
-  return Math.max(0, Math.min(FOUNDING_WAVE_SIZE, Math.floor(filled)));
+export function foundingSlotsClaimed(filled: number, foundingMax = FOUNDING_WAVE_SIZE): number {
+  if (!Number.isFinite(foundingMax) || foundingMax <= 0) return 0;
+  return Math.max(0, Math.min(foundingMax, Math.floor(filled)));
 }
 
-export function foundingFillPct(filled: number): number {
-  return Math.max(0, Math.min(100, (foundingSlotsClaimed(filled) / FOUNDING_WAVE_SIZE) * 100));
+export function foundingFillPct(filled: number, foundingMax = FOUNDING_WAVE_SIZE): number {
+  if (!Number.isFinite(foundingMax) || foundingMax <= 0) return 0;
+  return Math.max(0, Math.min(100, (foundingSlotsClaimed(filled, foundingMax) / foundingMax) * 100));
 }
 
 export function earlyFoundingSlotsLeft(filled: number): number {
