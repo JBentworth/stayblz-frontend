@@ -17,6 +17,7 @@ import {
   STATUS_LABEL,
   TRANSFER_LABEL,
 } from "./labels";
+import FrozenEmbryos from "./FrozenEmbryos";
 import SchemaNotice from "./SchemaNotice";
 import Walkthrough from "./Walkthrough";
 import type {
@@ -24,6 +25,7 @@ import type {
   EmbryoTransfer,
   EtOutcome,
   Foaling,
+  FrozenEmbryo,
   Mare,
   MareRole,
   Overview,
@@ -40,10 +42,10 @@ import "./reproduction.css";
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "mares", label: "Mares" },
-  { id: "recips", label: "Recip pool" },
-  { id: "et", label: "Embryo transfers" },
   { id: "reminders", label: "Reminders" },
   { id: "foaling", label: "Foaling" },
+  { id: "et-recips", label: "ET & Recips" },
+  { id: "frozen", label: "Frozen Embryos" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -52,7 +54,15 @@ export default function ReproductionPage() {
   const flags = useFeatures();
   const { active } = useWorkspace();
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.some((item) => item.id === params.get("tab")) ? params.get("tab") : "overview") as TabId;
+  const rawTab = params.get("tab");
+  const tab = (
+    rawTab === "et" || rawTab === "recips"
+      ? "et-recips"
+      : TABS.some((item) => item.id === rawTab)
+        ? rawTab
+        : "overview"
+  ) as TabId;
+  const etView = rawTab === "recips" || params.get("view") === "recips" ? "recips" : "transfers";
   const stableId = active?.id ?? "";
   const api = useReproApi(stableId);
   const barn = useBarnInventory();
@@ -64,14 +74,23 @@ export default function ReproductionPage() {
   const [ets, setEts] = useState<EmbryoTransfer[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [pregnancies, setPregnancies] = useState<Pregnancy[]>([]);
+  const [frozen, setFrozen] = useState<FrozenEmbryo[]>([]);
   const [walkOpen, setWalkOpen] = useState(false);
   const navigate = useNavigate();
 
   const load = () => {
     if (!stableId || !flags.reproduction) return;
     setError("");
-    Promise.all([api.overview(), api.mares(), api.recips(), api.embryoTransfers(), api.reminders(), api.pregnancies()])
-      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody]) => {
+    Promise.all([
+      api.overview(),
+      api.mares(),
+      api.recips(),
+      api.embryoTransfers(),
+      api.reminders(),
+      api.pregnancies(),
+      api.frozenEmbryos().catch(() => ({ items: [] as FrozenEmbryo[] })),
+    ])
+      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, frozenBody]) => {
         setSchema(false);
         setOverview(ov);
         setMares(mareBody.mares ?? []);
@@ -79,6 +98,7 @@ export default function ReproductionPage() {
         setEts(etBody.embryoTransfers ?? []);
         setReminders(remBody.reminders ?? []);
         setPregnancies(pregBody.pregnancies ?? []);
+        setFrozen(frozenBody.items ?? []);
       })
       .catch((reason) => {
         if (isSchemaPending(reason)) setSchema(true);
@@ -113,7 +133,7 @@ export default function ReproductionPage() {
         <div>
           <p className="rp-kicker">{active?.name ?? "Stable"} · Reproduction</p>
           <h1>Reproduction & foaling</h1>
-          <p>Mare checks, recipient mares, embryo transfers, reminders, and foaling for this barn.</p>
+          <p>Cooled AI, frozen AI, live cover, mare checks, ultrasound AI, and foaling. Embryo transfer and frozen inventory sit alongside.</p>
         </div>
       </header>
       <nav className="rp-tabs" aria-label="Reproduction views">
@@ -140,20 +160,44 @@ export default function ReproductionPage() {
         />
       ) : null}
       {!schema && tab === "mares" ? <MaresView mares={mares} barn={barn.items ?? []} onEnroll={async (body) => { await api.enroll(body); load(); }} /> : null}
-      {!schema && tab === "recips" ? <RecipView recips={recips} names={names} ets={ets} /> : null}
-      {!schema && tab === "et" ? (
-        <EtView
-          ets={ets}
+      {!schema && tab === "et-recips" ? (
+        <>
+          <div className="rp-tabs" aria-label="Embryo transfer views">
+            <button type="button" className={`rp-tab${etView === "transfers" ? " is-on" : ""}`} onClick={() => setParams({ tab: "et-recips", view: "transfers" })}>Transfers</button>
+            <button type="button" className={`rp-tab${etView === "recips" ? " is-on" : ""}`} onClick={() => setParams({ tab: "et-recips", view: "recips" })}>Recip pool</button>
+          </div>
+          {etView === "recips" ? <RecipView recips={recips} names={names} ets={ets} /> : (
+            <EtView
+              ets={ets}
+              mares={mares}
+              names={names}
+              staff={active?.role === "owner" || active?.role === "manager"}
+              onSave={async (body, id) => {
+                if (id) await api.patchEt(id, body);
+                else await api.createEt(body);
+                load();
+              }}
+              onBill={async (et) => {
+                await api.charge({ memberHorseId: et.donorHorseId, presetId: "et_transfer", embryoTransferId: et.id });
+                load();
+              }}
+            />
+          )}
+        </>
+      ) : null}
+      {!schema && tab === "frozen" ? (
+        <FrozenEmbryos
+          items={frozen}
           mares={mares}
-          names={names}
-          staff={active?.role === "owner" || active?.role === "manager"}
+          recips={recips}
+          inStorageCount={overview?.frozenEmbryosInStorage ?? frozen.filter((item) => item.status === "in_storage").length}
           onSave={async (body, id) => {
-            if (id) await api.patchEt(id, body);
-            else await api.createEt(body);
+            if (id) await api.patchFrozenEmbryo(id, body);
+            else await api.createFrozenEmbryo(body);
             load();
           }}
-          onBill={async (et) => {
-            await api.charge({ memberHorseId: et.donorHorseId, presetId: "et_transfer", embryoTransferId: et.id });
+          onTransfer={async (id, body) => {
+            await api.transferFrozenEmbryo(id, body);
             load();
           }}
         />
@@ -217,22 +261,18 @@ function OverviewView({
   const reminders = overview?.upcomingReminders ?? [];
   return (
     <>
+      <section className="rp-quick" aria-label="Quick actions">
+        <button type="button" className="rp-btn is-primary" onClick={onCheck}>Log Mare Check</button>
+        <button type="button" className="rp-btn" onClick={onWalk}>Live Ultrasound AI</button>
+        <button type="button" className="rp-btn" onClick={onShare}>Share Client Update</button>
+      </section>
       <section className="rp-kpis" aria-label="Reproduction at a glance">
         <article className="rp-kpi gx-glass"><span>Active mares</span><strong>{overview?.activeMares ?? "…"}</strong></article>
         <article className="rp-kpi gx-glass"><span>Checks due</span><strong>{overview?.maresDueForCheckToday ?? "…"}</strong></article>
-        <article className="rp-kpi gx-glass"><span>Open / synced recips</span><strong>{overview?.openSyncedRecips ?? "…"}</strong></article>
-        <article className="rp-kpi gx-glass"><span>Active ETs</span><strong>{overview?.activeEmbryoTransfers ?? "…"}</strong></article>
         <article className="rp-kpi gx-glass"><span>In foal</span><strong>{overview?.inFoalCount ?? "…"}</strong></article>
         <article className="rp-kpi gx-glass"><span>Foal watch</span><strong>{overview?.foalWatchCount ?? "…"}</strong></article>
-        <article className="rp-kpi gx-glass"><span>Upcoming reminders</span><strong>{reminders.length}</strong></article>
-      </section>
-      <section className="rp-card gx-glass">
-        <h2>Quick actions</h2>
-        <div className="rp-actions">
-          <button type="button" className="rp-btn is-primary" onClick={onCheck}>Log Mare Check</button>
-          <button type="button" className="rp-btn" onClick={onWalk}>Live Ultrasound AI</button>
-          <button type="button" className="rp-btn" onClick={onShare}>Share Client Update</button>
-        </div>
+        <article className="rp-kpi gx-glass"><span>Frozen embryos</span><strong>{overview?.frozenEmbryosInStorage ?? "…"}</strong></article>
+        <article className="rp-kpi gx-glass"><span>Open recips</span><strong>{overview?.openSyncedRecips ?? "…"}</strong></article>
       </section>
       <section className="rp-card gx-glass">
         <h2>Urgent windows</h2>

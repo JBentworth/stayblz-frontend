@@ -45,11 +45,13 @@ export const RECIP_LABEL: Record<RecipStatus, string> = {
 };
 
 export const METHOD_LABEL: Record<BreedingMethod, string> = {
-  live_cover: "Live cover",
+  live_cover: "Direct / Live Cover",
   cooled_ai: "Cooled AI",
   frozen_ai: "Frozen AI",
   embryo_transfer: "Embryo transfer",
 };
+
+export const METHOD_ORDER: BreedingMethod[] = ["live_cover", "cooled_ai", "frozen_ai", "embryo_transfer"];
 
 export const INDUCTION_LABEL: Record<InductionAgent, string> = {
   none: "None",
@@ -132,6 +134,27 @@ export const ALERT_LABEL: Record<AlertLevel, string> = {
   normal: "Normal",
   watching: "Watching",
   imminent: "Imminent",
+};
+
+export const FROZEN_ORIGIN_LABEL: Record<"icsi" | "flushed_frozen" | "purchased", string> = {
+  icsi: "ICSI",
+  flushed_frozen: "Flushed & frozen",
+  purchased: "Purchased",
+};
+
+export const FROZEN_STATUS_LABEL: Record<"in_storage" | "shipped" | "thawed" | "transferred" | "sold" | "discarded", string> = {
+  in_storage: "In storage",
+  shipped: "Shipped",
+  thawed: "Thawed",
+  transferred: "Transferred",
+  sold: "Sold",
+  discarded: "Discarded",
+};
+
+export const FROZEN_SEX_LABEL: Record<"unknown" | "colt" | "filly", string> = {
+  unknown: "Sex unknown",
+  colt: "Colt",
+  filly: "Filly",
 };
 
 export const SHARE_LABEL: Record<ShareType, string> = {

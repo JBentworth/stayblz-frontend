@@ -273,7 +273,42 @@ export type Overview = {
   activeEmbryoTransfers: number;
   inFoalCount: number;
   foalWatchCount: number;
+  frozenEmbryosInStorage?: number;
   upcomingReminders: Reminder[];
+};
+
+export type FrozenOrigin = "icsi" | "flushed_frozen" | "purchased";
+export type FrozenSex = "unknown" | "colt" | "filly";
+export type FrozenStatus = "in_storage" | "shipped" | "thawed" | "transferred" | "sold" | "discarded";
+export type FrozenGrade = "1" | "2" | "3" | "4" | null;
+
+export type FrozenEmbryo = {
+  id: string;
+  stableId: string;
+  ownership: "stable" | "client";
+  billingClientId: string | null;
+  clientName: string;
+  donorHorseId: string | null;
+  donorMareName: string;
+  stallionId: string | null;
+  stallionName: string;
+  origin: FrozenOrigin;
+  grade: FrozenGrade;
+  stage: string;
+  sex: FrozenSex;
+  freezeDate: string | null;
+  labName: string;
+  storageFacility: string;
+  tankName: string;
+  canister: string;
+  caneCode: string;
+  strawId: string;
+  status: FrozenStatus;
+  embryoTransferId: string | null;
+  acquisitionCostCents: number | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type BillingPreset = {

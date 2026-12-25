@@ -42,6 +42,7 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
         activeEmbryoTransfers: 0,
         inFoalCount: 0,
         foalWatchCount: 0,
+        frozenEmbryosInStorage: 2,
         upcomingReminders: [{ id: "r1", memberHorseId: horseId, reminderType: "mare_check", title: "Check Silver Mare", dueAt: "2026-12-25T16:00:00.000Z", status: "pending", notes: "", cycleId: null, pregnancyId: null, sentAt: null, createdAt: "2026-12-24T12:00:00.000Z" }],
       });
     }
@@ -73,6 +74,38 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
       return json({ presets: [{ id: "palp_ultrasound", label: "Palpation / ultrasound", category: "breeding", unitCents: 7500, description: "Mare palpation and ultrasound" }] });
     }
     if (path === "/api/workspace/reproduction/shares") return json({ shares: [] });
+    if (path === "/api/workspace/reproduction/frozen-embryos") {
+      return json({
+        items: [{
+          id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          stableId,
+          ownership: "stable",
+          billingClientId: null,
+          clientName: "",
+          donorHorseId: horseId,
+          donorMareName: "Silver Mare",
+          stallionId: null,
+          stallionName: "Dash stallion",
+          origin: "icsi",
+          grade: "1",
+          stage: "blastocyst",
+          sex: "filly",
+          freezeDate: "2026-11-02",
+          labName: "North Lab",
+          storageFacility: "Barn tank room",
+          tankName: "Tank A",
+          canister: "2",
+          caneCode: "C-14",
+          strawId: "S-3",
+          status: "in_storage",
+          embryoTransferId: null,
+          acquisitionCostCents: null,
+          notes: "",
+          createdAt: "2026-11-02T12:00:00.000Z",
+          updatedAt: "2026-11-02T12:00:00.000Z",
+        }],
+      });
+    }
     if (path.startsWith("/api/messages")) return json({ personal: 0, alerts: [], alertsUnread: 0, conversations: [] });
     if (path === "/api/feed") return json({ posts: [] });
     if (path === "/api/team-messages") return json({ conversations: [] });
@@ -96,8 +129,14 @@ test("workspace and reproduction overview load from the staff API", async ({ pag
   await expect(page.getByRole("link", { name: "Reproduction" }).first()).toBeVisible();
   await page.getByRole("link", { name: "Reproduction" }).first().click();
   await expect(page.getByRole("heading", { name: "Reproduction & foaling" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible();
   await expect(page.getByText("Active mares")).toBeVisible();
+  await expect(page.getByText("Frozen embryos", { exact: true })).toBeVisible();
   await expect(page.getByText("Check Silver Mare")).toBeVisible();
+  await page.getByRole("button", { name: "Frozen Embryos" }).click();
+  await expect(page.getByRole("heading", { name: "ICSI & frozen embryos" })).toBeVisible();
+  await expect(page.getByText("Silver Mare × Dash stallion")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thaw & Transfer to Recip" })).toBeVisible();
   await page.getByRole("button", { name: "Mares" }).click();
   await expect(page.getByRole("link", { name: /Silver Mare/ })).toBeVisible();
   await page.getByRole("link", { name: /Silver Mare/ }).click();
@@ -146,6 +185,34 @@ test("a public share link shows the client report without signing in", async ({ 
   await expect(page.getByRole("heading", { name: "Silver Mare pregnancy report" })).toBeVisible();
   await expect(page.getByText("Heartbeat confirmed this morning.")).toBeVisible();
   await expect(page.getByText("Test stable")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn note" })).toBeVisible();
+  await expect(page.getByText("Continue to dashboardDashboard")).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("reproduction overview and frozen embryos fit a 390px phone", async ({ page }) => {
+  await mockBarn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction");
+  await expect(page.getByRole("heading", { name: "Reproduction & foaling" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Reproduction views" });
+  await expect(tabs).toBeVisible();
+  const tabBox = await tabs.evaluate((el) => ({ wrap: getComputedStyle(el).flexWrap, overflow: getComputedStyle(el).overflowX }));
+  expect(tabBox.wrap).toBe("nowrap");
+  expect(tabBox.overflow).toBe("auto");
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Frozen Embryos" }).click();
+  await expect(page.getByRole("heading", { name: "ICSI & frozen embryos" })).toBeVisible();
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "ET & Recips" }).click();
+  await expect(page.getByRole("button", { name: "Recip pool" })).toBeVisible();
+  await page.getByRole("button", { name: "Mares" }).click();
+  await page.getByRole("link", { name: /Silver Mare/ }).click();
+  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });

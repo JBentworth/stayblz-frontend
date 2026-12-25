@@ -8,6 +8,7 @@ import type {
   Cycle,
   EmbryoTransfer,
   Foaling,
+  FrozenEmbryo,
   Mare,
   MareDetail,
   Media,
@@ -110,6 +111,20 @@ export function useReproApi(stableId: string) {
     createShare: (body: Record<string, unknown>) =>
       post<{ share: Share; sharePath: string; emailSent: boolean; smsSent: boolean }>("/shares", body),
     revokeShare: (id: string) => post<{ share: Share }>(`/shares/${encodeURIComponent(id)}/revoke`, {}),
+    frozenEmbryos: (query: { status?: string; ownership?: string; origin?: string } = {}, signal?: AbortSignal) => {
+      const params = new URLSearchParams();
+      if (query.status) params.set("status", query.status);
+      if (query.ownership) params.set("ownership", query.ownership);
+      if (query.origin) params.set("origin", query.origin);
+      const suffix = params.toString() ? `?${params}` : "";
+      return get<{ items: FrozenEmbryo[] }>(`/frozen-embryos${suffix}`, signal);
+    },
+    createFrozenEmbryo: (body: Record<string, unknown>) => post<{ item: FrozenEmbryo }>("/frozen-embryos", body),
+    patchFrozenEmbryo: (id: string, body: Record<string, unknown>) =>
+      patch<{ item: FrozenEmbryo }>(`/frozen-embryos/${encodeURIComponent(id)}`, body),
+    deleteFrozenEmbryo: (id: string) => del<{ ok: true }>(`/frozen-embryos/${encodeURIComponent(id)}`),
+    transferFrozenEmbryo: (id: string, body: { recipHorseId: string; transferDate: string; notes?: string }) =>
+      post<{ item: FrozenEmbryo; transfer: EmbryoTransfer }>(`/frozen-embryos/${encodeURIComponent(id)}/transfer`, body),
   };
   }, [stableId]);
 }

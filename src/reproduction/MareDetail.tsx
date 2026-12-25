@@ -20,6 +20,7 @@ import {
   CYCLE_LABEL,
   INDUCTION_LABEL,
   METHOD_LABEL,
+  METHOD_ORDER,
   PREG_LABEL,
   ROLE_LABEL,
   STATUS_LABEL,
@@ -232,7 +233,7 @@ export default function MareDetail({ horseId }: { horseId: string }) {
           <div className="rp-field">
             <label htmlFor="rp-method">Breeding method for timing</label>
             <select id="rp-method" value={method} onChange={(e) => setMethod(e.target.value as BreedingMethod)}>
-              {Object.entries(METHOD_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              {METHOD_ORDER.map((id) => <option key={id} value={id}>{METHOD_LABEL[id]}</option>)}
             </select>
           </div>
           <div className="rp-field">
@@ -548,7 +549,7 @@ function CycleEditor({
             <div className="rp-field">
               <label htmlFor="rp-bm">Breeding method</label>
               <select id="rp-bm" value={breedingMethod} onChange={(e) => setBreedingMethod(e.target.value as BreedingMethod)}>
-                {Object.entries(METHOD_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                {METHOD_ORDER.map((id) => <option key={id} value={id}>{METHOD_LABEL[id]}</option>)}
               </select>
             </div>
             <div className="rp-field">

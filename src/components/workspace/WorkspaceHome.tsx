@@ -223,7 +223,7 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
             <Link className="ws-module gx-glass" to="/workspace/reproduction">
               <span className="ws-mod-copy">
                 <h3>Reproduction</h3>
-                <p>Mare checks, recipient mares, embryo transfers, foaling, and client reports.</p>
+                <p>AI and live cover, mare checks, ultrasound AI, foaling, and client reports.</p>
               </span>
               <span className="ws-go" aria-hidden="true">→</span>
             </Link>

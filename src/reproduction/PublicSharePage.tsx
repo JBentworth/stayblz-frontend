@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import PublicFooter from "../components/PublicFooter";
-import PublicHeader, { PublicAmbient } from "../components/PublicHeader";
+import { PublicAmbient } from "../components/PublicHeader";
+import Brand from "../components/Brand";
+import ThemeSwitch from "../components/ThemeSwitch";
+import { useAuth } from "../auth";
 import { ApiError } from "../api";
 import { loadPublicReport, publicMediaUrl } from "./api";
 import { isSchemaPending } from "./errors";
@@ -14,6 +17,7 @@ import "../pages/landing.css";
 
 export default function PublicSharePage() {
   const { token = "" } = useParams();
+  const { user } = useAuth();
   const [report, setReport] = useState<PublicReport | null>(null);
   const [missing, setMissing] = useState(false);
   const [schema, setSchema] = useState(false);
@@ -40,7 +44,16 @@ export default function PublicSharePage() {
   return (
     <div className="rp-share gx-layer">
       <PublicAmbient />
-      <PublicHeader />
+      <header className="rp-share-bar gx-glass">
+        <Link className="rp-share-brand" to={user ? "/dashboard" : "/"} aria-label="Stayblz">
+          <Brand />
+          <span>STAYBLZ</span>
+        </Link>
+        <div className="rp-actions">
+          <ThemeSwitch />
+          {user ? <Link className="rp-btn" to="/dashboard">Dashboard</Link> : <Link className="rp-btn" to="/login">Log in</Link>}
+        </div>
+      </header>
       <article className="rp-share-card gx-glass">
         {schema ? <SchemaNotice /> : null}
         {missing ? (
@@ -56,10 +69,15 @@ export default function PublicSharePage() {
             <p className="rp-kicker">{report.stableName}</p>
             <h1>{report.title}</h1>
             <p className="rp-muted">{SHARE_LABEL[report.reportType]} · {report.mare.name}{report.mare.breed ? ` · ${report.mare.breed}` : ""}{report.mare.color ? ` · ${report.mare.color}` : ""}</p>
-            {report.customNote ? <p>{report.customNote}</p> : null}
+            {report.customNote ? (
+              <section className="rp-share-note">
+                <h2>Barn note</h2>
+                <p>{report.customNote}</p>
+              </section>
+            ) : null}
             {report.breeding ? (
-              <section>
-                <h2>Breeding</h2>
+              <section className="rp-share-section">
+                <h2>Breeding details</h2>
                 <p>
                   {report.breeding.stallionName || "Stallion"} · {METHOD_LABEL[report.breeding.breedingMethod as keyof typeof METHOD_LABEL] ?? report.breeding.breedingMethod}
                 </p>
@@ -70,8 +88,8 @@ export default function PublicSharePage() {
               </section>
             ) : null}
             {report.pregnancy ? (
-              <section>
-                <h2>Pregnancy</h2>
+              <section className="rp-share-section">
+                <h2>Pregnancy / expected foaling</h2>
                 <p>{PREGNANCY_STATE_LABEL[report.pregnancy.status]} · Sire {report.pregnancy.stallionName || "—"}</p>
                 <p className="rp-muted">
                   Conception {showDay(report.pregnancy.conceptionDate)} · Expected foaling {showDay(report.pregnancy.expectedFoalingDate)} · Foal watch {showDay(report.pregnancy.foalWatchStartDate)}
@@ -79,7 +97,7 @@ export default function PublicSharePage() {
               </section>
             ) : null}
             {report.foaling ? (
-              <section>
+              <section className="rp-share-section">
                 <h2>Foaling</h2>
                 <p>
                   {showWhen(report.foaling.foaledAt)} · {report.foaling.foalSex || "Foal"} {report.foaling.foalColor}
@@ -91,7 +109,7 @@ export default function PublicSharePage() {
               </section>
             ) : null}
             {report.checks.length ? (
-              <section>
+              <section className="rp-share-section">
                 <h2>Mare checks</h2>
                 <ul className="rp-list">
                   {report.checks.map((check) => (
@@ -109,7 +127,7 @@ export default function PublicSharePage() {
               </section>
             ) : null}
             {report.media.length ? (
-              <section>
+              <section className="rp-share-section">
                 <h2>Ultrasound photos</h2>
                 <div className="rp-gallery">
                   {report.media.map((item) => (
