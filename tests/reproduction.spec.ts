@@ -703,7 +703,7 @@ test("recording a foaling stores and shows the foaling date", async ({ page }) =
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel("Stallion (In foal to)")).toBeVisible();
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
   await expect(page.getByLabel("Foaling date")).toBeVisible();
   await page.getByLabel("Foaling date").fill("2027-02-02");
   await page.getByRole("button", { name: "Record foaling" }).click();
@@ -866,7 +866,11 @@ test("breeding calendar stays on the mares tab and excludes foaling dates", asyn
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
   await expect(sheet.getByText("Dash stallion")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Open mare" })).toHaveAttribute("href", `/workspace/reproduction/mares/${horseId}`);
+  await sheet.getByRole("button", { name: "View Mare" }).click();
+  const mareSheet = page.getByRole("dialog", { name: "Mare profile" });
+  await expect(mareSheet).toBeVisible();
+  await expect(mareSheet.getByRole("link", { name: "View full mare record" })).toHaveAttribute("href", `/workspace/reproduction/mares/${horseId}`);
+  await mareSheet.getByRole("button", { name: "Close" }).click();
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: "Foaling" }).click();
@@ -892,7 +896,7 @@ test("foaling calendar highlights live foaling dates and jumps to the next foali
   await page.getByRole("button", { name: /Silver Mare/ }).first().click();
   const sheet = page.getByRole("dialog", { name: "Foaling event" });
   await expect(sheet.getByText("LIVE FOALING DATE Feb 5, 2028")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Open mare" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "View Mare" })).toBeVisible();
 });
 
 test("breeding and foaling calendars use a phone agenda at 390px", async ({ page }) => {
@@ -922,7 +926,7 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   const card = page.locator(".rp-schedule-card").filter({ hasText: "Silver Mare" });
   await expect(card.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
   await expect(card.getByText("Client Mare")).toBeVisible();
-  await expect(card.getByRole("link", { name: "Open mare" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "View Mare" })).toBeVisible();
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
@@ -935,7 +939,7 @@ test("foaling master schedule searches, filters, and shows client mare dates", a
   await page.getByRole("tab", { name: "Master Schedule" }).click();
   const table = page.getByRole("table");
   await expect(table).toBeVisible();
-  await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
+  await expect(table.getByRole("button", { name: "Silver Mare" })).toBeVisible();
   await expect(table.getByText("Client Mare")).toBeVisible();
   await expect(table.getByText("Dash stallion")).toBeVisible();
   await expect(table.getByText("Mar 1, 2027")).toBeVisible();
@@ -948,7 +952,118 @@ test("foaling master schedule searches, filters, and shows client mare dates", a
   await page.getByLabel("Foaling status").selectOption("foaled");
   await expect(page.getByText("No mares match this search.")).toBeVisible();
   await page.getByLabel("Foaling status").selectOption("in_foal");
-  await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
+  await expect(table.getByRole("button", { name: "Silver Mare" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Breeding Calendar" })).toHaveCount(0);
+});
+
+const TINY_JPEG = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+  "base64",
+);
+
+test("foaling cards and reminders show mare photos, recip badges, and View Mare", async ({ page }) => {
+  await mockBarn(page);
+  const pregnancyId = "99999999-9999-4999-8999-999999999999";
+  await page.route("**/api/inventory", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          id: horseId,
+          horseName: "Remember Mia Rose",
+          sex: "Mare",
+          breed: "Quarter Horse",
+          status: "Breeding",
+          ownership: "stable",
+          photoVersion: "v3",
+          ownerHorseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/inventory-photos/**", (route) =>
+    route.fulfill({ status: 200, contentType: "image/jpeg", body: TINY_JPEG }),
+  );
+  await page.route("**/api/community/horses/**", (route) =>
+    route.fulfill({ json: { horse: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Remember Mia Rose", coverImageId: "cover-mia" } } }),
+  );
+  await page.route("**/api/workspace/reproduction/mares", (route) =>
+    route.fulfill({
+      json: {
+        mares: [{
+          ...mare,
+          horseName: "Remember Mia Rose",
+          ownerHorseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          reproductiveStatus: "in_foal",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/pregnancies", (route) =>
+    route.fulfill({
+      json: {
+        pregnancies: [{
+          id: pregnancyId,
+          carryingHorseId: horseId,
+          donorHorseId: horseId,
+          stallionId: null,
+          stallionName: "Open Me a Corona",
+          cycleId: null,
+          embryoTransferId: null,
+          conceptionDate: "2026-03-14",
+          expectedFoalingDate: "2027-02-19",
+          foalWatchStartDate: "2027-01-30",
+          status: "in_foal",
+          notes: "",
+          createdAt: "2026-03-14T12:00:00.000Z",
+          updatedAt: "2026-03-14T12:00:00.000Z",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/reminders", (route) =>
+    route.fulfill({
+      json: {
+        reminders: [{
+          id: "r-mia",
+          memberHorseId: horseId,
+          reminderType: "custom",
+          title: "Remember Mia Rose — 2nd Pre-Foaling Shot [Recip 573 (#22)]",
+          dueAt: "2027-01-07T17:00:00.000Z",
+          status: "pending",
+          notes: "",
+          cycleId: null,
+          pregnancyId,
+          sentAt: null,
+          createdAt: "2026-12-01T12:00:00.000Z",
+        }],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("button", { name: "View Mare" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Recip: 573 (#22)")).toBeVisible();
+  await expect(page.locator(".rp-mare-thumb img")).toBeVisible();
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "View Mare" }).click();
+  const drawer = page.getByRole("dialog", { name: "Mare profile" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Remember Mia Rose" })).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "My Horse profile" })).toHaveAttribute("href", "/community/horses/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await expect(drawer.getByLabel("Collar #")).toBeVisible();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Reminders" }).click();
+  await expect(page.getByText("Remember Mia Rose — 2nd Pre-Foaling Shot [Recip 573 (#22)]")).toBeVisible();
+  await expect(page.getByText("Recip: 573 (#22)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "View Mare" })).toBeVisible();
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("button", { name: "View Mare" })).toBeVisible({ timeout: 20_000 });
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
 });
 

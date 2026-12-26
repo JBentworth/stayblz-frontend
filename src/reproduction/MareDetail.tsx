@@ -3,8 +3,13 @@ import { Link, useSearchParams } from "react-router-dom";
 import { stallionsApi } from "../components/stallions/api";
 import type { MyStallion } from "../components/stallions/types";
 import { useWorkspace } from "../workspace";
+import { useBarnInventory } from "../barnInventory";
 import { useReproApi } from "./api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import { MarePhotosProvider, useMarePhotos } from "./MarePhotos";
+import MareThumb from "./MareThumb";
+import { myHorseProfilePath } from "./marePhoto";
+import type { Mare } from "./types";
 import {
   calendarDay,
   cleanDays,
@@ -115,8 +120,35 @@ function draftFrom(check: Check): CheckDraft {
 export default function MareDetail({ horseId }: { horseId: string }) {
   const { active } = useWorkspace();
   const stableId = active?.id ?? "";
+  const api = useReproApi(stableId);
+  const barn = useBarnInventory();
+  const [mares, setMares] = useState<Mare[]>([]);
+
+  useEffect(() => {
+    if (!stableId) return;
+    api.mares().then((body) => setMares(body.mares ?? [])).catch(() => setMares([]));
+  }, [api, stableId]);
+
+  return (
+    <MarePhotosProvider
+      stableId={stableId}
+      mares={mares}
+      recips={[]}
+      barn={barn.items ?? []}
+      apiPatchMare={(id, body) => api.patchMare(id, body)}
+      onBarnReload={() => barn.reload()}
+    >
+      <MareDetailBody horseId={horseId} />
+    </MarePhotosProvider>
+  );
+}
+
+function MareDetailBody({ horseId }: { horseId: string }) {
+  const { active } = useWorkspace();
+  const stableId = active?.id ?? "";
   const staff = active?.role === "owner" || active?.role === "manager";
   const api = useReproApi(stableId);
+  const photos = useMarePhotos();
   const [data, setData] = useState<MareDetailData | null>(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<CheckDraft>(emptyCheck);
@@ -202,15 +234,27 @@ export default function MareDetail({ horseId }: { horseId: string }) {
   return (
     <div className="rp-page">
       <header className="rp-head gx-glass">
+        <div className="rp-mare-drawer-hero">
+          <MareThumb
+            name={mare.horseName}
+            src={photos.photoFor(mare.memberHorseId, mare)}
+            size={88}
+            camera
+            onUpload={(file) => void photos.uploadMarePhoto(mare, file)}
+          />
         <div>
           <p className="rp-kicker">Mare detail</p>
           <h1>{mare.horseName}</h1>
           <HorsePedigreeLine horse={mare} wrap />
+          {myHorseProfilePath(mare.ownerHorseId) ? (
+            <p><Link to={myHorseProfilePath(mare.ownerHorseId)!}>My Horse profile</Link></p>
+          ) : null}
           <p>
             {ROLE_LABEL[mare.role]} · {STATUS_LABEL[mare.reproductiveStatus]}
             {mare.ownership === "client" && mare.clientName ? ` · ${mare.clientName}` : " · Stable-owned"}
           </p>
           <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
+        </div>
         </div>
         <div className="rp-actions">
           <Link className="rp-btn" to="/workspace/reproduction?tab=mares">All mares</Link>
@@ -912,7 +956,7 @@ function PregnancyCard({
           </button>
         </div>
       ) : null}
-      <Link className="rp-btn" to={`/workspace/reproduction?tab=foaling&pregnancy=${pregnancy.id}`}>Open foaling board</Link>
+      <Link className="rp-btn" to={`/workspace/reproduction?tab=foaling&pregnancy=${pregnancy.id}`}>View foaling details</Link>
     </section>
   );
 }
