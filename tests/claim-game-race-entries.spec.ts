@@ -267,14 +267,14 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
   await page.getByRole("button", { name: "Filters" }).click();
   await expect(filters.getByRole("button", { name: "Show 22 horses" })).toBeVisible();
 
-  await filters.getByRole("radio", { name: "Mares & Fillies" }).click();
+  await filters.getByRole("radio", { name: "Fillies & Mares" }).click();
   await expect(filters.getByRole("button", { name: "Show 1 horse" })).toBeVisible();
   await filters.getByRole("button", { name: "Show 1 horse" }).click();
   await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sex") === "fm")).toBe(true);
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
   await expect(page.getByText("Runner 1", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Filters" }).click();
-  await filters.getByRole("radio", { name: "Colts & Entires" }).click();
+  await filters.getByRole("radio", { name: "Intact Males" }).click();
   await expect(filters.getByRole("button", { name: /Show \d+ horses/ })).toBeVisible();
   await filters.getByRole("button", { name: /Show/ }).click();
   await expect(page.getByText("Hot Filly", { exact: true })).toHaveCount(0);

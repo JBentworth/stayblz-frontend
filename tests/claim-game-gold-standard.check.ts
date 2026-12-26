@@ -4,6 +4,7 @@ import { auctionSalesView, commercialValueView, entryScore } from "../src/claim-
 import { parseEntry, parseWatchlist } from "../src/claim-game/parse.ts";
 import {
   clampMinScore,
+  describeRaceFilters,
   entryMatchesRaceQuery,
   minScoreReadout,
   presentRacePage,
@@ -76,7 +77,7 @@ test("Comps pending stays only when no sale data is on file", () => {
   assert.equal(commercialValueView(pending!)?.label, "Comps pending");
 });
 
-test("Race Entries minimum score and optional claimers filter client-side", () => {
+test("Race Entries minimum score and optional claimers keep server rows when a score is omitted", () => {
   const board = parseBoard({
     entries: [
       { id: "hot", horseName: "Hot Filly", claimingPrice: 8000, stayblzScore: 82, isOptionalClaiming: false, raceDate: "2026-12-22" },
@@ -95,10 +96,22 @@ test("Race Entries minimum score and optional claimers filter client-side", () =
   assert.equal(entryMatchesRaceQuery(optional, { limit: 15, offset: 0, sort: "hottest", minScore: 60 }), true);
   assert.equal(entryMatchesRaceQuery(board!.orderedEntries.find((entry) => entry.horseName === "Low Colt")!, { limit: 15, offset: 0, sort: "hottest", minScore: 60 }), false);
   assert.equal(entryMatchesRaceQuery(board!.orderedEntries.find((entry) => entry.horseName === "Unscored")!, { limit: 15, offset: 0, sort: "hottest", minScore: 0 }), true);
-  assert.equal(entryMatchesRaceQuery(board!.orderedEntries.find((entry) => entry.horseName === "Unscored")!, { limit: 15, offset: 0, sort: "hottest", minScore: 60 }), false);
+  assert.equal(entryMatchesRaceQuery(board!.orderedEntries.find((entry) => entry.horseName === "Unscored")!, { limit: 15, offset: 0, sort: "hottest", minScore: 60 }), true);
   assert.equal(presentRacePage(board!, { limit: 15, offset: 0, sort: "hottest", minScore: 60 }).entries.map((entry) => entry.horseName).sort().join(","), "Hot Filly,Optional Mare");
   assert.equal(presentRacePage(board!, { limit: 15, offset: 0, sort: "hottest", optionalClaim: "straight" }).entries.some((entry) => entry.horseName === "Optional Mare"), false);
   assert.deepEqual(presentRacePage(board!, { limit: 15, offset: 0, sort: "hottest", optionalClaim: "optional" }).entries.map((entry) => entry.horseName), ["Optional Mare"]);
+  const serverPage = parseBoard({
+    entries: [
+      { id: "hot", horseName: "Hot Filly", claimingPrice: 8000, stayblzScore: 82, isOptionalClaiming: false, raceDate: "2026-12-22" },
+      { id: "opt", horseName: "Optional Mare", claimingPrice: 10000, stayblzScore: 64, isOptionalClaiming: true, raceDate: "2026-12-22" },
+    ],
+    totalEntries: 40,
+    hasMore: true,
+  });
+  const paged = presentRacePage(serverPage!, { limit: 15, offset: 0, sort: "hottest", minScore: 60 });
+  assert.equal(paged.serverPaged, true);
+  assert.equal(paged.total, 40);
+  assert.equal(paged.entries.map((entry) => entry.horseName).join(","), "Hot Filly,Optional Mare");
 });
 
 test("score slider and optional claimers round-trip through the Race Entries query", () => {
@@ -123,11 +136,23 @@ test("score slider and optional claimers round-trip through the Race Entries que
   assert.equal(choice.minScore, 60);
   assert.equal(choice.optionalClaim, "straight");
   const query = new URLSearchParams(raceEntriesQuery({ limit: 15, offset: 0, sort: "hottest", minScore: 60, optionalClaim: "optional" }));
+  assert.equal(query.get("limit"), "15");
+  assert.equal(query.get("offset"), "0");
   assert.equal(query.get("minScore"), "60");
+  assert.equal(query.get("optionalClaiming"), "optional");
   assert.equal(query.get("optionalOnly"), "1");
-  const excluded = new URLSearchParams(raceEntriesQuery({ limit: 15, offset: 0, sort: "hottest", optionalClaim: "straight" }));
+  const excluded = new URLSearchParams(raceEntriesQuery({ limit: 15, offset: 15, sort: "hottest", minScore: 60, optionalClaim: "straight" }));
+  assert.equal(excluded.get("limit"), "15");
+  assert.equal(excluded.get("offset"), "15");
+  assert.equal(excluded.get("optionalClaiming"), "straight");
   assert.equal(excluded.get("excludeOptional"), "1");
   assert.equal(raceEntriesQuery({ limit: 15, offset: 0, sort: "hottest" }), "days=14&limit=15&offset=0&sort=hottest");
+});
+
+test("Race Entries sex filter labels match the score-card tracks", () => {
+  assert.deepEqual(describeRaceFilters({ limit: 15, offset: 0, sort: "hottest", sex: "fm" }), ["Fillies & Mares"]);
+  assert.deepEqual(describeRaceFilters({ limit: 15, offset: 0, sort: "hottest", sex: "ce" }), ["Intact Males"]);
+  assert.deepEqual(describeRaceFilters({ limit: 15, offset: 0, sort: "hottest", sex: "gelding" }), ["Geldings"]);
 });
 
 test("score-card sex tracks and duplicate factor notes stay readable", () => {

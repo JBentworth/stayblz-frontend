@@ -124,7 +124,7 @@ async function applyJasonFilters(page: Page) {
   await page.getByRole("button", { name: "Filters" }).click();
   const filters = page.getByRole("dialog", { name: "Filters" });
   await filters.getByRole("radio", { name: "Claiming only" }).click();
-  await filters.getByRole("radio", { name: "Mares & Fillies" }).click();
+  await filters.getByRole("radio", { name: "Fillies & Mares" }).click();
   await filters.getByRole("button", { name: "Own black type" }).click();
   await filters.getByRole("button", { name: "1st-dam black type" }).click();
   await expect(filters.getByRole("button", { name: /Show \d+ horses?/ })).toBeVisible();
@@ -134,7 +134,7 @@ async function applyJasonFilters(page: Page) {
   await expect(page.locator(".cg-entries-head .cg-copy")).toContainText("12 horses");
   await expect(page.locator(".cg-entries-head .cg-copy")).toContainText("hottest claims first");
   await expect(page.getByLabel("Active filters")).toContainText("Claiming only");
-  await expect(page.getByLabel("Active filters")).toContainText("Mares & Fillies");
+  await expect(page.getByLabel("Active filters")).toContainText("Fillies & Mares");
   await expect(page.getByLabel("Active filters")).toContainText("Own black type");
   await expect(page.getByLabel("Active filters")).toContainText("1st-dam black type");
   await expect(page).toHaveURL(/race=claiming/);
@@ -164,7 +164,7 @@ async function assertRestored(page: Page, scrollBefore: number) {
   await expect(page.locator(".cg-entries-head .cg-copy")).toContainText("12 horses");
   await expect(page.locator(".cg-entries-head .cg-copy")).not.toContainText("20 horses");
   await expect(page.getByLabel("Active filters")).toContainText("Claiming only");
-  await expect(page.getByLabel("Active filters")).toContainText("Mares & Fillies");
+  await expect(page.getByLabel("Active filters")).toContainText("Fillies & Mares");
   await expect(page.getByText("Filter Mare 8", { exact: true })).toBeVisible();
   await expect(page.getByText("Decoy Colt 1", { exact: true })).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(80);

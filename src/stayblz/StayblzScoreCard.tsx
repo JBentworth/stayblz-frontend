@@ -2,19 +2,32 @@ import { useState } from "react";
 import { formatStayblzSexTrack, pointsLabel, sameFactorText, type StayblzScoreView } from "./stayblzScore";
 import "./stayblz-score.css";
 
+function sameClaimText(left: string, right: string): boolean {
+  const a = left.replace(/\s+/g, " ").trim().toLowerCase();
+  const b = right.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!a || !b) return false;
+  return a === b || a.startsWith(b) || b.startsWith(a);
+}
+
 export default function StayblzScoreCard({
   view,
   horseName,
   compact = false,
   expandable = false,
+  hideClaimingBasis = false,
+  shownClaimLabel = "",
 }: {
   view: StayblzScoreView;
   horseName: string;
   compact?: boolean;
   expandable?: boolean;
+  hideClaimingBasis?: boolean;
+  shownClaimLabel?: string;
 }) {
   const [open, setOpen] = useState(!expandable);
   const score = view.score != null ? Math.round(view.score) : null;
+  const basis = view.claimingTagBasis.trim();
+  const hideBasis = hideClaimingBasis && Boolean(basis) && (!shownClaimLabel.trim() || sameClaimText(basis, shownClaimLabel));
   return (
     <section className={`ss-card${compact ? " is-compact" : ""} is-tier-${view.tier}`} aria-label={`Stayblz Score for ${horseName}`}>
       <div className="ss-head">
@@ -37,7 +50,7 @@ export default function StayblzScoreCard({
           </p>
         ) : null}
         {view.poolRank ? <p className="ss-pool">{view.poolRank}</p> : null}
-        {view.claimingTagBasis ? <p className="ss-basis">{view.claimingTagBasis}</p> : null}
+        {basis && !hideBasis ? <p className="ss-basis">{view.claimingTagBasis}</p> : null}
         {view.sexTrackLabel ? <p className="ss-track">{formatStayblzSexTrack(view.sexTrackLabel) || view.sexTrackLabel}</p> : null}
       </div>
       {view.factors.length ? (

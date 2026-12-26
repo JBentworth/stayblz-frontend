@@ -254,14 +254,22 @@ function meterPhraseAddsContext(phrase: string, score: number | null, label: str
   return true;
 }
 
-function ValueMeter({ entry }: { entry: ClaimEntry }) {
+function ValueMeter({ entry, shownClaimLabel }: { entry: ClaimEntry; shownClaimLabel?: string }) {
   const view = stayblzScoreViewFor(entry, factorRowsFor(entry));
   const commercial = commercialValueView(entry);
   const phrase = view && meterPhraseAddsContext(view.poolRank, view.score, view.label) ? view.poolRank : "";
   if (!view && !commercial) return null;
   return (
     <div className={`cg-value-strip${view ? ` is-tier-${view.tier}` : ""}${commercial ? " has-commercial" : ""}`}>
-      {view ? <StayblzScoreCard view={{ ...view, poolRank: phrase }} horseName={entry.horseName} compact /> : null}
+      {view ? (
+        <StayblzScoreCard
+          view={{ ...view, poolRank: phrase }}
+          horseName={entry.horseName}
+          compact
+          hideClaimingBasis={Boolean(shownClaimLabel)}
+          shownClaimLabel={shownClaimLabel}
+        />
+      ) : null}
       {commercial ? (
         <div className={`cg-commercial${commercial.pending ? " is-pending" : ""}`}>
           <p className="cg-micro">Est. commercial value</p>
@@ -487,7 +495,7 @@ export default function PickCard({
               {sexLine(entry) ? <span className="cg-pick-sex">{sexLine(entry)}</span> : null}
               {ageLabel(entry) ? <span className="cg-pick-age">{ageLabel(entry)}</span> : null}
             </p>
-            <HorsePedigreeLine horse={entry} />
+            <HorsePedigreeLine horse={entry} wrap />
             {feeLine ? <p className="cg-stud-fee">{feeLine}</p> : null}
             {closestLabel ? <p className="cg-closest-pill">{closestLabel}</p> : null}
           </div>
@@ -500,7 +508,7 @@ export default function PickCard({
         ) : null}
       </div>
       {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
-      <ValueMeter entry={entry} />
+      <ValueMeter entry={entry} shownClaimLabel={pill} />
       <AuctionSales entry={entry} />
       {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />

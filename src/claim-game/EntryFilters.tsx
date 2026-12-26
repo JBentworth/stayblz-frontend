@@ -17,8 +17,8 @@ const RACE_CHOICES: { id: RaceKind; label: string }[] = [
 
 const SEX_CHOICES: { id: RaceSex; label: string }[] = [
   { id: "", label: "Any sex" },
-  { id: "fm", label: "Mares & Fillies" },
-  { id: "ce", label: "Colts & Entires" },
+  { id: "fm", label: "Fillies & Mares" },
+  { id: "ce", label: "Intact Males" },
   { id: "gelding", label: "Geldings" },
 ];
 
