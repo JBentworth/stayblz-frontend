@@ -14,6 +14,8 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (/^\/workspace\/billing\/clients\/.+/.test(pathname)) return { to: "/workspace/billing/clients", label: "Clients" };
   if (pathname.startsWith("/workspace/billing/")) return { to: "/workspace/billing", label: "Barn office" };
   if (pathname === "/workspace/billing") return { to: "/workspace", label: "Workspace overview" };
+  if (/^\/workspace\/reproduction\/mares\/.+/.test(pathname)) return { to: "/workspace/reproduction?tab=mares", label: "Mares" };
+  if (pathname.startsWith("/workspace/reproduction")) return { to: "/workspace", label: "Workspace overview" };
   if (pathname.startsWith("/racing/")) return { to: "/entries", label: "Entries" };
   if (/^\/stallions\/manage\/.+/.test(pathname)) return signedIn ? { to: "/stallions/manage", label: "My stallions" } : { to: "/stallions", label: "Stallions" };
   if (/^\/stallions\/[0-9a-f-]{36}$/.test(pathname)) return rememberedDirectory() ?? { to: "/stallions", label: "Stallions" };

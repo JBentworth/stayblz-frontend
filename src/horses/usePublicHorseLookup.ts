@@ -57,6 +57,7 @@ export function usePublicHorseLookup({
   const abortRef = useRef<AbortController | null>(null);
   const completed = useRef("");
   const inFlight = useRef("");
+  const quietDismissed = useRef("");
   const owned = useRef<Record<string, string>>({});
   const baseline = useRef<Record<string, string>>({});
   slotsRef.current = slots;
@@ -81,7 +82,7 @@ export function usePublicHorseLookup({
       completed.current = key;
       if (!profile.matched) {
         setFound(null);
-        setNote(QUIET_LOOKUP_NOTE);
+        setNote(quietDismissed.current === key ? "" : QUIET_LOOKUP_NOTE);
         return;
       }
       const currentSlots = slotsRef.current;
@@ -118,7 +119,7 @@ export function usePublicHorseLookup({
       if (controller.signal.aborted) return;
       completed.current = key;
       setFound(null);
-      setNote(QUIET_LOOKUP_NOTE);
+      setNote(quietDismissed.current === key ? "" : QUIET_LOOKUP_NOTE);
     } finally {
       if (inFlight.current === key) inFlight.current = "";
       if (abortRef.current === controller) setBusy(false);
@@ -132,6 +133,7 @@ export function usePublicHorseLookup({
     if (!enabled) return;
     const trimmed = name.trim();
     setNote("");
+    if (quietDismissed.current && quietDismissed.current !== normalize(trimmed)) quietDismissed.current = "";
     if (trimmed.length < 3) {
       setFound(null);
       return;
@@ -165,5 +167,9 @@ export function usePublicHorseLookup({
     run: (force = false) => runRef.current(nameRef.current, force),
     onBlur: () => void runRef.current(nameRef.current, false),
     undo,
+    dismissQuietNote: () => {
+      quietDismissed.current = normalize(nameRef.current);
+      setNote("");
+    },
   };
 }

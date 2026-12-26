@@ -144,11 +144,12 @@ async function closeSharePack(page: Page) {
   await expect(pack).toHaveCount(0);
 }
 
-test("sidebar lists Marketplace and Stayblz TV under My barn & sales", async ({ page }) => {
+test("sidebar lists Stayblz TV under Racing and Marketplace under Breeding & sales", async ({ page }) => {
   await mockApp(page);
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByText("My barn & sales", { exact: true })).toBeVisible();
+  await expect(nav.getByText("RACING", { exact: true })).toBeVisible();
+  await expect(nav.getByText("BREEDING & SALES", { exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "Stayblz TV", exact: true }).click();
   await expect(page).toHaveURL(/\/tv$/);
   await expect(page.getByRole("heading", { name: /STAYBLZ TV/ })).toBeVisible();
@@ -158,12 +159,18 @@ test("sidebar lists Marketplace and Stayblz TV under My barn & sales", async ({ 
   await expect(page.getByRole("heading", { name: /Marketplace/, level: 1 })).toBeVisible();
 });
 
-test("signed-out visitors are sent to log in", async ({ page }) => {
-  await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
-  for (const path of ["/marketplace", "/tv"]) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/login$/);
-  }
+test("signed-out visitors can browse marketplace; TV still asks to log in", async ({ page }) => {
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/public/marketplace") return route.fulfill({ json: { listings: [], more: false } });
+    if (path === "/api/auth/session") return route.fulfill({ json: { user: null } });
+    return route.fulfill({ status: 401, json: { error: "Sign in" } });
+  });
+  await page.goto("/marketplace");
+  await expect(page.getByRole("heading", { name: "Marketplace." })).toBeVisible();
+  await expect(page).toHaveURL(/\/marketplace$/);
+  await page.goto("/tv");
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("listings show every field and filters go to the server in the address", async ({ page }) => {

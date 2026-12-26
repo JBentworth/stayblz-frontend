@@ -19,6 +19,8 @@ export default function Stables() {
     reload,
     select,
   } = useWorkspace();
+  const stableId = active?.id ?? stables[0]?.id ?? "";
+  const stableRole = active?.role ?? stables[0]?.role;
   const stableApi = useStableApi();
   const confirm = useConfirm();
   const activeId = useRef(active?.id);
@@ -42,7 +44,7 @@ export default function Stables() {
   // when the active stable changes: here that change is the result.
   const [leaving, setLeaving] = useState<Stable | null>(null);
   const [leftNotice, setLeftNotice] = useState("");
-  const canManage = active?.role === "owner" || active?.role === "manager";
+  const canManage = stableRole === "owner" || stableRole === "manager";
   useEffect(() => {
     if (location.hash.includes("invite="))
       history.replaceState(null, "", location.pathname + location.search);
@@ -56,21 +58,23 @@ export default function Stables() {
   useEffect(() => {
     setMembers([]);
     setInvites([]);
-    if (!active) return;
+    if (!stableId) return;
     const controller = new AbortController();
+    const headers = { "X-Stayblz-Stable": stableId };
     void Promise.all([
-      stableApi
+      api
         .get<{ members: Teammate[] }>("/api/workspaces/members", {
           signal: controller.signal,
+          headers,
         })
         .then((d) => {
           if (!controller.signal.aborted) setMembers(Array.isArray(d.members) ? d.members : []);
         }),
       canManage
-        ? stableApi
+        ? api
             .get<{ invitations: typeof invites }>(
               "/api/workspaces/invitations",
-              { signal: controller.signal },
+              { signal: controller.signal, headers },
             )
             .then((d) => {
               if (!controller.signal.aborted) setInvites(Array.isArray(d.invitations) ? d.invitations : []);
@@ -85,7 +89,7 @@ export default function Stables() {
         );
     });
     return () => controller.abort();
-  }, [active?.id, active?.role, stableApi, version]);
+  }, [stableId, stableRole, version]);
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);

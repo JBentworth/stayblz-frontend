@@ -38,12 +38,13 @@ const priced = {
   billingReturnPath: "/billing/methods?returnTo=/claim-game",
 };
 
-test("$99 a month is the Stayblz subscription price", () => {
+test("Claim Game stays free while the board is being refined", () => {
   assert.equal(parseStatus(priced)?.complimentary, false);
   assert.equal(parseStatus({ ...priced, complimentary: true })?.complimentary, true);
   assert.equal(parseStatus({ ...priced, hasAccess: false, complimentary: "true" })?.complimentary, true);
   assert.equal(subscriptionPrice(priced), CLAIM_GAME_PRICE);
-  assert.equal(subscriptionPrice({ ...priced, priceFormatted: "$99/month", priceCents: null, interval: "" }), "$99/month");
+  assert.equal(CLAIM_GAME_PRICE, "Free");
+  assert.equal(subscriptionPrice({ ...priced, priceFormatted: "$99/month", priceCents: null, interval: "" }), "Free");
   assert.equal(billingHref(), "/billing/methods?returnTo=/claim-game");
   assert.equal(billingHref("/billing/methods?returnTo=/claim-game"), "/billing/methods?returnTo=/claim-game");
 });
@@ -99,8 +100,8 @@ test("a Danny brief is attached only when the payload sends one", () => {
 
 test("value fields stay blank until the payload sends them", () => {
   const entry = parseEntry({ id: "plain", horseName: "Plain Horse", claimingPrice: 20000, sex: "filly" });
-  assert.equal(entry?.ownBlackType, false);
-  assert.equal(entry?.damBlackType, false);
+  assert.equal(entry?.ownBlackType, null);
+  assert.equal(entry?.damBlackType, null);
   assert.equal(entry?.ownStakesWinner, null);
   assert.equal(entry?.ownStakesPlaced, null);
   assert.equal(entry?.damStakesWinner, null);
@@ -119,7 +120,7 @@ test("value fields stay blank until the payload sends them", () => {
   assert.equal(entry?.careerStarts, null);
   assert.equal(entry?.matchType, "");
   assert.deepEqual(entry?.missedRules, []);
-  assert.equal(sexLine(entry!), "Filly — breeding future");
+  assert.equal(sexLine(entry!), "Filly");
   assert.equal(profileHref(entry!), "");
 });
 
@@ -179,7 +180,7 @@ test("a value report entry keeps black type, ratios, risks, and the Stayblz path
   assert.equal(party?.sire, "Army Mule");
   assert.equal(party?.pedigree, "Army Mule x Party Like Grandma, by Desert Party");
   assert.equal(party?.sex, "colt");
-  assert.equal(sexLine(party!), "Colt — breeding future");
+  assert.equal(sexLine(party!), "Colt");
   assert.equal(party?.age, 3);
   assert.equal(party?.ownBlackTypeText, "At 3: 3rd Mike Lee S");
   assert.equal(party?.damBlackTypeText, "At 2: 1st Seeking the Ante S.");
@@ -193,7 +194,7 @@ test("a value report entry keeps black type, ratios, risks, and the Stayblz path
   assert.equal(board?.standouts[0]?.horseName, "Party in the Army");
   const gelding = board?.tiers[0]?.entries[1];
   assert.equal(gelding?.breeding, "gelding");
-  assert.equal(sexLine(gelding!), "GELDING — NO BREEDING FUTURE");
+  assert.equal(sexLine(gelding!), "Gelding");
   assert.equal(gelding?.saleRatio, 3.7);
   assert.equal(gelding?.standout, false);
   const split = splitBreeding(sortClaimEntries(board!.tiers[0].entries, "report"));
@@ -318,7 +319,7 @@ test("a backend value row keeps the nested value object, the stated ratio, and t
   assert.equal(filly?.vetListChecked, false);
   assert.equal(filly?.longLayoff, false);
   assert.equal(filly?.layoffChecked, false);
-  assert.equal(sexLine(filly!), "Sex: FILLY — breeding-future prospect.");
+  assert.equal(sexLine(filly!), "Filly");
   assert.equal(profileHref(filly!), "/h/ff_party");
   assert.equal(filly?.valueEntryId, "value-row-1");
   assert.equal(filly?.briefId, "value-row-1");
@@ -395,7 +396,7 @@ test("a board entry keeps program, post, connections, and a non-claiming race", 
   assert.equal(claiming?.isClaiming, true);
   assert.equal(claiming?.ownBlackType, true);
   assert.equal(claiming?.damBlackType, true);
-  assert.equal(sexLine(claiming!), "Filly — breeding future");
+  assert.equal(sexLine(claiming!), "Filly");
   const open = parseEntry({
     id: "open-runner",
     horseName: "Open Runner",

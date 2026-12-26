@@ -191,20 +191,28 @@ test("secondary stallion requests wait until the core profile is on screen", asy
   await expect.poll(() => held.counts.breeding).toBeGreaterThan(0);
 });
 
-test("the Slow connection pill stays clear of the Glass Aurora orb at 390x844", async ({ page }) => {
+test("the Slow connection pill stays above the tab bar and clear of page cards at 390x844", async ({ page }) => {
   await mockStallions(page, { delayMs: 9000 });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/stallions/${ID_A}`);
   const toast = page.getByRole("status", { name: "Connection status" });
-  await expect(toast).toContainText("Slow connection", { timeout: 12_000 });
+  await expect(toast).toContainText("Still loading…", { timeout: 12_000 });
   await expect(toast).toContainText("Details");
+  const header = page.locator(".gx-header, .pg-header").first();
+  await expect(header).toBeVisible();
   const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
   await expect(orb).toBeVisible();
+  const tabbar = page.locator(".gx-tabbar");
+  await expect(tabbar).toBeVisible();
+  const headerBox = await header.boundingBox();
   const orbBox = await orb.boundingBox();
   const toastBox = await toast.boundingBox();
-  expect(orbBox && toastBox).toBeTruthy();
+  const tabBox = await tabbar.boundingBox();
+  expect(headerBox && orbBox && toastBox && tabBox).toBeTruthy();
+  expect(toastBox!.y, "Slow connection pill stays below the header").toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height - 1);
+  expect(toastBox!.y + toastBox!.height, "Slow connection pill sits above the tab bar").toBeLessThanOrEqual(tabBox!.y + 1);
   expect(boxesOverlap(orbBox!, toastBox!), "Slow connection pill vs orb").toBe(false);
-  expect(toastBox!.y + toastBox!.height, "Slow connection pill stacks above the orb").toBeLessThanOrEqual(orbBox!.y - 8);
+  expect(toastBox!.x, "Slow connection pill stays on screen").toBeGreaterThanOrEqual(0);
   expect(toastBox!.x + toastBox!.width, "Slow connection pill stays on screen").toBeLessThanOrEqual(390);
   await orb.click({ trial: true });
 });

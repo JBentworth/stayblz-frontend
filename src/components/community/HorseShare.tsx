@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import Modal from "../Modal";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { useBackToClose } from "../ui/useBackToClose";
 import { PlayIcon } from "../marketplace/ListingMedia";
 import {
@@ -81,6 +82,7 @@ export function HorseShareBlock({ horse }: { horse: SharedHorse }) {
             {horse.name}
           </button>
         </h3>
+        <HorsePedigreeLine horse={horse} />
         {horse.breed && (
           <button type="button" className="cm-hshare-breed" onClick={() => setOpen(first)}>
             {horse.breed}
@@ -276,6 +278,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       <header className="cm-hv-title">
         <StatusBadge status={horse.status} />
         <h2>{horse.name}</h2>
+        <HorsePedigreeLine horse={horse} wrap />
         <p>{[horse.breed, ageYearsLabel(age), horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
       </header>
 

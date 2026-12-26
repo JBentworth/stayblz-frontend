@@ -8,6 +8,7 @@ import { ArrangeGroups, MembersDialog, ProjectDialog } from "../components/tasks
 import { BoardView, ListView, MentionsView, MineView, type BulkChange } from "../components/tasks/views";
 import { PlusIcon, SearchIcon, dueState } from "../components/tasks/taskBits";
 import { say } from "../components/tasks/TaskDialog";
+import { peekVisit, rememberVisit, teamTasksVisitKey } from "../visitCache";
 import {
   KINDS,
   KIND_PLURAL,
@@ -48,10 +49,12 @@ const typing = (el: Element | null) => !!el && (el.matches("input, textarea, sel
 export default function TeamTasks() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [people, setPeople] = useState<TaskPerson[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [canManage, setCanManage] = useState(false);
+  const tasksKey = teamTasksVisitKey();
+  const heldTasks = peekVisit<{ tasks: Task[]; people: TaskPerson[]; projects: Project[]; canManage: boolean; fileLimits?: Parameters<typeof setFileLimits>[0] }>(tasksKey);
+  const [tasks, setTasks] = useState<Task[] | null>(() => heldTasks?.tasks ?? null);
+  const [people, setPeople] = useState<TaskPerson[]>(() => heldTasks?.people ?? []);
+  const [projects, setProjects] = useState<Project[]>(() => heldTasks?.projects ?? []);
+  const [canManage, setCanManage] = useState(() => heldTasks?.canManage ?? false);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
@@ -73,7 +76,7 @@ export default function TeamTasks() {
   const isSuper = canUse(user, "superadmin");
 
   const load = useCallback((quiet = false) => {
-    if (!quiet) setError("");
+    if (!quiet && !peekVisit(tasksKey)) setError("");
     tasksApi
       .list()
       .then((data) => {
@@ -82,13 +85,24 @@ export default function TeamTasks() {
         setProjects(data.projects);
         setCanManage(data.canManage);
         setFileLimits(data.fileLimits);
+        rememberVisit(tasksKey, {
+          tasks: data.tasks,
+          people: data.people,
+          projects: data.projects,
+          canManage: data.canManage,
+          fileLimits: data.fileLimits,
+        });
         setError("");
       })
       // Keep what's on screen if a background refresh fails.
-      .catch(() => setError("Tasks couldn't be loaded. Check your connection and try again."));
-  }, []);
+      .catch(() => {
+        if (!peekVisit(tasksKey)) setError("Tasks couldn't be loaded. Check your connection and try again.");
+      });
+  }, [tasksKey]);
   useEffect(() => {
-    load();
+    const held = peekVisit<{ fileLimits?: Parameters<typeof setFileLimits>[0] }>(tasksKey);
+    if (held?.fileLimits) setFileLimits(held.fileLimits);
+    load(Boolean(held));
     // Others move cards too: refresh every 30 seconds while the page is visible, and on coming back to it.
     const t = window.setInterval(() => document.visibilityState === "visible" && load(true), 30_000);
     const back = () => document.visibilityState === "visible" && load(true);

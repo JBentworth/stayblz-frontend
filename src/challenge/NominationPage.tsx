@@ -16,6 +16,7 @@ import { US_STATES, isExcludedState, stateExcludedMessage } from "./states";
 import type { AgeCategory, ChallengeBreed, ChallengeConfig, ChallengeSignature, NominateCheckout, NominationCatalog, NominationCatalogHorse, SlotScarcity } from "./types";
 import { isChallengeBreed, isNominateWaitlist } from "./types";
 import "./challenge.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 const STEPS = ["Kind", "Details", "Cart", "E-sign", "Checkout"] as const;
 
@@ -467,11 +468,11 @@ export default function NominationPage() {
                         aria-pressed={horse.horseId === horseId && !manualMode}
                       >
                         <strong>{horse.horseName}</strong>
+                        <HorsePedigreeLine horse={horse} />
                         <span>
                           {horse.sex || "Sex not listed"} · {divisionLabelFromSex(horse.sex, horse.ageCategory)}
                           {horse.breed ? ` · ${horse.breed}` : ""}
                         </span>
-                        <span>{horse.sireName ? `Sire ${horse.sireName}` : "Sire not listed"}</span>
                         <span className="sq-row-sub">{horse.horseId}</span>
                         {horse.alreadyNominated ? <span>Already nominated</span> : null}
                       </button>

@@ -17,12 +17,12 @@ import {
   type VirtualHit,
 } from "./quickSearchSources";
 import SearchFollowButton from "./SearchFollowButton";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import {
   catalogDisplayTitle,
   catalogHitLine,
   catalogHitPath,
-  catalogPedigreeLine,
   catalogReasonLabel,
   followCatalogSearch,
   type CatalogResolve,
@@ -320,6 +320,7 @@ export function SearchSuggestions({
                 )}
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>
                     {[h.breed, h.mine ? "Your horse" : `Owned by ${h.owner.name}`].filter(Boolean).join(" · ")}
                   </small>
@@ -341,6 +342,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Horse /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>{[h.breed, "In your Virtual Stayblz list"].filter(Boolean).join(" · ")}</small>
                 </span>
               </div>
@@ -359,6 +361,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Flag /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>
                     {h.code === "harness" ? "Harness" : "Thoroughbred"} · In Entries &amp; Results
                   </small>
@@ -382,6 +385,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Flag /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>{h.facts}</small>
                 </span>
               </div>
@@ -405,14 +409,14 @@ export function SearchSuggestions({
                   {hit.source === "index" ? (
                     <>
                       <strong><Highlight text={hit.sale || catalogDisplayTitle(hit)} query={text} /></strong>
+                      <HorsePedigreeLine horse={hit} />
                       <small>Hip {hit.hip}</small>
-                      <small>{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</small>
                     </>
                   ) : (
                     <>
                       <strong><Highlight text={catalogDisplayTitle(hit)} query={text} /></strong>
+                      <HorsePedigreeLine horse={hit} />
                       <small>{catalogHitLine(hit)}</small>
-                      <small>{catalogPedigreeLine(hit)}</small>
                     </>
                   )}
                 </span>
@@ -433,6 +437,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Trophy /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>{h.facts}</small>
                 </span>
               </div>

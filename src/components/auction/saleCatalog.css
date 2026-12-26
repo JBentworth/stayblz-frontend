@@ -827,7 +827,7 @@ a.sc-entry-name {
   .sc-brand > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   .sc-brand .sc-sale { margin: 0; font-size: 12px; }
   .sc-id { gap: 0 8px; }
-  .sc-sheet-mark { margin: 0 0 2px; }
+  .sc-sheet-mark { margin: 0 0 4px; }
   .sc-flags { display: flex; flex-wrap: wrap; gap: 0 8px; }
   .sc-paper .sc-foot { margin-top: 4px; font-size: 11px; line-height: 1.2; }
   .sc-flags p { white-space: nowrap; }

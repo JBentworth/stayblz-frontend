@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { CatalogEntry } from "../auction/CatalogEntry";
+import { HorseCover } from "./horseCover";
 import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
 import { warmFramedCards } from "../../share/warmCard";
@@ -31,6 +32,8 @@ import {
   type Surface,
 } from "./api";
 import { HorseShareBlock } from "./HorseShare";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { formatHorsePedigree } from "../../horses/horsePedigree";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 import { fmtDateTime, fmtDayOrDate } from "../../appTime";
@@ -177,35 +180,12 @@ export function FollowButton({
   );
 }
 
-function pedigreeText(value: string | null | undefined) {
-  return (value ?? "").trim();
-}
-
 function Pedigree({ horse, canEdit }: { horse: Horse; canEdit: boolean }) {
-  const sire = pedigreeText(horse.sire);
-  const dam = pedigreeText(horse.dam);
-  const damSire = pedigreeText(horse.damSire);
-  if (!sire && !dam && !damSire && !canEdit) return null;
-  const edit = `/account/horses?edit=${horse.id}`;
-  if (!sire && !dam && !damSire) {
-    return (
-      <div className="cm-pedigree">
-        <Link className="cm-pedigree-add" to={edit}>Add pedigree</Link>
-      </div>
-    );
-  }
-  const row = (label: string, value: string) => (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value ? value : canEdit ? <Link to={edit}>Add</Link> : null}</dd>
-    </div>
-  );
+  if (formatHorsePedigree(horse) || !canEdit) return null;
   return (
-    <dl className="cm-pedigree">
-      {(sire || canEdit) && row("Sire", sire)}
-      {(dam || canEdit) && row("Dam", dam)}
-      {(damSire || canEdit) && row("Dam Sire", damSire)}
-    </dl>
+    <div className="cm-pedigree">
+      <Link className="cm-pedigree-add" to={`/account/horses?edit=${horse.id}`}>Add pedigree</Link>
+    </div>
   );
 }
 
@@ -218,6 +198,7 @@ export type HorseCardTrainer = {
   statusLabel?: string;
   acquired?: string;
   valueLabel?: string;
+  linkedLabel?: string;
 };
 
 export function HorseCard({
@@ -229,6 +210,7 @@ export function HorseCard({
   photoUrl,
   profileTo,
   trainer,
+  eagerPhoto = false,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
@@ -239,6 +221,8 @@ export function HorseCard({
   photoUrl?: string | null;
   profileTo?: string;
   trainer?: HorseCardTrainer;
+  /** First cards on a page load their cover immediately; later cards stay lazy. */
+  eagerPhoto?: boolean;
 }) {
   const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
@@ -250,7 +234,7 @@ export function HorseCard({
     <article className="cm-horse gx-glass">
       <Link to={href} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
         {picture ? (
-          <img src={picture} alt="" loading="lazy" />
+          <HorseCover src={picture} eager={eagerPhoto} />
         ) : (
           <span className="cm-horse-placeholder" aria-hidden="true"><Icon.Horse /></span>
         )}
@@ -280,6 +264,7 @@ export function HorseCard({
             </span>
           )}
         </div>
+        <HorsePedigreeLine horse={horse} />
         <p className="cm-horse-meta">{[displayBreed(horse.breed), sex && sex !== "—" ? sex : "", age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
         {trainer && (
           <p className="cm-horse-trainer">
@@ -288,6 +273,7 @@ export function HorseCard({
             {trainer.stable ? <span>{trainer.stable}</span> : null}
             {trainer.acquired ? <span>Acquired {trainer.acquired}</span> : null}
             {trainer.valueLabel ? <span>{trainer.valueLabel}</span> : null}
+            {trainer.linkedLabel ? <span className="cm-tag is-muted">{trainer.linkedLabel}</span> : null}
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
@@ -568,6 +554,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           {p.horse.coverImageId ? <img src={horseImageUrl(p.horse.coverImageId)} alt="" /> : <span className="cm-horse-chip-icon"><Icon.Horse /></span>}
           <span>
             <strong>{p.horse.name}</strong>
+            <HorsePedigreeLine horse={p.horse} />
             <small>{[displayBreed(p.horse.breed), STATUS_LABELS[p.horse.status]].filter(Boolean).join(" · ")}</small>
           </span>
           <Icon.Arrow />
@@ -816,7 +803,8 @@ function HorseTagPicker({
                       setOpen(false);
                     }}
                   >
-                    {horse.name}
+                    <strong>{horse.name}</strong>
+                    <HorsePedigreeLine horse={horse} />
                   </button>
                 </li>
               ))}

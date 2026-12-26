@@ -1,4 +1,5 @@
 import { ChallengeApiError } from "./errors";
+import { SIGNATURE_JSON_BODY_LIMIT } from "./signatureExport";
 import { isSignatureDocumentType, isSignatureMethod, signatureDraftError } from "./signatureUi";
 import type { ChallengeSignature, ChallengeSignatureList, ChallengeSignatureSubmitRequest } from "./types";
 
@@ -48,6 +49,9 @@ export function mockSubmitSignature(body: ChallengeSignatureSubmitRequest): { si
     esignConsent: Boolean(body.esignConsent),
   });
   if (error) throw new ChallengeApiError(400, error, "invalid_signature");
+  if (JSON.stringify(body).length > SIGNATURE_JSON_BODY_LIMIT) {
+    throw new ChallengeApiError(413, "That's too much to send at once. Try something shorter or smaller.", "too_large");
+  }
   const signedAt = nowIso();
   const signature: ChallengeSignature = {
     id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `sig-${Date.now().toString(16)}`,

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { money, per, subStatusLabel, type CatalogItem, type Overview } from "./billingApi";
+import { offeredPlans } from "../../tv/tvAccess";
 
 const FEATURE_LINES: Record<string, string[]> = {
   "tv.watch": ["Live race telecasts on STAYBLZ TV", "Watch on phone, tablet or computer", "Cancel any time"],
@@ -8,7 +9,7 @@ const FEATURE_LINES: Record<string, string[]> = {
 
 /** Everything you can subscribe to, and add-ons bought elsewhere (featured listings in the Marketplace). */
 export default function PlansList({ data, onSubscribe }: { data: Overview; onSubscribe: (item: CatalogItem) => void }) {
-  const plans = data.catalog.filter((c) => c.kind === "plan");
+  const plans = offeredPlans(data.catalog);
   const products = data.catalog.filter((c) => c.kind === "product");
   const liveIn = (family: string) => data.subscriptions.find((s) => s.family === family && s.status !== "canceled");
   return (

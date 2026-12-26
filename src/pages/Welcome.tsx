@@ -17,8 +17,9 @@ import "../install/install.css";
 export const profileComplete = (user: User) => !!user.profile?.country && !!user.profile?.racingRole;
 
 /**
- * "Finish your profile" (/welcome), opened from the "You're verified" page: 1) racing details, 2) get Stayblz on
- * this device (install the app, turn on notifications). Both can be skipped; the profile page edits it all later.
+ * "Finish your profile" (/welcome), opened from the "You're verified" page or right after an immediate signup:
+ * 1) racing details, 2) get Stayblz on this device (install the app, turn on notifications). Both can be skipped;
+ * the profile page edits it all later.
  */
 export default function Welcome() {
   return (

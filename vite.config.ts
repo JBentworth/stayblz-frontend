@@ -1,7 +1,37 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { stampServiceWorkerVersion } from './src/swVersion';
+
+const pdfWorkerSrc = new URL('./node_modules/pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url);
+const pdfWorkerPublic = new URL('./public/pdf.worker.min.mjs', import.meta.url);
+
+function copyPdfWorker(): Plugin {
+  const copy = (dest: URL) => {
+    mkdirSync(new URL('.', dest), { recursive: true });
+    copyFileSync(pdfWorkerSrc, dest);
+  };
+  return {
+    name: 'copy-pdf-worker',
+    buildStart() {
+      copy(pdfWorkerPublic);
+    },
+    configureServer(server) {
+      copy(pdfWorkerPublic);
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.split('?')[0] !== '/pdf.worker.min.mjs') {
+          next();
+          return;
+        }
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.end(readFileSync(pdfWorkerSrc));
+      });
+    },
+    closeBundle() {
+      copy(new URL('./dist/pdf.worker.min.mjs', import.meta.url));
+    },
+  };
+}
 
 // The version shown next to the logo comes from package.json; the build id from Vercel's commit, or GitHub's when Actions builds it.
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -12,6 +42,7 @@ const auctionExamples = process.env.VITE_AUCTION_EXAMPLES === '1' || process.env
 export default defineConfig({
   plugins: [
     react(),
+    copyPdfWorker(),
     {
       name: 'stamp-service-worker',
       apply: 'build',
