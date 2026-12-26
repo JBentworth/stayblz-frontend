@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import AccountHeader from "./account/AccountNav";
 import { previewFromHorse } from "../share/horseLinks";
 import HorseInvites from "../components/community/HorseInvites";
@@ -30,6 +31,24 @@ const HorseShareSheet = lazy(() => import("../share/HorseShareSheet"));
 const UpcomingCard = lazy(() => import("../nominations/UpcomingCard"));
 
 const EMPTY_STATS: HorseStats = { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null };
+const MY_HORSES_FILTER = "stayblz.myHorses.status";
+
+function readHorseFilter(): string {
+  try {
+    return sessionStorage.getItem(MY_HORSES_FILTER) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeHorseFilter(next: string) {
+  try {
+    if (next) sessionStorage.setItem(MY_HORSES_FILTER, next);
+    else sessionStorage.removeItem(MY_HORSES_FILTER);
+  } catch {
+    /* Storage blocked: the in-memory filter still works for this visit. */
+  }
+}
 
 function horseStats(stats: HorseStats | null | undefined): HorseStats {
   return stats ?? EMPTY_STATS;
@@ -65,7 +84,7 @@ export default function MyHorses() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState("");
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(readHorseFilter);
   const [sharing, setSharing] = useState<Horse | null>(null);
   const [feed, setFeed] = useState<Horse | null>(null);
   const editing = params.get("edit");
@@ -169,6 +188,7 @@ export default function MyHorses() {
   }, [load]);
 
   const shown = (horses ?? []).filter((h) => !filter || h.status === filter);
+  useRestoreListScroll(horses !== null);
   const totals = (horses ?? []).reduce(
     (t, h) => {
       const stats = horseStats(h.stats);
@@ -239,9 +259,9 @@ export default function MyHorses() {
             <h2 id="cm-inventory-title">Inventory</h2>
             {statuses.length > 1 && (
               <div className="cm-seg" role="group" aria-label="Filter by status">
-                <button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All</button>
+                <button type="button" aria-pressed={!filter} onClick={() => { setFilter(""); writeHorseFilter(""); }}>All</button>
                 {statuses.map((s) => (
-                  <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>
+                  <button key={s} type="button" aria-pressed={filter === s} onClick={() => { setFilter(s); writeHorseFilter(s); }}>
                     {s.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())}
                   </button>
                 ))}
@@ -257,7 +277,14 @@ export default function MyHorses() {
               <button type="button" className="cm-btn cm-btn-primary" onClick={() => openEditor(null)}><Icon.Plus /> Add a horse</button>
             </Empty>
           ) : (
-            <div className="cm-grid">
+            <div
+              className="cm-grid"
+              onClickCapture={(event) => {
+                const link = (event.target as HTMLElement | null)?.closest("a");
+                if (!link) return;
+                rememberListReturn();
+              }}
+            >
               {shown.map((h, index) => (
                 <HorseCard
                   key={h.id}

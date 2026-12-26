@@ -5,6 +5,7 @@ import { fmtDayOrDate, zoneDateInput } from "../appTime";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
+import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { markRouteReady } from "../routeReady";
 import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
 import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
@@ -144,6 +145,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const [paintedWindow, setPaintedWindow] = useState<PickWindow | "">("");
   const [weekPool, setWeekPool] = useState<ClaimEntry[]>([]);
   const picksAbort = useRef<AbortController | null>(null);
+  useRestoreListScroll(tab === "picks" && !loading && board.picks.length > 0);
 
   function pickSources(): ClaimEntry[] {
     const extra = [...weekPool, ...(picks?.pool ?? []), ...(picks?.nearMisses ?? []), ...board.nearMisses];
@@ -719,9 +721,17 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
               ) : null}
             </section>
           ) : (
-            <ol className="cg-pick-list">
+            <ol
+              className="cg-pick-list"
+              onClickCapture={(event) => {
+                const link = (event.target as HTMLElement | null)?.closest("a");
+                if (!link) return;
+                const item = link.closest("li");
+                rememberListReturn(item?.id ?? "");
+              }}
+            >
               {rows.map((entry, index) => (
-                <li key={entry.id}>
+                <li key={entry.id} id={`cg-pick-${entry.id}`}>
                   <PickCard
                     entry={entry}
                     rank={entry.standoutRank ?? index + 1}

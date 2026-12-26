@@ -582,10 +582,10 @@ test("turning Mute voice on clears a voice playback error and stops speech", asy
   await expect(drawer.getByText("Voice playback didn't start. Tap the speaker icon to try again.")).toHaveCount(0);
 });
 
-async function assertAssistantTableFits(page: Page, width: number, height: number) {
+async function assertAssistantTableFits(page: Page, width: number, height: number, path = "/dashboard") {
   const reply = "| Option | Pros | Cons |\n| --- | --- | --- |\n| Claim | Immediate racing income and a known runner | Claiming price risk and possible unsoundness |\n| 2YO | Upside if the horse develops and stays sound | Longer wait, training costs, and unknown ability |";
-  await signedIn(page, (path, route) => {
-    if (path !== "/api/ai/assistant/chat/stream") return false;
+  await signedIn(page, (apiPath, route) => {
+    if (apiPath !== "/api/ai/assistant/chat/stream") return false;
     return route.fulfill({
       status: 200,
       headers: { "Content-Type": "text/event-stream; charset=utf-8" },
@@ -596,7 +596,7 @@ async function assertAssistantTableFits(page: Page, width: number, height: numbe
     }), true;
   });
   await page.setViewportSize({ width, height });
-  await page.goto("/dashboard");
+  await page.goto(path);
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await drawer.getByRole("button", { name: "Got it" }).click();
@@ -617,6 +617,9 @@ async function assertAssistantTableFits(page: Page, width: number, height: numbe
     const wrapBox = node.getBoundingClientRect();
     const lastBox = last?.getBoundingClientRect();
     const fits = !!drawerBox && !!lastBox && lastBox.right <= drawerBox.right + 1 && lastBox.left >= drawerBox.left - 1;
+    const cells = [...node.querySelectorAll("th, td")];
+    const widths = cells.map((cell) => cell.getBoundingClientRect().width);
+    const minColWidth = Number.parseFloat(getComputedStyle(cells[0] ?? node).minWidth) || 0;
     return {
       overflowX: style.overflowX,
       width: style.width,
@@ -624,10 +627,16 @@ async function assertAssistantTableFits(page: Page, width: number, height: numbe
       wrapperFitsDrawer: !!drawerBox && wrapBox.right <= drawerBox.right + 1 && wrapBox.left >= drawerBox.left - 1,
       lastColVisible: fits,
       canScroll: node.scrollWidth > node.clientWidth + 1,
+      minColWidth,
+      narrowestCell: widths.length ? Math.min(...widths) : 0,
     };
   });
   expect(layout.overflowX).toBe("auto");
+  expect(layout.maxWidth === "100%" || layout.maxWidth.endsWith("px")).toBe(true);
   expect(layout.wrapperFitsDrawer).toBe(true);
+  expect(layout.minColWidth).toBeGreaterThanOrEqual(140);
+  expect(layout.narrowestCell).toBeGreaterThanOrEqual(140);
+  expect(layout.canScroll).toBe(true);
   if (!layout.lastColVisible) {
     expect(layout.canScroll).toBe(true);
     await scroller.evaluate((node) => {
@@ -652,4 +661,73 @@ test("GFM Markdown tables stay readable in a 390px assistant sheet", async ({ pa
 
 test("GFM Markdown tables stay readable in the desktop assistant drawer", async ({ page }) => {
   await assertAssistantTableFits(page, 1280, 800);
+});
+
+test("GFM Markdown tables stay readable when the assistant opens from /ai", async ({ page }) => {
+  await assertAssistantTableFits(page, 390, 844, "/ai");
+});
+
+test("streamed replies never flash json fence tokens", async ({ page }) => {
+  const reply = "```json\n## Claim vs 2YO\n\nCompare both paths before you buy.\n```";
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: "```json" } },
+        { event: "delta", data: { text: "\n## Claim vs 2YO\n\n" } },
+        { event: "delta", data: { text: "Compare both paths before you buy.\n```" } },
+        { event: "done", data: { threadId: "t-stream", messageId: "m-fence", reply, speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as Window & { __aiPaint?: string[] }).__aiPaint = seen;
+    const obs = new MutationObserver(() => {
+      seen.push(document.querySelector(".ai-orb-drawer")?.textContent ?? "");
+    });
+    obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await drawer.getByLabel("Ask Stayblz AI").fill("Claim vs 2YO");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.locator(".ai-orb-md h2")).toHaveText("Claim vs 2YO");
+  await expect(drawer.getByText("Compare both paths before you buy.")).toBeVisible();
+  await expect(drawer.getByText("```json")).toHaveCount(0);
+  await expect(drawer.getByText("```")).toHaveCount(0);
+  const paints = await page.evaluate(() => (window as Window & { __aiPaint?: string[] }).__aiPaint ?? []);
+  expect(paints.some((text) => text.includes("```json") || text.includes("```"))).toBe(false);
+});
+
+test("Markdown horizontal rules render as hr instead of literal dashes", async ({ page }) => {
+  const reply = "Claim keeps the horse racing now.\n\n---\n\nA 2YO needs more time and training.";
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: reply } },
+        { event: "done", data: { threadId: "t-stream", messageId: "m-hr", reply, speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
+  await drawer.getByLabel("Ask Stayblz AI").fill("Claim vs 2YO");
+  await drawer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(drawer.getByText("Claim keeps the horse racing now.")).toBeVisible();
+  await expect(drawer.locator(".ai-orb-md hr")).toHaveCount(1);
+  await expect(drawer.locator(".ai-orb-md hr")).toBeVisible();
+  await expect(drawer.locator(".ai-orb-md")).not.toContainText("---");
+  await expect(drawer.getByText("A 2YO needs more time and training.")).toBeVisible();
 });

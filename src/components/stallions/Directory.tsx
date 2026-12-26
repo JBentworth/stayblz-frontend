@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { rememberListReturn, useRestoreListScroll } from "../../listReturn";
 import { stallionsApi } from "./api";
 import BreedSwitch, { OtherBreedLinks } from "./BreedSwitch";
 import { OTHER_BREEDS, countLabel, directoryLead, directoryTitle, rememberDirectory } from "./breeds";
@@ -68,6 +69,7 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
   const page = paging.query === baseQuery ? paging.page : 0;
   const facets = useRef<SearchResult["facets"]>();
   const otherBreed = OTHER_BREEDS.some((item) => item.value === breed);
+  useRestoreListScroll(!state.loading && state.list.length > 0);
 
   useEffect(() => {
     rememberDirectory(pathname, search);
@@ -440,9 +442,17 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
               {loading ? "Updating…" : <strong>{countLabel(breed, total)}</strong>}
             </p>
             <StallionPricingDisclaimer variant="banner" />
-            <ul className={`st-grid${loading ? " is-loading" : ""}`}>
+            <ul
+              className={`st-grid${loading ? " is-loading" : ""}`}
+              onClickCapture={(event) => {
+                const link = (event.target as HTMLElement | null)?.closest("a");
+                if (!link) return;
+                const item = link.closest("li");
+                rememberListReturn(item?.id ?? "");
+              }}
+            >
               {list.map((s, index) => (
-                <li key={s.id}>
+                <li key={s.id} id={`st-card-${s.id}`}>
                   <StallionCard
                     stallion={s}
                     inBreedList

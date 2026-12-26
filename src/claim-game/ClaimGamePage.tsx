@@ -5,6 +5,7 @@ import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
 import { markRouteReady } from "../routeReady";
 import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
+import { peekClaimStatusHold, rememberClaimStatusHold } from "./claimStatusHold";
 import Gate from "./Gate";
 import {
   CLAIM_GAME_FREE,
@@ -36,11 +37,12 @@ const FREE_STATUS: ClaimStatus = {
 };
 
 export default function ClaimGamePage() {
-  const [phase, setPhase] = useState<Phase>(CLAIM_GAME_FREE ? "ready" : "loading");
+  const held = peekClaimStatusHold();
+  const [phase, setPhase] = useState<Phase>(held || CLAIM_GAME_FREE ? "ready" : "loading");
   const [error, setError] = useState("");
   const [slow, setSlow] = useState(false);
-  const [status, setStatus] = useState<ClaimStatus | null>(CLAIM_GAME_FREE ? FREE_STATUS : null);
-  const [payHref, setPayHref] = useState("");
+  const [status, setStatus] = useState<ClaimStatus | null>(held ?? (CLAIM_GAME_FREE ? FREE_STATUS : null));
+  const [payHref, setPayHref] = useState(held && !held.hasPaymentMethod && !CLAIM_GAME_FREE ? held.billingReturnPath : "");
   const [needsConsent, setNeedsConsent] = useState(false);
   const loadGen = useRef(0);
   const loadAbort = useRef<AbortController | null>(null);
@@ -53,7 +55,8 @@ export default function ClaimGamePage() {
     const onUnmount = () => controller.abort();
     if (unmount?.aborted) controller.abort();
     else unmount?.addEventListener("abort", onUnmount, { once: true });
-    if (!CLAIM_GAME_FREE) {
+    const keepShowing = Boolean(peekClaimStatusHold()) || CLAIM_GAME_FREE;
+    if (!keepShowing) {
       setPhase("loading");
       setError("");
       setSlow(false);
@@ -69,11 +72,14 @@ export default function ClaimGamePage() {
         return;
       }
       if (!next) {
+        rememberClaimStatusHold(null);
         setStatus(null);
         setPhase("missing");
         return;
       }
-      setStatus(CLAIM_GAME_FREE ? { ...next, hasAccess: next.available !== false, complimentary: next.complimentary } : next);
+      const ready = CLAIM_GAME_FREE ? { ...next, hasAccess: next.available !== false, complimentary: next.complimentary } : next;
+      rememberClaimStatusHold(ready);
+      setStatus(ready);
       setNeedsConsent(!CLAIM_GAME_FREE && !next.hasAccess && !next.complimentary && !next.hasConsent);
       setPayHref(CLAIM_GAME_FREE || next.hasPaymentMethod ? "" : next.billingReturnPath);
       setPhase("ready");
@@ -91,12 +97,14 @@ export default function ClaimGamePage() {
       }
       const href = paymentRequired(reason);
       if (href && !CLAIM_GAME_FREE) {
+        rememberClaimStatusHold(null);
         setPayHref(href);
         setStatus(null);
         setPhase("ready");
         return;
       }
       if (isMissingRoute(reason)) {
+        rememberClaimStatusHold(null);
         setStatus(null);
         setPhase("missing");
         return;
@@ -106,6 +114,7 @@ export default function ClaimGamePage() {
         setPhase("ready");
         return;
       }
+      if (keepShowing) return;
       setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
       setPhase("error");
     } finally {

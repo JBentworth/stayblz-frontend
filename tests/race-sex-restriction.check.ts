@@ -50,3 +50,62 @@ test("female-restricted labels are the ones that take the accent tint", () => {
   assert.equal(isFemaleRaceSex("Colts & Geldings"), false);
   assert.equal(isFemaleRaceSex(null), false);
 });
+
+test("Gulfstream Park-style Equibase conditions keep a compact pill", () => {
+  assert.equal(
+    formatRaceSexRestriction({
+      track: "Gulfstream Park",
+      conditions: "FOR FILLIES AND MARES THREE YEARS OLD AND UPWARD WHICH HAVE NEVER WON TWO RACES",
+    }),
+    "Fillies & Mares",
+  );
+  assert.equal(
+    formatRaceSexRestriction({
+      track: "Gulfstream Park",
+      conditions: "FOR FILLIES THREE YEARS OLD AND UPWARD",
+    }),
+    "Fillies",
+  );
+  assert.equal(
+    formatRaceSexRestriction({
+      track: "Gulfstream Park",
+      race_conditions: "FOR MARES THREE YEARS OLD AND UPWARD",
+    }),
+    "Mares",
+  );
+  assert.equal(
+    formatRaceSexRestriction({
+      track: "Gulfstream Park",
+      conditions: "FOR COLTS AND GELDINGS THREE YEARS OLD",
+    }),
+    "Colts & Geldings",
+  );
+  assert.equal(formatRaceSexRestriction({ conditions: "3&up F&M" }), "Fillies & Mares");
+  assert.equal(formatRaceSexRestriction({ eligibility: "3 YO C&G" }), "Colts & Geldings");
+  assert.equal(formatRaceSexRestriction({ conditions: "FOR THREE YEAR OLDS AND UPWARD" }), "Open");
+});
+
+test("short sex-restriction codes stay on the race card", () => {
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "F" }), "Fillies");
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "M" }), "Mares");
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "B" }), "Fillies & Mares");
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "FM" }), "Fillies & Mares");
+  assert.equal(formatRaceSexRestriction({ sex_restriction: "C" }), "Colts");
+  assert.equal(formatRaceSexRestriction({ sex_restriction: "G" }), "Geldings");
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "CG" }), "Colts & Geldings");
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "fillies_mares" }), "Fillies & Mares");
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "colts_geldings" }), "Colts & Geldings");
+  assert.equal(formatRaceSexRestriction({ sexRestriction: { label: "Fillies" } }), "Fillies");
+});
+
+test("an empty canonical field still reads Gulfstream conditions instead of dropping the pill", () => {
+  assert.equal(
+    formatRaceSexRestriction({
+      sexRestriction: "",
+      sex_restriction: "  ",
+      conditions: "FOR FILLIES AND MARES THREE YEARS OLD AND UPWARD",
+    }),
+    "Fillies & Mares",
+  );
+  assert.equal(formatRaceSexRestriction({ sexRestriction: "Fillies", conditions: "" }), "Fillies");
+});
