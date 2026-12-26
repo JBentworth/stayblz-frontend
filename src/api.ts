@@ -311,14 +311,16 @@ export async function apiRaw(path: string, init: RequestInit = {}, renewed = fal
     });
   } catch (error) {
     if (init.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
-    netStatus.confirmDown();
+    if (!path.startsWith("/api/avatars/lookup")) netStatus.confirmDown();
     throw new ApiError(0, friendly.network, "network");
   }
   if (res.status === 401 && !renewed && !init.signal?.aborted) {
     if (await renewPass()) return apiRaw(path, init, true);
   }
-  if ([502, 503, 504].includes(res.status)) netStatus.confirmDown();
-  else netStatus.reachable();
+  const quietLookup = path.startsWith("/api/avatars/lookup");
+  if ([502, 503, 504].includes(res.status)) {
+    if (!quietLookup) netStatus.confirmDown();
+  } else if (!quietLookup) netStatus.reachable();
   if (!res.ok) {
     let details: Record<string, unknown> = {};
     try {

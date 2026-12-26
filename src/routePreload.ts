@@ -11,6 +11,8 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "/account/horses": () => import("./pages/MyHorses"),
   "/marketplace": () => import("./pages/Marketplace"),
   "/stallions": () => import("./pages/Stallions"),
+  "/auction/catalog": () => import("./components/auction/StayblzCatalogView"),
+  "/sale-catalogs": () => import("./components/auction/StayblzCatalogView"),
   "/auctions": () => import("./pages/Auctions"),
   "/tv": () => import("./pages/StayblzTV"),
   "/community": () => import("./pages/Feeds"),
