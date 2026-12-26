@@ -456,6 +456,9 @@ async function mockFailingSpeech(page: Page) {
           return [{ lang: "en-US", name: "Samantha", localService: true }];
         },
         speak(utterance: FakeUtterance) {
+          const spoken = (window as Window & { __spoken?: string[] }).__spoken ?? [];
+          spoken.push(utterance.text);
+          (window as Window & { __spoken?: string[] }).__spoken = spoken;
           queueMicrotask(() => utterance.onerror?.());
         },
       },
@@ -511,15 +514,24 @@ test("a stalled stream times out with Retry and restores the voice button", asyn
 });
 
 test("muted replies skip auto-playback and never show the voice error toast", async ({ page }) => {
+  const replies = [
+    "The farrier comes Friday.",
+    "The mare is due in April.",
+    "Claiming keeps the horse racing now.",
+    "A 2YO needs more time and training.",
+  ];
+  let turn = 0;
   await mockFailingSpeech(page);
   await signedIn(page, (path, route) => {
     if (path !== "/api/ai/assistant/chat/stream") return false;
+    const reply = replies[Math.min(turn, replies.length - 1)] ?? replies[0];
+    turn += 1;
     return route.fulfill({
       status: 200,
       headers: { "Content-Type": "text/event-stream; charset=utf-8" },
       body: sseBody([
-        { event: "delta", data: { text: "The farrier comes Friday." } },
-        { event: "done", data: { threadId: "t-stream", messageId: "m-mute", reply: "The farrier comes Friday.", speaker: "Stayblz AI" } },
+        { event: "delta", data: { text: reply } },
+        { event: "done", data: { threadId: "t-stream", messageId: `m-mute-${turn}`, reply, speaker: "Stayblz AI" } },
       ]),
     }), true;
   });
@@ -529,15 +541,46 @@ test("muted replies skip auto-playback and never show the voice error toast", as
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await drawer.getByRole("button", { name: "Got it" }).click();
   await drawer.getByRole("button", { name: "Mute voice" }).click();
+  await expect(drawer.getByRole("button", { name: "Unmute voice" })).toBeVisible();
+  for (const [index, reply] of replies.entries()) {
+    await drawer.getByLabel("Ask Stayblz AI").fill(`Prompt ${index + 1}`);
+    await drawer.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(drawer.getByText(reply)).toBeVisible();
+    await page.waitForTimeout(1800);
+    await expect(drawer.getByText("Voice playback didn't start. Tap the speaker icon to try again.")).toHaveCount(0);
+  }
+  const spoken = await page.evaluate(() => (window as Window & { __spoken?: string[] }).__spoken ?? []);
+  expect(spoken.filter((text) => replies.includes(text))).toEqual([]);
+});
+
+test("turning Mute voice on clears a voice playback error and stops speech", async ({ page }) => {
+  await mockFailingSpeech(page);
+  await signedIn(page, (path, route) => {
+    if (path !== "/api/ai/assistant/chat/stream") return false;
+    return route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+      body: sseBody([
+        { event: "delta", data: { text: "The farrier comes Friday." } },
+        { event: "done", data: { threadId: "t-stream", messageId: "m-unmute", reply: "The farrier comes Friday.", speaker: "Stayblz AI" } },
+      ]),
+    }), true;
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
+  await drawer.getByRole("button", { name: "Got it" }).click();
   await drawer.getByLabel("Ask Stayblz AI").fill("When is the farrier coming?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("The farrier comes Friday.")).toBeVisible();
-  await page.waitForTimeout(1800);
+  await expect(drawer.getByText("Voice playback didn't start. Tap the speaker icon to try again.")).toBeVisible();
+  await drawer.getByRole("button", { name: "Mute voice" }).click();
   await expect(drawer.getByText("Voice playback didn't start. Tap the speaker icon to try again.")).toHaveCount(0);
 });
 
-test("GFM Markdown tables render as HTML and scroll on a 390px sheet", async ({ page }) => {
-  const reply = "| Horse | Track | Trainer | Purse |\n| --- | --- | --- | --- |\n| Kiss n rose | Los Alamitos | Ada Cole | $125,000 |\n| Example | Santa Anita | Bo Hart | $80,000 |";
+async function assertAssistantTableFits(page: Page, width: number, height: number) {
+  const reply = "| Option | Pros | Cons |\n| --- | --- | --- |\n| Claim | Immediate racing income and a known runner | Claiming price risk and possible unsoundness |\n| 2YO | Upside if the horse develops and stays sound | Longer wait, training costs, and unknown ability |";
   await signedIn(page, (path, route) => {
     if (path !== "/api/ai/assistant/chat/stream") return false;
     return route.fulfill({
@@ -549,19 +592,61 @@ test("GFM Markdown tables render as HTML and scroll on a 390px sheet", async ({ 
       ]),
     }), true;
   });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width, height });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await drawer.getByRole("button", { name: "Got it" }).click();
-  await drawer.getByLabel("Ask Stayblz AI").fill("Show a table");
+  await drawer.getByLabel("Ask Stayblz AI").fill("Claim vs 2YO");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   const table = drawer.locator(".ai-orb-md table");
   await expect(table).toBeVisible();
-  await expect(table.locator("th")).toHaveText(["Horse", "Track", "Trainer", "Purse"]);
-  await expect(table.locator("td").first()).toHaveText("Kiss n rose");
-  await expect(drawer.getByText("| Horse | Track |")).toHaveCount(0);
+  await expect(table.locator("th")).toHaveText(["Option", "Pros", "Cons"]);
+  await expect(table.locator("td").first()).toHaveText("Claim");
+  await expect(drawer.getByText("| Option | Pros | Cons |")).toHaveCount(0);
   const scroller = drawer.locator(".ai-orb-md-table");
-  const overflow = await scroller.evaluate((node) => node.scrollWidth > node.clientWidth);
-  expect(overflow).toBe(true);
+  await expect(scroller).toBeVisible();
+  const layout = await scroller.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const drawerEl = node.closest(".ai-orb-drawer");
+    const last = node.querySelector("th:last-child, td:last-child");
+    const drawerBox = drawerEl?.getBoundingClientRect();
+    const wrapBox = node.getBoundingClientRect();
+    const lastBox = last?.getBoundingClientRect();
+    const fits = !!drawerBox && !!lastBox && lastBox.right <= drawerBox.right + 1 && lastBox.left >= drawerBox.left - 1;
+    return {
+      overflowX: style.overflowX,
+      width: style.width,
+      maxWidth: style.maxWidth,
+      wrapperFitsDrawer: !!drawerBox && wrapBox.right <= drawerBox.right + 1 && wrapBox.left >= drawerBox.left - 1,
+      lastColVisible: fits,
+      canScroll: node.scrollWidth > node.clientWidth + 1,
+    };
+  });
+  expect(layout.overflowX).toBe("auto");
+  expect(layout.wrapperFitsDrawer).toBe(true);
+  if (!layout.lastColVisible) {
+    expect(layout.canScroll).toBe(true);
+    await scroller.evaluate((node) => {
+      node.scrollLeft = node.scrollWidth;
+    });
+    const revealed = await scroller.evaluate((node) => {
+      const drawerEl = node.closest(".ai-orb-drawer");
+      const last = node.querySelector("th:last-child");
+      const drawerBox = drawerEl?.getBoundingClientRect();
+      const lastBox = last?.getBoundingClientRect();
+      return !!drawerBox && !!lastBox && lastBox.right <= drawerBox.right + 1 && lastBox.left >= drawerBox.left - 1;
+    });
+    expect(revealed).toBe(true);
+  } else {
+    expect(layout.lastColVisible).toBe(true);
+  }
+}
+
+test("GFM Markdown tables stay readable in a 390px assistant sheet", async ({ page }) => {
+  await assertAssistantTableFits(page, 390, 844);
+});
+
+test("GFM Markdown tables stay readable in the desktop assistant drawer", async ({ page }) => {
+  await assertAssistantTableFits(page, 1280, 800);
 });

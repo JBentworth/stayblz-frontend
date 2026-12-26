@@ -131,6 +131,15 @@ test("assistant markdown reads GFM tables", () => {
   assert.equal(blocks[0].rows[0]?.[1]?.[0]?.type === "text" ? blocks[0].rows[0][1][0].text : "", "Los Alamitos");
 });
 
+test("assistant markdown reads a 3-column Claim vs 2YO table", () => {
+  const blocks = parseAssistantMarkdown("| Option | Pros | Cons |\n| --- | --- | --- |\n| Claim | Immediate racing income | Claiming price risk |\n| 2YO | Upside if sound | Longer wait |");
+  assert.equal(blocks[0]?.type, "table");
+  if (blocks[0]?.type !== "table") return;
+  assert.equal(blocks[0].headers.length, 3);
+  assert.equal(blocks[0].rows.length, 2);
+  assert.equal(blocks[0].headers[2]?.[0]?.type === "text" ? blocks[0].headers[2][0].text : "", "Cons");
+});
+
 test("route chips stay specific to Barn Office and nominations", () => {
   assert.ok(promptsForPath("/workspace/billing", true).includes("Who owes me money?"));
   assert.ok(promptsForPath("/nominations", false).some((item) => /nomination/i.test(item)));

@@ -450,10 +450,15 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   display: grid;
   gap: 10px;
   min-width: 0;
+  max-width: 100%;
   white-space: normal;
   color: #1f1f1f;
   font-size: 0.95rem;
   line-height: 1.6;
+}
+.ai-orb-md > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .ai-orb-md p,
 .ai-orb-md ul,
@@ -500,12 +505,17 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   overflow-wrap: anywhere;
 }
 .ai-orb-md-table {
+  display: block;
+  width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 .ai-orb-md table {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
@@ -516,7 +526,9 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   padding: 8px 10px;
   text-align: left;
   vertical-align: top;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .ai-orb-md th {
   background: rgba(31, 31, 31, 0.04);
