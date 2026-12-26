@@ -26,6 +26,7 @@ import type {
   WalkthroughFindings,
   WatchLog,
 } from "./types";
+import { foalingClientsFrom } from "./foalingBilling";
 import { icsiSessionsFrom, normalizeIcsiSession } from "./service";
 
 const BASE = "/api/workspace/reproduction";
@@ -152,6 +153,21 @@ export function useReproApi(stableId: string) {
         `/icsi-sessions/${encodeURIComponent(id)}/freeze`,
         body,
       ),
+    foalingOverview: (signal?: AbortSignal) => get<unknown>("/foaling-billing/overview", signal),
+    foalingClients: async (signal?: AbortSignal) => {
+      const body = await get<unknown>("/billing/clients", signal);
+      return { clients: foalingClientsFrom(body) };
+    },
+    startFoalingStay: (body: Record<string, unknown>) => post<{ stay: unknown }>("/foaling-billing/stays", body),
+    patchFoalingStay: (id: string, body: Record<string, unknown>) =>
+      patch<{ stay: unknown }>(`/foaling-billing/stays/${encodeURIComponent(id)}`, body),
+    billFoalingStay: (id: string, body: Record<string, unknown> = {}) =>
+      post<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/bill-through`, body),
+    departFoalingStay: (id: string, body: Record<string, unknown> = {}) =>
+      post<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/depart`, body),
+    logFoalingService: (body: Record<string, unknown>) => post<{ charge: unknown }>("/foaling-billing/services", body),
+    foalingCharges: (memberHorseId?: string, signal?: AbortSignal) =>
+      get<unknown>(`/foaling-billing/charges${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),
   };
   }, [stableId]);
 }
