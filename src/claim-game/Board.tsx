@@ -570,7 +570,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                     <li key={item.id} className="cg-target gx-glass">
                       <div className="cg-target-top">
                         <strong>{item.horseName}</strong>
-                        <HorsePedigreeLine horse={entry} />
+                        <HorsePedigreeLine horse={entry} wrap />
                         <span className="cg-status-pill">{TARGET_STATUSES.find((row) => row.status === status)?.label ?? "Watching"}</span>
                       </div>
                       <p className="cg-pick-strip">
@@ -652,7 +652,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                       <li key={item.id} className="cg-target gx-glass">
                         <div className="cg-target-top">
                           <strong>{item.horseName}</strong>
-                          <HorsePedigreeLine horse={item.entry} />
+                          <HorsePedigreeLine horse={item.entry} wrap />
                         </div>
                         <p className="cg-pick-strip">
                           {[item.entry.track, item.entry.raceDate ? fmtDayOrDate(item.entry.raceDate) : ""].filter(Boolean).join(" · ")}

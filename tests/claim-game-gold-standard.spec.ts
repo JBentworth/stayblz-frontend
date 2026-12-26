@@ -21,6 +21,9 @@ function pick(partial: Record<string, unknown>) {
     claimingLabel: "CLAIM FOR $16,000",
     sex: "F",
     age: 4,
+    sire: "Creative Cause",
+    dam: "American Story",
+    damSire: "Ghostzapper",
     stayblzScore: 78,
     sexTrackLabel: "fillies_mares",
     scoreBreakdown: { factorsTotalCount: 7, factorsAvailableCount: 7, factors: FACTORS },
@@ -88,8 +91,9 @@ async function install(page: Page) {
     }
     if (path === "/api/claim-game/board") {
       const minScore = Number(url.searchParams.get("minScore") ?? "0") || 0;
-      const optionalOnly = url.searchParams.get("optionalOnly") === "1" || url.searchParams.get("optionalClaiming") === "1";
-      const excludeOptional = url.searchParams.get("excludeOptional") === "1" || url.searchParams.get("optionalClaiming") === "0";
+      const optionalClaiming = (url.searchParams.get("optionalClaiming") ?? "").toLowerCase();
+      const optionalOnly = url.searchParams.get("optionalOnly") === "1" || optionalClaiming === "1" || optionalClaiming === "optional";
+      const excludeOptional = url.searchParams.get("excludeOptional") === "1" || optionalClaiming === "0" || optionalClaiming === "straight";
       const rows = [
         pick({
           id: "entry-hot",
@@ -130,8 +134,8 @@ async function install(page: Page) {
       });
       return json({
         entries: rows,
-        totalEntries: rows.length,
-        hasMore: false,
+        totalEntries: minScore > 0 || optionalOnly || excludeOptional ? rows.length : 40,
+        hasMore: !(minScore > 0 || optionalOnly || excludeOptional),
         tracks: ["Oaklawn Park"],
         dates: ["2026-12-27"],
       });
@@ -154,12 +158,17 @@ test("auction sales history shows on Top Picks, Race Entries, and My Targets", a
   await expect(pickCard.getByText("Comps pending")).toHaveCount(0);
   await expect(pickCard.locator(".cg-sales")).toContainText("KEESEP'24");
   await expect(pickCard.locator(".cg-sales")).toContainText("hip 12");
+  await expect(pickCard.locator(".cg-claim-pill")).toHaveText("CLAIM FOR $16,000");
+  await expect(pickCard.locator(".ss-basis")).toHaveCount(0);
+  await expect(pickCard.locator(".ss-score")).toContainText("78");
 
   await page.getByRole("tab", { name: "Race Entries" }).click();
   const entry = page.locator(".cg-pick").filter({ hasText: "Hot Filly" });
   await expect(entry).toBeVisible({ timeout: 15_000 });
   await expect(entry.locator(".cg-sales")).toContainText("KEESEP'24");
   await expect(entry.getByText("Comps pending")).toHaveCount(0);
+  await expect(entry.locator(".ss-score")).toContainText("82");
+  await expect(entry.locator(".horse-pedigree-line")).toHaveClass(/is-wrap/);
 
   await page.getByRole("tab", { name: "My Targets" }).click();
   const target = page.locator(".cg-target").filter({ hasText: "Sale String Filly" });
@@ -169,7 +178,12 @@ test("auction sales history shows on Top Picks, Race Entries, and My Targets", a
 });
 
 test("Race Entries minimum score slider and optional claimers work at 390px", async ({ page }) => {
+  const boardUrls: URL[] = [];
   await install(page);
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/claim-game/board") boardUrls.push(url);
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game?tab=entries");
   await expect(page.getByRole("heading", { name: "Race Entries" })).toBeVisible({ timeout: 15_000 });
@@ -185,6 +199,8 @@ test("Race Entries minimum score slider and optional claimers work at 390px", as
   await expect(page.getByText("Low Colt")).toHaveCount(0);
   await expect(page.getByText("Unscored Gelding")).toHaveCount(0);
   await expect(page).toHaveURL(/minScore=60/);
+  await expect.poll(() => boardUrls.some((url) => url.searchParams.get("minScore") === "60" && url.searchParams.get("limit") === "15" && url.searchParams.get("offset") === "0")).toBe(true);
+  expect(boardUrls.some((url) => url.searchParams.get("limit") === "500")).toBe(false);
 
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(page.locator(".cg-score-readout")).toHaveText("Any");
@@ -193,10 +209,15 @@ test("Race Entries minimum score slider and optional claimers work at 390px", as
   await page.getByRole("radio", { name: "Straight claiming" }).click();
   await expect(page.getByText("Optional Mare")).toHaveCount(0);
   await expect(page.getByText("Hot Filly")).toBeVisible();
+  await expect.poll(() => boardUrls.some((url) => url.searchParams.get("optionalClaiming") === "straight" && url.searchParams.get("limit") === "15")).toBe(true);
   await page.getByRole("radio", { name: "Optional only" }).click();
   await expect(page.getByText("Optional Mare")).toBeVisible();
   await expect(page.getByText("Hot Filly")).toHaveCount(0);
+  await expect.poll(() => boardUrls.some((url) => url.searchParams.get("optionalClaiming") === "optional" && url.searchParams.get("limit") === "15")).toBe(true);
   await expect(page.locator(".cg-chip.is-caution")).toContainText("Maiden-optional");
+  const pedigree = page.locator(".cg-pick").filter({ hasText: "Optional Mare" }).locator(".horse-pedigree-line");
+  await expect(pedigree).toHaveClass(/is-wrap/);
+  await expect(pedigree).toContainText("Creative Cause");
   await assertNoOverflow(page);
 
   const sliderBox = await slider.boundingBox();
@@ -210,6 +231,9 @@ test("Claim Game score cards stay stacked and readable on a 390px phone", async 
   const card = page.locator(".cg-pick").filter({ hasText: "Sale String Filly" });
   await expect(card).toBeVisible({ timeout: 15_000 });
   const score = card.getByRole("region", { name: "Stayblz Score for Sale String Filly" });
+  await expect(card.locator(".cg-claim-pill")).toHaveText("CLAIM FOR $16,000");
+  await expect(score.locator(".ss-basis")).toHaveCount(0);
+  await expect(card.locator(".horse-pedigree-line")).toHaveClass(/is-wrap/);
   await expect(score.locator(".ss-track")).toHaveText("Fillies & Mares");
   await expect(score.getByText("fillies_mares")).toHaveCount(0);
   const form = score.locator(".ss-factor").filter({ hasText: "FORM, SOUNDNESS & WEAR" });

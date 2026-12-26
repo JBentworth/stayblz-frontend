@@ -100,12 +100,12 @@ export function raceEntriesQuery(query: RaceEntriesQuery): string {
   if (query.maxClaim != null) params.set("maxClaim", String(query.maxClaim));
   if (query.minScore != null && query.minScore > 0) params.set("minScore", String(query.minScore));
   if (query.optionalClaim === "optional") {
+    params.set("optionalClaiming", "optional");
     params.set("optionalOnly", "1");
-    params.set("optionalClaiming", "1");
   }
   if (query.optionalClaim === "straight") {
+    params.set("optionalClaiming", "straight");
     params.set("excludeOptional", "1");
-    params.set("optionalClaiming", "0");
   }
   return params.toString();
 }
@@ -121,8 +121,8 @@ export function describeRaceFilters(query: RaceEntriesQuery, dateLabel: (day: st
   else if (query.minClaim != null) labels.push(`From ${moneyLabel(query.minClaim)}`);
   else if (query.maxClaim != null) labels.push(`Up to ${moneyLabel(query.maxClaim)}`);
   if (query.sire?.trim()) labels.push(query.sire.trim());
-  if (query.sex === "fm") labels.push("Mares & Fillies");
-  if (query.sex === "ce") labels.push("Colts & Entires");
+  if (query.sex === "fm") labels.push("Fillies & Mares");
+  if (query.sex === "ce") labels.push("Intact Males");
   if (query.sex === "gelding") labels.push("Geldings");
   for (const signal of query.signals ?? []) {
     const label = RACE_SIGNALS.find((item) => item.id === signal)?.label;
@@ -205,8 +205,8 @@ function readOptionalClaim(params: URLSearchParams): OptionalClaimFilter {
   const token = (params.get("optionalClaim") ?? params.get("optional") ?? "").trim().toLowerCase();
   if (token === "straight" || token === "exclude" || token === "0") return "straight";
   if (token === "optional" || token === "only" || token === "1") return "optional";
-  if (params.get("excludeOptional") === "1" || params.get("optionalClaiming") === "0") return "straight";
-  if (params.get("optionalOnly") === "1" || params.get("optionalClaiming") === "1") return "optional";
+  if (params.get("excludeOptional") === "1" || params.get("optionalClaiming") === "0" || params.get("optionalClaiming") === "straight") return "straight";
+  if (params.get("optionalOnly") === "1" || params.get("optionalClaiming") === "1" || params.get("optionalClaiming") === "optional") return "optional";
   return "all";
 }
 
@@ -308,7 +308,9 @@ export function entryMatchesRaceQuery(entry: ClaimEntry, query: RaceEntriesQuery
   const minScore = query.minScore ?? 0;
   if (minScore > 0) {
     const score = entryScore(entry);
-    if (score == null || score < minScore) return false;
+    // A present score must clear the slider. A missing score stays, so a
+    // server-filtered page is not dropped just because stayblzScore was omitted.
+    if (score != null && score < minScore) return false;
   }
   if (query.optionalClaim === "optional" && !entry.isOptionalClaiming) return false;
   if (query.optionalClaim === "straight" && entry.isOptionalClaiming) return false;
@@ -370,12 +372,19 @@ export function presentRacePage(board: ClaimBoard, query: RaceEntriesQuery): Rac
   const sires = uniqueNames(board.availableSires.length ? board.availableSires : all.map((entry) => entry.sire));
   const tracks = uniqueNames(board.tracks.length ? board.tracks : all.map((entry) => entry.track));
   const wholeWindow = all.length > query.limit || (board.totalEntries <= all.length && !board.hasMore);
-  const clientOwned = (query.minScore ?? 0) > 0 || (query.optionalClaim != null && query.optionalClaim !== "all");
-  const honored = !clientOwned && all.every((entry) => entryMatchesRaceQuery(entry, query));
+  const honored = all.every((entry) => entryMatchesRaceQuery(entry, query));
   let rows = honored ? all.slice() : all.filter((entry) => entryMatchesRaceQuery(entry, query));
+  const minScore = query.minScore ?? 0;
+  if (wholeWindow && minScore > 0) {
+    rows = rows.filter((entry) => {
+      const score = entryScore(entry);
+      return score != null && score >= minScore;
+    });
+  }
   if (wholeWindow || !honored) rows = sortRaceEntries(rows, query.sort);
   if (wholeWindow) {
-    const total = honored ? Math.max(board.totalEntries, rows.length) : rows.length;
+    const localScoreFilter = minScore > 0;
+    const total = honored && !localScoreFilter ? Math.max(board.totalEntries, rows.length) : rows.length;
     return {
       entries: rows.slice(query.offset, query.offset + query.limit),
       total,

@@ -71,10 +71,6 @@ function sameChoice(left: EntryChoice, right: EntryChoice): boolean {
     && left.signals.join(",") === right.signals.join(",");
 }
 
-function clientOwnedFilters(choice: EntryChoice): boolean {
-  return choice.minScore > 0 || choice.optionalClaim !== "all";
-}
-
 function readPageSize(raw: string | null): RacePageSize {
   const size = Number(raw);
   return (RACE_PAGE_SIZES as readonly number[]).includes(size) ? (size as RacePageSize) : DEFAULT_RACE_PAGE_SIZE;
@@ -116,8 +112,8 @@ export default function RaceEntries({
   const [knownDates, setKnownDates] = useState<string[]>([]);
   const initialChoice = raceChoiceFromSearch(viewParams);
   const initialQuery = {
-    limit: clientOwnedFilters(initialChoice) ? 500 : pageSize,
-    offset: clientOwnedFilters(initialChoice) ? 0 : (page - 1) * pageSize,
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
     sort: readSort(viewParams.get("sort")),
     ...initialChoice,
   };
@@ -141,11 +137,6 @@ export default function RaceEntries({
     sort,
     ...applied,
   }), [page, pageSize, sort, applied]);
-  const fetchQuery = useMemo(() => (
-    clientOwnedFilters(applied)
-      ? { ...query, limit: 500, offset: 0 }
-      : query
-  ), [applied, query]);
 
   const writePaging = useCallback((nextPage: number, nextSize: RacePageSize, choice: EntryChoice = applied, nextSort: RaceSort = sort) => {
     setParams((current) => {
@@ -176,27 +167,27 @@ export default function RaceEntries({
 
   useEffect(() => {
     if (localRef.current) {
-      setBoardQuery(fetchQuery);
+      setBoardQuery(query);
       return;
     }
     let live = true;
-    const cached = attempt === 0 ? peekRaceEntriesBoard(fetchQuery) : null;
+    const cached = attempt === 0 ? peekRaceEntriesBoard(query) : null;
     if (cached) {
       if (raceFilterCount(query) === 0 && isWholeWindow(cached, pageSize)) localRef.current = true;
       setBoard(cached);
-      setBoardQuery(fetchQuery);
+      setBoardQuery(query);
       setLoading(false);
       setError("");
       return;
     }
     if (!boardRef.current) setLoading(true);
     setError("");
-    loadRaceEntriesBoard(fetchQuery, undefined, attempt > 0)
+    loadRaceEntriesBoard(query, undefined, attempt > 0)
       .then((next) => {
         if (!live) return;
         if (raceFilterCount(query) === 0 && next && isWholeWindow(next, pageSize)) localRef.current = true;
         setBoard(next);
-        setBoardQuery(fetchQuery);
+        setBoardQuery(query);
       })
       .catch((reason: unknown) => {
         if (!live || isAbortError(reason)) return;
@@ -219,9 +210,9 @@ export default function RaceEntries({
     return () => {
       live = false;
     };
-  }, [query, fetchQuery, pageSize, attempt, onConsentRequired]);
+  }, [query, pageSize, attempt, onConsentRequired]);
 
-  const pending = loading || raceEntriesQuery(boardQuery) !== raceEntriesQuery(fetchQuery);
+  const pending = loading || raceEntriesQuery(boardQuery) !== raceEntriesQuery(query);
   const view = board ? presentRacePage(board, query) : null;
   const pageCount = view ? racePageCount(view.total, pageSize) : 1;
   const pages = view && view.hasMore && page >= pageCount ? page + 1 : pageCount;
@@ -302,9 +293,9 @@ export default function RaceEntries({
 
   const retry = useCallback(() => {
     localRef.current = false;
-    forgetRaceEntriesBoard(fetchQuery);
+    forgetRaceEntriesBoard(query);
     setAttempt((current) => current + 1);
-  }, [fetchQuery]);
+  }, [query]);
 
   const dateChoices = knownDates.map((day) => ({ value: day, label: fmtDayOrDate(day) || day }));
   const shownTotal = filtersOpen ? (previewTotal ?? view?.total ?? 0) : (view?.total ?? 0);
