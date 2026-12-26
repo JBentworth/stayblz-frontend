@@ -25,7 +25,7 @@ import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
 import { bindRoutePrefetch, prefetchNavChunks, prefetchPath, registerRoutePrefetch } from "./routePrefetch";
 import { prefetchRouteData } from "./routeDataPrefetch";
-import { holdRouteReady, markRouteReady } from "./routeReady";
+import { holdRouteReady, markRouteReady, whenRouteReady } from "./routeReady";
 
 // Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
 // below is its own small file: the one being opened is fetched first, the rest quietly a moment later
@@ -176,6 +176,12 @@ if (
 }
 // Signed in the last time this device knew: the frame and the page being opened download together.
 if (sessionHint() === "in") preloadActiveRoute(firstPath);
+// A hard reload of /claim-game starts the page file and picks reads even before the session hint is read.
+if (firstPath.startsWith("/claim-game")) {
+  void loadLayout();
+  ClaimGame.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+}
 
 function PPLoginRedirect() {
   const { pathname: oldPathname, search } = useLocation();
@@ -240,8 +246,15 @@ export default function App() {
   useEffect(() => {
     if (!loading && user) {
       preloadActiveRoute(pathname);
-      prefetchNavChunks();
-      preloadPages();
+      const warmShell = () => {
+        prefetchNavChunks();
+        preloadPages();
+      };
+      if (pathname.startsWith("/claim-game")) {
+        const stop = whenRouteReady(warmShell, 20_000);
+        return stop;
+      }
+      warmShell();
     }
   }, [loading, user, pathname]);
 
