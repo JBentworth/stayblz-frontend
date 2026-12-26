@@ -55,3 +55,17 @@ test("my-racing, stables, and claim-game keep secondary reads off the first pain
   assert.match(trainers, /TRAINER_CONCURRENCY = 1/);
   assert.match(trainers, /afterShellBadgeIdle/);
 });
+
+test("Claim Game holds the signed-in shell until the weekly board is ready", () => {
+  const app = readFileSync("src/App.tsx", "utf8");
+  const layout = readFileSync("src/components/Layout.tsx", "utf8");
+  const page = readFileSync("src/claim-game/ClaimGamePage.tsx", "utf8");
+  const board = readFileSync("src/claim-game/Board.tsx", "utf8");
+  const workspace = readFileSync("src/workspace.tsx", "utf8");
+  assert.match(app, /pathname\.startsWith\("\/claim-game"\)/);
+  assert.match(app, /holdRouteReady\(\)/);
+  assert.match(layout, /path\.startsWith\("\/claim-game"\)/);
+  assert.match(page, /markRouteReady\(\)/);
+  assert.match(board, /markRouteReady\(\)/);
+  assert.match(workspace, /whenRouteReady/);
+});

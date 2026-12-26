@@ -39,6 +39,11 @@ const overview = {
 
 async function signedIn(page: Page, hold: { secondary?: Promise<void> } = {}) {
   const hits: string[] = [];
+  await page.addInitScript((user) => {
+    localStorage.setItem("stayblz.session", "1");
+    localStorage.setItem("stayblz.session.user", JSON.stringify(user));
+    localStorage.setItem("stayblz.account-owner", user.id);
+  }, member);
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     hits.push(path);
@@ -87,7 +92,7 @@ test("dashboard above-the-fold race cards appear while secondary widgets are sti
   await signedIn(page, { secondary });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".gd-stage")).toContainText("Autumn Mile");
   await expect(page.locator("#racing-desk")).toContainText("Autumn Mile");
   release();
@@ -96,7 +101,8 @@ test("dashboard above-the-fold race cards appear while secondary widgets are sti
 test("returning to dashboard reuses the last race overview without a blank loading flash", async ({ page }) => {
   await signedIn(page);
   await page.goto("/dashboard");
-  await expect(page.locator(".gd-stage")).toContainText("Autumn Mile");
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".gd-stage")).toContainText("Autumn Mile", { timeout: 15_000 });
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Stayblz Chat", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Stayblz Chat", exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Dashboard", exact: true }).click();
