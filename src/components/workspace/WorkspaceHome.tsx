@@ -12,6 +12,7 @@ import { useWorkspace } from "../../workspace";
 import { type BarnHorse, type BarnInventory } from "../../barnInventory";
 import { PaidFeatureRecord, usePaidFeature } from "../billing/PaidFeature";
 import { peekVisit, rememberVisit, workspacePulseVisitKey } from "../../visitCache";
+import BarnOfficeCard from "./BarnOfficeCard";
 import "./workspace-home.css";
 
 type Pulse = {
@@ -180,6 +181,8 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
           />
         )}
       </header>
+
+      <BarnOfficeCard />
 
       <nav className="ws-actions" aria-label="Quick actions">
         {staff && <Link className="ws-action is-primary" to="/workspace/billing">Barn office</Link>}
