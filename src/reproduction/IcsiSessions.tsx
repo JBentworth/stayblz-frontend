@@ -5,11 +5,14 @@ import { ICSI_STATUS_LABEL } from "./labels";
 import ReproSheet from "./ReproSheet";
 import { ServiceFields, ServicePills } from "./ServiceMode";
 import { matchesServiceFilter, servicePayload, type BarnClient } from "./service";
+import StallionPicker from "./StallionPicker";
+import { actualStallionName, stallionPayload } from "./stallionName";
 import type { IcsiSession, IcsiStatus, Mare, ServiceMode } from "./types";
 
 const emptyDraft = () => ({
   donorHorseId: "",
   donorMareName: "",
+  stallionId: "",
   stallionName: "",
   aspirationDate: todayDay(),
   clinicName: "",
@@ -42,7 +45,8 @@ function draftFrom(session: IcsiSession) {
   return {
     donorHorseId: session.donorHorseId ?? "",
     donorMareName: session.donorMareName,
-    stallionName: session.stallionName,
+    stallionId: session.stallionId ?? "",
+    stallionName: actualStallionName(session.stallionName),
     aspirationDate: session.aspirationDate ?? todayDay(),
     clinicName: session.clinicName,
     labName: session.labName,
@@ -66,7 +70,7 @@ function payloadFrom(draft: ReturnType<typeof emptyDraft>) {
   return {
     donorHorseId: draft.donorHorseId || null,
     donorMareName: draft.donorMareName,
-    stallionName: draft.stallionName,
+    ...stallionPayload(draft.stallionId, draft.stallionName),
     aspirationDate: draft.aspirationDate || null,
     clinicName: draft.clinicName,
     labName: draft.labName,
@@ -171,7 +175,7 @@ export default function IcsiSessions({
             <div className="rp-row">
               <div>
                 <h3>
-                  {session.donorMareName || "Donor"} × {session.stallionName || "Stallion"}
+                  {session.donorMareName || "Donor"} × {actualStallionName(session.stallionName) || "Stallion"}
                 </h3>
                 <p className="rp-muted">
                   {session.ownership === "client" ? session.clientName || "Client" : "Stable-owned"} · Aspirated {showDay(session.aspirationDate)} ·{" "}
@@ -249,10 +253,12 @@ export default function IcsiSessions({
                 <label htmlFor="icsi-donor-name">Donor name</label>
                 <input id="icsi-donor-name" value={draft.donorMareName} onChange={(e) => setDraft({ ...draft, donorMareName: e.target.value })} />
               </div>
-              <div className="rp-field">
-                <label htmlFor="icsi-sire">Stallion name</label>
-                <input id="icsi-sire" value={draft.stallionName} onChange={(e) => setDraft({ ...draft, stallionName: e.target.value })} />
-              </div>
+              <StallionPicker
+                id="icsi-sire"
+                stallionId={draft.stallionId}
+                stallionName={draft.stallionName}
+                onChange={({ stallionId, stallionName }) => setDraft({ ...draft, stallionId, stallionName })}
+              />
               <div className="rp-field">
                 <label htmlFor="icsi-date">Aspiration date</label>
                 <input id="icsi-date" type="date" value={draft.aspirationDate} onChange={(e) => setDraft({ ...draft, aspirationDate: e.target.value })} />
@@ -318,7 +324,7 @@ export default function IcsiSessions({
               </div>
             </div>
             <div className="rp-actions">
-              <button type="button" className="rp-btn is-primary" disabled={busy || !draft.donorMareName || !draft.stallionName} onClick={() => void save()}>
+              <button type="button" className="rp-btn is-primary" disabled={busy || !draft.donorMareName || !actualStallionName(draft.stallionName)} onClick={() => void save()}>
                 Save ICSI session
               </button>
               <button type="button" className="rp-btn" onClick={() => setFormOpen(false)}>
