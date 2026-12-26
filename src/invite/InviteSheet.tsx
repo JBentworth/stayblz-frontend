@@ -41,7 +41,7 @@ export default function InviteSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal label="Invite to Stayblz" className="modal-sm mi-modal" onClose={onClose}>
+    <Modal label="Invite to Stayblz" className="gx-layer modal-sm mi-modal" onClose={onClose}>
       <div className="mi-sheet" data-testid="invite-sheet">
         <header className="mi-head">
           <div>
