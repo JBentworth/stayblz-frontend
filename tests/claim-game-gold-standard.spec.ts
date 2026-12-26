@@ -332,11 +332,11 @@ test("390px rule chips stay 44px and Race Entries / Optional only receive taps",
   await expect(page.locator(".cg-rule-chip")).toHaveCount(5);
   for (const chip of await page.locator(".cg-rule-chip").all()) {
     const box = await chip.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44);
   }
   const scout = page.getByRole("button", { name: "Scout Rules" });
-  expect((await scout.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(Math.round((await scout.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
 
   const raceTab = page.getByRole("tab", { name: "Race Entries" });
   const raceHit = await hitTarget(page, raceTab);

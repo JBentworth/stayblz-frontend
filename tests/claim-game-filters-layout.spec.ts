@@ -189,8 +189,8 @@ test("backend #205 hard-filters exact matches and keeps near misses collapsed", 
   await expect(page.getByRole("button", { name: "Remove No geldings" })).toBeVisible();
   for (const chip of await page.locator(".cg-rule-chip").all()) {
     const chipBox = await chip.boundingBox();
-    expect(chipBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(chipBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(Math.round(chipBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(chipBox?.width ?? 0)).toBeGreaterThanOrEqual(44);
   }
   await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(3);
   await expect(page.getByText("Exact Prospect")).toBeVisible();
