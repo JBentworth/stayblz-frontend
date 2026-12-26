@@ -222,7 +222,7 @@ export default function AssistantMarkdown({ text }: { text: string }) {
         if (block.type === "h3") return <h3 key={i}>{renderInline(block.children, String(i))}</h3>;
         if (block.type === "table") {
           return (
-            <div key={i} className="ai-orb-md-table">
+            <div key={i} className="ai-orb-md-table" role="region" aria-label="Scrollable table" tabIndex={0}>
               <table>
                 <thead>
                   <tr>
