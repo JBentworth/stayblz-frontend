@@ -3,7 +3,10 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useBarnInventory } from "../barnInventory";
 import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
+import { stallionsApi } from "../components/stallions/api";
+import type { MyStallion } from "../components/stallions/types";
 import { useReproApi } from "./api";
+import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -29,6 +32,7 @@ import { ServiceFields, ServicePills } from "./ServiceMode";
 import { matchesServiceFilter, servicePayload, withServiceFields } from "./service";
 import type {
   AlertLevel,
+  Cycle,
   EmbryoTransfer,
   EtOutcome,
   Foaling,
@@ -84,6 +88,7 @@ export default function ReproductionPage() {
   const [ets, setEts] = useState<EmbryoTransfer[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [pregnancies, setPregnancies] = useState<Pregnancy[]>([]);
+  const [cycles, setCycles] = useState<Cycle[]>([]);
   const [frozen, setFrozen] = useState<FrozenEmbryo[]>([]);
   const [icsi, setIcsi] = useState<IcsiSession[]>([]);
   const clients = useBarnClients(stableId);
@@ -102,10 +107,11 @@ export default function ReproductionPage() {
       api.embryoTransfers(),
       api.reminders(),
       api.pregnancies(),
+      api.cycles().catch(() => ({ cycles: [] as Cycle[] })),
       api.frozenEmbryos().catch(() => ({ items: [] as FrozenEmbryo[] })),
       api.icsiSessions().catch(() => ({ sessions: [] as IcsiSession[] })),
     ])
-      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, frozenBody, icsiBody]) => {
+      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, cycleBody, frozenBody, icsiBody]) => {
         setSchema(false);
         setOverview(ov);
         setMares((mareBody.mares ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
@@ -113,6 +119,7 @@ export default function ReproductionPage() {
         setEts((etBody.embryoTransfers ?? []).map((et) => withServiceFields(et as unknown as Record<string, unknown>) as EmbryoTransfer));
         setReminders(remBody.reminders ?? []);
         setPregnancies(pregBody.pregnancies ?? []);
+        setCycles(cycleBody.cycles ?? []);
         setFrozen(frozenBody.items ?? []);
         setIcsi(icsiBody.sessions ?? []);
       })
@@ -206,6 +213,8 @@ export default function ReproductionPage() {
       {!schema && tab === "mares" ? (
         <MaresView
           mares={mares}
+          pregnancies={pregnancies}
+          cycles={cycles}
           barn={barn.items ?? []}
           clients={clients}
           notice={enrollNotice}
@@ -373,6 +382,8 @@ function OverviewView({
 
 function MaresView({
   mares,
+  pregnancies,
+  cycles,
   barn,
   clients,
   notice,
@@ -381,6 +392,8 @@ function MaresView({
   onEnroll,
 }: {
   mares: Mare[];
+  pregnancies: Pregnancy[];
+  cycles: Cycle[];
   barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string; clientName?: string; billingClientId?: string | null }[];
   clients: ReturnType<typeof useBarnClients>;
   notice: string;
@@ -555,19 +568,29 @@ function MaresView({
         </select>
       </div>
       <ul className="rp-list">
-        {shown.map((mare) => (
+        {shown.map((mare) => {
+          const facts = mareCardSummary(mare, { pregnancies, cycles });
+          return (
           <li key={mare.id}>
             <Link className="rp-row" to={`/workspace/reproduction/mares/${mare.memberHorseId}`}>
               <div>
                 <h3>{mare.horseName}</h3>
                 <HorsePedigreeLine horse={mare} />
                 <p className="rp-muted">{mare.ownership === "client" ? mare.clientName || "Client" : "Stable"} · {ROLE_LABEL[mare.role]}</p>
+                {facts.length ? (
+                  <div className="rp-mare-facts">
+                    {facts.map((line) => (
+                      <p key={line} className={line === "Stallion not set yet" ? "rp-muted" : undefined}>{line}</p>
+                    ))}
+                  </div>
+                ) : null}
                 <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
               </div>
               <span className="rp-pill">{STATUS_LABEL[mare.reproductiveStatus as ReproStatus]}</span>
             </Link>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </>
   );
@@ -828,7 +851,14 @@ function FoalingView({
   const [detail, setDetail] = useState<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null } | null>(null);
   const [carryingHorseId, setCarryingHorseId] = useState("");
   const [conceptionDate, setConceptionDate] = useState(todayDay());
+  const [stallions, setStallions] = useState<MyStallion[]>([]);
+  const [stallionId, setStallionId] = useState("");
+  const [stallionName, setStallionName] = useState("");
   const active = pregnancies.filter((item) => item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled");
+
+  useEffect(() => {
+    stallionsApi.mine().then((body) => setStallions(body.stallions ?? [])).catch(() => setStallions([]));
+  }, []);
 
   useEffect(() => {
     if (!openId) {
@@ -851,12 +881,40 @@ function FoalingView({
             </select>
           </div>
           <div className="rp-field"><label htmlFor="rp-conc">Conception date</label><input id="rp-conc" type="date" value={conceptionDate} onChange={(e) => setConceptionDate(e.target.value)} /></div>
+          <div className="rp-field">
+            <label htmlFor="rp-preg-stallion">Stayblz stallion</label>
+            <select
+              id="rp-preg-stallion"
+              value={stallionId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setStallionId(id);
+                const found = stallions.find((item) => item.id === id);
+                if (found) setStallionName(found.name);
+              }}
+            >
+              <option value="">External or not listed</option>
+              {stallions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </div>
+          <div className="rp-field">
+            <label htmlFor="rp-preg-sire">Stallion (In foal to)</label>
+            <input id="rp-preg-sire" value={stallionName} onChange={(e) => setStallionName(e.target.value)} />
+          </div>
         </div>
         <button
           type="button"
           className="rp-btn is-primary"
           disabled={!carryingHorseId}
-          onClick={() => void api.createPregnancy({ carryingHorseId, conceptionDate }).then(onReload)}
+          onClick={() =>
+            void api.createPregnancy({
+              carryingHorseId,
+              conceptionDate,
+              stallionId: stallionId || null,
+              stallionName,
+              expectedFoalingDate: expectedFoalingFrom(conceptionDate) || undefined,
+            }).then(onReload)
+          }
         >
           Save pregnancy
         </button>
@@ -864,6 +922,9 @@ function FoalingView({
       <ul className="rp-list">
         {active.map((preg) => {
           const progress = gestationProgress(preg.conceptionDate, preg.expectedFoalingDate);
+          const mare = mares.find((item) => item.memberHorseId === preg.carryingHorseId);
+          const foaledAt = preg.foaledAt || mare?.foaledAt || "";
+          const breedDates = preg.breedDates?.length ? preg.breedDates : mare?.breedDates ?? [];
           return (
             <li key={preg.id} className="rp-card gx-glass">
               <div className="rp-row">
@@ -871,10 +932,15 @@ function FoalingView({
                   <h3>{names.get(preg.carryingHorseId) ?? "Mare"}</h3>
                   <p className="rp-muted">
                     {preg.donorHorseId ? `Genetic dam ${names.get(preg.donorHorseId) ?? "donor"} · ` : ""}
-                    Sire {preg.stallionName || "—"} · {PREGNANCY_STATE_LABEL[preg.status]}
+                    {preg.stallionName ? `In foal to ${preg.stallionName}` : "Stallion not set yet"} · {PREGNANCY_STATE_LABEL[preg.status]}
                   </p>
-                  <p>Expected {showDay(preg.expectedFoalingDate)} · Foal watch {showDay(preg.foalWatchStartDate)} · Day {progress.days} of 340</p>
-                  <div className="rp-progress" aria-hidden="true"><span style={{ width: `${progress.pct}%` }} /></div>
+                  {breedDates.length ? <p className="rp-muted">Bred {breedDates.map((day) => formatDay(day) || showDay(day)).join(", ")}</p> : null}
+                  {preg.status === "foaled" && foaledAt ? (
+                    <p>Foaled {formatDay(foaledAt) || showDay(foaledAt)}</p>
+                  ) : (
+                    <p>Expected {showDay(preg.expectedFoalingDate)} · Foal watch {showDay(preg.foalWatchStartDate)} · Day {progress.days} of 340</p>
+                  )}
+                  {preg.status !== "foaled" ? <div className="rp-progress" aria-hidden="true"><span style={{ width: `${progress.pct}%` }} /></div> : null}
                 </div>
                 <button type="button" className="rp-btn" onClick={() => setOpenId(preg.id)}>Open</button>
               </div>
@@ -914,6 +980,7 @@ function PregnancyDetail({
   const [foalMarkings, setFoalMarkings] = useState("");
   const [birthWeightLbs, setBirthWeightLbs] = useState("");
   const [presentation, setPresentation] = useState("");
+  const [foaledAt, setFoaledAt] = useState(todayDay());
   const [foalName, setFoalName] = useState("");
 
   return (
@@ -967,6 +1034,10 @@ function PregnancyDetail({
       <h3>Record foaling</h3>
       <div className="rp-fields">
         <div className="rp-field">
+          <label htmlFor="rp-foaled-at">Foaling date</label>
+          <input id="rp-foaled-at" type="date" value={foaledAt} onChange={(e) => setFoaledAt(e.target.value)} />
+        </div>
+        <div className="rp-field">
           <label htmlFor="rp-fsex">Foal sex</label>
           <select id="rp-fsex" value={foalSex} onChange={(e) => setFoalSex(e.target.value as "colt" | "filly")}>
             <option value="filly">Filly</option>
@@ -983,6 +1054,7 @@ function PregnancyDetail({
         className="rp-btn is-primary"
         onClick={() =>
           void api.recordFoaling(detail.pregnancy.id, {
+            foaledAt: foaledAt || todayDay(),
             foalSex,
             foalColor,
             foalMarkings,
@@ -995,6 +1067,7 @@ function PregnancyDetail({
       </button>
       {detail.foaling ? (
         <div className="rp-actions">
+          <p>Foaled {formatDay(detail.foaling.foaledAt) || showDay(detail.foaling.foaledAt)}</p>
           {detail.foaling.billingChargeId ? <span className="rp-badge-billed">Billed</span> : null}
           {staff && !detail.foaling.billingChargeId ? (
             <button type="button" className="rp-btn" onClick={() => void api.charge({ memberHorseId: detail.pregnancy.carryingHorseId, presetId: "foaling", foalingRecordId: detail.foaling?.id }).then(onReload)}>

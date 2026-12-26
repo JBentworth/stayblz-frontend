@@ -69,6 +69,14 @@ export type Mare = {
   recipSyncDate: string | null;
   recipNotes: string;
   notes: string;
+  pregnancyId?: string | null;
+  inFoalTo?: string | null;
+  stallionId?: string | null;
+  breedDates?: string[];
+  conceptionDate?: string | null;
+  expectedFoalingDate?: string | null;
+  foalWatchStartDate?: string | null;
+  foaledAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -172,10 +180,61 @@ export type Pregnancy = {
   conceptionDate: string;
   expectedFoalingDate: string;
   foalWatchStartDate: string;
+  breedDates?: string[];
+  foaledAt?: string | null;
   status: PregnancyState;
   notes: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type PatchMarePayload = {
+  role?: MareRole;
+  reproductiveStatus?: ReproStatus;
+  ownership?: Mare["ownership"];
+  billingClientId?: string | null;
+  clientName?: string;
+  serviceMode?: ServiceMode | string | null;
+  providerName?: string | null;
+  locationName?: string | null;
+  notes?: string;
+  recipStatus?: RecipStatus | null;
+  recipSyncDate?: string | null;
+  recipNotes?: string;
+  inFoalTo?: string | null;
+  stallionName?: string | null;
+  stallionId?: string | null;
+  breedDates?: string[];
+  conceptionDate?: string | null;
+  expectedFoalingDate?: string | null;
+  foaledAt?: string | null;
+};
+
+export type PatchPregnancyPayload = {
+  conceptionDate?: string | null;
+  stallionId?: string | null;
+  stallionName?: string | null;
+  breedDates?: string[];
+  expectedFoalingDate?: string | null;
+  foalWatchStartDate?: string | null;
+  status?: PregnancyState;
+  notes?: string;
+};
+
+export type RecordFoalingPayload = {
+  foaledAt?: string | null;
+  presentation?: string;
+  assistanceNeeded?: boolean;
+  foalSex?: string;
+  foalColor?: string;
+  foalMarkings?: string;
+  birthWeightLbs?: number | null;
+  placentaPassedAt?: string | null;
+  placentaIntact?: boolean | null;
+  stoodAt?: string | null;
+  nursedAt?: string | null;
+  iggLevel?: number | null;
+  vetNotes?: string;
 };
 
 export type WatchLog = {
