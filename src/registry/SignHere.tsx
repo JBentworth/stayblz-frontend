@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { ApiError } from "../api";
 import { inkNote, signatureMode } from "./aqhaSignature";
+import { bytesFromDataUrl } from "./dataUrlBytes";
 import { documentCenterApi, type SavedSignature } from "./documentCenterApi";
 import { drawSignatures, isSignatureField, signerOf, type PdfRect } from "./signSpots";
 
@@ -116,12 +117,15 @@ export default function SignHere({
   async function placeAll() {
     if (!png || !shown || busy) return;
     setBusy(true);
+    setSignNote("");
     try {
-      const raw = new Uint8Array(await (await fetch(png)).arrayBuffer());
+      const raw = bytesFromDataUrl(png);
       const next = await drawSignatures(shown, ownerSpots.map((spot) => spot.rect), raw);
       setShown(next);
       setPlaced(ownerSpots.map((spot) => spot.id));
       onStamped(next);
+    } catch {
+      setSignNote("The signature could not be placed on this form. Try again.");
     } finally {
       setBusy(false);
     }
@@ -143,7 +147,7 @@ export default function SignHere({
       }
       if (saved?.method === "drawn" && saved.pngBase64 && shown) {
         const data = saved.pngBase64.startsWith("data:") ? saved.pngBase64 : `data:image/png;base64,${saved.pngBase64}`;
-        const raw = new Uint8Array(await (await fetch(data)).arrayBuffer());
+        const raw = bytesFromDataUrl(data);
         const next = await drawSignatures(shown, ownerSpots.map((spot) => spot.rect), raw);
         setShown(next);
         setPlaced(ownerSpots.map((spot) => spot.id));
