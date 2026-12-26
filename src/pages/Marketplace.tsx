@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import HorsePortrait from "../components/HorsePortrait";
@@ -9,6 +9,7 @@ import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
 import ListingSelect from "../components/marketplace/ListingSelect";
 import { getListing, pictureUrl } from "../components/marketplace/media";
 import { prefetchRouteData } from "../routeDataPrefetch";
+import PublicHeader from "../components/PublicHeader";
 
 const ListingDetails = lazy(() => import("../components/marketplace/ListingDetails"));
 const MessageSellerDialog = lazy(() => import("../components/marketplace/MessageSellerDialog"));
@@ -88,6 +89,49 @@ function readFilters(params: URLSearchParams) {
   return out;
 }
 
+function publicPhotoPath(url: unknown): string | null {
+  if (typeof url !== "string" || !url.trim()) return null;
+  try {
+    const parsed = new URL(url, "https://stayblz-app.com");
+    return parsed.pathname.startsWith("/api/") ? parsed.pathname : url;
+  } catch {
+    return url.startsWith("/") ? url : null;
+  }
+}
+
+function listingFromPublic(value: unknown): Listing | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.id !== "string" || typeof row.name !== "string") return null;
+  const photoUrl = publicPhotoPath(row.photoUrl);
+  return {
+    id: row.id,
+    name: row.name,
+    price: typeof row.price === "number" ? row.price : 0,
+    breed: typeof row.breed === "string" ? row.breed : "",
+    discipline: typeof row.discipline === "string" ? row.discipline : "",
+    type: typeof row.type === "string" ? row.type : "",
+    gender: typeof row.gender === "string" ? row.gender : "",
+    color: typeof row.color === "string" ? row.color : "",
+    age: typeof row.age === "number" ? row.age : 0,
+    heightIn: typeof row.heightIn === "number" ? row.heightIn : 0,
+    location: typeof row.location === "string" ? row.location : "",
+    sellerName: typeof row.sellerName === "string" ? row.sellerName : "",
+    mine: false,
+    featured: row.featured === true,
+    createdAt: typeof row.createdAt === "string" ? row.createdAt : "",
+    updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : "",
+    cover: null,
+    photoCount: photoUrl ? 1 : 0,
+    videoCount: 0,
+    documentCount: 0,
+    photoUrl,
+    sire: typeof row.sire === "string" ? row.sire : undefined,
+    dam: typeof row.dam === "string" ? row.dam : undefined,
+    damSire: typeof row.damSire === "string" ? row.damSire : typeof row.broodmareSire === "string" ? row.broodmareSire : undefined,
+  };
+}
+
 function useListings(query: string | null, version: number) {
   const [state, setState] = useState<{
     loading: boolean;
@@ -105,27 +149,43 @@ function useListings(query: string | null, version: number) {
     // A newer filter choice aborts the older request, so late answers never show.
     const c = new AbortController();
     setState((s) => ({ ...s, loading: true, error: "" }));
+    const suffix = query ? `?${query}` : "";
+    let memberSettled = false;
+    const apply = (listings: Listing[], more: boolean) => {
+      if (c.signal.aborted) return;
+      setState({ loading: false, error: "", listings, more });
+    };
+    // Public cards can paint while /api/auth/session is still in flight. Member listings
+    // start in parallel and replace the public cards when that signed-in read wins.
+    void api
+      .get<{ listings: unknown[]; more: boolean }>(`/api/public/marketplace${suffix}`, { signal: c.signal })
+      .then((d) => {
+        if (c.signal.aborted || memberSettled) return;
+        const listings = (Array.isArray(d?.listings) ? d.listings : []).map(listingFromPublic).filter((row): row is Listing => !!row);
+        apply(listings, !!d?.more);
+      })
+      .catch(() => undefined);
     api
-      .get<{ listings: Listing[]; more: boolean }>(`/api/marketplace/listings${query ? `?${query}` : ""}`, {
+      .get<{ listings: Listing[]; more: boolean }>(`/api/marketplace/listings${suffix}`, {
         signal: c.signal,
       })
       .then((d) => {
         if (c.signal.aborted) return;
         if (!Array.isArray(d?.listings)) throw new Error("The marketplace could not be loaded.");
-        setState({
-          loading: false,
-          error: "",
-          listings: d.listings,
-          more: !!d.more,
-        });
+        memberSettled = true;
+        apply(d.listings, !!d.more);
       })
       .catch((e) => {
         if (c.signal.aborted) return;
-        setState({
-          loading: false,
-          error: e instanceof Error ? e.message : "The marketplace could not be loaded.",
-          listings: [],
-          more: false,
+        memberSettled = true;
+        setState((current) => {
+          if (current.listings.length) return { ...current, loading: false, error: "" };
+          return {
+            loading: false,
+            error: e instanceof Error ? e.message : "The marketplace could not be loaded.",
+            listings: [],
+            more: false,
+          };
         });
       });
     return () => c.abort();
@@ -228,8 +288,9 @@ const DocIcon = () => (
 
 type View = "grid" | "list";
 
-export default function Marketplace() {
+export default function Marketplace({ standalone = false }: { standalone?: boolean }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = canUse(user, "admin");
   const confirm = useConfirm();
   const [params, setParams] = useSearchParams();
@@ -573,7 +634,7 @@ export default function Marketplace() {
     </aside>
   );
 
-  return (
+  const page = (
     <div className="mp">
       {/* ---------- Header ---------- */}
       <header className="mp-hero gx-glass">
@@ -592,7 +653,11 @@ export default function Marketplace() {
           <p className="mp-related"><Link to="/stallions">Stallions</Link></p>
         </div>
         {!followed && (
-          <button type="button" className="mp-btn mp-btn-primary mp-add" onClick={() => setForm({ editing: null })}>
+          <button
+            type="button"
+            className="mp-btn mp-btn-primary mp-add"
+            onClick={() => (user ? setForm({ editing: null }) : navigate("/login", { state: { destination: "/marketplace" } }))}
+          >
             <PlusIcon /> List a horse
           </button>
         )}
@@ -627,7 +692,7 @@ export default function Marketplace() {
           aria-selected={followed}
           aria-controls="mp-panel-followed"
           className="mp-tab"
-          onClick={() => setMarketTab("followed")}
+          onClick={() => (user ? setMarketTab("followed") : navigate("/login", { state: { destination: "/marketplace?tab=followed" } }))}
         >
           Followed horses
         </button>
@@ -664,9 +729,11 @@ export default function Marketplace() {
           <button type="button" aria-pressed={!mine} onClick={() => update({ mine: "" })}>
             All horses
           </button>
-          <button type="button" aria-pressed={mine} onClick={() => update({ mine: "1" })}>
-            My listings
-          </button>
+          {user ? (
+            <button type="button" aria-pressed={mine} onClick={() => update({ mine: "1" })}>
+              My listings
+            </button>
+          ) : null}
         </div>
         <div className="mp-toolbar-right">
           <button
@@ -855,11 +922,19 @@ export default function Marketplace() {
       )}
     </div>
   );
+
+  if (!standalone) return page;
+  return (
+    <div className="landing gx-layer gx-public">
+      <PublicHeader />
+      <main>{page}</main>
+    </div>
+  );
 }
 
 function shareFromListing(listing: Listing): MarketplaceShareListing {
   const pedigree = parsePedigreeFromText(listing.description ?? "");
-  const photo = listing.cover ? pictureUrl(listing.cover) : listing.media?.[0] ? pictureUrl(listing.media[0]) : null;
+  const photo = listing.photoUrl || (listing.cover ? pictureUrl(listing.cover) : listing.media?.[0] ? pictureUrl(listing.media[0]) : null);
   return {
     id: listing.id,
     name: listing.name,
@@ -913,17 +988,17 @@ function ListingCard({
   const listed = new Date(l.createdAt);
   const validDate = Number.isFinite(listed.getTime());
   const seller = l.mine ? "You" : l.sellerName;
-  const picture = l.cover ? pictureUrl(l.cover) : null;
+  const picture = l.photoUrl || (l.cover ? pictureUrl(l.cover) : null);
   const media = l.photoCount + l.videoCount;
   return (
     <article className={`mp-card gx-glass${busy ? " is-busy" : ""}`} aria-label={`${l.name}, ${formatPrice(l.price)}`}>
       <button
         type="button"
-        className={`mp-media mkm-card-media${l.cover ? " has-photo" : ""}`}
+        className={`mp-media mkm-card-media${l.cover || l.photoUrl ? " has-photo" : ""}`}
         onClick={onOpen}
         aria-label={`View ${l.name}${media ? `: ${l.photoCount} ${l.photoCount === 1 ? "photo" : "photos"}, ${l.videoCount} ${l.videoCount === 1 ? "video" : "videos"}` : ""}`}
       >
-        {l.cover ? (
+        {l.cover || l.photoUrl ? (
           <>
             {picture ? (
               <>
@@ -933,7 +1008,7 @@ function ListingCard({
             ) : (
               <span className="mkm-card-img mkm-card-noposter" aria-hidden="true" />
             )}
-            {l.cover.kind === "video" && (
+            {l.cover?.kind === "video" && (
               <span className="mkm-card-play" aria-hidden="true">
                 <PlayBadge />
               </span>
