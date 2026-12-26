@@ -301,6 +301,22 @@ export default function StayblzAiOrb() {
   }, []);
 
   useEffect(() => {
+    if (!barnOffice) return;
+    const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+    const hashAnna = window.location.hash === "#anna";
+    if (params.get("anna") !== "1" && !hashAnna) return;
+    setOpen(true);
+    setPane("chat");
+    if (!welcomeSeen()) setWelcomeOpen(true);
+    params.delete("anna");
+    const nextSearch = params.toString();
+    navigate(
+      { pathname, search: nextSearch ? `?${nextSearch}` : "", hash: hashAnna ? "" : window.location.hash },
+      { replace: true },
+    );
+  }, [barnOffice, navigate, pathname, search]);
+
+  useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
