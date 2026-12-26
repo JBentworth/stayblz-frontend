@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, paymentRequired } from "./api";
-import { peekRaceEntriesBoard } from "./raceEntriesPrefetch";
+import { forgetRaceEntriesBoard, loadRaceEntriesBoard, peekRaceEntriesBoard } from "./raceEntriesPrefetch";
 import { isAbortError } from "./cardDisplay";
 import { EntriesToolbar, FiltersDrawer } from "./EntryFilters";
 import PickCard from "./PickCard";
@@ -149,24 +149,25 @@ export default function RaceEntries({
 
   useEffect(() => {
     if (localRef.current) return;
-    const controller = new AbortController();
-    const cached = peekRaceEntriesBoard(query);
+    let live = true;
+    const cached = attempt === 0 ? peekRaceEntriesBoard(query) : null;
     if (cached) {
+      if (raceFilterCount(query) === 0 && isWholeWindow(cached, pageSize)) localRef.current = true;
       setBoard(cached);
       setLoading(false);
-    } else if (!boardRef.current) {
-      setLoading(true);
+      setError("");
+      return;
     }
+    if (!boardRef.current) setLoading(true);
     setError("");
-    claimApi
-      .raceEntries(query, controller.signal)
+    loadRaceEntriesBoard(query, undefined, attempt > 0)
       .then((next) => {
-        if (controller.signal.aborted) return;
+        if (!live) return;
         if (raceFilterCount(query) === 0 && next && isWholeWindow(next, pageSize)) localRef.current = true;
         setBoard(next);
       })
       .catch((reason: unknown) => {
-        if (isAbortError(reason, controller.signal)) return;
+        if (!live || isAbortError(reason)) return;
         const href = paymentRequired(reason);
         if (href) {
           payRef.current(href);
@@ -177,9 +178,11 @@ export default function RaceEntries({
         setError(reason instanceof Error ? reason.message : "Race entries could not be loaded.");
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (live) setLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      live = false;
+    };
   }, [query, pageSize, attempt]);
 
   const view = board ? presentRacePage(board, query) : null;
@@ -253,8 +256,9 @@ export default function RaceEntries({
 
   const retry = useCallback(() => {
     localRef.current = false;
+    forgetRaceEntriesBoard(query);
     setAttempt((current) => current + 1);
-  }, []);
+  }, [query]);
 
   const dateChoices = knownDates.map((day) => ({ value: day, label: fmtDayOrDate(day) || day }));
   const shownTotal = filtersOpen ? (previewTotal ?? view?.total ?? 0) : (view?.total ?? 0);

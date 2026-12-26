@@ -3,7 +3,8 @@
    (src/auth.tsx picks it up). It used to be asked only after the whole app had loaded.
    The sign-in pass lasts an hour, so on most visits it has run out: /api/auth/session renews it in the same answer.
    Answers: { user, passSeconds } = signed in; { signedOut: true } = the server said no; null = couldn't tell, the app asks itself.
-   A stalled cellular or suspended socket is aborted after 4 seconds so the splash cannot hang forever.
+   A stalled cellular or suspended socket is aborted after 20 seconds so a slow auth check is not
+   cut off and retried while the first request is still in flight.
    The signed-in snapshot, when present, lives in localStorage beside stayblz.session and is written by the app, not here. */
 (function () {
   try {
@@ -13,7 +14,7 @@
     var controller = typeof AbortController === "function" ? new AbortController() : null;
     var timer = setTimeout(function () {
       if (controller) controller.abort();
-    }, 4000);
+    }, 20000);
     var options = {
       method: "POST",
       credentials: "include",

@@ -88,7 +88,7 @@ test("a stalled session check leaves the cached app usable without a false unrea
   await page.goto("/account/preferences");
   await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 2500 });
   await expect(page.getByRole("status", { name: "Loading Stayblz" })).toHaveCount(0);
-  // Session checks use their own 5 s timeout. One timed-out request is not an unreachable server.
+  // Session checks use their own timeout. One timed-out request is not an unreachable server.
   await page.waitForTimeout(6000);
   await expect(page.getByRole("status", { name: "Connection status" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible();
