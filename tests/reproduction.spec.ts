@@ -52,6 +52,7 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
     if (path === "/api/workspace/reproduction/reminders") return json({ reminders: [] });
     if (path === "/api/workspace/reproduction/pregnancies") return json({ pregnancies: [] });
     if (path === "/api/workspace/reproduction/cycles") return json({ cycles: [] });
+    if (path === "/api/workspace/reproduction/checks") return json({ checks: [] });
     if (path === `/api/workspace/reproduction/mares/${horseId}`) {
       return json({ mare, cycles: [], checks: [], pregnancy: null });
     }
@@ -725,5 +726,194 @@ test("Barn Office client picker links client mares and frozen embryos", async ({
   await expect(form.getByLabel("Barn Office client")).toBeVisible();
   await form.getByLabel("Barn Office client").selectOption(billingClient.id);
   await expect(form.getByLabel("Barn Office client")).toHaveValue(billingClient.id);
+});
+
+async function mockCalendars(page: Page) {
+  await mockBarn(page);
+  const cycle = {
+    id: "cycle-1",
+    memberHorseId: horseId,
+    seasonYear: 2027,
+    cycleNumber: 1,
+    breedingMethod: "cooled_ai",
+    stallionId: null,
+    stallionName: "Dash stallion",
+    stallionFarm: "",
+    stallionContact: "",
+    breedingDates: ["2027-03-01"],
+    inductionAgent: "deslorelin",
+    inductionAt: "2027-02-28T18:00:00.000Z",
+    ovulationAt: "2027-03-02T16:00:00.000Z",
+    status: "bred",
+    notes: "Second cover",
+    createdAt: "2027-02-20T12:00:00.000Z",
+    updatedAt: "2027-03-02T12:00:00.000Z",
+  };
+  const pregnancy = {
+    id: "preg-1",
+    carryingHorseId: horseId,
+    donorHorseId: null,
+    stallionId: null,
+    stallionName: "Dash stallion",
+    cycleId: cycle.id,
+    embryoTransferId: null,
+    conceptionDate: "2027-03-02",
+    expectedFoalingDate: "2028-02-05",
+    foalWatchStartDate: "2028-01-16",
+    breedDates: ["2027-03-01"],
+    status: "in_foal",
+    notes: "Single vesicle",
+    createdAt: "2027-03-16T12:00:00.000Z",
+    updatedAt: "2027-03-16T12:00:00.000Z",
+  };
+  await page.route("**/api/workspace/reproduction/mares", (route) =>
+    route.fulfill({
+      json: {
+        mares: [{
+          ...mare,
+          reproductiveStatus: "in_foal",
+          inFoalTo: "Dash stallion",
+          breedDates: ["2027-03-01"],
+          expectedFoalingDate: "2028-02-05",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/cycles", (route) => route.fulfill({ json: { cycles: [cycle] } }));
+  await page.route("**/api/workspace/reproduction/checks", (route) =>
+    route.fulfill({
+      json: {
+        checks: [{
+          id: "check-1",
+          memberHorseId: horseId,
+          cycleId: cycle.id,
+          embryoTransferId: null,
+          checkedAt: "2027-02-27T17:00:00.000Z",
+          checkedBy: null,
+          checkType: "ultrasound",
+          leftFollicleMm: 38,
+          rightFollicleMm: 20,
+          uterineEdemaGrade: 3,
+          cervixTone: "",
+          clPresent: null,
+          ovulationDetected: false,
+          pregnancyStatus: "unknown",
+          gestationalDays: null,
+          vesicleSizeMm: null,
+          heartbeatDetected: null,
+          treatmentGiven: "",
+          notes: "Ready for Deslorelin",
+          aiAnalysis: null,
+          billingChargeId: null,
+          createdAt: "2027-02-27T17:00:00.000Z",
+          updatedAt: "2027-02-27T17:00:00.000Z",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/reminders", (route) =>
+    route.fulfill({
+      json: {
+        reminders: [
+          {
+            id: "r-check",
+            memberHorseId: horseId,
+            cycleId: cycle.id,
+            pregnancyId: null,
+            reminderType: "preg_check_14",
+            title: "14-day pregnancy check",
+            dueAt: "2027-03-16T16:00:00.000Z",
+            status: "pending",
+            notes: "",
+            sentAt: null,
+            createdAt: "2027-03-02T12:00:00.000Z",
+          },
+          {
+            id: "r-foal",
+            memberHorseId: horseId,
+            cycleId: null,
+            pregnancyId: pregnancy.id,
+            reminderType: "foal_watch",
+            title: "Foal watch",
+            dueAt: "2028-01-26T16:00:00.000Z",
+            status: "pending",
+            notes: "10 days out",
+            sentAt: null,
+            createdAt: "2028-01-01T12:00:00.000Z",
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/pregnancies", (route) => route.fulfill({ json: { pregnancies: [pregnancy] } }));
+}
+
+test("breeding calendar stays on the mares tab and excludes foaling dates", async ({ page }) => {
+  await mockCalendars(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=mares");
+  await expect(page.getByRole("tab", { name: "Calendar" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible();
+  await page.getByRole("tab", { name: "Calendar" }).click();
+  await expect(page.getByRole("heading", { name: "Breeding Calendar" })).toBeVisible();
+  await expect(page.getByText("Breeding only")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Next event" }).click();
+  await expect(page.getByText("Ultrasound").first()).toBeVisible();
+  await expect(page.getByText("LIVE FOALING DATE")).toHaveCount(0);
+  await page.getByRole("button", { name: /Silver Mare/ }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Breeding event" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
+  await expect(sheet.getByText("Dash stallion")).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Open mare" })).toHaveAttribute("href", `/workspace/reproduction/mares/${horseId}`);
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Foaling" }).click();
+  await page.getByRole("tab", { name: "Calendar" }).click();
+  await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible();
+  await expect(page.getByText("Foaling only")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Breeding Calendar" })).toHaveCount(0);
+});
+
+test("foaling calendar highlights live foaling dates and jumps to the next foaling", async ({ page }) => {
+  await mockCalendars(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=foaling&view=calendar");
+  await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Next Foaling" }).click();
+  await expect(page.locator(".rp-cal-month")).toHaveText("February 2028");
+  await expect(page.getByText("LIVE FOALING DATE").first()).toBeVisible();
+  await expect(page.getByText("In foal to Dash stallion").first()).toBeVisible();
+  await expect(page.getByText("Bred Mar 1, 2027").first()).toBeVisible();
+  await expect(page.getByText("Ultrasound")).toHaveCount(0);
+  await expect(page.getByText("Cooled AI")).toHaveCount(0);
+  await page.getByRole("button", { name: /Silver Mare/ }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Foaling event" });
+  await expect(sheet.getByText("LIVE FOALING DATE Feb 5, 2028")).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Open mare" })).toBeVisible();
+});
+
+test("breeding and foaling calendars use a phone agenda at 390px", async ({ page }) => {
+  await mockCalendars(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=mares&view=calendar");
+  await expect(page.getByRole("heading", { name: "Breeding Calendar" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Next event" }).click();
+  await expect(page.locator(".rp-cal-agenda")).toBeVisible();
+  await expect(page.locator(".rp-cal-desktop")).toBeHidden();
+  await expect(page.locator(".rp-cal-agenda").getByText("Silver Mare").first()).toBeVisible();
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Foaling" }).click();
+  await page.getByRole("tab", { name: "Calendar" }).click();
+  await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible();
+  await page.getByRole("button", { name: "Next Foaling" }).click();
+  await expect(page.locator(".rp-cal-agenda").getByText("LIVE FOALING DATE").first()).toBeVisible();
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await expect(page.locator(".rp-cal-agenda").getByText("10 days out").first()).toBeVisible();
+  await expect(page.locator(".rp-cal-agenda").getByText("3 days out")).toHaveCount(0);
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
 });
 
