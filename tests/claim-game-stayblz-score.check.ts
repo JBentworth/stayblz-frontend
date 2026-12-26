@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { factorRowsFor } from "../src/claim-game/cardDisplay.ts";
 import { parseEntry } from "../src/claim-game/parse.ts";
 import { stayblzScoreViewFor, valueMeterFor } from "../src/claim-game/picks.ts";
-import { formatStayblzSexTrack, parseStayblzScore, publicStayblzScore, sameFactorText, tierFromStayblzScore } from "../src/stayblz/stayblzScore.ts";
+import { formatStayblzSexTrack, parseStayblzScore, publicStayblzScore, sameFactorText, sexTrackFromSex, tierFromStayblzScore } from "../src/stayblz/stayblzScore.ts";
 
 const sevenFactors = [
   { key: "earningsStartVsTag", label: "Earnings/start vs tag", score: 16, maxWeight: 20, tier: "strong", displayValue: "1.8× tag" },
@@ -122,6 +122,8 @@ test("8-factor and legacy Value Meter payloads still parse", () => {
 
 test("snake_case sex tracks format as race-eligibility labels", () => {
   assert.equal(formatStayblzSexTrack("fillies_mares"), "Fillies & Mares");
+  assert.equal(formatStayblzSexTrack("intact_males"), "Intact Males");
+  assert.equal(formatStayblzSexTrack("geldings"), "Geldings");
   assert.equal(formatStayblzSexTrack("fillies"), "Fillies");
   assert.equal(formatStayblzSexTrack("mares"), "Mares");
   assert.equal(formatStayblzSexTrack("colts_geldings"), "Colts & Geldings");
@@ -129,6 +131,9 @@ test("snake_case sex tracks format as race-eligibility labels", () => {
   assert.equal(formatStayblzSexTrack("open"), "Open");
   assert.equal(formatStayblzSexTrack("Fillies & Mares"), "Fillies & Mares");
   assert.equal(formatStayblzSexTrack("unknown_track_code"), "Unknown Track Code");
+  assert.equal(sexTrackFromSex("fillies_mares"), "Fillies & Mares");
+  assert.equal(sexTrackFromSex("intact_males"), "Intact Males");
+  assert.equal(sexTrackFromSex("geldings"), "Geldings");
   const view = parseStayblzScore({
     stayblzScore: 71,
     sexTrackLabel: "fillies_mares",
@@ -137,6 +142,18 @@ test("snake_case sex tracks format as race-eligibility labels", () => {
   });
   assert.equal(view?.sexTrackLabel, "Fillies & Mares");
   assert.equal(view?.claimingTagBasis, "CLAIM FOR $5,000");
+  const intact = parseStayblzScore({
+    stayblzScore: 64,
+    sex: "intact_males",
+    scoreBreakdown: { factors: sevenFactors, factorsTotalCount: 7 },
+  });
+  assert.equal(intact?.sexTrackLabel, "Intact Males");
+  const gelded = parseStayblzScore({
+    stayblzScore: 58,
+    sexTrack: "geldings",
+    scoreBreakdown: { factors: sevenFactors, factorsTotalCount: 7 },
+  });
+  assert.equal(gelded?.sexTrackLabel, "Geldings");
 });
 
 test("duplicate factor notes that repeat the bold value are dropped", () => {
@@ -172,6 +189,7 @@ test("duplicate factor notes that repeat the bold value are dropped", () => {
   assert.equal(view?.factors[1]?.note, "");
   assert.equal(view?.factors[2]?.value, "52.2% ITM");
   assert.equal(view?.factors[2]?.note, "52.2% in the money across 23 starts, after a 23-start sample shrink.");
+  assert.equal(sameFactorText("2 of the last 3 starts were in the money", "  2 OF THE LAST 3 STARTS WERE IN THE MONEY "), true);
 });
 
 test("public horse Stayblz Score reads stayblzScore and scoreBreakdown only", () => {
