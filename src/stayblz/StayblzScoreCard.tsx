@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pointsLabel, sameFactorText, type StayblzScoreView } from "./stayblzScore";
+import { formatStayblzSexTrack, pointsLabel, sameFactorText, type StayblzScoreView } from "./stayblzScore";
 import "./stayblz-score.css";
 
 export default function StayblzScoreCard({
@@ -38,7 +38,7 @@ export default function StayblzScoreCard({
         ) : null}
         {view.poolRank ? <p className="ss-pool">{view.poolRank}</p> : null}
         {view.claimingTagBasis ? <p className="ss-basis">{view.claimingTagBasis}</p> : null}
-        {view.sexTrackLabel ? <p className="ss-track">{view.sexTrackLabel}</p> : null}
+        {view.sexTrackLabel ? <p className="ss-track">{formatStayblzSexTrack(view.sexTrackLabel) || view.sexTrackLabel}</p> : null}
       </div>
       {view.factors.length ? (
         <div className="ss-factors">

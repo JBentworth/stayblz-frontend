@@ -10,8 +10,10 @@ import { markRouteReady } from "../routeReady";
 import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
 import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
 import { commercialValueView } from "./cardDisplay";
-import PickCard, { BlackTypeBlock } from "./PickCard";
+import PickCard, { AuctionSales, BlackTypeBlock } from "./PickCard";
 import RaceEntries from "./RaceEntries";
+import { OptionalClaimToggle } from "./EntryFilters";
+import type { OptionalClaimFilter } from "./raceEntryRules";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import TrackTrainers from "./TrackTrainers";
 import ScoutRulesBar from "./ScoutRulesBar";
@@ -144,6 +146,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const [pastOpen, setPastOpen] = useState(false);
   const [paintedWindow, setPaintedWindow] = useState<PickWindow | "">("");
   const [weekPool, setWeekPool] = useState<ClaimEntry[]>([]);
+  const [optionalClaim, setOptionalClaim] = useState<OptionalClaimFilter>("all");
   const picksAbort = useRef<AbortController | null>(null);
   useRestoreListScroll(tab === "picks" && !loading && board.picks.length > 0);
 
@@ -438,8 +441,16 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     }
   }
 
-  const rows: RankedPick[] = board.picks;
-  const nearMisses: RankedPick[] = board.nearMisses ?? [];
+  const rows: RankedPick[] = board.picks.filter((entry) => (
+    optionalClaim === "all"
+    || (optionalClaim === "optional" && entry.isOptionalClaiming)
+    || (optionalClaim === "straight" && !entry.isOptionalClaiming)
+  ));
+  const nearMisses: RankedPick[] = (board.nearMisses ?? []).filter((entry) => (
+    optionalClaim === "all"
+    || (optionalClaim === "optional" && entry.isOptionalClaiming)
+    || (optionalClaim === "straight" && !entry.isOptionalClaiming)
+  ));
   const rulesOn = scoutRulesActive(rules);
   const ruleChips = activeRuleChips(rules);
   const matchCount = rows.length;
@@ -515,6 +526,10 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       ) : null}
 
       {tab === "picks" ? (
+        <OptionalClaimToggle value={optionalClaim} onChange={setOptionalClaim} />
+      ) : null}
+
+      {tab === "picks" ? (
         <ScoutRulesBar
           rules={rules}
           draft={draft}
@@ -577,6 +592,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                         </p>
                       ) : null}
                       {commercialValueView(entry) ? <p className="cg-pick-strip">{commercialValueView(entry)?.label}</p> : null}
+                      <AuctionSales entry={entry} />
+                      {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
                       {entry.track ? <TrackTrainers track={entry.track} /> : null}
                       <button
                         type="button"
@@ -641,6 +658,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                           {[item.entry.track, item.entry.raceDate ? fmtDayOrDate(item.entry.raceDate) : ""].filter(Boolean).join(" · ")}
                         </p>
                         <BlackTypeBlock entry={item.entry} />
+                        <AuctionSales entry={item.entry} />
                       </li>
                     ))}
                   </ol>

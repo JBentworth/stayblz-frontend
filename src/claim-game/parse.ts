@@ -12,6 +12,12 @@ import {
 } from "../stayblz/stayblzScore";
 import type { ClaimPickPhoto } from "./types";
 import { formatHorsePedigree } from "../horses/horsePedigree";
+import {
+  collectSaleComps,
+  maxSaleUsd,
+  parseSaleUsd,
+  type SaleComp,
+} from "./saleHistory";
 
 export type { ClaimPickPhoto };
 
@@ -197,6 +203,10 @@ export type ClaimEntry = {
   salePriceUsd: number | null;
   saleRatio: number | null;
   saleNote: string;
+  /** Sold auction comps parsed from salePriceUsd, comps, saleComps, and salesHistory. */
+  saleComps: SaleComp[];
+  /** Backend comp count when sent; otherwise the parsed sale-comp length. */
+  compCount: number | null;
   valueScore: number | null;
   whyValue: string;
   standout: boolean;
@@ -260,6 +270,8 @@ export type ClaimEntry = {
   overallScore: number | null;
   /** Backend Stayblz Score 0–100. Null when the payload omitted it. */
   stayblzScore: number | null;
+  /** Alternate pick score field when the board sent pickScore. */
+  pickScore: number | null;
   dataConfidence: string;
   factorsOnFile: number | null;
   factorsTotal: number | null;
@@ -917,7 +929,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const earningsUsd = num(nested?.earningsUsd ?? nested?.earnings_usd ?? obj.earningsUsd ?? obj.earnings_usd ?? obj.careerEarnings ?? obj.career_earnings ?? earningsRecord?.earnings_usd ?? earningsRecord?.earningsUsd ?? obj.earnings);
   const ratioSources = [nested, obj].filter((item): item is Record<string, unknown> => item != null);
   const earningsRatio = statedMultiple(ratioSources, ["earningsToTag", "earnings_to_tag", "earningsVsTag", "earnings_vs_tag", "earningsRatio", "earnings_ratio"], earningsUsd, price);
-  const salePriceUsd = num(nested?.salePriceUsd ?? nested?.sale_price_usd ?? nested?.maxSalePriceUsd ?? salesRecord?.maxSalePriceUsd ?? salesRecord?.max_sale_price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.maxSalePriceUsd ?? obj.max_sale_price_usd);
+  const salePriceUsd = parseSaleUsd(nested?.salePriceUsd ?? nested?.sale_price_usd ?? nested?.maxSalePriceUsd ?? salesRecord?.maxSalePriceUsd ?? salesRecord?.max_sale_price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.maxSalePriceUsd ?? obj.max_sale_price_usd)
+    ?? parseSaleUsd(salesRecord?.salesPq ?? salesRecord?.sales_pq ?? salesRecord?.catalogSales ?? salesRecord?.catalog_sales);
   const saleRatio = statedMultiple(ratioSources, ["saleToTag", "sale_to_tag", "saleVsTag", "sale_vs_tag", "saleRatio", "sale_ratio"], salePriceUsd, price);
   const layoffDays = num(nested?.layoffDays ?? nested?.layoff_days ?? layoff?.daysSinceLastStart ?? layoff?.days_since_last_start ?? layoff?.daysSinceLastStartForEntry ?? layoff?.days_since_last_start_for_entry ?? obj.layoffDays ?? obj.layoff_days);
   const layoffSource = layoff ?? nested ?? obj;
@@ -1039,6 +1052,8 @@ export function parseEntry(value: unknown): ClaimEntry | null {
   const facts = factsForFlags;
   const valueEntryId = facts.valueEntryId;
   const status = pipelineStatus(flat.status) || pipelineStatus(flat.reviewStatus ?? flat.review_status) || pipelineStatus(scoutBrief?.status) || "new";
+  const extras = pickCardExtras(flat, obj);
+  const { salePriceFromComps, ...card } = extras;
   return {
     id,
     horseName,
@@ -1084,7 +1099,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     earningsRatio: facts.earningsRatio,
     recordLine: facts.recordLine,
     careerStarts: facts.careerStarts,
-    salePriceUsd: facts.salePriceUsd,
+    salePriceUsd: facts.salePriceUsd ?? salePriceFromComps,
     saleRatio: facts.saleRatio,
     saleNote: facts.saleNote,
     valueScore: facts.valueScore,
@@ -1106,7 +1121,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     missedRules: textList(flat.missedRules ?? flat.missed_rules ?? obj.missedRules ?? obj.missed_rules),
     ...relativeValueFields(flat, obj),
     ...raceExtras(flat, record(flat.value) ?? record(obj.value)),
-    ...pickCardExtras(flat, obj),
+    ...card,
     photo: parseClaimPhoto(firstPresent(
       [flat, obj, horse, record(flat.value) ?? record(obj.value)],
       ["photo", "horsePhoto", "horse_photo"],
@@ -1152,8 +1167,8 @@ function basisText(value: unknown): string {
 
 function compPrice(value: unknown): number | null {
   const obj = record(value);
-  if (!obj) return num(value);
-  return num(obj.priceUsd ?? obj.price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.price ?? obj.amountUsd ?? obj.amount_usd ?? obj.amount)
+  if (!obj) return parseSaleUsd(value);
+  return parseSaleUsd(obj.priceUsd ?? obj.price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.price ?? obj.amountUsd ?? obj.amount_usd ?? obj.amount ?? obj.text ?? obj.label)
     ?? moneyFromCents(num(obj.priceCents ?? obj.price_cents ?? obj.salePriceCents ?? obj.sale_price_cents));
 }
 
@@ -1312,7 +1327,17 @@ function pickCardExtras(
     ?? parseCommercialValue(compsRaw === undefined ? null : compsRaw);
   const overall = num(firstPresent(sources, ["overallScore", "overall_score", "overallValueScore", "overall_value_score"]));
   const stayblz = parseStayblzScore({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value });
-  const stayblzScore = stayblz?.score ?? null;
+  const pickScoreRaw = firstPresent(sources, ["pickScore", "pick_score", "score"]);
+  const pickScore = (() => {
+    const sent = typeof pickScoreRaw === "object" && pickScoreRaw
+      ? num((pickScoreRaw as Record<string, unknown>).overall ?? (pickScoreRaw as Record<string, unknown>).score)
+      : num(pickScoreRaw);
+    return sent != null && sent >= 0 && sent <= 100 ? sent : null;
+  })();
+  const stayblzScore = stayblz?.score ?? pickScore;
+  const saleComps = collectSaleComps({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value, pickCard });
+  const salePriceFromComps = maxSaleUsd(saleComps, parseSaleUsd(firstPresent(sources, ["salePriceUsd", "sale_price_usd", "maxSalePriceUsd", "max_sale_price_usd"])));
+  const sentCompCount = num(firstPresent(sources, ["compCount", "comp_count"]));
   const grade = pick(flat, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"])
     || pick(obj, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"])
     || (nested ? pick(nested, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"]) : "");
@@ -1323,17 +1348,35 @@ function pickCardExtras(
     sireFarmName: farm,
     overallScore: overall != null && overall >= 0 && overall <= 100 ? overall : stayblzScore,
     stayblzScore: (() => {
-      const sent = num(firstPresent(sources, ["stayblzScore", "stayblz_score"]));
-      return sent != null && sent >= 0 && sent <= 100 ? sent : null;
+      const raw = firstPresent(sources, ["stayblzScore", "stayblz_score"]);
+      const sent = typeof raw === "object" && raw
+        ? num((raw as Record<string, unknown>).overall ?? (raw as Record<string, unknown>).score)
+        : num(raw);
+      if (sent != null && sent >= 0 && sent <= 100) return sent;
+      return stayblzScore;
     })(),
+    pickScore,
     dataConfidence: stayblz?.confidence ?? "",
     factorsOnFile: stayblz?.factorsOnFile ?? null,
     factorsTotal: stayblz?.factorsTotal ?? null,
     sexTrackLabel: stayblz?.sexTrackLabel ?? "",
     claimingTagBasis: stayblz?.claimingTagBasis ?? "",
     scoreMode: stayblz?.mode ?? "legacy",
-    commercialValueEstimate,
-    commercialValuePresent: commercialRaw !== undefined || compsRaw !== undefined,
+    commercialValueEstimate: commercialValueEstimate
+      ?? (salePriceFromComps != null
+        ? {
+            label: saleComps.length > 1
+              ? `${compactUsd(Math.min(...saleComps.map((comp) => comp.priceUsd)))} – ${compactUsd(salePriceFromComps)}`
+              : compactUsd(salePriceFromComps),
+            lowUsd: saleComps.length ? Math.min(...saleComps.map((comp) => comp.priceUsd)) : salePriceFromComps,
+            highUsd: salePriceFromComps,
+            vsClaimPercent: null,
+            basis: saleComps.length
+              ? `${saleComps.length} sale ${saleComps.length === 1 ? "comp" : "comps"} on file`
+              : "Sale price on file",
+          }
+        : null),
+    commercialValuePresent: commercialRaw !== undefined || compsRaw !== undefined || saleComps.length > 0 || salePriceFromComps != null,
     valueFactors: parseValueFactors(flat, obj, nested),
     whatsGood: stringList(firstPresent(sources, ["whatsGood", "whats_good", "pros", "strengths"])),
     whatsNotGood: stringList(firstPresent(sources, ["whatsNotGood", "whats_not_good", "whatsBad", "whats_bad", "cons"])),
@@ -1345,6 +1388,9 @@ function pickCardExtras(
     stakesFinishNote: pick(flat, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish", "stakesNote", "stakes_note"])
       || pick(obj, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish"])
       || (nested ? pick(nested, ["stakesFinishNote", "highestStakesFinish", "stakesNote"]) : ""),
+    saleComps,
+    compCount: sentCompCount ?? (saleComps.length ? saleComps.length : null),
+    salePriceFromComps,
   };
 }
 
@@ -1456,7 +1502,10 @@ function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown
     whyPills: pills,
     whySummary: pick(flat, ["whySummary", "why_summary"]) || (value ? pick(value, ["whySummary", "why_summary"]) : ""),
     firstDamText: pick(flat, ["firstDamText", "first_dam_text"]) || (value ? pick(value, ["firstDamText", "first_dam_text"]) : ""),
-    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"]) || (sales ? pick(sales, ["text", "summary", "line"]) : ""),
+    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"])
+      || (sales ? pick(sales, ["text", "summary", "line", "salesPq", "sales_pq", "catalogSales", "catalog_sales"]) : ""),
+    saleComps: collectSaleComps(flat),
+    compCount: num(flat.compCount ?? flat.comp_count),
   };
 }
 
@@ -1505,6 +1554,12 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         stakesPlaced: pick.stakesPlaced ?? item.entry.stakesPlaced,
         commercialValueEstimate: pick.commercialValueEstimate ?? item.entry.commercialValueEstimate,
         commercialValuePresent: pick.commercialValuePresent || item.entry.commercialValuePresent,
+        salePriceUsd: pick.salePriceUsd ?? item.entry.salePriceUsd,
+        saleComps: pick.saleComps.length ? pick.saleComps : item.entry.saleComps,
+        compCount: pick.compCount ?? item.entry.compCount,
+        salesHistoryText: pick.salesHistoryText || item.entry.salesHistoryText,
+        stayblzScore: pick.stayblzScore ?? item.entry.stayblzScore,
+        pickScore: pick.pickScore ?? item.entry.pickScore,
       },
     };
   });
@@ -1766,6 +1821,9 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.salePriceUsd == null) next.salePriceUsd = extra.salePriceUsd;
   if (next.saleRatio == null) next.saleRatio = extra.saleRatio;
   if (!next.saleNote) next.saleNote = extra.saleNote;
+  if (!next.saleComps.length && extra.saleComps.length) next.saleComps = extra.saleComps;
+  if (next.compCount == null) next.compCount = extra.compCount;
+  if (!next.salesHistoryText) next.salesHistoryText = extra.salesHistoryText;
   if (next.valueScore == null) next.valueScore = extra.valueScore;
   if (next.relativeValueScore == null) next.relativeValueScore = extra.relativeValueScore;
   if (next.percentile == null) next.percentile = extra.percentile;
@@ -1779,6 +1837,7 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (!next.sireFarmName) next.sireFarmName = extra.sireFarmName;
   if (next.overallScore == null) next.overallScore = extra.overallScore;
   if (next.stayblzScore == null) next.stayblzScore = extra.stayblzScore;
+  if (next.pickScore == null) next.pickScore = extra.pickScore;
   if (!next.dataConfidence) next.dataConfidence = extra.dataConfidence;
   if (next.factorsOnFile == null) next.factorsOnFile = extra.factorsOnFile;
   if (next.factorsTotal == null) next.factorsTotal = extra.factorsTotal;
@@ -2497,6 +2556,8 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     salePriceUsd: null,
     saleRatio: null,
     saleNote: "",
+    saleComps: [],
+    compCount: null,
     valueScore: null,
     whyValue: "",
     standout: false,
@@ -2545,6 +2606,7 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     sireFarmName: "",
     overallScore: null,
     stayblzScore: null,
+    pickScore: null,
     dataConfidence: "",
     factorsOnFile: null,
     factorsTotal: null,

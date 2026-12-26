@@ -105,8 +105,10 @@ function firstPresent(sources: Array<Record<string, unknown> | null>, keys: stri
 
 function scoreInRange(value: unknown): number | null {
   const n = num(value);
-  if (n == null || n < 0 || n > 100) return null;
-  return n;
+  if (n != null && n >= 0 && n <= 100) return n;
+  const obj = record(value);
+  if (!obj) return null;
+  return scoreInRange(obj.overall ?? obj.score ?? obj.value ?? obj.pickScore ?? obj.pick_score);
 }
 
 function tierOf(value: unknown): 1 | 2 | 3 | 4 | 5 | null {
@@ -165,10 +167,21 @@ function titleCaseCode(value: string): string {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+const SEX_TRACK_CODES: Record<string, string> = {
+  fillies_mares: "Fillies & Mares",
+  fillies_and_mares: "Fillies & Mares",
+  intact_males: "Intact Males",
+  intact_male: "Intact Males",
+  geldings: "Geldings",
+  gelding: "Geldings",
+};
+
 /** Human label for a score-card sex track or race-eligibility code such as `fillies_mares`. */
 export function formatStayblzSexTrack(value: string): string {
   const raw = value.replace(/\s+/g, " ").trim();
   if (!raw) return "";
+  const mappedCode = SEX_TRACK_CODES[raw.toLowerCase().replace(/[\s-]+/g, "_")];
+  if (mappedCode) return mappedCode;
   const coded = /[_-]/.test(raw) || raw === raw.toLowerCase();
   if (coded) {
     const race = normalizeRaceSexRestriction(raw);

@@ -19,6 +19,7 @@ import {
 import {
   STAKES_GRADE_STEPS,
   blackTypeRows,
+  auctionSalesView,
   commercialValueView,
   factorRowsFor,
   flagWord,
@@ -273,6 +274,21 @@ function ValueMeter({ entry }: { entry: ClaimEntry }) {
   );
 }
 
+export function AuctionSales({ entry }: { entry: ClaimEntry }) {
+  const sales = auctionSalesView(entry);
+  if (!sales) return null;
+  return (
+    <div className="cg-sales" aria-label={`Auction sales for ${entry.horseName}`}>
+      <p className="cg-micro">Auction sales</p>
+      <ul className="cg-sales-list">
+        {sales.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function CalloutGroup({ title, items, tone }: { title: string; items: string[]; tone: "good" | "watch" }) {
   if (!items.length) return null;
   return (
@@ -483,7 +499,9 @@ export default function PickCard({
           </span>
         ) : null}
       </div>
+      {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
       <ValueMeter entry={entry} />
+      <AuctionSales entry={entry} />
       {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}

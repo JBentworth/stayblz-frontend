@@ -1,5 +1,8 @@
 # Rollback
 
+## Claim Game sales history, score slider, and optional claimers
+Before merge, `main` was `0f06bc16245bc78b3b1e017c5175dec339218081`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game cards without the auction-sales block, Race Entries without the Minimum Score slider or Optional Claimers control, and the earlier score-card layout. No schema, flag, or production data change.
+
 ## Claim Game first paint and comps
 Before merge, `main` was `f5d40fcf7d3dfe65a81b4625eaaf3c3c67e24580`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 4s Claim Game route-ready timeout, delayed boot of status and picks until the app shell loads, and comps parsing that only reads `commercialValueEstimate`. No schema, flag, or production data change.
 
