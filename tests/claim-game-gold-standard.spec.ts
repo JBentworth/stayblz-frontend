@@ -26,6 +26,10 @@ function pick(partial: Record<string, unknown>) {
     damSire: "Ghostzapper",
     stayblzScore: 78,
     sexTrackLabel: "fillies_mares",
+    careerStarts: 12,
+    earningsUsd: 91400,
+    salesHistoryText: "KEESEP'24 hip 12 $45,000",
+    salesHistory: { salesPq: "KEESEP'24 hip 12 $45,000", catalogSales: "OBS April 2yo $25k", maxSalePriceUsd: 45000 },
     scoreBreakdown: { factorsTotalCount: 7, factorsAvailableCount: 7, factors: FACTORS },
     ...partial,
   };
@@ -57,10 +61,10 @@ async function install(page: Page) {
           pick({
             id: "sale-1",
             horseName: "Sale String Filly",
-            commercialValueEstimate: null,
+            commercialValueEstimate: { lowUsd: 40000, highUsd: 55000, label: "$40,000–$55,000" },
             salePriceUsd: 45000,
             saleComps: [{ priceUsd: 45000, text: "KEESEP'24 hip 12 $45,000" }],
-            comps: [{ priceUsd: 45000, text: "KEESEP'24 hip 12 $45,000" }],
+            comps: [{ priceUsd: 45000, text: "KEESEP'24 hip 12 $45,000" }, { priceUsd: 25000, text: "OBS April 2yo $25k" }],
             isOptionalClaiming: false,
           }),
           pick({
@@ -82,8 +86,12 @@ async function install(page: Page) {
             horseName: "Sale String Filly",
             raceDate: "2026-12-27",
             salePriceUsd: 45000,
+            salesHistoryText: "KEESEP'24 hip 12 $45,000",
+            salesHistory: { salesPq: "KEESEP'24 hip 12 $45,000", catalogSales: "OBS April 2yo $25k", maxSalePriceUsd: 45000 },
+            earningsUsd: 91400,
             saleComps: [{ priceUsd: 45000, text: "KEESEP'24 hip 12 $45,000" }],
-            commercialValueEstimate: null,
+            comps: [{ priceUsd: 45000, text: "KEESEP'24 hip 12 $45,000" }],
+            commercialValueEstimate: { lowUsd: 40000, highUsd: 55000, label: "$40,000–$55,000" },
             stayblzScore: 78,
           },
         ],
@@ -102,7 +110,8 @@ async function install(page: Page) {
           isClaiming: true,
           salePriceUsd: 45000,
           saleComps: [{ priceUsd: 45000, text: "KEESEP'24 hip 12 $45,000" }],
-          commercialValueEstimate: null,
+          comps: [{ priceUsd: 45000, text: "KEESEP'24 hip 12 $45,000" }, { priceUsd: 25000, text: "OBS April 2yo $25k" }],
+          commercialValueEstimate: { lowUsd: 40000, highUsd: 55000, label: "$40,000–$55,000" },
         }),
         pick({
           id: "entry-opt",
@@ -149,32 +158,41 @@ async function assertNoOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+async function assertSalesCard(card: ReturnType<Page["locator"]>) {
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByText("Comps pending")).toHaveCount(0);
+  await expect(card.locator(".cg-sales")).toContainText("KEESEP'24");
+  await expect(card.locator(".cg-sales")).toContainText("hip 12");
+  await expect(card.getByText("$40,000–$55,000")).toBeVisible();
+  const overflow = await card.evaluate((node) => node.scrollWidth - node.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+}
+
 test("auction sales history shows on Top Picks, Race Entries, and My Targets", async ({ page }) => {
   await install(page);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/claim-game?window=week");
-  const pickCard = page.locator(".cg-pick").filter({ hasText: "Sale String Filly" });
-  await expect(pickCard).toBeVisible({ timeout: 15_000 });
-  await expect(pickCard.getByText("Comps pending")).toHaveCount(0);
-  await expect(pickCard.locator(".cg-sales")).toContainText("KEESEP'24");
-  await expect(pickCard.locator(".cg-sales")).toContainText("hip 12");
-  await expect(pickCard.locator(".cg-claim-pill")).toHaveText("CLAIM FOR $16,000");
-  await expect(pickCard.locator(".ss-basis")).toHaveCount(0);
-  await expect(pickCard.locator(".ss-score")).toContainText("78");
+  for (const width of [1280, 390] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/claim-game?window=week");
+    const pickCard = page.locator(".cg-pick").filter({ hasText: "Sale String Filly" });
+    await assertSalesCard(pickCard);
+    await expect(pickCard.locator(".cg-claim-pill")).toHaveText("CLAIM FOR $16,000");
+    await expect(pickCard.locator(".ss-basis")).toHaveCount(0);
+    await expect(pickCard.locator(".ss-score")).toContainText("78");
+    await expect(pickCard).toContainText(/Earned|\$91,400|Earnings/);
+    await assertNoOverflow(page);
 
-  await page.getByRole("tab", { name: "Race Entries" }).click();
-  const entry = page.locator(".cg-pick").filter({ hasText: "Hot Filly" });
-  await expect(entry).toBeVisible({ timeout: 15_000 });
-  await expect(entry.locator(".cg-sales")).toContainText("KEESEP'24");
-  await expect(entry.getByText("Comps pending")).toHaveCount(0);
-  await expect(entry.locator(".ss-score")).toContainText("82");
-  await expect(entry.locator(".horse-pedigree-line")).toHaveClass(/is-wrap/);
+    await page.getByRole("tab", { name: "Race Entries" }).click();
+    const entry = page.locator(".cg-pick").filter({ hasText: "Hot Filly" });
+    await assertSalesCard(entry);
+    await expect(entry.locator(".ss-score")).toContainText("82");
+    await expect(entry.locator(".horse-pedigree-line")).toHaveClass(/is-wrap/);
+    await assertNoOverflow(page);
 
-  await page.getByRole("tab", { name: "My Targets" }).click();
-  const target = page.locator(".cg-target").filter({ hasText: "Sale String Filly" });
-  await expect(target).toBeVisible({ timeout: 10_000 });
-  await expect(target.locator(".cg-sales")).toContainText("KEESEP'24");
-  await expect(target.getByText("Comps pending")).toHaveCount(0);
+    await page.getByRole("tab", { name: "My Targets" }).click();
+    const target = page.locator(".cg-target").filter({ hasText: "Sale String Filly" });
+    await assertSalesCard(target);
+    await assertNoOverflow(page);
+  }
 });
 
 test("Race Entries minimum score slider and optional claimers work at 390px", async ({ page }) => {
@@ -260,4 +278,96 @@ test("Claim Game score cards stay stacked and readable on a 390px phone", async 
   await expect(page.getByText("Optional Claim Filly")).toBeVisible();
   await expect(page.getByText("Sale String Filly")).toHaveCount(0);
   await expect(page.locator(".cg-chip.is-caution")).toContainText("Maiden-optional");
+});
+
+async function hitTarget(page: Page, locator: ReturnType<Page["locator"]>) {
+  const box = await locator.boundingBox();
+  expect(box).toBeTruthy();
+  const points = [
+    { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 },
+    { x: box!.x + 6, y: box!.y + 6 },
+    { x: box!.x + box!.width - 6, y: box!.y + box!.height - 6 },
+  ];
+  let last = { tag: "", text: "", cls: "" };
+  for (const point of points) {
+    last = await page.evaluate(({ x, y }) => {
+      const node = document.elementFromPoint(x, y);
+      if (!node) return { tag: "", text: "", cls: "" };
+      const button = node.closest("button");
+      return {
+        tag: (button ?? node).tagName,
+        text: ((button ?? node).getAttribute("aria-label") || (button ?? node).textContent || "").replace(/\s+/g, " ").trim(),
+        cls: String((button ?? node).className),
+      };
+    }, point);
+    expect(last.tag, `hit at ${point.x},${point.y}`).toBe("BUTTON");
+  }
+  return last;
+}
+
+test("390px rule chips stay 44px and Race Entries / Optional only receive taps", async ({ page }) => {
+  await install(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "stayblz.claimGame.scoutRules",
+      JSON.stringify({ sexes: ["horse_colt", "mare_filly"], blackType: "own_only", maxStarts: 10, maxClaimTag: 25000, maxAge: 6 }),
+    );
+  });
+  await page.route("**/api/claim-game/preferences", async (route) => {
+    await route.fulfill({
+      json: {
+        rules: {
+          allowedSexes: ["colt_horse", "filly_mare"],
+          blackType: "own_only",
+          maxStarts: 10,
+          maxClaimPrice: 25000,
+          maxAge: 6,
+        },
+      },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/claim-game?window=week");
+  await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".cg-rule-chip")).toHaveCount(5);
+  for (const chip of await page.locator(".cg-rule-chip").all()) {
+    const box = await chip.boundingBox();
+    expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  const scout = page.getByRole("button", { name: "Scout Rules" });
+  expect(Math.round((await scout.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+
+  const raceTab = page.getByRole("tab", { name: "Race Entries" });
+  const raceHit = await hitTarget(page, raceTab);
+  expect(raceHit?.text).toContain("Race Entries");
+  const optionalPicks = page.getByRole("radio", { name: "Optional only" });
+  const optionalHit = await hitTarget(page, optionalPicks);
+  expect(optionalHit?.text).toContain("Optional only");
+
+  await raceTab.click();
+  await expect(page.getByRole("heading", { name: "Race Entries" })).toBeVisible({ timeout: 15_000 });
+  const raceHitAgain = await hitTarget(page, raceTab);
+  expect(raceHitAgain?.text).toContain("Race Entries");
+  const optionalEntries = page.getByRole("radio", { name: "Optional only" });
+  await optionalEntries.scrollIntoViewIfNeeded();
+  const optionalEntriesHit = await hitTarget(page, optionalEntries);
+  expect(optionalEntriesHit?.text).toContain("Optional only");
+  await optionalEntries.click();
+  await expect(page.getByText("Optional Mare")).toBeVisible();
+  await expect(page.getByText("Hot Filly")).toHaveCount(0);
+
+  const orb = page.locator(".ai-ask");
+  await expect(orb).toBeVisible();
+  const orbBox = await orb.boundingBox();
+  const optionalBox = await optionalEntries.boundingBox();
+  expect(orbBox && optionalBox).toBeTruthy();
+  const overlap = !(
+    optionalBox!.x + optionalBox!.width <= orbBox!.x
+    || orbBox!.x + orbBox!.width <= optionalBox!.x
+    || optionalBox!.y + optionalBox!.height <= orbBox!.y
+    || orbBox!.y + orbBox!.height <= optionalBox!.y
+  );
+  expect(overlap).toBeFalsy();
+  await assertNoOverflow(page);
 });

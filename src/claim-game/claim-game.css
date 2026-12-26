@@ -1411,6 +1411,7 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
 }
 .cg-rule-chip,
 .cg-near-toggle {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1426,12 +1427,18 @@ html[data-theme="dark"] .cg-page .sb-startup.is-inline,
   font-weight: 650;
   line-height: 1.2;
   cursor: pointer;
+  touch-action: manipulation;
+}
+.cg-rule-chip {
+  -webkit-appearance: none;
+  appearance: none;
 }
 .cg-rule-chips li {
   display: flex;
   align-items: center;
+  min-height: 44px;
 }
-@media (max-width: 640px) {
+@media (max-width: 880px), (pointer: coarse) {
   .cg-rule-chip {
     min-height: 44px;
     min-width: 44px;
