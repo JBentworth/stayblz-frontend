@@ -4,12 +4,12 @@ import { Link } from "react-router-dom";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { fmtDayOrDate } from "../appTime";
 import {
-  ageLabel,
+  breedingUpsideBadge,
   claimTag,
+  identityMeta,
   money,
   profileHref,
   riskChips,
-  sexLine,
   shownClaimPhoto,
   uncheckedLabel,
   type ClaimEntry,
@@ -18,24 +18,23 @@ import {
 } from "./parse";
 import {
   STAKES_GRADE_STEPS,
-  blackTypeRows,
   auctionSalesView,
+  blackTypeSummary,
   commercialValueView,
-  factorRowsFor,
-  flagWord,
+  formatPostTime,
   hasBlackTypeCopy,
-  stakesGradeFor,
+  raceMetaLooksLikeStakes,
   studFeeLine,
   uniqueRaceLabels,
   watchOutsFor,
   whatsGoodFor,
 } from "./cardDisplay";
-import { stayblzScoreViewFor, whyPillsFor, scoutProse } from "./picks";
-import StayblzScoreCard from "../stayblz/StayblzScoreCard";
+import { whyPillsFor, scoutProse } from "./picks";
+import ClaimGameGradeCard, { claimGameHasGrades } from "./ClaimGameGradeCard";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
 
-function claimPill(entry: ClaimEntry): string {
+export function claimPill(entry: ClaimEntry): string {
   if (entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel)) {
     return entry.claimingLabel.trim() || "Not a claiming race";
   }
@@ -48,76 +47,6 @@ function claimPillParts(label: string): { lead: string; tail: string } {
   const match = label.match(/^(.*\S)\s+(\([^)]+\))$/);
   if (!match) return { lead: label, tail: "" };
   return { lead: match[1], tail: match[2] };
-}
-
-function packStrip(parts: string[], widths: number[], sepWidth: number, maxWidth: number): string[][] {
-  const lines: string[][] = [];
-  let current: string[] = [];
-  let used = 0;
-  parts.forEach((part, index) => {
-    const width = widths[index] ?? 0;
-    const next = current.length ? used + sepWidth + width : width;
-    if (current.length && next > maxWidth + 0.5) {
-      lines.push(current);
-      current = [part];
-      used = width;
-      return;
-    }
-    current.push(part);
-    used = next;
-  });
-  if (current.length) lines.push(current);
-  return lines.length ? lines : [parts];
-}
-
-function PickStrip({ parts }: { parts: string[] }) {
-  const rootRef = useRef<HTMLParagraphElement>(null);
-  const probeRef = useRef<HTMLSpanElement>(null);
-  const [lines, setLines] = useState<string[][]>([parts]);
-
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const probe = probeRef.current;
-    if (!root || !probe) return;
-
-    const layout = () => {
-      if (!root.isConnected || !probe.isConnected) return;
-      const maxWidth = root.clientWidth;
-      if (maxWidth <= 0) return;
-      const widths = parts.map((part) => {
-        probe.textContent = part;
-        return probe.getBoundingClientRect().width;
-      });
-      probe.textContent = "·";
-      const dot = probe.getBoundingClientRect().width;
-      const gap = 0.45 * Number.parseFloat(getComputedStyle(root).fontSize || "16");
-      const next = packStrip(parts, widths, gap + dot + gap, maxWidth);
-      setLines((prev) => (
-        prev.length === next.length && prev.every((line, index) => line.join("\u0001") === next[index].join("\u0001"))
-          ? prev
-          : next
-      ));
-    };
-
-    layout();
-    const observer = new ResizeObserver(layout);
-    observer.observe(root);
-    void document.fonts?.ready.then(layout);
-    return () => observer.disconnect();
-  }, [parts.join("\u0001")]);
-
-  return (
-    <p ref={rootRef} className="cg-pick-strip">
-      <span ref={probeRef} className="cg-pick-strip-probe" aria-hidden="true" />
-      {lines.map((line, lineIndex) => (
-        <span key={`line-${lineIndex}`} className="cg-pick-strip-line">
-          {line.map((part, partIndex) => (
-            <span key={`${lineIndex}-${partIndex}-${part}`}>{part}</span>
-          ))}
-        </span>
-      ))}
-    </p>
-  );
 }
 
 function ReqIcon({ name }: { name: RequirementIcon }) {
@@ -160,58 +89,21 @@ function ReqIcon({ name }: { name: RequirementIcon }) {
   );
 }
 
-export function BlackTypeLines({ entry }: { entry: ClaimEntry }) {
-  const own = entry.ownBlackTypeText.trim();
-  const dam = entry.damBlackTypeText.trim();
-  if (!own && !dam) return null;
-  return (
-    <div className="cg-bt-lines">
-      {own ? <p><span className="cg-micro">Horse</span> {own}</p> : null}
-      {dam ? <p><span className="cg-micro">Dam</span> {dam}</p> : null}
-    </div>
-  );
-}
-
-export function BlackTypeTable({ entry }: { entry: ClaimEntry }) {
-  const rows = blackTypeRows(entry);
-  return (
-    <table className="cg-bt-table">
-      <caption className="cg-micro">Black type</caption>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <th scope="row">{row.label}</th>
-            <td className={row.value == null ? "is-unknown" : undefined}>{flagWord(row.value)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function StakesGradeScale({ entry }: { entry: ClaimEntry }) {
-  const grade = stakesGradeFor(entry);
-  if (!grade) return null;
-  return (
-    <div className="cg-stakes-scale" aria-label={`Stakes grade ${grade.highest}${grade.counts ? `, ${grade.counts}` : ""}`}>
-      <p className="cg-micro">Stakes grade</p>
-      <ol className="cg-stakes-pills">
-        {STAKES_GRADE_STEPS.map((step) => (
-          <li key={step} className={step === grade.highest ? "is-on" : undefined}>{step}</li>
-        ))}
-      </ol>
-      {grade.counts ? <p className="cg-stakes-count">{grade.counts}</p> : null}
-      {grade.note ? <p className="cg-stakes-note">{grade.note}</p> : null}
-    </div>
-  );
-}
-
 export function BlackTypeBlock({ entry }: { entry: ClaimEntry }) {
+  const summary = blackTypeSummary(entry);
+  if (!summary) return null;
   return (
     <div className="cg-bt-block">
-      <StakesGradeScale entry={entry} />
-      <BlackTypeTable entry={entry} />
-      <BlackTypeLines entry={entry} />
+      <p className="cg-micro">Black type & stakes</p>
+      {summary.highest ? (
+        <ol className="cg-stakes-pills" aria-label={`Stakes grade ${summary.highest}`}>
+          {STAKES_GRADE_STEPS.map((step) => (
+            <li key={step} className={step === summary.highest ? "is-on" : undefined}>{step}</li>
+          ))}
+        </ol>
+      ) : null}
+      {summary.summary ? <p className="cg-bt-summary">{summary.summary}</p> : null}
+      {summary.highlight ? <p className="cg-bt-highlight">{summary.highlight}</p> : null}
     </div>
   );
 }
@@ -245,27 +137,16 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
   );
 }
 
-function meterPhraseAddsContext(phrase: string, score: number | null, label: string): boolean {
-  const text = phrase.replace(/\s+/g, " ").trim();
-  if (!text) return false;
-  if (/^overall\b/i.test(text)) return false;
-  if (label && text.toLowerCase() === label.toLowerCase()) return false;
-  if (score != null && (text === `${score} / 100` || text === String(score))) return false;
-  return true;
-}
-
-function ValueMeter({ entry, shownClaimLabel }: { entry: ClaimEntry; shownClaimLabel?: string }) {
-  const view = stayblzScoreViewFor(entry, factorRowsFor(entry));
+export function ValueMeter({ entry, shownClaimLabel }: { entry: ClaimEntry; shownClaimLabel?: string }) {
   const commercial = commercialValueView(entry);
-  const phrase = view && meterPhraseAddsContext(view.poolRank, view.score, view.label) ? view.poolRank : "";
-  if (!view && !commercial) return null;
+  const hasGrades = claimGameHasGrades(entry);
+  if (!hasGrades && !commercial) return null;
   return (
-    <div className={`cg-value-strip${view ? ` is-tier-${view.tier}` : ""}${commercial ? " has-commercial" : ""}`}>
-      {view ? (
-        <StayblzScoreCard
-          view={{ ...view, poolRank: phrase }}
+    <div className={`cg-value-strip${commercial ? " has-commercial" : ""}`}>
+      {hasGrades ? (
+        <ClaimGameGradeCard
+          entry={entry}
           horseName={entry.horseName}
-          compact
           hideClaimingBasis={Boolean(shownClaimLabel)}
           shownClaimLabel={shownClaimLabel}
         />
@@ -414,13 +295,37 @@ function PickPhoto({ photo, name }: { photo: ClaimPickPhoto; name: string }) {
   );
 }
 
-function postLine(entry: ClaimEntry): string {
-  const mt = entry.postTime.includes("T") ? "" : entry.postTime;
-  const local = [entry.postTimeLocal, entry.postTimeZone].filter(Boolean).join(" ");
-  if (mt && local && mt !== local) return `${mt} MT · ${local}`;
-  if (mt) return /MT\b/.test(mt) ? mt : `${mt} MT`;
-  if (local) return local;
-  return "";
+export function UpcomingRace({ entry }: { entry: ClaimEntry }) {
+  const day = entry.raceDate ? fmtDayOrDate(entry.raceDate) : "";
+  const purse = entry.purseLabel || (entry.purseUsd != null ? money(entry.purseUsd) : "");
+  const raceBits = uniqueRaceLabels(entry.raceType, entry.conditions).filter((label) => !raceMetaLooksLikeStakes(label) && !/claim for \$/i.test(label));
+  const rows = [
+    [entry.track, entry.raceNumber ? `Race ${entry.raceNumber}` : ""].filter(Boolean).join(" · "),
+    [day, formatPostTime(entry)].filter(Boolean).join(" · "),
+    [[entry.distance, entry.surface].filter(Boolean).join(" "), ...raceBits].filter(Boolean).join(" · "),
+    purse ? `Purse ${purse}` : "",
+    [entry.trainer ? `Trainer ${entry.trainer}` : "", entry.jockey ? `Jockey ${entry.jockey}` : "", entry.owner ? `Owner ${entry.owner}` : ""].filter(Boolean).join(" · "),
+    [entry.morningLine ? `ML ${entry.morningLine}` : "", entry.programNumber ? `Program ${entry.programNumber}` : "", entry.postPosition && entry.postPosition !== entry.programNumber ? `Post ${entry.postPosition}` : ""].filter(Boolean).join(" · "),
+    entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel) ? "" : entry.claimBoxNote || "Drop claim ~15 min before post",
+  ].filter(Boolean);
+  if (!rows.length) return null;
+  return (
+    <section className="cg-upcoming" aria-label={`Upcoming race for ${entry.horseName}`}>
+      <p className="cg-micro">Upcoming race</p>
+      <ul className="cg-upcoming-rows">
+        {rows.map((row) => <li key={row}>{row}</li>)}
+      </ul>
+    </section>
+  );
+}
+
+function repeatsBlackType(line: string, entry: ClaimEntry): boolean {
+  const text = line.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!text) return false;
+  if (/^(own black type|dam black type|dam's record)\b/.test(text)) return true;
+  const own = entry.ownBlackTypeText.trim().toLowerCase();
+  const dam = (entry.damBlackTypeText || entry.firstDamText).trim().toLowerCase();
+  return Boolean((own && text.includes(own)) || (dam && text.includes(dam)));
 }
 
 export default function PickCard({
@@ -444,39 +349,20 @@ export default function PickCard({
 }) {
   const href = profileHref(entry);
   const pills = whyPillsFor(entry);
-  const prose = scoutProse(entry);
   const risks = riskChips(entry).map((chip) => chip.label);
-  const goods = whatsGoodFor(entry, pills);
-  const watchOuts = watchOutsFor(entry, risks);
+  const goods = whatsGoodFor(entry, pills).filter((line) => !repeatsBlackType(line, entry) && !/^breeding upside$/i.test(line.trim()));
+  const watchOuts = [
+    ...watchOutsFor(entry, risks),
+    uncheckedLabel(watch ? watch.salesChecked : entry.salesChecked, watch ? watch.vetChecked : entry.vetChecked),
+  ].filter(Boolean);
   const feeLine = studFeeLine(entry);
-  const unchecked = uncheckedLabel(watch ? watch.salesChecked : entry.salesChecked, watch ? watch.vetChecked : entry.vetChecked);
-  const riskLine = [
-    watchOuts.length ? "" : (risks.length ? `Risks: ${risks.join(", ")}` : ""),
-    entry.scoutBrief?.riskNotes ? `Risks: ${entry.scoutBrief.riskNotes}` : "",
-    unchecked,
-  ].filter(Boolean).join(" · ");
   const watching = Boolean(watch);
   const pill = claimPill(entry);
   const openRace = entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel);
   const pillParts = claimPillParts(pill);
-  const day = entry.raceDate ? fmtDayOrDate(entry.raceDate) : "";
-  const purse = entry.purseLabel || (entry.purseUsd != null ? money(entry.purseUsd) : "");
-  const strip = [
-    entry.track,
-    entry.raceNumber ? `Race ${entry.raceNumber}` : "",
-    day,
-    postLine(entry),
-    openRace ? "" : entry.claimBoxNote || "Drop claim ~15 min before post",
-    [entry.distance, entry.surface].filter(Boolean).join(" "),
-    ...uniqueRaceLabels(entry.raceType, entry.conditions),
-    purse ? `Purse ${purse}` : "",
-    entry.trainer ? `Trainer ${entry.trainer}` : "",
-    entry.jockey ? `Jockey ${entry.jockey}` : "",
-    entry.owner ? `Owner ${entry.owner}` : "",
-    entry.morningLine ? `ML ${entry.morningLine}` : "",
-    entry.programNumber ? `Program ${entry.programNumber}` : "",
-    entry.postPosition && entry.postPosition !== entry.programNumber ? `Post ${entry.postPosition}` : "",
-  ].filter(Boolean);
+  const identity = identityMeta(entry);
+  const breeding = breedingUpsideBadge(entry);
+  const prose = scoutProse(entry).filter((line) => !repeatsBlackType(line, entry));
   const closest = matchType === "closest";
   const closestLabel = closest
     ? `Closest match · ${missedRules[0] || entry.missedRules[0] || "near your rules"}`
@@ -492,8 +378,8 @@ export default function PickCard({
           <div className="cg-pick-id">
             {href ? <Link className="cg-pick-name" to={href}>{entry.horseName}</Link> : <strong className="cg-pick-name">{entry.horseName}</strong>}
             <p className="cg-pick-meta">
-              {sexLine(entry) ? <span className="cg-pick-sex">{sexLine(entry)}</span> : null}
-              {ageLabel(entry) ? <span className="cg-pick-age">{ageLabel(entry)}</span> : null}
+              {identity ? <span className="cg-pick-sex">{identity}</span> : null}
+              {breeding ? <span className="cg-pick-age">{breeding}</span> : null}
             </p>
             <HorsePedigreeLine horse={entry} wrap />
             {feeLine ? <p className="cg-stud-fee">{feeLine}</p> : null}
@@ -510,9 +396,9 @@ export default function PickCard({
       {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
       <ValueMeter entry={entry} shownClaimLabel={pill} />
       <AuctionSales entry={entry} />
-      {showRequirements ? <RequirementRow entry={entry} /> : null}
       <BlackTypeBlock entry={entry} />
-      {strip.length ? <PickStrip parts={strip} /> : null}
+      <UpcomingRace entry={entry} />
+      {showRequirements ? <RequirementRow entry={entry} /> : null}
       {entry.track ? <TrackTrainers track={entry.track} /> : null}
       <section className="cg-why" aria-label={`${openRace ? "Why watch" : "Why claim"} ${entry.horseName}`}>
         <p className="cg-micro">{openRace ? "Why watch this horse" : "Why claim this horse"}</p>
@@ -525,7 +411,6 @@ export default function PickCard({
           : hasBlackTypeCopy(entry)
             ? null
             : <p className="cg-why-copy">No scout brief is published for this horse yet.</p>}
-        {riskLine ? <p className="cg-risk-line">{riskLine}</p> : null}
         {entry.managerNotes ? <p className="cg-why-copy"><span className="cg-micro">Barn / manager</span> {entry.managerNotes}</p> : null}
       </section>
       <div className="cg-pick-actions">

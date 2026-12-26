@@ -217,7 +217,7 @@ test("Stayblz Score renders all five tiers without overflow at 390px", async ({ 
   await noOverflow(page, 1280);
 });
 
-test("7-factor Stayblz Score shows confidence and neutral missing factors", async ({ page }) => {
+test("Claim Game Stayblz Score shows letter grades and hides empty Not on file boxes", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -275,11 +275,12 @@ test("7-factor Stayblz Score shows confidence and neutral missing factors", asyn
   await expect(card.getByText("Stayblz Score")).toBeVisible();
   await expect(card.getByText("78 / 100")).toBeVisible();
   await expect(card.getByText("Strong", { exact: true })).toBeVisible();
-  await expect(card.getByText("Data Confidence · Medium")).toBeVisible();
-  await expect(card.getByText("6 of 7 factors on file")).toBeVisible();
-  await expect(card.getByText("Fillies & Mares")).toBeVisible();
-  await expect(card.getByText("Not on file (neutral)")).toBeVisible();
-  await expect(card.getByText("Earnings/start vs tag")).toBeVisible();
+  await expect(card.locator(".cg-overall-grade")).toHaveText("B+");
+  await expect(card.getByText(/Based on \d+ categor/)).toBeVisible();
+  await expect(card.locator(".ss-track")).toHaveText("Fillies & Mares");
+  await expect(card.getByText("Not on file (neutral)")).toHaveCount(0);
+  await expect(card.getByText("0 of 7 factors on file")).toHaveCount(0);
+  await expect(card.getByText("Claim Value")).toBeVisible();
   await noOverflow(page, 1280);
   await page.setViewportSize({ width: 390, height: 844 });
   await noOverflow(page, 390);

@@ -216,7 +216,7 @@ test("My Targets match Top 20 black type and hide past races", async ({ page }) 
   await page.goto("/claim-game?tab=targets");
   await expect(page.getByRole("heading", { name: "My Targets" })).toBeVisible();
   await expect(page.getByText("Skull My Love")).toBeVisible();
-  await expect(page.locator(".cg-target").filter({ hasText: "Skull My Love" }).getByText("Yes").first()).toBeVisible();
+  await expect(page.locator(".cg-target").filter({ hasText: "Skull My Love" }).locator(".cg-bt-summary")).toContainText("At 3: 1st Honeybee S.");
   await expect(page.locator(".cg-targets > .cg-target-list").getByText("Otago")).toHaveCount(0);
   await expect(page.getByText("Past races")).toBeVisible();
   await page.getByText("Past races").click();

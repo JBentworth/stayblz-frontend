@@ -282,7 +282,7 @@ test("saved Horses & Colts plus Mares & Fillies survive reload against the backe
       expect(sex?.height ?? 99).toBeLessThan(28);
       expect(age?.height ?? 99).toBeLessThan(28);
       expect(Math.abs((sex?.y ?? 0) - (age?.y ?? 99))).toBeLessThan(4);
-      const time = page.locator(".cg-pick-strip span").filter({ hasText: "1:40 PM MT" }).first();
+      const time = page.locator(".cg-upcoming-rows li").filter({ hasText: "1:40 PM MT" }).first();
       const timeBox = await time.boundingBox();
       expect(timeBox?.height ?? 99).toBeLessThan(28);
     }

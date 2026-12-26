@@ -18,6 +18,13 @@ import {
   parseSaleUsd,
   type SaleComp,
 } from "./saleHistory";
+import {
+  parseCategoryGrades,
+  parseLetterGrade,
+  parseMissingCategories,
+  type ClaimCategoryGradeInput,
+  type ClaimCategoryId,
+} from "../lib/claimGameGrades";
 
 export type { ClaimPickPhoto };
 
@@ -277,6 +284,10 @@ export type ClaimEntry = {
   factorsTotal: number | null;
   sexTrackLabel: string;
   claimingTagBasis: string;
+  /** Backend overall letter grade when the pick card sent one. */
+  overallGrade: string;
+  categoryGrades: ClaimCategoryGradeInput[];
+  missingCategories: ClaimCategoryId[];
   scoreMode: "seven" | "eight" | "legacy";
   commercialValueEstimate: CommercialValueEstimate | null;
   /** True when the payload included `commercialValueEstimate`, even if the value was null. */
@@ -943,7 +954,7 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const sentLabel = (nested ? pick(nested, ["sexLine", "sex_line", "sexLabel", "sex_label"]) : "") || pick(obj, ["sexLabel", "sex_label", "sexLine", "sex_line"]);
   const riskFlags = Array.isArray(nested?.riskFlags) ? nested.riskFlags : Array.isArray(nested?.risk_flags) ? nested.risk_flags : [];
   const mainTrackFlag = riskFlags.some((item) => /main[\s-]*track/i.test(str(item)));
-  const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record"]) : "");
+  const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line", "recordText", "record_text"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record", "recordText", "record_text"]) : "");
   const careerStarts =
     num(nested?.careerStarts ?? nested?.career_starts ?? nested?.starts ?? obj.careerStarts ?? obj.career_starts ?? obj.starts ?? earningsRecord?.starts ?? earningsRecord?.career_starts) ??
     startsFromRecord(recordLine);
@@ -1053,7 +1064,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
   const valueEntryId = facts.valueEntryId;
   const status = pipelineStatus(flat.status) || pipelineStatus(flat.reviewStatus ?? flat.review_status) || pipelineStatus(scoutBrief?.status) || "new";
   const extras = pickCardExtras(flat, obj);
-  const { salePriceFromComps, ...card } = extras;
+  const { salePriceFromComps, recordLineFromCard, ...card } = extras;
   return {
     id,
     horseName,
@@ -1097,7 +1108,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     damStakesPlaced: facts.damStakesPlaced,
     earningsUsd: facts.earningsUsd,
     earningsRatio: facts.earningsRatio,
-    recordLine: facts.recordLine,
+    recordLine: facts.recordLine || recordLineFromCard,
     careerStarts: facts.careerStarts,
     salePriceUsd: facts.salePriceUsd ?? salePriceFromComps,
     saleRatio: facts.saleRatio,
@@ -1361,6 +1372,9 @@ function pickCardExtras(
     factorsTotal: stayblz?.factorsTotal ?? null,
     sexTrackLabel: stayblz?.sexTrackLabel ?? "",
     claimingTagBasis: stayblz?.claimingTagBasis ?? "",
+    overallGrade: parseLetterGrade(firstPresent(sources, ["overallGrade", "overall_grade", "letterGrade", "letter_grade"])),
+    categoryGrades: parseCategoryGrades(firstPresent(sources, ["categoryGrades", "category_grades"])),
+    missingCategories: parseMissingCategories(firstPresent(sources, ["missingCategories", "missing_categories"])),
     scoreMode: stayblz?.mode ?? "legacy",
     commercialValueEstimate: commercialValueEstimate
       ?? (salePriceFromComps != null
@@ -1391,6 +1405,7 @@ function pickCardExtras(
     saleComps,
     compCount: sentCompCount ?? (saleComps.length ? saleComps.length : null),
     salePriceFromComps,
+    recordLineFromCard: sources.map((source) => pick(source, ["recordText", "record_text", "recordLine", "record_line"])).find(Boolean) ?? "",
   };
 }
 
@@ -1560,6 +1575,9 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         salesHistoryText: pick.salesHistoryText || item.entry.salesHistoryText,
         stayblzScore: pick.stayblzScore ?? item.entry.stayblzScore,
         pickScore: pick.pickScore ?? item.entry.pickScore,
+        overallGrade: pick.overallGrade || item.entry.overallGrade,
+        categoryGrades: pick.categoryGrades.length ? pick.categoryGrades : item.entry.categoryGrades,
+        missingCategories: pick.missingCategories.length ? pick.missingCategories : item.entry.missingCategories,
       },
     };
   });
@@ -1843,6 +1861,9 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.factorsTotal == null) next.factorsTotal = extra.factorsTotal;
   if (!next.sexTrackLabel) next.sexTrackLabel = extra.sexTrackLabel;
   if (!next.claimingTagBasis) next.claimingTagBasis = extra.claimingTagBasis;
+  if (!next.overallGrade) next.overallGrade = extra.overallGrade;
+  if (!next.categoryGrades.length && extra.categoryGrades.length) next.categoryGrades = extra.categoryGrades;
+  if (!next.missingCategories.length && extra.missingCategories.length) next.missingCategories = extra.missingCategories;
   if (next.scoreMode === "legacy" && extra.scoreMode !== "legacy") next.scoreMode = extra.scoreMode;
   if (!next.commercialValueEstimate && extra.commercialValueEstimate) {
     next.commercialValuePresent = true;
@@ -1940,17 +1961,30 @@ export function claimTag(entry: ClaimEntry): string {
 }
 
 export function sexLine(entry: ClaimEntry): string {
-  if (entry.breeding === "gelding") return "GELDING — NO BREEDING FUTURE";
-  if (entry.sexLabel) return entry.sexLabel;
-  const word = sexWord(entry.sex);
-  if (entry.breeding === "breeding") return word ? `${word} — breeding future` : "Breeding future";
-  if (entry.breeding === "ridgling") return word || "Ridgling";
+  const raw = `${entry.sexLabel} ${entry.sex}`.replace(/[_-]+/g, " ");
+  if (entry.breeding === "gelding" || /\bgelding\b/i.test(raw) || entry.sex.trim().toLowerCase() === "g") return "Gelding";
+  if (entry.breeding === "ridgling" || /\bridgling\b/i.test(raw) || entry.sex.trim().toLowerCase() === "r") return "Ridgling";
+  if (/\bfilly\b/i.test(raw) || entry.sex.trim().toLowerCase() === "f") return "Filly";
+  if (/\bmare\b/i.test(raw) || entry.sex.trim().toLowerCase() === "m") return "Mare";
+  if (/\bcolt\b/i.test(raw) || entry.sex.trim().toLowerCase() === "c") return "Colt";
+  if (/\b(horse|entire|stallion)\b/i.test(raw) || entry.sex.trim().toLowerCase() === "h") return "Horse";
   if (entry.breeding === "unverified") return "Sex not verified";
-  return word;
+  return sexWord(entry.sex) || sexWord(entry.sexLabel);
 }
 
 export function ageLabel(entry: ClaimEntry): string {
   return entry.age == null ? "" : `${entry.age}yo`;
+}
+
+/** Consistent card identity, such as `4yo • Mare`. */
+export function identityMeta(entry: ClaimEntry): string {
+  return [ageLabel(entry), sexLine(entry)].filter(Boolean).join(" • ");
+}
+
+export function breedingUpsideBadge(entry: ClaimEntry): string {
+  if (entry.breeding === "gelding") return "";
+  if (entry.breedingUpside || entry.breeding === "breeding") return "Breeding upside";
+  return "";
 }
 
 /** Same ff_ id the public horse page reads. Kept here so Claim Game does not pull the share module into the parser. */
@@ -2612,6 +2646,9 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     factorsTotal: null,
     sexTrackLabel: "",
     claimingTagBasis: "",
+    overallGrade: "",
+    categoryGrades: [],
+    missingCategories: [],
     scoreMode: "legacy",
     commercialValueEstimate: null,
     commercialValuePresent: false,
