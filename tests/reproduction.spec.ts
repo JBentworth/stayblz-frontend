@@ -72,6 +72,7 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
       });
     }
     if (path === "/api/stallions/mine") return json({ stallions: [], access: { allowed: true }, writer: false });
+    if (path === "/api/public/stallions") return json({ stallions: [], total: 0, page: 0, more: false });
     if (path === "/api/workspace/reproduction/billing/presets") {
       return json({ presets: [{ id: "palp_ultrasound", label: "Palpation / ultrasound", category: "breeding", unitCents: 7500, description: "Mare palpation and ultrasound" }] });
     }
@@ -588,8 +589,9 @@ test("marking a mare in foal shows stallion, breed date, and due date on the lis
   await page.goto(`/workspace/reproduction/mares/${horseId}`);
   await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Reproductive status").selectOption("in_foal");
-  await expect(page.getByLabel("In foal to (Stallion)")).toBeVisible();
-  await page.getByLabel("In foal to (Stallion)").fill("Dash stallion");
+  await expect(page.getByLabel("Stallion name")).toBeVisible();
+  await page.getByLabel("Stallion name").fill("Dash stallion");
+  await expect(page.getByText("Linked to Stayblz Stallion")).toBeVisible();
   await page.getByRole("textbox", { name: "Breed date", exact: true }).fill("2026-03-01");
   await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-02-04");
   await page.getByRole("button", { name: "Save mare profile" }).click();
@@ -597,6 +599,7 @@ test("marking a mare in foal shows stallion, breed date, and due date on the lis
     reproductiveStatus: "in_foal",
     inFoalTo: "Dash stallion",
     stallionName: "Dash stallion",
+    stallionId: "stallion-1",
     breedDates: ["2026-03-01"],
     conceptionDate: "2026-03-01",
     expectedFoalingDate: "2027-02-04",
@@ -702,8 +705,8 @@ test("recording a foaling stores and shows the foaling date", async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByLabel("Stallion (In foal to)")).toBeVisible();
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByLabel("Stallion name")).toBeVisible();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
   await expect(page.getByLabel("Foaling date")).toBeVisible();
   await page.getByLabel("Foaling date").fill("2027-02-02");
   await page.getByRole("button", { name: "Record foaling" }).click();
@@ -950,5 +953,167 @@ test("foaling master schedule searches, filters, and shows client mare dates", a
   await page.getByLabel("Foaling status").selectOption("in_foal");
   await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Breeding Calendar" })).toHaveCount(0);
+});
+
+const stayblzStallion = { id: "stallion-dash", name: "Dash Ta Fame", farm: "North Farm" };
+
+async function mockStallionDirectory(page: Page) {
+  await page.route("**/api/stallions/mine", (route) =>
+    route.fulfill({ json: { stallions: [stayblzStallion], access: { allowed: true }, writer: false } }),
+  );
+  await page.route("**/api/public/stallions**", (route) => {
+    const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+    const stallions = !q || stayblzStallion.name.toLowerCase().includes(q.toLowerCase()) ? [stayblzStallion] : [];
+    return route.fulfill({ json: { stallions, total: stallions.length, page: 0, more: false } });
+  });
+}
+
+test("frozen embryo form can pick a Stayblz stallion or type an outside stallion name", async ({ page }) => {
+  await mockBarn(page);
+  await mockStallionDirectory(page);
+  const posted: Record<string, unknown>[] = [];
+  let items: Record<string, unknown>[] = [];
+  await page.route("**/api/workspace/reproduction/frozen-embryos", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      posted.push(body);
+      items = [{
+        id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        stableId,
+        ownership: "stable",
+        billingClientId: null,
+        clientName: "",
+        donorHorseId: horseId,
+        donorMareName: "Silver Mare",
+        stallionId: body.stallionId ?? null,
+        stallionName: String(body.stallionName ?? ""),
+        origin: "icsi",
+        grade: "1",
+        stage: "blastocyst",
+        sex: "unknown",
+        freezeDate: "2026-12-26",
+        labName: "",
+        storageFacility: "",
+        tankName: "",
+        canister: "",
+        caneCode: "",
+        strawId: "",
+        status: "in_storage",
+        embryoTransferId: null,
+        acquisitionCostCents: null,
+        notes: "",
+        createdAt: "2026-12-26T12:00:00.000Z",
+        updatedAt: "2026-12-26T12:00:00.000Z",
+      }];
+      return route.fulfill({ status: 201, json: { item: items[0] } });
+    }
+    return route.fulfill({ json: { items } });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=frozen");
+  await expect(page.getByRole("heading", { name: "ICSI & frozen embryos" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Add embryo" }).click();
+  const form = page.getByRole("dialog", { name: "Add frozen embryo" });
+  await expect(form.getByLabel("Stayblz stallion")).toHaveCount(0);
+  await expect(form.getByText("External stallion")).toHaveCount(0);
+  await form.getByLabel("Donor mare").selectOption(horseId);
+  await form.getByLabel("Stallion name").click();
+  await expect(form.getByRole("option", { name: /Dash Ta Fame/ })).toBeVisible();
+  await form.getByRole("option", { name: /Dash Ta Fame/ }).click();
+  await expect(form.getByText("Linked to Stayblz Stallion")).toBeVisible();
+  await form.getByRole("button", { name: "Save embryo" }).click();
+  await expect.poll(() => posted.at(-1)).toMatchObject({ stallionId: "stallion-dash", stallionName: "Dash Ta Fame" });
+  await expect(page.getByRole("heading", { name: "Silver Mare × Dash Ta Fame" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add embryo" }).click();
+  const outside = page.getByRole("dialog", { name: "Add frozen embryo" });
+  await outside.getByLabel("Donor mare").selectOption(horseId);
+  await outside.getByLabel("Stallion name").fill("Flying Cowboy 123");
+  await expect(outside.getByText("Linked to Stayblz Stallion")).toHaveCount(0);
+  await outside.getByRole("button", { name: "Save embryo" }).click();
+  await expect.poll(() => posted.at(-1)).toMatchObject({ stallionId: null, stallionName: "Flying Cowboy 123" });
+  await expect(page.getByRole("heading", { name: "Silver Mare × Flying Cowboy 123" })).toBeVisible();
+  await expect(page.getByText("External stallion")).toHaveCount(0);
+});
+
+test("cycle and pregnancy forms save a typed outside stallion name", async ({ page }) => {
+  await mockBarn(page);
+  await mockStallionDirectory(page);
+  const cycles: Record<string, unknown>[] = [];
+  const pregnancies: Record<string, unknown>[] = [];
+  await page.route(`**/api/workspace/reproduction/mares/${horseId}`, (route) =>
+    route.fulfill({ json: { mare, cycles, checks: [], pregnancy: pregnancies[0] ?? null } }),
+  );
+  await page.route("**/api/workspace/reproduction/cycles", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      cycles.splice(0, cycles.length, {
+        id: "cycle-out",
+        memberHorseId: horseId,
+        seasonYear: body.seasonYear ?? 2026,
+        cycleNumber: 1,
+        breedingMethod: body.breedingMethod ?? "cooled_ai",
+        stallionId: body.stallionId ?? null,
+        stallionName: String(body.stallionName ?? ""),
+        stallionFarm: body.stallionFarm ?? "",
+        stallionContact: body.stallionContact ?? "",
+        breedingDates: body.breedingDates ?? [],
+        inductionAgent: "none",
+        inductionAt: null,
+        ovulationAt: null,
+        status: "open",
+        notes: "",
+        createdAt: "2026-12-26T12:00:00.000Z",
+        updatedAt: "2026-12-26T12:00:00.000Z",
+      });
+      return route.fulfill({ status: 201, json: { cycle: cycles[0] } });
+    }
+    return route.fulfill({ json: { cycles } });
+  });
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      pregnancies.splice(0, pregnancies.length, {
+        id: "preg-out",
+        carryingHorseId: horseId,
+        donorHorseId: null,
+        stallionId: body.stallionId ?? null,
+        stallionName: String(body.stallionName ?? ""),
+        cycleId: null,
+        embryoTransferId: null,
+        conceptionDate: body.conceptionDate ?? "2026-12-26",
+        expectedFoalingDate: "2027-12-01",
+        foalWatchStartDate: "2027-11-11",
+        status: "in_foal",
+        notes: "",
+        createdAt: "2026-12-26T12:00:00.000Z",
+        updatedAt: "2026-12-26T12:00:00.000Z",
+      });
+      return route.fulfill({ status: 201, json: { pregnancy: pregnancies[0] } });
+    }
+    return route.fulfill({ json: { pregnancies } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspace/reproduction/mares/${horseId}`);
+  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "New cycle" }).click();
+  const cycleForm = page.getByRole("dialog", { name: "New cycle" });
+  await expect(cycleForm.getByLabel("Stayblz stallion")).toHaveCount(0);
+  await cycleForm.getByLabel("Stallion name").fill("Favorite Cartel");
+  await cycleForm.getByRole("button", { name: "Save cycle" }).click();
+  await expect(page.getByText("Favorite Cartel")).toBeVisible();
+  await expect.poll(() => cycles.at(-1)).toMatchObject({ stallionId: null, stallionName: "Favorite Cartel" });
+
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Carrying mare").selectOption(horseId);
+  await page.getByLabel("Stallion name").click();
+  await page.getByRole("option", { name: /Dash Ta Fame/ }).click();
+  await expect(page.getByText("Linked to Stayblz Stallion")).toBeVisible();
+  await page.getByRole("button", { name: "Save pregnancy" }).click();
+  await expect.poll(() => pregnancies.at(-1)).toMatchObject({ stallionId: "stallion-dash", stallionName: "Dash Ta Fame" });
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Details" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
 });
 

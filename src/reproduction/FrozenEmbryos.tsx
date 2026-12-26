@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import ReproSheet from "./ReproSheet";
-import { stallionsApi } from "../components/stallions/api";
-import type { MyStallion } from "../components/stallions/types";
-import { useEffect } from "react";
 import { useWorkspace } from "../workspace";
 import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
 import { moneyCents, showDay, tankLabel, todayDay } from "./format";
 import { FROZEN_ORIGIN_LABEL, FROZEN_SEX_LABEL, FROZEN_STATUS_LABEL } from "./labels";
+import StallionPicker from "./StallionPicker";
+import { actualStallionName, stallionPayload } from "./stallionName";
 import type { FrozenEmbryo, FrozenOrigin, FrozenSex, FrozenStatus, Mare } from "./types";
 
 const emptyDraft = () => ({
@@ -58,14 +57,9 @@ export default function FrozenEmbryos({
   const [recipHorseId, setRecipHorseId] = useState("");
   const [transferDate, setTransferDate] = useState(todayDay());
   const [transferNotes, setTransferNotes] = useState("");
-  const [stallions, setStallions] = useState<MyStallion[]>([]);
   const [busy, setBusy] = useState(false);
   const { active } = useWorkspace();
   const clients = useBarnClients(active?.id ?? "");
-
-  useEffect(() => {
-    stallionsApi.mine().then((body) => setStallions(body.stallions ?? [])).catch(() => setStallions([]));
-  }, []);
 
   const shown = useMemo(
     () =>
@@ -89,7 +83,7 @@ export default function FrozenEmbryos({
             donorHorseId: item.donorHorseId ?? "",
             donorMareName: item.donorMareName,
             stallionId: item.stallionId ?? "",
-            stallionName: item.stallionName,
+            stallionName: actualStallionName(item.stallionName),
             origin: item.origin,
             grade: item.grade ?? "",
             stage: item.stage,
@@ -121,8 +115,7 @@ export default function FrozenEmbryos({
           clientName: draft.ownership === "client" ? draft.clientName : "",
           donorHorseId: draft.donorHorseId || null,
           donorMareName: draft.donorMareName,
-          stallionId: draft.stallionId || null,
-          stallionName: draft.stallionName,
+          ...stallionPayload(draft.stallionId, draft.stallionName),
           origin: draft.origin,
           grade: draft.grade || null,
           stage: draft.stage,
@@ -179,7 +172,7 @@ export default function FrozenEmbryos({
           <li key={item.id} className="rp-card gx-glass">
             <div className="rp-row">
               <div>
-                <h3>{item.donorMareName || "Donor"} × {item.stallionName || "Stallion"}</h3>
+                <h3>{item.donorMareName || "Donor"} × {actualStallionName(item.stallionName) || "Stallion"}</h3>
                 <p className="rp-muted">
                   {item.ownership === "client" ? item.clientName || "Client" : "Stable-owned"} · {FROZEN_ORIGIN_LABEL[item.origin]} · {FROZEN_STATUS_LABEL[item.status]}
                 </p>
@@ -245,25 +238,12 @@ export default function FrozenEmbryos({
                 <label htmlFor="fe-donor-name">Donor name</label>
                 <input id="fe-donor-name" value={draft.donorMareName} onChange={(e) => setDraft({ ...draft, donorMareName: e.target.value })} />
               </div>
-              <div className="rp-field">
-                <label htmlFor="fe-stallion">Stayblz stallion</label>
-                <select
-                  id="fe-stallion"
-                  value={draft.stallionId}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    const found = stallions.find((item) => item.id === id);
-                    setDraft({ ...draft, stallionId: id, stallionName: found?.name ?? draft.stallionName });
-                  }}
-                >
-                  <option value="">External stallion</option>
-                  {stallions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
-              </div>
-              <div className="rp-field">
-                <label htmlFor="fe-sire">Stallion name</label>
-                <input id="fe-sire" value={draft.stallionName} onChange={(e) => setDraft({ ...draft, stallionName: e.target.value })} />
-              </div>
+              <StallionPicker
+                id="fe-sire"
+                stallionId={draft.stallionId}
+                stallionName={draft.stallionName}
+                onChange={({ stallionId, stallionName }) => setDraft({ ...draft, stallionId, stallionName })}
+              />
               <div className="rp-field">
                 <label htmlFor="fe-origin">Origin</label>
                 <select id="fe-origin" value={draft.origin} onChange={(e) => setDraft({ ...draft, origin: e.target.value as FrozenOrigin })}>

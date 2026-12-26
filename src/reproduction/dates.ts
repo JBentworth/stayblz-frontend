@@ -1,4 +1,5 @@
 import { fmtDay } from "../appTime";
+import { actualStallionName } from "./stallionName";
 import type { Cycle, Mare, Pregnancy } from "./types";
 
 export const GESTATION_DAYS = 340;
@@ -85,11 +86,12 @@ function latestCycle(mare: Mare, fallback?: MareDateFallback): Cycle | null {
 }
 
 export function mareInFoalTo(mare: Mare, fallback?: MareDateFallback): string {
-  const named = (mare.inFoalTo ?? "").trim();
+  const named = actualStallionName(mare.inFoalTo);
   if (named) return named;
   const pregnancy = pregnancyFor(mare, fallback);
-  if (pregnancy?.stallionName?.trim()) return pregnancy.stallionName.trim();
-  return latestCycle(mare, fallback)?.stallionName?.trim() ?? "";
+  const fromPregnancy = actualStallionName(pregnancy?.stallionName);
+  if (fromPregnancy) return fromPregnancy;
+  return actualStallionName(latestCycle(mare, fallback)?.stallionName);
 }
 
 export function mareBreedDates(mare: Mare, fallback?: MareDateFallback): string[] {
