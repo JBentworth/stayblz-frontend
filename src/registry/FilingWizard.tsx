@@ -247,10 +247,21 @@ export default function FilingWizard({
     return bytes;
   }
 
+  function downloadPdf() {
+    void ensurePdf(applySignature || !!signedBytes).then((bytes) => {
+      if (!bytes) return;
+      downloadBlob(pdfFile(bytes, doc.title));
+    });
+  }
+
   function downloadForInk() {
     void ensurePdf(applySignature || !!signedBytes).then((bytes) => {
       if (!bytes) return;
       downloadBlob(pdfFile(bytes, doc.title));
+      setSendMethod("mail");
+      advance();
+    }).catch(() => {
+      setNote("The form could not be prepared for printing. Try again.");
     });
   }
 
@@ -384,20 +395,23 @@ export default function FilingWizard({
           />
         )}
         {step.id === "sign" && (
-          <SignHere
-            formKey={doc.key}
-            bytes={pdfBytes}
-            signaturesRequired={doc.signaturesRequired ?? 1}
-            onInk={downloadForInk}
-            onUploaded={advance}
-            onStamped={(bytes) => { setSignedBytes(bytes); setApplySignature(true); }}
-            onRoster={setRoster}
-            onContinue={advance}
-            onApplySaved={async () => {
-              setApplySignature(true);
-              return ensurePdf(true);
-            }}
-          />
+          <>
+            {note && <p className="cm-error" role="alert">{note}</p>}
+            <SignHere
+              formKey={doc.key}
+              bytes={pdfBytes}
+              signaturesRequired={doc.signaturesRequired ?? 1}
+              onInk={downloadForInk}
+              onUploaded={advance}
+              onStamped={(bytes) => { setSignedBytes(bytes); setApplySignature(true); }}
+              onRoster={setRoster}
+              onContinue={advance}
+              onApplySaved={async () => {
+                setApplySignature(true);
+                return ensurePdf(true);
+              }}
+            />
+          </>
         )}
         {step.id === "workspace" && (
           <JcWorkspace
@@ -433,7 +447,7 @@ export default function FilingWizard({
             error={emailError}
             result={emailResult}
             onMethod={setSendMethod}
-            onPrint={() => downloadForInk()}
+            onPrint={() => downloadPdf()}
             onEmail={() => void sendEmail()}
             onRetry={() => void sendEmail()}
             onSent={(method) => void submitted(method)}
