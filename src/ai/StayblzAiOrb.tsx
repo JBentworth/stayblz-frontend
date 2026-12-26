@@ -205,6 +205,7 @@ export default function StayblzAiOrb() {
 
   useLayoutEffect(() => {
     setSpeechMuted(muted);
+    if (muted) setError((current) => (current === VOICE_PLAYBACK_ERROR ? "" : current));
   }, [muted]);
 
   const due = reminders.filter((item) => item.status === "due");
@@ -580,7 +581,7 @@ export default function StayblzAiOrb() {
   }
 
   function voiceMuted() {
-    return mutedRef.current || isSpeechMuted();
+    return mutedRef.current || isSpeechMuted() || readMuted();
   }
 
   function speechFailed() {
@@ -846,8 +847,11 @@ export default function StayblzAiOrb() {
     setLiveStatus("Thinking…");
     setLiveCaption(turn.reply);
     if (voiceMuted()) {
+      cancelSpeechPlayback();
       speakingRef.current = false;
+      setSpeakingId(null);
       setState("idle");
+      setError((current) => (current === VOICE_PLAYBACK_ERROR ? "" : current));
       if (voiceModeRef.current) finishVoiceTurn();
     } else if (voiceModeRef.current) speakVoiceReply(turn.reply);
     else speak(turn.reply);
@@ -1244,10 +1248,10 @@ export default function StayblzAiOrb() {
   const muteButton = (
     <button
       type="button"
-      className="ai-orb-pill-btn"
+      className={`ai-orb-pill-btn${muted ? " is-muted" : ""}`}
       aria-label={muted ? "Unmute voice" : "Mute voice"}
       title={muted ? "Unmute voice" : "Mute voice"}
-      aria-pressed={!muted}
+      aria-pressed={muted}
       onClick={toggleMute}
     >
       {muted ? (
@@ -1474,7 +1478,7 @@ export default function StayblzAiOrb() {
                           aria-label={voiceMode ? "Stop voice conversation" : "Start voice conversation"}
                           aria-pressed={voiceMode}
                           onClick={() => {
-                            unlockSpeech();
+                            if (!voiceMuted()) unlockSpeech();
                             toggleVoice();
                           }}
                         >
@@ -1870,7 +1874,7 @@ export default function StayblzAiOrb() {
                               <p className="ai-orb-line">{walkthroughHelp}</p>
                             </div>
                           ) : null}
-                          {error ? (
+                          {error && !(muted && error === VOICE_PLAYBACK_ERROR) ? (
                             <div className="ai-orb-fail" role="alert">
                               <p>{error}</p>
                               {failedAsk ? (
@@ -1990,7 +1994,7 @@ export default function StayblzAiOrb() {
                             type="button"
                             className="ai-orb-round"
                             onClick={() => {
-                              unlockSpeech();
+                              if (!voiceMuted()) unlockSpeech();
                               toggleVoice();
                             }}
                             disabled={busy && !voiceMode}
