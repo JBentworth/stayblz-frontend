@@ -207,12 +207,9 @@ test("requirement icons use the stored black-type lines", () => {
   }));
   assert.ok(entry);
   const badges = requirementBadges(entry!);
-  assert.deepEqual(badges.map((badge) => badge.id), ["own", "dam", "class", "breeding", "claim"]);
-  assert.equal(badges[0]?.detail, "At 2: 1st Spinaway S.");
-  assert.equal(badges[1]?.detail, "1st Frizette S.");
-  assert.equal(badges[1]?.label, "1st-dam black type");
-  assert.match(badges[3]?.label ?? "", /Filly/);
-  assert.match(badges[4]?.label ?? "", /\$8,000/);
+  assert.deepEqual(badges.map((badge) => badge.id), ["class"]);
+  assert.equal(entry!.ownBlackTypeText, "At 2: 1st Spinaway S.");
+  assert.equal(entry!.firstDamText, "1st Frizette S.");
 });
 
 test("dollar amounts that start with a vowel sound take an", () => {

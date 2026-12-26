@@ -1,0 +1,91 @@
+import { formatStayblzSexTrack } from "../stayblz/stayblzScore";
+import { claimGameGradeView } from "../lib/claimGameGrades";
+import type { ClaimEntry } from "./parse";
+import { stayblzScoreViewFor } from "./picks";
+import { factorRowsFor } from "./cardDisplay";
+import "../stayblz/stayblz-score.css";
+
+function sameClaimText(left: string, right: string): boolean {
+  const a = left.replace(/\s+/g, " ").trim().toLowerCase();
+  const b = right.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!a || !b) return false;
+  return a === b || a.startsWith(b) || b.startsWith(a);
+}
+
+function tierFromView(entry: ClaimEntry): { tier: 1 | 2 | 3 | 4 | 5; label: string; poolRank: string } {
+  const view = stayblzScoreViewFor(entry, factorRowsFor(entry));
+  return {
+    tier: view?.tier ?? 1,
+    label: view?.label || entry.valueTierLabel,
+    poolRank: view?.poolRank ?? "",
+  };
+}
+
+export default function ClaimGameGradeCard({
+  entry,
+  horseName,
+  hideClaimingBasis = false,
+  shownClaimLabel = "",
+}: {
+  entry: ClaimEntry;
+  horseName: string;
+  hideClaimingBasis?: boolean;
+  shownClaimLabel?: string;
+}) {
+  const grades = claimGameGradeView(entry);
+  if (!grades) return null;
+  const meta = tierFromView(entry);
+  const score = grades.score != null ? Math.round(grades.score) : null;
+  const basis = (grades.claimingTagBasis || entry.claimingTagBasis).trim();
+  const hideBasis = hideClaimingBasis && Boolean(basis) && (!shownClaimLabel.trim() || sameClaimText(basis, shownClaimLabel));
+  const label = meta.label || grades.tierLabel;
+  return (
+    <section className={`ss-card is-compact is-tier-${meta.tier} cg-grade-card`} aria-label={`Stayblz Score for ${horseName}`}>
+      <div className="ss-head">
+        <p className="ss-kicker">Stayblz Score</p>
+        <div className="ss-meter-row">
+          {grades.overallGrade ? <span className="cg-overall-grade" aria-label={`Overall Grade ${grades.overallGrade}`}>{grades.overallGrade}</span> : null}
+          {score != null ? <span className="ss-score">{score} / 100</span> : null}
+          {label ? <span className="ss-tier">{label}</span> : null}
+          <span className="ss-segs" aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((step) => (
+              <span key={step} className={`ss-seg${step <= meta.tier ? " is-on" : ""}`} />
+            ))}
+          </span>
+        </div>
+        {grades.basedOn ? (
+          <p className="ss-confidence">
+            <span className="ss-confidence-badge">{grades.basedOn}</span>
+          </p>
+        ) : null}
+        {meta.poolRank || grades.poolRank ? <p className="ss-pool">{meta.poolRank || grades.poolRank}</p> : null}
+        {basis && !hideBasis ? <p className="ss-basis">{basis}</p> : null}
+        {grades.sexTrackLabel ? <p className="ss-track">{formatStayblzSexTrack(grades.sexTrackLabel) || grades.sexTrackLabel}</p> : null}
+      </div>
+      {grades.categories.length ? (
+        <div className="ss-factors">
+          <p className="ss-kicker">Category ratings</p>
+          <ul className="cg-grade-list">
+            {grades.categories.map((category) => (
+              <li key={category.id} className="cg-grade-row">
+                <div className="cg-grade-head">
+                  <span className="cg-grade-label">{category.label}</span>
+                  <span className="cg-grade-pill">{category.grade}</span>
+                </div>
+                <p className="cg-grade-detail">{category.detail}</p>
+                <span className="cg-grade-bar" aria-hidden="true">
+                  <span className="cg-grade-bar-fill" style={{ width: `${category.bar}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {grades.missingLine ? <p className="cg-grade-missing">{grades.missingLine}</p> : null}
+    </section>
+  );
+}
+
+export function claimGameHasGrades(entry: ClaimEntry): boolean {
+  return claimGameGradeView(entry) != null;
+}

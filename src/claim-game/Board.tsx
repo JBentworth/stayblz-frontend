@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { afterShellBadgeIdle } from "../shellIdle";
 import { useSearchParams } from "react-router-dom";
-import { fmtDayOrDate, zoneDateInput } from "../appTime";
+import { zoneDateInput } from "../appTime";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
@@ -9,8 +9,8 @@ import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { markRouteReady } from "../routeReady";
 import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
 import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
-import { commercialValueView } from "./cardDisplay";
-import PickCard, { AuctionSales, BlackTypeBlock } from "./PickCard";
+import PickCard, { AuctionSales, BlackTypeBlock, UpcomingRace, ValueMeter, claimPill } from "./PickCard";
+import { breedingUpsideBadge, identityMeta } from "./parse";
 import RaceEntries from "./RaceEntries";
 import { OptionalClaimToggle } from "./EntryFilters";
 import type { OptionalClaimFilter } from "./raceEntryRules";
@@ -570,29 +570,16 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                     <li key={item.id} className="cg-target gx-glass">
                       <div className="cg-target-top">
                         <strong>{item.horseName}</strong>
+                        {identityMeta(entry) ? <p className="cg-pick-meta"><span className="cg-pick-sex">{identityMeta(entry)}</span>{breedingUpsideBadge(entry) ? <span className="cg-pick-age">{breedingUpsideBadge(entry)}</span> : null}</p> : null}
                         <HorsePedigreeLine horse={entry} wrap />
                         <span className="cg-status-pill">{TARGET_STATUSES.find((row) => row.status === status)?.label ?? "Watching"}</span>
+                        {claimPill(entry) ? <span className="cg-claim-pill">{claimPill(entry)}</span> : null}
                       </div>
-                      <p className="cg-pick-strip">
-                        {[
-                          countdown(entry),
-                          entry.track,
-                          entry.raceNumber ? `Race ${entry.raceNumber}` : "",
-                          entry.raceDate ? fmtDayOrDate(entry.raceDate) : "",
-                          entry.postTimeLocal || entry.postTime,
-                        ].filter(Boolean).join(" · ")}
-                      </p>
-                      <BlackTypeBlock entry={entry} />
-                      {entry.stakesWins != null || entry.stakesPlaced != null ? (
-                        <p className="cg-pick-strip">
-                          {[
-                            entry.stakesWins != null ? `Stakes wins ${entry.stakesWins}` : "",
-                            entry.stakesPlaced != null ? `Stakes placed ${entry.stakesPlaced}` : "",
-                          ].filter(Boolean).join(" · ")}
-                        </p>
-                      ) : null}
-                      {commercialValueView(entry) ? <p className="cg-pick-strip">{commercialValueView(entry)?.label}</p> : null}
+                      {countdown(entry) ? <p className="cg-pick-strip">{countdown(entry)}</p> : null}
+                      <ValueMeter entry={entry} shownClaimLabel={claimPill(entry)} />
                       <AuctionSales entry={entry} />
+                      <BlackTypeBlock entry={entry} />
+                      <UpcomingRace entry={entry} />
                       {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
                       {entry.track ? <TrackTrainers track={entry.track} /> : null}
                       <button
@@ -652,12 +639,13 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                       <li key={item.id} className="cg-target gx-glass">
                         <div className="cg-target-top">
                           <strong>{item.horseName}</strong>
+                          {identityMeta(item.entry) ? <p className="cg-pick-meta"><span className="cg-pick-sex">{identityMeta(item.entry)}</span></p> : null}
                           <HorsePedigreeLine horse={item.entry} wrap />
+                          {claimPill(item.entry) ? <span className="cg-claim-pill">{claimPill(item.entry)}</span> : null}
                         </div>
-                        <p className="cg-pick-strip">
-                          {[item.entry.track, item.entry.raceDate ? fmtDayOrDate(item.entry.raceDate) : ""].filter(Boolean).join(" · ")}
-                        </p>
+                        <ValueMeter entry={item.entry} shownClaimLabel={claimPill(item.entry)} />
                         <BlackTypeBlock entry={item.entry} />
+                        <UpcomingRace entry={item.entry} />
                         <AuctionSales entry={item.entry} />
                       </li>
                     ))}

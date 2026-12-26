@@ -288,8 +288,11 @@ export function whatsGoodFor(entry: ClaimEntry, fallbackPills: string[]): string
 }
 
 export function watchOutsFor(entry: ClaimEntry, fallbackRisks: string[]): string[] {
-  if (entry.whatsNotGood.length) return entry.whatsNotGood;
-  const merged = [...entry.cautions, ...fallbackRisks];
+  const source = entry.whatsNotGood.length ? entry.whatsNotGood : [...entry.cautions, ...fallbackRisks];
+  const merged = [
+    ...source.flatMap((line) => sanitizeRiskNotes(line).length ? sanitizeRiskNotes(line) : (looksLikeRawRiskDump(line) ? [] : [line.trim()])),
+    ...sanitizeRiskNotes(entry.scoutBrief?.riskNotes ?? ""),
+  ];
   const seen = new Set<string>();
   return merged.filter((line) => {
     const key = line.trim().toLowerCase();
@@ -297,6 +300,10 @@ export function watchOutsFor(entry: ClaimEntry, fallbackRisks: string[]): string
     seen.add(key);
     return true;
   });
+}
+
+function looksLikeRawRiskDump(line: string): boolean {
+  return /\|/.test(line) || /^risks:/i.test(line.trim()) || line.length > 80;
 }
 
 export function commercialValueView(entry: ClaimEntry): {
@@ -327,7 +334,137 @@ export function commercialValueView(entry: ClaimEntry): {
   if (vsClaim && entry.claimingPrice != null && estimate.vsClaimPercent != null) {
     vsClaim = `${estimate.vsClaimPercent > 0 ? "+" : ""}${Math.round(estimate.vsClaimPercent)}% vs. ${compactMoney(entry.claimingPrice)} claim`;
   }
-  return { label: estimate.label, vsClaim, basis: estimate.basis, pending: false };
+  return { label: estimate.label, vsClaim, basis: conciseCommercialBasis(estimate.basis), pending: false };
+}
+
+/** Keep one short commercial-value line instead of a dense paragraph. */
+export function conciseCommercialBasis(basis: string): string {
+  const text = basis.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  const first = text.split(/(?<=[.!?])\s+/)[0] ?? text;
+  if (first.length <= 110) return first;
+  return `${first.slice(0, 107).replace(/\s+\S*$/, "")}…`;
+}
+
+const ZONE_ABBR: Record<string, string> = {
+  "america/new_york": "ET",
+  "america/detroit": "ET",
+  "america/indiana/indianapolis": "ET",
+  "america/kentucky/louisville": "ET",
+  "america/chicago": "CT",
+  "america/denver": "MT",
+  "america/boise": "MT",
+  "america/phoenix": "MST",
+  "america/los_angeles": "PT",
+  "us/eastern": "ET",
+  "us/central": "CT",
+  "us/mountain": "MT",
+  "us/pacific": "PT",
+  et: "ET",
+  est: "ET",
+  edt: "ET",
+  ct: "CT",
+  cst: "CT",
+  cdt: "CT",
+  mt: "MT",
+  mst: "MST",
+  mdt: "MT",
+  pt: "PT",
+  pst: "PT",
+  pdt: "PT",
+};
+
+/** Short timezone label. Raw IANA strings such as `America/New_York` become `ET`. */
+export function shortTimeZone(zone: string): string {
+  const raw = zone.replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  const key = raw.toLowerCase().replace(/\s+/g, "_");
+  if (ZONE_ABBR[key]) return ZONE_ABBR[key];
+  if (/^(et|ct|mt|pt|mst)$/i.test(raw)) return raw.toUpperCase();
+  if (raw.includes("/") || raw.includes("_")) return "";
+  return raw;
+}
+
+export function formatPostTime(entry: ClaimEntry): string {
+  const zone = shortTimeZone(entry.postTimeZone);
+  const local = entry.postTimeLocal.trim();
+  const raw = entry.postTime.includes("T") ? "" : entry.postTime.trim();
+  const stamp = local || raw;
+  if (!stamp) return "";
+  if (/\b(ET|CT|MT|PT|MST|EST|EDT|CST|CDT|MDT|PST|PDT)\b/.test(stamp)) {
+    return stamp.replace(/\bAmerica\/[A-Za-z_]+(?:\/[A-Za-z_]+)?\b/g, (match) => shortTimeZone(match) || "").replace(/\s+/g, " ").trim();
+  }
+  if (zone) return `${stamp} ${zone}`;
+  if (raw && !local) return /MT\b/.test(raw) ? raw : `${raw} MT`;
+  return stamp;
+}
+
+function looksLikePastPerformance(part: string): boolean {
+  const text = part.trim();
+  if (!text) return true;
+  if (/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/.test(text)) return true;
+  if (/\b\d+(?:\.\d+)?\s*f\b/i.test(text)) return true;
+  if (/\b(?:dirt|turf|synthetic|muddy|sloppy|fast|good)\b/i.test(text) && text.length < 28) return true;
+  if (/^[A-Z]{2,3}$/.test(text)) return true;
+  if (/\(\d{2,3}\)/.test(text)) return true;
+  if (/\b\d+(?:st|nd|rd|th)\b/i.test(text) && text.length < 24) return true;
+  return false;
+}
+
+function shortRiskLabel(part: string): string {
+  const text = part.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  if (/also[-\s]?eligible/i.test(text)) return "Also-eligible";
+  if (/vet(?:erinarian)?s?'?\s*list/i.test(text) || /vet(?:'s)? list not checked/i.test(text)) return "Vet's list not checked";
+  if (/layoff not checked/i.test(text)) return "Layoff not checked";
+  if (/long layoff|layoff/i.test(text) && text.length < 40) return text.replace(/^risks:\s*/i, "");
+  if (/scratch/i.test(text)) return "Scratched";
+  if (/main track only/i.test(text)) return "Main track only";
+  if (/optional claim/i.test(text)) return "Confirm claim eligibility";
+  if (looksLikePastPerformance(text)) return "";
+  if (text.length > 48 || /\|/.test(text)) return "";
+  return text.replace(/^risks:\s*/i, "");
+}
+
+/** Turn raw pipe-delimited risk dumps into short watch-out labels. */
+export function sanitizeRiskNotes(raw: string): string[] {
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!text) return [];
+  const parts = text.split(/\s*\|\s*/);
+  const labels = parts.map(shortRiskLabel).filter(Boolean);
+  const seen = new Set<string>();
+  return labels.filter((label) => {
+    const key = label.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function blackTypeSummary(entry: ClaimEntry): {
+  highest: StakesGradeStep | "";
+  summary: string;
+  highlight: string;
+} | null {
+  if (!hasBlackTypeCopy(entry) && !entry.highestStakesGrade) return null;
+  const grade = stakesGradeFor(entry);
+  const horse = entry.ownBlackTypeText.trim() || (entry.ownStakesWinner === true ? "Stakes winner" : entry.ownStakesPlaced === true ? "Stakes placed" : entry.ownBlackType ? "Black type" : "");
+  const dam = entry.damBlackTypeText.trim() || entry.firstDamText.trim() || (entry.damStakesWinner === true ? "Stakes-winning dam" : entry.damStakesPlaced === true ? "Stakes-placed dam" : entry.damBlackType ? "Black-type dam" : "");
+  const summary = [
+    horse ? `Horse: ${horse}` : "",
+    dam ? `Dam: ${dam}` : "",
+  ].filter(Boolean).join(" · ");
+  const highlight = entry.stakesFinishNote.trim() && entry.stakesFinishNote.trim() !== horse ? entry.stakesFinishNote.trim() : "";
+  if (!grade && !summary && !highlight) return null;
+  return {
+    highest: grade?.highest ?? "",
+    summary: summary || grade?.counts || "",
+    highlight,
+  };
+}
+
+export function raceMetaLooksLikeStakes(value: string): boolean {
+  return /^(?:horse\s+at:|at\s+\d\b)/i.test(value.trim()) || /\b(?:stakes|debutante|graded)\b/i.test(value) && /\b(?:1st|2nd|3rd|won|placed)\b/i.test(value);
 }
 
 export function auctionSalesView(entry: ClaimEntry): { lines: string[]; count: number } | null {

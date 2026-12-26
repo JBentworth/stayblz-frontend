@@ -120,7 +120,7 @@ test("value fields stay blank until the payload sends them", () => {
   assert.equal(entry?.careerStarts, null);
   assert.equal(entry?.matchType, "");
   assert.deepEqual(entry?.missedRules, []);
-  assert.equal(sexLine(entry!), "Filly — breeding future");
+  assert.equal(sexLine(entry!), "Filly");
   assert.equal(profileHref(entry!), "");
 });
 
@@ -180,7 +180,7 @@ test("a value report entry keeps black type, ratios, risks, and the Stayblz path
   assert.equal(party?.sire, "Army Mule");
   assert.equal(party?.pedigree, "Army Mule x Party Like Grandma, by Desert Party");
   assert.equal(party?.sex, "colt");
-  assert.equal(sexLine(party!), "Colt — breeding future");
+  assert.equal(sexLine(party!), "Colt");
   assert.equal(party?.age, 3);
   assert.equal(party?.ownBlackTypeText, "At 3: 3rd Mike Lee S");
   assert.equal(party?.damBlackTypeText, "At 2: 1st Seeking the Ante S.");
@@ -194,7 +194,7 @@ test("a value report entry keeps black type, ratios, risks, and the Stayblz path
   assert.equal(board?.standouts[0]?.horseName, "Party in the Army");
   const gelding = board?.tiers[0]?.entries[1];
   assert.equal(gelding?.breeding, "gelding");
-  assert.equal(sexLine(gelding!), "GELDING — NO BREEDING FUTURE");
+  assert.equal(sexLine(gelding!), "Gelding");
   assert.equal(gelding?.saleRatio, 3.7);
   assert.equal(gelding?.standout, false);
   const split = splitBreeding(sortClaimEntries(board!.tiers[0].entries, "report"));
@@ -319,7 +319,7 @@ test("a backend value row keeps the nested value object, the stated ratio, and t
   assert.equal(filly?.vetListChecked, false);
   assert.equal(filly?.longLayoff, false);
   assert.equal(filly?.layoffChecked, false);
-  assert.equal(sexLine(filly!), "Sex: FILLY — breeding-future prospect.");
+  assert.equal(sexLine(filly!), "Filly");
   assert.equal(profileHref(filly!), "/h/ff_party");
   assert.equal(filly?.valueEntryId, "value-row-1");
   assert.equal(filly?.briefId, "value-row-1");
@@ -396,7 +396,7 @@ test("a board entry keeps program, post, connections, and a non-claiming race", 
   assert.equal(claiming?.isClaiming, true);
   assert.equal(claiming?.ownBlackType, true);
   assert.equal(claiming?.damBlackType, true);
-  assert.equal(sexLine(claiming!), "Filly — breeding future");
+  assert.equal(sexLine(claiming!), "Filly");
   const open = parseEntry({
     id: "open-runner",
     horseName: "Open Runner",

@@ -27,7 +27,9 @@ function pick(partial: Record<string, unknown>) {
     stayblzScore: 78,
     sexTrackLabel: "fillies_mares",
     careerStarts: 12,
+    recordText: "12-4-3-2",
     earningsUsd: 91400,
+    purse: 42000,
     salesHistoryText: "KEESEP'24 hip 12 $45,000",
     salesHistory: { salesPq: "KEESEP'24 hip 12 $45,000", catalogSales: "OBS April 2yo $25k", maxSalePriceUsd: 45000 },
     scoreBreakdown: { factorsTotalCount: 7, factorsAvailableCount: 7, factors: FACTORS },
@@ -74,6 +76,21 @@ async function install(page: Page) {
             isOptionalClaiming: true,
             optionalClaimNote: "Maiden-optional — confirm claim eligibility",
             commercialValueEstimate: { lowUsd: 40000, highUsd: 55000 },
+          }),
+          pick({
+            id: "thin-1",
+            horseName: "Thin Card Filly",
+            stayblzScore: 55,
+            earningsUsd: null,
+            careerStarts: null,
+            recordText: "",
+            salesHistoryText: "",
+            salesHistory: null,
+            salePriceUsd: null,
+            saleComps: [],
+            comps: [],
+            scoreBreakdown: { factorsTotalCount: 7, factorsAvailableCount: 0, factors: [] },
+            commercialValueEstimate: { lowUsd: 36300, highUsd: 62000, vsClaimPct: 207, basis: "Racing residual" },
           }),
         ],
       });
@@ -176,6 +193,8 @@ test("auction sales history shows on Top Picks, Race Entries, and My Targets", a
     const pickCard = page.locator(".cg-pick").filter({ hasText: "Sale String Filly" });
     await assertSalesCard(pickCard);
     await expect(pickCard.locator(".cg-claim-pill")).toHaveText("CLAIM FOR $16,000");
+    await expect(pickCard.locator(".cg-claim-pill")).toHaveCount(1);
+    await expect(pickCard.getByText("CLAIM FOR $16,000")).toHaveCount(1);
     await expect(pickCard.locator(".ss-basis")).toHaveCount(0);
     await expect(pickCard.locator(".ss-score")).toContainText("78");
     await expect(pickCard).toContainText(/Earned|\$91,400|Earnings/);
@@ -254,15 +273,18 @@ test("Claim Game score cards stay stacked and readable on a 390px phone", async 
   await expect(card.locator(".horse-pedigree-line")).toHaveClass(/is-wrap/);
   await expect(score.locator(".ss-track")).toHaveText("Fillies & Mares");
   await expect(score.getByText("fillies_mares")).toHaveCount(0);
-  const form = score.locator(".ss-factor").filter({ hasText: "FORM, SOUNDNESS & WEAR" });
-  await expect(form.locator(".ss-factor-value")).toHaveText("2 of the last 3 starts were in the money");
-  await expect(form.locator(".ss-factor-note")).toHaveCount(0);
-  const labelBox = await form.locator(".ss-factor-label").boundingBox();
-  const valueBox = await form.locator(".ss-factor-value").boundingBox();
-  const factorBox = await form.boundingBox();
+  await expect(score.locator(".cg-overall-grade")).toHaveText("B+");
+  await expect(score.locator(".ss-score")).toContainText("78");
+  await expect(score.getByText("Not on file (neutral)")).toHaveCount(0);
+  await expect(score.locator(".ss-factor")).toHaveCount(0);
+  const record = score.locator(".cg-grade-row").filter({ hasText: "Race Record" });
+  await expect(record.locator(".cg-grade-detail")).toContainText("12-4-3-2");
+  const labelBox = await record.locator(".cg-grade-label").boundingBox();
+  const valueBox = await record.locator(".cg-grade-detail").boundingBox();
+  const factorBox = await record.boundingBox();
   expect(labelBox && valueBox && factorBox).toBeTruthy();
-  expect(labelBox!.width).toBeGreaterThan(Math.min(140, factorBox!.width * 0.45));
   expect(labelBox!.height).toBeLessThan(48);
+  expect(valueBox!.width).toBeGreaterThan(Math.min(140, factorBox!.width * 0.45));
   expect(valueBox!.y).toBeGreaterThanOrEqual(labelBox!.y + labelBox!.height - 1);
   const watch = card.getByRole("button", { name: /Watch/ });
   const watchBox = await watch.boundingBox();
@@ -278,6 +300,62 @@ test("Claim Game score cards stay stacked and readable on a 390px phone", async 
   await expect(page.getByText("Optional Claim Filly")).toBeVisible();
   await expect(page.getByText("Sale String Filly")).toHaveCount(0);
   await expect(page.locator(".cg-chip.is-caution")).toContainText("Maiden-optional");
+});
+
+test("five-category grades hide empty Not on file boxes and keep commercial value", async ({ page }) => {
+  await install(page);
+  for (const width of [1280, 390] as const) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/claim-game?window=week");
+    const card = page.locator(".cg-pick").filter({ hasText: "Sale String Filly" });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    const score = card.getByRole("region", { name: "Stayblz Score for Sale String Filly" });
+    await expect(score.locator(".cg-overall-grade")).toHaveText("B+");
+    await expect(score.locator(".ss-score")).toContainText("78");
+    await expect(score.getByText(/Based on \d+ categor/)).toBeVisible();
+    await expect(score.getByText("Not on file (neutral)")).toHaveCount(0);
+    await expect(score.getByText("0 of 7 factors on file")).toHaveCount(0);
+    await expect(score.locator(".cg-grade-row")).not.toHaveCount(0);
+    await expect(card.locator(".cg-commercial")).toContainText("Est. commercial value");
+    await expect(card.getByText("$40,000–$55,000")).toBeVisible();
+    await expect(card.locator(".cg-claim-pill")).toHaveCount(1);
+    await expect(card.getByRole("table")).toHaveCount(0);
+    await expect(card.locator(".cg-upcoming")).toContainText("Upcoming race");
+    await expect(card.locator(".cg-pick-meta")).toContainText("4yo • Filly");
+    await expect(card.getByText("America/")).toHaveCount(0);
+    await expect(card.getByText(/Risks:/)).toHaveCount(0);
+    const commercial = card.locator(".cg-commercial");
+    const grades = score.locator(".cg-grade-list");
+    const commercialBox = await commercial.boundingBox();
+    const gradesBox = await grades.boundingBox();
+    expect(commercialBox && gradesBox).toBeTruthy();
+    expect(commercialBox!.y).toBeGreaterThanOrEqual(gradesBox!.y + gradesBox!.height - 1);
+    await assertNoOverflow(page);
+
+    const thin = page.locator(".cg-pick").filter({ hasText: "Thin Card Filly" });
+    await expect(thin).toBeVisible();
+    await expect(thin.getByText("Not on file (neutral)")).toHaveCount(0);
+    await expect(thin.locator(".cg-grade-missing")).toContainText("Not on file:");
+    await expect(thin.locator(".cg-commercial-label")).toHaveText("$36.3K – $62K");
+    await expect(thin.locator(".cg-grade-row").filter({ hasText: "Auction Market" })).toHaveCount(0);
+    await assertNoOverflow(page);
+
+    await page.getByRole("tab", { name: "Race Entries" }).click();
+    const entry = page.locator(".cg-pick").filter({ hasText: "Hot Filly" });
+    await expect(entry.locator(".cg-overall-grade")).toBeVisible();
+    await expect(entry.locator(".ss-score")).toContainText("82");
+    await expect(entry.getByText("Not on file (neutral)")).toHaveCount(0);
+    await expect(entry.locator(".cg-commercial")).toBeVisible();
+    await assertNoOverflow(page);
+
+    await page.getByRole("tab", { name: "My Targets" }).click();
+    const target = page.locator(".cg-target").filter({ hasText: "Sale String Filly" });
+    await expect(target.locator(".cg-overall-grade")).toHaveText("B+");
+    await expect(target.locator(".ss-score")).toContainText("78");
+    await expect(target.getByText("Not on file (neutral)")).toHaveCount(0);
+    await expect(target.locator(".cg-commercial")).toBeVisible();
+    await assertNoOverflow(page);
+  }
 });
 
 async function hitTarget(page: Page, locator: ReturnType<Page["locator"]>) {

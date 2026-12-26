@@ -102,18 +102,9 @@ async function saveShot(page: Page, file: string) {
 }
 
 async function stripLines(card: ReturnType<Page["locator"]>) {
-  return card.locator(".cg-pick-strip").evaluate((el) => {
-    const pieces = [...el.querySelectorAll(".cg-pick-strip-line > span")];
-    const rows: { top: number; parts: string[] }[] = [];
-    for (const piece of pieces) {
-      const top = Math.round(piece.getBoundingClientRect().top);
-      const text = (piece.textContent ?? "").trim();
-      const last = rows[rows.length - 1];
-      if (!last || Math.abs(last.top - top) > 4) rows.push({ top, parts: [text] });
-      else last.parts.push(text);
-    }
-    return rows.map((row) => row.parts.join(" · "));
-  });
+  return card.locator(".cg-upcoming-rows li").evaluateAll((nodes) =>
+    nodes.map((node) => (node.textContent ?? "").replace(/\s+/g, " ").trim()).filter(Boolean),
+  );
 }
 
 async function checkCards(page: Page, width: number) {
@@ -126,7 +117,7 @@ async function checkCards(page: Page, width: number) {
   const neighborBox = await page.locator(".cg-pick").filter({ hasText: "New Issue" }).boundingBox();
   expect(nameBox?.width ?? 0, `name width at ${width}`).toBeGreaterThan(140);
   expect(nameBox?.height ?? 99, `name height at ${width}`).toBeLessThan(56);
-  const ped = card.locator(".cg-pick-ped");
+  const ped = card.locator(".horse-pedigree-line");
   const pedBox = await ped.boundingBox();
   expect(pedBox?.width ?? 0, `pedigree width at ${width}`).toBeGreaterThan(140);
   expect(pedBox?.height ?? 99, `pedigree height at ${width}`).toBeLessThan(56);
@@ -141,7 +132,7 @@ async function checkCards(page: Page, width: number) {
     expect(line, `strip line end at ${width}`).not.toMatch(/·$/);
     expect(line, `strip whole pieces at ${width}`).not.toMatch(/Belmont$|Race$|Dec$|Drop claim ~15 min before$/);
   }
-  const pieceHeights = await card.locator(".cg-pick-strip-line > span").evaluateAll((nodes) =>
+  const pieceHeights = await card.locator(".cg-upcoming-rows li").evaluateAll((nodes) =>
     nodes.map((node) => node.getBoundingClientRect().height),
   );
   for (const height of pieceHeights) {

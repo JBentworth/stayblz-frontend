@@ -1,4 +1,4 @@
-import { claimTag, entryIsClaiming, entryIsOpenRace, type ClaimBoard, type ClaimEntry } from "./parse";
+import { entryIsClaiming, type ClaimBoard, type ClaimEntry } from "./parse";
 import { entryScore } from "./cardDisplay";
 
 /** The backend warm cache is the current week plus the upcoming days, 14 in all. */
@@ -411,47 +411,8 @@ export function isWholeWindow(board: ClaimBoard, limit: number): boolean {
   return count > limit || (board.totalEntries <= count && !board.hasMore);
 }
 
-function sexKind(entry: ClaimEntry): "filly" | "mare" | "" {
-  const sex = `${entry.sex} ${entry.sexLabel}`.trim().toLowerCase();
-  if (entry.breeding === "gelding" || /\bgelding\b/.test(sex) || sex === "g") return "";
-  if (/\bfilly\b/.test(sex) || sex === "f") return "filly";
-  if (/\bmare\b/.test(sex) || sex === "m") return "mare";
-  return "";
-}
-
-function breedingLabel(entry: ClaimEntry): string {
-  const sex = sexKind(entry);
-  if (!entry.breedingUpside && !sex) return "";
-  if (entry.breedingUpside && sex === "filly") return "Breeding upside · Filly";
-  if (entry.breedingUpside && sex === "mare") return "Breeding upside · Mare";
-  if (entry.breedingUpside) return "Breeding upside";
-  return sex === "filly" ? "Filly" : "Mare";
-}
-
 export function requirementBadges(entry: ClaimEntry): RequirementBadge[] {
   const badges: RequirementBadge[] = [];
-  if (entry.ownBlackType || entry.ownBlackTypeText.trim()) {
-    badges.push({ id: "own", label: "Own black type", detail: entry.ownBlackTypeText.trim(), icon: "trophy" });
-  }
-  if (entry.damBlackType || entry.firstDamText.trim() || entry.damBlackTypeText.trim()) {
-    badges.push({
-      id: "dam",
-      label: "1st-dam black type",
-      detail: (entry.firstDamText || entry.damBlackTypeText).trim(),
-      icon: "crown",
-    });
-  }
   if (entry.classDrop) badges.push({ id: "class", label: "Class drop", detail: "", icon: "arrow" });
-  const breeding = breedingLabel(entry);
-  if (breeding) badges.push({ id: "breeding", label: breeding, detail: "", icon: "spark" });
-  if (!entryIsOpenRace(entry) && (entry.isClaiming === true || entry.claimingPrice != null || entry.claimingLabel.trim())) {
-    const tag = claimTag(entry);
-    badges.push({
-      id: "claim",
-      label: tag ? (/claim/i.test(tag) ? tag : `Claim ${tag}`) : "Claiming race",
-      detail: "",
-      icon: "tag",
-    });
-  }
   return badges;
 }
