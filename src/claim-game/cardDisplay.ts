@@ -1,5 +1,6 @@
 import type { ClaimEntry, FactorTone, ValueFactor } from "./parse";
 import { MISSING_FACTOR } from "../stayblz/stayblzScore";
+import { hasSaleHistory, saleHistoryLines } from "./saleHistory";
 
 export type BlackTypeFlag = boolean | null;
 
@@ -217,6 +218,8 @@ function fallbackFactorValue(entry: ClaimEntry, id: string): string {
   if (id === "stallionFee") return studFeeLine(entry).replace(/^\d{4} Stud Fee: |^Stud Fee: /, "") || "";
   if (id === "raceRecord") return entry.recordLine.trim();
   if (id === "salesHistory") {
+    const lines = saleHistoryLines(entry.saleComps, 2);
+    if (lines.length) return lines.join(" · ");
     if (entry.salesHistoryText.trim()) return entry.salesHistoryText.trim();
     if (entry.salePriceUsd != null && entry.salePriceUsd > 0) return compactMoney(entry.salePriceUsd);
     return entry.saleNote.trim();
@@ -303,7 +306,9 @@ export function commercialValueView(entry: ClaimEntry): {
   pending: boolean;
 } | null {
   const estimate = entry.commercialValueEstimate;
+  const saleOnFile = hasSaleHistory(entry.saleComps, entry.salePriceUsd);
   if (!estimate) {
+    if (saleOnFile) return null;
     return entry.commercialValuePresent ? { label: "Comps pending", vsClaim: "", basis: "", pending: true } : null;
   }
   let vsClaim = "";
@@ -323,4 +328,26 @@ export function commercialValueView(entry: ClaimEntry): {
     vsClaim = `${estimate.vsClaimPercent > 0 ? "+" : ""}${Math.round(estimate.vsClaimPercent)}% vs. ${compactMoney(entry.claimingPrice)} claim`;
   }
   return { label: estimate.label, vsClaim, basis: estimate.basis, pending: false };
+}
+
+export function auctionSalesView(entry: ClaimEntry): { lines: string[]; count: number } | null {
+  const lines = saleHistoryLines(entry.saleComps, 3);
+  if (!lines.length && entry.salePriceUsd != null && entry.salePriceUsd > 0) {
+    lines.push(compactMoney(entry.salePriceUsd));
+  }
+  if (!lines.length && entry.salesHistoryText.trim() && !/^rna\b/i.test(entry.salesHistoryText)) {
+    lines.push(entry.salesHistoryText.trim());
+  }
+  if (!lines.length) return null;
+  return { lines, count: entry.compCount ?? entry.saleComps.length ?? lines.length };
+}
+
+/** Stayblz / pick score used by the Race Entries minimum-score slider. */
+export function entryScore(entry: ClaimEntry): number | null {
+  const candidates = [entry.stayblzScore, entry.overallScore, entry.pickScore, entry.relativeValueScore];
+  for (const score of candidates) {
+    if (score != null && score >= 0 && score <= 100) return score;
+  }
+  if (entry.valueScore != null && entry.valueScore >= 0 && entry.valueScore <= 100) return entry.valueScore;
+  return null;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { RaceKind, RaceKindCounts, RaceSex, RaceSignal, RaceSort } from "./raceEntryRules";
-import { RACE_PAGE_SIZES, RACE_SIGNALS, type RacePageSize } from "./raceEntryRules";
+import type { OptionalClaimFilter, RaceKind, RaceKindCounts, RaceSex, RaceSignal, RaceSort } from "./raceEntryRules";
+import { MIN_SCORE_STEP, OPTIONAL_CLAIM_FILTERS, RACE_PAGE_SIZES, RACE_SIGNALS, clampMinScore, minScoreReadout, type RacePageSize } from "./raceEntryRules";
 
 export const RACE_SORTS: { id: RaceSort; label: string }[] = [
   { id: "hottest", label: "Hottest claims first" },
@@ -141,6 +141,71 @@ function BarMenu({
             document.body,
           )
         : null}
+    </div>
+  );
+}
+
+export function OptionalClaimToggle({
+  value,
+  onChange,
+}: {
+  value: OptionalClaimFilter;
+  onChange: (value: OptionalClaimFilter) => void;
+}) {
+  return (
+    <div className="cg-optional-toggle" role="radiogroup" aria-label="Optional claimers">
+      {OPTIONAL_CLAIM_FILTERS.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          role="radio"
+          className="cg-optional-tab"
+          aria-checked={value === option.id}
+          onClick={() => onChange(option.id)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function MinScoreSlider({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const readout = minScoreReadout(value);
+  return (
+    <div className="cg-score-slider">
+      <div className="cg-score-slider-head">
+        <label className="cg-micro" htmlFor="cg-min-score">Minimum Score</label>
+        <span className="cg-score-readout" aria-live="polite">{readout}</span>
+        <button
+          type="button"
+          className="cg-score-reset"
+          onClick={() => onChange(0)}
+          disabled={value <= 0}
+        >
+          Reset
+        </button>
+      </div>
+      <input
+        id="cg-min-score"
+        type="range"
+        min={0}
+        max={100}
+        step={MIN_SCORE_STEP}
+        value={value}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={value}
+        aria-valuetext={readout}
+        aria-label="Minimum Score"
+        onChange={(event) => onChange(clampMinScore(Number(event.target.value)))}
+      />
     </div>
   );
 }

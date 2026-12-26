@@ -6,7 +6,7 @@ import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { claimApi, consentRequired, paymentRequired } from "./api";
 import { forgetRaceEntriesBoard, loadRaceEntriesBoard, peekRaceEntriesBoard } from "./raceEntriesPrefetch";
 import { isAbortError } from "./cardDisplay";
-import { EntriesToolbar, FiltersDrawer } from "./EntryFilters";
+import { EntriesToolbar, FiltersDrawer, MinScoreSlider, OptionalClaimToggle } from "./EntryFilters";
 import PickCard from "./PickCard";
 import { watchFor, type ClaimBoard, type ClaimEntry, type WatchItem } from "./parse";
 import {
@@ -66,7 +66,13 @@ function sameChoice(left: EntryChoice, right: EntryChoice): boolean {
     && left.sex === right.sex
     && left.minClaim === right.minClaim
     && left.maxClaim === right.maxClaim
+    && left.minScore === right.minScore
+    && left.optionalClaim === right.optionalClaim
     && left.signals.join(",") === right.signals.join(",");
+}
+
+function clientOwnedFilters(choice: EntryChoice): boolean {
+  return choice.minScore > 0 || choice.optionalClaim !== "all";
 }
 
 function readPageSize(raw: string | null): RacePageSize {
@@ -108,19 +114,16 @@ export default function RaceEntries({
   const [knownTracks, setKnownTracks] = useState<string[]>([]);
   const [knownSires, setKnownSires] = useState<string[]>([]);
   const [knownDates, setKnownDates] = useState<string[]>([]);
-  const cachedBoard = peekRaceEntriesBoard({
-    limit: pageSize,
-    offset: (page - 1) * pageSize,
+  const initialChoice = raceChoiceFromSearch(viewParams);
+  const initialQuery = {
+    limit: clientOwnedFilters(initialChoice) ? 500 : pageSize,
+    offset: clientOwnedFilters(initialChoice) ? 0 : (page - 1) * pageSize,
     sort: readSort(viewParams.get("sort")),
-    ...raceChoiceFromSearch(viewParams),
-  });
+    ...initialChoice,
+  };
+  const cachedBoard = peekRaceEntriesBoard(initialQuery);
   const [board, setBoard] = useState<ClaimBoard | null>(cachedBoard);
-  const [boardQuery, setBoardQuery] = useState(() => ({
-    limit: pageSize,
-    offset: (page - 1) * pageSize,
-    sort: readSort(viewParams.get("sort")),
-    ...raceChoiceFromSearch(viewParams),
-  }));
+  const [boardQuery, setBoardQuery] = useState(() => initialQuery);
   const [loading, setLoading] = useState(!cachedBoard);
   const [error, setError] = useState("");
   const [previewTotal, setPreviewTotal] = useState<number | null>(null);
@@ -138,6 +141,11 @@ export default function RaceEntries({
     sort,
     ...applied,
   }), [page, pageSize, sort, applied]);
+  const fetchQuery = useMemo(() => (
+    clientOwnedFilters(applied)
+      ? { ...query, limit: 500, offset: 0 }
+      : query
+  ), [applied, query]);
 
   const writePaging = useCallback((nextPage: number, nextSize: RacePageSize, choice: EntryChoice = applied, nextSort: RaceSort = sort) => {
     setParams((current) => {
@@ -168,27 +176,27 @@ export default function RaceEntries({
 
   useEffect(() => {
     if (localRef.current) {
-      setBoardQuery(query);
+      setBoardQuery(fetchQuery);
       return;
     }
     let live = true;
-    const cached = attempt === 0 ? peekRaceEntriesBoard(query) : null;
+    const cached = attempt === 0 ? peekRaceEntriesBoard(fetchQuery) : null;
     if (cached) {
       if (raceFilterCount(query) === 0 && isWholeWindow(cached, pageSize)) localRef.current = true;
       setBoard(cached);
-      setBoardQuery(query);
+      setBoardQuery(fetchQuery);
       setLoading(false);
       setError("");
       return;
     }
     if (!boardRef.current) setLoading(true);
     setError("");
-    loadRaceEntriesBoard(query, undefined, attempt > 0)
+    loadRaceEntriesBoard(fetchQuery, undefined, attempt > 0)
       .then((next) => {
         if (!live) return;
         if (raceFilterCount(query) === 0 && next && isWholeWindow(next, pageSize)) localRef.current = true;
         setBoard(next);
-        setBoardQuery(query);
+        setBoardQuery(fetchQuery);
       })
       .catch((reason: unknown) => {
         if (!live || isAbortError(reason)) return;
@@ -211,10 +219,10 @@ export default function RaceEntries({
     return () => {
       live = false;
     };
-  }, [query, pageSize, attempt, onConsentRequired]);
+  }, [query, fetchQuery, pageSize, attempt, onConsentRequired]);
 
-  const pending = loading || raceEntriesQuery(boardQuery) !== raceEntriesQuery(query);
-  const view = board ? presentRacePage(board, pending && !loading ? boardQuery : query) : null;
+  const pending = loading || raceEntriesQuery(boardQuery) !== raceEntriesQuery(fetchQuery);
+  const view = board ? presentRacePage(board, query) : null;
   const pageCount = view ? racePageCount(view.total, pageSize) : 1;
   const pages = view && view.hasMore && page >= pageCount ? page + 1 : pageCount;
   const filtered = raceFilterCount(query) > 0;
@@ -285,11 +293,18 @@ export default function RaceEntries({
     setFiltersOpen(false);
   }, [draft, pageSize, writePaging]);
 
+  const applyLiveChoice = useCallback((patch: Partial<EntryChoice>) => {
+    const next = { ...applied, ...patch };
+    setApplied(next);
+    setDraft(next);
+    writePaging(1, pageSize, next);
+  }, [applied, pageSize, writePaging]);
+
   const retry = useCallback(() => {
     localRef.current = false;
-    forgetRaceEntriesBoard(query);
+    forgetRaceEntriesBoard(fetchQuery);
     setAttempt((current) => current + 1);
-  }, [query]);
+  }, [fetchQuery]);
 
   const dateChoices = knownDates.map((day) => ({ value: day, label: fmtDayOrDate(day) || day }));
   const shownTotal = filtersOpen ? (previewTotal ?? view?.total ?? 0) : (view?.total ?? 0);
@@ -308,6 +323,11 @@ export default function RaceEntries({
           </p>
         ) : null}
       </header>
+
+      <div className="cg-entries-live">
+        <MinScoreSlider value={applied.minScore} onChange={(minScore) => applyLiveChoice({ minScore })} />
+        <OptionalClaimToggle value={applied.optionalClaim} onChange={(optionalClaim) => applyLiveChoice({ optionalClaim })} />
+      </div>
 
       <EntriesToolbar
         activeCount={summary.length}

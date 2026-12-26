@@ -194,3 +194,21 @@ html[data-theme="dark"] .ss-card,
   word-break: normal;
 }
 .ss-card.is-compact .ss-score { font-size: 1.05rem; }
+@media (max-width: 640px) {
+  .ss-factor-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .ss-factor-label,
+  .ss-factor-value,
+  .ss-factor-note,
+  .ss-factor-points {
+    width: 100%;
+    max-width: 100%;
+    text-align: left;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  .ss-factor-label { letter-spacing: 0.03em; }
+}

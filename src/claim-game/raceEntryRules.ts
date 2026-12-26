@@ -1,4 +1,5 @@
 import { claimTag, entryIsClaiming, entryIsOpenRace, type ClaimBoard, type ClaimEntry } from "./parse";
+import { entryScore } from "./cardDisplay";
 
 /** The backend warm cache is the current week plus the upcoming days, 14 in all. */
 export const RACE_WINDOW_DAYS = 14;
@@ -12,6 +13,14 @@ export const DEFAULT_RACE_SORT: RaceSort = "hottest";
 export type RaceKind = "" | "claiming" | "open";
 export type RaceSex = "" | "fm" | "ce" | "gelding";
 export type RaceSignal = "own" | "dam" | "drop" | "breeding";
+/** All includes optional claimers. Straight hides them. Optional shows only optional-claiming races. */
+export type OptionalClaimFilter = "all" | "straight" | "optional";
+export const OPTIONAL_CLAIM_FILTERS: { id: OptionalClaimFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "straight", label: "Straight claiming" },
+  { id: "optional", label: "Optional only" },
+];
+export const MIN_SCORE_STEP = 5;
 
 export const RACE_SIGNALS: { id: RaceSignal; label: string }[] = [
   { id: "own", label: "Own black type" },
@@ -33,6 +42,8 @@ export type RaceEntriesQuery = {
   signals?: RaceSignal[];
   minClaim?: number | null;
   maxClaim?: number | null;
+  minScore?: number | null;
+  optionalClaim?: OptionalClaimFilter;
 };
 
 /** Canonical first-page Race Entries query. Prefetch, cache, and the tab must share this. */
@@ -87,6 +98,15 @@ export function raceEntriesQuery(query: RaceEntriesQuery): string {
   if (query.signals?.length) params.set("signal", query.signals.join(","));
   if (query.minClaim != null) params.set("minClaim", String(query.minClaim));
   if (query.maxClaim != null) params.set("maxClaim", String(query.maxClaim));
+  if (query.minScore != null && query.minScore > 0) params.set("minScore", String(query.minScore));
+  if (query.optionalClaim === "optional") {
+    params.set("optionalOnly", "1");
+    params.set("optionalClaiming", "1");
+  }
+  if (query.optionalClaim === "straight") {
+    params.set("excludeOptional", "1");
+    params.set("optionalClaiming", "0");
+  }
   return params.toString();
 }
 
@@ -108,6 +128,9 @@ export function describeRaceFilters(query: RaceEntriesQuery, dateLabel: (day: st
     const label = RACE_SIGNALS.find((item) => item.id === signal)?.label;
     if (label) labels.push(label);
   }
+  if (query.minScore != null && query.minScore > 0) labels.push(`${query.minScore}+`);
+  if (query.optionalClaim === "straight") labels.push("Straight claiming");
+  if (query.optionalClaim === "optional") labels.push("Optional only");
   return labels;
 }
 
@@ -151,6 +174,8 @@ export type RaceEntryChoice = {
   signals: RaceSignal[];
   minClaim: number | null;
   maxClaim: number | null;
+  minScore: number;
+  optionalClaim: OptionalClaimFilter;
 };
 
 export const EMPTY_RACE_CHOICE: RaceEntryChoice = {
@@ -162,7 +187,28 @@ export const EMPTY_RACE_CHOICE: RaceEntryChoice = {
   signals: [],
   minClaim: null,
   maxClaim: null,
+  minScore: 0,
+  optionalClaim: "all",
 };
+
+export function clampMinScore(value: number | null | undefined): number {
+  if (value == null || !Number.isFinite(value) || value <= 0) return 0;
+  const stepped = Math.round(value / MIN_SCORE_STEP) * MIN_SCORE_STEP;
+  return Math.min(100, Math.max(0, stepped));
+}
+
+export function minScoreReadout(value: number): string {
+  return value > 0 ? `${value}+` : "Any";
+}
+
+function readOptionalClaim(params: URLSearchParams): OptionalClaimFilter {
+  const token = (params.get("optionalClaim") ?? params.get("optional") ?? "").trim().toLowerCase();
+  if (token === "straight" || token === "exclude" || token === "0") return "straight";
+  if (token === "optional" || token === "only" || token === "1") return "optional";
+  if (params.get("excludeOptional") === "1" || params.get("optionalClaiming") === "0") return "straight";
+  if (params.get("optionalOnly") === "1" || params.get("optionalClaiming") === "1") return "optional";
+  return "all";
+}
 
 /** Race Entries filters from the address, so a reload keeps the same board. */
 export function raceChoiceFromSearch(params: URLSearchParams): RaceEntryChoice {
@@ -175,6 +221,8 @@ export function raceChoiceFromSearch(params: URLSearchParams): RaceEntryChoice {
     signals: readRaceSignals(params.get("signal") ?? params.get("signals")),
     minClaim: readMoney(params.get("minClaim")),
     maxClaim: readMoney(params.get("maxClaim")),
+    minScore: clampMinScore(readMoney(params.get("minScore"))),
+    optionalClaim: readOptionalClaim(params),
   };
 }
 
@@ -196,6 +244,14 @@ export function writeRaceChoice(params: URLSearchParams, choice: RaceEntryChoice
   else copy.delete("minClaim");
   if (choice.maxClaim != null) copy.set("maxClaim", String(choice.maxClaim));
   else copy.delete("maxClaim");
+  if (choice.minScore > 0) copy.set("minScore", String(choice.minScore));
+  else copy.delete("minScore");
+  if (choice.optionalClaim && choice.optionalClaim !== "all") copy.set("optionalClaim", choice.optionalClaim);
+  else copy.delete("optionalClaim");
+  copy.delete("optional");
+  copy.delete("optionalOnly");
+  copy.delete("excludeOptional");
+  copy.delete("optionalClaiming");
   return copy;
 }
 
@@ -249,6 +305,13 @@ export function entryMatchesRaceQuery(entry: ClaimEntry, query: RaceEntriesQuery
   if (query.sex && sexGroup(entry) !== query.sex) return false;
   if (!signalMatches(entry, query.signals)) return false;
   if (!inClaimRange(entry, query)) return false;
+  const minScore = query.minScore ?? 0;
+  if (minScore > 0) {
+    const score = entryScore(entry);
+    if (score == null || score < minScore) return false;
+  }
+  if (query.optionalClaim === "optional" && !entry.isOptionalClaiming) return false;
+  if (query.optionalClaim === "straight" && entry.isOptionalClaiming) return false;
   return true;
 }
 
@@ -307,7 +370,8 @@ export function presentRacePage(board: ClaimBoard, query: RaceEntriesQuery): Rac
   const sires = uniqueNames(board.availableSires.length ? board.availableSires : all.map((entry) => entry.sire));
   const tracks = uniqueNames(board.tracks.length ? board.tracks : all.map((entry) => entry.track));
   const wholeWindow = all.length > query.limit || (board.totalEntries <= all.length && !board.hasMore);
-  const honored = all.every((entry) => entryMatchesRaceQuery(entry, query));
+  const clientOwned = (query.minScore ?? 0) > 0 || (query.optionalClaim != null && query.optionalClaim !== "all");
+  const honored = !clientOwned && all.every((entry) => entryMatchesRaceQuery(entry, query));
   let rows = honored ? all.slice() : all.filter((entry) => entryMatchesRaceQuery(entry, query));
   if (wholeWindow || !honored) rows = sortRaceEntries(rows, query.sort);
   if (wholeWindow) {

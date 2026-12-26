@@ -23,7 +23,7 @@ export type RaceEntriesView = {
 };
 
 const ENTRIES_SEARCH_KEY = "stayblz.claimGame.entriesSearch";
-const RACE_KEYS = ["race", "raceType", "sex", "signal", "signals", "track", "date", "sire", "minClaim", "maxClaim", "sort", "claimingOnly", "nonClaiming"] as const;
+const RACE_KEYS = ["race", "raceType", "sex", "signal", "signals", "track", "date", "sire", "minClaim", "maxClaim", "minScore", "optionalClaim", "optionalOnly", "excludeOptional", "optionalClaiming", "sort", "claimingOnly", "nonClaiming"] as const;
 
 function readPageSize(raw: string | null): RacePageSize {
   const size = Number(raw);
