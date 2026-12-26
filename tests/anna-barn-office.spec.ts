@@ -68,7 +68,13 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
       seen.qbUndoConfirm = req.postDataJSON()?.confirm === true;
       return json({ ok: true });
     }
-    if (path === "/api/workspace/billing/assistant/chat") {
+    if (path === "/api/ai/assistant/chat/stream") {
+      return json({ error: "Not found", code: "route_not_found" }, 404);
+    }
+    if (path === "/api/ai/assistant/speech") {
+      return route.fulfill({ status: 404, json: { error: "Not found", code: "route_not_found" } });
+    }
+    if (path === "/api/ai/assistant/chat" || path === "/api/workspace/billing/assistant/chat") {
       const message = typeof req.postDataJSON()?.message === "string" ? req.postDataJSON().message : "";
       if (!approved && /remind|send|bill owners|create/i.test(message)) {
         return json({ error: "Approve Anna", code: "FEATURE_CONSENT_REQUIRED", featureKey: "barn_assistant", title: "Anna, Stayblz Barn Assistant", priceSummary: "Anna — $49.00 per month per barn", priceCents: 4900, termsVersion: "2026-12-17" }, 402);
@@ -96,11 +102,17 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
         speaker: "Anna",
       });
     }
-    if (path === "/api/workspace/billing/assistant/actions/a1111111-1111-4111-8111-111111111111/confirm") {
+    if (
+      path === "/api/workspace/billing/assistant/actions/a1111111-1111-4111-8111-111111111111/confirm" ||
+      path === "/api/ai/assistant/actions/a1111111-1111-4111-8111-111111111111/confirm"
+    ) {
       seen.confirm += 1;
       return json({ ok: true, kind: "send_reminders", result: {} });
     }
-    if (path === "/api/workspace/billing/assistant/actions/a1111111-1111-4111-8111-111111111111/cancel") {
+    if (
+      path === "/api/workspace/billing/assistant/actions/a1111111-1111-4111-8111-111111111111/cancel" ||
+      path === "/api/ai/assistant/actions/a1111111-1111-4111-8111-111111111111/cancel"
+    ) {
       seen.cancel += 1;
       return json({ ok: true });
     }
@@ -203,7 +215,7 @@ test("barns without Anna can still open chat, then see pricing from a quiet link
   await page.locator(".anna-panel").screenshot({ path: "/opt/cursor/artifacts/anna-mobile-showcase.png" });
 });
 
-test("flags missing or false hide Ask Anna, Ask Anna how, and the Anna panel", async ({ page }) => {
+test("flags missing or false hide Ask Anna and the Anna panel", async ({ page }) => {
   await openBarn(page, { features: {} });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
@@ -219,6 +231,41 @@ test("flags missing or false hide Ask Anna, Ask Anna how, and the Anna panel", a
   await expect(page.getByRole("button", { name: "Ask Anna", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ask Anna how" })).toHaveCount(0);
   await expect(page.locator(".anna-panel")).toHaveCount(0);
+});
+
+test("asking Anna on Barn Office sends the selected stable on the primary chat request", async ({ page }) => {
+  const seen: { stableId?: string; barnId?: string; header?: string }[] = [];
+  await openBarn(page);
+  await page.route("**/api/ai/assistant/chat", async (route) => {
+    const req = route.request();
+    const payload = (req.postDataJSON() ?? {}) as { stableId?: string; barnId?: string };
+    seen.push({
+      stableId: payload.stableId,
+      barnId: payload.barnId,
+      header: req.headers()["x-stayblz-stable"],
+    });
+    await route.fulfill({
+      json: {
+        threadId: "t1111111-1111-4111-8111-111111111111",
+        reply: "You're owed $500.00 across 1 owner.",
+        pendingAction: null,
+        suggestedPrompts: ["Who owes me money?"],
+        speaker: "Anna",
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/billing");
+  await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
+  await page.getByRole("button", { name: "Who owes me money?" }).click();
+  await expect(page.getByText("You're owed $500.00 across 1 owner.")).toBeVisible();
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen[0]?.stableId).toBe(stable);
+  expect(seen[0]?.barnId).toBe(stable);
+  expect(seen[0]?.header).toBe(stable);
+  await expect(page.getByRole("button", { name: "Ask Anna how" })).toHaveCount(0);
+  await expect(page.locator("[data-barn-orb-slot]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).toBeVisible();
 });
 
 test("Not now cancels a pending Anna action and does not confirm it", async ({ page }) => {
