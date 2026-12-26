@@ -1,5 +1,5 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { catalogScreensOn, loadFeatures, useFeatures } from "../features/flags";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadFeatures, useFeatures } from "../features/flags";
 import {
   Link,
   Outlet,
@@ -47,10 +47,17 @@ import {
   writeTabIds,
   type TabId,
 } from "./tabBar";
-import { AiProvider, useAi } from "../ai/context";
+import { AiProvider } from "../ai/context";
+import { afterShellBadgeIdle } from "../shellIdle";
+import { holdRouteReady, markRouteReady, whenRouteReady } from "../routeReady";
+import { noteNavigationIntent } from "../lazyPages";
+import { preloadForPath } from "../routePreload";
+import { prefetchRouteData } from "../routeDataPrefetch";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
-import AiDrawer, { AskStayblz } from "../ai/AiDrawer";
+import AiDrawer from "../ai/AiDrawer";
+import StayblzAiOrb from "../ai/StayblzAiOrb";
 import BackButton from "./ui/BackButton";
+import { peekListReturn } from "../listReturn";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
 import { DIRECT_KINDS, SearchSuggestions, useQuickSearch, type Suggestion } from "./community/SearchSuggestions";
@@ -134,14 +141,6 @@ const MarketIcon = () => (
     <circle cx="7.5" cy="7.5" r="1.5" />
   </svg>
 );
-/** A sale catalog (Auctions). */
-const CatalogIcon = () => (
-  <svg {...ICON_PROPS}>
-    <path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
-    <path d="M14 3v6h6" />
-    <path d="M8 13h8M8 17h6" />
-  </svg>
-);
 const ClaimIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M8 4h8a1 1 0 0 1 1 1v2H7V5a1 1 0 0 1 1-1z" />
@@ -149,11 +148,28 @@ const ClaimIcon = () => (
     <path d="M10 11h4" />
   </svg>
 );
+const ChallengeIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M8 4h8v3a4 4 0 0 1-8 0V4z" />
+    <path d="M8 5H5.5A2.5 2.5 0 0 0 8 8.5" />
+    <path d="M16 5h2.5A2.5 2.5 0 0 1 16 8.5" />
+    <path d="M12 11v3" />
+    <path d="M9 20h6" />
+    <path d="M10 14h4v3a2 2 0 0 1-4 0v-3z" />
+  </svg>
+);
 const AiIcon = () => <StayblzAiIcon size={28} />;
 const AuctionIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M6 3h9a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z" />
     <path d="M9 8h6M9 12h6" />
+  </svg>
+);
+const ReproIcon = () => (
+  <svg {...ICON_PROPS}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+    <path d="M6.2 6.2l2.1 2.1M15.7 15.7l2.1 2.1M17.8 6.2l-2.1 2.1M8.3 15.7l-2.1 2.1" />
   </svg>
 );
 /** A horse's head (Stayblz Stallions). */
@@ -304,32 +320,39 @@ const initialsOf = (name?: string) =>
     .join("")
     .toUpperCase() || "?";
 
+const DASHBOARD_ITEM = { to: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> };
 const GROUPS = [
   {
-    label: "Racing",
+    label: "RACING",
     items: [
-      { to: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
+      { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
-      { to: "/ai", label: "Stayblz AI", icon: <AiIcon />, ai: true },
+      { to: "/challenge", label: "Racing Challenge", icon: <ChallengeIcon /> },
     ],
   },
   {
-    label: "My barn & sales",
+    label: "MY BARN",
     items: [
       { to: "/account/horses", label: "My horses", icon: <HorseIcon /> },
-      { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
-      { to: "/auctions", label: "Auctions & Catalogs", icon: <AuctionIcon /> },
-      { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
+      { to: "/my-racing", label: "Virtual Stayblz & notes", icon: <VirtualIcon /> },
     ],
   },
   {
-    label: "Community",
+    label: "BREEDING & SALES",
+    items: [
+      { to: "/stallions", label: "Stallions", icon: <StallionIcon /> },
+      { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
+      { to: "/auctions", label: "Auctions & Catalogs", icon: <AuctionIcon /> },
+    ],
+  },
+  {
+    label: "COMMUNITY",
     items: [
       { to: "/community", label: "Feeds", icon: <FeedIcon /> },
-      { to: "/community?tab=members", label: "Members", icon: <UsersIcon /> },
       { to: "/messages", label: CHAT_NAME, icon: <MessagesIcon /> },
       { to: "/paddock", label: PADDOCK_NAME, icon: <PaddockIcon /> },
+      { to: "/community?tab=members", label: "Members", icon: <UsersIcon /> },
     ],
   },
   {
@@ -345,6 +368,7 @@ const GROUPS = [
 const WORKSPACE_ITEMS = [
   { to: "/workspace", label: "Workspace overview", icon: <DashboardIcon /> },
   { to: "/inventory", label: "Inventory", icon: <InventoryIcon /> },
+  { to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon />, feature: "reproduction" as const },
   { to: "/tracker", label: "Horse Tracker", icon: <TrackerIcon /> },
   { to: "/workspace/virtual", label: "Virtual Stayblz", icon: <VirtualIcon /> },
   { to: "/team-messages", label: TEAM_CHAT_NAME, icon: <MessagesIcon /> },
@@ -375,24 +399,26 @@ function useClaimLive() {
   const [live, setLive] = useState<boolean | null>(null);
   useEffect(() => {
     let gone = false;
-    api
-      .get<unknown>("/api/claim-game/status", { background: true })
-      .then((body) => {
-        const parsed = parseClaimStatus(body);
-        if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
-      })
-      .catch(() => {
-        if (!gone) setLive(false);
-      });
+    const stopIdle = afterShellBadgeIdle(() => {
+      api
+        .get<unknown>("/api/claim-game/status", { background: true })
+        .then((body) => {
+          const parsed = parseClaimStatus(body);
+          if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
+        })
+        .catch(() => {
+          if (!gone) setLive(false);
+        });
+    });
     return () => {
       gone = true;
+      stopIdle();
     };
   }, []);
   return live;
 }
 
 function LayoutFrame() {
-  const aiLive = useAi().live;
   const claimLive = useClaimLive();
   const { active: stable, stables, select, error: stableError, reload: reloadStables, loading: stablesLoading } = useWorkspace();
   const { user, logout } = useAuth();
@@ -402,7 +428,8 @@ function LayoutFrame() {
   // Unread chat counts come from the notifications poll (one request feeds badges and alerts).
   const { counts: chats } = useNotifications();
   const featureFlags = useFeatures();
-  const catalogOn = catalogScreensOn(featureFlags);
+  const showBarnOffice =
+    stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable);
   const tabChoices = useMemo(
     () =>
       allowedTabs({
@@ -422,17 +449,15 @@ function LayoutFrame() {
   const mobileTabs = tabIds
     .map((id) => tabChoices.find((tab) => tab.id === id))
     .filter((tab): tab is (typeof tabChoices)[number] => !!tab);
-  const relatedLinks: Record<string, { to: string; label: string; icon: ReactNode }[]> = {
-    "/account/horses": [{ to: "/my-racing", label: "Virtual Stayblz & notes", icon: <VirtualIcon /> }],
-    "/marketplace": [{ to: "/stallions", label: "Stallions", icon: <StallionIcon /> }],
-    "/auctions": catalogOn ? [{ to: "/auction/catalog/built", label: "Sale catalogs", icon: <CatalogIcon /> }] : [],
-  };
   const navGroups = GROUPS.map((group) => {
     let items = group.items;
-    if (group.label === "Racing" && featureFlags.nominationsCalendar) {
+    if (group.label === "MY BARN") {
       items = [...items];
-      const at = items.findIndex((item) => item.to === "/claim-game");
-      items.splice(at + 1, 0, { to: "/nominations", label: "Nominations", icon: <NomIcon /> });
+      const extras: typeof items = [];
+      if (showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
+      if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });
+      const at = items.findIndex((item) => item.to === "/account/horses");
+      items.splice(at + 1, 0, ...extras);
     }
     if (group.label === "Account" && featureFlags.uxPolish1222 && featureFlags.alertSettings) {
       items = [...items, { to: "/settings/notifications", label: "Alert settings", icon: <AlertsIcon /> }];
@@ -447,6 +472,10 @@ function LayoutFrame() {
   const location = useLocation();
   const path = location.pathname;
   const search = location.search;
+  useLayoutEffect(() => {
+    if (path.startsWith("/claim-game")) holdRouteReady();
+    else markRouteReady();
+  }, [path]);
   const navActive = (to: string) => isNavActive(to, path, search);
   const liveTv = useLiveBroadcasts();
   const [open, setOpen] = useState(false);
@@ -469,7 +498,33 @@ function LayoutFrame() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    void loadFeatures();
+    const stop = whenRouteReady(() => {
+      void loadFeatures();
+    });
+    return stop;
+  }, []);
+
+  // Warm the destination as soon as a link is aimed at, and keep background page
+  // downloads from competing with the click that is about to change route.
+  useEffect(() => {
+    const warm = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      const link = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link) return;
+      const href = link.getAttribute("href") || "";
+      if (!href.startsWith("/") || href.startsWith("//")) return;
+      if (event.type === "pointerdown" || event.type === "click") noteNavigationIntent();
+      preloadForPath(href);
+      prefetchRouteData(href);
+    };
+    document.addEventListener("pointerdown", warm, true);
+    document.addEventListener("pointerenter", warm, true);
+    document.addEventListener("focusin", warm);
+    return () => {
+      document.removeEventListener("pointerdown", warm, true);
+      document.removeEventListener("pointerenter", warm, true);
+      document.removeEventListener("focusin", warm);
+    };
   }, []);
 
   // Press "/" anywhere (outside a text field) to jump to search.
@@ -516,7 +571,9 @@ function LayoutFrame() {
     setSearchOpen(false);
     setSuggestOpen(false);
     setNotice("");
-    window.scrollTo(0, 0);
+    const pending = peekListReturn();
+    const href = `${location.pathname}${location.search}`;
+    if (!pending || pending.href !== href) window.scrollTo(0, 0);
   }, [path]);
   useEffect(() => {
     try {
@@ -539,7 +596,7 @@ function LayoutFrame() {
     if (!at.height) return;
     if (at.top < view.top) box.scrollTop -= view.top - at.top + 12;
     else if (at.bottom > view.bottom) box.scrollTop += at.bottom - view.bottom + 12;
-  }, [path, search, collapsed, featureFlags.nominationsCalendar, catalogOn]);
+  }, [path, search, collapsed, featureFlags.nominationsCalendar, showBarnOffice]);
   const suggestions = useQuickSearch(query, suggestOpen);
   function pickSuggestion(item: Suggestion) {
     setSuggestOpen(false);
@@ -631,7 +688,10 @@ function LayoutFrame() {
             loading={stablesLoading}
             onRetry={() => void reloadStables()}
           />
-          {WORKSPACE_ITEMS.filter((item) => !("staffOnly" in item) || stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable)).map((item) => (
+          {WORKSPACE_ITEMS.filter((item) => {
+            if ("feature" in item && item.feature === "reproduction" && !featureFlags.reproduction) return false;
+            return !("staffOnly" in item) || showBarnOffice;
+          }).map((item) => (
             <Link
               key={item.to}
               className={itemClass({ isActive: navActive(item.to) })}
@@ -648,6 +708,17 @@ function LayoutFrame() {
           ))}
         </div>
       </details>
+      <Link
+        to={DASHBOARD_ITEM.to}
+        aria-current={navActive(DASHBOARD_ITEM.to) ? "page" : undefined}
+        aria-label={DASHBOARD_ITEM.label}
+        title={collapsed ? DASHBOARD_ITEM.label : undefined}
+        className={itemClass({ isActive: navActive(DASHBOARD_ITEM.to) })}
+        onClick={closeMenu}
+      >
+        <span className="gx-nav-icon">{DASHBOARD_ITEM.icon}</span>
+        <span className="gx-label">{DASHBOARD_ITEM.label}</span>
+      </Link>
       {navGroups.map((g) => (
         <Fragment key={g.label}>
           <div className="gx-nav-group">
@@ -655,10 +726,9 @@ function LayoutFrame() {
           </div>
           {g.items.map((item) => {
             const active = navActive(item.to);
-            const extras = relatedLinks[item.to] ?? [];
             return (
-            <Fragment key={item.to}>
             <Link
+              key={item.to}
               to={item.to}
               aria-current={active ? "page" : undefined}
               aria-label={
@@ -676,31 +746,13 @@ function LayoutFrame() {
             >
               <span className="gx-nav-icon">{item.icon}</span>
               <span className="gx-label">{item.label}</span>
-              {("ai" in item && item.ai && aiLive === false) || ("pro" in item && item.pro && claimLive === false) ? (
+              {"pro" in item && item.pro && claimLive === false ? (
                 <span className="gx-soon" aria-hidden="true">Soon</span>
               ) : null}
               {"pro" in item && item.pro ? <span className="cg-nav-pro" aria-hidden="true">PRO</span> : null}
               {item.to === "/tv" && liveTv.anyLive ? <LiveTvNavMark collapsed={collapsed} /> : null}
               {item.to === "/updates" ? badge(unreadCount) : badge(navBadge[item.to])}
             </Link>
-            {extras.map((extra) => {
-              const extraActive = navActive(extra.to);
-              return (
-                <Link
-                  key={extra.to}
-                  to={extra.to}
-                  aria-current={extraActive ? "page" : undefined}
-                  aria-label={extra.label}
-                  title={collapsed ? extra.label : undefined}
-                  className={`${itemClass({ isActive: extraActive })} gx-nav-sub`}
-                  onClick={closeMenu}
-                >
-                  <span className="gx-nav-icon">{extra.icon}</span>
-                  <span className="gx-label">{extra.label}</span>
-                </Link>
-              );
-            })}
-            </Fragment>
             );
           })}
         </Fragment>
@@ -1059,6 +1111,7 @@ function LayoutFrame() {
             <Link to="/account/security">Switch view</Link>
           </p>
         )}
+        <div id="shell-note-slot" className="shell-note-slot" />
         <div
           className="gx-content"
           key={
@@ -1078,9 +1131,9 @@ function LayoutFrame() {
               </div>
             )}
             <div className="ws-page gx-page">
+              <PushOptInPrompt />
               {/* A page whose file is still arriving: the menu stays, a quiet placeholder holds its place. */}
               <Suspense fallback={<PageLoading />}>
-                <PushOptInPrompt />
                 <Outlet />
               </Suspense>
             </div>
@@ -1096,7 +1149,7 @@ function LayoutFrame() {
               <Link to="/updates">Updates</Link>
               <Link to="/faq">Help &amp; FAQ</Link>
               <Link to="/status">Status</Link>
-              <Link to="/terms">Terms</Link>
+              <Link to="/terms">Terms of Service</Link>
               <Link to="/privacy">Privacy</Link>
             </span>
           </footer>
@@ -1167,7 +1220,7 @@ function LayoutFrame() {
           <MiniCall />
         </Suspense>
       )}
-      <AskStayblz />
+      <StayblzAiOrb />
       <AiDrawer />
     </div>
   );

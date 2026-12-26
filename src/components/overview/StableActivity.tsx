@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useWorkspace, useStableApi, StableGate } from "../../workspace";
+import type { BarnInventory } from "../../barnInventory";
 import type {
   ConversationPreview,
   InventoryItem,
@@ -11,6 +12,7 @@ import { OverviewSection } from "./RacingSections";
 import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { fmtDate } from "../../appTime";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 interface Post {
   id: string;
@@ -23,13 +25,13 @@ function list<T>(value: T[] | undefined): T[] {
   if (!Array.isArray(value)) throw new Error("Invalid stable response.");
   return value;
 }
-export default function StableActivity() {
+export default function StableActivity({ barn }: { barn: BarnInventory }) {
   const { active: stable } = useWorkspace();
   const api = useStableApi();
   const hasStable = !!stable;
   const [posts, setPosts] = useState<Post[]>([]);
   const [messages, setMessages] = useState<ConversationPreview[]>([]);
-  const [inventory, setInventory] = useState<InventoryItem[] | null>(null);
+  const inventory = barn.items as InventoryItem[] | null;
   const [horses, setHorses] = useState<TrackedHorse[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(hasStable);
@@ -46,27 +48,22 @@ export default function StableActivity() {
     setErrors([]);
     const requests = [
       api
-        .get<{ posts: Post[] }>("/api/feed", { signal: controller.signal })
+        .get<{ posts: Post[] }>("/api/feed", { signal: controller.signal, background: true })
         .then((d) => {
           if (!controller.signal.aborted) setPosts(list(d.posts));
         }),
       api
         .get<{ conversations: ConversationPreview[] }>("/api/team-messages", {
           signal: controller.signal,
+          background: true,
         })
         .then((d) => {
           if (!controller.signal.aborted) setMessages(list(d.conversations));
         }),
       api
-        .get<{ items: InventoryItem[] }>("/api/inventory", {
-          signal: controller.signal,
-        })
-        .then((d) => {
-          if (!controller.signal.aborted) setInventory(list(d.items));
-        }),
-      api
         .get<{ horses: TrackedHorse[] }>("/api/horses", {
           signal: controller.signal,
+          background: true,
         })
         .then((d) => {
           if (!controller.signal.aborted) setHorses(list(d.horses));
@@ -74,7 +71,7 @@ export default function StableActivity() {
     ];
     void Promise.allSettled(requests).then((results) => {
       if (controller.signal.aborted) return;
-      const names = ["Stable feed", "Messages", "Inventory", "Horse tracker"];
+      const names = ["Stable feed", "Messages", "Horse tracker"];
       setErrors(
         results.flatMap((r, i) =>
           r.status === "rejected" ? [`${names[i]} could not be loaded.`] : [],
@@ -143,13 +140,16 @@ export default function StableActivity() {
               </Link>
             ))}
           </div>
-          {errors.length > 0 && (
+          {(errors.length > 0 || barn.error) && (
             <div className="ov-load-error">
-              <p role="status">{errors.join(" ")}</p>
+              <p role="status">{[barn.error ? "Inventory could not be loaded." : "", ...errors].filter(Boolean).join(" ")}</p>
               <button
                 className="ws-button"
-                disabled={loading}
-                onClick={() => setRetry((n) => n + 1)}
+                disabled={loading || barn.loading}
+                onClick={() => {
+                  barn.reload();
+                  setRetry((n) => n + 1);
+                }}
               >
                 Retry stable data
               </button>
@@ -249,6 +249,7 @@ export default function StableActivity() {
                 .map((h) => (
                   <Link key={h.id} className="ov-message" to="/tracker">
                     <strong>{h.name}</strong>
+                    <HorsePedigreeLine horse={h} />
                     <p>{h.nextRace}</p>
                   </Link>
                 ))}

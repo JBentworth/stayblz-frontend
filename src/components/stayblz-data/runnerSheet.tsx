@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import SaddleTowel from "../SaddleTowel";
 import { isNonClaimingRace, runnerClaimText } from "./raceMoney";
+import { formatHorsePedigree } from "../../horses/horsePedigree";
 
 type Loose = Record<string, unknown>;
 
@@ -152,11 +153,7 @@ export function morningLineLabel(value: string | null): string {
 }
 
 export function pedigreeLine(card: Pick<RunnerCardFields, "sire" | "dam" | "damSire">): string | null {
-  if (!card.sire && !card.dam && !card.damSire) return null;
-  if (card.sire && card.dam) return card.damSire ? `${card.sire} — ${card.dam} (${card.damSire})` : `${card.sire} — ${card.dam}`;
-  const parents = [card.sire, card.dam].filter(Boolean).join(" — ");
-  if (!card.damSire) return parents || null;
-  return parents ? `${parents} (${card.damSire})` : card.damSire;
+  return formatHorsePedigree(card) || null;
 }
 
 export function RunnerCards({

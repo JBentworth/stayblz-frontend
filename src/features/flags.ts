@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { whenRouteReadyPromise } from "../routeReady";
 
 export type FeatureFlags = {
   ownershipStates: boolean;
@@ -87,6 +88,8 @@ export type FeatureFlags = {
   barnAssistant: boolean;
   /** QuickBooks import. On when /api/features sends quickbooksImport or FEATURE_QUICKBOOKS_IMPORT true or "on". */
   quickbooksImport: boolean;
+  /** Reproduction and foaling. On when /api/features sends reproduction true or "on". A missing key stays off. */
+  reproduction: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -136,6 +139,7 @@ const OFF: FeatureFlags = {
   communityHorseProfile1223: false,
   barnAssistant: false,
   quickbooksImport: false,
+  reproduction: false,
 };
 
 function flagOn(value: unknown) {
@@ -253,6 +257,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.communityHorseProfile1223 = source.communityHorseProfile1223 === "on" || viteCommunityHorseProfile1223On();
   next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
   next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
+  next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
   return next;
 }
 
@@ -317,7 +322,7 @@ function viteCommunityHorseProfile1223On() {
 
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
-    const body = await api.get<Record<string, unknown>>("/api/features");
+    const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
     writeStoredFeatureBody(body);
     publish(readFlags(body));
     return cache as FeatureFlags;
@@ -350,7 +355,18 @@ function fallbackFlags(): FeatureFlags {
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
-    pending = fetchFeatures()
+    const known = lastKnownFeatures();
+    if (known) {
+      publish(known);
+      pending = Promise.resolve(known);
+      // Catalog and other gates paint from last-known flags, then need the fresh answer.
+      void whenRouteReadyPromise().then(() => {
+        void fetchFeatures().catch(() => undefined);
+      });
+      return pending;
+    }
+    pending = whenRouteReadyPromise()
+      .then(() => fetchFeatures())
       .catch(() => {
         alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
         failed = true;
@@ -371,7 +387,13 @@ export function reloadFeatures(): Promise<FeatureFlags> {
   cache = null;
   pending = null;
   failed = false;
-  return loadFeatures();
+  pending = fetchFeatures().catch(() => {
+    alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
+    failed = true;
+    pending = null;
+    return fallbackFlags();
+  });
+  return pending;
 }
 
 export function useFeatures(): FeatureFlags {
@@ -414,13 +436,22 @@ export function catalogScreensOn(flags: Pick<FeatureFlags, "catalogLookup" | "ca
 }
 
 /** Flags, whether the request finished, and whether it failed. Catalog stays off until it answers. */
-export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed: boolean; retry: () => void } {
+export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled: boolean; failed: boolean; retry: () => void } {
   const [flags, setFlags] = useState<FeatureFlags>(startingFlags);
   const [ready, setReady] = useState(cache !== null || lastKnownFeatures() !== null);
+  const [settled, setSettled] = useState(cache !== null);
   const [failedNow, setFailedNow] = useState(false);
   const [gen, setGen] = useState(0);
   useEffect(() => {
     let live = true;
+    const hear = (next: FeatureFlags) => {
+      if (!live) return;
+      setFlags(next);
+      setReady(true);
+      setSettled(true);
+      setFailedNow(false);
+    };
+    listeners.add(hear);
     loadFeatures().then((next) => {
       if (!live) return;
       const bad = featuresRequestFailed();
@@ -429,17 +460,21 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed:
       if (!bad) setFlags(next);
       else if (fallback) setFlags(fallback);
       setReady(true);
+      setSettled(true);
     });
     return () => {
       live = false;
+      listeners.delete(hear);
     };
   }, [gen]);
   return {
     flags,
     ready,
+    settled,
     failed: failedNow,
     retry: () => {
       setReady(false);
+      setSettled(false);
       setFailedNow(false);
       reloadFeatures();
       setGen((n) => n + 1);

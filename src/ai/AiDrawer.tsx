@@ -5,7 +5,6 @@ import ExplainPanel from "./explain";
 import ToolPanel from "./ToolPanel";
 import { useAi } from "./context";
 import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, hasSuite, toolById } from "./contract";
-import StayblzAiIcon from "./StayblzAiIcon";
 import "./ai.css";
 
 export default function AiDrawer() {
@@ -92,24 +91,4 @@ export default function AiDrawer() {
   );
 }
 
-export function AskStayblz() {
-  const ai = useAi();
-  const { pathname, search } = useLocation();
-  const hidden = /^\/(messages|team-messages)\/[^/]+$/.test(pathname) || /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
-  const briefingOpen = pathname === "/ai" && new URLSearchParams(search).get("tool") === "race-briefing";
-  const chatList = pathname === "/messages" || pathname === "/team-messages" || pathname.startsWith("/auctions/");
-  const compact =
-    chatList ||
-    pathname === "/ai" ||
-    pathname === "/claim-game" ||
-    pathname.startsWith("/claim-game/") ||
-    pathname === "/stayblz-data" ||
-    pathname === "/administration";
-  if (hidden || briefingOpen || ai.drawer || ai.live !== true) return null;
-  return (
-    <button type="button" className={`ai-ask gx-glass${compact ? " is-compact" : ""}`} aria-label="Ask Stayblz AI" onClick={ai.openCopilot}>
-      <StayblzAiIcon size={28} />
-      {compact ? null : "Ask Stayblz AI"}
-    </button>
-  );
-}
+export { AskStayblz } from "./StayblzAiOrb";

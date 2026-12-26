@@ -6,6 +6,7 @@ import { stallionsApi } from "./api";
 import BreedSwitch, { OtherBreedLinks } from "./BreedSwitch";
 import { MARKETS, OTHER_BREEDS, isKnownBreed, rememberDirectory, searchWithoutBreed } from "./breeds";
 import { breedLabel } from "./options";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav from "./StallionsNav";
 import { StallionsUnderWork } from "./UnderWork";
 import type { SearchResult } from "./types";
@@ -50,6 +51,7 @@ function BreedChooser({ signedIn }: { signedIn: boolean }) {
         }
       />
       <StallionsUnderWork />
+      <StallionPricingDisclaimer variant="banner" />
       <nav className="st-breed-gate" aria-label="Choose a breed">
         {MARKETS.map((market) => {
           const count = counts.get(market.value);

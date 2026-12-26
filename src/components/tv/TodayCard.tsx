@@ -12,6 +12,7 @@ import { defaultRaceNumber, tracksMatch } from "../../tv/liveBroadcasts";
 import SaddleTowel from "../SaddleTowel";
 import "../stayblz-data/stayblz-data.css";
 import "./today-card.css";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 const CODES = ["gallops", "harness", "greyhounds"] as const;
 const ZONES = ["America/New_York", "America/Los_Angeles"] as const;
@@ -31,11 +32,6 @@ function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
     race,
     country: meeting.country ?? "us",
   };
-}
-
-function pedigree(sire: string | null, dam: string | null) {
-  if (sire && dam) return `${sire} × ${dam}`;
-  return sire || dam || "";
 }
 
 /** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
@@ -178,7 +174,6 @@ export default function TodayCard({ track }: { track: string }) {
           ? runners.map((runner, index) => {
               const card = readRunnerCard(runner);
               const name = card.name || runner.name;
-              const line = pedigree(card.sire || runner.sire, card.dam || runner.dam);
               const connections = [card.jockey || runner.jockey, card.trainer || runner.trainer].filter(Boolean).join(" · ");
               const ml = morningLineLabel(card.odds);
               const form = card.form || runner.form;
@@ -199,7 +194,7 @@ export default function TodayCard({ track }: { track: string }) {
                     ) : (
                       <strong>{name ?? "—"}</strong>
                     )}
-                    {line ? <small>{line}</small> : null}
+                    <HorsePedigreeLine horse={card} />
                     {connections ? <small>{connections}</small> : null}
                     <small className="sd-num">{[ml !== "—" ? `ML ${ml}` : "", form ? `Form ${form}` : ""].filter(Boolean).join(" · ")}</small>
                     {card.badges.filter((badge) => badge.label).length ? (

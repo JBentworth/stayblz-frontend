@@ -6,6 +6,7 @@ import { groupStallions } from "./breeds";
 import { breedLabel, breedingLine, dateText, feeText } from "./options";
 import { PhotoCredit, sourcedStallionPhoto } from "./listing";
 import { StallionPhoto } from "./StallionCard";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav from "./StallionsNav";
 import type { MyStallion } from "./types";
 
@@ -86,6 +87,7 @@ export default function ManagePage() {
           </Link>
         }
       />
+      <StallionPricingDisclaimer variant="banner" />
       {access && !access.allowed && (
         <p className="st-alert is-warn" role="status">
           Listing stallions needs the Stallion Showcase plan. <Link to="/billing/plans">See plans</Link>

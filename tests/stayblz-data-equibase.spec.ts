@@ -215,6 +215,39 @@ test("entriesAhead opens a 28-day meetings window and day pills", async ({ page 
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
+test("cold Entries waits for features before the first meetings request", async ({ page }) => {
+  const requests: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    }
+    if (path === "/api/features") {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return route.fulfill({ json: { entriesAhead: true } });
+    }
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      requests.push(path + url.search);
+      return route.fulfill({ json: meetings(url) });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/stayblz-data");
+  const end = shift(today(), 28);
+  await expect.poll(() => requests.length).toBeGreaterThan(0);
+  await expect(page.getByText("Parx Racing").first()).toBeVisible();
+  assertMeetingsWindow(requests, end);
+});
+
+function assertMeetingsWindow(requests: string[], end: string) {
+  expect(requests.length).toBe(1);
+  expect(requests[0]).toContain(`from=${today()}`);
+  expect(requests[0]).toContain(`to=${end}`);
+}
+
 test("without entriesAhead the meetings window stays at the current week", async ({ page }) => {
   const requests = await mock(page, false);
   await page.goto("/stayblz-data");

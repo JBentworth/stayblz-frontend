@@ -1,5 +1,22 @@
 import { addZoneDays, fmtDay, zoneDateInput } from "../appTime";
+import { parseStayblzScore, STAYBLZ_TIER_LABELS, tierFromStayblzScore } from "../stayblz/stayblzScore";
 import { fixMoneyArticles, pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
+
+export type PickWindow = "today" | "tomorrow" | "week";
+
+export type PickWindowSlice = {
+  start: string;
+  end: string;
+  pickCount: number | null;
+  poolSize: number | null;
+  dates: string[];
+};
+
+export type PickWindows = {
+  today: PickWindowSlice;
+  tomorrow: PickWindowSlice;
+  week: PickWindowSlice;
+};
 
 export type WeeklyPicks = {
   picks: ClaimEntry[];
@@ -17,7 +34,27 @@ export type WeeklyPicks = {
   hint: string;
   /** Unfiltered candidate pool when the API sends one for client backfill. */
   pool: ClaimEntry[];
+  /** True when the picks payload includes day-window fields from BE #376. */
+  windowsSupported: boolean;
+  window: PickWindow | "";
+  windowStart: string;
+  windowEnd: string;
+  windowDays: 7 | 14 | null;
+  poolSize: number | null;
+  windowPoolSize: number | null;
+  evaluatedDates: string[];
+  nextActiveRacingDate: string | null;
+  todayPickCount: number | null;
+  tomorrowPickCount: number | null;
+  weekPickCount: number | null;
+  windows: PickWindows | null;
 };
+
+export const PICK_WINDOWS: { id: PickWindow; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "tomorrow", label: "Tomorrow" },
+  { id: "week", label: "This Week" },
+];
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -53,6 +90,156 @@ function textList(value: unknown): string[] {
   return value.map((item) => text(item)).filter(Boolean);
 }
 
+function countOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function readPickWindow(value: unknown): PickWindow | "" {
+  const token = text(value).toLowerCase().replace(/_/g, "-");
+  if (token === "today") return "today";
+  if (token === "tomorrow") return "tomorrow";
+  if (token === "week" || token === "this-week") return "week";
+  return "";
+}
+
+function parseWindowSlice(value: unknown): PickWindowSlice {
+  const obj = record(value);
+  return {
+    start: obj ? text(obj.start) : "",
+    end: obj ? text(obj.end) : "",
+    pickCount: obj ? countOf(obj.pickCount ?? obj.pick_count) : null,
+    poolSize: obj ? countOf(obj.poolSize ?? obj.pool_size) : null,
+    dates: obj ? textList(obj.dates) : [],
+  };
+}
+
+function parseWindows(value: unknown): PickWindows | null {
+  const obj = record(value);
+  if (!obj) return null;
+  if (!("today" in obj) && !("tomorrow" in obj) && !("week" in obj)) return null;
+  return {
+    today: parseWindowSlice(obj.today),
+    tomorrow: parseWindowSlice(obj.tomorrow),
+    week: parseWindowSlice(obj.week),
+  };
+}
+
+function windowDaysOf(value: unknown): 7 | 14 | null {
+  const n = countOf(value);
+  if (n === 7 || n === 14) return n;
+  return null;
+}
+
+export function emptyWeekly(partial: Partial<WeeklyPicks> = {}): WeeklyPicks {
+  return {
+    picks: [],
+    nearMisses: [],
+    weekStart: "",
+    weekEnd: "",
+    updatedAt: "",
+    emptyReason: "",
+    rulesSummary: [],
+    exactCount: null,
+    closestCount: null,
+    mostRestrictiveRule: "",
+    mostRestrictiveLabel: "",
+    hint: "",
+    pool: [],
+    windowsSupported: false,
+    window: "",
+    windowStart: "",
+    windowEnd: "",
+    windowDays: null,
+    poolSize: null,
+    windowPoolSize: null,
+    evaluatedDates: [],
+    nextActiveRacingDate: null,
+    todayPickCount: null,
+    tomorrowPickCount: null,
+    weekPickCount: null,
+    windows: null,
+    ...partial,
+  };
+}
+
+export function windowTabLabel(id: PickWindow, picks: WeeklyPicks | null): string {
+  const name = PICK_WINDOWS.find((row) => row.id === id)?.label ?? id;
+  const count = id === "today"
+    ? picks?.todayPickCount ?? picks?.windows?.today.pickCount ?? null
+    : id === "tomorrow"
+      ? picks?.tomorrowPickCount ?? picks?.windows?.tomorrow.pickCount ?? null
+      : picks?.weekPickCount ?? picks?.windows?.week.pickCount ?? null;
+  return count == null ? name : `${name} (${count})`;
+}
+
+export function emptyTodayCopy(nextActiveRacingDate: string | null): string {
+  const day = nextActiveRacingDate ? shortDay(nextActiveRacingDate) : "";
+  if (day) return `No claiming picks running today — next active racing day is ${day}`;
+  return "No claiming picks running today";
+}
+
+function scoreOutOf100(entry: ClaimEntry): number | null {
+  if (entry.stayblzScore != null) return entry.stayblzScore;
+  if (entry.overallScore != null) return entry.overallScore;
+  if (entry.relativeValueScore != null && entry.relativeValueScore >= 0 && entry.relativeValueScore <= 100) {
+    return entry.relativeValueScore;
+  }
+  return null;
+}
+
+export function valueMeterFor(entry: ClaimEntry): {
+  tier: 1 | 2 | 3 | 4 | 5;
+  label: string;
+  phrase: string;
+  score: number | null;
+  line: string;
+} | null {
+  const score = scoreOutOf100(entry);
+  const tier = entry.valueTier ?? tierFromStayblzScore(score);
+  if (!tier && score == null) return null;
+  const resolvedTier = tier ?? 1;
+  const label = entry.valueTierLabel || STAYBLZ_TIER_LABELS[resolvedTier];
+  const phrase = /^top\s+\d+/i.test(entry.valueTierPhrase)
+    ? entry.valueTierPhrase
+    : entry.topPercent != null && entry.topPercent > 0
+      ? `Top ${Number.isInteger(entry.topPercent) ? entry.topPercent : entry.topPercent.toFixed(1).replace(/\.0$/, "")}% of this week's pool`
+      : "";
+  const line = score != null ? `${Math.round(score)} / 100` : [label, phrase].filter(Boolean).join(" · ");
+  return { tier: resolvedTier, label, phrase, score, line };
+}
+
+export function stayblzScoreViewFor(entry: ClaimEntry, factors = entry.valueFactors) {
+  if (entry.stayblzScore == null && entry.overallScore == null && entry.relativeValueScore == null && entry.valueTier == null) {
+    return null;
+  }
+  return parseStayblzScore(
+    {
+      stayblzScore: entry.stayblzScore,
+      overallScore: entry.overallScore,
+      relativeValueScore: entry.relativeValueScore,
+      valueTier: entry.valueTier,
+      valueTierLabel: entry.valueTierLabel,
+      valueTierPhrase: entry.valueTierPhrase,
+      topPercent: entry.topPercent,
+      dataConfidence: entry.dataConfidence,
+      factorsOnFile: entry.factorsOnFile,
+      factorsTotal: entry.factorsTotal,
+      sexTrackLabel: entry.sexTrackLabel,
+      claimingTagBasis: entry.claimingTagBasis,
+      claimingPrice: entry.claimingPrice,
+      sex: entry.sexLabel || entry.sex,
+      scoreBreakdown: factors.length
+        ? {
+            factors,
+            factorsAvailableCount: entry.factorsOnFile,
+            factorsTotalCount: entry.factorsTotal ?? (entry.scoreMode === "seven" ? 7 : factors.length),
+          }
+        : undefined,
+    },
+    { sex: entry.sexLabel || entry.sex, claimingPrice: entry.claimingPrice, topPercent: entry.topPercent, valueTierPhrase: entry.valueTierPhrase },
+  );
+}
+
 export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => ClaimEntry | null): WeeklyPicks | null {
   const obj = record(value);
   const list = Array.isArray(value)
@@ -71,6 +258,19 @@ export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => C
     ? poolRaw.map(parseEntry).filter((entry): entry is ClaimEntry => entry !== null)
     : [];
   const rules = obj ? record(obj.rules) ?? record(obj.rulesMeta) ?? record(obj.rules_meta) ?? record(obj.rulesSummary) ?? record(obj.rules_summary) ?? obj : null;
+  const windows = obj ? parseWindows(obj.windows) : null;
+  const window = obj ? readPickWindow(obj.window) : "";
+  const todayPickCount = obj ? countOf(obj.todayPickCount ?? obj.today_pick_count) ?? windows?.today.pickCount ?? null : null;
+  const tomorrowPickCount = obj ? countOf(obj.tomorrowPickCount ?? obj.tomorrow_pick_count) ?? windows?.tomorrow.pickCount ?? null : null;
+  const weekPickCount = obj ? countOf(obj.weekPickCount ?? obj.week_pick_count) ?? windows?.week.pickCount ?? null : null;
+  const windowsSupported = Boolean(
+    window
+    || windows
+    || todayPickCount != null
+    || tomorrowPickCount != null
+    || weekPickCount != null
+    || (obj && (obj.windowStart || obj.window_start || obj.nextActiveRacingDate || obj.next_active_racing_date)),
+  );
   return {
     picks,
     nearMisses,
@@ -91,6 +291,19 @@ export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => C
     mostRestrictiveLabel: obj ? text(obj.mostRestrictiveLabel ?? obj.most_restrictive_label ?? rules?.mostRestrictiveLabel) : "",
     hint: obj ? text(obj.hint ?? obj.adjustmentHint ?? obj.adjustment_hint ?? rules?.hint) : "",
     pool,
+    windowsSupported,
+    window,
+    windowStart: obj ? text(obj.windowStart ?? obj.window_start) : "",
+    windowEnd: obj ? text(obj.windowEnd ?? obj.window_end) : "",
+    windowDays: obj ? windowDaysOf(obj.windowDays ?? obj.window_days) : null,
+    poolSize: obj ? countOf(obj.poolSize ?? obj.pool_size) : null,
+    windowPoolSize: obj ? countOf(obj.windowPoolSize ?? obj.window_pool_size) : null,
+    evaluatedDates: obj ? textList(obj.evaluatedDates ?? obj.evaluated_dates) : [],
+    nextActiveRacingDate: obj ? text(obj.nextActiveRacingDate ?? obj.next_active_racing_date) || null : null,
+    todayPickCount,
+    tomorrowPickCount,
+    weekPickCount,
+    windows,
   };
 }
 
@@ -98,6 +311,27 @@ function shortDay(day: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
   if (!match) return "";
   return fmtDay(`${match[1]}-${match[2]}-${match[3]}`, { month: "short", day: "numeric" });
+}
+
+/** Selected window dates when the API sent them, else the evaluated week. */
+export function windowLabel(picks: WeeklyPicks | null): string {
+  const start = picks?.windowStart ? shortDay(picks.windowStart) : "";
+  const end = picks?.windowEnd ? shortDay(picks.windowEnd) : "";
+  if (start && end) return start === end ? start : `${start} – ${end}`;
+  return weekLabel(picks);
+}
+
+/** Empty today that fell back to the week board. */
+export function emptyTodayFallbackCopy(picks: WeeklyPicks | null): string {
+  const range = weekLabel(picks);
+  return range ? `No races today — showing this week's picks · ${range}` : "No races today — showing this week's picks";
+}
+
+export function shouldFallbackTodayToWeek(window: PickWindow, picks: WeeklyPicks | null): boolean {
+  if (window !== "today" || !picks) return false;
+  const todayCount = picks.todayPickCount ?? picks.windows?.today.pickCount ?? (picks.window === "today" ? picks.picks.length : null);
+  const weekCount = picks.weekPickCount ?? picks.windows?.week.pickCount ?? 0;
+  return todayCount === 0 && (weekCount > 0 || picks.picks.length > 0);
 }
 
 /** Week label from the API, else the race dates on the picks, else the next seven Utah days. */
@@ -160,11 +394,17 @@ function hideZeroSaleCopy(textValue: string): string {
     .join(" ");
 }
 
+/** Periods after these tokens are initials or titles, not sentence ends. */
+const SENTENCE_ABBREVIATION = /(?:^|[^A-Za-z])(?:[A-Za-z]|St|Mt|Mr|Mrs|Dr|Jr|Sr)$/i;
+
 /** Capitalize the first letter of each sentence in why-claim prose. */
 export function sentenceCaseProse(textValue: string): string {
   const cleaned = hideZeroSaleCopy(textValue);
   if (!cleaned) return "";
-  const cased = cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+  const cased = cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (match, lead: string, letter: string, offset: number) => {
+    if (lead.startsWith(".") && SENTENCE_ABBREVIATION.test(cleaned.slice(0, offset))) return match;
+    return `${lead}${letter.toUpperCase()}`;
+  });
   return fixMoneyArticles(cased);
 }
 

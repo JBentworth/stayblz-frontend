@@ -1,17 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import HorsePortrait from "../components/HorsePortrait";
 import { canUse } from "../components/account/roles";
 import ListingForm from "../components/marketplace/ListingForm";
-import ListingDetails from "../components/marketplace/ListingDetails";
-import MessageSellerDialog from "../components/marketplace/MessageSellerDialog";
 import MarketDisclaimer from "../components/marketplace/MarketDisclaimer";
-import FacebookSharePack from "../components/marketplace/FacebookSharePack";
 import ListingSelect from "../components/marketplace/ListingSelect";
 import { getListing, pictureUrl } from "../components/marketplace/media";
+import { prefetchRouteData } from "../routeDataPrefetch";
+import PublicHeader from "../components/PublicHeader";
+
+const ListingDetails = lazy(() => import("../components/marketplace/ListingDetails"));
+const MessageSellerDialog = lazy(() => import("../components/marketplace/MessageSellerDialog"));
+const FollowedHorsesTab = lazy(() => import("../components/marketplace/FollowedHorsesTab"));
+const FacebookSharePack = lazy(() => import("../components/marketplace/FacebookSharePack"));
 import { parsePedigreeFromText, type MarketplaceShareListing } from "../share/marketplaceShare";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import {
   AGE_FILTER,
   BREEDS,
@@ -35,6 +40,8 @@ import "../components/overview/overview.css";
 import "../components/marketplace/marketplace.css";
 import "../components/marketplace/marketplace-glass.css";
 import "../components/marketplace/marketplace-media.css";
+import "../components/layout-glass.css";
+import "../components/virtual/virtual.css";
 import { fmtDate } from "../appTime";
 
 /** Every filter lives in the address, so Back, refresh and shared links keep it. */
@@ -82,7 +89,50 @@ function readFilters(params: URLSearchParams) {
   return out;
 }
 
-function useListings(query: string, version: number) {
+function publicPhotoPath(url: unknown): string | null {
+  if (typeof url !== "string" || !url.trim()) return null;
+  try {
+    const parsed = new URL(url, "https://stayblz-app.com");
+    return parsed.pathname.startsWith("/api/") ? parsed.pathname : url;
+  } catch {
+    return url.startsWith("/") ? url : null;
+  }
+}
+
+function listingFromPublic(value: unknown): Listing | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.id !== "string" || typeof row.name !== "string") return null;
+  const photoUrl = publicPhotoPath(row.photoUrl);
+  return {
+    id: row.id,
+    name: row.name,
+    price: typeof row.price === "number" ? row.price : 0,
+    breed: typeof row.breed === "string" ? row.breed : "",
+    discipline: typeof row.discipline === "string" ? row.discipline : "",
+    type: typeof row.type === "string" ? row.type : "",
+    gender: typeof row.gender === "string" ? row.gender : "",
+    color: typeof row.color === "string" ? row.color : "",
+    age: typeof row.age === "number" ? row.age : 0,
+    heightIn: typeof row.heightIn === "number" ? row.heightIn : 0,
+    location: typeof row.location === "string" ? row.location : "",
+    sellerName: typeof row.sellerName === "string" ? row.sellerName : "",
+    mine: false,
+    featured: row.featured === true,
+    createdAt: typeof row.createdAt === "string" ? row.createdAt : "",
+    updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : "",
+    cover: null,
+    photoCount: photoUrl ? 1 : 0,
+    videoCount: 0,
+    documentCount: 0,
+    photoUrl,
+    sire: typeof row.sire === "string" ? row.sire : undefined,
+    dam: typeof row.dam === "string" ? row.dam : undefined,
+    damSire: typeof row.damSire === "string" ? row.damSire : typeof row.broodmareSire === "string" ? row.broodmareSire : undefined,
+  };
+}
+
+function useListings(query: string | null, version: number) {
   const [state, setState] = useState<{
     loading: boolean;
     error: string;
@@ -90,30 +140,52 @@ function useListings(query: string, version: number) {
     more: boolean;
   }>({ loading: true, error: "", listings: [], more: false });
   useEffect(() => {
+    prefetchRouteData(`/marketplace${query ? `?${query}` : ""}`);
+    // Followed horses uses a different list; skip the for-sale request until that tab is open.
+    if (query === null) {
+      setState({ loading: false, error: "", listings: [], more: false });
+      return;
+    }
     // A newer filter choice aborts the older request, so late answers never show.
     const c = new AbortController();
     setState((s) => ({ ...s, loading: true, error: "" }));
+    const suffix = query ? `?${query}` : "";
+    let memberSettled = false;
+    const apply = (listings: Listing[], more: boolean) => {
+      if (c.signal.aborted) return;
+      setState({ loading: false, error: "", listings, more });
+    };
+    // Public cards can paint while /api/auth/session is still in flight. Member listings
+    // start in parallel and replace the public cards when that signed-in read wins.
+    void api
+      .get<{ listings: unknown[]; more: boolean }>(`/api/public/marketplace${suffix}`, { signal: c.signal })
+      .then((d) => {
+        if (c.signal.aborted || memberSettled) return;
+        const listings = (Array.isArray(d?.listings) ? d.listings : []).map(listingFromPublic).filter((row): row is Listing => !!row);
+        apply(listings, !!d?.more);
+      })
+      .catch(() => undefined);
     api
-      .get<{ listings: Listing[]; more: boolean }>(`/api/marketplace/listings${query ? `?${query}` : ""}`, {
+      .get<{ listings: Listing[]; more: boolean }>(`/api/marketplace/listings${suffix}`, {
         signal: c.signal,
       })
       .then((d) => {
         if (c.signal.aborted) return;
         if (!Array.isArray(d?.listings)) throw new Error("The marketplace could not be loaded.");
-        setState({
-          loading: false,
-          error: "",
-          listings: d.listings,
-          more: !!d.more,
-        });
+        memberSettled = true;
+        apply(d.listings, !!d.more);
       })
       .catch((e) => {
         if (c.signal.aborted) return;
-        setState({
-          loading: false,
-          error: e instanceof Error ? e.message : "The marketplace could not be loaded.",
-          listings: [],
-          more: false,
+        memberSettled = true;
+        setState((current) => {
+          if (current.listings.length) return { ...current, loading: false, error: "" };
+          return {
+            loading: false,
+            error: e instanceof Error ? e.message : "The marketplace could not be loaded.",
+            listings: [],
+            more: false,
+          };
         });
       });
     return () => c.abort();
@@ -216,15 +288,17 @@ const DocIcon = () => (
 
 type View = "grid" | "list";
 
-export default function Marketplace() {
+export default function Marketplace({ standalone = false }: { standalone?: boolean }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = canUse(user, "admin");
   const confirm = useConfirm();
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const query = filters.toString();
+  const followed = params.get("tab") === "followed";
   const [version, setVersion] = useState(0);
-  const [{ loading, error, listings, more }, setListings] = useListings(query, version);
+  const [{ loading, error, listings, more }, setListings] = useListings(followed ? null : query, version);
   const [form, setForm] = useState<{ editing: Listing | null } | null>(null);
   // The listing open in the photo gallery.
   const [viewing, setViewing] = useState<Listing | null>(null);
@@ -249,6 +323,11 @@ export default function Marketplace() {
       /* View choice just isn't remembered. */
     }
   }, [view]);
+  useEffect(() => {
+    void import("../components/marketplace/ListingDetails");
+    void import("../components/marketplace/MessageSellerDialog");
+    void import("../components/marketplace/FacebookSharePack");
+  }, []);
 
   const mine = filters.get("mine") === "1";
   const activeCount = FILTER_KEYS.filter((k) => filters.has(k)).length;
@@ -321,8 +400,24 @@ export default function Marketplace() {
     }
   }
 
+  function keepTab(next: URLSearchParams) {
+    if (params.get("tab") === "followed") next.set("tab", "followed");
+    return next;
+  }
+  function setMarketTab(nextTab: "sale" | "followed") {
+    setShowFilters(false);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (nextTab === "followed") next.set("tab", "followed");
+        else next.delete("tab");
+        return next;
+      },
+      { replace: true },
+    );
+  }
   function update(changes: Record<string, string>) {
-    const next = new URLSearchParams(filters);
+    const next = keepTab(new URLSearchParams(filters));
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -330,7 +425,7 @@ export default function Marketplace() {
     setParams(next, { replace: true });
   }
   function clearFilters() {
-    const next = new URLSearchParams();
+    const next = keepTab(new URLSearchParams());
     if (mine) next.set("mine", "1");
     if (filters.get("sort")) next.set("sort", filters.get("sort")!);
     setLocation("");
@@ -539,7 +634,7 @@ export default function Marketplace() {
     </aside>
   );
 
-  return (
+  const page = (
     <div className="mp">
       {/* ---------- Header ---------- */}
       <header className="mp-hero gx-glass">
@@ -550,21 +645,58 @@ export default function Marketplace() {
           <h1>
             Marketplace<span>.</span>
           </h1>
-          <p>Browse horses listed by Stayblz members, or list your own.</p>
+          <p>
+            {followed
+              ? "Follow horses Stayblz members are watching, or switch back to horses for sale."
+              : "Browse horses listed by Stayblz members, or list your own."}
+          </p>
           <p className="mp-related"><Link to="/stallions">Stallions</Link></p>
         </div>
-        <button type="button" className="mp-btn mp-btn-primary mp-add" onClick={() => setForm({ editing: null })}>
-          <PlusIcon /> List a horse
-        </button>
-        <dl className="mp-stats">
-          {stats.map((s) => (
-            <div key={s.label} className="mp-stat">
-              <dt>{s.label}</dt>
-              <dd>{s.value}</dd>
-            </div>
-          ))}
-        </dl>
+        {!followed && (
+          <button
+            type="button"
+            className="mp-btn mp-btn-primary mp-add"
+            onClick={() => (user ? setForm({ editing: null }) : navigate("/login", { state: { destination: "/marketplace" } }))}
+          >
+            <PlusIcon /> List a horse
+          </button>
+        )}
+        {!followed && (
+          <dl className="mp-stats">
+            {stats.map((s) => (
+              <div key={s.label} className="mp-stat">
+                <dt>{s.label}</dt>
+                <dd>{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </header>
+
+      <div className="mp-tabs gx-glass" role="tablist" aria-label="Marketplace">
+        <button
+          type="button"
+          role="tab"
+          id="mp-tab-sale"
+          aria-selected={!followed}
+          aria-controls="mp-panel-sale"
+          className="mp-tab"
+          onClick={() => setMarketTab("sale")}
+        >
+          For sale
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="mp-tab-followed"
+          aria-selected={followed}
+          aria-controls="mp-panel-followed"
+          className="mp-tab"
+          onClick={() => (user ? setMarketTab("followed") : navigate("/login", { state: { destination: "/marketplace?tab=followed" } }))}
+        >
+          Followed horses
+        </button>
+      </div>
 
       {notice && (
         <p className="mp-alert mp-alert-ok" role="status">
@@ -583,15 +715,25 @@ export default function Marketplace() {
         </p>
       )}
 
+      {followed ? (
+        <div id="mp-panel-followed" role="tabpanel" aria-labelledby="mp-tab-followed">
+          <Suspense fallback={<p className="mp-count" role="status">Loading followed horses…</p>}>
+            <FollowedHorsesTab />
+          </Suspense>
+        </div>
+      ) : (
+        <div id="mp-panel-sale" role="tabpanel" aria-labelledby="mp-tab-sale">
       {/* ---------- Toolbar ---------- */}
       <div className="mp-toolbar gx-glass">
         <div className="mp-seg" role="group" aria-label="Which listings">
           <button type="button" aria-pressed={!mine} onClick={() => update({ mine: "" })}>
             All horses
           </button>
-          <button type="button" aria-pressed={mine} onClick={() => update({ mine: "1" })}>
-            My listings
-          </button>
+          {user ? (
+            <button type="button" aria-pressed={mine} onClick={() => update({ mine: "1" })}>
+              My listings
+            </button>
+          ) : null}
         </div>
         <div className="mp-toolbar-right">
           <button
@@ -726,10 +868,11 @@ export default function Marketplace() {
                 )}
               </p>
               <ul className={`mp-grid is-${view}${loading ? " is-loading" : ""}`}>
-                {listings.map((l) => (
+                {listings.map((l, index) => (
                   <li key={l.id}>
                     <ListingCard
                       listing={l}
+                      eager={index < 6}
                       canRemove={l.mine || isAdmin}
                       busy={removing === l.id}
                       onOpen={() => setViewing(l)}
@@ -747,35 +890,51 @@ export default function Marketplace() {
           <MarketDisclaimer className="mp-footnote" />
         </section>
       </div>
+        </div>
+      )}
 
       {viewing && !form && (
-        <ListingDetails listing={viewing} onClose={closeViewing} onEdit={(l) => setForm({ editing: l })} />
+        <Suspense fallback={null}>
+          <ListingDetails listing={viewing} onClose={closeViewing} onEdit={(l) => setForm({ editing: l })} />
+        </Suspense>
       )}
       {messaging && !form && (
-        <MessageSellerDialog
-          listing={messaging}
-          onClose={() => setMessaging(null)}
-          onViewDetails={() => {
-            setMessaging(null);
-            setViewing(messaging);
-          }}
-        />
+        <Suspense fallback={null}>
+          <MessageSellerDialog
+            listing={messaging}
+            onClose={() => setMessaging(null)}
+            onViewDetails={() => {
+              setMessaging(null);
+              setViewing(messaging);
+            }}
+          />
+        </Suspense>
       )}
       {form && <ListingForm editing={form.editing} onClose={() => setForm(null)} onSaved={saved} />}
       {sharePack && (
-        <FacebookSharePack
-          listing={sharePack.listing}
-          justPublished={sharePack.justPublished}
-          onClose={() => setSharePack(null)}
-        />
+        <Suspense fallback={null}>
+          <FacebookSharePack
+            listing={sharePack.listing}
+            justPublished={sharePack.justPublished}
+            onClose={() => setSharePack(null)}
+          />
+        </Suspense>
       )}
+    </div>
+  );
+
+  if (!standalone) return page;
+  return (
+    <div className="landing gx-layer gx-public">
+      <PublicHeader />
+      <main>{page}</main>
     </div>
   );
 }
 
 function shareFromListing(listing: Listing): MarketplaceShareListing {
   const pedigree = parsePedigreeFromText(listing.description ?? "");
-  const photo = listing.cover ? pictureUrl(listing.cover) : listing.media?.[0] ? pictureUrl(listing.media[0]) : null;
+  const photo = listing.photoUrl || (listing.cover ? pictureUrl(listing.cover) : listing.media?.[0] ? pictureUrl(listing.media[0]) : null);
   return {
     id: listing.id,
     name: listing.name,
@@ -795,8 +954,18 @@ function shareFromListing(listing: Listing): MarketplaceShareListing {
   };
 }
 
+function listingPedigree(listing: Listing) {
+  const parsed = parsePedigreeFromText(listing.description ?? "");
+  return {
+    sire: listing.sire || parsed.sire,
+    dam: listing.dam || parsed.dam,
+    damSire: listing.damSire || "",
+  };
+}
+
 function ListingCard({
   listing: l,
+  eager = false,
   canRemove,
   busy,
   onOpen,
@@ -806,6 +975,7 @@ function ListingCard({
   onRemove,
 }: {
   listing: Listing;
+  eager?: boolean;
   canRemove: boolean;
   busy: boolean;
   onOpen: () => void;
@@ -818,27 +988,27 @@ function ListingCard({
   const listed = new Date(l.createdAt);
   const validDate = Number.isFinite(listed.getTime());
   const seller = l.mine ? "You" : l.sellerName;
-  const picture = l.cover ? pictureUrl(l.cover) : null;
+  const picture = l.photoUrl || (l.cover ? pictureUrl(l.cover) : null);
   const media = l.photoCount + l.videoCount;
   return (
     <article className={`mp-card gx-glass${busy ? " is-busy" : ""}`} aria-label={`${l.name}, ${formatPrice(l.price)}`}>
       <button
         type="button"
-        className={`mp-media mkm-card-media${l.cover ? " has-photo" : ""}`}
+        className={`mp-media mkm-card-media${l.cover || l.photoUrl ? " has-photo" : ""}`}
         onClick={onOpen}
         aria-label={`View ${l.name}${media ? `: ${l.photoCount} ${l.photoCount === 1 ? "photo" : "photos"}, ${l.videoCount} ${l.videoCount === 1 ? "video" : "videos"}` : ""}`}
       >
-        {l.cover ? (
+        {l.cover || l.photoUrl ? (
           <>
             {picture ? (
               <>
-                <img className="mkm-card-blur" src={picture} alt="" loading="eager" decoding="async" aria-hidden="true" />
-                <img className="mkm-card-img" src={picture} alt="" loading="eager" decoding="async" />
+                {eager ? <img className="mkm-card-blur" src={picture} alt="" loading="eager" decoding="async" aria-hidden="true" /> : null}
+                <img className="mkm-card-img" src={picture} alt="" loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "low"} />
               </>
             ) : (
               <span className="mkm-card-img mkm-card-noposter" aria-hidden="true" />
             )}
-            {l.cover.kind === "video" && (
+            {l.cover?.kind === "video" && (
               <span className="mkm-card-play" aria-hidden="true">
                 <PlayBadge />
               </span>
@@ -885,6 +1055,7 @@ function ListingCard({
           </h3>
           <strong className="mp-price">{formatPrice(l.price)}</strong>
         </div>
+        <HorsePedigreeLine horse={listingPedigree(l)} />
         <p className="mp-loc">
           <PinIcon /> {l.location}
         </p>

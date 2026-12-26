@@ -14,10 +14,10 @@ test("clip titles never say Unnamed work", () => {
   expect(clipTitle({ horseName: "Unnamed work", title: "Unnamed work" })).not.toContain("Unnamed work");
 });
 
-test("thumbnail urls prefer maxres and parse the video id", () => {
+test("thumbnail urls prefer hqdefault and parse the video id", () => {
   expect(youtubeThumbnailUrls("abcdefghijk")).toEqual({
-    maxres: "https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg",
     hq: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+    maxres: "https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg",
   });
   expect(youtubeIdFrom({ youtubeId: "abcdefghijk" })).toBe("abcdefghijk");
   expect(youtubeIdFrom({ embedUrl: "https://www.youtube.com/embed/abcdefghijk?start=3" })).toBe("abcdefghijk");
@@ -30,7 +30,6 @@ test("thumbnail urls prefer maxres and parse the video id", () => {
     posterUrl: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
     embedUrl: "https://www.youtube.com/embed/abcdefghijk",
   })).toEqual([
-    "https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg",
     "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
   ]);
 });

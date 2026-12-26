@@ -1,5 +1,7 @@
 import { ApiError, api, apiRaw } from "../api";
+import { claimAccessBlocked, consentRequired, paymentRequired } from "./access";
 import {
+  CLAIM_GAME_FREE,
   billingHref,
   boardQuery,
   matchTracked,
@@ -24,7 +26,7 @@ import {
   type TrackedHorse,
   type WatchItem,
 } from "./parse";
-import { parseWeeklyPicks, rankBoardPicks, type WeeklyPicks } from "./picks";
+import { emptyWeekly, parseWeeklyPicks, rankBoardPicks, type PickWindow, type WeeklyPicks } from "./picks";
 import { raceEntriesQuery, type RaceEntriesQuery } from "./raceEntryRules";
 import {
   DEFAULT_SCOUT_RULES,
@@ -35,13 +37,7 @@ import {
   type ScoutRules,
 } from "./scoutRules";
 
-export function paymentRequired(error: unknown): string | null {
-  if (!(error instanceof ApiError) || error.status !== 402) return null;
-  const code = String(error.code ?? error.details.code ?? "").toUpperCase();
-  if (code !== "PAYMENT_METHOD_REQUIRED") return null;
-  const ret = typeof error.details.returnTo === "string" ? error.details.returnTo : "";
-  return billingHref(ret);
-}
+export { claimAccessBlocked, consentRequired, paymentRequired };
 
 export function isMissingRoute(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 501);
@@ -72,8 +68,30 @@ async function existingVirtualId(entry: ClaimEntry): Promise<string> {
 }
 
 export const claimApi = {
-  status: async (signal?: AbortSignal): Promise<ClaimStatus | null> =>
-    parseStatus(await api.get<unknown>("/api/claim-game/status", { background: true, signal })),
+  status: async (signal?: AbortSignal): Promise<ClaimStatus | null> => {
+    try {
+      return parseStatus(await api.get<unknown>("/api/claim-game/status", { signal, priority: "high" }));
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (CLAIM_GAME_FREE && error instanceof ApiError && error.status === 402) {
+        return {
+          available: true,
+          hasAccess: !consentRequired(error),
+          hasConsent: !consentRequired(error),
+          hasPaymentMethod: true,
+          complimentary: true,
+          planName: "Claim Game",
+          priceCents: 0,
+          priceFormatted: "Free",
+          interval: "",
+          consentVersion: "",
+          consentText: "",
+          billingReturnPath: billingHref(),
+        };
+      }
+      throw error;
+    }
+  },
   consent: async (consentVersion = ""): Promise<ClaimStatus | null> =>
     parseStatus(await api.post<unknown>("/api/claim-game/consent", consentVersion ? { accepted: true, consentVersion } : { accepted: true })),
   reports: async () => {
@@ -91,16 +109,37 @@ export const claimApi = {
   },
   /** One page of the 14-day race window. Never walks days=60 across a page loop. */
   raceEntries: async (query: RaceEntriesQuery, signal?: AbortSignal): Promise<ClaimBoard | null> =>
-    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal })),
+    parseBoard(await api.get<unknown>(`/api/claim-game/board?${raceEntriesQuery(query)}`, { signal, priority: "high" })),
   /** Weekly picks. Optional scout rules ride as query params when customized. */
-  picks: async (limit = 20, rules: ScoutRules = DEFAULT_SCOUT_RULES, signal?: AbortSignal): Promise<WeeklyPicks | null> => {
+  picks: async (
+    limit = 20,
+    rules: ScoutRules = DEFAULT_SCOUT_RULES,
+    signal?: AbortSignal,
+    window?: PickWindow,
+    options?: { background?: boolean },
+  ): Promise<WeeklyPicks | null> => {
     const query = rulesQuery(rules, limit);
+    const withWindow = window ? `${query}&window=${encodeURIComponent(window)}` : query;
+    const background = options?.background === true;
     let parsed: WeeklyPicks | null = null;
     try {
-      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal }), parseEntry);
+      parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background, priority: "high" }), parseEntry);
     } catch (error) {
       if (signal?.aborted) throw error;
-      if (!isMissingRoute(error)) throw error;
+      if (CLAIM_GAME_FREE && error instanceof ApiError && error.status === 402 && !consentRequired(error) && !paymentRequired(error)) {
+        parsed = emptyWeekly({ picks: [], emptyReason: "", pool: [] });
+      }
+      const rejectedWindow = window && error instanceof ApiError && error.status === 400;
+      if (rejectedWindow) {
+        try {
+          parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${query}`, { signal, background }), parseEntry);
+        } catch (retryError) {
+          if (signal?.aborted) throw retryError;
+          if (!isMissingRoute(retryError)) throw retryError;
+        }
+      } else if (!parsed && !isMissingRoute(error)) {
+        throw error;
+      }
     }
     const hasServerMatch = Boolean(
       parsed?.picks.some((pick) => pick.matchType === "exact" || pick.matchType === "closest") || parsed?.nearMisses.length,
@@ -109,26 +148,16 @@ export const claimApi = {
     let pool = parsed?.pool ?? [];
     if (!parsed || needsPool) {
       try {
-        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0", { signal }));
+        const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0", { signal, background }));
         if (board) {
           const ranked = rankBoardPicks(board, 60);
           pool = ranked;
           if (!parsed) {
-            return {
+            return emptyWeekly({
               picks: ranked.slice(0, limit),
-              nearMisses: [],
-              weekStart: "",
-              weekEnd: "",
-              updatedAt: "",
               emptyReason: board.emptyReason,
-              rulesSummary: [],
-              exactCount: null,
-              closestCount: null,
-              mostRestrictiveRule: "",
-              mostRestrictiveLabel: "",
-              hint: "",
               pool: ranked,
-            };
+            });
           }
         }
       } catch (error) {
@@ -144,10 +173,11 @@ export const claimApi = {
       pool: pool.length ? pool : parsed.picks,
     };
   },
-  preferences: async (): Promise<ScoutRules | null> => {
+  preferences: async (signal?: AbortSignal): Promise<ScoutRules | null> => {
     try {
-      return normalizeScoutRules(await api.get<unknown>("/api/claim-game/preferences"));
+      return normalizeScoutRules(await api.get<unknown>("/api/claim-game/preferences", { signal }));
     } catch (error) {
+      if (signal?.aborted) throw error;
       if (isMissingRoute(error)) return null;
       throw error;
     }
@@ -172,7 +202,8 @@ export const claimApi = {
   },
   profile: async (): Promise<ScoutingProfile | null> => parseProfile(await api.get<unknown>("/api/claim-game/profile")),
   saveProfile: async (filters: Filters): Promise<ScoutingProfile | null> => parseProfile(await api.put<unknown>("/api/claim-game/profile", profileBody(filters))),
-  watchlist: async (): Promise<WatchItem[] | null> => parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist")),
+  watchlist: async (options?: { background?: boolean }): Promise<WatchItem[] | null> =>
+    parseWatchlist(await api.get<unknown>("/api/claim-game/watchlist", { background: options?.background === true })),
   addWatch: async (body: Record<string, unknown>): Promise<WatchItem | null> => parseWatchItem(await api.post<unknown>("/api/claim-game/watchlist", body)),
   patchWatch: async (id: string, body: Record<string, unknown>): Promise<WatchItem | null> =>
     parseWatchItem(await api.patch<unknown>(`/api/claim-game/watchlist/${encodeURIComponent(id)}`, body)),

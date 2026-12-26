@@ -14,6 +14,8 @@ const waiting = new Set<string>();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let snapshot = 0;
+/** Lookups wait until the first paint so a slow /api/avatars/lookup cannot hold the page. */
+let lookupsArmed = false;
 
 function notify() {
   snapshot++;
@@ -41,7 +43,23 @@ function flush() {
 function request(id: string) {
   if (known.has(id) || waiting.has(id) || !UUID.test(id)) return;
   waiting.add(id);
+  if (!lookupsArmed) return;
   if (!timer) timer = setTimeout(flush, 25);
+}
+
+/** Start queued avatar lookups after the current route has painted. */
+export function armAvatarLookups() {
+  if (lookupsArmed) return;
+  lookupsArmed = true;
+  if (waiting.size && !timer) timer = setTimeout(flush, 25);
+}
+
+/** Test-only: restore the disarmed lookup queue between unit checks. */
+export function resetAvatarLookupsForTests() {
+  lookupsArmed = false;
+  if (timer) clearTimeout(timer);
+  timer = null;
+  waiting.clear();
 }
 
 export const avatarUrl = (id: string, version: string) => `${API_BASE}/api/avatars/${id}/${version}`;

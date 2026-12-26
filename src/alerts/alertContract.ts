@@ -10,6 +10,8 @@ export const ALERT_CATEGORIES = [
   { key: "win_back", label: "Come back", hint: "A note when a followed horse runs and you have been away." },
   { key: "weekly_racing_digest", label: "Your week on Stayblz", hint: "A Monday note with your real counts." },
   { key: "community", label: "Community", hint: "Likes and comments on your posts." },
+  { key: "pre_race_followed", label: "Followed horse pre-race", hint: "When a horse you follow is about to race." },
+  { key: "pre_race_community", label: "Community horse pre-race", hint: "When a horse other members follow is about to race." },
 ] as const;
 
 export type AlertCategoryKey = (typeof ALERT_CATEGORIES)[number]["key"];

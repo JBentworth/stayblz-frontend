@@ -160,6 +160,9 @@
   gap: 8px;
   align-items: center;
 }
+.anna-orb-slot {
+  display: none;
+}
 .anna-help .btn,
 .anna-how,
 .anna-open {
@@ -167,31 +170,58 @@
   align-items: center;
 }
 .anna-open {
-  display: none;
+  display: inline-flex;
 }
 .bl-page {
   padding-bottom: 96px;
 }
-.bl-page:has(.anna-launch),
-.bl-page:has(.anna-panel),
 .bl-page:has(.qb-import) {
   padding-bottom: 160px;
-}
-body:has(.bl-page) .ai-ask {
-  visibility: hidden;
 }
 .qb-import .anna-card {
   margin-top: 0;
 }
-body:has(.anna-panel) .ai-ask {
-  visibility: hidden;
-}
-/* Keep the notifications note off Ask Anna and the Anna composer. */
-html.has-corner-note .anna-launch {
-  bottom: calc(var(--gx-tabbar-space, 0px) + 16px + var(--corner-note-h, 72px) + 12px);
-}
-body:has(.anna-panel) .corner-notes {
+/* Keep the notifications note off the unified orb while Anna's composer is open. */
+body:has(.ai-orb-drawer) .corner-notes {
   display: none;
+}
+@media (max-width: 640px) {
+  .bl-page .anna-help {
+    position: sticky;
+    top: calc(var(--gx-header-h, 58px) + 4px);
+    z-index: 28;
+    padding: 4px 0 8px;
+    background: color-mix(in srgb, var(--gx-bg, #f4f7fb) 90%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .anna-orb-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    margin-left: auto;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .anna-orb-slot .ai-orb.ai-ask,
+  .anna-orb-slot .ai-orb.ai-ask.is-docked {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+  }
+  .anna-orb-slot .ai-orb-bubble {
+    position: static;
+    right: auto;
+    left: auto;
+    bottom: auto;
+    width: min(240px, calc(100vw - 40px));
+    max-width: 240px;
+    border-radius: 16px 16px 6px 16px;
+  }
 }
 @media (max-width: 720px) {
   .bl-page {
@@ -209,7 +239,7 @@ body:has(.anna-panel) .corner-notes {
     width: auto;
     max-height: calc(100vh - var(--gx-tabbar-space, 72px) - 24px);
   }
-  .anna-compose {
+  .anna-compose:not(.ai-orb-compose) {
     grid-template-columns: 1fr auto;
   }
 }

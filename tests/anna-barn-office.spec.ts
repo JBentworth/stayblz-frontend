@@ -209,7 +209,7 @@ test("Anna pricing Back returns to chat, and Close then Ask Anna reopens chat", 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
   await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Anna/ })).toBeVisible();
   await expect(page.getByLabel("Ask Anna")).toBeVisible();
   await page.getByRole("button", { name: "See Anna pricing and details" }).click();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toBeVisible();
@@ -218,27 +218,27 @@ test("Anna pricing Back returns to chat, and Close then Ask Anna reopens chat", 
   await expect(page.getByText("$79.00 per month per barn")).toBeVisible();
   await expect(page.getByLabel("Ask Anna")).toHaveCount(0);
   await page.getByRole("button", { name: "Back to chat" }).click();
-  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Anna/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toHaveCount(0);
   await expect(page.getByLabel("Ask Anna")).toBeVisible();
   await expect(page.getByRole("button", { name: "See Anna pricing and details" })).toBeVisible();
 
   await page.getByRole("button", { name: "See Anna pricing and details" }).click();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toBeVisible();
-  await page.locator(".anna-panel").getByRole("button", { name: "Close" }).click();
+  await page.locator(".anna-panel").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.locator(".anna-panel")).toHaveCount(0);
   await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Anna/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toHaveCount(0);
   await expect(page.getByLabel("Ask Anna")).toBeVisible();
   await expect(page.getByRole("button", { name: "See Anna pricing and details" })).toBeVisible();
 
   await page.getByRole("button", { name: "See Anna pricing and details" }).click();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toBeVisible();
-  await page.locator(".anna-panel").getByRole("button", { name: "Close" }).click();
+  await page.locator(".anna-panel").getByRole("button", { name: "Close", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Anna/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toHaveCount(0);
   await expect(page.getByLabel("Ask Anna")).toBeVisible();
 });

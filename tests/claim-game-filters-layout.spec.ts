@@ -187,6 +187,11 @@ test("backend #205 hard-filters exact matches and keeps near misses collapsed", 
   await expect(page.locator(".cg-match-count")).toHaveText("3 match your rules");
   await expect(page.locator(".cg-rule-chip")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Remove No geldings" })).toBeVisible();
+  for (const chip of await page.locator(".cg-rule-chip").all()) {
+    const chipBox = await chip.boundingBox();
+    expect(Math.round(chipBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(chipBox?.width ?? 0)).toBeGreaterThanOrEqual(44);
+  }
   await expect(page.locator(".cg-pick-list:not(.cg-near-list) .cg-pick")).toHaveCount(3);
   await expect(page.getByText("Exact Prospect")).toBeVisible();
   await expect(page.getByText("Near Gelding")).toHaveCount(0);
@@ -291,8 +296,8 @@ test("Claim Game layout fits phone, tablet, and desktop and keeps Ask clear whil
   await expect(page.getByText("Near Gelding")).toBeVisible();
   await page.getByText("Near Gelding").scrollIntoViewIfNeeded();
   const geldingMeta = page.locator(".cg-pick", { hasText: "Near Gelding" }).locator(".cg-pick-meta");
-  await expect(geldingMeta).toContainText("GELDING");
-  await expect(geldingMeta).toContainText("5yo");
-  await expect(geldingMeta).not.toContainText("· 5yo");
+  await expect(geldingMeta).toContainText("Gelding");
+  await expect(geldingMeta).toContainText("5yo • Gelding");
+  await expect(geldingMeta).not.toContainText("GELDING — NO BREEDING FUTURE");
   await saveShot(page, "claim-game-filters-390-gelding.png");
 });

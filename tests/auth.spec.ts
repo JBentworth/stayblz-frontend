@@ -46,7 +46,7 @@ async function fillSignup(page: import("@playwright/test").Page, confirm = "Test
   await page.getByLabel("Email address", { exact: true }).fill("member@example.test");
   await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
   await page.getByLabel("Confirm password", { exact: true }).fill(confirm);
-  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
 }
 test("sign-up asks only for name, email, password and one agreement, then says to open the emailed link", async ({
   page,
@@ -74,6 +74,23 @@ test("sign-up asks only for name, email, password and one agreement, then says t
   expect(saved).not.toHaveProperty("role");
   expect(saved).toMatchObject({ acceptTerms: true, ageConfirmed: true, termsVersion: TERMS_VERSION });
   expect(await page.evaluate(() => localStorage.getItem("stayblz.token"))).toBe(null);
+});
+test("immediate signup with a session skips Check your inbox and opens Stayblz", async ({ page }) => {
+  const created = {
+    ...user,
+    displayName: "Mia Archer",
+    profile: { firstName: "Mia", lastName: "Archer", country: "", racingRole: "" },
+  };
+  await page.route("**/api/auth/signup", (route) =>
+    route.fulfill({ json: { requiresVerification: false, user: created } }),
+  );
+  await page.goto("/signup");
+  await fillSignup(page);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole("heading", { name: "Finish your profile, Mia" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check your inbox", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Registration could not be confirmed")).toHaveCount(0);
 });
 test("password mismatch stays in the form without a signup request", async ({ page }) => {
   let posts = 0;
@@ -769,7 +786,7 @@ test("sign-up rejects a fake name immediately and does not send the account requ
   await page.getByLabel("Email address", { exact: true }).fill("member@example.test");
   await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
   await page.getByLabel("Confirm password", { exact: true }).fill("TestOnlyPassword123");
-  await page.getByRole("checkbox", { name: /I agree to the Terms of Use/ }).check();
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Please enter your real first and last name.");
   expect(posts).toBe(0);

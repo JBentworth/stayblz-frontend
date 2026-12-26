@@ -1,4 +1,5 @@
 import { horseSharePagePath, isHorseShareId } from "../../share/horseShareId";
+import { formatHorsePedigree } from "../../horses/horsePedigree";
 
 export type EntryCode = "gallops" | "harness";
 export type EntryHit = {
@@ -15,6 +16,7 @@ export type EntryHit = {
   followName: string;
   sire: string;
   dam: string;
+  damSire: string;
   raceDate: string;
 };
 
@@ -126,9 +128,8 @@ export function horseNameKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s*\([a-z]{2,3}\)\s*$/i, "");
 }
 
-export function entryPedigree(sire: string, dam: string): string {
-  if (sire && dam) return `${sire} × ${dam}`;
-  return sire || dam;
+export function entryPedigree(sire: string, dam: string, damSire = ""): string {
+  return formatHorsePedigree({ sire, dam, damSire });
 }
 
 function inAppPath(value: unknown): string {
@@ -206,6 +207,7 @@ export function entryPageFromBody(body: unknown): EntrySearchPage {
       const code: EntryCode = row.code === "harness" ? "harness" : "gallops";
       const sire = text(row.sire);
       const dam = text(row.dam);
+      const damSire = text(row.damSire ?? row.dam_sire ?? row.broodmareSire ?? row.damsire);
       const when = entryWhen(row.when, race.raceDate, Boolean(race.next), Boolean(race.last) && !race.next);
       const to = horsePagePath(row, name, code, race.trainer, sire, dam);
       const next = race.next;
@@ -234,13 +236,14 @@ export function entryPageFromBody(body: unknown): EntrySearchPage {
         when,
         subtitle,
         lastLine: lastLine ? `Last ran ${lastLine}` : "",
-        pedigree: entryPedigree(sire, dam),
+        pedigree: entryPedigree(sire, dam, damSire),
         badge: when === "future" ? "Entered" : "Last ran",
         to,
         trainer: race.trainer,
         followName,
         sire,
         dam,
+        damSire,
         raceDate: nextDate || race.raceDate,
       };
     })

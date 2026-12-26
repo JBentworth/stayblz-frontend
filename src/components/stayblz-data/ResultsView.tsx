@@ -7,9 +7,11 @@ import { useFeatureGate } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import { formFav, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
+import { RaceSexPill } from "./RaceMoneyPills";
 import { RaceDialog } from "./formfavDialogs";
 import { CODES, COUNTRIES, ZONES } from "./formfavUi";
 import { usDistance } from "./usDistance";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import {
   RESULTS_DEFAULT_DAYS,
   RESULTS_LOOKBACK_DAYS,
@@ -438,6 +440,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                 <span className="sd-results-fin">{row.finish}</span>
                 <span>
                   <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
+                  <HorsePedigreeLine horse={row} />
                   <small>
                     {[pay?.win && `Win ${pay.win}`, pay?.place && `Place ${pay.place}`, pay?.show && `Show ${pay.show}`]
                       .filter(Boolean)
@@ -491,6 +494,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                 <span className="sd-results-fin">{row.finish ?? "—"}</span>
                 <span>
                   <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
+                  <HorsePedigreeLine horse={row} />
                   <small>
                     {[formatRaceMargin(row.margin), row.odds, row.jockey, row.trainer].filter(Boolean).join(" · ")}
                   </small>
@@ -517,6 +521,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                     <td className="sd-num">{row.finish ?? "—"}</td>
                     <td>
                       <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
+                      <HorsePedigreeLine horse={row} />
                       {row.owner ? <small> {row.owner}</small> : null}
                     </td>
                     <td>{formatRaceMargin(row.margin) || "—"}</td>
@@ -569,14 +574,16 @@ function FallbackResults() {
 
   const openRace = (meeting: Meeting, r: MeetingRace) => {
     if (!meeting.slug || r.number === null) return;
-    setRace({
+    const where = {
       date: meeting.date,
       code: meeting.raceCode,
       tz: meeting.timezone,
       track: meeting.slug,
       race: r.number,
       country: meeting.country ?? "us",
-    });
+    };
+    formFav.prefetchRace(where);
+    setRace(where);
   };
 
   return (
@@ -629,11 +636,28 @@ function FallbackResults() {
                           <ul className="sd-ff-races">
                             {meeting.races.map((r) => (
                               <li key={r.number} className="sd-ff-race">
-                                <button type="button" className="sd-ff-race-open" onClick={() => openRace(meeting, r)} disabled={r.number === null}>
+                                <button
+                                  type="button"
+                                  className="sd-ff-race-open"
+                                  onClick={() => openRace(meeting, r)}
+                                  onPointerEnter={() => {
+                                    if (!meeting.slug || r.number === null) return;
+                                    formFav.prefetchRace({
+                                      date: meeting.date,
+                                      code: meeting.raceCode,
+                                      tz: meeting.timezone,
+                                      track: meeting.slug,
+                                      race: r.number,
+                                      country: meeting.country ?? "us",
+                                    });
+                                  }}
+                                  disabled={r.number === null}
+                                >
                                   <span className="sd-ff-rno">R{r.number}</span>
                                   <span className="sd-ff-rmain">
                                     <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>
                                     <small>{usDistance(r.distance)}</small>
+                                    <RaceSexPill race={r} />
                                   </span>
                                 </button>
                               </li>

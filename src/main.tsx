@@ -15,13 +15,17 @@ import PaymentMethodRequired from './components/billing/PaymentMethodRequired';
 import { registerServiceWorker } from './pwa';
 import { listenForInstall } from './install/installState';
 import { startViewportWatch } from './viewport';
-import { watchDeployedBuild, watchStaleBuild } from './staleBuild';
+import { stripUpdateCacheBustParam, watchDeployedBuild, watchStaleBuild } from './staleBuild';
+import { armAvatarLookups } from './components/account/avatars';
+import { afterShellIdle } from './shellIdle';
 
+// After a cache-busting update reload, keep the address bar clean.
+stripUpdateCacheBustParam();
 // Before React starts: the browser can offer "Install app" straight away.
 listenForInstall();
 // Phones: keep chat, sheets and the tab bar inside the visible area when the keyboard opens and closes.
 startViewportWatch();
-// After a release, an old tab reloads once instead of failing to open a page.
+// After a release, a missing page file shows recovery instead of hanging the open tab.
 watchStaleBuild();
 // Open tabs keep preloaded page files; a later /sw.js check offers Reload when a new build is live.
 watchDeployedBuild();
@@ -44,3 +48,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker();
+// Profile pictures can wait until the current page has painted.
+if (typeof window !== "undefined") {
+  window.requestAnimationFrame(() => {
+    afterShellIdle(() => armAvatarLookups(), 1200);
+  });
+}

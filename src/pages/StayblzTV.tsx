@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import TvPlayer from "../components/tv/TvPlayer";
@@ -19,7 +19,6 @@ import {
   channelLiveUrl,
   replayEmbedUrl,
   isYoutubePlaceholderFrame,
-  thumbnailMaxUrl,
   thumbnailUrl,
   useYouTubeReplays,
   videoLength,
@@ -33,17 +32,18 @@ import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import "../components/tv/today-card.css";
+import "../components/tv/workout-rows.css";
 import { fmt, fmtDate, fmtDay, zoneDateInput } from "../appTime";
-import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
 import SaddleTowel from "../components/SaddleTowel";
 import { pickLiveSource } from "../tv/liveBroadcasts";
 import TodayCard from "../components/tv/TodayCard";
-import { HorseDialog } from "../components/stayblz-data/FormFavLists";
-import { RaceDialog } from "../components/stayblz-data/formfavDialogs";
 import type { RaceWhere } from "../components/stayblz-data/formfavApi";
-import "../components/stayblz-data/stayblz-data.css";
+
+const WorkoutShelf = lazy(() => import("../components/tv/WorkoutRows").then((m) => ({ default: m.WorkoutShelf })));
+const HorseDialog = lazy(() => import("../components/stayblz-data/FormFavLists").then((m) => ({ default: m.HorseDialog })));
+const RaceDialog = lazy(() => import("../components/stayblz-data/formfavDialogs").then((m) => ({ default: m.RaceDialog })));
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -1344,33 +1344,41 @@ export default function StayblzTV() {
       </section>
       )}
 
-      {tab === "workouts" && <WorkoutShelf pane="workouts" />}
-      {tab === "sales" && <WorkoutShelf pane="sales" />}
-      {tab === "shows" && <WorkoutShelf pane="shows" />}
+      {(tab === "workouts" || tab === "sales" || tab === "shows") && (
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          {tab === "workouts" && <WorkoutShelf pane="workouts" />}
+          {tab === "sales" && <WorkoutShelf pane="sales" />}
+          {tab === "shows" && <WorkoutShelf pane="shows" />}
+        </Suspense>
+      )}
 
       {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
-      {finderHorse ? (
-        <HorseDialog
-          name={finderHorse.name}
-          code="gallops"
-          card={finderHorse.card}
-          onClose={() => setFinderHorse(null)}
-          onRace={(where) => {
-            setFinderHorse(null);
-            setFinderRace(where);
-          }}
-        />
-      ) : null}
-      {finderRace ? (
-        <RaceDialog
-          where={finderRace}
-          onClose={() => setFinderRace(null)}
-          onStats={() => setFinderRace(null)}
-          onHorse={(horse) => {
-            setFinderRace(null);
-            setFinderHorse({ name: horse.name, card: horse.card });
-          }}
-        />
+      {finderHorse || finderRace ? (
+        <Suspense fallback={null}>
+          {finderHorse ? (
+            <HorseDialog
+              name={finderHorse.name}
+              code="gallops"
+              card={finderHorse.card}
+              onClose={() => setFinderHorse(null)}
+              onRace={(where) => {
+                setFinderHorse(null);
+                setFinderRace(where);
+              }}
+            />
+          ) : null}
+          {finderRace ? (
+            <RaceDialog
+              where={finderRace}
+              onClose={() => setFinderRace(null)}
+              onStats={() => setFinderRace(null)}
+              onHorse={(horse) => {
+                setFinderRace(null);
+                setFinderHorse({ name: horse.name, card: horse.card });
+              }}
+            />
+          ) : null}
+        </Suspense>
       ) : null}
     </div>
   );
@@ -1378,9 +1386,9 @@ export default function StayblzTV() {
 
 function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: string; heading: string }) {
   const id = videoId && isVideoId(videoId) ? videoId : "";
-  const [quality, setQuality] = useState<"max" | "hq" | "poster">(id ? "max" : "poster");
+  const [quality, setQuality] = useState<"hq" | "poster">(id ? "hq" : "poster");
   useEffect(() => {
-    setQuality(id ? "max" : "poster");
+    setQuality(id ? "hq" : "poster");
   }, [id]);
   if (!id || quality === "poster") {
     return (
@@ -1394,13 +1402,13 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
   return (
     <img
       className="tvg-live-thumb"
-      src={quality === "max" ? thumbnailMaxUrl(id) : thumbnailUrl(id)}
+      src={thumbnailUrl(id)}
       alt=""
       crossOrigin="anonymous"
-      onError={() => setQuality((current) => (current === "max" ? "hq" : "poster"))}
+      onError={() => setQuality("poster")}
       onLoad={(event) => {
         if (!isYoutubePlaceholderFrame(event.currentTarget)) return;
-        setQuality((current) => (current === "max" ? "hq" : "poster"));
+        setQuality("poster");
       }}
     />
   );

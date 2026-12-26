@@ -1,5 +1,74 @@
 # Rollback
 
+## Claim Game sales history, score slider, and optional claimers
+Before merge, `main` was `1f2139c3fccbed501f3b9e0e90a4292dd5bd94a3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game cards without the auction-sales block, Race Entries without the Minimum Score slider or Optional Claimers control, and the earlier score-card layout. Add Horse AI Fill from that `main` stays. No schema, flag, or production data change.
+
+## Claim Game first paint and comps
+Before merge, `main` was `f5d40fcf7d3dfe65a81b4625eaaf3c3c67e24580`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 4s Claim Game route-ready timeout, delayed boot of status and picks until the app shell loads, and comps parsing that only reads `commercialValueEstimate`. No schema, flag, or production data change.
+
+## Transient session reconnect
+Before merge, `main` was `538b764ab66a71b82862fa73d5a18dd9ef5047b8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores unbounded `renewPass()` with no retry, and a transient `/api/auth/session` 502/503/504 or timeout that drops a signed-in hint straight to the log in page. Real 401 / `signedOut` still opens log in. The AQHA Sign CSP fix on that `main` stays. No schema, flag, or production data change.
+
+## Claim Game pick card photos
+Before merge, `main` was `8da93b87a9886335f963f17a933b23c267a2cfda`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game pick cards with the Stayblz Score layout and no horse thumbnail or photo-credit control. Picks payloads without `photo` already render the earlier header. No schema, flag, or production data change.
+
+## Stayblz Score UI
+Before merge, `main` was `88eaf6f4b890d9c665b73d7a72f399a45ce88879`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Overall score meter, 8-factor scale, and public horse pages without a Stayblz Score card. Older picks payloads still parse. No schema, flag, or production data change.
+
+## Marketplace Followed horses tab
+Before merge, `main` was `d542bdfcc625b25a7d39d3870b834154b21ae273`. After a squash-merge, `git revert -m 1 <squash-sha>` restores `/marketplace` as for-sale listings only, with no **Followed horses** tab and no `?tab=followed` discovery list. For-sale filters, listing details, `/marketplace/:id` share pages, Virtual Stayblz public horses, and existing racing follows stay. Notification settings stop listing `pre_race_followed` and `pre_race_community` unless the server still sends those categories. No schema, flag, or production data change.
+
+## Claim Game pick card value UI
+Before merge, `main` was `e4b88beb6d433ccbe4805994223c8de8051427aa`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier pick-card value meter, Yes/No black-type table without the stakes-grade strip, and why-claim pills. Older picks payloads still parse. No schema, flag, or production data change.
+
+## Stayblz AI iPhone voice playback
+Before this follow-up, PR #401 was `7abf3af4`. Reverting the voice commit restores speech that can start while the mic session is still held, the emoji mute button, and voice turns that stay muted from the last session. Loop 2 choice pills, confirm states, Markdown, and reminder time preview stay until the whole PR is reverted. No schema, flag, or production data change.
+
+## Stayblz AI Loop 2 polish
+Before merge, `main` was `8da7a6a946512459100dbc1df924851c1f2251ba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Stayblz AI replies that ignore structured `choices` pills, confirm cards that disappear after Confirm or Not now, Markdown without `h2`/`h3` headings, wrapping navigation chips, and the earlier Reminders date/time field without the Mountain Time preview. The Gemini Light Mode sheet, streaming chat, two-way voice, and reminder save path stay. No schema, flag, or production data change.
+
+## Claim Game open timeout
+Before merge, `main` was `d50497ff824fb41a73dc5e2a95d56a4ff2e8e46b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 8s Claim Game status and picks abort that could show **Claim Game didn't open** while the server was still answering. `/claim-game` chunk preload, My Targets UUID attach from the picks pool, and Retry after a real status failure stay with this change until that revert. The Chiringo `scout_brief_not_found` PATCH is a backend lookup miss when the watch row has no value-entry UUID. No schema, flag, or production data change.
+
+## Immediate signup session
+Before merge, `main` was `1421f6598ba38abaac5e49ec6fd6cc07d015e229`. After a squash-merge, `git revert -m 1 <squash-sha>` restores signup that requires `requiresVerification: true` and shows **Registration could not be confirmed. Please try again.** when the API returns an immediate signed-in session. The **Check your inbox** path, `/auth/confirm`, `/auth/not-me`, resend, login `email_not_confirmed`, Google sign-in, passkeys, and password reset stay. No schema, flag, or production data change.
+
+## Stayblz TV mobile right-side dead space
+Before merge, `main` was `74468003bdf818d8e278f5576cb7b49dac8775db`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the `/tv` 68px right gutter below 900px. No schema, flag, or production data change.
+
+## SB-064 Top 20 initials, Surface Good, and scratch start counts
+Before merge, `main` was `f0d0c22522345544a4b8c38c28a5f5d3aade795c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores sentence-case after initials such as `Elba I.`, the race surface field that could show **Surface Good**, and career start counts that included scratches. No schema, flag, or production data change.
+
+## SB-065 Stayblz TV YouTube thumbnails
+Before merge, `main` was `dc896e11b597362163fbafcfd3b9aeacf707a1a5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores `/tv` stills that request `maxresdefault.jpg` first and fall back to `hqdefault.jpg`. No schema, flag, or production data change.
+
+## SB-067 Stayblz AI sheet help-panel overflow
+Before merge, `main` was `e8dc2e686ebffe9a4844a7df435c2ec33b2f5dc7`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Stayblz AI sheet scroll containment, the 32px **Got it** control, and header buttons without `title` tooltips. Streaming chat, two-way voice, keyboard lift, the one-row composer, the SB-066 prompt placement, and the SB-054 Claim Game load timeouts stay. No schema, flag, or production data change.
+
+## SB-054 Claim Game load timeouts
+Before merge, `main` was `74555a8dcc77e3a67ebe7a9b2e4c4a81d0bd99ca`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the untimed Claim Game status, picks, and dashboard standouts loads, including the sequential scout-rules wait on the weekly board. No schema, flag, or production data change.
+
+## SB-063 Stripe Connect and payout readiness
+Before merge, `main` was `51e368964326d14851dff013930e160d92d0995b`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Barn Office Stripe Connect & Payout Readiness card from Overview and Payouts, and restores invoice Save draft without the in-flight submit lock. No schema, flag, or production data change.
+
+## Stayblz AI sheet header buttons and thinking indicator
+Before merge, `main` was `e467bda4eccc4f4242ec42bba399cd786c81792a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the compact ghost header icons, the Chat/Reminders bar that shrinks with the header, and a send with no in-thread Thinking… bubble. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, page context, and the `#368` sheet surfaces stay. No schema or flag change.
+
+## Stayblz AI sheet visual redesign
+Before merge, `main` was `25de29e4e6f7f760fc1e02c44b32e713cc771748`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier frosted assistant sheet, mint and lavender chat bubbles, and outlined Chat/Reminders and header controls. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, and page context stay on that earlier sheet. No schema or flag change.
+
+## iPhone Stayblz AI keyboard, dictation, and page context
+Before merge, `main` was `2f982da5a5f0f4ace59fed0d3530646f34afe71b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the assistant sheet that stays pinned to the layout viewport, the composer that can keep its placeholder during iOS dictation, and page context without horse or stallion ids. No schema or flag change.
+
+## Getting started hides when complete
+Before merge, `main` was `630f2f6b35d1ec01e80aa73c883e053d78ba61d0`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the collapsed Getting started bar on Overview after all six steps are done. Incomplete checklists stay as they are. No schema or flag change.
+
+## Glass Aurora orb, compact bubble, and assistant sheet
+Before merge, `main` was `6227e949`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier CSS orb, full-width speech card, and full-height assistant drawer. No schema or flag change.
+
+## Barn Office mobile orb and connection toast
+Before merge, `main` was `930fe3ec776f6bac065ae203755c03035c7a696c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the floating 56px orb on Barn Office phones and the earlier connection-toast corner. No schema or flag change.
+
 ## Billing consent, fee quotes, and Anna exploration
 Parent is the Barn Office extras UI branch (`cursor/barn-billing-ui-fd67`). After a squash-merge, `git revert -m 1 <squash-sha>` restores fail-open paid-feature checks, the earlier Anna paywall-on-open, pay-link quotes only after a typed card, signed-in Pay now without a surcharge quote, autopay without a mandate dialog, late-fee approval without the preview amounts, and Billing without the profile authorization list. Missing backend routes still fail closed or stay quiet: consent load errors block paid actions, a missing quote or `GET /api/billing/consents` 404 leaves payment and Billing usable, and `passCardFees` is optional on older setup payloads. No feature flag is flipped.
 

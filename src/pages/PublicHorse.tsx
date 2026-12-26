@@ -23,6 +23,7 @@ import {
 } from "../share/horseLinks";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
 import { careerRaceCount, careerSourceLabel, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
@@ -33,7 +34,10 @@ import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
 import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
+import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
 import HorseProfileFacts from "./HorseProfileFacts";
+import StayblzScoreCard from "../stayblz/StayblzScoreCard";
+import { publicStayblzScore, type StayblzScoreView } from "../stayblz/stayblzScore";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -44,6 +48,14 @@ const CommunityHorseProfile = lazy(() => import("../components/horses/CommunityH
 export const HORSE_PAGE_TIMEOUT_MS = 15_000;
 const HISTORY_POLL_MS = 750;
 const HISTORY_POLL_CAP = 8;
+
+function historyHasUsableData(history: HorseHistory | null): boolean {
+  if (!history) return false;
+  if (history.races.length > 0) return true;
+  const career = history.profile?.career;
+  if (!career) return false;
+  return career.starts != null || career.wins != null || career.places != null || career.shows != null;
+}
 
 /**
  * /h/:id — a horse shared outside Stayblz.
@@ -75,6 +87,7 @@ export default function PublicHorse() {
   const [cardPedigree, setCardPedigree] = useState<HorseCardFacts>({});
   const [cardLookup, setCardLookup] = useState<"loading" | "done">(raceDataId ? "loading" : "done");
   const [workouts, setWorkouts] = useState<HorseWorkout[]>([]);
+  const [stayblzScore, setStayblzScore] = useState<StayblzScoreView | null>(null);
   const historyRef = useRef(history);
   historyRef.current = history;
 
@@ -82,8 +95,10 @@ export default function PublicHorse() {
     if (!isHorseShareId(id)) {
       setPhase("missing");
       setHorse(null);
+      setStayblzScore(null);
       return;
     }
+    setStayblzScore(null);
     const local = previewFromShareId(id);
     const controller = new AbortController();
     const apply = (body: unknown) => {
@@ -95,6 +110,7 @@ export default function PublicHorse() {
         dam: parsed.dam || local?.dam || "",
         breed: parsed.breed || local?.breed || "",
       });
+      setStayblzScore(publicStayblzScore(body, { sex: parsed.sex }));
       setPhase("ready");
       return true;
     };
@@ -185,8 +201,16 @@ export default function PublicHorse() {
           if (controller.signal.aborted) return;
           const parsed = parseHorseHistory(body);
           setHistory(parsed);
+          setStayblzScore((current) => current ?? publicStayblzScore(body, { sex: parsed?.sex || horse?.sex || "" }));
           setHistoryLoading(false);
-          if (!expired) setHistoryTimedOut(false);
+          const usable = historyHasUsableData(parsed) || historyHasUsableData(historyRef.current);
+          if (usable) {
+            window.clearTimeout(timeoutTimer);
+            expired = false;
+            setHistoryTimedOut(false);
+          } else if (!expired) {
+            setHistoryTimedOut(false);
+          }
           const refreshing = !!(parsed?.historyRefreshing || parsed?.profileRefreshing || parsed?.profile?.refreshing);
           if (refreshing && polls < HISTORY_POLL_CAP && !expired) {
             setProfileRefreshing(true);
@@ -194,7 +218,7 @@ export default function PublicHorse() {
             return;
           }
           stopRefresh();
-          if (refreshing) setHistoryTimedOut(true);
+          if (refreshing && !usable) setHistoryTimedOut(true);
         })
         .catch(() => {
           if (controller.signal.aborted) return;
@@ -322,7 +346,7 @@ export default function PublicHorse() {
         <CommunityHorseProfile
           view={view}
           loading={false}
-          racePending={raceDataId && (historyLoading || cardLookup !== "done")}
+          racePending={raceDataId && (historyLoading || cardLookup !== "done" || (profileRefreshing && view.races.length === 0))}
           banner={raceFollow ? <RaceFollowBanner /> : null}
           actions={
             <>
@@ -330,6 +354,15 @@ export default function PublicHorse() {
               <HorsePageShare horse={horse} history={history} claimCareer={claimCareer} />
             </>
           }
+        />
+        {stayblzScore ? <StayblzScoreCard view={stayblzScore} horseName={horse.name} expandable /> : null}
+        <HorseChallengeNominate
+          horseId={horse.id}
+          horseName={horse.name}
+          sireName={horse.sire}
+          canNominate={false}
+          signedIn={!!user}
+          publicPage
         />
       </Suspense>
     );
@@ -380,6 +413,7 @@ export default function PublicHorse() {
             destination={destination}
             search={location.search}
             historyPage={historyPage}
+            stayblzScore={stayblzScore}
           />
           {showHistory ? (
             <HorseProfileFacts
@@ -443,6 +477,7 @@ function HorseCard({
   destination,
   search,
   historyPage,
+  stayblzScore,
 }: {
   horse: HorseSharePreview;
   history: HorseHistory | null;
@@ -454,6 +489,7 @@ function HorseCard({
   destination: string;
   search: string;
   historyPage: boolean;
+  stayblzScore: StayblzScoreView | null;
 }) {
   const sire = horse.sire || history?.sire || claimPedigree.sire || cardPedigree.sire || "";
   const dam = horse.dam || history?.dam || claimPedigree.dam || cardPedigree.dam || "";
@@ -471,7 +507,6 @@ function HorseCard({
     ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(history?.profile?.sex) || horseSexLabel(claimSex)
     : displaySex(horse.sex);
   const facts = [breed, historyPage ? "" : sex, horse.age || (history?.profile?.age != null ? String(history.profile.age) : ""), horse.color || history?.color || history?.profile?.color].filter(Boolean).join(" · ");
-  const parents = [sire && `Sire ${sire}`, dam && `Dam ${dam}`, damSire && `Dam sire ${damSire}`].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
   const logCount = history ? careerRaceCount(history) : horse.logCount;
@@ -484,10 +519,10 @@ function HorseCard({
         <div className="ph-id">
           <span className={`ph-kicker${horse.raceData ? " is-race" : ""}`}>{horse.raceData ? "Race data" : "Horse"}</span>
           <h1>{horse.name}</h1>
+          <HorsePedigreeLine horse={{ sire, dam, damSire }} wrap />
           {historyPage && sex ? <p className="ph-sex-near">{sex}</p> : null}
           {facts && <p>{facts}</p>}
           {(currentTrainerName(horse.trainer, history) || horse.trainer) && <p>Trainer {currentTrainerName(horse.trainer, history) || horse.trainer}</p>}
-          {parents && <p>{parents}</p>}
         </div>
         <div className="ph-actions">
           {raceFollow ? <RaceHeroFollowButton /> : !signedIn ? <GuestHeroFollow destination={destination} search={search} name={horse.name} /> : null}
@@ -505,6 +540,15 @@ function HorseCard({
       {careerSourceLabel(stats.source, logCount, stats.starts) ? <p className="ph-log">{careerSourceLabel(stats.source, logCount, stats.starts)}</p> : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
       {raceFollow ? <RaceFollowBanner /> : null}
+      {stayblzScore ? <StayblzScoreCard view={stayblzScore} horseName={horse.name} expandable /> : null}
+      <HorseChallengeNominate
+        horseId={horse.id}
+        horseName={horse.name}
+        sireName={sire}
+        canNominate={false}
+        signedIn={signedIn}
+        publicPage
+      />
     </article>
   );
   return raceFollow ? <RaceFollowProvider horse={horse}>{card}</RaceFollowProvider> : card;

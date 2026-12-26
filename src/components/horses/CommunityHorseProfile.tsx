@@ -5,6 +5,7 @@ import "../../care/care.css";
 import "./community-horse.css";
 import type { CommunityHorseView } from "./communityHorseModel";
 import AboutTheSire from "./AboutTheSire";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 export default function CommunityHorseProfile({
   view,
@@ -78,6 +79,7 @@ export default function CommunityHorseProfile({
           <div className="cm-horse-title">
             <h1>{view.name}</h1>
           </div>
+          <HorsePedigreeLine horse={view} wrap />
           {view.subtitle ? <p className="cm-horse-sub">{view.subtitle}</p> : null}
           {actions ? <div className="ch-actions">{actions}</div> : null}
           <p className="care-badge is-muted">Unverified</p>
@@ -201,6 +203,8 @@ export default function CommunityHorseProfile({
                   </tbody>
                 </table>
               </div>
+            ) : racePending ? (
+              <p className="ch-empty" role="status">Loading race history…</p>
             ) : (
               <p className="ch-empty">No finished races are on the public record for {view.name} yet.</p>
             )}

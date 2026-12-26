@@ -5,6 +5,7 @@ import SectionNav from "../components/SectionNav";
 import TestModeNotice from "../components/billing/TestModeNotice";
 import { useLoad } from "../components/billing/useLoad";
 import { useStableBilling } from "../components/billing/stable/stableBillingApi";
+import ConnectReadinessCard from "../components/billing/stable/ConnectReadinessCard";
 import FinanceDashboard from "../components/billing/stable/FinanceDashboard";
 import StableInvoices from "../components/billing/stable/StableInvoices";
 import InvoiceEditor from "../components/billing/stable/InvoiceEditor";
@@ -15,23 +16,34 @@ import ClientDetail from "../components/billing/stable/ClientDetail";
 import StablePayouts from "../components/billing/stable/StablePayouts";
 import StableSetup from "../components/billing/stable/StableSetup";
 import BankProfit from "../components/billing/stable/BankProfit";
-import AnnaPanel from "../components/billing/stable/AnnaPanel";
 import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
 import AskAnnaHow from "../components/billing/stable/AskAnnaHow";
 import { useFeatureGate, useFeatures } from "../features/flags";
+import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
 
 const SECTIONS = [
-  { to: "/workspace/billing", label: "Overview" },
+  { to: "/workspace/billing", label: "Overview", highlight: "billing" },
   // Clients second (user, 2026-12-01): it's what Barn office users open most.
-  { to: "/workspace/billing/clients", label: "Clients" },
-  { to: "/workspace/billing/invoices", label: "Invoices" },
-  { to: "/workspace/billing/charges", label: "Charges" },
-  { to: "/workspace/billing/payouts", label: "Payouts" },
-  { to: "/workspace/billing/settings", label: "Settings" },
+  { to: "/workspace/billing/clients", label: "Clients", highlight: "clients" },
+  { to: "/workspace/billing/invoices", label: "Invoices", highlight: "invoices" },
+  { to: "/workspace/billing/charges", label: "Charges", highlight: "charges" },
+  { to: "/workspace/billing/payouts", label: "Payouts", highlight: "payouts" },
+  { to: "/workspace/billing/settings", label: "Settings", highlight: "settings" },
 ];
+
+function BooksSkeleton() {
+  return (
+    <div className="bl-books-skel" role="status" aria-label="Loading your books">
+      <span />
+      <span />
+      <span />
+      <span />
+    </div>
+  );
+}
 
 function ClientRoute() {
   const { id = "" } = useParams();
@@ -79,7 +91,18 @@ export default function StableBilling() {
   const bankOn = flags.bankLink;
   const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Bank & profitability" }] : SECTIONS;
   const allowed = active?.role === "owner" || active?.role === "manager";
-  const overview = useLoad(() => (allowed ? billing.overview() : Promise.resolve(null)), [billing, allowed]);
+  const overviewKey = billingOverviewVisitKey(billing.stableId);
+  const overview = useLoad(
+    () =>
+      allowed
+        ? billing.overview().then((body) => {
+            rememberVisit(overviewKey, body);
+            return body;
+          })
+        : Promise.resolve(null),
+    [billing.stableId, allowed, overviewKey],
+    () => (allowed ? peekVisit(overviewKey) ?? null : null),
+  );
 
   // Links from alerts carry ?stable=<id>: open that stable if it's one of yours.
   const wanted = params.get("stable");
@@ -123,6 +146,7 @@ export default function StableBilling() {
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna
           </button>
+          <span className="anna-orb-slot" data-barn-orb-slot="" />
         </div>
       ) : null}
       <TestModeNotice />
@@ -139,9 +163,10 @@ export default function StableBilling() {
           index
           element={
             <>
+              <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
               {flags.quickbooksImport ? <QuickbooksImport /> : null}
               {flags.barnAssistant ? <BarnBillingExtras /> : null}
-              {data ? <FinanceDashboard data={data} /> : !overview.error ? <p className="bl-muted" role="status">Loading your books…</p> : null}
+              {data ? <FinanceDashboard data={data} /> : !overview.error ? <BooksSkeleton /> : null}
             </>
           }
         />
@@ -151,14 +176,21 @@ export default function StableBilling() {
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />
-        <Route path="payouts" element={<StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />} />
+        <Route
+          path="payouts"
+          element={
+            <>
+              <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
+              <StablePayouts role={active?.role ?? "member"} hasPayoutBank={!!data?.merchant?.payout?.last4} merchant={data?.merchant ?? null} />
+            </>
+          }
+        />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
         <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
       </Routes>
-      {flags.barnAssistant ? <AnnaPanel /> : null}
     </div>
   );
 }
