@@ -21,6 +21,7 @@ import {
 } from "./options";
 import { PhotoCredit, sourcedStallionPhoto } from "./listing";
 import { StallionPhoto } from "./StallionCard";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import type { StallionProfile } from "./types";
 
@@ -142,6 +143,7 @@ export default function ComparePage({ signedIn }: { signedIn: boolean }) {
         </div>
       ) : (
         <section className="st-panel gx-glass">
+          <StallionPricingDisclaimer variant="banner" />
           <div className="st-table-wrap">
             <table className="st-table st-compare">
               <thead>

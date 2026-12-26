@@ -4,6 +4,7 @@ import { useAuth } from "../../auth";
 import { canUse } from "../account/roles";
 import ClaimDialog, { ClaimOffer } from "./ClaimDialog";
 import StallionCard from "./StallionCard";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import { stallionsApi } from "./api";
 import { isKnownBreed } from "./breeds";
@@ -216,6 +217,7 @@ export default function FarmPage({ signedIn }: { signedIn: boolean }) {
           <p className="st-count-line" role="status">
             {state.loading ? "Loading…" : <strong>{farm.total.toLocaleString("en-US")} {farm.total === 1 ? "stallion" : "stallions"}</strong>}
           </p>
+          <StallionPricingDisclaimer variant="banner" />
           <ul className={`st-grid${state.loading ? " is-loading" : ""}`}>
             {state.list.map((s) => {
               const compare = tray(isKnownBreed(s.breed) ? s.breed : "other");

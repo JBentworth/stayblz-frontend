@@ -9,6 +9,7 @@ import { stallionsApi } from "./api";
 import { FarmContactList, HELD_NOTICE, isUnclaimed } from "./listing";
 import MareFields, { emptyMare } from "./MareFields";
 import { MARE_STATUS, METHODS, labelOf } from "./options";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import type { FarmContact, MareDraft, SavedMare, StallionProfile } from "./types";
 
 const thisYear = new Date().getFullYear();
@@ -183,6 +184,7 @@ export default function RequestDialog({ stallion, onClose }: { stallion: Stallio
           <textarea rows={5} maxLength={1000} value={form.message} disabled={busy} onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))} />
           <small className="st-muted">{1000 - form.message.length} characters left</small>
         </label>
+        <StallionPricingDisclaimer />
         <p className="st-muted">
           {unclaimed
             ? "If this farm isn't on Stayblz yet, the request is saved and you get the farm's phone, email and website instead of a chat."
