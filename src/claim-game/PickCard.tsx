@@ -244,13 +244,23 @@ function RequirementPill({ badge, open, onToggle }: { badge: RequirementBadge; o
   );
 }
 
+function meterPhraseAddsContext(phrase: string, score: number | null, label: string): boolean {
+  const text = phrase.replace(/\s+/g, " ").trim();
+  if (!text) return false;
+  if (/^overall\b/i.test(text)) return false;
+  if (label && text.toLowerCase() === label.toLowerCase()) return false;
+  if (score != null && (text === `${score} / 100` || text === String(score))) return false;
+  return true;
+}
+
 function ValueMeter({ entry }: { entry: ClaimEntry }) {
   const view = stayblzScoreViewFor(entry, factorRowsFor(entry));
   const commercial = commercialValueView(entry);
+  const phrase = view && meterPhraseAddsContext(view.poolRank, view.score, view.label) ? view.poolRank : "";
   if (!view && !commercial) return null;
   return (
     <div className={`cg-value-strip${view ? ` is-tier-${view.tier}` : ""}${commercial ? " has-commercial" : ""}`}>
-      {view ? <StayblzScoreCard view={view} horseName={entry.horseName} compact /> : null}
+      {view ? <StayblzScoreCard view={{ ...view, poolRank: phrase }} horseName={entry.horseName} compact /> : null}
       {commercial ? (
         <div className={`cg-commercial${commercial.pending ? " is-pending" : ""}`}>
           <p className="cg-micro">Est. commercial value</p>
@@ -478,8 +488,8 @@ export default function PickCard({
       <BlackTypeBlock entry={entry} />
       {strip.length ? <PickStrip parts={strip} /> : null}
       {entry.track ? <TrackTrainers track={entry.track} /> : null}
-      <section className="cg-why" aria-label={`Why claim ${entry.horseName}`}>
-        <p className="cg-micro">Why claim this horse</p>
+      <section className="cg-why" aria-label={`${openRace ? "Why watch" : "Why claim"} ${entry.horseName}`}>
+        <p className="cg-micro">{openRace ? "Why watch this horse" : "Why claim this horse"}</p>
         <div className="cg-callouts">
           <CalloutGroup title="What's good" items={goods} tone="good" />
           <CalloutGroup title="Watch-outs" items={watchOuts} tone="watch" />

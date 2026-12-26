@@ -36,7 +36,7 @@ const dannyEntry = {
   isOptionalClaiming: true,
   track: "Sample Park",
   raceNumber: "7",
-  raceDate: "2026-12-20",
+  raceDate: "2026-12-27",
   postTimeLocal: "2:15 PM",
   postTimeZone: "PT",
   reEntered: true,
@@ -109,7 +109,7 @@ async function install(page: Page, mode: "gate" | "pay" | "board" | "empty" | "c
       const body = route.request().postDataJSON() as Record<string, unknown>;
       const item = {
         id: "watch-1",
-        horseKey: "sample-claimer|2026-12-20|sample-park",
+        horseKey: "sample-claimer|2026-12-27|sample-park",
         horseName: body.horseName,
         raceDate: body.raceDate ?? dannyEntry.raceDate,
         raceNumber: body.raceNumber ?? dannyEntry.raceNumber,
@@ -177,45 +177,26 @@ async function tapsAndOverflow(page: Page) {
   expect(box.small, box.small.join("\n")).toEqual([]);
 }
 
-test("the gate shows $99/month and records consent", async ({ page }) => {
-  const api = await install(page, "gate");
+test("free Claim Game opens without a $99 paywall", async ({ page }) => {
+  await install(page, "gate");
   await page.goto("/claim-game");
   await expect(page.getByRole("heading", { name: "Claim Game", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
-  await expect(page.locator(".cg-price")).toHaveText("$99/month");
-  await expect(page.getByText("Stayblz subscription", { exact: true })).toBeVisible();
-  await expect(page.getByText("Cancel anytime.")).toBeVisible();
-  for (const title of [
-    "Daily US & Canada Entries & Results Scan",
-    "Deep Pedigree & Broodmare Scouting",
-    "Honest Verification Flags",
-    "Barn Shortlist & Management Dashboard",
-    "One-Tap Virtual Stayblz Tracking",
-  ]) {
-    await expect(page.getByRole("heading", { name: title, level: 3 })).toBeVisible();
-  }
-  await expect(page.getByText("$50k+", { exact: true })).toBeVisible();
-  await expect(page.getByText("Not checked", { exact: true })).toBeVisible();
-  await expect(page.getByText("Dismissed", { exact: true })).toBeVisible();
-  const unlock = page.getByRole("button", { name: "Unlock Claim Game" });
-  await expect(unlock).toBeDisabled();
-  await expect(page.locator(".cg-go")).toHaveCount(1);
-  await themesAndWidths(page);
-  await page.getByRole("checkbox", { name: /I agree/ }).click();
-  await unlock.click();
-  await expect.poll(() => api.consentPosts).toEqual([{ accepted: true, consentVersion: "2026-12-18" }]);
+  await expect(page.getByText("$99/month")).toHaveCount(0);
+  await expect(page.getByText("billed monthly")).toHaveCount(0);
+  await expect(page.getByText("Claim Game is free right now while we refine it.")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Top 20 Picks" })).toBeVisible();
-  await expect(page.locator(".cg-price")).toHaveCount(0);
+  await page.getByRole("button", { name: "What's included" }).click();
+  await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
+  await expect(page.getByText("Daily US & Canada Entries & Results Scan")).toBeVisible();
+  await themesAndWidths(page);
 });
 
-test("a missing card goes to billing and comes back to Claim Game", async ({ page }) => {
+test("a missing card still opens free Claim Game", async ({ page }) => {
   await install(page, "pay");
   await page.goto("/claim-game");
-  await expect(page.locator(".cg-price")).toHaveText("$99/month");
-  const add = page.getByRole("link", { name: "Add a card or bank account" });
-  await expect(add).toHaveAttribute("href", "/billing/methods?returnTo=/claim-game");
-  await expect(page.locator(".cg-go")).toHaveCount(1);
-  await themesAndWidths(page);
+  await expect(page.getByText("$99/month")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add a card or bank account" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Top 20 Picks" })).toBeVisible();
 });
 
 test("Danny's report is manageable and stays inside the viewport", async ({ page }) => {
@@ -268,7 +249,7 @@ test("the first Danny report is not invented", async ({ page }) => {
 test("complimentary access skips the paywall", async ({ page }) => {
   await install(page, "comp");
   await page.goto("/claim-game");
-  await expect(page.getByText("Complimentary access")).toBeVisible();
+  await expect(page.getByText("Free while we refine it")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Top 20 Picks" })).toBeVisible();
   await expect(page.getByText("Sample Claimer")).toBeVisible();
   await expect(page.locator(".cg-price")).toHaveCount(0);
@@ -276,7 +257,7 @@ test("complimentary access skips the paywall", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Add a card or bank account" })).toHaveCount(0);
   await page.getByRole("button", { name: "What's included" }).click();
   await expect(page.getByRole("heading", { name: "Daily US & Canada Entries & Results Scan", level: 3 })).toBeVisible();
-  await expect(page.getByText("No subscription charge on this account.")).toBeVisible();
+  await expect(page.locator(".cg-copy").filter({ hasText: "Claim Game is free right now while we refine it." })).toBeVisible();
   await expect(page.locator(".cg-price")).toHaveCount(0);
   await themesAndWidths(page);
 });

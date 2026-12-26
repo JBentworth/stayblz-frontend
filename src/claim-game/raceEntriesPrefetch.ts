@@ -4,40 +4,27 @@ import { claimApi } from "./api";
 import { parseBoard, type ClaimBoard } from "./parse";
 import {
   DEFAULT_RACE_ENTRIES_QUERY,
-  DEFAULT_RACE_PAGE_SIZE,
-  RACE_PAGE_SIZES,
+  raceChoiceFromSearch,
   raceEntriesQuery,
   type RaceEntriesQuery,
-  type RacePageSize,
-  type RaceSort,
 } from "./raceEntryRules";
+import { raceEntriesQueryFromView, raceEntriesSearchForReturn, readRaceEntriesView } from "./raceEntrySearch";
 
-/** Warm Race Entries answers stay reusable for one minute, including after the tab unmounts. */
-export const RACE_ENTRIES_CACHE_TTL_MS = 60_000;
+/** Warm Race Entries answers stay reusable across a horse-profile visit, including after the tab unmounts. */
+export const RACE_ENTRIES_CACHE_TTL_MS = 10 * 60_000;
 
 type CacheHit = { at: number; board: ClaimBoard };
 
 const boards = new Map<string, CacheHit>();
 const inflight = new Map<string, Promise<ClaimBoard | null>>();
 
-function readPageSize(raw: string | null): RacePageSize {
-  const size = Number(raw);
-  return (RACE_PAGE_SIZES as readonly number[]).includes(size) ? (size as RacePageSize) : DEFAULT_RACE_PAGE_SIZE;
-}
-
-function readPage(raw: string | null): number {
-  const page = Number.parseInt(raw || "1", 10);
-  return Number.isFinite(page) && page > 0 ? page : 1;
-}
-
-/** Default Race Entries query from the current address, matching the first paint. */
+/** Race Entries query from the current address, matching the first paint. */
 export function raceEntriesQueryFromSearch(params: URLSearchParams): RaceEntriesQuery {
-  const pageSize = readPageSize(params.get("perPage"));
-  const page = readPage(params.get("page"));
+  const viewParams = raceEntriesSearchForReturn(params);
+  const view = readRaceEntriesView(viewParams);
   return {
-    limit: pageSize,
-    offset: (page - 1) * pageSize,
-    sort: "hottest" as RaceSort,
+    ...raceEntriesQueryFromView(view),
+    ...raceChoiceFromSearch(viewParams),
   };
 }
 
@@ -64,7 +51,7 @@ function writeModuleBoard(query: RaceEntriesQuery, board: ClaimBoard) {
   boards.set(raceEntriesCacheKey(query), { at: Date.now(), board });
 }
 
-/** Last good board payload for this query, if the 60s cache still holds it. */
+/** Last good board payload for this query, if the warm cache still holds it. */
 export function peekRaceEntriesBoard(query: RaceEntriesQuery): ClaimBoard | null {
   const held = readModuleBoard(query);
   if (held) return held;
@@ -80,7 +67,7 @@ export function rememberRaceEntriesBoard(query: RaceEntriesQuery, board: ClaimBo
 }
 
 /**
- * Load one Race Entries page. A fresh 60s cache hit returns immediately.
+ * Load one Race Entries page. A fresh warm-cache hit returns immediately.
  * In-flight reads are shared, and a tab unmount does not cancel the shared request.
  */
 export function forgetRaceEntriesBoard(query: RaceEntriesQuery) {

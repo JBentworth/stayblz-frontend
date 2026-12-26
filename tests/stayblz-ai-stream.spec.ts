@@ -400,9 +400,11 @@ test("header mute uses a monochrome speaker icon and voice turns start unmuted",
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   const mute = drawer.getByRole("button", { name: "Mute voice" });
   await expect(mute).toBeVisible();
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
   await expect(mute.locator("svg")).toHaveCount(1);
   await expect(mute).not.toContainText("🔊");
   await mute.click();
+  await expect(drawer.getByRole("button", { name: "Unmute voice" })).toHaveAttribute("aria-pressed", "true");
   await expect(drawer.getByRole("button", { name: "Unmute voice" }).locator("svg")).toHaveCount(1);
   await drawer.getByRole("button", { name: "Start voice conversation" }).click();
   await expect(drawer.getByRole("button", { name: "Mute voice" })).toBeVisible();
@@ -542,6 +544,7 @@ test("muted replies skip auto-playback and never show the voice error toast", as
   await drawer.getByRole("button", { name: "Got it" }).click();
   await drawer.getByRole("button", { name: "Mute voice" }).click();
   await expect(drawer.getByRole("button", { name: "Unmute voice" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Unmute voice" })).toHaveAttribute("aria-pressed", "true");
   for (const [index, reply] of replies.entries()) {
     await drawer.getByLabel("Ask Stayblz AI").fill(`Prompt ${index + 1}`);
     await drawer.getByRole("button", { name: "Send", exact: true }).click();

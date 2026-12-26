@@ -40,12 +40,18 @@ interface AuthState {
   /** True while the startup /api/auth/session check is still in flight. */
   restoring: boolean;
   restoreError: string;
+  /** True after the person asked to open log in from the reconnect screen. */
+  preferLogin: boolean;
   login: (username: string, password: string, remember?: boolean) => Promise<User>;
   /** A passkey (or any in-page sign-in) already set the session cookie. */
   finishSignIn: (user: User, token?: string | null) => void;
   /** Signs out this device, or every device when `everywhere` is true. */
   logout: (everywhere?: boolean) => Promise<void>;
   acceptUser: (user: User | null) => void;
+  /** Re-runs the startup session check after a transient restore failure. */
+  retryRestore: () => void;
+  /** Leave the reconnect screen and open log in, without treating the last hint as signed out. */
+  chooseDifferentAccount: () => void;
 }
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
@@ -61,8 +67,18 @@ function isAbort(error: unknown) {
 
 /** A restart or dropped socket can be retried. A timeout or abort must not start a second overlapping check. */
 function waking(error: unknown) {
-  return error instanceof ApiError && error.code !== "timeout" && (error.status === 0 || error.code === "server_unavailable");
+  if (!(error instanceof ApiError) || error.code === "timeout") return false;
+  return (
+    error.status === 0 ||
+    error.code === "server_unavailable" ||
+    error.status === 502 ||
+    error.status === 503 ||
+    error.status === 504
+  );
 }
+
+const RESTORE_ERROR =
+  "We couldn't reach Stayblz to check your sign-in. Wait a moment and reload, or log in again.";
 
 async function checkSession(): Promise<SessionRestore> {
   // public/boot.js may have asked already, while the app was downloading. Wait for that same request.
@@ -138,44 +154,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(() => sessionHint() !== "out" && !cached);
   const [restoring, setRestoring] = useState(() => sessionHint() !== "out");
   const [restoreError, setRestoreError] = useState("");
+  const [preferLogin, setPreferLogin] = useState(false);
   const epoch = useRef(0);
   const optimistic = useRef(!!cached);
+  const applyRestore = useCallback(
+    (start: number, cancelled: () => boolean) => {
+      void restoreSessionOnce()
+        .then((response) => {
+          if (cancelled() || epoch.current !== start) return;
+          rememberSession(true);
+          // Only a time the server gave (the /me fallback doesn't say): unknown = the keeper checks soon.
+          if (typeof response.passSeconds === "number") markPass(response.passSeconds);
+          setUser(response.user);
+          optimistic.current = false;
+          setRestoreError("");
+          setPreferLogin(false);
+        })
+        .catch((error: unknown) => {
+          if (cancelled() || epoch.current !== start) return;
+          const signedOut = error instanceof ApiError && error.status === 401;
+          // Only a real "not signed in" answer is remembered; a server we couldn't reach says nothing.
+          if (signedOut) {
+            rememberSession(false);
+            setUser(null);
+            optimistic.current = false;
+            setRestoreError("");
+            setPreferLogin(false);
+          } else if (!optimistic.current) {
+            setRestoreError(RESTORE_ERROR);
+          }
+        })
+        .finally(() => {
+          if (cancelled() || epoch.current !== start) return;
+          setLoading(false);
+          setRestoring(false);
+        });
+    },
+    [setUser],
+  );
   useEffect(() => {
     let cancelled = false;
-    const start = epoch.current;
-    void restoreSessionOnce()
-      .then((response) => {
-        if (cancelled || epoch.current !== start) return;
-        rememberSession(true);
-        // Only a time the server gave (the /me fallback doesn't say): unknown = the keeper checks soon.
-        if (typeof response.passSeconds === "number") markPass(response.passSeconds);
-        setUser(response.user);
-        optimistic.current = false;
-        setRestoreError("");
-      })
-      .catch((error: unknown) => {
-        if (cancelled || epoch.current !== start) return;
-        const signedOut = error instanceof ApiError && error.status === 401;
-        // Only a real "not signed in" answer is remembered; a server we couldn't reach says nothing.
-        if (signedOut) {
-          rememberSession(false);
-          setUser(null);
-          optimistic.current = false;
-        }
-        if (!signedOut && !optimistic.current)
-          setRestoreError(
-            "We couldn't reach Stayblz to check your sign-in. Wait a moment and reload, or log in again.",
-          );
-      })
-      .finally(() => {
-        if (cancelled) return;
-        setLoading(false);
-        setRestoring(false);
-      });
+    applyRestore(epoch.current, () => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [setUser]);
+  }, [applyRestore]);
+  const retryRestore = useCallback(() => {
+    setRestoring(true);
+    applyRestore(epoch.current, () => false);
+  }, [applyRestore]);
+  const chooseDifferentAccount = useCallback(() => {
+    setPreferLogin(true);
+  }, []);
   const finishSignIn = useCallback((next: User, token?: string | null) => {
     ++epoch.current;
     setToken(token ?? null);
@@ -183,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     markPass();
     setUser(next);
     setRestoreError("");
+    setPreferLogin(false);
     setLoading(false);
     setRestoring(false);
   }, [setUser]);
@@ -193,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // No markPass() here: saving a profile or "View as" returns the user but doesn't renew the pass.
     setUser(next);
     setRestoreError("");
+    setPreferLogin(false);
   }, [setUser]);
   // Signed in: renew the pass before it runs out. Signed out: stop.
   const signedInId = user?.id ?? "";
@@ -209,6 +241,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       restoring,
       restoreError,
+      preferLogin,
+      retryRestore,
+      chooseDifferentAccount,
       finishSignIn,
       login: async (username, password, remember = true) => {
         const start = ++epoch.current;
@@ -223,6 +258,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         markPass();
         setUser(response.user);
         setRestoreError("");
+        setPreferLogin(false);
         setRestoring(false);
         return response.user;
       },
@@ -239,10 +275,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(null);
         rememberSession(false);
         setUser(null);
+        setRestoreError("");
+        setPreferLogin(false);
       },
       acceptUser,
     }),
-    [user, loading, restoring, restoreError, acceptUser, finishSignIn],
+    [user, loading, restoring, restoreError, preferLogin, retryRestore, chooseDifferentAccount, acceptUser, finishSignIn],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

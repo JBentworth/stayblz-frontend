@@ -6,6 +6,8 @@ export { clearApiGetCache };
 
 const TOKEN_KEY = "stayblz.token";
 let memoryToken: string | null = null;
+/** Vite fills this in the browser. Node unit tests import this file without Vite, so treat a missing env as local. */
+const viteEnv = import.meta.env as ImportMetaEnv | undefined;
 
 export function getToken(): string | null {
   if (memoryToken) return memoryToken;
@@ -49,9 +51,9 @@ export class ApiError extends Error {
 
 // Production uses the same-origin /api proxy for HttpOnly session cookies.
 // VITE_API_URL only overrides the API host during local development.
-export const API_BASE = import.meta.env.PROD
+export const API_BASE = viteEnv?.PROD
   ? ""
-  : (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
+  : (viteEnv?.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
 
 /** Friendly words for failures. Raw server or browser errors are never shown. What each one means: /status. */
 export const friendly = {
@@ -114,26 +116,58 @@ function timeoutSignal(ms: number, outer?: AbortSignal | null) {
 let refreshPending: Promise<boolean> | null = null;
 /** The server said no to the last renewal (signed out elsewhere, cookie gone): not worth asking again. */
 export let renewRefused = false;
-/**
- * Renews the one-hour sign-in pass from the refresh cookie. One renewal at a time for the whole page;
- * `true` = renewed. Used after a 401 and, ahead of time, by sessionKeeper.ts (so most requests never see a 401).
- */
-export function renewPass(): Promise<boolean> {
-  if (!refreshPending)
-    refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
+/** A restarting API should not hang the signed-in tab on an unbounded refresh. */
+export const RENEW_TIMEOUT_MS = 9_000;
+/** One short wait before the single retry, so a proxy 502 can clear without logging anyone out. */
+export const RENEW_RETRY_MS = 1_300;
+
+type RenewAttempt = "ok" | "refused" | "transient" | "failed";
+
+function transientRenewStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+async function attemptRenew(): Promise<RenewAttempt> {
+  const limit = timeoutSignal(RENEW_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${API_BASE}/api/auth/refresh`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-    })
-      .then((response) => {
-        if (response.ok) markPass();
-        renewRefused = response.status === 401;
-        return response.ok;
-      })
-      .catch(() => false)
-      .finally(() => {
-        refreshPending = null;
-      });
+      signal: limit.signal,
+    });
+    if (response.ok) {
+      markPass();
+      renewRefused = false;
+      return "ok";
+    }
+    renewRefused = response.status === 401;
+    if (response.status === 401) return "refused";
+    return transientRenewStatus(response.status) ? "transient" : "failed";
+  } catch {
+    // Network drop or the bounded timeout: worth one retry. Do not treat this as a real sign-out.
+    return "transient";
+  } finally {
+    limit.done();
+  }
+}
+
+/**
+ * Renews the one-hour sign-in pass from the refresh cookie. One renewal at a time for the whole page;
+ * `true` = renewed. Used after a 401 and, ahead of time, by sessionKeeper.ts (so most requests never see a 401).
+ * A 502/503/504, timeout, or network error retries once. A real 401 is final (`renewRefused`).
+ */
+export function renewPass(): Promise<boolean> {
+  if (!refreshPending)
+    refreshPending = (async () => {
+      const first = await attemptRenew();
+      if (first === "ok") return true;
+      if (first !== "transient") return false;
+      await pause(RENEW_RETRY_MS);
+      return (await attemptRenew()) === "ok";
+    })().finally(() => {
+      refreshPending = null;
+    });
   return refreshPending;
 }
 function pause(ms: number, signal?: AbortSignal | null) {
