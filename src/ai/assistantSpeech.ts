@@ -35,6 +35,29 @@ let audioContext: AudioContext | null = null;
 let speechGeneration = 0;
 let speechMuted = false;
 
+const MUTE_KEY = "stayblz.ai.orb-mute";
+
+export function readMuted(): boolean {
+  try {
+    return sessionStorage.getItem(MUTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeMuted(muted: boolean) {
+  speechMuted = muted;
+  try {
+    sessionStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+  } catch {
+    /* Storage blocked: mute stays in memory for this page. */
+  }
+}
+
+function playbackMuted() {
+  return speechMuted || readMuted();
+}
+
 function scheduleSpeech(fn: () => void, wait: number) {
   if (typeof window === "undefined") {
     fn();
@@ -57,11 +80,11 @@ function clearSpeechTimers() {
 }
 
 export function isSpeechMuted() {
-  return speechMuted;
+  return playbackMuted();
 }
 
 export function setSpeechMuted(muted: boolean) {
-  speechMuted = muted;
+  writeMuted(muted);
   if (muted) cancelSpeechPlayback();
 }
 
@@ -117,7 +140,7 @@ function stopKeepAlive() {
 }
 
 function startKeepAlive() {
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  if (typeof window === "undefined" || !window.speechSynthesis || playbackMuted()) return;
   stopKeepAlive();
   keepAliveTimer = window.setInterval(() => {
     try {
@@ -209,7 +232,7 @@ export function stopSpeaking() {
 }
 
 export function unlockSpeech() {
-  if (typeof window === "undefined" || speechMuted) return;
+  if (typeof window === "undefined" || playbackMuted()) return;
   unlockAudioContext();
   if (!window.speechSynthesis) return;
   try {
@@ -227,7 +250,7 @@ export function unlockSpeech() {
 }
 
 function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
-  if (speechMuted || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
+  if (playbackMuted() || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
     onEnd?.();
     return;
   }
@@ -248,12 +271,12 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
     }
     releaseUtterance(utterance);
     if (!heldUtterances.length) stopKeepAlive();
-    if (token !== speechGeneration || speechMuted) {
+    if (token !== speechGeneration || playbackMuted()) {
       onEnd?.();
       return;
     }
     if (failed) {
-      if (onFail) onFail();
+      if (onFail && !playbackMuted()) onFail();
       else onEnd?.();
       return;
     }
@@ -267,6 +290,10 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
   utterance.onend = () => finish(false);
   utterance.onerror = () => finish(true);
   try {
+    if (playbackMuted()) {
+      finish(false);
+      return;
+    }
     window.speechSynthesis.cancel();
     window.speechSynthesis.resume();
     startKeepAlive();
@@ -277,14 +304,14 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
 }
 
 export function speakReply(text: string, onEnd?: () => void, onFail?: () => void) {
-  if (speechMuted || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
+  if (playbackMuted() || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
     onEnd?.();
     return;
   }
   const token = speechGeneration;
   const chunks = chunkSpeech(text);
   const speakChunk = (index: number) => {
-    if (token !== speechGeneration || speechMuted) {
+    if (token !== speechGeneration || playbackMuted()) {
       onEnd?.();
       return;
     }
@@ -297,7 +324,7 @@ export function speakReply(text: string, onEnd?: () => void, onFail?: () => void
       chunk,
       () => speakChunk(index + 1),
       () => {
-        if (token !== speechGeneration || speechMuted) {
+        if (token !== speechGeneration || playbackMuted()) {
           onEnd?.();
           return;
         }
@@ -365,7 +392,7 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
   let generation = 0;
 
   const speakNext = () => {
-    if (closed || speechMuted) return;
+    if (closed || playbackMuted()) return;
     if (typeof window === "undefined" || !window.speechSynthesis) {
       waiting.length = 0;
       speaking = false;
@@ -390,7 +417,7 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
         },
         () => {
           if (closed || token !== generation) return;
-          if (!speechMuted) onFail?.();
+          if (!playbackMuted()) onFail?.();
           speakNext();
         },
       );
@@ -403,13 +430,13 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
   return {
     enqueue(text: string) {
       const said = text.trim();
-      if (!said || closed || speechMuted) return;
+      if (!said || closed || playbackMuted()) return;
       flushed = false;
       waiting.push(said);
       if (!speaking) speakNext();
     },
     flush(text?: string) {
-      if (closed || speechMuted) return;
+      if (closed || playbackMuted()) return;
       const rest = text?.trim();
       if (rest) waiting.push(...chunkSpeech(rest));
       flushed = true;
@@ -427,24 +454,6 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
       return speaking || waiting.length > 0;
     },
   };
-}
-
-const MUTE_KEY = "stayblz.ai.orb-mute";
-
-export function readMuted(): boolean {
-  try {
-    return sessionStorage.getItem(MUTE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeMuted(muted: boolean) {
-  try {
-    sessionStorage.setItem(MUTE_KEY, muted ? "1" : "0");
-  } catch {
-    /* Storage blocked: mute stays in memory for this page. */
-  }
 }
 
 speechMuted = readMuted();

@@ -280,6 +280,11 @@ html[data-theme="dark"] .ai-orb.ai-ask {
   font-size: 1rem;
   font-weight: 700;
 }
+.ai-orb-pill-btn.is-muted,
+.ai-orb-pill-btn[aria-pressed="true"] {
+  background: rgba(31, 31, 31, 0.12);
+  color: #1f1f1f;
+}
 .ai-orb-pill-close {
   min-width: 36px;
   padding: 0 8px;
