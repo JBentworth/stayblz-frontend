@@ -1,7 +1,7 @@
 # Rollback
 
 ## Transient session reconnect
-Before merge, `main` was `538b764ab66a71b82862fa73d5a18dd9ef5047b8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores unbounded `renewPass()` with no retry, and a transient `/api/auth/session` 502/503/504 or timeout that drops a signed-in hint straight to the log in page. Real 401 / `signedOut` still opens log in. The AQHA Sign CSP fix on that `main` stays. No schema, flag, or production data change.
+Before merge, `main` was `48244ac3b2cee67a0b1b90865fcd13ef6dbae20a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores unbounded `renewPass()` with no retry, and a transient `/api/auth/session` 502/503/504 or timeout that drops a signed-in hint straight to the log in page. Real 401 / `signedOut` still opens log in. The AQHA Sign CSP fix and muted Stayblz AI playback fix on that `main` stay. No schema, flag, or production data change.
 
 ## Claim Game pick card photos
 Before merge, `main` was `8da93b87a9886335f963f17a933b23c267a2cfda`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game pick cards with the Stayblz Score layout and no horse thumbnail or photo-credit control. Picks payloads without `photo` already render the earlier header. No schema, flag, or production data change.
