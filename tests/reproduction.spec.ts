@@ -881,8 +881,9 @@ test("foaling calendar highlights live foaling dates and jumps to the next foali
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=foaling&view=calendar");
   await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "Next Foaling" }).click();
+  await expect(page.getByRole("tab", { name: "Month-by-Month" })).toBeVisible();
   await expect(page.locator(".rp-cal-month")).toHaveText("February 2028");
+  await page.getByRole("button", { name: "Jump to February 2028" }).click();
   await expect(page.getByText("LIVE FOALING DATE").first()).toBeVisible();
   await expect(page.getByText("In foal to Dash stallion").first()).toBeVisible();
   await expect(page.getByText("Bred Mar 1, 2027").first()).toBeVisible();
@@ -908,12 +909,46 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   await page.getByRole("button", { name: "Foaling" }).click();
   await page.getByRole("tab", { name: "Calendar" }).click();
   await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible();
-  await page.getByRole("button", { name: "Next Foaling" }).click();
+  await expect(page.getByRole("tab", { name: "Month-by-Month" })).toBeVisible();
+  await expect(page.locator(".rp-cal-month")).toHaveText("February 2028");
   await expect(page.locator(".rp-cal-agenda").getByText("LIVE FOALING DATE").first()).toBeVisible();
+  await expect(page.locator(".rp-cal-agenda").getByText("Client Mare").first()).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.locator(".rp-cal-agenda").getByText("10 days out").first()).toBeVisible();
   await expect(page.locator(".rp-cal-agenda").getByText("3 days out")).toHaveCount(0);
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("tab", { name: "Master Schedule" }).click();
+  const card = page.locator(".rp-schedule-card").filter({ hasText: "Silver Mare" });
+  await expect(card.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
+  await expect(card.getByText("Client Mare")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Open mare" })).toBeVisible();
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("foaling master schedule searches, filters, and shows client mare dates", async ({ page }) => {
+  await mockCalendars(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=foaling&view=calendar");
+  await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("tab", { name: "Master Schedule" }).click();
+  const table = page.getByRole("table");
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
+  await expect(table.getByText("Client Mare")).toBeVisible();
+  await expect(table.getByText("Dash stallion")).toBeVisible();
+  await expect(table.getByText("Mar 1, 2027")).toBeVisible();
+  await expect(table.getByText("Feb 5, 2028")).toBeVisible();
+  await expect(table.getByText("Jan 26, 2028")).toBeVisible();
+  await expect(table.getByText("Feb 2, 2028")).toBeVisible();
+  await page.getByLabel("Search mares").fill("nobody");
+  await expect(page.getByText("No mares match this search.")).toBeVisible();
+  await page.getByLabel("Search mares").fill("Silver");
+  await page.getByLabel("Foaling status").selectOption("foaled");
+  await expect(page.getByText("No mares match this search.")).toBeVisible();
+  await page.getByLabel("Foaling status").selectOption("in_foal");
+  await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Breeding Calendar" })).toHaveCount(0);
 });
 

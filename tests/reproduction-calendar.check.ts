@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   breedingCalendarEvents,
+  firstFoalingMonth,
   foalingCalendarEvents,
+  foalingMasterSchedule,
   nextFoalingDay,
 } from "../src/reproduction/calendarEvents.ts";
 import type { Check, Cycle, EmbryoTransfer, Mare, Pregnancy, Reminder } from "../src/reproduction/types.ts";
@@ -11,8 +13,8 @@ const mare: Mare = {
   id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   memberHorseId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   horseName: "Silver Mare",
-  ownership: "stable",
-  clientName: "",
+  ownership: "client",
+  clientName: "Riley Client",
   ownerHorseId: null,
   role: "broodmare",
   reproductiveStatus: "in_foal",
@@ -201,6 +203,26 @@ test("foaling calendar shows live date, 10-day, 3-day, and completed foalings wi
   assert.equal(events.find((item) => item.kind === "reminder_10")?.day, "2027-01-25");
   assert.equal(events.find((item) => item.kind === "reminder_3")?.day, "2027-02-01");
   assert.equal(nextFoalingDay(events, "2027-01-20"), "2027-02-04");
+  assert.equal(firstFoalingMonth(events, "2027-01-20"), "2027-02");
+  assert.equal(live?.ownership, "client");
+});
+
+test("master schedule lists due dates, reminder dates, countdown, and client mares", () => {
+  const rows = foalingMasterSchedule({
+    mares: [mare],
+    pregnancies: [pregnancy],
+    today: "2027-01-20",
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.mareName, "Silver Mare");
+  assert.equal(rows[0]?.clientMare, true);
+  assert.equal(rows[0]?.stallion, "Dash stallion");
+  assert.deepEqual(rows[0]?.breedDates, ["2026-03-01"]);
+  assert.equal(rows[0]?.dueDate, "2027-02-04");
+  assert.equal(rows[0]?.reminder10, "2027-01-25");
+  assert.equal(rows[0]?.reminder3, "2027-02-01");
+  assert.equal(rows[0]?.countdown, "15 days out");
+  assert.equal(rows[0]?.statusKey, "in_foal");
 });
 
 test("foaling calendar records an actual foaling and handles a missing stallion", () => {

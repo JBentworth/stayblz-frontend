@@ -7,10 +7,11 @@ import { stallionsApi } from "../components/stallions/api";
 import type { MyStallion } from "../components/stallions/types";
 import { zoneDateInput } from "../appTime";
 import { useReproApi } from "./api";
-import { breedingCalendarEvents, foalingCalendarEvents, type ReproCalEvent } from "./calendarEvents";
+import { breedingCalendarEvents, foalingCalendarEvents, foalingMasterSchedule, type FoalingScheduleRow, type ReproCalEvent } from "./calendarEvents";
 import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
+import FoalingCalendar from "./FoalingCalendar";
 import ReproCalendar from "./ReproCalendar";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
@@ -117,6 +118,10 @@ export default function ReproductionPage() {
   const foalingEvents = useMemo(
     () => foalingCalendarEvents({ mares, pregnancies, reminders, today }),
     [mares, pregnancies, reminders, today],
+  );
+  const foalingSchedule = useMemo(
+    () => foalingMasterSchedule({ mares, pregnancies, today }),
+    [mares, pregnancies, today],
   );
   const setBoardView = (next: "list" | "calendar") => {
     const nextParams: Record<string, string> = { tab };
@@ -344,6 +349,7 @@ export default function ReproductionPage() {
           staff={active?.role === "owner" || active?.role === "manager"}
           boardView={boardView}
           foalingEvents={foalingEvents}
+          foalingSchedule={foalingSchedule}
           today={today}
           onBoardView={setBoardView}
           onReload={load}
@@ -904,6 +910,7 @@ function FoalingView({
   staff,
   boardView,
   foalingEvents,
+  foalingSchedule,
   today,
   onBoardView,
   onReload,
@@ -916,6 +923,7 @@ function FoalingView({
   staff: boolean;
   boardView: "list" | "calendar";
   foalingEvents: ReproCalEvent[];
+  foalingSchedule: FoalingScheduleRow[];
   today: string;
   onBoardView: (view: "list" | "calendar") => void;
   onReload: () => void;
@@ -944,7 +952,7 @@ function FoalingView({
   return (
     <>
       <BoardToggle view={boardView} calendarLabel="Foaling Calendar" onView={onBoardView} />
-      {boardView === "calendar" ? <ReproCalendar kind="foaling" events={foalingEvents} today={today} /> : (
+      {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} /> : (
       <>
       <section className="rp-card gx-glass">
         <h2>Open a pregnancy</h2>

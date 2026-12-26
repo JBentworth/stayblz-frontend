@@ -41,6 +41,26 @@ export type ReproCalEvent = {
   liveFoalingDate: string;
   countdown: string;
   highlight: boolean;
+  ownership?: "stable" | "client" | "";
+  clientName?: string;
+};
+
+export type FoalingScheduleRow = {
+  id: string;
+  mareId: string;
+  mareName: string;
+  clientMare: boolean;
+  clientName: string;
+  stallion: string;
+  breedDates: string[];
+  dueDate: string;
+  reminder10: string;
+  reminder3: string;
+  countdown: string;
+  status: string;
+  statusKey: "in_foal" | "foal_watch" | "foaled" | "lost" | "";
+  notes: string;
+  foaledAt: string;
 };
 
 const BREEDING_REMINDERS = new Set<ReminderType>([
@@ -127,6 +147,11 @@ function mareName(map: Map<string, Mare>, id: string, fallback = "Mare"): string
 function stallionOf(mare: Mare | undefined, extra?: string | null): string {
   const named = (extra ?? "").trim() || (mare?.inFoalTo ?? "").trim();
   return named;
+}
+
+function ownerBits(mare?: Mare): { ownership: "stable" | "client" | ""; clientName: string } {
+  if (!mare) return { ownership: "", clientName: "" };
+  return { ownership: mare.ownership, clientName: mare.clientName ?? "" };
 }
 
 function reminderIsFoaling(item: Reminder): boolean {
@@ -453,6 +478,7 @@ export function foalingCalendarEvents(input: {
       breedDates,
       liveFoalingDate: expected,
       countdown,
+      ...ownerBits(mare),
     };
 
     if (expected) {
@@ -527,6 +553,7 @@ export function foalingCalendarEvents(input: {
       liveFoalingDate: expected,
       countdown: "",
       highlight: false,
+      ...ownerBits(mare),
     });
   }
 
@@ -553,6 +580,7 @@ export function foalingCalendarEvents(input: {
       liveFoalingDate: calendarDay(mare.expectedFoalingDate),
       countdown: "",
       highlight: false,
+      ...ownerBits(mare),
     });
   }
 
@@ -590,10 +618,87 @@ export function foalingCalendarEvents(input: {
       liveFoalingDate: expected,
       countdown,
       highlight: false,
+      ...ownerBits(mare),
     });
   }
 
   return sortEvents(events);
+}
+
+export function foalingMasterSchedule(input: {
+  mares: Mare[];
+  pregnancies: Pregnancy[];
+  today: string;
+}): FoalingScheduleRow[] {
+  const mares = namesOf(input.mares);
+  const rows: FoalingScheduleRow[] = [];
+  const seen = new Set<string>();
+
+  for (const preg of input.pregnancies) {
+    if (preg.status === "lost") continue;
+    const mare = mares.get(preg.carryingHorseId);
+    const dueDate = pregnancyExpected(preg, mare);
+    const foaledAt = calendarDay(preg.foaledAt) || calendarDay(mare?.foaledAt);
+    seen.add(preg.carryingHorseId);
+    rows.push({
+      id: preg.id,
+      mareId: preg.carryingHorseId,
+      mareName: mareName(mares, preg.carryingHorseId),
+      clientMare: mare?.ownership === "client",
+      clientName: mare?.clientName ?? "",
+      stallion: preg.stallionName.trim() || stallionOf(mare),
+      breedDates: pregnancyBreedDates(preg, mare),
+      dueDate,
+      reminder10: dueDate ? addCalendarDays(dueDate, -10) : "",
+      reminder3: dueDate ? addCalendarDays(dueDate, -3) : "",
+      countdown: preg.status === "foaled" ? (foaledAt ? `Foaled ${formatDay(foaledAt)}` : "Foaled") : dueDate ? countdownLabel(input.today, dueDate) : "",
+      status: PREGNANCY_STATE_LABEL[preg.status],
+      statusKey: preg.status,
+      notes: [preg.notes, mare?.notes].filter(Boolean).join(" · "),
+      foaledAt,
+    });
+  }
+
+  for (const mare of input.mares) {
+    if (seen.has(mare.memberHorseId)) continue;
+    if (mare.reproductiveStatus !== "in_foal" && mare.reproductiveStatus !== "foal_watch" && mare.reproductiveStatus !== "foaled") continue;
+    const dueDate = calendarDay(mare.expectedFoalingDate) || expectedFoalingFrom(mare.conceptionDate || latestDay(mare.breedDates));
+    const foaledAt = calendarDay(mare.foaledAt);
+    rows.push({
+      id: `mare:${mare.memberHorseId}`,
+      mareId: mare.memberHorseId,
+      mareName: mare.horseName,
+      clientMare: mare.ownership === "client",
+      clientName: mare.clientName ?? "",
+      stallion: stallionOf(mare),
+      breedDates: cleanDays(mare.breedDates),
+      dueDate,
+      reminder10: dueDate ? addCalendarDays(dueDate, -10) : "",
+      reminder3: dueDate ? addCalendarDays(dueDate, -3) : "",
+      countdown: mare.reproductiveStatus === "foaled" ? (foaledAt ? `Foaled ${formatDay(foaledAt)}` : "Foaled") : dueDate ? countdownLabel(input.today, dueDate) : "",
+      status: STATUS_LABEL[mare.reproductiveStatus],
+      statusKey: mare.reproductiveStatus === "foal_watch" ? "foal_watch" : mare.reproductiveStatus === "foaled" ? "foaled" : "in_foal",
+      notes: mare.notes,
+      foaledAt,
+    });
+  }
+
+  return rows.sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || a.mareName.localeCompare(b.mareName));
+}
+
+export function firstFoalingMonth(events: ReproCalEvent[], today: string): string {
+  const next = nextFoalingDay(events, today);
+  if (next) return next.slice(0, 7);
+  const months = eventMonths(events.filter((item) => item.kind === "live_foaling" || item.kind === "reminder_10" || item.kind === "reminder_3"));
+  return months[0] ?? today.slice(0, 7);
+}
+
+export function foalingChipLabel(event: ReproCalEvent): string {
+  if (event.kind === "live_foaling") return `${event.mareName} · LIVE`;
+  if (event.kind === "reminder_10") return `${event.mareName} · 10-day`;
+  if (event.kind === "reminder_3") return `${event.mareName} · 3-day`;
+  if (event.kind === "foaled") return `${event.mareName} · Foaled`;
+  return event.mareName;
 }
 
 export function nextEventDay(events: ReproCalEvent[], today: string): string {
