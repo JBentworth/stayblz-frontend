@@ -78,9 +78,11 @@ export function ownersForApi(owners: PrefillOwner[]) {
 }
 
 export function cardForApi(card: { number: string; expiry: string; name: string; zip?: string }): PrefillCard {
+  const expiryDigits = card.expiry.replace(/\D/g, "");
+  const exp = expiryDigits.length >= 6 ? `${expiryDigits.slice(0, 2)}${expiryDigits.slice(4, 6)}` : expiryDigits.slice(0, 4);
   return {
-    number: card.number.replace(/\s/g, ""),
-    exp: card.expiry,
+    number: card.number.replace(/\D/g, ""),
+    exp,
     name: card.name.trim(),
     zip: (card.zip ?? "").trim(),
     brand: cardBrand(card.number),

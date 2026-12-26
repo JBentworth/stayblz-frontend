@@ -8,4 +8,5 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+public/pdf.worker.min.mjs
 CLAUDE.md

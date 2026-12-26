@@ -25,7 +25,7 @@ jobs:
       - name: Build
         run: npx vite build
       - name: AQHA registry unit checks
-        run: npx tsx --test tests/aqha-registry.check.ts tests/aqha-sign-csp.check.ts
+        run: npx tsx --test tests/aqha-registry.check.ts tests/aqha-sign-csp.check.ts tests/aqha-sign-pdf.check.ts
       - name: Unit checks
         run: npm run test:unit
       - name: Stayblz AI mute unit checks
