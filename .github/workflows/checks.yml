@@ -36,8 +36,10 @@ jobs:
         run: npx --yes tsx --test tests/stallion-pricing-disclaimer.check.ts
       - name: Claim Game list-return unit checks
         run: npx --yes tsx --test tests/claim-game-list-return.check.ts
+      - name: Reproduction date unit checks
+        run: npx --yes tsx --test tests/reproduction-dates.check.ts
       - name: Tests
-        run: npx playwright test tests/security-headers.spec.ts tests/filing-wizard.spec.ts tests/aqha-name-change.spec.ts tests/aqha-sign-csp.spec.ts tests/load-retry.spec.ts tests/catalog-black-type.spec.ts tests/catalog-built-page.spec.ts tests/catalog-dark.spec.ts tests/catalog-entry-roles.spec.ts tests/catalog-index-hit.spec.ts tests/catalog-live-fixes.spec.ts tests/catalog-lookup.spec.ts tests/catalog-open.spec.ts tests/catalog-prod-page.spec.ts tests/catalog-relaunch.spec.ts tests/catalog-resolve.spec.ts tests/catalog-retest.spec.ts tests/hero-catalog-card.spec.ts tests/sale-catalog.spec.ts tests/hip-analysis-panel.spec.ts tests/final-three-route-speed.spec.ts tests/stallion-pricing-disclaimer.spec.ts tests/claim-game-rock-solid.spec.ts tests/stayblz-ai-mute.spec.ts tests/stayblz-ai-stream.spec.ts tests/claim-game-list-return.spec.ts
+        run: npx playwright test tests/security-headers.spec.ts tests/filing-wizard.spec.ts tests/aqha-name-change.spec.ts tests/aqha-sign-csp.spec.ts tests/load-retry.spec.ts tests/catalog-black-type.spec.ts tests/catalog-built-page.spec.ts tests/catalog-dark.spec.ts tests/catalog-entry-roles.spec.ts tests/catalog-index-hit.spec.ts tests/catalog-live-fixes.spec.ts tests/catalog-lookup.spec.ts tests/catalog-open.spec.ts tests/catalog-prod-page.spec.ts tests/catalog-relaunch.spec.ts tests/catalog-resolve.spec.ts tests/catalog-retest.spec.ts tests/hero-catalog-card.spec.ts tests/sale-catalog.spec.ts tests/hip-analysis-panel.spec.ts tests/final-three-route-speed.spec.ts tests/stallion-pricing-disclaimer.spec.ts tests/claim-game-rock-solid.spec.ts tests/stayblz-ai-mute.spec.ts tests/stayblz-ai-stream.spec.ts tests/claim-game-list-return.spec.ts tests/reproduction.spec.ts
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 20

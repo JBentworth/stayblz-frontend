@@ -14,8 +14,11 @@ import type {
   MareDetail,
   Media,
   Overview,
+  PatchMarePayload,
+  PatchPregnancyPayload,
   Pregnancy,
   PublicReport,
+  RecordFoalingPayload,
   Reminder,
   Share,
   TimingRecommendation,
@@ -46,7 +49,7 @@ export function useReproApi(stableId: string) {
     recips: (signal?: AbortSignal) => get<{ recips: Mare[] }>("/recips", signal),
     enroll: (body: Record<string, unknown>) => post<{ mare: Mare }>("/mares", body),
     mare: (horseId: string, signal?: AbortSignal) => get<MareDetail>(`/mares/${encodeURIComponent(horseId)}`, signal),
-    patchMare: (horseId: string, body: Record<string, unknown>) => patch<{ mare: Mare }>(`/mares/${encodeURIComponent(horseId)}`, body),
+    patchMare: (horseId: string, body: PatchMarePayload & Record<string, unknown>) => patch<{ mare: Mare }>(`/mares/${encodeURIComponent(horseId)}`, body),
     archiveMare: (horseId: string) => del<{ ok: true }>(`/mares/${encodeURIComponent(horseId)}`),
     cycles: (memberHorseId?: string, signal?: AbortSignal) =>
       get<{ cycles: Cycle[] }>(`/cycles${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),
@@ -101,11 +104,11 @@ export function useReproApi(stableId: string) {
     createPregnancy: (body: Record<string, unknown>) => post<{ pregnancy: Pregnancy }>("/pregnancies", body),
     pregnancy: (id: string, signal?: AbortSignal) =>
       get<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null }>(`/pregnancies/${encodeURIComponent(id)}`, signal),
-    patchPregnancy: (id: string, body: Record<string, unknown>) => patch<{ pregnancy: Pregnancy }>(`/pregnancies/${encodeURIComponent(id)}`, body),
+    patchPregnancy: (id: string, body: PatchPregnancyPayload & Record<string, unknown>) => patch<{ pregnancy: Pregnancy }>(`/pregnancies/${encodeURIComponent(id)}`, body),
     watchLogs: (id: string, signal?: AbortSignal) => get<{ watchLogs: WatchLog[] }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, signal),
     addWatchLog: (id: string, body: Record<string, unknown>) =>
       post<{ watchLog: WatchLog }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, body),
-    recordFoaling: (id: string, body: Record<string, unknown>) => post<{ foaling: Foaling }>(`/pregnancies/${encodeURIComponent(id)}/foal`, body),
+    recordFoaling: (id: string, body: RecordFoalingPayload & Record<string, unknown>) => post<{ foaling: Foaling }>(`/pregnancies/${encodeURIComponent(id)}/foal`, body),
     createFoal: (foalingId: string, name?: string) =>
       post<{ horse: { id: string; horseName?: string }; foaling: Foaling }>(`/foalings/${encodeURIComponent(foalingId)}/create-foal`, name ? { name } : {}),
     shares: (memberHorseId?: string, signal?: AbortSignal) =>

@@ -5,6 +5,19 @@ import type { MyStallion } from "../components/stallions/types";
 import { useWorkspace } from "../workspace";
 import { useReproApi } from "./api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import {
+  calendarDay,
+  cleanDays,
+  expectedFoalingFrom,
+  formatDay,
+  formatDays,
+  latestDay,
+  mareBreedDates,
+  mareConceptionDate,
+  mareExpectedFoalingDate,
+  mareFoaledAt,
+  mareInFoalTo,
+} from "./dates";
 import { reproError } from "./errors";
 import {
   boolSelect,
@@ -15,6 +28,7 @@ import {
   showDay,
   showWhen,
   toLocalInput,
+  todayDay,
 } from "./format";
 import {
   CHECK_LABEL,
@@ -46,7 +60,9 @@ import type {
   InductionPref,
   MareDetail as MareDetailData,
   Media,
+  Pregnancy,
   PregnancyStatus,
+  ReproStatus,
   ServiceMode,
 } from "./types";
 
@@ -207,6 +223,9 @@ export default function MareDetail({ horseId }: { horseId: string }) {
 
       <MareProfile
         mare={mare}
+        pregnancy={data.pregnancy}
+        cycles={data.cycles}
+        stallions={stallions}
         clients={clients}
         onSave={async (body) => {
           await api.patchMare(horseId, body);
@@ -343,11 +362,16 @@ export default function MareDetail({ horseId }: { horseId: string }) {
       </section>
 
       {data.pregnancy ? (
-        <section className="rp-card gx-glass">
-          <h2>Current pregnancy</h2>
-          <p>Expected foaling {showDay(data.pregnancy.expectedFoalingDate)} · Foal watch {showDay(data.pregnancy.foalWatchStartDate)}</p>
-          <Link className="rp-btn" to={`/workspace/reproduction?tab=foaling&pregnancy=${data.pregnancy.id}`}>Open foaling board</Link>
-        </section>
+        <PregnancyCard
+          mare={mare}
+          pregnancy={data.pregnancy}
+          cycles={data.cycles}
+          stallions={stallions}
+          onSave={async (body) => {
+            await api.patchPregnancy(data.pregnancy!.id, body);
+            reload();
+          }}
+        />
       ) : null}
 
       <SharePanel
@@ -489,15 +513,109 @@ function CheckFields({
   );
 }
 
+function BreedDateFields({
+  id,
+  dates,
+  onChange,
+}: {
+  id: string;
+  dates: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const rows = dates.length ? dates : [""];
+  return (
+    <div className="rp-field is-wide">
+      <span className="rp-label" id={`${id}-label`}>Breed date(s)</span>
+      <div className="rp-breed-dates" role="group" aria-labelledby={`${id}-label`}>
+        {rows.map((day, index) => (
+          <div key={`${id}-${index}`} className="rp-breed-date">
+            <input
+              id={index === 0 ? id : `${id}-${index}`}
+              type="date"
+              aria-label={index === 0 ? "Breed date" : `Breed date ${index + 1}`}
+              value={day}
+              onChange={(e) => {
+                const next = [...rows];
+                next[index] = e.target.value;
+                onChange(next);
+              }}
+            />
+            {rows.length > 1 ? (
+              <button
+                type="button"
+                className="rp-btn"
+                onClick={() => onChange(rows.filter((_, item) => item !== index))}
+              >
+                Remove
+              </button>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <button type="button" className="rp-btn" onClick={() => onChange([...rows, ""])}>
+        Add breed date
+      </button>
+    </div>
+  );
+}
+
+function StallionFields({
+  id,
+  stallions,
+  stallionId,
+  stallionName,
+  onId,
+  onName,
+}: {
+  id: string;
+  stallions: MyStallion[];
+  stallionId: string;
+  stallionName: string;
+  onId: (id: string) => void;
+  onName: (name: string) => void;
+}) {
+  return (
+    <>
+      <div className="rp-field">
+        <label htmlFor={`${id}-pick`}>Stayblz stallion</label>
+        <select
+          id={`${id}-pick`}
+          value={stallionId}
+          onChange={(e) => {
+            const next = e.target.value;
+            onId(next);
+            const found = stallions.find((item) => item.id === next);
+            if (found) onName(found.name);
+          }}
+        >
+          <option value="">External or not listed</option>
+          {stallions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </div>
+      <div className="rp-field">
+        <label htmlFor={`${id}-name`}>In foal to (Stallion)</label>
+        <input id={`${id}-name`} value={stallionName} onChange={(e) => onName(e.target.value)} />
+      </div>
+    </>
+  );
+}
+
 function MareProfile({
   mare,
+  pregnancy,
+  cycles,
+  stallions,
   clients,
   onSave,
 }: {
   mare: MareDetailData["mare"];
+  pregnancy: Pregnancy | null;
+  cycles: Cycle[];
+  stallions: MyStallion[];
   clients: ReturnType<typeof useBarnClients>;
   onSave: (body: Record<string, unknown>) => Promise<void>;
 }) {
+  const fallback = { pregnancy, cycles };
   const [role, setRole] = useState(mare.role);
   const [status, setStatus] = useState(mare.reproductiveStatus);
   const [ownership, setOwnership] = useState(mare.ownership);
@@ -506,8 +624,16 @@ function MareProfile({
   const [serviceMode, setServiceMode] = useState<ServiceMode>(readServiceMode(mare.serviceMode));
   const [providerName, setProviderName] = useState(mare.providerName ?? "");
   const [locationName, setLocationName] = useState(mare.locationName ?? "");
+  const [stallionId, setStallionId] = useState(mare.stallionId ?? pregnancy?.stallionId ?? "");
+  const [stallionName, setStallionName] = useState(mareInFoalTo(mare, fallback));
+  const [breedDates, setBreedDates] = useState<string[]>(mareBreedDates(mare, fallback));
+  const [conceptionDate, setConceptionDate] = useState(mareConceptionDate(mare, fallback));
+  const [expectedFoalingDate, setExpectedFoalingDate] = useState(mareExpectedFoalingDate(mare, fallback));
+  const [expectedTouched, setExpectedTouched] = useState(Boolean(calendarDay(mare.expectedFoalingDate) || calendarDay(pregnancy?.expectedFoalingDate)));
+  const [foaledAt, setFoaledAt] = useState(mareFoaledAt(mare, fallback));
 
   useEffect(() => {
+    const nextFallback = { pregnancy, cycles };
     setRole(mare.role);
     setStatus(mare.reproductiveStatus);
     setOwnership(mare.ownership);
@@ -516,7 +642,22 @@ function MareProfile({
     setServiceMode(readServiceMode(mare.serviceMode));
     setProviderName(mare.providerName ?? "");
     setLocationName(mare.locationName ?? "");
-  }, [mare]);
+    setStallionId(mare.stallionId ?? pregnancy?.stallionId ?? "");
+    setStallionName(mareInFoalTo(mare, nextFallback));
+    setBreedDates(mareBreedDates(mare, nextFallback));
+    setConceptionDate(mareConceptionDate(mare, nextFallback));
+    setExpectedFoalingDate(mareExpectedFoalingDate(mare, nextFallback));
+    setExpectedTouched(Boolean(calendarDay(mare.expectedFoalingDate) || calendarDay(pregnancy?.expectedFoalingDate)));
+    setFoaledAt(mareFoaledAt(mare, nextFallback));
+  }, [mare, pregnancy, cycles]);
+
+  const inFoalFields = status === "in_foal" || status === "foal_watch";
+
+  const syncExpected = (nextConception: string, nextBreedDates: string[], touched = expectedTouched) => {
+    if (touched) return;
+    const source = calendarDay(nextConception) || latestDay(nextBreedDates);
+    setExpectedFoalingDate(expectedFoalingFrom(source));
+  };
 
   return (
     <section className="rp-card gx-glass">
@@ -530,7 +671,17 @@ function MareProfile({
         </div>
         <div className="rp-field">
           <label htmlFor="rp-status">Reproductive status</label>
-          <select id="rp-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+          <select
+            id="rp-status"
+            value={status}
+            onChange={(e) => {
+              const next = e.target.value as ReproStatus;
+              setStatus(next);
+              if ((next === "in_foal" || next === "foal_watch") && !expectedFoalingDate) {
+                syncExpected(conceptionDate, breedDates, false);
+              }
+            }}
+          >
             {Object.entries(STATUS_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </div>
@@ -566,11 +717,65 @@ function MareProfile({
           onProvider={setProviderName}
           onLocation={setLocationName}
         />
+        {inFoalFields ? (
+          <>
+            <StallionFields
+              id="rp-mare-sire"
+              stallions={stallions}
+              stallionId={stallionId}
+              stallionName={stallionName}
+              onId={setStallionId}
+              onName={setStallionName}
+            />
+            <BreedDateFields
+              id="rp-mare-bred"
+              dates={breedDates}
+              onChange={(next) => {
+                setBreedDates(next);
+                if (!conceptionDate) setConceptionDate(latestDay(next));
+                syncExpected(conceptionDate || latestDay(next), next);
+              }}
+            />
+            <div className="rp-field">
+              <label htmlFor="rp-mare-conc">Conception date</label>
+              <input
+                id="rp-mare-conc"
+                type="date"
+                value={conceptionDate}
+                onChange={(e) => {
+                  setConceptionDate(e.target.value);
+                  syncExpected(e.target.value, breedDates);
+                }}
+              />
+            </div>
+            <div className="rp-field">
+              <label htmlFor="rp-mare-due">Expected foaling date</label>
+              <input
+                id="rp-mare-due"
+                type="date"
+                value={expectedFoalingDate}
+                onChange={(e) => {
+                  setExpectedTouched(true);
+                  setExpectedFoalingDate(e.target.value);
+                }}
+              />
+            </div>
+          </>
+        ) : null}
+        {status === "foaled" ? (
+          <div className="rp-field">
+            <label htmlFor="rp-mare-foaled">Foaling date</label>
+            <input id="rp-mare-foaled" type="date" value={foaledAt} onChange={(e) => setFoaledAt(e.target.value)} />
+          </div>
+        ) : null}
       </div>
       <button
         type="button"
         className="rp-btn is-primary"
-        onClick={() =>
+        onClick={() => {
+          const dates = cleanDays(breedDates);
+          const conception = calendarDay(conceptionDate) || latestDay(dates);
+          const due = calendarDay(expectedFoalingDate) || expectedFoalingFrom(conception);
           void onSave({
             role,
             reproductiveStatus: status,
@@ -578,11 +783,136 @@ function MareProfile({
             billingClientId: ownership === "client" ? billingClientId || null : null,
             clientName: ownership === "client" ? clientName : "",
             ...servicePayload({ serviceMode, providerName, locationName }),
-          })
-        }
+            ...(inFoalFields
+              ? {
+                  inFoalTo: stallionName.trim() || null,
+                  stallionName: stallionName.trim() || null,
+                  stallionId: stallionId || null,
+                  breedDates: dates,
+                  conceptionDate: conception || null,
+                  expectedFoalingDate: due || null,
+                }
+              : {}),
+            ...(status === "foaled" ? { foaledAt: calendarDay(foaledAt) || todayDay() } : {}),
+          });
+        }}
       >
         Save mare profile
       </button>
+    </section>
+  );
+}
+
+function PregnancyCard({
+  mare,
+  pregnancy,
+  cycles,
+  stallions,
+  onSave,
+}: {
+  mare: MareDetailData["mare"];
+  pregnancy: Pregnancy;
+  cycles: Cycle[];
+  stallions: MyStallion[];
+  onSave: (body: Record<string, unknown>) => Promise<void>;
+}) {
+  const fallback = { pregnancy, cycles };
+  const stallion = mareInFoalTo(mare, fallback) || pregnancy.stallionName;
+  const breedDates = mareBreedDates(mare, fallback);
+  const conception = mareConceptionDate(mare, fallback) || pregnancy.conceptionDate;
+  const due = mareExpectedFoalingDate(mare, fallback) || pregnancy.expectedFoalingDate;
+  const [editing, setEditing] = useState(false);
+  const [stallionId, setStallionId] = useState(mare.stallionId ?? pregnancy.stallionId ?? "");
+  const [stallionName, setStallionName] = useState(stallion);
+  const [dates, setDates] = useState<string[]>(breedDates);
+  const [conceptionDate, setConceptionDate] = useState(calendarDay(conception));
+  const [expectedFoalingDate, setExpectedFoalingDate] = useState(calendarDay(due));
+  const [expectedTouched, setExpectedTouched] = useState(Boolean(calendarDay(due)));
+
+  useEffect(() => {
+    setStallionId(mare.stallionId ?? pregnancy.stallionId ?? "");
+    setStallionName(mareInFoalTo(mare, { pregnancy, cycles }) || pregnancy.stallionName);
+    setDates(mareBreedDates(mare, { pregnancy, cycles }));
+    setConceptionDate(calendarDay(mareConceptionDate(mare, { pregnancy, cycles }) || pregnancy.conceptionDate));
+    setExpectedFoalingDate(calendarDay(mareExpectedFoalingDate(mare, { pregnancy, cycles }) || pregnancy.expectedFoalingDate));
+  }, [mare, pregnancy, cycles]);
+
+  return (
+    <section className="rp-card gx-glass">
+      <div className="rp-actions">
+        <h2>Current pregnancy</h2>
+        <button type="button" className="rp-btn" onClick={() => setEditing((open) => !open)}>
+          {editing ? "Close" : "Edit"}
+        </button>
+      </div>
+      <p>{stallion ? `In foal to ${stallion}` : "Stallion not set yet"}</p>
+      <p className="rp-muted">Breed date(s) {breedDates.length ? formatDays(breedDates) : "—"}</p>
+      <p className="rp-muted">Conception date {formatDay(conception) || showDay(conception)}</p>
+      <p>Expected foaling {formatDay(due) || showDay(due)} · Foal watch {showDay(pregnancy.foalWatchStartDate)}</p>
+      {editing ? (
+        <div className="rp-fields">
+          <StallionFields
+            id="rp-preg-edit-sire"
+            stallions={stallions}
+            stallionId={stallionId}
+            stallionName={stallionName}
+            onId={setStallionId}
+            onName={setStallionName}
+          />
+          <BreedDateFields
+            id="rp-preg-edit-bred"
+            dates={dates}
+            onChange={(next) => {
+              setDates(next);
+              if (!conceptionDate) setConceptionDate(latestDay(next));
+              if (!expectedTouched) setExpectedFoalingDate(expectedFoalingFrom(conceptionDate || latestDay(next)));
+            }}
+          />
+          <div className="rp-field">
+            <label htmlFor="rp-preg-edit-conc">Conception date</label>
+            <input
+              id="rp-preg-edit-conc"
+              type="date"
+              value={conceptionDate}
+              onChange={(e) => {
+                setConceptionDate(e.target.value);
+                if (!expectedTouched) setExpectedFoalingDate(expectedFoalingFrom(e.target.value || latestDay(dates)));
+              }}
+            />
+          </div>
+          <div className="rp-field">
+            <label htmlFor="rp-preg-edit-due">Expected foaling date</label>
+            <input
+              id="rp-preg-edit-due"
+              type="date"
+              value={expectedFoalingDate}
+              onChange={(e) => {
+                setExpectedTouched(true);
+                setExpectedFoalingDate(e.target.value);
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="rp-btn is-primary"
+            onClick={() => {
+              const nextDates = cleanDays(dates);
+              const nextConception = calendarDay(conceptionDate) || latestDay(nextDates);
+              const nextDue = calendarDay(expectedFoalingDate) || expectedFoalingFrom(nextConception);
+              void onSave({
+                stallionId: stallionId || null,
+                stallionName: stallionName.trim() || null,
+                breedDates: nextDates,
+                conceptionDate: nextConception || null,
+                expectedFoalingDate: nextDue || null,
+              }).then(() => setEditing(false));
+            }}
+          >
+            Save pregnancy
+          </button>
+        </div>
+      ) : null}
+      <Link className="rp-btn" to={`/workspace/reproduction?tab=foaling&pregnancy=${pregnancy.id}`}>Open foaling board</Link>
     </section>
   );
 }
@@ -649,6 +979,7 @@ function CycleEditor({
               <strong>{cycle.seasonYear} · Cycle {cycle.cycleNumber}</strong>
               <p className="rp-muted">
                 {METHOD_LABEL[cycle.breedingMethod]} · {cycle.stallionName || "Stallion not set"} · {CYCLE_LABEL[cycle.status]}
+                {cycle.breedingDates?.length ? ` · Bred ${formatDays(cycle.breedingDates)}` : ""}
               </p>
               <ServicePills serviceMode={cycle.serviceMode} providerName={cycle.providerName} locationName={cycle.locationName} />
             </div>
