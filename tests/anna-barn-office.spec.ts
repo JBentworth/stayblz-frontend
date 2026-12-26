@@ -56,8 +56,21 @@ async function openBarn(page: Page, { approved = true, confirm = false, features
         offer: { monthlyCents: 4900, yearlyCents: 49000, foundingMonthlyCents: 2900, foundingMonths: 3, plusMonthlyCents: 7900, monthlySummary: "$49.00 per month per barn", yearlySummary: "$490.00 per year per barn", foundingSummary: "$29.00 per month for 3 months", plusSummary: "$79.00 per month per barn" },
       });
     }
+    if (path === "/api/workspace/billing/quickbooks/status") {
+      return json({ onlineConfigured: true });
+    }
     if (path === "/api/workspace/billing/quickbooks/preview") {
-      return json({ batchId: "b1111111-1111-4111-8111-111111111111", summary: "I found 42 clients, 63 horses, $18,420.00 outstanding across 57 invoices." });
+      return json({
+        batchId: "b1111111-1111-4111-8111-111111111111",
+        summary: "I found 42 clients, 63 horses, $18,420.00 outstanding across 57 invoices.",
+        preview: {
+          clients: Array.from({ length: 42 }, (_, i) => ({ name: `Client ${i + 1}` })),
+          horses: Array.from({ length: 63 }, (_, i) => ({ name: `Horse ${i + 1}` })),
+          invoices: Array.from({ length: 57 }, (_, i) => ({ number: `A-${i + 1}`, balanceCents: 32316, totalCents: 32316, status: "open" })),
+          duplicates: [],
+          skipped: [],
+        },
+      });
     }
     if (path === "/api/workspace/billing/quickbooks/import") {
       seen.qbImport += 1;
@@ -291,21 +304,21 @@ test("QuickBooks import shows a review card before anything is written", async (
   await openBarn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Move over from QuickBooks" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect QuickBooks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect QuickBooks Online" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({
     name: "customers.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("Customer,Email\nAda,ada@example.test\n"),
   });
   await expect(page.getByText("I found 42 clients, 63 horses, $18,420.00 outstanding across 57 invoices.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Confirm import" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm & import 57 invoices — no emails or texts will be sent" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo import" })).toHaveCount(0);
   await page.locator(".qb-import").screenshot({ path: "/opt/cursor/artifacts/quickbooks-desktop-review.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Confirm import" }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("button", { name: "Confirm import" })).toBeVisible();
+  await page.getByRole("button", { name: "Confirm & import 57 invoices — no emails or texts will be sent" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Confirm & import 57 invoices — no emails or texts will be sent" })).toBeVisible();
   await page.locator(".qb-import").screenshot({ path: "/opt/cursor/artifacts/quickbooks-mobile-review.png" });
 });
 
@@ -313,7 +326,7 @@ test("quickbooksImport false hides the QuickBooks card", async ({ page }) => {
   await openBarn(page, { features: { barnAssistant: true, quickbooksImport: false } });
   await page.goto("/workspace/billing");
   await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Move over from QuickBooks" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toHaveCount(0);
   await expect(page.locator(".qb-import")).toHaveCount(0);
 });
 
@@ -325,9 +338,9 @@ test("QuickBooks Cancel leaves import uncalled, Confirm import reveals Undo, Und
     mimeType: "text/csv",
     buffer: Buffer.from("Customer,Email\nAda,ada@example.test\n"),
   });
-  await expect(page.getByRole("group", { name: "Confirm QuickBooks import" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Confirm invoice import" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("group", { name: "Confirm QuickBooks import" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Confirm invoice import" })).toHaveCount(0);
   expect(seen.qbImport).toBe(0);
 
   await page.locator('input[type="file"]').setInputFiles({
@@ -336,7 +349,7 @@ test("QuickBooks Cancel leaves import uncalled, Confirm import reveals Undo, Und
     buffer: Buffer.from("Customer,Email\nAda,ada@example.test\n"),
   });
   await expect(page.getByRole("button", { name: "Undo import" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Confirm import" }).click();
+  await page.getByRole("button", { name: "Confirm & import 57 invoices — no emails or texts will be sent" }).click();
   await expect(page.getByRole("button", { name: "Undo import" })).toBeVisible();
   expect(seen.qbImport).toBe(1);
 
@@ -347,7 +360,7 @@ test("QuickBooks Cancel leaves import uncalled, Confirm import reveals Undo, Und
   expect(seen.qbUndo).toBe(0);
   await page.getByRole("button", { name: "Undo import" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Undo import" }).click();
-  await expect(page.getByRole("group", { name: "Confirm QuickBooks import" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Confirm invoice import" })).toHaveCount(0);
   expect(seen.qbUndo).toBe(1);
   expect(seen.qbUndoConfirm).toBe(true);
 });

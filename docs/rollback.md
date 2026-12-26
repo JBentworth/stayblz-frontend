@@ -1,3 +1,9 @@
+# Barn Office QuickBooks and Google Sheets invoice migration
+
+Before merge, `main` was `57ba6000c9c6d3ec8e981a50aea38fd6006662a0`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. No schema, flag, or production data change.
+
+Rollback SHA: `57ba6000c9c6d3ec8e981a50aea38fd6006662a0`.
+
 # Invite sheet button polish
 
 Before merge, `main` was `ac5d0143a1247a32b8c2c27b34cda25b4b7f8262`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the gold/brown primary buttons in the Invite sheet. No schema, flag, or production data change.
@@ -88,7 +94,7 @@ Parent is the Barn Office extras UI branch (`cursor/barn-billing-ui-fd67`). Afte
 Parent is the QuickBooks import UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes day rates, pass-through bills, late fees, owner statements, owner-side Anna, and spoken replies. These stay hidden unless `/api/features` sends `barnAssistant` true. Extras writes wait for a confirm card. Statement routes stay closed when the flag is off.
 
 ## QuickBooks import
-Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Import waits for Confirm import. Undo appears only after a successful import and asks first.
+Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Import waits for Confirm. Undo appears only after a successful import and asks first. The later Sheets migration card is documented at the top of this file.
 
 ## Anna Barn Office assistant
 Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
