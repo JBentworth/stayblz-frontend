@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { exportDrawnSignaturePng } from "./signatureExport";
 import {
   ESIGN_CONSENT_TEXT,
   methodLabel,
@@ -21,7 +22,7 @@ function paintTypedSignature(name: string): string | null {
   ctx.font = "64px 'Segoe Script', 'Apple Chancery', 'Snell Roundhand', 'Brush Script MT', cursive";
   ctx.textBaseline = "middle";
   ctx.fillText(name, 28, canvas.height / 2, canvas.width - 56);
-  return canvas.toDataURL("image/png");
+  return exportDrawnSignaturePng(canvas);
 }
 
 export default function ChallengeSignaturePad({
@@ -96,7 +97,7 @@ export default function ChallengeSignaturePad({
     drawing.current = false;
     const canvas = canvasRef.current;
     if (!canvas || !ink.current) return;
-    setSignaturePng(canvas.toDataURL("image/png"));
+    setSignaturePng(exportDrawnSignaturePng(canvas));
   }
 
   function clear() {

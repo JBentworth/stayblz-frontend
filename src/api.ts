@@ -187,6 +187,7 @@ async function request<T>(
       ...options,
       signal: limit.signal,
       credentials: "include",
+      priority: (options as RequestInit & { priority?: RequestPriority }).priority,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -447,7 +448,7 @@ export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache },
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache; priority?: RequestPriority },
   ) => {
     if (options?.longPoll || options?.cache === "no-store" || options?.cache === "reload" || !shouldCacheGet(path)) {
       return request<T>(path, options);

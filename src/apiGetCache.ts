@@ -37,6 +37,7 @@ const DASHBOARD_PREFIXES = [
   "/api/racing/published/workouts",
   "/api/claim-game/picks",
   "/api/claim-game/watchlist",
+  "/api/claim-game/board",
 ];
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
@@ -90,6 +91,11 @@ function readShellSession<T>(key: string): T | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Last cached GET body for this path, if the TTL has not expired. */
+export function peekApiGet<T>(path: string, headers?: Record<string, string>): T | undefined {
+  return readApiGetCache<T>(apiGetCacheKey(path, headers));
 }
 
 function writeShellSession(key: string, path: string, value: unknown): void {

@@ -4,6 +4,12 @@ import { ChallengeApiError } from "../src/challenge/errors.ts";
 import { mockMySignatures, mockSubmitSignature, resetMockSignatures } from "../src/challenge/mockSignatures.ts";
 import { mockChallengeConfig, mockSlotScarcity } from "../src/challenge/mockStage3.ts";
 import { parseChallengeSignature, parseChallengeSignatureList, parseSlotScarcity } from "../src/challenge/parse.ts";
+import {
+  SIGNATURE_EXPORT_MAX_HEIGHT,
+  SIGNATURE_EXPORT_MAX_WIDTH,
+  SIGNATURE_JSON_BODY_LIMIT,
+  signatureExportSize,
+} from "../src/challenge/signatureExport.ts";
 import { ESIGN_CONSENT_TEXT, signatureDraftError } from "../src/challenge/signatureUi.ts";
 import { MAX_STALLION_SLOTS, stallionSlotFillPct } from "../src/challenge/stallionCap.ts";
 
@@ -105,6 +111,37 @@ test("mock signatures store typed and drawn receipts without keeping a DocuSign 
         esignConsentAt: "2026-12-25T12:02:00.000Z",
       }),
     (error: unknown) => error instanceof ChallengeApiError && error.code === "invalid_signature",
+  );
+  resetMockSignatures();
+});
+
+test("3x iPhone signature pads export at most 600×200 and 1.5× CSS size", () => {
+  const phone = signatureExportSize(948, 480, 316, 160);
+  assert.ok(phone.width <= SIGNATURE_EXPORT_MAX_WIDTH);
+  assert.ok(phone.height <= SIGNATURE_EXPORT_MAX_HEIGHT);
+  assert.ok(phone.width <= Math.round(316 * 1.5));
+  assert.ok(phone.height <= Math.round(160 * 1.5));
+  assert.deepEqual(phone, { width: 395, height: 200 });
+
+  const desktop = signatureExportSize(2400, 480, 800, 160);
+  assert.deepEqual(desktop, { width: 600, height: 120 });
+});
+
+test("mock signatures refuse a drawn PNG that would exceed the 32 KB JSON body cap", () => {
+  resetMockSignatures();
+  const huge = `data:image/png;base64,${"A".repeat(SIGNATURE_JSON_BODY_LIMIT)}`;
+  assert.throws(
+    () =>
+      mockSubmitSignature({
+        documentType: "stallion_enrollment",
+        documentVersion: "2026-v1",
+        signerLegalName: "Jason Berry",
+        method: "drawn",
+        signaturePng: huge,
+        esignConsent: true,
+        esignConsentAt: "2026-12-25T12:03:00.000Z",
+      }),
+    (error: unknown) => error instanceof ChallengeApiError && error.status === 413 && error.code === "too_large",
   );
   resetMockSignatures();
 });

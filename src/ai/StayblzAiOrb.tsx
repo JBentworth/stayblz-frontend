@@ -255,14 +255,15 @@ export default function StayblzAiOrb() {
   }, [mergeReminders]);
 
   useEffect(() => {
+    let id = 0;
     const stopIdle = afterShellBadgeIdle(() => {
       void loadReminders(true);
+      const tick = () => {
+        if (document.hidden) return;
+        void loadReminders();
+      };
+      id = window.setInterval(tick, POLL_MS);
     });
-    const tick = () => {
-      if (document.hidden) return;
-      void loadReminders();
-    };
-    const id = window.setInterval(tick, POLL_MS);
     const onVis = () => {
       if (!document.hidden) void loadReminders();
     };

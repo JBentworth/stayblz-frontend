@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import { claimApi, paymentRequired } from "./api";
+import { peekRaceEntriesBoard } from "./raceEntriesPrefetch";
 import { isAbortError } from "./cardDisplay";
 import { EntriesToolbar, FiltersDrawer } from "./EntryFilters";
 import PickCard from "./PickCard";
@@ -111,8 +112,13 @@ export default function RaceEntries({
   const [knownTracks, setKnownTracks] = useState<string[]>([]);
   const [knownSires, setKnownSires] = useState<string[]>([]);
   const [knownDates, setKnownDates] = useState<string[]>([]);
-  const [board, setBoard] = useState<ClaimBoard | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedBoard = peekRaceEntriesBoard({
+    limit: readPageSize(params.get("perPage")),
+    offset: (readPage(params.get("page")) - 1) * readPageSize(params.get("perPage")),
+    sort: "hottest",
+  });
+  const [board, setBoard] = useState<ClaimBoard | null>(cachedBoard);
+  const [loading, setLoading] = useState(!cachedBoard);
   const [error, setError] = useState("");
   const [previewTotal, setPreviewTotal] = useState<number | null>(null);
   const [previewCounts, setPreviewCounts] = useState<RaceKindCounts | null>(null);
@@ -144,7 +150,13 @@ export default function RaceEntries({
   useEffect(() => {
     if (localRef.current) return;
     const controller = new AbortController();
-    setLoading(true);
+    const cached = peekRaceEntriesBoard(query);
+    if (cached) {
+      setBoard(cached);
+      setLoading(false);
+    } else if (!boardRef.current) {
+      setLoading(true);
+    }
     setError("");
     claimApi
       .raceEntries(query, controller.signal)

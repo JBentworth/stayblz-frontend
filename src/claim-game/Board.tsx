@@ -5,7 +5,10 @@ import { fmtDayOrDate } from "../appTime";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
+import { afterShellIdle } from "../shellIdle";
+import { markRouteReady } from "../routeReady";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
+import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
 import PickCard, { BlackTypeBlock } from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -191,6 +194,9 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     const boot = new AbortController();
     const local = readStoredScoutRules();
     const firstPicks = loadPicks(local, dayWindow);
+    void firstPicks.finally(() => {
+      if (!gone) markRouteReady();
+    });
     (async () => {
       let next = local;
       try {
@@ -233,7 +239,19 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     void reloadWatch();
   }, [tab, watch, watchMissing]);
 
+  useEffect(() => {
+    if (loading) return;
+    return afterShellIdle(() => {
+      void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));
+    }, 600);
+  }, [loading, params]);
+
+  function warmEntries() {
+    void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));
+  }
+
   function setTab(next: "picks" | "entries" | "targets") {
+    if (next === "entries") warmEntries();
     const copy = new URLSearchParams(params);
     if (next === "picks") copy.delete("tab");
     else copy.set("tab", next);
@@ -413,7 +431,14 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "picks"} onClick={() => setTab("picks")}>
           Top 20 Picks
         </button>
-        <button type="button" className="cg-tab" role="tab" aria-selected={tab === "entries"} onClick={() => setTab("entries")}>
+        <button
+          type="button"
+          className="cg-tab"
+          role="tab"
+          aria-selected={tab === "entries"}
+          onPointerDown={warmEntries}
+          onClick={() => setTab("entries")}
+        >
           Race Entries
         </button>
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "targets"} onClick={() => setTab("targets")}>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pointsLabel, type StayblzScoreView } from "./stayblzScore";
+import { pointsLabel, sameFactorText, type StayblzScoreView } from "./stayblzScore";
 import "./stayblz-score.css";
 
 export default function StayblzScoreCard({
@@ -57,14 +57,21 @@ export default function StayblzScoreCard({
                 ))}
               </ol>
               <ul className="ss-factor-grid">
-                {view.factors.map((factor) => (
-                  <li key={factor.id} className={`ss-factor is-${factor.tone}`}>
-                    <span className="ss-factor-label">{factor.label}</span>
-                    <span className="ss-factor-value">{factor.value}</span>
-                    {pointsLabel(factor) ? <span className="ss-factor-points">{pointsLabel(factor)}</span> : null}
-                    {factor.note && factor.onFile ? <span className="ss-factor-note">{factor.note}</span> : null}
-                  </li>
-                ))}
+                {view.factors.map((factor) => {
+                  const points = pointsLabel(factor);
+                  const note = factor.note.trim();
+                  const showNote = Boolean(factor.onFile && note && !sameFactorText(factor.value, note));
+                  return (
+                    <li key={factor.id} className={`ss-factor is-${factor.tone}`}>
+                      <div className="ss-factor-head">
+                        <span className="ss-factor-label">{factor.label}</span>
+                        {points ? <span className="ss-factor-points">{points}</span> : null}
+                      </div>
+                      <span className="ss-factor-value">{factor.value}</span>
+                      {showNote ? <span className="ss-factor-note">{factor.note}</span> : null}
+                    </li>
+                  );
+                })}
               </ul>
             </>
           ) : null}

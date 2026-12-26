@@ -127,9 +127,11 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
   await page.goto("/claim-game");
   await page.getByRole("tab", { name: "Race Entries" }).click();
   const loader = page.locator(".sb-startup.is-inline");
-  await expect(loader).toBeVisible();
-  await expect(loader.locator(".sb-startup-mark")).toBeVisible();
-  await expect(loader).toContainText("Loading race entries…");
+  await expect(loader.or(page.getByText("Hot Filly", { exact: true }))).toBeVisible();
+  if (await loader.isVisible()) {
+    await expect(loader.locator(".sb-startup-mark")).toBeVisible();
+    await expect(loader).toContainText("Loading race entries…");
+  }
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
   await expect(page.locator(".cg-pick")).toHaveCount(15);
