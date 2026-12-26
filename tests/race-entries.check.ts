@@ -179,6 +179,8 @@ test("own and dam signals match the stored booleans only", () => {
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own"] }).entries.map((entry) => entry.horseName), ["Flag Horse"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["dam"] }).entries.map((entry) => entry.horseName), ["Dam Flag"]);
   assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.ownBlackTypeText, "At 3: 3rd Mike Lee S");
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.ownBlackType, null);
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.damBlackType, null);
   assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Text Only")?.damBlackTypeText, "1st Frizette S.");
 });
 

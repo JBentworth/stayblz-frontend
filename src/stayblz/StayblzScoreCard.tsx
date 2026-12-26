@@ -73,7 +73,7 @@ export default function StayblzScoreCard({
                 {view.factors.map((factor) => {
                   const points = pointsLabel(factor);
                   const note = factor.note.trim();
-                  const showNote = Boolean(factor.onFile && note && !sameFactorText(factor.value, note));
+                  const showNote = Boolean(factor.onFile && note && !sameFactorText(factor.value, note) && !sameFactorText(factor.value, factor.note));
                   return (
                     <li key={factor.id} className={`ss-factor is-${factor.tone}`}>
                       <div className="ss-factor-head">

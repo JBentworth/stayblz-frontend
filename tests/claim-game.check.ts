@@ -100,8 +100,8 @@ test("a Danny brief is attached only when the payload sends one", () => {
 
 test("value fields stay blank until the payload sends them", () => {
   const entry = parseEntry({ id: "plain", horseName: "Plain Horse", claimingPrice: 20000, sex: "filly" });
-  assert.equal(entry?.ownBlackType, false);
-  assert.equal(entry?.damBlackType, false);
+  assert.equal(entry?.ownBlackType, null);
+  assert.equal(entry?.damBlackType, null);
   assert.equal(entry?.ownStakesWinner, null);
   assert.equal(entry?.ownStakesPlaced, null);
   assert.equal(entry?.damStakesWinner, null);

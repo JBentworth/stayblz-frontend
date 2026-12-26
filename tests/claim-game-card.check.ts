@@ -74,6 +74,52 @@ test("unknown stakes flags stay blank instead of false", () => {
   assert.equal(flagWord(entry!.ownStakesWinner), "—");
 });
 
+test("unchecked own and dam black type stay unknown instead of No", () => {
+  assert.equal(flagWord(true), "Yes");
+  assert.equal(flagWord(false), "No");
+  assert.equal(flagWord(null), "—");
+  assert.equal(flagWord(undefined), "—");
+
+  const missing = parseEntry({
+    id: "missing-bt",
+    horseName: "Missing Flag",
+    claimingPrice: 8000,
+  });
+  assert.equal(missing?.ownBlackType, null);
+  assert.equal(missing?.damBlackType, null);
+  assert.deepEqual(
+    blackTypeRows(missing!).slice(0, 2).map((row) => [row.label, flagWord(row.value)]),
+    [
+      ["Own black type", "—"],
+      ["Dam black type", "—"],
+    ],
+  );
+
+  const unchecked = parseEntry({
+    id: "null-bt",
+    horseName: "Unchecked Flag",
+    claimingPrice: 8000,
+    ownBlackType: null,
+    damBlackType: null,
+  });
+  assert.equal(unchecked?.ownBlackType, null);
+  assert.equal(unchecked?.damBlackType, null);
+  assert.equal(flagWord(unchecked!.ownBlackType), "—");
+  assert.equal(flagWord(unchecked!.damBlackType), "—");
+
+  const denied = parseEntry({
+    id: "false-bt",
+    horseName: "No Black Type",
+    claimingPrice: 8000,
+    ownBlackType: false,
+    damBlackType: false,
+  });
+  assert.equal(denied?.ownBlackType, false);
+  assert.equal(denied?.damBlackType, false);
+  assert.equal(flagWord(denied!.ownBlackType), "No");
+  assert.equal(flagWord(denied!.damBlackType), "No");
+});
+
 test("stakes-placed text fills a missing placed flag", () => {
   const entry = parseEntry({
     id: "placed",
