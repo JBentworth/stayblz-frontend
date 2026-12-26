@@ -4,6 +4,7 @@ import { stallionPicture } from "./api";
 import { isKnownBreed } from "./breeds";
 import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, cspSafeImage, farmLabel, sourcedStallionPhoto } from "./listing";
 import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, disciplineLabel, feeText, hands, labelOf, recordText, regionLabel } from "./options";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import { warmStallionOpen } from "./stallionProfileLoad";
 import type { StallionCard as Card } from "./types";
 
@@ -121,6 +122,7 @@ export default function StallionCard({
             {s.fee !== null && <small> {s.seasonYear}</small>}
           </span>
         </div>
+        {s.fee !== null && <StallionPricingDisclaimer variant="compact" />}
         {breedingLine(s) && <p className="st-card-line">{breedingLine(s)}</p>}
         <p className="st-card-facts">{facts}</p>
         <p className="st-card-where">

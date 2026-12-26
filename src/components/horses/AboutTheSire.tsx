@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import StallionPricingDisclaimer from "../stallions/StallionPricingDisclaimer";
 import { sireFacts, type SireLookupResult, type SireStallionMatch } from "./sireStallion";
 import { lookupSireStallion } from "./sireStallionLookup";
 import "./about-the-sire.css";
@@ -91,6 +92,7 @@ function ListedSire({ stallion }: { stallion: SireStallionMatch }) {
           </div>
         ))}
       </dl>
+      <StallionPricingDisclaimer />
       <Link className="ch-sire-link" to={`/stallions/${stallion.id}`}>
         Open {stallion.name} in Stallions
       </Link>

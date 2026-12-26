@@ -16,6 +16,7 @@ import PedigreeChart from "./PedigreeChart";
 import RequestDialog from "./RequestDialog";
 import { FarmContactList, FarmName, ListedByBadge, RosterSources, claimConflictMessage, farmLabel, isUnclaimed, safeWeb, sourcedStallionPhoto } from "./listing";
 import { AvailabilityTag } from "./StallionCard";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import {
   FEE_TERMS,
@@ -455,6 +456,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           {s.fee !== null && <span className="st-fee-terms">{labelOf(FEE_TERMS, s.feeTerms)}</span>}
           {s.bookingFee !== null && <span className="st-muted">Booking fee {money(s.bookingFee, s.feeCurrency)} (part of the fee unless the owner says otherwise)</span>}
           {s.feeNote && <p className="st-fee-note">{s.feeNote}</p>}
+          <StallionPricingDisclaimer />
           <AvailabilityTag value={s.availability} />
           <dl className="st-mini-facts">
             <div>
