@@ -704,9 +704,9 @@ test("recording a foaling stores and shows the foaling date", async ({ page }) =
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction?tab=foaling");
-  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Record a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel("Stallion name")).toBeVisible();
-  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
   await expect(page.getByLabel("Foaling date")).toBeVisible();
   await page.getByLabel("Foaling date").fill("2027-02-02");
   await page.getByRole("button", { name: "Record foaling" }).click();
@@ -869,7 +869,7 @@ test("breeding calendar stays on the mares tab and excludes foaling dates", asyn
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
   await expect(sheet.getByText("Dash stallion")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Open mare" })).toHaveAttribute("href", `/workspace/reproduction/mares/${horseId}`);
+  await expect(sheet.getByRole("link", { name: "View Mare" })).toHaveAttribute("href", `/workspace/reproduction/mares/${horseId}`);
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: "Foaling", exact: true }).click();
@@ -895,7 +895,8 @@ test("foaling calendar highlights live foaling dates and jumps to the next foali
   await page.getByRole("button", { name: /Silver Mare/ }).first().click();
   const sheet = page.getByRole("dialog", { name: "Foaling event" });
   await expect(sheet.getByText("LIVE FOALING DATE Feb 5, 2028")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Open mare" })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "View Mare" })).toBeVisible();
+  await expect(sheet.getByText("Client · Riley Client")).toBeVisible();
 });
 
 test("breeding and foaling calendars use a phone agenda at 390px", async ({ page }) => {
@@ -915,7 +916,7 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   await expect(page.getByRole("tab", { name: "Month-by-Month" })).toBeVisible();
   await expect(page.locator(".rp-cal-month")).toHaveText("February 2028");
   await expect(page.locator(".rp-cal-agenda").getByText("LIVE FOALING DATE").first()).toBeVisible();
-  await expect(page.locator(".rp-cal-agenda").getByText("Client Mare").first()).toBeVisible();
+  await expect(page.locator(".rp-cal-agenda").getByText("Client · Riley Client").first()).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.locator(".rp-cal-agenda").getByText("10 days out").first()).toBeVisible();
   await expect(page.locator(".rp-cal-agenda").getByText("3 days out")).toHaveCount(0);
@@ -924,8 +925,8 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   await page.getByRole("tab", { name: "Master Schedule" }).click();
   const card = page.locator(".rp-schedule-card").filter({ hasText: "Silver Mare" });
   await expect(card.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
-  await expect(card.getByText("Client Mare")).toBeVisible();
-  await expect(card.getByRole("link", { name: "Open mare" })).toBeVisible();
+  await expect(card.getByText("Client · Riley Client")).toBeVisible();
+  await expect(card.getByRole("link", { name: "View Mare" })).toBeVisible();
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
@@ -939,7 +940,7 @@ test("foaling master schedule searches, filters, and shows client mare dates", a
   const table = page.getByRole("table");
   await expect(table).toBeVisible();
   await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
-  await expect(table.getByText("Client Mare")).toBeVisible();
+  await expect(table.getByText("Client · Riley Client")).toBeVisible();
   await expect(table.getByText("Dash stallion")).toBeVisible();
   await expect(table.getByText("Mar 1, 2027")).toBeVisible();
   await expect(table.getByText("Feb 5, 2028")).toBeVisible();
@@ -1105,7 +1106,7 @@ test("cycle and pregnancy forms save a typed outside stallion name", async ({ pa
   await expect.poll(() => cycles.at(-1)).toMatchObject({ stallionId: null, stallionName: "Favorite Cartel" });
 
   await page.goto("/workspace/reproduction?tab=foaling");
-  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Record a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Carrying mare").selectOption(horseId);
   await page.getByLabel("Stallion name").click();
   await page.getByRole("option", { name: /Dash Ta Fame/ }).click();
@@ -1113,7 +1114,7 @@ test("cycle and pregnancy forms save a typed outside stallion name", async ({ pa
   await page.getByRole("button", { name: "Save pregnancy" }).click();
   await expect.poll(() => pregnancies.at(-1)).toMatchObject({ stallionId: "stallion-dash", stallionName: "Dash Ta Fame" });
   await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Details" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View Details" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
 });
 

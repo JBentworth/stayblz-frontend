@@ -228,7 +228,7 @@ test("foaling billing tab shows boarders, unbilled total, and recent charges", a
   await expect(page.getByText("Wyoming Ranch")).toBeVisible();
   await expect(page.getByText("$35/day")).toBeVisible();
   await expect(page.getByText("7 unbilled days ($245)")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Barn Office Invoices →" })).toHaveAttribute("href", "/workspace/billing");
+  await expect(page.getByRole("link", { name: "View Barn Office Invoices →" })).toHaveAttribute("href", "/workspace/billing");
   await expect(page.getByText("Foaling board Dec 20–26")).toBeVisible();
   await expect(page.getByText("Unbilled").first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

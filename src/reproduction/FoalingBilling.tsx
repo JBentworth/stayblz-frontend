@@ -167,7 +167,7 @@ export default function FoalingBilling({
               + Check In Client Mare
             </button>
             <Link className="fb-office" to="/workspace/billing">
-              Open Barn Office Invoices →
+              View Barn Office Invoices →
             </Link>
           </section>
 

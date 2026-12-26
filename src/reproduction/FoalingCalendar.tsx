@@ -13,6 +13,7 @@ import {
   type ReproCalEvent,
 } from "./calendarEvents";
 import { formatDay, formatDays } from "./dates";
+import ClientBadge from "./ClientBadge";
 import ReproSheet from "./ReproSheet";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -267,7 +268,7 @@ export default function FoalingCalendar({
                       <tr key={row.id}>
                         <td>
                           <Link to={`/workspace/reproduction/mares/${row.mareId}`}>{row.mareName}</Link>
-                          {row.clientMare ? <span className="rp-pill is-client">Client Mare</span> : null}
+                          <ClientBadge ownership={row.clientMare ? "client" : "stable"} clientName={row.clientName} />
                         </td>
                         <td>{row.stallion || "Stallion not set yet"}</td>
                         <td>{row.breedDates.length ? formatDays(row.breedDates) : "Not set"}</td>
@@ -286,7 +287,7 @@ export default function FoalingCalendar({
                   <li key={row.id} className="rp-card gx-glass rp-schedule-card">
                     <div className="rp-schedule-card-head">
                       <h3>{row.mareName}</h3>
-                      {row.clientMare ? <span className="rp-pill is-client">Client Mare</span> : null}
+                      <ClientBadge ownership={row.clientMare ? "client" : "stable"} clientName={row.clientName} />
                     </div>
                     <p className="rp-muted">{row.status}{row.clientName ? ` · ${row.clientName}` : ""}</p>
                     <dl className="rp-schedule-facts">
@@ -297,7 +298,7 @@ export default function FoalingCalendar({
                       <div><dt>3-day reminder</dt><dd>{showDate(row.reminder3)}</dd></div>
                       <div><dt>Countdown</dt><dd>{row.countdown || "—"}</dd></div>
                     </dl>
-                    <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${row.mareId}`}>Open mare</Link>
+                    <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${row.mareId}`}>View Mare</Link>
                   </li>
                 ))}
               </ul>
@@ -310,7 +311,7 @@ export default function FoalingCalendar({
         <ReproSheet title={open.title} label="Foaling event" onClose={() => setOpen(null)}>
           <p className="rp-kicker">{dayHeading(open.day)}</p>
           <h3 className="rp-cal-sheet-mare">{open.mareName}</h3>
-          {open.ownership === "client" ? <span className="rp-pill is-client">Client Mare</span> : null}
+          <ClientBadge ownership={open.ownership} clientName={open.clientName} />
           <div className="rp-mare-facts">
             {foalingFacts(open).map((line) => (
               <p key={line} className={line.includes("not set") ? "rp-muted" : undefined}>{line}</p>
@@ -324,7 +325,7 @@ export default function FoalingCalendar({
             ))}
           </div>
           <div className="rp-actions">
-            <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>Open mare</Link>
+            <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>View Mare</Link>
           </div>
         </ReproSheet>
       ) : null}
@@ -337,7 +338,7 @@ function FoalingEventCard({ event, onOpen }: { event: ReproCalEvent; onOpen: () 
     <button type="button" className={`rp-row rp-cal-event${event.highlight ? " is-live" : ""}`} onClick={onOpen}>
       <div>
         <strong>{event.mareName}</strong>
-        {event.ownership === "client" ? <span className="rp-pill is-client">Client Mare</span> : null}
+        <ClientBadge ownership={event.ownership} clientName={event.clientName} />
         <p className="rp-muted">{event.title}{event.status ? ` · ${event.status}` : ""}</p>
         <div className="rp-mare-facts">
           {foalingFacts(event).map((line) => (

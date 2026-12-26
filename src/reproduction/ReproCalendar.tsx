@@ -11,6 +11,7 @@ import {
   type ReproCalEvent,
 } from "./calendarEvents";
 import { formatDay, formatDays } from "./dates";
+import ClientBadge from "./ClientBadge";
 import ReproSheet from "./ReproSheet";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -205,6 +206,7 @@ export default function ReproCalendar({
         <ReproSheet title={open.title} label={`${breeding ? "Breeding" : "Foaling"} event`} onClose={() => setOpen(null)}>
           <p className="rp-kicker">{dayHeading(open.day)}</p>
           <h3 className="rp-cal-sheet-mare">{open.mareName}</h3>
+          <ClientBadge ownership={open.ownership} clientName={open.clientName} />
           {kind === "foaling" ? (
             <div className="rp-mare-facts">
               {foalingFacts(open).map((line) => (
@@ -226,7 +228,7 @@ export default function ReproCalendar({
             ))}
           </div>
           <div className="rp-actions">
-            <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>Open mare</Link>
+            <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>View Mare</Link>
           </div>
         </ReproSheet>
       ) : null}
@@ -247,6 +249,7 @@ function EventCard({
     <button type="button" className={`rp-row rp-cal-event${event.highlight ? " is-live" : ""}`} onClick={onOpen}>
       <div>
         <strong>{event.mareName}</strong>
+        <ClientBadge ownership={event.ownership} clientName={event.clientName} />
         <p className="rp-muted">{event.title}{event.status ? ` · ${event.status}` : ""}</p>
         {kind === "foaling" ? (
           <div className="rp-mare-facts">
