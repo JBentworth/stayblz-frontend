@@ -367,7 +367,7 @@ export type ClaimStatus = {
   hasAccess: boolean;
   hasConsent: boolean;
   hasPaymentMethod: boolean;
-  /** Admin or owner comp. Skips the $99/month paywall. */
+  /** Admin or owner comp. Skips the Claim Game gate. */
   complimentary: boolean;
   planName: string;
   priceCents: number | null;
@@ -451,6 +451,15 @@ function num(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
   return null;
+}
+
+/** Bare counts, or a backend count object such as `{ g1, g2, g3, listed, blackType, total }`. */
+function countOrTotal(value: unknown): number | null {
+  const direct = num(value);
+  if (direct != null) return direct;
+  const obj = record(value);
+  if (!obj) return null;
+  return num(obj.total ?? obj.count);
 }
 
 function flag(value: unknown): boolean {
@@ -1130,6 +1139,17 @@ function compactUsd(amount: number): string {
   return money(amount);
 }
 
+function basisText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (!Array.isArray(value)) return "";
+  return value.flatMap((item) => {
+    if (typeof item === "string" && item.trim()) return [item.trim()];
+    const row = record(item);
+    const line = row ? pick(row, ["text", "label", "note", "summary", "basis"]) : str(item);
+    return line ? [line] : [];
+  }).join(" · ");
+}
+
 function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
   if (value == null) return null;
   if (typeof value === "string") {
@@ -1140,15 +1160,16 @@ function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
   if (!obj) return null;
   const lowUsd = num(obj.lowUsd ?? obj.low_usd ?? obj.low ?? obj.minUsd ?? obj.min_usd) ?? moneyFromCents(num(obj.lowCents ?? obj.low_cents ?? obj.minCents ?? obj.min_cents));
   const highUsd = num(obj.highUsd ?? obj.high_usd ?? obj.high ?? obj.maxUsd ?? obj.max_usd) ?? moneyFromCents(num(obj.highCents ?? obj.high_cents ?? obj.maxCents ?? obj.max_cents));
+  const midUsd = num(obj.midpointUsd ?? obj.midpoint_usd ?? obj.midUsd ?? obj.mid_usd);
   const label = pick(obj, ["label", "range", "text", "estimate"])
-    || (lowUsd != null && highUsd != null ? `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}` : lowUsd != null ? compactUsd(lowUsd) : highUsd != null ? compactUsd(highUsd) : "");
+    || (lowUsd != null && highUsd != null ? `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}` : lowUsd != null ? compactUsd(lowUsd) : highUsd != null ? compactUsd(highUsd) : midUsd != null ? compactUsd(midUsd) : "");
   if (!label) return null;
   return {
     label,
     lowUsd,
     highUsd,
     vsClaimPercent: num(obj.vsClaimPercent ?? obj.vs_claim_percent ?? obj.vsClaimPct ?? obj.vs_claim_pct ?? obj.premiumPercent ?? obj.premium_percent),
-    basis: pick(obj, ["basis", "note", "info", "summary", "comps"]),
+    basis: basisText(obj.basis) || pick(obj, ["note", "info", "summary", "comps", "disclaimer"]),
   };
 }
 
@@ -1277,12 +1298,9 @@ function pickCardExtras(
     whatsNotGood: stringList(firstPresent(sources, ["whatsNotGood", "whats_not_good", "whatsBad", "whats_bad", "cons"])),
     cautions: stringList(firstPresent(sources, ["cautions", "cautionNotes", "caution_notes"])),
     highestStakesGrade: grade,
-    stakesWins: num(firstPresent(sources, ["stakesWins", "stakes_wins", "ownStakesWins", "own_stakes_wins"])),
-    stakesPlaced: num(firstPresent(sources, ["stakesPlacedCount", "stakes_placed_count", "ownStakesPlacedCount", "own_stakes_placed_count"]))
-      ?? (() => {
-        const raw = firstPresent(sources, ["stakesPlaced", "stakes_placed"]);
-        return typeof raw === "number" || (typeof raw === "string" && /^\d+$/.test(raw.trim())) ? num(raw) : null;
-      })(),
+    stakesWins: countOrTotal(firstPresent(sources, ["stakesWins", "stakes_wins", "ownStakesWins", "own_stakes_wins"])),
+    stakesPlaced: countOrTotal(firstPresent(sources, ["stakesPlacedCount", "stakes_placed_count", "ownStakesPlacedCount", "own_stakes_placed_count"]))
+      ?? countOrTotal(firstPresent(sources, ["stakesPlaced", "stakes_placed"])),
     stakesFinishNote: pick(flat, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish", "stakesNote", "stakes_note"])
       || pick(obj, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish"])
       || (nested ? pick(nested, ["stakesFinishNote", "highestStakesFinish", "stakesNote"]) : ""),
@@ -1419,23 +1437,33 @@ export function statusTarget(entry: ClaimEntry): string {
   );
 }
 
-/** Copy the weekly pick's UUID onto a watch row so status buttons do not PATCH the watchlist id. */
+/** Copy the weekly pick's UUID and scored card fields onto a watch row. */
 export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): WatchItem[] {
   return items.map((item) => {
     const pick =
       picks.find((entry) => watchFor(entry, [item])) ??
       picks.find((entry) => entry.horseName.toLowerCase() === item.horseName.toLowerCase() && (!item.entry.raceDate || entry.raceDate === item.entry.raceDate));
     if (!pick) return item;
+    const merged = copyValue(item.entry, pick);
     return {
       ...item,
       entryId: pick.valueEntryId || pick.id || item.entryId,
       entry: {
-        ...item.entry,
+        ...merged,
+        standout: item.entry.standout,
         id: pick.id,
         valueEntryId: pick.valueEntryId || item.entry.valueEntryId,
         briefId: pick.briefId || item.entry.briefId,
         scoutBrief: pick.scoutBrief ?? item.entry.scoutBrief,
         status: item.entry.status && item.entry.status !== "new" ? item.entry.status : pick.status,
+        ownBlackType: pick.ownBlackType || item.entry.ownBlackType,
+        ownBlackTypeText: pick.ownBlackTypeText || item.entry.ownBlackTypeText,
+        damBlackType: pick.damBlackType || item.entry.damBlackType,
+        damBlackTypeText: pick.damBlackTypeText || item.entry.damBlackTypeText,
+        stakesWins: pick.stakesWins ?? item.entry.stakesWins,
+        stakesPlaced: pick.stakesPlaced ?? item.entry.stakesPlaced,
+        commercialValueEstimate: pick.commercialValueEstimate ?? item.entry.commercialValueEstimate,
+        commercialValuePresent: pick.commercialValuePresent || item.entry.commercialValuePresent,
       },
     };
   });
@@ -2157,19 +2185,33 @@ export function priceLine(status: ClaimStatus): string {
   return "";
 }
 
-/** Stayblz Claim Game subscription. Owner decision: $99/month. */
-export const CLAIM_GAME_PRICE = "$99/month";
+/** Claim Game stays free while the board is being refined. */
+export const CLAIM_GAME_FREE = true;
+export const CLAIM_GAME_PRICE = "Free";
+export const CLAIM_GAME_FREE_COPY = "Claim Game is free right now while we refine it.";
 
-export function subscriptionPrice(status: ClaimStatus): string {
+export function subscriptionPrice(_status?: ClaimStatus): string {
+  if (CLAIM_GAME_FREE) return CLAIM_GAME_PRICE;
+  const status = _status;
+  if (!status) return CLAIM_GAME_PRICE;
   const formatted = status.priceFormatted.trim();
   const monthly = /month/i.test(status.interval) || /month/i.test(formatted);
-  if (/\$\s*99(?:\.00)?\s*\/\s*month/i.test(formatted)) return CLAIM_GAME_PRICE;
-  if ((status.priceCents === 9900 || formatted === "$99" || formatted === "$99.00") && (monthly || !status.interval)) return CLAIM_GAME_PRICE;
   if (formatted && monthly && !/month/i.test(formatted)) return `${formatted.replace(/\s*per month/i, "").trim()}/month`;
   if (status.priceCents != null && monthly) return `${money(status.priceCents / 100)}/month`;
   if (formatted) return formatted;
   if (status.priceCents != null) return money(status.priceCents / 100);
   return CLAIM_GAME_PRICE;
+}
+
+export function claimConsentCopy(status: ClaimStatus): string {
+  const text = status.consentText.trim();
+  if (CLAIM_GAME_FREE || /\$\s*99/i.test(text) || /billed monthly/i.test(text)) return CLAIM_GAME_FREE_COPY;
+  return text;
+}
+
+export function claimHasBoardAccess(status: ClaimStatus | null | undefined): boolean {
+  if (CLAIM_GAME_FREE) return true;
+  return Boolean(status && (status.hasAccess || status.complimentary));
 }
 
 export function intervalWords(interval: string): string {

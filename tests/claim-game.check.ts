@@ -38,12 +38,13 @@ const priced = {
   billingReturnPath: "/billing/methods?returnTo=/claim-game",
 };
 
-test("$99 a month is the Stayblz subscription price", () => {
+test("Claim Game stays free while the board is being refined", () => {
   assert.equal(parseStatus(priced)?.complimentary, false);
   assert.equal(parseStatus({ ...priced, complimentary: true })?.complimentary, true);
   assert.equal(parseStatus({ ...priced, hasAccess: false, complimentary: "true" })?.complimentary, true);
   assert.equal(subscriptionPrice(priced), CLAIM_GAME_PRICE);
-  assert.equal(subscriptionPrice({ ...priced, priceFormatted: "$99/month", priceCents: null, interval: "" }), "$99/month");
+  assert.equal(CLAIM_GAME_PRICE, "Free");
+  assert.equal(subscriptionPrice({ ...priced, priceFormatted: "$99/month", priceCents: null, interval: "" }), "Free");
   assert.equal(billingHref(), "/billing/methods?returnTo=/claim-game");
   assert.equal(billingHref("/billing/methods?returnTo=/claim-game"), "/billing/methods?returnTo=/claim-game");
 });

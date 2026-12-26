@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "playwright test",
+    "test:unit": "npx --yes tsx --test tests/*.check.ts",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
