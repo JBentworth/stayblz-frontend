@@ -65,9 +65,9 @@ export type ClaimGradeSource = {
   sireStudFeeLabel: string;
   sireStudFeeCents: number | null;
   sireFarmName: string;
-  ownBlackType: boolean;
+  ownBlackType: boolean | null;
   ownBlackTypeText: string;
-  damBlackType: boolean;
+  damBlackType: boolean | null;
   damBlackTypeText: string;
   firstDamText: string;
   ownStakesWinner: boolean | null;

@@ -89,6 +89,9 @@ test("7-factor cards stay readable on a 390px phone and format claim sex codes",
   await page.setViewportSize({ width: 375, height: 812 });
   await assertFactorCardsStayReadable(page, 375);
 
+  await page.setViewportSize({ width: 767, height: 900 });
+  await assertFactorCardsStayReadable(page, 767);
+
   await page.setViewportSize({ width: 1280, height: 900 });
   await assertFactorCardsStayReadable(page, 1280);
 });
