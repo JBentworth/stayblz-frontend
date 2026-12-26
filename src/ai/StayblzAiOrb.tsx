@@ -25,13 +25,15 @@ import {
 } from "./reminderWhen";
 import { isWalkthroughAsk, pageContextFromDocument, pageOverviewForPath, promptsForPath } from "./assistantPrompts";
 import {
+  cancelSpeechPlayback,
   createSpeechQueue,
+  isSpeechMuted,
   markMicStopped,
   readMuted,
+  setSpeechMuted,
   speakReply,
   speechSupported,
   startListening,
-  stopSpeaking,
   takeCompleteSentences,
   unlockSpeech,
   writeMuted,
@@ -47,6 +49,8 @@ import { readOrbViewportFit } from "./orbViewport";
 import "../components/billing/stable/anna.css";
 import "./ai.css";
 import "./orb.css";
+
+const VOICE_PLAYBACK_ERROR = "Voice playback didn't start. Tap the speaker icon to try again.";
 
 type OrbState = "idle" | "listening" | "thinking" | "speaking";
 type Line = {
@@ -143,7 +147,7 @@ export default function StayblzAiOrb() {
   const liveLineId = useRef<string | null>(null);
   const voiceModeRef = useRef(false);
   const liveVisionRef = useRef(false);
-  const mutedRef = useRef(false);
+  const mutedRef = useRef(readMuted());
   const speechQueueRef = useRef<SpeechQueue | null>(null);
   const spokenTail = useRef("");
   const spokenFull = useRef("");
@@ -198,6 +202,10 @@ export default function StayblzAiOrb() {
   voiceModeRef.current = voiceMode;
   liveVisionRef.current = liveVision;
   busyRef.current = busy;
+
+  useLayoutEffect(() => {
+    setSpeechMuted(muted);
+  }, [muted]);
 
   const due = reminders.filter((item) => item.status === "due");
   const personaAnna = barnOffice;
@@ -427,7 +435,7 @@ export default function StayblzAiOrb() {
       abortRef.current?.abort();
       listenRef.current?.stop();
       speechQueueRef.current?.cancel();
-      stopSpeaking();
+      cancelSpeechPlayback();
       stopCamera(streamRef.current);
     };
   }, []);
@@ -489,7 +497,7 @@ export default function StayblzAiOrb() {
     listenRef.current?.stop();
     listenRef.current = null;
     markMicStopped();
-    stopSpeaking();
+    cancelSpeechPlayback();
     speakingRef.current = false;
     setSpeakingId(null);
     busyRef.current = false;
@@ -571,13 +579,17 @@ export default function StayblzAiOrb() {
     setWelcomeOpen(false);
   }
 
+  function voiceMuted() {
+    return mutedRef.current || isSpeechMuted();
+  }
+
   function speechFailed() {
-    if (mutedRef.current) return;
-    setError("Voice playback didn't start. Tap the speaker icon to try again.");
+    if (voiceMuted()) return;
+    setError(VOICE_PLAYBACK_ERROR);
   }
 
   function speak(text: string, onEnd?: () => void) {
-    if (mutedRef.current || !text.trim()) {
+    if (voiceMuted() || !text.trim()) {
       speakingRef.current = false;
       setState("idle");
       onEnd?.();
@@ -609,7 +621,7 @@ export default function StayblzAiOrb() {
   }
 
   function speakVoiceReply(reply: string) {
-    if (mutedRef.current || !reply.trim()) {
+    if (voiceMuted() || !reply.trim()) {
       finishVoiceTurn();
       return;
     }
@@ -637,7 +649,7 @@ export default function StayblzAiOrb() {
   }
 
   function enqueueVoiceDelta(chunk: string) {
-    if (!voiceModeRef.current || mutedRef.current) return;
+    if (!voiceModeRef.current || voiceMuted()) return;
     spokenFull.current += chunk;
     spokenTail.current += chunk;
     const taken = takeCompleteSentences(spokenTail.current);
@@ -707,7 +719,7 @@ export default function StayblzAiOrb() {
     if (!message && attachments?.length) message = live ? "What do you see?" : "Please look at this photo.";
     if (!message) return;
     if (busy) haltTurn({ keepVoice: voiceModeRef.current });
-    if (!mutedRef.current) unlockSpeech();
+    if (!voiceMuted()) unlockSpeech();
     listenRef.current?.stop();
     listenRef.current = null;
     markMicStopped();
@@ -718,7 +730,7 @@ export default function StayblzAiOrb() {
     spokenTail.current = "";
     spokenFull.current = "";
     speechQueueRef.current?.cancel();
-    speechQueueRef.current = voiceModeRef.current && !mutedRef.current ? createSpeechQueue(() => finishVoiceTurn(), speechFailed) : null;
+    speechQueueRef.current = voiceModeRef.current && !voiceMuted() ? createSpeechQueue(() => finishVoiceTurn(), speechFailed) : null;
     pendingSend.current = { attachments, liveVision: live, voiceMode: voice, choiceStableId: extras.choiceStableId };
     setBusy(true);
     setError("");
@@ -833,7 +845,7 @@ export default function StayblzAiOrb() {
     setWalkthroughHelp("");
     setLiveStatus("Thinking…");
     setLiveCaption(turn.reply);
-    if (mutedRef.current) {
+    if (voiceMuted()) {
       speakingRef.current = false;
       setState("idle");
       if (voiceModeRef.current) finishVoiceTurn();
@@ -1004,7 +1016,6 @@ export default function StayblzAiOrb() {
   voiceListenRef.current = startVoiceListen;
 
   function startVoiceMode() {
-    unlockSpeech();
     if (!speechSupported()) {
       speechUnavailable();
       return;
@@ -1014,7 +1025,9 @@ export default function StayblzAiOrb() {
       mutedRef.current = false;
       setMuted(false);
       writeMuted(false);
+      setSpeechMuted(false);
     }
+    unlockSpeech();
     voiceModeRef.current = true;
     setVoiceMode(true);
     setOpen(true);
@@ -1137,17 +1150,18 @@ export default function StayblzAiOrb() {
 
   function speakLine(line: Line) {
     if (speakingId === line.id) {
-      stopSpeaking();
+      cancelSpeechPlayback();
       speakingRef.current = false;
       setSpeakingId(null);
       setState("idle");
       return;
     }
+    if (voiceMuted()) return;
     unlockSpeech();
     listenRef.current?.stop();
     listenRef.current = null;
     markMicStopped();
-    stopSpeaking();
+    cancelSpeechPlayback();
     setSpeakingId(line.id);
     speakingRef.current = true;
     setState("speaking");
@@ -1183,16 +1197,18 @@ export default function StayblzAiOrb() {
   }
 
   function toggleMute() {
-    const next = !muted;
+    const next = !mutedRef.current;
     setMuted(next);
     mutedRef.current = next;
     writeMuted(next);
+    setSpeechMuted(next);
     if (next) {
       speechQueueRef.current?.cancel();
       speechQueueRef.current = null;
-      stopSpeaking();
+      cancelSpeechPlayback();
       speakingRef.current = false;
       setSpeakingId(null);
+      setError((current) => (current === VOICE_PLAYBACK_ERROR ? "" : current));
       if (voiceModeRef.current && state === "speaking") finishVoiceTurn();
       else if (state === "speaking") setState("idle");
     } else {
@@ -1439,7 +1455,7 @@ export default function StayblzAiOrb() {
                         className="ai-orb-compose ai-orb-compose-live"
                         onSubmit={(event) => {
                           event.preventDefault();
-                          unlockSpeech();
+                          if (!voiceMuted()) unlockSpeech();
                           sendLive(draft);
                         }}
                       >
@@ -1922,7 +1938,7 @@ export default function StayblzAiOrb() {
                           className="ai-orb-compose anna-compose"
                           onSubmit={(event) => {
                             event.preventDefault();
-                            unlockSpeech();
+                            if (!voiceMuted()) unlockSpeech();
                             void send(draft);
                           }}
                         >

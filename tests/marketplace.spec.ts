@@ -159,12 +159,18 @@ test("sidebar lists Stayblz TV under Racing and Marketplace under Breeding & sal
   await expect(page.getByRole("heading", { name: /Marketplace/, level: 1 })).toBeVisible();
 });
 
-test("signed-out visitors are sent to log in", async ({ page }) => {
-  await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
-  for (const path of ["/marketplace", "/tv"]) {
-    await page.goto(path);
-    await expect(page).toHaveURL(/\/login$/);
-  }
+test("signed-out visitors can browse marketplace; TV still asks to log in", async ({ page }) => {
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/public/marketplace") return route.fulfill({ json: { listings: [], more: false } });
+    if (path === "/api/auth/session") return route.fulfill({ json: { user: null } });
+    return route.fulfill({ status: 401, json: { error: "Sign in" } });
+  });
+  await page.goto("/marketplace");
+  await expect(page.getByRole("heading", { name: "Marketplace." })).toBeVisible();
+  await expect(page).toHaveURL(/\/marketplace$/);
+  await page.goto("/tv");
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("listings show every field and filters go to the server in the address", async ({ page }) => {

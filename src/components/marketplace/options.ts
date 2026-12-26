@@ -168,6 +168,8 @@ export interface Listing {
   sire?: string;
   dam?: string;
   damSire?: string;
+  /** Public catalog cards may send a ready-made photo address. */
+  photoUrl?: string | null;
 }
 
 /** A photo or a video. Videos may have a poster image (a frame shown before playing). */

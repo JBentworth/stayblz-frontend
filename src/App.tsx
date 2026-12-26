@@ -19,7 +19,7 @@ import { HorseAlertLink, HorsesAlertLink, MemberAlertLink, MembersAlertLink, Sta
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
-import { page, preloadPages } from "./lazyPages";
+import { noteNavigationIntent, page, preloadPages } from "./lazyPages";
 import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
 import { bindRoutePrefetch, prefetchNavChunks, prefetchPath, registerRoutePrefetch } from "./routePrefetch";
@@ -128,6 +128,7 @@ function preloadActiveRoute(pathname: string) {
   else if (pathname.startsWith("/challenge")) SupremeQChallenge.preload();
   else if (pathname.startsWith("/my-racing")) MyRacing.preload();
   else if (pathname.startsWith("/tasks")) TeamTasks.preload();
+  else if (pathname.startsWith("/auction/catalog") || pathname === "/sale-catalogs") StayblzCatalogRoute.preload();
   else prefetchPath(pathname);
 }
 
@@ -143,6 +144,9 @@ registerRoutePrefetch((path) => path === "/billing" || path.startsWith("/billing
 registerRoutePrefetch((path) => path === "/marketplace" || path.startsWith("/marketplace/"), () => {
   Marketplace.preload();
 });
+registerRoutePrefetch((path) => path.startsWith("/auction/catalog") || path === "/sale-catalogs", () => {
+  StayblzCatalogRoute.preload();
+});
 registerRoutePrefetch((path) => path === "/account/horses" || path.startsWith("/account/horses/") || path === "/my-horses", () => {
   MyHorses.preload();
 });
@@ -154,8 +158,23 @@ registerRoutePrefetch((path) => path.startsWith("/my-racing"), () => MyRacing.pr
 registerRoutePrefetch((path) => path.startsWith("/tasks"), () => TeamTasks.preload());
 bindRoutePrefetch();
 
+const firstPath = typeof window === "undefined" ? "" : window.location.pathname;
+// Public stallion, marketplace, and catalog pages start their own files and reads immediately,
+// even while /api/auth/session is still in flight.
+if (
+  firstPath.startsWith("/stallions") ||
+  firstPath === "/marketplace" ||
+  firstPath.startsWith("/auction/catalog") ||
+  firstPath === "/sale-catalogs"
+) {
+  if (firstPath.startsWith("/stallions")) Stallions.preload();
+  if (firstPath === "/marketplace") Marketplace.preload();
+  if (firstPath.startsWith("/auction/catalog") || firstPath === "/sale-catalogs") StayblzCatalogRoute.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+  noteNavigationIntent(2500);
+}
 // Signed in the last time this device knew: the frame and the page being opened download together.
-if (sessionHint() === "in") preloadActiveRoute(typeof window === "undefined" ? "" : window.location.pathname);
+if (sessionHint() === "in") preloadActiveRoute(firstPath);
 
 function PPLoginRedirect() {
   const { pathname: oldPathname, search } = useLocation();
@@ -227,6 +246,12 @@ export default function App() {
 
   useEffect(() => {
     if (pathname.startsWith("/h/")) PublicHorse.preload();
+    if (pathname.startsWith("/stallions") || pathname === "/marketplace" || pathname.startsWith("/auction/catalog")) {
+      prefetchRouteData(pathname + window.location.search);
+      if (pathname.startsWith("/stallions")) Stallions.preload();
+      if (pathname === "/marketplace") Marketplace.preload();
+      if (pathname.startsWith("/auction/catalog")) StayblzCatalogRoute.preload();
+    }
   }, [pathname]);
 
   // The status page must open even while sign-in is still waiting for a server that doesn't answer.
@@ -236,11 +261,16 @@ export default function App() {
         <ServiceStatus />
       </Suspense>
     );
-  // Shared horse links are public. A first visit, or a slow session check, should not
-  // hide the horse behind "Opening Stayblz…". A device that was signed in last time
-  // still waits unless a cached user snapshot already opened the shell; /api/auth/session
+  // Shared horse, stallion, marketplace, and catalog pages are public. A first visit, or a
+  // slow session check, should not hide them behind "Opening Stayblz…". /api/auth/session
   // still revalidates in the background.
-  if (loading && !(pathname.startsWith("/h/") && sessionHint() !== "in")) {
+  const publicFirstPaint =
+    pathname.startsWith("/h/") ||
+    pathname.startsWith("/stallions") ||
+    pathname === "/marketplace" ||
+    pathname.startsWith("/auction/catalog") ||
+    pathname === "/sale-catalogs";
+  if (loading && !publicFirstPaint) {
     return <StartupLoader />;
   }
 
@@ -296,6 +326,8 @@ export default function App() {
         {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        {/* Marketplace browse is public. Signed-out visitors can read for-sale listings. */}
+        <Route path="/marketplace" element={<Marketplace standalone />} />
         {/* A Marketplace listing shared outside Stayblz. Signed-out visitors can read it. */}
         <Route path="/marketplace/:id" element={<PublicMarketplaceListing />} />
         <Route path="/share/marketplace/:id" element={<MarketplaceShareRedirect />} />

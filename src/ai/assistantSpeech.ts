@@ -28,9 +28,48 @@ export type ListenOptions = {
 export const MIC_RELEASE_MS = 120;
 
 const heldUtterances: SpeechSynthesisUtterance[] = [];
+const pendingSpeechTimers = new Set<number>();
 let micStoppedAt = 0;
 let keepAliveTimer: number | null = null;
 let audioContext: AudioContext | null = null;
+let speechGeneration = 0;
+let speechMuted = false;
+
+function scheduleSpeech(fn: () => void, wait: number) {
+  if (typeof window === "undefined") {
+    fn();
+    return;
+  }
+  const id = window.setTimeout(() => {
+    pendingSpeechTimers.delete(id);
+    fn();
+  }, wait);
+  pendingSpeechTimers.add(id);
+}
+
+function clearSpeechTimers() {
+  if (typeof window === "undefined") {
+    pendingSpeechTimers.clear();
+    return;
+  }
+  for (const id of pendingSpeechTimers) window.clearTimeout(id);
+  pendingSpeechTimers.clear();
+}
+
+export function isSpeechMuted() {
+  return speechMuted;
+}
+
+export function setSpeechMuted(muted: boolean) {
+  speechMuted = muted;
+  if (muted) cancelSpeechPlayback();
+}
+
+export function cancelSpeechPlayback() {
+  speechGeneration += 1;
+  clearSpeechTimers();
+  stopSpeaking();
+}
 
 function speechCtor(): (new () => SpeechRec) | null {
   if (typeof window === "undefined") return null;
@@ -170,7 +209,7 @@ export function stopSpeaking() {
 }
 
 export function unlockSpeech() {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || speechMuted) return;
   unlockAudioContext();
   if (!window.speechSynthesis) return;
   try {
@@ -188,22 +227,31 @@ export function unlockSpeech() {
 }
 
 function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
-  if (typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
+  if (speechMuted || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
     onEnd?.();
     return;
   }
+  const token = speechGeneration;
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = englishVoice();
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang || "en-US";
   holdUtterance(utterance);
   let settled = false;
+  let watch = 0;
   const finish = (failed: boolean) => {
     if (settled) return;
     settled = true;
-    window.clearTimeout(watch);
+    if (watch) {
+      window.clearTimeout(watch);
+      pendingSpeechTimers.delete(watch);
+    }
     releaseUtterance(utterance);
     if (!heldUtterances.length) stopKeepAlive();
+    if (token !== speechGeneration || speechMuted) {
+      onEnd?.();
+      return;
+    }
     if (failed) {
       if (onFail) onFail();
       else onEnd?.();
@@ -211,9 +259,11 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
     }
     onEnd?.();
   };
-  const watch = window.setTimeout(() => {
+  watch = window.setTimeout(() => {
+    pendingSpeechTimers.delete(watch);
     if (!settled && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) finish(true);
   }, 1600);
+  pendingSpeechTimers.add(watch);
   utterance.onend = () => finish(false);
   utterance.onerror = () => finish(true);
   try {
@@ -227,12 +277,17 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
 }
 
 export function speakReply(text: string, onEnd?: () => void, onFail?: () => void) {
-  if (typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
+  if (speechMuted || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
     onEnd?.();
     return;
   }
+  const token = speechGeneration;
   const chunks = chunkSpeech(text);
   const speakChunk = (index: number) => {
+    if (token !== speechGeneration || speechMuted) {
+      onEnd?.();
+      return;
+    }
     const chunk = chunks[index];
     if (!chunk) {
       onEnd?.();
@@ -242,13 +297,17 @@ export function speakReply(text: string, onEnd?: () => void, onFail?: () => void
       chunk,
       () => speakChunk(index + 1),
       () => {
+        if (token !== speechGeneration || speechMuted) {
+          onEnd?.();
+          return;
+        }
         onFail?.();
         onEnd?.();
       },
     );
   };
   const wait = micReleaseDelay();
-  if (wait > 0) window.setTimeout(() => speakChunk(0), wait);
+  if (wait > 0) scheduleSpeech(() => speakChunk(0), wait);
   else speakChunk(0);
 }
 
@@ -306,7 +365,7 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
   let generation = 0;
 
   const speakNext = () => {
-    if (closed) return;
+    if (closed || speechMuted) return;
     if (typeof window === "undefined" || !window.speechSynthesis) {
       waiting.length = 0;
       speaking = false;
@@ -331,26 +390,26 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
         },
         () => {
           if (closed || token !== generation) return;
-          onFail?.();
+          if (!speechMuted) onFail?.();
           speakNext();
         },
       );
     };
     const wait = micReleaseDelay();
-    if (wait > 0) window.setTimeout(run, wait);
+    if (wait > 0) scheduleSpeech(run, wait);
     else run();
   };
 
   return {
     enqueue(text: string) {
       const said = text.trim();
-      if (!said || closed) return;
+      if (!said || closed || speechMuted) return;
       flushed = false;
       waiting.push(said);
       if (!speaking) speakNext();
     },
     flush(text?: string) {
-      if (closed) return;
+      if (closed || speechMuted) return;
       const rest = text?.trim();
       if (rest) waiting.push(...chunkSpeech(rest));
       flushed = true;
@@ -362,7 +421,7 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
       waiting.length = 0;
       speaking = false;
       flushed = false;
-      stopSpeaking();
+      cancelSpeechPlayback();
     },
     pending() {
       return speaking || waiting.length > 0;
@@ -387,3 +446,5 @@ export function writeMuted(muted: boolean) {
     /* Storage blocked: mute stays in memory for this page. */
   }
 }
+
+speechMuted = readMuted();

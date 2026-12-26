@@ -79,6 +79,22 @@ export function prefetchRouteData(href: string) {
     if (!listings) return;
     once(`marketplace:${listings}`, () => {
       void api.get(listings).catch(() => undefined);
+      const suffix = listings.includes("?") ? listings.slice(listings.indexOf("?")) : "";
+      void api.get(`/api/public/marketplace${suffix}`).catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path === "/stallions" || path.startsWith("/stallions/")) {
+    once("stallions", () => {
+      void api.get("/api/public/stallions").catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path === "/auction/catalog/built" || path === "/sale-catalogs") {
+    once("catalog-recent", () => {
+      void api.get("/api/catalog/recent", { background: true }).catch(() => undefined);
     });
     return;
   }
