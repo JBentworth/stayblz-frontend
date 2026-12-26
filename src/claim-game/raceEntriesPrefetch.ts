@@ -6,6 +6,7 @@ import {
   DEFAULT_RACE_ENTRIES_QUERY,
   DEFAULT_RACE_PAGE_SIZE,
   RACE_PAGE_SIZES,
+  raceChoiceFromSearch,
   raceEntriesQuery,
   type RaceEntriesQuery,
   type RacePageSize,
@@ -38,6 +39,7 @@ export function raceEntriesQueryFromSearch(params: URLSearchParams): RaceEntries
     limit: pageSize,
     offset: (page - 1) * pageSize,
     sort: "hottest" as RaceSort,
+    ...raceChoiceFromSearch(params),
   };
 }
 

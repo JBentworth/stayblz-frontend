@@ -115,6 +115,90 @@ export function raceFilterCount(query: RaceEntriesQuery): number {
   return describeRaceFilters(query).length;
 }
 
+function readRaceKind(raw: string | null): RaceKind {
+  const token = (raw ?? "").trim().toLowerCase();
+  if (token === "claiming" || token === "claim") return "claiming";
+  if (token === "open" || token === "non-claiming" || token === "nonclaiming") return "open";
+  return "";
+}
+
+function readRaceSex(raw: string | null): RaceSex {
+  const token = (raw ?? "").trim().toLowerCase();
+  if (token === "fm" || token === "f" || token === "m") return "fm";
+  if (token === "ce" || token === "c" || token === "h") return "ce";
+  if (token === "gelding" || token === "g") return "gelding";
+  return "";
+}
+
+function readRaceSignals(raw: string | null): RaceSignal[] {
+  if (!raw) return [];
+  const allowed = new Set(RACE_SIGNALS.map((row) => row.id));
+  return raw.split(",").map((part) => part.trim().toLowerCase()).filter((part): part is RaceSignal => allowed.has(part as RaceSignal));
+}
+
+function readMoney(raw: string | null): number | null {
+  if (!raw || !raw.trim()) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+export type RaceEntryChoice = {
+  track: string;
+  date: string;
+  sire: string;
+  race: RaceKind;
+  sex: RaceSex;
+  signals: RaceSignal[];
+  minClaim: number | null;
+  maxClaim: number | null;
+};
+
+export const EMPTY_RACE_CHOICE: RaceEntryChoice = {
+  track: "",
+  date: "",
+  sire: "",
+  race: "",
+  sex: "",
+  signals: [],
+  minClaim: null,
+  maxClaim: null,
+};
+
+/** Race Entries filters from the address, so a reload keeps the same board. */
+export function raceChoiceFromSearch(params: URLSearchParams): RaceEntryChoice {
+  return {
+    track: (params.get("track") ?? "").trim(),
+    date: (params.get("date") ?? "").trim(),
+    sire: (params.get("sire") ?? "").trim(),
+    race: readRaceKind(params.get("race") ?? params.get("raceType")),
+    sex: readRaceSex(params.get("sex")),
+    signals: readRaceSignals(params.get("signal") ?? params.get("signals")),
+    minClaim: readMoney(params.get("minClaim")),
+    maxClaim: readMoney(params.get("maxClaim")),
+  };
+}
+
+export function writeRaceChoice(params: URLSearchParams, choice: RaceEntryChoice): URLSearchParams {
+  const copy = new URLSearchParams(params);
+  const setOrDelete = (key: string, value: string) => {
+    if (value) copy.set(key, value);
+    else copy.delete(key);
+  };
+  setOrDelete("track", choice.track.trim());
+  setOrDelete("date", choice.date.trim());
+  setOrDelete("sire", choice.sire.trim());
+  setOrDelete("race", choice.race);
+  copy.delete("raceType");
+  setOrDelete("sex", choice.sex);
+  setOrDelete("signal", choice.signals.join(","));
+  copy.delete("signals");
+  if (choice.minClaim != null) copy.set("minClaim", String(choice.minClaim));
+  else copy.delete("minClaim");
+  if (choice.maxClaim != null) copy.set("maxClaim", String(choice.maxClaim));
+  else copy.delete("maxClaim");
+  return copy;
+}
+
 function sexGroup(entry: ClaimEntry): Exclude<RaceSex, ""> | "" {
   const sex = entry.sex.trim().toLowerCase();
   const label = entry.sexLabel.trim().toLowerCase();

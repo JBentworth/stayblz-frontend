@@ -54,6 +54,7 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toContain("https://static.wixstatic.com");
   expect(h["content-security-policy"]).toContain("https://falesranch.com");
   expect(h["content-security-policy"]).toContain("https://img1.wsimg.com");
+  expect(h["content-security-policy"]).toContain("https://static.americasbestracing.net");
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
   expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");

@@ -33,7 +33,8 @@ test("horse middleware waits for share data only for crawlers", () => {
 
 test("shared horse pages can open before the session check finishes", () => {
   const source = readFileSync("src/App.tsx", "utf8");
-  assert.match(source, /pathname\.startsWith\("\/h\/"\) && sessionHint\(\) !== "in"/);
+  assert.match(source, /pathname\.startsWith\("\/h\/"\)/);
+  assert.match(source, /publicFirstPaint/);
   assert.match(source, /PublicHorse\.preload\(\)/);
 });
 

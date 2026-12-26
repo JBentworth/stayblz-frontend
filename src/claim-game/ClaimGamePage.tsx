@@ -3,21 +3,45 @@ import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
 import { markRouteReady } from "../routeReady";
-import { claimApi, isMissingRoute, paymentRequired } from "./api";
+import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
 import Gate from "./Gate";
-import { CLAIM_GAME_PRICE, billingHref, subscriptionPrice, type ClaimStatus } from "./parse";
+import {
+  CLAIM_GAME_FREE,
+  CLAIM_GAME_FREE_COPY,
+  CLAIM_GAME_PRICE,
+  billingHref,
+  claimHasBoardAccess,
+  subscriptionPrice,
+  type ClaimStatus,
+} from "./parse";
 import { IncludedToggle } from "./ValueExplainer";
 import "./claim-game.css";
 
 type Phase = "loading" | "missing" | "error" | "ready";
 
+const FREE_STATUS: ClaimStatus = {
+  available: true,
+  hasAccess: true,
+  hasConsent: true,
+  hasPaymentMethod: true,
+  complimentary: false,
+  planName: "Claim Game",
+  priceCents: 0,
+  priceFormatted: "Free",
+  interval: "",
+  consentVersion: "",
+  consentText: "",
+  billingReturnPath: billingHref(),
+};
+
 export default function ClaimGamePage() {
-  const [phase, setPhase] = useState<Phase>("loading");
+  const [phase, setPhase] = useState<Phase>(CLAIM_GAME_FREE ? "ready" : "loading");
   const [error, setError] = useState("");
   const [slow, setSlow] = useState(false);
-  const [status, setStatus] = useState<ClaimStatus | null>(null);
+  const [status, setStatus] = useState<ClaimStatus | null>(CLAIM_GAME_FREE ? FREE_STATUS : null);
   const [payHref, setPayHref] = useState("");
+  const [needsConsent, setNeedsConsent] = useState(false);
   const loadGen = useRef(0);
   const loadAbort = useRef<AbortController | null>(null);
 
@@ -29,14 +53,15 @@ export default function ClaimGamePage() {
     const onUnmount = () => controller.abort();
     if (unmount?.aborted) controller.abort();
     else unmount?.addEventListener("abort", onUnmount, { once: true });
-    setPhase("loading");
-    setError("");
-    setSlow(false);
+    if (!CLAIM_GAME_FREE) {
+      setPhase("loading");
+      setError("");
+      setSlow(false);
+    }
     const slowTimer = window.setTimeout(() => {
       if (mine === loadGen.current) setSlow(true);
     }, DATA_TIMEOUT_MS);
     try {
-      // Wait for the status read itself. An 8s client abort was dropping answers the server still returned.
       const next = await claimApi.status(controller.signal);
       if (mine !== loadGen.current) return;
       if (controller.signal.aborted) {
@@ -48,8 +73,9 @@ export default function ClaimGamePage() {
         setPhase("missing");
         return;
       }
-      setStatus(next);
-      setPayHref(next.hasPaymentMethod ? "" : next.billingReturnPath);
+      setStatus(CLAIM_GAME_FREE ? { ...next, hasAccess: next.available !== false, complimentary: next.complimentary } : next);
+      setNeedsConsent(!CLAIM_GAME_FREE && !next.hasAccess && !next.complimentary && !next.hasConsent);
+      setPayHref(CLAIM_GAME_FREE || next.hasPaymentMethod ? "" : next.billingReturnPath);
       setPhase("ready");
     } catch (reason) {
       if (mine !== loadGen.current || unmount?.aborted) return;
@@ -57,8 +83,14 @@ export default function ClaimGamePage() {
         void load(unmount);
         return;
       }
+      if (consentRequired(reason) || (CLAIM_GAME_FREE && reason instanceof ApiError && reason.status === 402 && !paymentRequired(reason))) {
+        setNeedsConsent(true);
+        setStatus({ ...FREE_STATUS, hasAccess: false, hasConsent: false });
+        setPhase("ready");
+        return;
+      }
       const href = paymentRequired(reason);
-      if (href) {
+      if (href && !CLAIM_GAME_FREE) {
         setPayHref(href);
         setStatus(null);
         setPhase("ready");
@@ -67,6 +99,11 @@ export default function ClaimGamePage() {
       if (isMissingRoute(reason)) {
         setStatus(null);
         setPhase("missing");
+        return;
+      }
+      if (CLAIM_GAME_FREE) {
+        setStatus(FREE_STATUS);
+        setPhase("ready");
         return;
       }
       setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
@@ -88,12 +125,17 @@ export default function ClaimGamePage() {
   }, [load]);
 
   const onPayment = useCallback((href: string) => {
+    if (CLAIM_GAME_FREE) return;
     setPayHref(href);
   }, []);
 
   const complimentary = Boolean(status?.complimentary);
-  const needsPayment = Boolean(payHref) && !status?.hasAccess && !complimentary;
-  const showBoard = Boolean(status && (status.hasAccess || status.complimentary) && !needsPayment);
+  const needsPayment = !CLAIM_GAME_FREE && Boolean(payHref) && !status?.hasAccess && !complimentary;
+  const showBoard = Boolean(
+    phase !== "missing"
+    && status?.available !== false
+    && ((CLAIM_GAME_FREE && !needsConsent) || (status && claimHasBoardAccess(status) && !needsPayment && !needsConsent)),
+  );
 
   useEffect(() => {
     if (phase === "loading") return;
@@ -109,10 +151,10 @@ export default function ClaimGamePage() {
       <header className="cg-head">
         <div className="cg-kicker">
           <p className="cg-micro">Stayblz</p>
-          {complimentary && phase === "ready" ? <p className="cg-comp gx-glass">Complimentary access</p> : null}
+          {CLAIM_GAME_FREE && phase === "ready" ? <p className="cg-comp gx-glass">Free while we refine it</p> : complimentary && phase === "ready" ? <p className="cg-comp gx-glass">Complimentary access</p> : null}
         </div>
         <h1>Claim Game</h1>
-        {comingSoon ? null : <p className="cg-lede">This week's value picks, with the reasons to claim and a place for your targets.</p>}
+        {comingSoon ? null : <p className="cg-lede">{CLAIM_GAME_FREE ? CLAIM_GAME_FREE_COPY : "This week's value picks, with the reasons to claim and a place for your targets."}</p>}
         {showBoard && status ? <IncludedToggle price={price} complimentary={status.complimentary} /> : null}
       </header>
       {phase === "loading" ? (
@@ -138,7 +180,7 @@ export default function ClaimGamePage() {
             available: true,
             hasAccess: false,
             hasConsent: false,
-            hasPaymentMethod: false,
+            hasPaymentMethod: CLAIM_GAME_FREE,
             complimentary: false,
             planName: "",
             priceCents: null,
@@ -148,15 +190,24 @@ export default function ClaimGamePage() {
             consentText: "",
             billingReturnPath: payHref || billingHref(),
           }}
-          needsPayment={needsPayment || !status?.hasPaymentMethod}
+          needsPayment={needsPayment || (!CLAIM_GAME_FREE && !status?.hasPaymentMethod)}
           onStatus={(next) => {
             setStatus(next);
-            setPayHref(next.hasPaymentMethod ? "" : next.billingReturnPath);
+            setNeedsConsent(false);
+            setPayHref(CLAIM_GAME_FREE || next.hasPaymentMethod ? "" : next.billingReturnPath);
           }}
           onPayment={onPayment}
         />
       ) : null}
-      {showBoard ? <Board onPayment={onPayment} /> : null}
+      {showBoard ? (
+        <Board
+          onPayment={onPayment}
+          onConsentRequired={() => {
+            setNeedsConsent(true);
+            setStatus((current) => ({ ...(current ?? FREE_STATUS), hasAccess: false, hasConsent: false }));
+          }}
+        />
+      ) : null}
     </div>
   );
 }

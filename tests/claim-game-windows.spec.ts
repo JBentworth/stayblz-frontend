@@ -179,17 +179,18 @@ test("Today, Tomorrow, and This Week switch picks and send window=", async ({ pa
   expect(api.pickQueries.some((query) => query.includes("window=week"))).toBe(true);
 });
 
-test("empty today names the next racing day and jumps to Tomorrow or This Week", async ({ page }) => {
+test("empty today falls back to this week's picks and names the week range", async ({ page }) => {
   await install(page, { todayEmpty: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
   await expect(page.getByRole("tab", { name: "Today (0)" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("No claiming picks running today — next active racing day is Dec 26")).toBeVisible();
-  await expect(page.getByRole("button", { name: "See Tomorrow" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "See This Week" })).toBeVisible();
+  await expect(page.getByText("No races today — showing this week's picks")).toBeVisible();
+  await expect(page.getByText("Dec 25 – Dec 31")).toBeVisible();
+  await expect(page.getByText("Solid Week Horse")).toBeVisible();
+  await expect(page.locator(".cg-picks-week")).not.toHaveText(/^Dec 25$/);
   await noOverflow(page, 390);
 
-  await page.getByRole("button", { name: "See Tomorrow" }).click();
+  await page.getByRole("tab", { name: "Tomorrow (1)" }).click();
   await expect(page.getByText("Tomorrow Value")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Tomorrow (1)" })).toHaveAttribute("aria-selected", "true");
 });

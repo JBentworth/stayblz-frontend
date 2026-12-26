@@ -321,6 +321,19 @@ export function windowLabel(picks: WeeklyPicks | null): string {
   return weekLabel(picks);
 }
 
+/** Empty today that fell back to the week board. */
+export function emptyTodayFallbackCopy(picks: WeeklyPicks | null): string {
+  const range = weekLabel(picks);
+  return range ? `No races today — showing this week's picks · ${range}` : "No races today — showing this week's picks";
+}
+
+export function shouldFallbackTodayToWeek(window: PickWindow, picks: WeeklyPicks | null): boolean {
+  if (window !== "today" || !picks) return false;
+  const todayCount = picks.todayPickCount ?? picks.windows?.today.pickCount ?? (picks.window === "today" ? picks.picks.length : null);
+  const weekCount = picks.weekPickCount ?? picks.windows?.week.pickCount ?? 0;
+  return todayCount === 0 && (weekCount > 0 || picks.picks.length > 0);
+}
+
 /** Week label from the API, else the race dates on the picks, else the next seven Utah days. */
 export function weekLabel(picks: WeeklyPicks | null): string {
   const start = picks?.weekStart ? shortDay(picks.weekStart) : "";

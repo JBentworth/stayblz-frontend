@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { CLAIM_GAME_FREE, CLAIM_GAME_FREE_COPY } from "./parse";
 
 type Benefit = {
   title: string;
@@ -56,12 +57,14 @@ export default function ValueExplainer({ price, showPrice = true, complimentary 
   return (
     <section className="cg-value gx-glass" aria-labelledby="cg-value-title">
       <div className="cg-value-head">
-        <p className="cg-micro">{showPrice ? "Stayblz subscription" : "Included"}</p>
+        <p className="cg-micro">{CLAIM_GAME_FREE ? "Free while we refine it" : showPrice ? "Stayblz subscription" : "Included"}</p>
         <h2 id="cg-value-title">
           What's Included in Claim Game
-          {showPrice ? <span className="cg-price">{price}</span> : null}
+          {showPrice ? <span className="cg-price">{CLAIM_GAME_FREE ? "Free" : price}</span> : null}
         </h2>
-        {showPrice ? (
+        {CLAIM_GAME_FREE ? (
+          <p className="cg-copy">{CLAIM_GAME_FREE_COPY}</p>
+        ) : showPrice ? (
           <p className="cg-copy">Cancel anytime. {price} is the full price, billed by Stayblz.</p>
         ) : complimentary ? (
           <p className="cg-copy">Included with complimentary access. No subscription charge on this account.</p>
