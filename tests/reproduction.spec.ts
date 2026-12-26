@@ -930,6 +930,92 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
+test("frozen embryos tab paints from /frozen-embryos without waiting on mares or recips", async ({ page }) => {
+  await mockBarn(page);
+  const seen: string[] = [];
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    seen.push("mares");
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.fulfill({ json: { mares: [mare] } });
+  });
+  await page.route("**/api/workspace/reproduction/recips", async (route) => {
+    seen.push("recips");
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.fulfill({ json: { recips: [] } });
+  });
+  await page.route("**/api/stallions/mine", async (route) => {
+    seen.push("stallions");
+    return route.fulfill({ json: { stallions: [], access: { allowed: true }, writer: false } });
+  });
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/api/workspace/reproduction/")) seen.push(path.replace("/api/workspace/reproduction", ""));
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=frozen");
+  await expect(page.getByRole("heading", { name: "ICSI & frozen embryos" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Silver Mare × Dash stallion")).toBeVisible();
+  await expect(page.getByText("0 embryos in storage")).toHaveCount(0);
+  await expect(page.getByText("Loading frozen embryos…")).toHaveCount(0);
+  assertFrozenTabSkippedUnrelatedReads(seen);
+  expect(seen.includes("stallions")).toBe(false);
+  await page.getByRole("button", { name: "Add embryo" }).click();
+  await expect(page.getByRole("dialog", { name: "Add frozen embryo" })).toBeVisible();
+  await expect.poll(() => seen.includes("stallions")).toBe(true);
+});
+
+function assertFrozenTabSkippedUnrelatedReads(seen: string[]) {
+  const blocked = ["/overview", "/embryo-transfers", "/reminders", "/pregnancies", "/cycles", "/checks", "/icsi-sessions"];
+  for (const path of blocked) {
+    expect(seen, `frozen tab should not wait on ${path}`).not.toContain(path);
+  }
+}
+
+test("frozen embryos tab shows a loader instead of zero embryos while the list is in flight", async ({ page }) => {
+  await mockBarn(page);
+  await page.route("**/api/workspace/reproduction/frozen-embryos", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    return route.fulfill({
+      json: {
+        items: [{
+          id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          stableId,
+          ownership: "stable",
+          billingClientId: null,
+          clientName: "",
+          donorHorseId: horseId,
+          donorMareName: "Silver Mare",
+          stallionId: null,
+          stallionName: "Dash stallion",
+          origin: "icsi",
+          grade: "1",
+          stage: "blastocyst",
+          sex: "filly",
+          freezeDate: "2026-11-02",
+          labName: "North Lab",
+          storageFacility: "Barn tank room",
+          tankName: "Tank A",
+          canister: "2",
+          caneCode: "C-14",
+          strawId: "S-3",
+          status: "in_storage",
+          embryoTransferId: null,
+          acquisitionCostCents: null,
+          notes: "",
+          createdAt: "2026-11-02T12:00:00.000Z",
+          updatedAt: "2026-11-02T12:00:00.000Z",
+        }],
+      },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=frozen");
+  await expect(page.getByText("Loading frozen embryos…")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("0 embryos in storage")).toHaveCount(0);
+  await expect(page.getByText("Silver Mare × Dash stallion")).toBeVisible();
+  await expect(page.getByText("1 embryo in storage")).toBeVisible();
+});
+
 test("foaling master schedule searches, filters, and shows client mare dates", async ({ page }) => {
   await mockCalendars(page);
   await page.setViewportSize({ width: 1280, height: 800 });

@@ -256,11 +256,23 @@ async function request<T>(
   }
   try {
     if ([502, 503, 504].includes(res.status)) {
-      try {
-        const retried = await again();
-        if (retried) return retried;
-      } catch (retryError) {
-        if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
+      // schema_pending is a durable "tables are not migrated yet" answer, not a blip worth waiting 700ms to repeat.
+      let schemaPending = false;
+      if (quiet && res.status === 503) {
+        try {
+          const details = (await res.clone().json()) as Record<string, unknown>;
+          schemaPending = details.code === "schema_pending" || details.schema_pending === true;
+        } catch {
+          /* Not JSON: treat it as a transient 503 and retry once. */
+        }
+      }
+      if (!schemaPending) {
+        try {
+          const retried = await again();
+          if (retried) return retried;
+        } catch (retryError) {
+          if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
+        }
       }
       if (!quiet) netStatus.confirmDown();
     } else if (!quiet) netStatus.reachable();
