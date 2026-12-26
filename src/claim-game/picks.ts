@@ -1,4 +1,5 @@
 import { addZoneDays, fmtDay, zoneDateInput } from "../appTime";
+import { parseStayblzScore, STAYBLZ_TIER_LABELS, tierFromStayblzScore } from "../stayblz/stayblzScore";
 import { fixMoneyArticles, pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
 
 export type PickWindow = "today" | "tomorrow" | "week";
@@ -177,6 +178,15 @@ export function emptyTodayCopy(nextActiveRacingDate: string | null): string {
   return "No claiming picks running today";
 }
 
+function scoreOutOf100(entry: ClaimEntry): number | null {
+  if (entry.stayblzScore != null) return entry.stayblzScore;
+  if (entry.overallScore != null) return entry.overallScore;
+  if (entry.relativeValueScore != null && entry.relativeValueScore >= 0 && entry.relativeValueScore <= 100) {
+    return entry.relativeValueScore;
+  }
+  return null;
+}
+
 export function valueMeterFor(entry: ClaimEntry): {
   tier: 1 | 2 | 3 | 4 | 5;
   label: string;
@@ -184,17 +194,50 @@ export function valueMeterFor(entry: ClaimEntry): {
   score: number | null;
   line: string;
 } | null {
-  if (!entry.valueTier) return null;
-  const label = entry.valueTierLabel || (
-    entry.valueTier === 5 ? "Rare Standout"
-      : entry.valueTier === 4 ? "Strong Value"
-        : entry.valueTier === 3 ? "Solid Value"
-          : entry.valueTier === 2 ? "Playable"
-            : "Watchlist"
+  const score = scoreOutOf100(entry);
+  const tier = entry.valueTier ?? tierFromStayblzScore(score);
+  if (!tier && score == null) return null;
+  const resolvedTier = tier ?? 1;
+  const label = entry.valueTierLabel || STAYBLZ_TIER_LABELS[resolvedTier];
+  const phrase = /^top\s+\d+/i.test(entry.valueTierPhrase)
+    ? entry.valueTierPhrase
+    : entry.topPercent != null && entry.topPercent > 0
+      ? `Top ${Number.isInteger(entry.topPercent) ? entry.topPercent : entry.topPercent.toFixed(1).replace(/\.0$/, "")}% of this week's pool`
+      : "";
+  const line = score != null ? `${Math.round(score)} / 100` : [label, phrase].filter(Boolean).join(" · ");
+  return { tier: resolvedTier, label, phrase, score, line };
+}
+
+export function stayblzScoreViewFor(entry: ClaimEntry, factors = entry.valueFactors) {
+  if (entry.stayblzScore == null && entry.overallScore == null && entry.relativeValueScore == null && entry.valueTier == null) {
+    return null;
+  }
+  return parseStayblzScore(
+    {
+      stayblzScore: entry.stayblzScore,
+      overallScore: entry.overallScore,
+      relativeValueScore: entry.relativeValueScore,
+      valueTier: entry.valueTier,
+      valueTierLabel: entry.valueTierLabel,
+      valueTierPhrase: entry.valueTierPhrase,
+      topPercent: entry.topPercent,
+      dataConfidence: entry.dataConfidence,
+      factorsOnFile: entry.factorsOnFile,
+      factorsTotal: entry.factorsTotal,
+      sexTrackLabel: entry.sexTrackLabel,
+      claimingTagBasis: entry.claimingTagBasis,
+      claimingPrice: entry.claimingPrice,
+      sex: entry.sexLabel || entry.sex,
+      scoreBreakdown: factors.length
+        ? {
+            factors,
+            factorsAvailableCount: entry.factorsOnFile,
+            factorsTotalCount: entry.factorsTotal ?? (entry.scoreMode === "seven" ? 7 : factors.length),
+          }
+        : undefined,
+    },
+    { sex: entry.sexLabel || entry.sex, claimingPrice: entry.claimingPrice, topPercent: entry.topPercent, valueTierPhrase: entry.valueTierPhrase },
   );
-  const phrase = entry.valueTierPhrase;
-  const line = [label, phrase].filter(Boolean).join(" · ");
-  return { tier: entry.valueTier, label, phrase, score: entry.relativeValueScore, line };
 }
 
 export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => ClaimEntry | null): WeeklyPicks | null {
@@ -278,6 +321,19 @@ export function windowLabel(picks: WeeklyPicks | null): string {
   return weekLabel(picks);
 }
 
+/** Empty today that fell back to the week board. */
+export function emptyTodayFallbackCopy(picks: WeeklyPicks | null): string {
+  const range = weekLabel(picks);
+  return range ? `No races today — showing this week's picks · ${range}` : "No races today — showing this week's picks";
+}
+
+export function shouldFallbackTodayToWeek(window: PickWindow, picks: WeeklyPicks | null): boolean {
+  if (window !== "today" || !picks) return false;
+  const todayCount = picks.todayPickCount ?? picks.windows?.today.pickCount ?? (picks.window === "today" ? picks.picks.length : null);
+  const weekCount = picks.weekPickCount ?? picks.windows?.week.pickCount ?? 0;
+  return todayCount === 0 && (weekCount > 0 || picks.picks.length > 0);
+}
+
 /** Week label from the API, else the race dates on the picks, else the next seven Utah days. */
 export function weekLabel(picks: WeeklyPicks | null): string {
   const start = picks?.weekStart ? shortDay(picks.weekStart) : "";
@@ -338,11 +394,17 @@ function hideZeroSaleCopy(textValue: string): string {
     .join(" ");
 }
 
+/** Periods after these tokens are initials or titles, not sentence ends. */
+const SENTENCE_ABBREVIATION = /(?:^|[^A-Za-z])(?:[A-Za-z]|St|Mt|Mr|Mrs|Dr|Jr|Sr)$/i;
+
 /** Capitalize the first letter of each sentence in why-claim prose. */
 export function sentenceCaseProse(textValue: string): string {
   const cleaned = hideZeroSaleCopy(textValue);
   if (!cleaned) return "";
-  const cased = cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+  const cased = cleaned.replace(/(^|[.!?]\s+)([a-z])/g, (match, lead: string, letter: string, offset: number) => {
+    if (lead.startsWith(".") && SENTENCE_ABBREVIATION.test(cleaned.slice(0, offset))) return match;
+    return `${lead}${letter.toUpperCase()}`;
+  });
   return fixMoneyArticles(cased);
 }
 

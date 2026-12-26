@@ -158,7 +158,7 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   await expect(catalog.getByText("Possible catalog match").first()).toBeVisible();
   await expect(catalog.getByText("Heritage Place Yearling")).toBeVisible();
   await expect(catalog.getByText(/Hip 42/)).toBeVisible();
-  await expect(catalog.getByText("Golden Boi × Jess Mas").first()).toBeVisible();
+  await expect(catalog.getByText("Golden Boi x Jess Mas").first()).toBeVisible();
   await expect(catalog.getByText("Los Alamitos Equine Sale")).toBeHidden();
   await catalog.getByText("Other possible pages").click();
   await expect(catalog.getByText("Los Alamitos Equine Sale")).toBeVisible();

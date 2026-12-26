@@ -4,6 +4,7 @@ import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
 import HorseEditor from "../components/HorseEditor";
 import { withBarnStatus } from "../barnStatus";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 function statusChip(status: string): string {
   switch (status) {
@@ -89,6 +90,7 @@ export default function HorseTracker() {
               </span>
               <div>
                 <div className="n">{h.name}</div>
+                <HorsePedigreeLine horse={h} />
                 <div className="d">
                   {h.breed} · {h.age} yo · {h.location}
                 </div>

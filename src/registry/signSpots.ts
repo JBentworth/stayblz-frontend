@@ -2,11 +2,14 @@ import { PDFDocument } from "pdf-lib";
 
 export type Signer = { who: string; owner: boolean };
 
+const PAYMENT_MARK = /visa|master\s*card|\bmc[_ ]|amex|discover|american express/i;
+const CARD_DATA = /card\s*number|ssn|social|tax id|cvv|cvc|billing zip|exp(?:iry|iration|\.?\s*date)/i;
+
 /** Who signs a named AcroForm box. Owner spots are the filer's. Everyone else's stay blank. */
 export function signerOf(name: string, formKey: string): Signer {
   const text = name.replace(/_/g, " ");
   if (/registrar|aqha authorization|aqha personnel/i.test(text)) return { who: "AQHA", owner: false };
-  if (/cardholder/i.test(text)) return { who: "Cardholder", owner: false };
+  if (/cardholder/i.test(text)) return { who: "Cardholder", owner: true };
   if (/buyer/i.test(text)) return { who: "Buyer", owner: false };
   if (/stallion|sire owner/i.test(text)) return { who: "Stallion owner", owner: false };
   if (/breeding/i.test(text) && /dam|mare/i.test(text)) return { who: "Mare owner at breeding", owner: false };
@@ -16,8 +19,12 @@ export function signerOf(name: string, formKey: string): Signer {
   return { who: "You", owner: false };
 }
 
+/** Real signature boxes only. Payment brand checkboxes are named `visa_es_:signature` and are not spots. */
 export function isSignatureField(name: string, fieldType?: string) {
-  if (/card|ssn|social|tax id|cvv|cvc|billing zip|expir/i.test(name)) return false;
+  if (fieldType === "Btn" || fieldType === "Ch") return false;
+  if (PAYMENT_MARK.test(name) && !/cardholder/i.test(name)) return false;
+  if (CARD_DATA.test(name)) return false;
+  if (/cardholder/i.test(name) && /sign/i.test(name)) return true;
   return fieldType === "Sig" || /sign|initial/i.test(name);
 }
 

@@ -52,3 +52,56 @@ test("a shared race-data horse previews without the API and keeps the referral",
     expect(followBox && followBox.height >= 44, `${width}px follow`).toBeTruthy();
   }
 });
+
+test("a public horse profile shows Stayblz Score from the share payload", async ({ page }) => {
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in" } });
+    if (path.endsWith("/share")) {
+      return route.fulfill({
+        json: {
+          horse: { id: "horse-score-1", name: "Lucky Heiress", sex: "Filly", breed: "Thoroughbred" },
+          stayblzScore: 78,
+          valueTier: 4,
+          valueTierLabel: "Strong",
+          dataConfidence: "medium",
+          factorsOnFile: 6,
+          factorsTotalCount: 7,
+          sexTrackLabel: "Fillies & Mares",
+          claimingTagBasis: "Scored against the $62,500 tag",
+          scoreBreakdown: {
+            factorsTotalCount: 7,
+            factorsAvailableCount: 6,
+            factors: [
+              { key: "earningsStartVsTag", displayValue: "1.8× tag", tier: "strong", score: 16, maxWeight: 20 },
+              { key: "formSoundnessWear", displayValue: "Recent 2nd", tier: "good", score: 11, maxWeight: 15 },
+              { key: "consistencyItm", displayValue: "48% ITM", tier: "good", score: 9, maxWeight: 15 },
+              { key: "ownBlackType", displayValue: "G3 placed", tier: "good", score: 8, maxWeight: 15 },
+              { key: "femaleFamily", displayValue: "", tier: "unavailable" },
+              { key: "sireCommercialAppeal", displayValue: "$80,000 sire", tier: "strong", score: 10, maxWeight: 10 },
+              { key: "salesHistoryVsTag", displayValue: "$45,000 yearling", tier: "neutral", score: 6, maxWeight: 10 },
+            ],
+          },
+        },
+      });
+    }
+    return route.fulfill({ status: 404, json: { error: "missing" } });
+  });
+  await page.goto("/h/horse-score-1");
+  await expect(page.getByRole("heading", { name: "Lucky Heiress" })).toBeVisible();
+  const card = page.getByRole("region", { name: "Stayblz Score for Lucky Heiress" });
+  await expect(card).toContainText("Stayblz Score");
+  await expect(card).toContainText("78 / 100");
+  await expect(card).toContainText("Strong");
+  await expect(card).toContainText("Data Confidence · Medium");
+  await expect(card).toContainText("6 of 7 factors on file");
+  await expect(card).toContainText("Fillies & Mares");
+  await page.getByRole("button", { name: "Show factor breakdown" }).click();
+  await expect(card).toContainText("Not on file (neutral)");
+  await expect(card).toContainText("Earnings/start vs tag");
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${width}px`).toBeLessThanOrEqual(1);
+  }
+});

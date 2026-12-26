@@ -33,4 +33,3 @@ export function welcomePrompts(barnOffice: boolean): string[] {
   return prompts;
 }
 
-export const WELCOME_BUBBLE = "New here? Tap the orb to see what Stayblz AI can do.";

@@ -4,6 +4,7 @@ import { pictureUrl } from "../marketplace/media";
 import { stallionPicture } from "../stallions/api";
 import { formatPrice } from "../marketplace/options";
 import type { ChatListing } from "./types";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /**
  * The Marketplace listing a message is about ("Message seller"), shown under the buyer's message.
@@ -37,6 +38,7 @@ export default function ListingMessageCard({ listing: l }: { listing: ChatListin
       <span className="mx-listingcard-text">
         <small>{stallion ? "Breeding request · Stayblz Stallions" : "Marketplace"}</small>
         <strong>{l.name}</strong>
+        <HorsePedigreeLine horse={l} />
         <span className="mx-listingcard-price">{price}</span>
         <span className="mx-listingcard-loc">{l.location}</span>
       </span>

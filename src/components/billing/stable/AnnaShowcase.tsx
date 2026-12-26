@@ -22,16 +22,22 @@ export default function AnnaShowcase({
   offer,
   statusFailed = false,
   onApprove,
+  onBack,
 }: {
   offer?: AnnaOffer | null;
   /** True when GET /assistant failed. Fallback prices show only in that case. */
   statusFailed?: boolean;
   onApprove: () => void;
+  /** Returns to Anna's chat without closing the panel. */
+  onBack: () => void;
 }) {
   const price = offer ?? (statusFailed ? FALLBACK : null);
   const proposed = !offer || offer.approved === false || statusFailed;
   return (
     <section className="anna-showcase" aria-labelledby="anna-showcase-h">
+      <button type="button" className="btn btn-quiet anna-showcase-back" onClick={onBack}>
+        Back to chat
+      </button>
       <div className="anna-head">
         <AnnaAvatar size={48} />
         <div>

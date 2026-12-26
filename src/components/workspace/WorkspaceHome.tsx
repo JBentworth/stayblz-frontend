@@ -8,12 +8,12 @@ import { useStableBilling } from "../billing/stable/stableBillingApi";
 import StableSwitcher from "../StableSwitcher";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi, type ScheduleItem } from "../../nominations/api";
-import type { InventoryItem } from "../../types";
-import { useStableApi, useWorkspace } from "../../workspace";
+import { useWorkspace } from "../../workspace";
+import { type BarnHorse, type BarnInventory } from "../../barnInventory";
 import { PaidFeatureRecord, usePaidFeature } from "../billing/PaidFeature";
+import { peekVisit, rememberVisit, workspacePulseVisitKey } from "../../visitCache";
+import BarnOfficeCard from "./BarnOfficeCard";
 import "./workspace-home.css";
-
-type BarnHorse = InventoryItem & { trainer?: Record<string, unknown> };
 
 type Pulse = {
   horses: BarnHorse[] | null;
@@ -46,14 +46,14 @@ function hasTrainer(horse: BarnHorse) {
 }
 
 /** The barn's live counts and the work that needs a person. Numbers come only from the APIs. */
-export default function WorkspaceHome() {
+export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
   const { active, stables, select } = useWorkspace();
-  const stableApi = useStableApi();
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
-  const [pulse, setPulse] = useState<Pulse>(EMPTY);
-  const [loading, setLoading] = useState(!!active);
+  const pulseKey = active?.id ? workspacePulseVisitKey(active.id) : "";
+  const [pulse, setPulse] = useState<Pulse>(() => (pulseKey ? peekVisit<Pulse>(pulseKey) ?? EMPTY : EMPTY));
+  const [loading, setLoading] = useState(() => !!active && !peekVisit(pulseKey));
   const staff = active?.role === "owner" || active?.role === "manager";
 
   useEffect(() => {
@@ -62,71 +62,89 @@ export default function WorkspaceHome() {
       setLoading(false);
       return;
     }
+    const key = workspacePulseVisitKey(active.id);
+    const held = peekVisit<Pulse>(key);
+    if (held) {
+      setPulse(held);
+      setLoading(false);
+    } else {
+      setPulse(EMPTY);
+      setLoading(true);
+    }
     const controller = new AbortController();
-    setLoading(true);
-    const next: Pulse = { ...EMPTY, horses: null };
-    const jobs: Promise<void>[] = [
-      stableApi
-        .get<{ items: BarnHorse[] }>("/api/inventory", { signal: controller.signal })
-        .then((body) => {
-          next.horses = Array.isArray(body.items) ? body.items : [];
-        })
-        .catch(() => {
-          next.horsesError = "The horse list couldn't be read just now.";
-        }),
-    ];
+    const patch = (partial: Partial<Pulse>) => {
+      if (controller.signal.aborted) return;
+      setPulse((prev) => {
+        const next = { ...prev, ...partial };
+        rememberVisit(key, next);
+        return next;
+      });
+    };
+
+    const atf: Promise<void>[] = [];
     if (staff) {
-      jobs.push(
+      atf.push(
         billing
           .overview(controller.signal)
           .then((body) => {
-            if (body && typeof body.invoices?.open === "number" && typeof body.clients === "number") next.billing = body;
-            else next.billingError = "Barn office couldn't be read just now.";
+            if (body && typeof body.invoices?.open === "number" && typeof body.clients === "number") patch({ billing: body, billingError: "" });
+            else patch({ billingError: "Barn office couldn't be read just now." });
           })
           .catch(() => {
-            next.billingError = "Barn office couldn't be read just now.";
-          }),
-        billing
-          .invoices("overdue")
-          .then((body) => {
-            next.overdue = Array.isArray(body.invoices) ? body.invoices.slice(0, 4) : [];
-          })
-          .catch(() => {
-            next.overdue = [];
+            if (!held?.billing) patch({ billingError: "Barn office couldn't be read just now." });
           }),
       );
     }
     if (flags.nominationsCalendar) {
-      jobs.push(
+      atf.push(
         nominationsApi
           .mySchedule("month", controller.signal)
           .then((items) => {
             const upcoming = items.filter((item) => !item.passed && item.dueOn);
-            next.deadlineCount = upcoming.length;
-            next.deadlines = upcoming.slice(0, 4);
+            patch({ deadlineCount: upcoming.length, deadlines: upcoming.slice(0, 4), deadlinesError: "" });
           })
           .catch(() => {
-            next.deadlinesError = "Upcoming stakes couldn't be read just now.";
+            if (!held?.deadlines.length) patch({ deadlinesError: "Upcoming stakes couldn't be read just now." });
           }),
       );
     }
-    jobs.push(
-      api
+    void Promise.all(atf).then(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    if (!staff && !flags.nominationsCalendar) setLoading(false);
+
+    const startSecondary = () => {
+      if (controller.signal.aborted) return;
+      if (staff) {
+        void billing
+          .invoices("overdue")
+          .then((body) => {
+            patch({ overdue: Array.isArray(body.invoices) ? body.invoices.slice(0, 4) : [] });
+          })
+          .catch(() => {
+            if (!held?.overdue.length) patch({ overdue: [] });
+          });
+      }
+      void api
         .get<{ methods?: unknown[] }>("/api/billing/overview", { signal: controller.signal })
         .then((body) => {
-          next.methods = Array.isArray(body.methods) ? body.methods.length : null;
+          patch({ methods: Array.isArray(body.methods) ? body.methods.length : null });
         })
         .catch(() => {
-          next.methods = null;
-        }),
-    );
-    void Promise.all(jobs).then(() => {
-      if (controller.signal.aborted) return;
-      setPulse(next);
-      setLoading(false);
-    });
-    return () => controller.abort();
-  }, [active?.id, staff, flags.nominationsCalendar, stableApi, billing]);
+          if (held?.methods == null) patch({ methods: null });
+        });
+    };
+    const idle =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(startSecondary, { timeout: 350 })
+        : window.setTimeout(startSecondary, 40);
+
+    return () => {
+      controller.abort();
+      if (typeof window.requestIdleCallback === "function" && typeof idle === "number") window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle as number);
+    };
+  }, [active?.id, staff, flags.nominationsCalendar, billing]);
 
   if (!active) {
     return (
@@ -138,10 +156,11 @@ export default function WorkspaceHome() {
     );
   }
 
-  const horses = pulse.horses ?? [];
+  const horses = barn.items ?? [];
   const trainerCount = horses.filter(hasTrainer).length;
   const invoices = pulse.billing?.invoices;
-  const attention = attentionItems(pulse, staff);
+  const attention = attentionItems({ ...pulse, horses: barn.items, horsesError: barn.error }, staff);
+  const horsesPending = barn.loading && barn.items === null;
 
   return (
     <div className="ws-home">
@@ -163,6 +182,8 @@ export default function WorkspaceHome() {
         )}
       </header>
 
+      <BarnOfficeCard />
+
       <nav className="ws-actions" aria-label="Quick actions">
         {staff && <Link className="ws-action is-primary" to="/workspace/billing">Barn office</Link>}
         {staff && <Link className="ws-action" to="/workspace/billing/invoices/new">New invoice</Link>}
@@ -176,10 +197,10 @@ export default function WorkspaceHome() {
       <section className="ws-pulse" aria-label="Barn at a glance">
         <Link className="ws-kpi gx-glass" to="/inventory">
           <span className="ws-kpi-label">Horses in barn</span>
-          <strong>{loading && pulse.horses === null ? "…" : pulse.horsesError ? "—" : horses.length}</strong>
+          <strong>{horsesPending ? "…" : barn.error ? "—" : horses.length}</strong>
           <small>
-            {pulse.horsesError
-              ? pulse.horsesError
+            {barn.error
+              ? barn.error
               : trainerCount > 0
                 ? `${trainerCount} with a trainer record`
                 : "Roster, care, and trainer notes"}
@@ -230,6 +251,15 @@ export default function WorkspaceHome() {
             </span>
             <span className="ws-go" aria-hidden="true">→</span>
           </Link>
+          {flags.reproduction && (
+            <Link className="ws-module gx-glass" to="/workspace/reproduction">
+              <span className="ws-mod-copy">
+                <h3>Reproduction</h3>
+                <p>AI and live cover, mare checks, ultrasound AI, foaling, and client reports.</p>
+              </span>
+              <span className="ws-go" aria-hidden="true">→</span>
+            </Link>
+          )}
           {staff && (
             <Link className="ws-module gx-glass" to="/workspace/billing">
               <span className="ws-mod-copy">
@@ -288,7 +318,7 @@ export default function WorkspaceHome() {
 
       <section className="ws-attention gx-glass" aria-labelledby="ws-attn-h">
         <h2 id="ws-attn-h">Needs attention</h2>
-        {loading && attention.length === 0 ? (
+        {(loading || horsesPending) && attention.length === 0 ? (
           <p>Reading the barn…</p>
         ) : attention.length === 0 ? (
           <p>Nothing is waiting on you. Overdue bills, new horses, and upcoming stakes will show up here.</p>

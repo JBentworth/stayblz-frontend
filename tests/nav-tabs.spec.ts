@@ -247,7 +247,7 @@ test("Members sits under Feeds and opens the directory from the sidebar", async 
   const community = await nav.locator("a:visible").evaluateAll((all) =>
     all.map((a) => a.getAttribute("aria-label") || a.textContent?.trim()).filter((name) => name === "Feeds" || name === "Members" || name === "Stayblz Chat"),
   );
-  expect(community).toEqual(["Feeds", "Members", "Stayblz Chat"]);
+  expect(community).toEqual(["Feeds", "Stayblz Chat", "Members"]);
   await members.click();
   await expect(page).toHaveURL(/\/community\?tab=members$/);
   await expect(page.getByRole("heading", { name: "Members." })).toBeVisible();

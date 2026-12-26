@@ -149,7 +149,7 @@ export default function AdminSettings({
               <strong>Paid access: {settings.enforcePaywalls ? "On" : "Off"}</strong>
               <small>
                 {settings.enforcePaywalls
-                  ? "STAYBLZ TV live races need the TV Pass (or free access). Staff can always watch."
+                  ? "The billing server still asks for the TV Pass on the featured broadcast. The Stayblz TV page currently lets every member watch."
                   : "Everyone can watch STAYBLZ TV. Plans can still be bought and tested."}
               </small>
             </span>

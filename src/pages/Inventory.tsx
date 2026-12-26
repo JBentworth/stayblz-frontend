@@ -4,6 +4,7 @@ import InventoryCards from "./InventoryCards";
 import { Link, useSearchParams } from "react-router-dom";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
+import { inventoryVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import HorsePhoto, { HORSE_PHOTOS } from "../components/HorsePhoto";
 import HorsePortrait from "../components/HorsePortrait";
 import Modal from "../components/Modal";
@@ -12,17 +13,16 @@ import { useConfirm } from "../components/ui/Confirm";
 import { removeStablePhoto, stablePhotoUrl, uploadStablePhoto } from "../components/stablePhoto";
 import "../components/stable-glass.css";
 import { fmtDay } from "../appTime";
-import { ownerClaimLabel } from "../care/api";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
+import { inventoryLinkLabel } from "../inventory/inventoryLinkLabel";
+import "../inventory/link-my-horses.css";
 
 type Whose = "all" | "stable" | "client";
 const isClient = (i: InventoryItem) => i.ownership === "client";
 /** Linked to someone on this stable's team (the server drops the link when they leave). */
 const isTeamClient = (i: InventoryItem) => isClient(i) && !!i.clientUserId;
 const photoOf = (i: InventoryItem) => (i.photoVersion ? stablePhotoUrl(i.id, i.photoVersion) : null);
-const sentByOwner = (claim: InventoryItem["ownerClaim"]) => {
-  const label = ownerClaimLabel(claim);
-  return label ? `Sent by owner · ${label}` : "Sent by owner";
-};
 
 function statusChip(status: string): string {
   switch (status) {
@@ -46,9 +46,12 @@ const usd = new Intl.NumberFormat("en-US", {
 export default function Inventory() {
   const { flags, ready } = useFeatureGate();
   const { active: stable } = useWorkspace();
+  const api = useStableApi();
   const canManage = stable?.role === "owner" || stable?.role === "manager";
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [linkNotice, setLinkNotice] = useState("");
   const [listVersion, setListVersion] = useState(0);
   useEffect(() => {
     if (params.get("new") !== "1" || !canManage) return;
@@ -57,9 +60,46 @@ export default function Inventory() {
     next.delete("new");
     setParams(next, { replace: true });
   }, [params, canManage, setParams]);
+  useEffect(() => {
+    if (params.get("link") !== "1" || !canManage) return;
+    setLinking(true);
+    const next = new URLSearchParams(params);
+    next.delete("link");
+    setParams(next, { replace: true });
+  }, [params, canManage, setParams]);
+  // Start the roster read immediately so the list is not waiting on /api/features.
+  useEffect(() => {
+    if (!stable?.id) return;
+    const key = inventoryVisitKey(stable.id);
+    const controller = new AbortController();
+    api
+      .get<{ items: InventoryItem[] }>("/api/inventory", { signal: controller.signal })
+      .then((data) => {
+        if (!Array.isArray(data.items) || controller.signal.aborted) return;
+        rememberVisit(key, data.items);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [api, stable?.id, listVersion]);
   return (
     <>
-      {!ready ? <div className="loading">Loading inventory…</div> : flags.stableInventoryCards ? <InventoryCards listVersion={listVersion} /> : <InventoryTable listVersion={listVersion} />}
+      {!ready ? (
+        <InventorySkeleton />
+      ) : flags.stableInventoryCards ? (
+        <InventoryCards listVersion={listVersion} linkNotice={linkNotice} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
+      ) : (
+        <InventoryTable listVersion={listVersion} linkNotice={linkNotice} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
+      )}
+      {linking && (
+        <LinkMyHorsesPicker
+          onClose={() => setLinking(false)}
+          onLinked={(message) => {
+            setLinking(false);
+            setLinkNotice(message);
+            setListVersion((n) => n + 1);
+          }}
+        />
+      )}
       {adding && (
         <HorseEditor
           onClose={() => setAdding(false)}
@@ -73,7 +113,32 @@ export default function Inventory() {
   );
 }
 
-function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
+function InventorySkeleton() {
+  return (
+    <div className="sg-page sg-inventory">
+      <header className="page-head">
+        <div className="eyebrow">Horse records</div>
+        <h1>Inventory</h1>
+        <p className="sub">Every horse registered to your operation — select a horse for full details</p>
+      </header>
+      <div className="sg-inv-skel" role="status" aria-label="Loading inventory">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <span key={i} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function InventoryTable({
+  listVersion = 0,
+  linkNotice = "",
+  onLinkHorses,
+}: {
+  listVersion?: number;
+  linkNotice?: string;
+  onLinkHorses?: () => void;
+}) {
   const api = useStableApi();
   const { active: stable } = useWorkspace();
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
@@ -83,11 +148,12 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
     if (listVersion) setVersion((n) => n + 1);
   }, [listVersion]);
   const trackerRequest = useRef(0);
-  const [items, setItems] = useState<InventoryItem[]>([]);
+  const cacheKey = stable?.id ? inventoryVisitKey(stable.id) : "";
+  const [items, setItems] = useState<InventoryItem[]>(() => (cacheKey ? peekVisit<InventoryItem[]>(cacheKey) ?? [] : []));
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<InventoryItem | null>(null);
   const [tracker, setTracker] = useState<TrackedHorse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(cacheKey && peekVisit(cacheKey)));
   const [error, setError] = useState<string | null>(null);
   const [whose, setWhose] = useState<Whose>("all");
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -137,16 +203,25 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    const held = cacheKey ? peekVisit<InventoryItem[]>(cacheKey) : undefined;
+    if (held) {
+      setItems(held);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     api
       .get<{ items: InventoryItem[] }>("/api/inventory", { signal: controller.signal })
       .then((d) => {
         if (!Array.isArray(d.items)) throw Error("Inventory response was invalid.");
-        if (!controller.signal.aborted) setItems(d.items);
+        if (!controller.signal.aborted) {
+          if (cacheKey) rememberVisit(cacheKey, d.items);
+          setItems(d.items);
+        }
       })
       .catch((e) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted && !held)
           setError(e instanceof Error ? e.message : "Could not load inventory.");
       })
       .finally(() => {
@@ -195,13 +270,21 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
       </header>
 
       {canManage && (
-        <button
-          className="ws-button inventory-add"
-          onClick={() => setEditing("new")}
-        >
-          Add horse
-        </button>
+        <div className="sg-inventory-actions">
+          <button
+            className="ws-button inventory-add"
+            onClick={() => setEditing("new")}
+          >
+            Add horse
+          </button>
+          {onLinkHorses && (
+            <button type="button" className="ws-button inventory-link" onClick={onLinkHorses}>
+              Link from My horses
+            </button>
+          )}
+        </div>
       )}
+      {linkNotice ? <p className="inv-link-notice" role="status">{linkNotice}</p> : null}
       {editing && (
         <HorseEditor
           item={editing === "new" ? undefined : editing}
@@ -228,9 +311,15 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
       </div>
 
       <div className="panel table-wrap">
-        {loading && <div className="loading">Loading inventory…</div>}
-        {error && !loading && <div className="empty" role="alert">{error} <button className="ws-button" onClick={() => setVersion(v => v + 1)}>Retry inventory</button></div>}
-        {!loading && !error && (
+        {loading && items.length === 0 && (
+          <div className="sg-inv-skel" role="status" aria-label="Loading inventory">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <span key={i} />
+            ))}
+          </div>
+        )}
+        {error && items.length === 0 && !loading && <div className="empty" role="alert">{error} <button className="ws-button" onClick={() => setVersion(v => v + 1)}>Retry inventory</button></div>}
+        {(items.length > 0 || (!loading && !error)) && (
           <table className="data">
             <thead>
               <tr>
@@ -273,9 +362,10 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                       </span>
                       <span>
                         <div className="n">{i.horseName}</div>
+                        <HorsePedigreeLine horse={i} />
                         <div className="b">{i.breed}</div>
-                        {i.ownerHorseId && (
-                          <div className="b">{sentByOwner(i.ownerClaim)}</div>
+                        {inventoryLinkLabel(i) && (
+                          <div className="b">{inventoryLinkLabel(i)}</div>
                         )}
                       </span>
                     </div>
@@ -372,6 +462,7 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                 {selected.saddlecloth}
               </span>
               <h2>{selected.horseName}</h2>
+              <HorsePedigreeLine horse={selected} wrap />
             </div>
           </div>
 
@@ -415,9 +506,9 @@ function InventoryTable({ listVersion = 0 }: { listVersion?: number }) {
                 {selected.status}
               </span>
               {isClient(selected) && <span className="chip grey">Client's horse</span>}
-              {selected.ownerHorseId && (
+              {inventoryLinkLabel(selected) && (
                 <span className="chip grey">
-                  {sentByOwner(selected.ownerClaim)}
+                  {inventoryLinkLabel(selected)}
                 </span>
               )}
               <span className="chip grey">{selected.breed}</span>
