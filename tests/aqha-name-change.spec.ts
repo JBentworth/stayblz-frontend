@@ -87,6 +87,43 @@ async function nameChangePdf() {
   return Buffer.from(await pdf.save());
 }
 
+async function identityNameChangePdf() {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 792]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  page.drawText("HORSE NAME CHANGE FORM", { x: 48, y: 748, size: 16, font: bold });
+  const fields = pdf.getForm();
+  const reg = fields.createTextField("REGISTRATION NUMBER");
+  reg.setMaxLength(8);
+  reg.addToPage(page, { x: 48, y: 700, width: 140, height: 18, borderWidth: 0 });
+  const aqha = fields.createTextField("AQHA ID NUMBER");
+  aqha.setMaxLength(7);
+  aqha.addToPage(page, { x: 200, y: 700, width: 120, height: 18, borderWidth: 0 });
+  fields.createTextField("DATE").addToPage(page, { x: 340, y: 700, width: 100, height: 18, borderWidth: 0 });
+  fields.createTextField("1").addToPage(page, { x: 72, y: 660, width: 200, height: 18, borderWidth: 0 });
+  fields.createTextField("Signature1_es_:signer:signature").addToPage(page, { x: 48, y: 220, width: 320, height: 22, borderWidth: 0 });
+  page.drawLine({ start: { x: 48, y: 220 }, end: { x: 368, y: 220 }, thickness: 0.8 });
+  fields.updateFieldAppearances(font);
+  return Buffer.from(await pdf.save());
+}
+
+function localMdY(now = new Date()) {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${month}/${day}/${now.getFullYear()}`;
+}
+
+async function pdfFields(bytes: Buffer) {
+  const pdf = await PDFDocument.load(bytes);
+  const form = pdf.getForm();
+  return {
+    registration: form.getTextField("REGISTRATION NUMBER").getText() ?? "",
+    aqhaId: form.getTextField("AQHA ID NUMBER").getText() ?? "",
+    date: form.getTextField("DATE").getText() ?? "",
+  };
+}
+
 async function aqhaCombCardPdf() {
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([612, 792]);
@@ -643,4 +680,208 @@ test("ink-sign Step 10 labels the download and shows the Reply-To email", async 
   await expect(page.getByText("Signature").locator("..").getByText("You")).toBeVisible();
   await expect(page.getByText("owner@example.test").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Email to AQHA" })).toBeVisible();
+});
+
+const identityForm = {
+  ...form,
+  prefill: {
+    total: 10,
+    filled: 6,
+    missing: [
+      "New name choice(s) (max 20 characters and spaces, in order of preference)",
+      "Registration number",
+      "AQHA ID number",
+    ],
+  },
+};
+
+const horseWithoutPapers = { ...horse, registrationNumber: "" };
+
+async function mockIdentityFiling(page: Page, pdf: Buffer, prefills: Record<string, unknown>[] = []) {
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: ME, username: "ann", displayName: "Ann Archer", email: "ann@example.test", role: "member" } } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, filingWizard: true } });
+    if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse: horseWithoutPapers } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${QH}/registry-documents`) {
+      return route.fulfill({ json: { breed: "Quarter Horse", registry: "AQHA", groups: [{ category: "name", documents: [identityForm] }] } });
+    }
+    if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
+    if (path === "/api/registry-documents/signature") {
+      return route.fulfill({ json: { signature: { method: "typed", typedName: "Ann Archer", pngBase64: null, updatedAt: "2026-12-26T00:00:00.000Z" } } });
+    }
+    if (path.includes("/horse-papers")) return route.fulfill({ json: { papers: [], role: "lead" } });
+    if (request.method() === "POST" && path.endsWith("/prefill")) {
+      prefills.push(request.postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 200, contentType: "application/pdf", body: pdf });
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+}
+
+test("Steps 4 and 5 write Registration Number and AQHA ID onto the Step 9 PDF", async ({ page }) => {
+  test.setTimeout(120_000);
+  const pdf = await identityNameChangePdf();
+  const prefills: Record<string, unknown>[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await mockIdentityFiling(page, pdf, prefills);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.getByRole("button", { name: /Horse Name Change Form/ }).click();
+  await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByLabel("Name Choice 1").fill("June Bug");
+  await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Registration number" })).toBeVisible();
+  await page.getByLabel("Registration number").fill("6123456");
+  await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "AQHA ID number" })).toBeVisible();
+  await page.getByLabel("AQHA ID number").fill("1234567");
+  await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Regular" }).click();
+  await page.getByRole("button", { name: /Bill my general account/ }).click();
+  await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => {
+    const body = prefills.at(-1) as { answers?: Record<string, string> } | undefined;
+    return body?.answers?.["horse.registration_number"] === "6123456" && body?.answers?.["owner.member_id"] === "1234567";
+  }).toBe(true);
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Print and sign in ink" }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  const { readFileSync } = await import("node:fs");
+  const fields = await pdfFields(readFileSync(path!));
+  expect(fields.registration).toBe("6123456");
+  expect(fields.aqhaId).toBe("1234567");
+  expect(fields.date).toBe(localMdY());
+  expect(fields.date).not.toBe("");
+});
+
+test("PDF date uses the local calendar day rather than UTC", async ({ page }) => {
+  test.setTimeout(90_000);
+  const pdf = await identityNameChangePdf();
+  await page.addInitScript((id) => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem(`stayblz.filing.${id}.aqha_horse_name_change`, JSON.stringify({
+      index: 7,
+      speed: "regular",
+      payment: "general_account",
+      answers: { "Registration number": "6123456", "AQHA ID number": "1234567" },
+      proposedNames: ["June Bug", "", ""],
+      owners: [{ name: "Ann Archer" }],
+      ir: false,
+    }));
+  }, QH);
+  await mockIdentityFiling(page, pdf);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Print and sign in ink" }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  const { readFileSync } = await import("node:fs");
+  const fields = await pdfFields(readFileSync(path!));
+  expect(fields.date).toBe(localMdY());
+  const utc = new Date().toISOString().slice(0, 10);
+  const [year, month, day] = utc.split("-");
+  if (`${month}/${day}/${year}` !== localMdY()) {
+    expect(fields.date).not.toBe(`${month}/${day}/${year}`);
+  }
+});
+
+test("reloading Step 10 without card or signature shows a recovery prompt", async ({ page }) => {
+  test.setTimeout(90_000);
+  const pdf = await identityNameChangePdf();
+  await page.addInitScript((id) => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem(`stayblz.filing.${id}.aqha_horse_name_change`, JSON.stringify({
+      index: 8,
+      speed: "regular",
+      payment: "card",
+      answers: { "Registration number": "6123456", "AQHA ID number": "1234567" },
+      proposedNames: ["June Bug", "", ""],
+      owners: [{ name: "Ann Archer" }],
+      ir: false,
+    }));
+  }, QH);
+  await mockIdentityFiling(page, pdf);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
+  await expect(page.getByRole("heading", { name: "Print to mail or email AQHA" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("reloaded");
+  await expect(page.getByRole("button", { name: "Print or download the signed PDF" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Email to AQHA" })).toBeDisabled();
+  await page.getByRole("button", { name: "Return to payment" }).click();
+  await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
+});
+
+test("reloading Step 10 without a signature returns the owner to Sign", async ({ page }) => {
+  test.setTimeout(90_000);
+  const pdf = await identityNameChangePdf();
+  await page.addInitScript((id) => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem(`stayblz.filing.${id}.aqha_horse_name_change`, JSON.stringify({
+      index: 8,
+      speed: "regular",
+      payment: "general_account",
+      answers: { "Registration number": "6123456", "AQHA ID number": "1234567" },
+      proposedNames: ["June Bug", "", ""],
+      owners: [{ name: "Ann Archer" }],
+      ir: false,
+    }));
+  }, QH);
+  await mockIdentityFiling(page, pdf);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
+  await expect(page.getByRole("alert")).toContainText("signature is no longer on this device");
+  await expect(page.getByRole("button", { name: "Print or download the signed PDF" })).toBeDisabled();
+  await page.getByRole("button", { name: "Return to sign" }).click();
+  await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
+});
+
+test("at 390x844 the You signature chip stays above the sticky Continue bar", async ({ page }) => {
+  test.setTimeout(120_000);
+  const pdf = await identityNameChangePdf();
+  await page.addInitScript((id) => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem(`stayblz.filing.${id}.aqha_horse_name_change`, JSON.stringify({
+      index: 7,
+      speed: "regular",
+      payment: "general_account",
+      answers: { "Registration number": "6123456", "AQHA ID number": "1234567" },
+      proposedNames: ["June Bug", "", ""],
+      owners: [{ name: "Ann Archer" }],
+      ir: false,
+    }));
+  }, QH);
+  await mockIdentityFiling(page, pdf);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Sign with saved signature" }).click();
+  const chip = page.locator(".fw-role-chip").filter({ hasText: /^You$/ });
+  await expect(chip).toBeVisible();
+  await page.locator(".fw-sign-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
+  const dock = page.locator(".fw-sign > .fw-dock");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Continue", exact: true })).toBeVisible();
+  await expect(chip).toBeVisible();
+  const chipBox = await chip.boundingBox();
+  const dockBox = await dock.boundingBox();
+  expect(chipBox).toBeTruthy();
+  expect(dockBox).toBeTruthy();
+  expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(dockBox!.y + 1);
+  expect(chipBox!.y).toBeGreaterThanOrEqual(0);
+  expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(844);
 });

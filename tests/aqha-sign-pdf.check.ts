@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { cardDigits, expiryMmyy, formatExpiry, stampCard } from "../src/registry/cardPdf.ts";
 import { filingPayload } from "../src/registry/filingPayload.ts";
+import { aqhaIdFromAnswers, localFormDate, registrationFromAnswers, stampFormFields } from "../src/registry/formStamp.ts";
 import { ownerReplyEmail } from "../src/registry/ownerEmail.ts";
 import { PDF_WORKER_SRC, pdfWorkerSrc } from "../src/registry/pdfWorker.ts";
 import { isSignatureField, signerOf } from "../src/registry/signSpots.ts";
@@ -114,4 +115,50 @@ test("pdf.js worker is a same-origin absolute file and CSP allows workers", () =
   assert.doesNotMatch(signHere, /pdf\.worker\.min\.mjs\?url/);
   const sw = readFileSync("public/sw.js", "utf8");
   assert.match(sw, /\/pdf\.worker\.min\.mjs/);
+  assert.match(signHere, /disableFontFace:\s*true/);
+});
+
+async function identityPdf() {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 792]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const form = pdf.getForm();
+  const reg = form.createTextField("REGISTRATION NUMBER");
+  reg.setMaxLength(8);
+  reg.addToPage(page, { x: 48, y: 700, width: 120, height: 16, borderWidth: 0 });
+  const aqha = form.createTextField("AQHA ID NUMBER");
+  aqha.setMaxLength(7);
+  aqha.addToPage(page, { x: 48, y: 670, width: 120, height: 16, borderWidth: 0 });
+  form.createTextField("DATE").addToPage(page, { x: 48, y: 640, width: 120, height: 16, borderWidth: 0 });
+  form.updateFieldAppearances(font);
+  return new Uint8Array(await pdf.save());
+}
+
+test("local PDF date uses the device calendar day, not UTC", () => {
+  const previous = process.env.TZ;
+  process.env.TZ = "America/Denver";
+  try {
+    const eveningUtc = new Date("2026-12-26T04:56:00.000Z");
+    assert.equal(eveningUtc.toISOString().slice(0, 10), "2026-12-26");
+    assert.equal(localFormDate(eveningUtc), "12/25/2026");
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
+
+test("stampFormFields writes registration number, AQHA ID, and local date into max-length boxes", async () => {
+  const source = await identityPdf();
+  const stamped = await stampFormFields(source, {
+    registrationNumber: "6123456",
+    aqhaId: "1234567",
+    date: "12/25/2026",
+  });
+  const pdf = await PDFDocument.load(stamped);
+  const form = pdf.getForm();
+  assert.equal(form.getTextField("REGISTRATION NUMBER").getText(), "6123456");
+  assert.equal(form.getTextField("AQHA ID NUMBER").getText(), "1234567");
+  assert.equal(form.getTextField("DATE").getText(), "12/25/2026");
+  assert.equal(registrationFromAnswers({ "Registration number": "6123456" }), "6123456");
+  assert.equal(aqhaIdFromAnswers({ "AQHA ID number": "1234567" }), "1234567");
 });

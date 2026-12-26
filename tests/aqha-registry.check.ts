@@ -29,6 +29,23 @@ test("prefill payload carries names, owners, payment, and signature", () => {
   assert.equal(payload.applySignature, true);
   assert.equal(payload.confirmDate, true);
   assert.equal(payload.card.number, "");
+  assert.match(payload.answers["form.date"] ?? "", /^\d{2}\/\d{2}\/\d{4}$/);
+});
+
+test("wizard registration and AQHA ID answers map onto the PDF source keys", () => {
+  const payload = filingPayload({
+    proposedNames: ["June Bug"],
+    speed: "regular",
+    answers: { "Registration number": "6123456", "AQHA ID number": "1234567" },
+    owners: [{ name: "Ann Archer" }],
+    paymentMethod: "general_account",
+    card: { number: "", expiry: "", name: "" },
+    applySignature: false,
+    formDate: "12/25/2026",
+  });
+  assert.equal(payload.answers["horse.registration_number"], "6123456");
+  assert.equal(payload.answers["owner.member_id"], "1234567");
+  assert.equal(payload.answers["form.date"], "12/25/2026");
 });
 
 test("card payload is request-only and never mixed into account billing", () => {
