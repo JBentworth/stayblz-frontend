@@ -873,7 +873,7 @@ test("breeding calendar stays on the mares tab and excludes foaling dates", asyn
   await mareSheet.getByRole("button", { name: "Close" }).click();
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toHaveCount(0);
-  await page.getByRole("button", { name: "Foaling" }).click();
+  await page.getByRole("button", { name: "Foaling", exact: true }).click();
   await page.getByRole("tab", { name: "Calendar" }).click();
   await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible();
   await expect(page.getByText("Foaling only")).toBeVisible();
@@ -910,7 +910,7 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   await expect(page.locator(".rp-cal-agenda").getByText("Silver Mare").first()).toBeVisible();
   let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
-  await page.getByRole("button", { name: "Foaling" }).click();
+  await page.getByRole("button", { name: "Foaling", exact: true }).click();
   await page.getByRole("tab", { name: "Calendar" }).click();
   await expect(page.getByRole("heading", { name: "Foaling Calendar" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Month-by-Month" })).toBeVisible();
