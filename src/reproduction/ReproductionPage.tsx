@@ -9,6 +9,7 @@ import { breedingCalendarEvents, foalingCalendarEvents, foalingMasterSchedule, t
 import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
+import FoalingBilling from "./FoalingBilling";
 import FoalingCalendar from "./FoalingCalendar";
 import ReproCalendar from "./ReproCalendar";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -62,6 +63,7 @@ const TABS = [
   { id: "mares", label: "Mares" },
   { id: "reminders", label: "Reminders" },
   { id: "foaling", label: "Foaling" },
+  { id: "foaling-billing", label: "Foaling Billing" },
   { id: "et-recips", label: "ET & Recips" },
   { id: "icsi", label: "ICSI Sessions" },
   { id: "frozen", label: "Frozen Embryos" },
@@ -337,6 +339,14 @@ export default function ReproductionPage() {
             await api.dismissReminder(id);
             load();
           }}
+        />
+      ) : null}
+      {!schema && tab === "foaling-billing" ? (
+        <FoalingBilling
+          stableId={stableId}
+          staff={active?.role === "owner" || active?.role === "manager"}
+          mares={mares}
+          barn={barn.items ?? []}
         />
       ) : null}
       {!schema && tab === "foaling" ? (
