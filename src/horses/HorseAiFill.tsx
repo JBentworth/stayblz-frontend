@@ -17,6 +17,7 @@ import {
   parseHorseAiFill,
   planHorseAiFillWrites,
   remainingBlankLabels,
+  sireSpellingNote,
   undoHorseAiFillWrites,
   type HorseAiFillLocks,
   type HorseAiFillWrite,
@@ -52,11 +53,13 @@ export default function HorseAiFill({
   locks,
   initialStatus,
   onForm,
+  onMatched,
 }: {
   form: HorseInput;
   locks: HorseAiFillLocks;
   initialStatus: HorseStatus;
   onForm: (next: HorseInput) => void;
+  onMatched?: () => void;
 }) {
   const flags = useFeatures();
   const location = useLocation();
@@ -67,6 +70,8 @@ export default function HorseAiFill({
   const [awaitingConsent, setAwaitingConsent] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [sireNote, setSireNote] = useState("");
+  const [compact, setCompact] = useState(false);
   const [filled, setFilled] = useState<HorseAiFillWrite[]>([]);
   const [sources, setSources] = useState<string[]>([]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -185,6 +190,8 @@ export default function HorseAiFill({
     setAwaitingConsent(false);
     setError("");
     setNotice("");
+    setSireNote("");
+    setCompact(false);
     const payload = {
       name: current.name.trim(),
       sire: current.sire.trim(),
@@ -249,18 +256,25 @@ export default function HorseAiFill({
     setSources(answer.sources);
     if (!answer.matched) {
       setFilled([]);
+      setCompact(false);
+      setSireNote("");
       setNotice(
         answer.note ||
           "Stayblz could not verify this horse from public records. You can fill in the details yourself.",
       );
       return;
     }
+    onMatched?.();
     const current = formRef.current;
     const writes = planHorseAiFillWrites(current, answer.profile, locks, initialStatus);
     if (writes.length) onForm(applyHorseAiFillWrites(current, writes));
     setFilled(writes);
+    const sireWrite = writes.find((write) => write.field === "sire");
+    setSireNote(sireWrite ? sireSpellingNote(sireWrite.previous, sireWrite.value) : "");
     const nextForm = writes.length ? applyHorseAiFillWrites(current, writes) : current;
     const remaining = remainingBlankLabels(nextForm, answer.missingFields);
+    setOpen(false);
+    setCompact(true);
     if (!writes.length) {
       setNotice(
         answer.note ||
@@ -283,6 +297,8 @@ export default function HorseAiFill({
     setFilled([]);
     setSources([]);
     setNotice("");
+    setSireNote("");
+    setCompact(false);
     setError("");
   }
 
@@ -295,6 +311,7 @@ export default function HorseAiFill({
       setOpen(false);
       return;
     }
+    setCompact(false);
     setOpen(true);
     if ((filled.length || notice || error) && aiFillReady(formRef.current, unregistered)) return;
     if (aiFillReady(formRef.current, unregistered)) void runFill();
@@ -415,6 +432,7 @@ export default function HorseAiFill({
         {awaitingConsent ? <p className="haf-note" role="status">{CONSENT_WAIT}</p> : null}
         {busy && !awaitingConsent ? <p className="haf-note" role="status">{LOADING}</p> : null}
         {error ? <p className="haf-error" role="alert">{error}</p> : null}
+        {sireNote && !busy && !awaitingConsent ? <p className="haf-note" role="status">{sireNote}</p> : null}
         {notice && !busy && !awaitingConsent ? <p className="haf-note" role="status">{notice}</p> : null}
         {filled.length ? (
           <ul className="haf-filled">
@@ -438,10 +456,38 @@ export default function HorseAiFill({
     </div>
   ) : null;
 
+  const compactBar = compact && !open ? (
+    <div className="haf-compact" role="status">
+      <div className="haf-compact-copy">
+        {sireNote ? <p className="haf-note">{sireNote}</p> : null}
+        {notice ? <p className="haf-note">{notice}</p> : <p className="haf-note">AI Fill matched this horse.</p>}
+        {filled.length ? (
+          <ul className="haf-filled">
+            {filled.map((write) => (
+              <li key={write.field}>
+                <span className="haf-kicker">{write.label}</span>
+                <strong>{showValue(write)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      {filled.length ? (
+        <button type="button" className="haf-btn" onClick={undo}>
+          Undo AI fill
+        </button>
+      ) : null}
+      <button type="button" className="haf-pop-close" aria-label="Close AI Fill" onClick={() => setCompact(false)}>
+        ×
+      </button>
+    </div>
+  ) : null;
+
   return (
     <>
       {slot ? createPortal(headerButton, slot) : null}
       {wrap && popover ? createPortal(popover, wrap) : popover}
+      {compactBar}
     </>
   );
 }

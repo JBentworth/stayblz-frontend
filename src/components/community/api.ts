@@ -303,6 +303,8 @@ export type HorseInput = {
   coverDate?: string;
   description: string;
   visibility: HorseVisibility;
+  /** Optional papers number. AI Fill can populate it when the lookup returns one. */
+  registrationNumber?: string;
 };
 export type RecordInput = {
   raceDate: string;
