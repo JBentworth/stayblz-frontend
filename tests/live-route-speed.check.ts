@@ -17,8 +17,9 @@ test("shell badge reads wait until the active route has a head start", () => {
   assert.match(updates, /afterShellBadgeIdle/);
   assert.match(ai, /afterShellBadgeIdle/);
   assert.match(tv, /afterShellBadgeIdle/);
-  assert.match(flags, /afterShellBadgeIdle/);
+  assert.match(flags, /whenRouteReadyPromise/);
   assert.match(flags, /lastKnownFeatures\(\)/);
+  assert.match(flags, /listeners\.add\(hear\)/);
   assert.doesNotMatch(app, /prefetchRouteData\("\/account\/horses"\)/);
   assert.match(prefetch, /setTimeout\(\(\) => idle\(step\), 1600\)/);
 });

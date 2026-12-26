@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { afterShellBadgeIdle } from "../shellIdle";
+import { whenRouteReadyPromise } from "../routeReady";
 
 export type FeatureFlags = {
   ownershipStates: boolean;
@@ -359,23 +359,20 @@ export function loadFeatures(): Promise<FeatureFlags> {
     if (known) {
       publish(known);
       pending = Promise.resolve(known);
-      afterShellBadgeIdle(() => {
+      // Catalog and other gates paint from last-known flags, then need the fresh answer.
+      void whenRouteReadyPromise().then(() => {
         void fetchFeatures().catch(() => undefined);
       });
       return pending;
     }
-    pending = new Promise<FeatureFlags>((resolve) => {
-      afterShellBadgeIdle(() => {
-        void fetchFeatures()
-          .then(resolve)
-          .catch(() => {
-            alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
-            failed = true;
-            pending = null;
-            resolve(fallbackFlags());
-          });
+    pending = whenRouteReadyPromise()
+      .then(() => fetchFeatures())
+      .catch(() => {
+        alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
+        failed = true;
+        pending = null;
+        return fallbackFlags();
       });
-    });
   }
   return pending;
 }
@@ -447,6 +444,14 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled
   const [gen, setGen] = useState(0);
   useEffect(() => {
     let live = true;
+    const hear = (next: FeatureFlags) => {
+      if (!live) return;
+      setFlags(next);
+      setReady(true);
+      setSettled(true);
+      setFailedNow(false);
+    };
+    listeners.add(hear);
     loadFeatures().then((next) => {
       if (!live) return;
       const bad = featuresRequestFailed();
@@ -459,6 +464,7 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled
     });
     return () => {
       live = false;
+      listeners.delete(hear);
     };
   }, [gen]);
   return {
