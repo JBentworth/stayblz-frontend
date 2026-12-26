@@ -255,11 +255,12 @@ async function signatureFetch(method: string, body?: unknown): Promise<Signature
 
 export const documentCenterApi = {
   list: (horseId: string) => api.get<RegistryList>(`${root(horseId)}/registry-documents`),
-  prefill: (horseId: string, key: string, payload: PrefillPayload = DEFAULT_PREFILL) =>
+  prefill: (horseId: string, key: string, payload: PrefillPayload = DEFAULT_PREFILL, signal?: AbortSignal) =>
     apiRaw(`${root(horseId)}/registry-documents/${encodeURIComponent(key)}/prefill`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal,
     }),
   emailAqha: (horseId: string, key: string, payload: PrefillPayload) =>
     api.post<EmailAqhaResult>(`${root(horseId)}/registry-documents/${encodeURIComponent(key)}/email-aqha`, payload, { timeoutMs: 60_000 }),

@@ -43,6 +43,7 @@ test("card payload is request-only and never mixed into account billing", () => 
   });
   assert.equal(payload.paymentMethod, "card");
   assert.equal(payload.card.number, "4111111111111111");
+  assert.equal(payload.card.exp, "1229");
   assert.equal(payload.card.brand, "visa");
   assert.equal(payload.card.zip, "79101");
 });
