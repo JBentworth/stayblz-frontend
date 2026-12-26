@@ -287,6 +287,7 @@ export default function StayblzAiOrb() {
   useEffect(() => {
     const hear = (event: Event) => {
       const question = (event as CustomEvent<string>).detail;
+      setShowPricing(false);
       setOpen(true);
       setPane("chat");
       if (!welcomeSeen()) setWelcomeOpen(true);
@@ -305,6 +306,7 @@ export default function StayblzAiOrb() {
     const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
     const hashAnna = window.location.hash === "#anna";
     if (params.get("anna") !== "1" && !hashAnna) return;
+    setShowPricing(false);
     setOpen(true);
     setPane("chat");
     if (!welcomeSeen()) setWelcomeOpen(true);
@@ -387,13 +389,13 @@ export default function StayblzAiOrb() {
   function scrollLogToLatest(smooth = false) {
     const log = logRef.current;
     if (!log) return;
-    if (welcomeOpen && lines.length === 0) log.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+    if (showPricing || (welcomeOpen && lines.length === 0)) log.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
     else log.scrollTo({ top: log.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   }
 
   useEffect(() => {
     scrollLogToLatest(false);
-  }, [lines, pending, open, pane, welcomeOpen, error, walkthroughHelp, state, pendingPhotos]);
+  }, [lines, pending, open, pane, welcomeOpen, error, walkthroughHelp, state, pendingPhotos, showPricing]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -495,6 +497,7 @@ export default function StayblzAiOrb() {
   }
 
   function openDrawer() {
+    setShowPricing(false);
     setOpen(true);
     setPane("chat");
     setMenuOpen(false);
@@ -542,6 +545,7 @@ export default function StayblzAiOrb() {
     haltTurn();
     stopLiveVision();
     persistCurrentThread();
+    setShowPricing(false);
     setOpen(false);
     setComposing(false);
     setMenuOpen(false);
@@ -1208,6 +1212,7 @@ export default function StayblzAiOrb() {
 
   function jumpReminder(item: AssistantReminder) {
     const path = safeReturnTo(item.path);
+    setShowPricing(false);
     setOpen(false);
     if (path) navigate(path);
     else {
@@ -1527,6 +1532,7 @@ export default function StayblzAiOrb() {
                         <AnnaShowcase
                           offer={annaStatus?.offer}
                           statusFailed={statusFailed}
+                          onBack={() => setShowPricing(false)}
                           onApprove={() => {
                             void ensurePaid().then((ok) => {
                               if (ok) setShowPricing(false);
