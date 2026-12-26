@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { stallionsApi } from "../components/stallions/api";
-import type { MyStallion } from "../components/stallions/types";
 import { useWorkspace } from "../workspace";
 import { useReproApi } from "./api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -48,6 +46,8 @@ import UltrasoundScan from "./UltrasoundScan";
 import Walkthrough from "./Walkthrough";
 import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
 import { ServiceFields, ServicePills } from "./ServiceMode";
+import StallionPicker from "./StallionPicker";
+import { actualStallionName, stallionPayload } from "./stallionName";
 import { readServiceMode, servicePayload } from "./service";
 import type {
   BillingPreset,
@@ -123,7 +123,6 @@ export default function MareDetail({ horseId }: { horseId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [mediaByCheck, setMediaByCheck] = useState<Record<string, Media[]>>({});
-  const [stallions, setStallions] = useState<MyStallion[]>([]);
   const [presets, setPresets] = useState<BillingPreset[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
   const [walkOpen, setWalkOpen] = useState(false);
@@ -155,7 +154,6 @@ export default function MareDetail({ horseId }: { horseId: string }) {
 
   useEffect(() => {
     reload();
-    stallionsApi.mine().then((body) => setStallions(body.stallions ?? [])).catch(() => setStallions([]));
     if (staff) api.presets().then((body) => setPresets(body.presets ?? [])).catch(() => setPresets([]));
   }, [horseId, stableId, staff]);
 
@@ -225,7 +223,6 @@ export default function MareDetail({ horseId }: { horseId: string }) {
         mare={mare}
         pregnancy={data.pregnancy}
         cycles={data.cycles}
-        stallions={stallions}
         clients={clients}
         onSave={async (body) => {
           await api.patchMare(horseId, body);
@@ -236,7 +233,6 @@ export default function MareDetail({ horseId }: { horseId: string }) {
       <CycleEditor
         horseId={horseId}
         cycles={data.cycles}
-        stallions={stallions}
         onSave={async (body, id) => {
           if (id) await api.patchCycle(id, body);
           else await api.createCycle({ ...body, memberHorseId: horseId });
@@ -366,7 +362,6 @@ export default function MareDetail({ horseId }: { horseId: string }) {
           mare={mare}
           pregnancy={data.pregnancy}
           cycles={data.cycles}
-          stallions={stallions}
           onSave={async (body) => {
             await api.patchPregnancy(data.pregnancy!.id, body);
             reload();
@@ -559,59 +554,16 @@ function BreedDateFields({
   );
 }
 
-function StallionFields({
-  id,
-  stallions,
-  stallionId,
-  stallionName,
-  onId,
-  onName,
-}: {
-  id: string;
-  stallions: MyStallion[];
-  stallionId: string;
-  stallionName: string;
-  onId: (id: string) => void;
-  onName: (name: string) => void;
-}) {
-  return (
-    <>
-      <div className="rp-field">
-        <label htmlFor={`${id}-pick`}>Stayblz stallion</label>
-        <select
-          id={`${id}-pick`}
-          value={stallionId}
-          onChange={(e) => {
-            const next = e.target.value;
-            onId(next);
-            const found = stallions.find((item) => item.id === next);
-            if (found) onName(found.name);
-          }}
-        >
-          <option value="">External or not listed</option>
-          {stallions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </div>
-      <div className="rp-field">
-        <label htmlFor={`${id}-name`}>In foal to (Stallion)</label>
-        <input id={`${id}-name`} value={stallionName} onChange={(e) => onName(e.target.value)} />
-      </div>
-    </>
-  );
-}
-
 function MareProfile({
   mare,
   pregnancy,
   cycles,
-  stallions,
   clients,
   onSave,
 }: {
   mare: MareDetailData["mare"];
   pregnancy: Pregnancy | null;
   cycles: Cycle[];
-  stallions: MyStallion[];
   clients: ReturnType<typeof useBarnClients>;
   onSave: (body: Record<string, unknown>) => Promise<void>;
 }) {
@@ -625,7 +577,7 @@ function MareProfile({
   const [providerName, setProviderName] = useState(mare.providerName ?? "");
   const [locationName, setLocationName] = useState(mare.locationName ?? "");
   const [stallionId, setStallionId] = useState(mare.stallionId ?? pregnancy?.stallionId ?? "");
-  const [stallionName, setStallionName] = useState(mareInFoalTo(mare, fallback));
+  const [stallionName, setStallionName] = useState(actualStallionName(mareInFoalTo(mare, fallback)));
   const [breedDates, setBreedDates] = useState<string[]>(mareBreedDates(mare, fallback));
   const [conceptionDate, setConceptionDate] = useState(mareConceptionDate(mare, fallback));
   const [expectedFoalingDate, setExpectedFoalingDate] = useState(mareExpectedFoalingDate(mare, fallback));
@@ -643,7 +595,7 @@ function MareProfile({
     setProviderName(mare.providerName ?? "");
     setLocationName(mare.locationName ?? "");
     setStallionId(mare.stallionId ?? pregnancy?.stallionId ?? "");
-    setStallionName(mareInFoalTo(mare, nextFallback));
+    setStallionName(actualStallionName(mareInFoalTo(mare, nextFallback)));
     setBreedDates(mareBreedDates(mare, nextFallback));
     setConceptionDate(mareConceptionDate(mare, nextFallback));
     setExpectedFoalingDate(mareExpectedFoalingDate(mare, nextFallback));
@@ -719,13 +671,14 @@ function MareProfile({
         />
         {inFoalFields ? (
           <>
-            <StallionFields
+            <StallionPicker
               id="rp-mare-sire"
-              stallions={stallions}
               stallionId={stallionId}
               stallionName={stallionName}
-              onId={setStallionId}
-              onName={setStallionName}
+              onChange={({ stallionId: nextId, stallionName: nextName }) => {
+                setStallionId(nextId);
+                setStallionName(nextName);
+              }}
             />
             <BreedDateFields
               id="rp-mare-bred"
@@ -785,9 +738,8 @@ function MareProfile({
             ...servicePayload({ serviceMode, providerName, locationName }),
             ...(inFoalFields
               ? {
-                  inFoalTo: stallionName.trim() || null,
-                  stallionName: stallionName.trim() || null,
-                  stallionId: stallionId || null,
+                  inFoalTo: actualStallionName(stallionName) || null,
+                  ...stallionPayload(stallionId, stallionName),
                   breedDates: dates,
                   conceptionDate: conception || null,
                   expectedFoalingDate: due || null,
@@ -807,23 +759,21 @@ function PregnancyCard({
   mare,
   pregnancy,
   cycles,
-  stallions,
   onSave,
 }: {
   mare: MareDetailData["mare"];
   pregnancy: Pregnancy;
   cycles: Cycle[];
-  stallions: MyStallion[];
   onSave: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const fallback = { pregnancy, cycles };
-  const stallion = mareInFoalTo(mare, fallback) || pregnancy.stallionName;
+  const stallion = actualStallionName(mareInFoalTo(mare, fallback) || pregnancy.stallionName);
   const breedDates = mareBreedDates(mare, fallback);
   const conception = mareConceptionDate(mare, fallback) || pregnancy.conceptionDate;
   const due = mareExpectedFoalingDate(mare, fallback) || pregnancy.expectedFoalingDate;
   const [editing, setEditing] = useState(false);
   const [stallionId, setStallionId] = useState(mare.stallionId ?? pregnancy.stallionId ?? "");
-  const [stallionName, setStallionName] = useState(stallion);
+  const [stallionName, setStallionName] = useState(actualStallionName(stallion));
   const [dates, setDates] = useState<string[]>(breedDates);
   const [conceptionDate, setConceptionDate] = useState(calendarDay(conception));
   const [expectedFoalingDate, setExpectedFoalingDate] = useState(calendarDay(due));
@@ -831,7 +781,7 @@ function PregnancyCard({
 
   useEffect(() => {
     setStallionId(mare.stallionId ?? pregnancy.stallionId ?? "");
-    setStallionName(mareInFoalTo(mare, { pregnancy, cycles }) || pregnancy.stallionName);
+    setStallionName(actualStallionName(mareInFoalTo(mare, { pregnancy, cycles }) || pregnancy.stallionName));
     setDates(mareBreedDates(mare, { pregnancy, cycles }));
     setConceptionDate(calendarDay(mareConceptionDate(mare, { pregnancy, cycles }) || pregnancy.conceptionDate));
     setExpectedFoalingDate(calendarDay(mareExpectedFoalingDate(mare, { pregnancy, cycles }) || pregnancy.expectedFoalingDate));
@@ -851,13 +801,14 @@ function PregnancyCard({
       <p>Expected foaling {formatDay(due) || showDay(due)} · Foal watch {showDay(pregnancy.foalWatchStartDate)}</p>
       {editing ? (
         <div className="rp-fields">
-          <StallionFields
+          <StallionPicker
             id="rp-preg-edit-sire"
-            stallions={stallions}
             stallionId={stallionId}
             stallionName={stallionName}
-            onId={setStallionId}
-            onName={setStallionName}
+            onChange={({ stallionId: nextId, stallionName: nextName }) => {
+              setStallionId(nextId);
+              setStallionName(nextName);
+            }}
           />
           <BreedDateFields
             id="rp-preg-edit-bred"
@@ -900,8 +851,7 @@ function PregnancyCard({
               const nextConception = calendarDay(conceptionDate) || latestDay(nextDates);
               const nextDue = calendarDay(expectedFoalingDate) || expectedFoalingFrom(nextConception);
               void onSave({
-                stallionId: stallionId || null,
-                stallionName: stallionName.trim() || null,
+                ...stallionPayload(stallionId, stallionName),
                 breedDates: nextDates,
                 conceptionDate: nextConception || null,
                 expectedFoalingDate: nextDue || null,
@@ -920,13 +870,11 @@ function PregnancyCard({
 function CycleEditor({
   horseId,
   cycles,
-  stallions,
   onSave,
   onCancel,
 }: {
   horseId: string;
   cycles: Cycle[];
-  stallions: MyStallion[];
   onSave: (body: Record<string, unknown>, id?: string) => Promise<void>;
   onCancel: (id: string) => Promise<void>;
 }) {
@@ -952,7 +900,7 @@ function CycleEditor({
     setSeasonYear(String(cycle?.seasonYear ?? new Date().getFullYear()));
     setBreedingMethod(cycle?.breedingMethod ?? "cooled_ai");
     setStallionId(cycle?.stallionId ?? "");
-    setStallionName(cycle?.stallionName ?? "");
+    setStallionName(actualStallionName(cycle?.stallionName));
     setStallionFarm(cycle?.stallionFarm ?? "");
     setStallionContact(cycle?.stallionContact ?? "");
     setBreedingDates((cycle?.breedingDates ?? []).join(", "));
@@ -978,7 +926,7 @@ function CycleEditor({
             <div>
               <strong>{cycle.seasonYear} · Cycle {cycle.cycleNumber}</strong>
               <p className="rp-muted">
-                {METHOD_LABEL[cycle.breedingMethod]} · {cycle.stallionName || "Stallion not set"} · {CYCLE_LABEL[cycle.status]}
+                {METHOD_LABEL[cycle.breedingMethod]} · {actualStallionName(cycle.stallionName) || "Stallion not set"} · {CYCLE_LABEL[cycle.status]}
                 {cycle.breedingDates?.length ? ` · Bred ${formatDays(cycle.breedingDates)}` : ""}
               </p>
               <ServicePills serviceMode={cycle.serviceMode} providerName={cycle.providerName} locationName={cycle.locationName} />
@@ -1004,29 +952,16 @@ function CycleEditor({
                 {METHOD_ORDER.map((id) => <option key={id} value={id}>{METHOD_LABEL[id]}</option>)}
               </select>
             </div>
-            <div className="rp-field">
-              <label htmlFor="rp-stallion">Stayblz stallion</label>
-              <select
-                id="rp-stallion"
-                value={stallionId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setStallionId(id);
-                  const found = stallions.find((item) => item.id === id);
-                  if (found) {
-                    setStallionName(found.name);
-                    setStallionFarm(found.farm ?? "");
-                  }
-                }}
-              >
-                <option value="">External or not listed</option>
-                {stallions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </div>
-            <div className="rp-field">
-              <label htmlFor="rp-sname">Stallion name</label>
-              <input id="rp-sname" value={stallionName} onChange={(e) => setStallionName(e.target.value)} />
-            </div>
+            <StallionPicker
+              id="rp-sname"
+              stallionId={stallionId}
+              stallionName={stallionName}
+              onChange={({ stallionId: nextId, stallionName: nextName, farm }) => {
+                setStallionId(nextId);
+                setStallionName(nextName);
+                if (farm) setStallionFarm(farm);
+              }}
+            />
             <div className="rp-field">
               <label htmlFor="rp-sfarm">Stallion farm</label>
               <input id="rp-sfarm" value={stallionFarm} onChange={(e) => setStallionFarm(e.target.value)} />
@@ -1077,8 +1012,7 @@ function CycleEditor({
                     memberHorseId: horseId,
                     seasonYear: Number(seasonYear),
                     breedingMethod,
-                    stallionId: stallionId || null,
-                    stallionName,
+                    ...stallionPayload(stallionId, stallionName),
                     stallionFarm,
                     stallionContact,
                     breedingDates: breedingDates.split(",").map((item) => item.trim()).filter(Boolean),

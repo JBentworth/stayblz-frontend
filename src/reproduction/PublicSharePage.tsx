@@ -10,6 +10,7 @@ import { loadPublicReport, publicMediaUrl } from "./api";
 import { isSchemaPending } from "./errors";
 import { showDay, showWhen } from "./format";
 import { CHECK_LABEL, METHOD_LABEL, PREG_LABEL, PREGNANCY_STATE_LABEL, SHARE_LABEL } from "./labels";
+import { actualStallionName } from "./stallionName";
 import SchemaNotice from "./SchemaNotice";
 import type { PublicReport } from "./types";
 import "./reproduction.css";
@@ -79,7 +80,7 @@ export default function PublicSharePage() {
               <section className="rp-share-section">
                 <h2>Breeding details</h2>
                 <p>
-                  {report.breeding.stallionName || "Stallion"} · {METHOD_LABEL[report.breeding.breedingMethod as keyof typeof METHOD_LABEL] ?? report.breeding.breedingMethod}
+                  {actualStallionName(report.breeding.stallionName) || "Stallion"} · {METHOD_LABEL[report.breeding.breedingMethod as keyof typeof METHOD_LABEL] ?? report.breeding.breedingMethod}
                 </p>
                 <p className="rp-muted">
                   Bred {report.breeding.breedingDates.map(showDay).join(", ") || "—"}
@@ -90,7 +91,7 @@ export default function PublicSharePage() {
             {report.pregnancy ? (
               <section className="rp-share-section">
                 <h2>Pregnancy / expected foaling</h2>
-                <p>{PREGNANCY_STATE_LABEL[report.pregnancy.status]} · Sire {report.pregnancy.stallionName || "—"}</p>
+                <p>{PREGNANCY_STATE_LABEL[report.pregnancy.status]} · Sire {actualStallionName(report.pregnancy.stallionName) || "—"}</p>
                 <p className="rp-muted">
                   Conception {showDay(report.pregnancy.conceptionDate)} · Expected foaling {showDay(report.pregnancy.expectedFoalingDate)} · Foal watch {showDay(report.pregnancy.foalWatchStartDate)}
                 </p>
