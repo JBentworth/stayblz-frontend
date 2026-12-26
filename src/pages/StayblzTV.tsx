@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import TvPlayer from "../components/tv/TvPlayer";
 import TvPassOffer from "../components/billing/TvPassOffer";
+import { TV_PASS_REQUIRED } from "../tv/tvAccess";
 import VolumeControl, { withPlayerApi } from "../components/tv/VolumeControl";
 import CastControl from "../components/tv/CastControl";
 import { TV_NAME } from "../components/tv/brand";
@@ -64,7 +65,7 @@ type TvStatus = {
   runners?: string[];
   /** Paid access (Stayblz Billing) to the featured broadcast: false when it needs the TV Pass and you don't have it. */
   access?: { allowed: boolean; reason: string; plan: string };
-  /** Our own featured broadcast is on air (the only thing behind the TV Pass). */
+  /** Our own featured broadcast is on air. Gated by TV Pass only while TV_PASS_REQUIRED is true. */
   featured?: boolean;
   /** Tracks live on YouTube, latest start first. Free to watch. */
   live?: LiveTrack[];
@@ -358,7 +359,7 @@ function Countdown({ to, now }: { to: string; now: number }) {
 
 /**
  * Live race telecasts plus replays. What's on comes from GET /api/tv/status: every track live on its
- * YouTube channel (free), and the featured broadcast (behind the TV Pass) when it is on. `?live=<id>`
+ * YouTube channel, and the featured broadcast when it is on. `?live=<id>`
  * picks which one plays; the player asks for the stream separately.
  * Past YouTube broadcasts (GET /api/tv/youtube, see youtube.ts) play in the main screen instead of
  * the live feed, marked "Replay", with a button back to live. `?watch=<video id>` keeps that in the address.
@@ -398,7 +399,7 @@ export default function StayblzTV() {
   }, [load]);
 
   const live = status?.state === "live";
-  const locked = !!status?.access && !status.access.allowed;
+  const locked = TV_PASS_REQUIRED && !!status?.access && !status.access.allowed;
   const upcoming = status?.state === "upcoming" && !!status.startsAt;
   const preview = !live && status?.state !== "upcoming" && status?.latest && isVideoId(status.latest.videoId) ? status.latest : null;
   const badge = live ? "Live" : status?.state === "upcoming" ? "Coming up" : preview ? null : status ? "Off air" : null;
@@ -653,7 +654,7 @@ export default function StayblzTV() {
     setParam({ live: id, watch: "" });
     screenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  /** Only the featured broadcast is behind the TV Pass; tracks' YouTube streams are free. */
+  /** Featured broadcast stays gated only while TV_PASS_REQUIRED is true. */
   const passNeeded = locked && current?.id === FEATURED;
 
   // When a track goes live or a broadcast ends, fetch the broadcast list again so it shows as a replay.
@@ -973,7 +974,7 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
-        {showTodayCard && current ? <TodayCard track={current.track || current.name} /> : null}
+        {showTodayCard && current ? <TodayCard track={current.track || current.name} title={current.title} /> : null}
       </div>
 
       <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}${tabsLess ? " has-less" : ""}`}>
