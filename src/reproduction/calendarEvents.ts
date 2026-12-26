@@ -1,5 +1,6 @@
 import { zoneDateInput } from "../appTime";
 import { addCalendarDays, calendarDay, cleanDays, expectedFoalingFrom, formatDay, formatDays, latestDay } from "./dates";
+import { actualStallionName } from "./stallionName";
 import { CHECK_LABEL, CYCLE_LABEL, METHOD_LABEL, PREGNANCY_STATE_LABEL, REMINDER_LABEL, STATUS_LABEL } from "./labels";
 import type {
   Check,
@@ -145,8 +146,7 @@ function mareName(map: Map<string, Mare>, id: string, fallback = "Mare"): string
 }
 
 function stallionOf(mare: Mare | undefined, extra?: string | null): string {
-  const named = (extra ?? "").trim() || (mare?.inFoalTo ?? "").trim();
-  return named;
+  return actualStallionName(extra) || actualStallionName(mare?.inFoalTo);
 }
 
 function ownerBits(mare?: Mare): { ownership: "stable" | "client" | ""; clientName: string } {
@@ -237,7 +237,7 @@ export function breedingCalendarEvents(input: {
     if (cycle.status === "cancelled") continue;
     const mare = mares.get(cycle.memberHorseId);
     const method = METHOD_LABEL[cycle.breedingMethod];
-    const stallion = cycle.stallionName.trim() || stallionOf(mare);
+    const stallion = actualStallionName(cycle.stallionName) || stallionOf(mare);
     for (const day of cleanDays(cycle.breedingDates)) {
       coverKeys.add(`${cycle.memberHorseId}:${day}`);
       push(events, {
@@ -463,7 +463,7 @@ export function foalingCalendarEvents(input: {
     const mare = mares.get(preg.carryingHorseId);
     const expected = pregnancyExpected(preg, mare);
     const breedDates = pregnancyBreedDates(preg, mare);
-    const stallion = preg.stallionName.trim() || stallionOf(mare);
+    const stallion = actualStallionName(preg.stallionName) || stallionOf(mare);
     const notes = [preg.notes, mare?.notes].filter(Boolean).join(" · ");
     const status = PREGNANCY_STATE_LABEL[preg.status];
     const countdown = expected ? countdownLabel(input.today, expected) : "";
@@ -544,7 +544,7 @@ export function foalingCalendarEvents(input: {
       title: "Foaled",
       mareId: preg.carryingHorseId,
       mareName: mareName(mares, preg.carryingHorseId),
-      stallion: preg.stallionName.trim() || stallionOf(mare),
+      stallion: actualStallionName(preg.stallionName) || stallionOf(mare),
       method: "",
       status: PREGNANCY_STATE_LABEL.foaled,
       notes: [preg.notes, mare?.notes].filter(Boolean).join(" · "),
@@ -606,7 +606,7 @@ export function foalingCalendarEvents(input: {
       title: item.title || (kind === "reminder_10" ? "10 days out" : kind === "reminder_3" ? "3 days out" : "Foal watch"),
       mareId: item.memberHorseId,
       mareName: mareName(mares, item.memberHorseId),
-      stallion: preg?.stallionName.trim() || stallionOf(mare),
+      stallion: actualStallionName(preg?.stallionName) || stallionOf(mare),
       method: "",
       status: preg ? PREGNANCY_STATE_LABEL[preg.status] : mare ? STATUS_LABEL[mare.reproductiveStatus] : item.status,
       notes: [item.notes, preg?.notes, mare?.notes].filter(Boolean).join(" · "),
@@ -646,7 +646,7 @@ export function foalingMasterSchedule(input: {
       mareName: mareName(mares, preg.carryingHorseId),
       clientMare: mare?.ownership === "client",
       clientName: mare?.clientName ?? "",
-      stallion: preg.stallionName.trim() || stallionOf(mare),
+      stallion: actualStallionName(preg.stallionName) || stallionOf(mare),
       breedDates: pregnancyBreedDates(preg, mare),
       dueDate,
       reminder10: dueDate ? addCalendarDays(dueDate, -10) : "",
