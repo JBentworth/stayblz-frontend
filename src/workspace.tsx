@@ -11,6 +11,7 @@ import {
 import { Link } from "react-router-dom";
 import { api, clearApiGetCache } from "./api";
 import { useAuth } from "./auth";
+import { whenRouteReady } from "./routeReady";
 export interface Stable {
   id: string;
   name: string;
@@ -160,8 +161,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [key, user?.id]);
   useEffect(() => {
-    void reload();
+    const stop = whenRouteReady(() => {
+      void reload();
+    });
     return () => {
+      stop();
       ++generation.current;
       window.clearTimeout(retryTimer.current);
     };

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
+import { markRouteReady } from "../routeReady";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import Board from "./Board";
 import Gate from "./Gate";
@@ -85,6 +86,11 @@ export default function ClaimGamePage() {
   const complimentary = Boolean(status?.complimentary);
   const needsPayment = Boolean(payHref) && !status?.hasAccess && !complimentary;
   const showBoard = Boolean(status && (status.hasAccess || status.complimentary) && !needsPayment);
+
+  useEffect(() => {
+    if (phase === "loading") return;
+    if (!showBoard) markRouteReady();
+  }, [phase, showBoard]);
   const showPending = Boolean(status && !status.available && !showBoard && !needsPayment);
   const comingSoon = phase === "missing" || showPending;
   const price = status ? subscriptionPrice(status) : CLAIM_GAME_PRICE;

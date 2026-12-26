@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api, API_BASE, getToken } from "../api";
 import { useAuth } from "../auth";
+import { afterShellIdle } from "../shellIdle";
 import { Avatar } from "../components/messenger/icons";
 import type { AlertsAnswer, PaddockAlert } from "../components/paddock/paddockApi";
 import { useNotifications, type AppAlert } from "./NotificationsContext";
@@ -170,9 +171,12 @@ export default function PaddockAlerts() {
         if (!changed && Date.now() - started < 1_000) await pause(3_000);
       }
     }
-    void run();
+    const stopIdle = afterShellIdle(() => {
+      void run();
+    });
     return () => {
       stopped = true;
+      stopIdle();
       controller?.abort();
       wake?.();
       document.removeEventListener("visibilitychange", onVisible);

@@ -32,6 +32,7 @@ const DASHBOARD_PREFIXES = [
   "/api/racing/published/workouts",
   "/api/claim-game/picks",
   "/api/claim-game/watchlist",
+  "/api/claim-game/board",
 ];
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
@@ -65,6 +66,11 @@ export function isTransientGetValue(value: unknown): boolean {
 export function apiGetCacheKey(path: string, headers?: Record<string, string>): string {
   const stable = headers?.["X-Stayblz-Stable"] ?? headers?.["x-stayblz-stable"] ?? "";
   return `${path}::${stable}`;
+}
+
+/** Last cached GET body for this path, if the TTL has not expired. */
+export function peekApiGet<T>(path: string, headers?: Record<string, string>): T | undefined {
+  return readApiGetCache<T>(apiGetCacheKey(path, headers));
 }
 
 export function readApiGetCache<T>(key: string): T | undefined {
