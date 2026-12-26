@@ -2,7 +2,7 @@ import type { ProcessorConfig } from "../processor/processor";
 import { useMemo } from "react";
 import { api } from "../../../api";
 import { useWorkspace } from "../../../workspace";
-import { downloadCsv, type Invoice, type Payment } from "../billingApi";
+import { billingApi, downloadCsv, type Invoice, type Payment } from "../billingApi";
 
 /** Calls to /api/workspace/billing for the stable picked in the sidebar (owners and managers only). */
 export interface Merchant {
@@ -318,6 +318,8 @@ export function useStableBilling() {
       saveInvoice: (id: string, body: Record<string, unknown>) => put<{ invoice: Invoice }>(`/invoices/${id}`, body),
       sendInvoice: (id: string) => post<{ invoice: Invoice }>(`/invoices/${id}/send`),
       voidInvoice: (id: string) => post<{ invoice?: Invoice; deleted?: boolean }>(`/invoices/${id}/void`),
+      /** Marks an open invoice uncollectible. The remaining balance leaves open AR; the client is not emailed. */
+      writeOffInvoice: (id: string, reason?: string) => billingApi.writeOffInvoice(id, reason, headers),
       newLink: (id: string) => post<{ payToken: string }>(`/invoices/${id}/link`),
       takePayment: (id: string, body: Record<string, unknown>) => post<{ payment: Payment; invoice: Invoice; paid: boolean }>(`/invoices/${id}/payments`, body),
       refund: (paymentId: string, body: Record<string, unknown>) => post<{ refund: { status: string; amount_cents: number } }>(`/payments/${paymentId}/refund`, body),

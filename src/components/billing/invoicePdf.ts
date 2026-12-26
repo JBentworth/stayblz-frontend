@@ -145,6 +145,7 @@ async function heading(sheet: Sheet, invoice: Invoice) {
     ["Due", invoice.status !== "paid" ? invoice.dueOn : null],
     ["Paid", invoice.paidAt],
     ["Cancelled", invoice.voidedAt],
+    ["Written off", invoice.writtenOffAt ?? null],
   ];
   let drop = 10;
   for (const [label, at] of dates) {
@@ -323,6 +324,7 @@ export async function invoicePdf(invoice: Invoice): Promise<File> {
   await lineTable(sheet, invoice);
   await totals(sheet, invoice);
   if (invoice.memo) await paragraph(sheet, invoice.memo);
+  if (invoice.status === "uncollectible" && invoice.writeOffReason?.trim()) await paragraph(sheet, `Write-off note ${invoice.writeOffReason.trim()}`);
   if (invoice.periodStart && invoice.periodEnd) await paragraph(sheet, `Covers ${dateText(invoice.periodStart)} to ${dateText(invoice.periodEnd)}.`, { color: SOFT });
   await paymentList(sheet, invoice);
   if (isTestInvoice(invoice)) await paragraph(sheet, testNote(invoice), { size: 8.5, color: SOFT });

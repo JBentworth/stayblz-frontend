@@ -142,6 +142,10 @@ export interface Invoice {
   issuedAt: string | null;
   paidAt: string | null;
   voidedAt: string | null;
+  /** When the remaining balance was written off as bad debt. Missing on older invoices. */
+  writtenOffAt?: string | null;
+  /** Optional note saved with a write-off, for the barn's books and taxes. */
+  writeOffReason?: string | null;
   periodStart: string | null;
   periodEnd: string | null;
   autoCollect?: boolean;
@@ -264,7 +268,7 @@ export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlig
       open: { text: "Due", tone: "warn" },
       paid: { text: "Paid", tone: "ok" },
       void: { text: "Cancelled", tone: "muted" },
-      uncollectible: { text: "Not collected", tone: "danger" },
+      uncollectible: { text: "Written off", tone: "danger" },
     } as Record<string, { text: string; tone: string }>
   )[i.status];
 };
@@ -333,6 +337,16 @@ export const billingApi = {
   purchase: (body: { productId: string; listingId?: string; stallionId?: string; methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>("/api/billing/purchases", body),
   invoices: (before?: string) => api.get<{ invoices: Invoice[] }>(`/api/billing/invoices${before ? `?before=${encodeURIComponent(before)}` : ""}`),
   invoice: (id: string, signal?: AbortSignal) => api.get<{ invoice: Invoice; canPayOnline?: boolean }>(`/api/billing/invoices/${id}`, { signal }),
+  /**
+   * Barn Office: write off an open invoice as bad debt.
+   * Pass the barn's `X-Stayblz-Stable` header. `useStableBilling().writeOffInvoice` already does that.
+   */
+  writeOffInvoice: (id: string, reason?: string, headers?: Record<string, string>) =>
+    api.post<{ invoice: Invoice }>(
+      `/api/workspace/billing/invoices/${encodeURIComponent(id)}/write-off`,
+      reason?.trim() ? { reason: reason.trim() } : {},
+      headers ? { headers } : undefined,
+    ),
   payInvoice: (id: string, body: { methodId: string; key: string; acceptedTotalCents?: number; acceptedSurchargeCents?: number; feeTermsVersion?: string }) =>
     api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/invoices/${id}/pay`, body),
   setAutopay: (stableId: string, methodId: string, mandate?: { acceptedMandate: true; mandateVersion: string }) =>

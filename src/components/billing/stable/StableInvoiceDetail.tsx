@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../../../api";
+import Modal from "../../Modal";
 import { useConfirm } from "../../ui/Confirm";
+import DialogHead from "../../ui/DialogHead";
 import InvoiceView from "../InvoiceView";
 import PrintInvoice from "../PrintInvoice";
 import { dateText, methodLabel, money, offlineLabel, type Invoice, type Payment } from "../billingApi";
@@ -18,6 +20,7 @@ import { fmtDateTime } from "../../../appTime";
 const EVENT_WORDS: Record<string, string> = {
   "invoice.sent": "Sent",
   "invoice.voided": "Cancelled",
+  "invoice.written_off": "Written off as bad debt",
   "payment.succeeded": "Payment received",
   "payment.failed": "Payment failed",
   "payment.processing": "Bank payment started",
@@ -36,7 +39,69 @@ const DISPUTE_WORDS: Record<string, string> = {
 const NO_PHONE_NOTE = "This client has no phone number, so a text cannot be sent.";
 const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
 
-/** One invoice for the stable: send it, share its pay link, take payments, refund, cancel. */
+/** Confirm writing off an open balance as bad debt. The reason is optional and stays on the barn's books. */
+function WriteOffDialog({
+  invoice,
+  onClose,
+  onConfirm,
+}: {
+  invoice: Invoice;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <Modal label={`Write off ${invoice.number ?? "this invoice"}?`} onClose={busy ? () => undefined : onClose} className="gx-layer bl-dialog" role="alertdialog" describedBy="sb-write-off-text">
+      <DialogHead kicker="BAD DEBT" title={`Write off ${invoice.number ?? "this invoice"}?`} onClose={busy ? undefined : onClose} />
+      <form
+        className="dlg bl-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError("");
+          try {
+            await onConfirm(reason);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "That didn't work.");
+            setBusy(false);
+          }
+        }}
+      >
+        <p className="dlg-text" id="sb-write-off-text">
+          This clears the remaining {money(invoice.due)} out of open receivables and records it as bad debt for accounting and taxes. The client is not emailed.
+        </p>
+        <label className="bl-field">
+          <span className="ld-label">
+            Reason / note <em>Optional</em>
+          </span>
+          <input
+            value={reason}
+            maxLength={300}
+            placeholder="Uncollectible balance — for tax records"
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
+        {error && (
+          <p className="bl-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dlg-actions">
+          <button type="button" className="btn btn-quiet" data-autofocus onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-danger" disabled={busy}>
+            {busy ? "Writing off…" : "Write off"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** One invoice for the stable: send it, share its pay link, take payments, refund, cancel, write off. */
 export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; role?: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
@@ -46,6 +111,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const inv = useLoad(() => billing.invoice(id).then((r) => r.invoice), [billing, id]);
   const [editing, setEditing] = useState(false);
   const [taking, setTaking] = useState(false);
+  const [writingOff, setWritingOff] = useState(false);
   const [refunding, setRefunding] = useState<Payment | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -215,6 +281,11 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     Cancel invoice
                   </button>
                 )}
+                {invoice.due > 0 && !invoice.inFlight && (
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setWritingOff(true)}>
+                    Write off
+                  </button>
+                )}
               </>
             )}
             <PrintInvoice invoice={invoice} />
@@ -280,6 +351,18 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
             ))}
           </ul>
         </details>
+      )}
+      {writingOff && (
+        <WriteOffDialog
+          invoice={invoice}
+          onClose={() => setWritingOff(false)}
+          onConfirm={async (reason) => {
+            await billing.writeOffInvoice(invoice.id, reason);
+            setWritingOff(false);
+            setNotice(`${invoice.number} was written off as bad debt.`);
+            await inv.reload();
+          }}
+        />
       )}
       {taking && (
         <TakePaymentDialog
