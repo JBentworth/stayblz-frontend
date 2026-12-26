@@ -32,7 +32,21 @@ const board = {
   digest: "You're owed $1,250.00 across 2 clients; 1 needs attention",
 };
 
-async function openCollections(page: Page) {
+const collectionsOffer = {
+  featureKey: "ai_collections",
+  title: "Stayblz Automated Collections",
+  description: "Follow up on unpaid invoices.",
+  priceSummary: "Stayblz Automated Collections",
+  priceCents: 0,
+  billingUnit: "monthly",
+  termsVersion: "2026-12-17",
+  approved: true,
+  acceptedAt: "2026-12-17T00:00:00.000Z",
+  acceptedByUserId: "m",
+};
+
+async function openCollections(page: Page, enabled = false) {
+  let settings = { ...board.settings, enabled };
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
@@ -56,6 +70,9 @@ async function openCollections(page: Page) {
         },
       });
     }
+    if (path === "/api/workspace/billing/feature-consents") {
+      return route.fulfill({ json: { hasPaymentMethod: true, features: [collectionsOffer] } });
+    }
     if (path === "/api/workspace/billing/invoices") return route.fulfill({ json: { invoices: [] } });
     if (path === "/api/workspace/billing/collections/draft") {
       return route.fulfill({
@@ -68,13 +85,27 @@ async function openCollections(page: Page) {
         },
       });
     }
-    if (path === "/api/workspace/billing/collections/settings") return route.fulfill({ json: { settings: { ...board.settings, enabled: true } } });
-    if (path === "/api/workspace/billing/collections") return route.fulfill({ json: board });
+    if (path === "/api/workspace/billing/collections/settings") {
+      const body = route.request().postDataJSON() as Partial<typeof settings> | null;
+      if (body) settings = { ...settings, ...body };
+      return route.fulfill({ json: { settings } });
+    }
+    if (path === "/api/workspace/billing/collections") return route.fulfill({ json: { ...board, settings } });
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto("/workspace/billing/invoices");
   await page.getByRole("button", { name: "Collections" }).click();
   await expect(page.getByRole("heading", { name: /You're owed \$1,250\.00/ })).toBeVisible();
+}
+
+async function expectAutopilotLabels(page: Page) {
+  await expect(page.getByRole("button", { name: "Include imported invoices" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Include held invoices" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "3 days before due" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "On due date" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "7 days late" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "14 days late" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "30 days late" })).toBeVisible();
 }
 
 test("Collections shows aging, a mocked reminder, and autopilot", async ({ page }) => {
@@ -84,6 +115,9 @@ test("Collections shows aging, a mocked reminder, and autopilot", async ({ page 
   await expect(page.getByRole("heading", { name: "Review before sending" })).toBeVisible();
   await expect(page.getByLabel("Message")).toHaveValue(/\$1,000\.00/);
   await expect(page.getByRole("heading", { name: "Autopilot" })).toBeVisible();
+  await expect(page.getByText("Off right now. Turn on Autopilot to automatically follow up on unpaid invoices on the highlighted days below until they're paid (stops automatically once paid, held, or written off). Quiet hours: 8:00 PM to 8:00 AM MT. Manual reminders above always let you review the draft first.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Autopilot: Off" })).toBeVisible();
+  await expectAutopilotLabels(page);
   async function show(name: string | RegExp) {
     await page.getByRole("heading", { name }).evaluate((el) => el.scrollIntoView({ block: "center" }));
   }
@@ -94,6 +128,7 @@ test("Collections shows aging, a mocked reminder, and autopilot", async ({ page 
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-draft-desktop.png" });
   await show("Autopilot");
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-desktop.png" });
+  await page.locator("section[aria-labelledby='col-auto']").screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-card-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await show(/You're owed/);
   await expect(page.getByRole("heading", { name: "Aging" })).toBeVisible();
@@ -101,6 +136,36 @@ test("Collections shows aging, a mocked reminder, and autopilot", async ({ page 
   await show("Review before sending");
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-draft-390.png" });
   await show("Autopilot");
-  await expect(page.getByRole("button", { name: "Autopilot off" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Autopilot: Off" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-390.png" });
+  await page.locator("section[aria-labelledby='col-auto']").screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-card-390.png" });
+});
+
+test("Collections Autopilot explains automatic follow-up when it is on", async ({ page }) => {
+  await openCollections(page, true);
+  await page.getByRole("heading", { name: "Autopilot" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(page.getByText("On — Stayblz automatically sends follow-up reminders on the highlighted days below until each invoice is paid, moving from friendly to firm to final tone and skipping quiet hours (8:00 PM to 8:00 AM MT).")).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Autopilot: On" });
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expectAutopilotLabels(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-on-desktop.png" });
+  await page.locator("section[aria-labelledby='col-auto']").screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-on-card-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("heading", { name: "Autopilot" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-on-390.png" });
+  await page.locator("section[aria-labelledby='col-auto']").screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-on-card-390.png" });
+});
+
+test("Collections Autopilot toggle switches the explanation between off and on", async ({ page }) => {
+  await openCollections(page);
+  await page.getByRole("heading", { name: "Autopilot" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(page.getByRole("button", { name: "Autopilot: Off" })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Autopilot: Off" }).click();
+  await expect(page.getByRole("button", { name: "Autopilot: On" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("On — Stayblz automatically sends follow-up reminders on the highlighted days below until each invoice is paid, moving from friendly to firm to final tone and skipping quiet hours (8:00 PM to 8:00 AM MT).")).toBeVisible();
+  await page.getByRole("button", { name: "Autopilot: On" }).click();
+  await expect(page.getByRole("button", { name: "Autopilot: Off" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Off right now. Turn on Autopilot to automatically follow up on unpaid invoices on the highlighted days below until they're paid (stops automatically once paid, held, or written off). Quiet hours: 8:00 PM to 8:00 AM MT. Manual reminders above always let you review the draft first.")).toBeVisible();
 });

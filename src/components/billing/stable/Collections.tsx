@@ -23,14 +23,25 @@ const TONES = [
 ] as const;
 
 const CADENCE = [
-  { day: -3, label: "3 days before" },
-  { day: 0, label: "Due date" },
-  { day: 7, label: "+7" },
-  { day: 14, label: "+14" },
-  { day: 30, label: "+30" },
+  { day: -3, label: "3 days before due" },
+  { day: 0, label: "On due date" },
+  { day: 7, label: "7 days late" },
+  { day: 14, label: "14 days late" },
+  { day: 30, label: "30 days late" },
 ];
 
 const RISK = { on_time: "On time", slow: "Slow", at_risk: "At risk" };
+
+function quietHourLabel(hour: number) {
+  const wrapped = ((Math.round(hour) % 24) + 24) % 24;
+  const suffix = wrapped >= 12 ? "PM" : "AM";
+  const twelve = wrapped % 12 === 0 ? 12 : wrapped % 12;
+  return `${twelve}:00 ${suffix}`;
+}
+
+function quietHoursLabel(startHour: number, endHour: number) {
+  return `${quietHourLabel(startHour)} to ${quietHourLabel(endHour)}`;
+}
 
 function Toggle({ pressed, label, onClick }: { pressed: boolean; label: string; onClick: () => void }) {
   return (
@@ -296,11 +307,15 @@ export default function Collections() {
       <section className="col-panel gx-glass" aria-labelledby="col-auto">
         <h3 id="col-auto">Autopilot</h3>
         <PaidFeatureRecord feature={paid.feature} />
-        <p>Off until you turn it on. You still review each draft above. Quiet hours are {settings.quietStartHour}:00 to {settings.quietEndHour}:00.</p>
+        <p>
+          {settings.enabled
+            ? `On — Stayblz automatically sends follow-up reminders on the highlighted days below until each invoice is paid, moving from friendly to firm to final tone and skipping quiet hours (${quietHoursLabel(settings.quietStartHour, settings.quietEndHour)} MT).`
+            : `Off right now. Turn on Autopilot to automatically follow up on unpaid invoices on the highlighted days below until they're paid (stops automatically once paid, held, or written off). Quiet hours: ${quietHoursLabel(settings.quietStartHour, settings.quietEndHour)} MT. Manual reminders above always let you review the draft first.`}
+        </p>
         <div className="col-tones" role="group" aria-label="Autopilot">
-          <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot on" : "Autopilot off"} onClick={() => void saveSettings({ ...settings, enabled: !settings.enabled })} />
-          <Toggle pressed={settings.includeImported} label="Include imported" onClick={() => void saveSettings({ ...settings, includeImported: !settings.includeImported })} />
-          <Toggle pressed={settings.includeHeld} label="Include held" onClick={() => void saveSettings({ ...settings, includeHeld: !settings.includeHeld })} />
+          <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot: On" : "Autopilot: Off"} onClick={() => void saveSettings({ ...settings, enabled: !settings.enabled })} />
+          <Toggle pressed={settings.includeImported} label="Include imported invoices" onClick={() => void saveSettings({ ...settings, includeImported: !settings.includeImported })} />
+          <Toggle pressed={settings.includeHeld} label="Include held invoices" onClick={() => void saveSettings({ ...settings, includeHeld: !settings.includeHeld })} />
         </div>
         <div className="col-tones" role="group" aria-label="Cadence">
           {CADENCE.map((item) => (
