@@ -16,7 +16,8 @@ import { smsAlertsApi } from "./smsAlertsApi";
 const message = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
 /**
- * Text message as an alert channel. Shown only when `/api/features` says sms is on.
+ * Text message as an alert channel. Account notifications show this when `/api/features` says sms is on.
+ * `/settings/notifications` always shows this opt-in so a signed-in member can review the consent language.
  * Saving a number never sends a text from this page.
  */
 export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: boolean; disabled: boolean }) {
@@ -129,7 +130,7 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
       <h2 id="nt-sms">Text message</h2>
       <p className="nt-small">
         A text can bring you back to Stayblz when you're away. Each alert includes a link. See the{" "}
-        <Link to="/privacy">Privacy Notice</Link>.
+        <Link to="/privacy">Privacy Policy</Link> and <Link to="/terms">Terms of Service</Link>.
       </p>
       {!ready && <p role="status">Loading text alerts…</p>}
       {ready && missing && (
@@ -180,8 +181,13 @@ export default function SmsAlertSettings({ accountOn, disabled }: { accountOn: b
               }}
             />
             <span>
-              {saved.consentText || DEFAULT_CONSENT_TEXT}
-              <small>Stayblz texts this number only after you agree. You can turn texts off here at any time.</small>
+              {DEFAULT_CONSENT_TEXT}
+              <small>
+                Stayblz texts this number only after you agree. You can turn texts off here at any time.{" "}
+                <Link to="/privacy">Privacy Policy</Link>
+                {" · "}
+                <Link to="/terms">Terms of Service</Link>
+              </small>
             </span>
           </label>
           <label className="acct-toggle">
