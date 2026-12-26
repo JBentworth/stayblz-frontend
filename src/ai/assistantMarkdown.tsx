@@ -13,6 +13,7 @@ type Block =
   | { type: "h3"; children: Inline[] }
   | { type: "ul"; items: Inline[][] }
   | { type: "ol"; items: Inline[][] }
+  | { type: "hr" }
   | { type: "table"; headers: Inline[][]; rows: Inline[][][] };
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
@@ -102,6 +103,28 @@ const BULLET = /^[ \t]{0,3}[-*•][ \t]+(\S.*)$/;
 const NUMBER = /^[ \t]{0,3}\d{1,3}[.)][ \t]+(\S.*)$/;
 const HEADING = /^[ \t]{0,3}(#{1,3})[ \t]+(\S.*?)[ \t]*#*[ \t]*$/;
 const TABLE_SEP = /^:?-{3,}:?$/;
+const HR_LINE = /^[ \t]{0,3}(?:-{3,}|\*{3,}|_{3,})[ \t]*$/;
+const FENCE_LANG = "[A-Za-z0-9_+-]*";
+const OPEN_FENCE = new RegExp(`^\\s*\`\`\`${FENCE_LANG}[ \\t]*\\n?`);
+const CLOSE_FENCE = /\n?[ \t]*```[ \t]*\s*$/;
+const STANDALONE_FENCE_LINE = new RegExp(`^[ \\t]*\`\`\`${FENCE_LANG}[ \\t]*$`);
+const FENCE_ONLY = /^\s*`{1,3}[A-Za-z0-9_+-]*\s*$/;
+const TRAILING_PARTIAL_FENCE = /\n[ \t]*`{1,3}[ \t]*$/;
+
+/** Drop wrapping ``` / ```json fences so stream chunks never paint raw fence tokens. */
+export function stripAssistantReplyFences(raw: string): string {
+  let text = raw.replace(/\r\n?/g, "\n");
+  if (FENCE_ONLY.test(text)) return "";
+  text = text.replace(OPEN_FENCE, "");
+  if (FENCE_ONLY.test(text)) return "";
+  text = text.replace(CLOSE_FENCE, "");
+  text = text
+    .split("\n")
+    .filter((line) => !STANDALONE_FENCE_LINE.test(line))
+    .join("\n");
+  text = text.replace(TRAILING_PARTIAL_FENCE, "");
+  return text.replace(/^\n+/, "").replace(/\n+$/, "");
+}
 
 function splitTableRow(line: string): string[] | null {
   const trimmed = line.trim();
@@ -124,7 +147,9 @@ function tableCells(line: string): Inline[][] | null {
 }
 
 export function parseAssistantMarkdown(text: string): Block[] {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const cleaned = stripAssistantReplyFences(text);
+  if (!cleaned.trim()) return [];
+  const lines = cleaned.split("\n");
   const blocks: Block[] = [];
   let para: string[] = [];
 
@@ -137,9 +162,10 @@ export function parseAssistantMarkdown(text: string): Block[] {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
     const heading = HEADING.exec(line);
-    const bullet = heading ? null : BULLET.exec(line);
-    const numbered = heading || bullet ? null : NUMBER.exec(line);
-    const headers = !heading && !bullet && !numbered ? tableCells(line) : null;
+    const hr = heading ? null : HR_LINE.test(line);
+    const bullet = heading || hr ? null : BULLET.exec(line);
+    const numbered = heading || hr || bullet ? null : NUMBER.exec(line);
+    const headers = !heading && !hr && !bullet && !numbered ? tableCells(line) : null;
     if (headers && isTableSeparator(lines[i + 1] ?? "")) {
       flushPara();
       const rows: Inline[][][] = [];
@@ -160,6 +186,11 @@ export function parseAssistantMarkdown(text: string): Block[] {
       blocks.push({ type: level, children: parseAssistantInline(heading[2]) });
       continue;
     }
+    if (hr) {
+      flushPara();
+      blocks.push({ type: "hr" });
+      continue;
+    }
     if (bullet || numbered) {
       flushPara();
       const item = parseAssistantInline((bullet ?? numbered)![1]);
@@ -176,7 +207,7 @@ export function parseAssistantMarkdown(text: string): Block[] {
     para.push(line);
   }
   flushPara();
-  return blocks.length ? blocks : [{ type: "p", children: parseAssistantInline(text) }];
+  return blocks.length ? blocks : [{ type: "p", children: parseAssistantInline(cleaned) }];
 }
 
 function renderInline(nodes: Inline[], key: string): ReactNode[] {
@@ -197,6 +228,7 @@ function renderInline(nodes: Inline[], key: string): ReactNode[] {
 
 export default function AssistantMarkdown({ text }: { text: string }) {
   const blocks = parseAssistantMarkdown(text);
+  if (!blocks.length) return null;
   return (
     <div className="ai-orb-md">
       {blocks.map((block, i) => {
@@ -220,6 +252,7 @@ export default function AssistantMarkdown({ text }: { text: string }) {
         }
         if (block.type === "h2") return <h2 key={i}>{renderInline(block.children, String(i))}</h2>;
         if (block.type === "h3") return <h3 key={i}>{renderInline(block.children, String(i))}</h3>;
+        if (block.type === "hr") return <hr key={i} className="ai-orb-md-hr" />;
         if (block.type === "table") {
           return (
             <div key={i} className="ai-orb-md-table" role="region" aria-label="Scrollable table" tabIndex={0}>

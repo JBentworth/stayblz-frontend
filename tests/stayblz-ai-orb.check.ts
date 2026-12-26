@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parseAssistantMarkdown } from "../src/ai/assistantMarkdown.tsx";
+import { parseAssistantMarkdown, stripAssistantReplyFences } from "../src/ai/assistantMarkdown.tsx";
 import { chipsForRoute, parseAssistantChoices, parseAssistantTurn, parseCreatedReminder, parseProactive, parseReminderList, reminderKindLabel } from "../src/ai/assistantParse.ts";
 import { ASSISTANT_IMAGE_MAX_SIDE, ASSISTANT_IMAGE_QUALITY } from "../src/ai/assistantAttach.ts";
 import { threadTitleFromLines } from "../src/ai/assistantThreads.ts";
@@ -138,6 +139,40 @@ test("assistant markdown reads a 3-column Claim vs 2YO table", () => {
   assert.equal(blocks[0].headers.length, 3);
   assert.equal(blocks[0].rows.length, 2);
   assert.equal(blocks[0].headers[2]?.[0]?.type === "text" ? blocks[0].headers[2][0].text : "", "Cons");
+});
+
+test("assistant markdown strips wrapping json fences and partial stream fence tokens", () => {
+  assert.equal(stripAssistantReplyFences("```json"), "");
+  assert.equal(stripAssistantReplyFences("```"), "");
+  assert.equal(stripAssistantReplyFences("``"), "");
+  assert.equal(stripAssistantReplyFences("`"), "");
+  assert.equal(stripAssistantReplyFences("```json\nClaiming keeps the horse racing now.\n```"), "Claiming keeps the horse racing now.");
+  const wrapped = parseAssistantMarkdown("```json\n## Claim vs 2YO\n\nCompare both paths.\n```");
+  assert.equal(wrapped[0]?.type, "h2");
+  assert.equal(wrapped[1]?.type, "p");
+  assert.equal(parseAssistantMarkdown("```json").length, 0);
+  const inline = parseAssistantMarkdown("Use `invoices`.");
+  assert.equal(inline[0]?.type, "p");
+});
+
+test("assistant markdown reads --- *** and ___ as horizontal rules", () => {
+  const dashes = parseAssistantMarkdown("Claim now.\n\n---\n\nWait for a 2YO.");
+  assert.equal(dashes[0]?.type, "p");
+  assert.equal(dashes[1]?.type, "hr");
+  assert.equal(dashes[2]?.type, "p");
+  assert.equal(parseAssistantMarkdown("***")[0]?.type, "hr");
+  assert.equal(parseAssistantMarkdown("___")[0]?.type, "hr");
+  const table = parseAssistantMarkdown("| Option | Pros |\n| --- | --- |\n| Claim | Income |");
+  assert.equal(table[0]?.type, "table");
+});
+
+test("assistant table CSS keeps a horizontal scroll wrapper and readable column min-width", () => {
+  const css = readFileSync(new URL("../src/ai/orb.css", import.meta.url), "utf8");
+  assert.match(css, /\.ai-orb-md-table \{[^}]*overflow-x:\s*auto/);
+  assert.match(css, /\.ai-orb-md-table \{[^}]*max-width:\s*100%/);
+  assert.match(css, /\.ai-orb-md-table \{[^}]*-webkit-overflow-scrolling:\s*touch/);
+  assert.match(css, /\.ai-orb-md table \{[^}]*width:\s*max-content/);
+  assert.match(css, /\.ai-orb-md th,\s*\.ai-orb-md td \{[^}]*min-width:\s*9rem/);
 });
 
 test("route chips stay specific to Barn Office and nominations", () => {
