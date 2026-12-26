@@ -87,17 +87,18 @@ test("signing out, a missing hint, or another account owner drops the snapshot",
   assert.equal(cachedUserSnapshot(), null);
 });
 
-test("boot.js aborts a stalled session check after 4 seconds", () => {
+test("boot.js aborts a stalled session check after 20 seconds", () => {
   const source = readFileSync("public/boot.js", "utf8");
   assert.match(source, /AbortController/);
-  assert.match(source, /4000/);
+  assert.match(source, /20000/);
   assert.match(source, /controller\.abort\(\)/);
 });
 
-test("startup auth waits on boot.js with a timeout and retries with a 5s session check", () => {
+test("startup auth reuses one boot.js session check with a 20s timeout", () => {
   const source = readFileSync("src/auth.tsx", "utf8");
-  assert.match(source, /PRIMED_WAIT_MS = 4_500/);
-  assert.match(source, /STARTUP_TIMEOUT_MS = 5_000/);
+  assert.match(source, /sessionRestoreFlight/);
+  assert.match(source, /STARTUP_TIMEOUT_MS = 20_000/);
   assert.match(source, /cachedUserSnapshot\(\)/);
   assert.match(source, /timeoutMs: STARTUP_TIMEOUT_MS/);
+  assert.doesNotMatch(source, /controller\.abort\(\)/);
 });

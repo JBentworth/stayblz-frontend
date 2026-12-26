@@ -4,6 +4,7 @@ import { fixMoneyArticles, moneyArticle, parseBoard, parseEntry } from "../src/c
 import { scoutProse, whyPillsFor } from "../src/claim-game/picks.ts";
 import {
   presentRacePage,
+  DEFAULT_RACE_ENTRIES_QUERY,
   raceEntriesQuery,
   racePageCount,
   requirementBadges,
@@ -27,6 +28,10 @@ function horse(extra: Record<string, unknown>) {
     ...extra,
   };
 }
+
+test("the default Race Entries query is the 14-day hottest first page", () => {
+  assert.equal(raceEntriesQuery(DEFAULT_RACE_ENTRIES_QUERY), "days=14&limit=15&offset=0&sort=hottest");
+});
 
 test("race entries ask for one 14-day page, hottest first", () => {
   const query = raceEntriesQuery({

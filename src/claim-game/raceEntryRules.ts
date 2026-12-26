@@ -8,6 +8,7 @@ export type RacePageSize = (typeof RACE_PAGE_SIZES)[number];
 export const DEFAULT_RACE_PAGE_SIZE: RacePageSize = 15;
 
 export type RaceSort = "hottest" | "date" | "price";
+export const DEFAULT_RACE_SORT: RaceSort = "hottest";
 export type RaceKind = "" | "claiming" | "open";
 export type RaceSex = "" | "fm" | "ce" | "gelding";
 export type RaceSignal = "own" | "dam" | "drop" | "breeding";
@@ -32,6 +33,13 @@ export type RaceEntriesQuery = {
   signals?: RaceSignal[];
   minClaim?: number | null;
   maxClaim?: number | null;
+};
+
+/** Canonical first-page Race Entries query. Prefetch, cache, and the tab must share this. */
+export const DEFAULT_RACE_ENTRIES_QUERY: RaceEntriesQuery = {
+  limit: DEFAULT_RACE_PAGE_SIZE,
+  offset: 0,
+  sort: DEFAULT_RACE_SORT,
 };
 
 export type RaceKindCounts = { any: number; claiming: number; open: number };
