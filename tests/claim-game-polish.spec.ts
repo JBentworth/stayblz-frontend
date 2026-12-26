@@ -24,9 +24,9 @@ function runner(index: number) {
     track: index === 1 ? "Meadowlands" : "Saratoga",
     raceNumber: String((index % 8) + 1),
     raceDate: "2026-12-23",
-    ownBlackType: index === 0 || index === 2,
+    ownBlackType: index === 4 ? null : index === 0 || index === 2,
     ownBlackTypeText: index === 0 ? "At 2: 1st Spinaway S." : index === 2 ? "At 3: stakes-placed" : "",
-    damBlackType: index === 0,
+    damBlackType: index === 4 ? null : index === 0,
     damBlackTypeText: index === 0 ? "1st Frizette S." : "",
     ownStakesWinner: index === 0,
     ownStakesPlaced: index === 0 || index === 2,
@@ -177,6 +177,10 @@ test("cards show a compact black-type section and clean race-type copy", async (
       await expect(meadow.getByRole("table")).toHaveCount(0);
       const brief = page.locator(".cg-pick").filter({ hasText: "Briefless Type" });
       await expect(brief.locator(".cg-bt-summary")).toContainText("At 3: stakes-placed");
+      const unchecked = page.locator(".cg-pick").filter({ hasText: "Runner 4" });
+      await expect(unchecked.getByRole("table")).toHaveCount(0);
+      await expect(unchecked.getByText("Own black type")).toHaveCount(0);
+      await expect(unchecked.locator(".cg-bt-block")).toHaveCount(0);
       await expect(brief.getByText("No scout brief is published for this horse yet.")).toHaveCount(0);
       await expect(page.locator("select")).toHaveCount(0);
       await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
