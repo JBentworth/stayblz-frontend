@@ -5,10 +5,14 @@ import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import { stallionsApi } from "../components/stallions/api";
 import type { MyStallion } from "../components/stallions/types";
+import { zoneDateInput } from "../appTime";
 import { useReproApi } from "./api";
+import { breedingCalendarEvents, foalingCalendarEvents, foalingMasterSchedule, type FoalingScheduleRow, type ReproCalEvent } from "./calendarEvents";
 import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
+import FoalingCalendar from "./FoalingCalendar";
+import ReproCalendar from "./ReproCalendar";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
 import { enrollableMares } from "./enrollMares";
@@ -32,6 +36,7 @@ import { ServiceFields, ServicePills } from "./ServiceMode";
 import { matchesServiceFilter, servicePayload, withServiceFields } from "./service";
 import type {
   AlertLevel,
+  Check,
   Cycle,
   EmbryoTransfer,
   EtOutcome,
@@ -77,6 +82,7 @@ export default function ReproductionPage() {
         : "overview"
   ) as TabId;
   const etView = rawTab === "recips" || params.get("view") === "recips" ? "recips" : "transfers";
+  const boardView = params.get("view") === "calendar" ? "calendar" : "list";
   const stableId = active?.id ?? "";
   const api = useReproApi(stableId);
   const barn = useBarnInventory();
@@ -89,6 +95,7 @@ export default function ReproductionPage() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [pregnancies, setPregnancies] = useState<Pregnancy[]>([]);
   const [cycles, setCycles] = useState<Cycle[]>([]);
+  const [checks, setChecks] = useState<Check[]>([]);
   const [frozen, setFrozen] = useState<FrozenEmbryo[]>([]);
   const [icsi, setIcsi] = useState<IcsiSession[]>([]);
   const clients = useBarnClients(stableId);
@@ -96,6 +103,32 @@ export default function ReproductionPage() {
   const [enrollNotice, setEnrollNotice] = useState("");
   const navigate = useNavigate();
   const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
+  const names = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const mare of mares) map.set(mare.memberHorseId, mare.horseName);
+    for (const mare of recips) map.set(mare.memberHorseId, mare.horseName);
+    for (const horse of barn.items ?? []) map.set(horse.id, horse.horseName);
+    return map;
+  }, [mares, recips, barn.items]);
+  const today = zoneDateInput();
+  const breedingEvents = useMemo(
+    () => breedingCalendarEvents({ mares, recips, cycles, checks, reminders, embryoTransfers: ets }),
+    [mares, recips, cycles, checks, reminders, ets],
+  );
+  const foalingEvents = useMemo(
+    () => foalingCalendarEvents({ mares, pregnancies, reminders, today }),
+    [mares, pregnancies, reminders, today],
+  );
+  const foalingSchedule = useMemo(
+    () => foalingMasterSchedule({ mares, pregnancies, today }),
+    [mares, pregnancies, today],
+  );
+  const setBoardView = (next: "list" | "calendar") => {
+    const nextParams: Record<string, string> = { tab };
+    if (next === "calendar") nextParams.view = "calendar";
+    if (tab === "foaling" && params.get("pregnancy")) nextParams.pregnancy = params.get("pregnancy") ?? "";
+    setParams(nextParams);
+  };
 
   const load = () => {
     if (!stableId || !flags.reproduction) return;
@@ -108,10 +141,11 @@ export default function ReproductionPage() {
       api.reminders(),
       api.pregnancies(),
       api.cycles().catch(() => ({ cycles: [] as Cycle[] })),
+      api.checks().catch(() => ({ checks: [] as Check[] })),
       api.frozenEmbryos().catch(() => ({ items: [] as FrozenEmbryo[] })),
       api.icsiSessions().catch(() => ({ sessions: [] as IcsiSession[] })),
     ])
-      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, cycleBody, frozenBody, icsiBody]) => {
+      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, cycleBody, checkBody, frozenBody, icsiBody]) => {
         setSchema(false);
         setOverview(ov);
         setMares((mareBody.mares ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
@@ -120,6 +154,7 @@ export default function ReproductionPage() {
         setReminders(remBody.reminders ?? []);
         setPregnancies(pregBody.pregnancies ?? []);
         setCycles(cycleBody.cycles ?? []);
+        setChecks(checkBody.checks ?? []);
         setFrozen(frozenBody.items ?? []);
         setIcsi(icsiBody.sessions ?? []);
       })
@@ -156,13 +191,6 @@ export default function ReproductionPage() {
       </section>
     );
   }
-
-  const names = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const mare of mares) map.set(mare.memberHorseId, mare.horseName);
-    for (const horse of barn.items ?? []) map.set(horse.id, horse.horseName);
-    return map;
-  }, [mares, barn.items]);
 
   return (
     <div className="rp-page">
@@ -218,6 +246,10 @@ export default function ReproductionPage() {
           barn={barn.items ?? []}
           clients={clients}
           notice={enrollNotice}
+          boardView={boardView}
+          breedingEvents={breedingEvents}
+          today={today}
+          onBoardView={setBoardView}
           onDismissNotice={() => setEnrollNotice("")}
           onReloadBarn={() => barn.reload()}
           onEnroll={async (body) => {
@@ -315,6 +347,11 @@ export default function ReproductionPage() {
           selectedId={params.get("pregnancy")}
           api={api}
           staff={active?.role === "owner" || active?.role === "manager"}
+          boardView={boardView}
+          foalingEvents={foalingEvents}
+          foalingSchedule={foalingSchedule}
+          today={today}
+          onBoardView={setBoardView}
           onReload={load}
         />
       ) : null}
@@ -380,6 +417,27 @@ function OverviewView({
   );
 }
 
+function BoardToggle({
+  view,
+  calendarLabel,
+  onView,
+}: {
+  view: "list" | "calendar";
+  calendarLabel: string;
+  onView: (view: "list" | "calendar") => void;
+}) {
+  return (
+    <div className="rp-seg rp-view-toggle" role="tablist" aria-label={`${calendarLabel} views`}>
+      <button type="button" role="tab" aria-selected={view === "list"} className={view === "list" ? "is-on" : ""} onClick={() => onView("list")}>
+        List
+      </button>
+      <button type="button" role="tab" aria-selected={view === "calendar"} className={view === "calendar" ? "is-on" : ""} onClick={() => onView("calendar")}>
+        Calendar
+      </button>
+    </div>
+  );
+}
+
 function MaresView({
   mares,
   pregnancies,
@@ -387,6 +445,10 @@ function MaresView({
   barn,
   clients,
   notice,
+  boardView,
+  breedingEvents,
+  today,
+  onBoardView,
   onDismissNotice,
   onReloadBarn,
   onEnroll,
@@ -397,6 +459,10 @@ function MaresView({
   barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string; clientName?: string; billingClientId?: string | null }[];
   clients: ReturnType<typeof useBarnClients>;
   notice: string;
+  boardView: "list" | "calendar";
+  breedingEvents: ReproCalEvent[];
+  today: string;
+  onBoardView: (view: "list" | "calendar") => void;
   onDismissNotice: () => void;
   onReloadBarn: () => void;
   onEnroll: (body: Record<string, unknown>) => Promise<void>;
@@ -428,6 +494,9 @@ function MaresView({
   });
   return (
     <>
+      <BoardToggle view={boardView} calendarLabel="Breeding Calendar" onView={onBoardView} />
+      {boardView === "calendar" ? <ReproCalendar kind="breeding" events={breedingEvents} today={today} /> : (
+      <>
       {notice ? (
         <section className="rp-alert rp-enroll-notice" role="status">
           <p>{notice}</p>
@@ -592,6 +661,8 @@ function MaresView({
           );
         })}
       </ul>
+      </>
+      )}
     </>
   );
 }
@@ -837,6 +908,11 @@ function FoalingView({
   selectedId,
   api,
   staff,
+  boardView,
+  foalingEvents,
+  foalingSchedule,
+  today,
+  onBoardView,
   onReload,
 }: {
   pregnancies: Pregnancy[];
@@ -845,6 +921,11 @@ function FoalingView({
   selectedId: string | null;
   api: ReturnType<typeof useReproApi>;
   staff: boolean;
+  boardView: "list" | "calendar";
+  foalingEvents: ReproCalEvent[];
+  foalingSchedule: FoalingScheduleRow[];
+  today: string;
+  onBoardView: (view: "list" | "calendar") => void;
   onReload: () => void;
 }) {
   const [openId, setOpenId] = useState(selectedId ?? "");
@@ -870,6 +951,9 @@ function FoalingView({
 
   return (
     <>
+      <BoardToggle view={boardView} calendarLabel="Foaling Calendar" onView={onBoardView} />
+      {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} /> : (
+      <>
       <section className="rp-card gx-glass">
         <h2>Open a pregnancy</h2>
         <div className="rp-fields">
@@ -949,6 +1033,8 @@ function FoalingView({
         })}
       </ul>
       {detail ? <PregnancyDetail detail={detail} api={api} staff={staff} names={names} onReload={() => { onReload(); api.pregnancy(detail.pregnancy.id).then(setDetail); }} /> : null}
+      </>
+      )}
     </>
   );
 }
