@@ -241,9 +241,32 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+.haf-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-line, var(--gx-border));
+  background: var(--gx-surface-strong);
+}
+.haf-compact-copy {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.haf-compact .haf-btn,
+.haf-compact .haf-pop-close {
+  flex: none;
+}
 @media (max-width: 640px) {
   .haf-head-btn.ai-launch { padding: 0 10px; }
   .haf-btn,
   .haf-switch { width: 100%; justify-content: flex-start; }
   .haf-btn { justify-content: center; }
+  .haf-compact .haf-btn { width: auto; }
 }

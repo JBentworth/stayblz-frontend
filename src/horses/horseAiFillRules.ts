@@ -1,4 +1,5 @@
 import type { HorseInput, HorseSex, HorseStatus } from "../components/community/api";
+import { foalingStateCode, sexCode, yearFrom } from "./publicProfile";
 
 const STATUS_LABELS: Record<HorseStatus, string> = {
   racing: "Racing",
@@ -9,7 +10,6 @@ const STATUS_LABELS: Record<HorseStatus, string> = {
   for_sale: "For sale",
   breeding: "Breeding",
 };
-import { foalingStateCode, sexCode, yearFrom } from "./publicProfile";
 
 export const AI_FILL_BUTTON = "AI Fill";
 
@@ -29,6 +29,7 @@ export const AI_FILL_FIELD_LABEL: Record<string, string> = {
   inFoalTo: "In foal to",
   coverDate: "Cover date",
   description: "About",
+  registrationNumber: "Registration Number",
 };
 
 export type HorseAiFillProfile = {
@@ -47,6 +48,7 @@ export type HorseAiFillProfile = {
   inFoalTo: string | null;
   coverDate: string | null;
   description: string | null;
+  registrationNumber: string | null;
 };
 
 export type HorseAiFillAnswer = {
@@ -87,6 +89,7 @@ const EMPTY_PROFILE: HorseAiFillProfile = {
   inFoalTo: null,
   coverDate: null,
   description: null,
+  registrationNumber: null,
 };
 
 const FILL_ORDER: (keyof HorseInput)[] = [
@@ -105,6 +108,7 @@ const FILL_ORDER: (keyof HorseInput)[] = [
   "inFoalTo",
   "coverDate",
   "description",
+  "registrationNumber",
 ];
 
 const RACE_DATA_LOCKED = new Set<keyof HorseInput>(["breed", "foaledYear", "sex", "sire", "dam", "trainer"]);
@@ -172,6 +176,7 @@ function readProfile(body: Record<string, unknown> | null): HorseAiFillProfile {
     inFoalTo: text(body.inFoalTo ?? body.in_foal_to, 80),
     coverDate: text(body.coverDate ?? body.cover_date, 10),
     description: bioText(body.description ?? body.about ?? body.bio, 4000),
+    registrationNumber: text(body.registrationNumber ?? body.registration_number ?? body.registration, 40),
   };
 }
 
@@ -186,7 +191,8 @@ function profileHasFacts(profile: HorseAiFillProfile): boolean {
       profile.trainer ||
       profile.location ||
       profile.stateBred ||
-      profile.description,
+      profile.description ||
+      profile.registrationNumber,
   );
 }
 
@@ -199,6 +205,9 @@ export function parseHorseAiFill(body: unknown): HorseAiFillAnswer {
   const root = record(body) ?? {};
   const nested = profileSource(root);
   const profile = readProfile(nested ?? (root.matched === false ? null : root));
+  if (!profile.registrationNumber) {
+    profile.registrationNumber = text(root.registrationNumber ?? root.registration_number ?? root.registration, 40);
+  }
   const matched = root.matched === false ? false : root.matched === true || profileHasFacts(profile);
   return {
     matched,
@@ -266,7 +275,65 @@ function sameText(a: string, b: string) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-/** Fill blank fields from a matched profile. Typed values stay, except a case-only tidy of name, sire, or dam. */
+function foldName(value: string) {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function compactName(value: string) {
+  return foldName(value).replace(/\s+/g, "");
+}
+
+function editDistance(left: string, right: string) {
+  if (left === right) return 0;
+  if (!left.length) return right.length;
+  if (!right.length) return left.length;
+  const prev = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= right.length; j += 1) {
+      const nextDiag = prev[j];
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + cost);
+      diag = nextDiag;
+    }
+  }
+  return prev[right.length];
+}
+
+function collapseRepeats(value: string) {
+  return value.replace(/(.)\1+/g, "$1");
+}
+
+/** True when the published sire is the same name, a normalized match, or a close spelling of what was typed. */
+export function closeHorseAiFillSpelling(typed: string, canonical: string) {
+  const typedFold = foldName(typed);
+  const canonicalFold = foldName(canonical);
+  if (!typedFold || !canonicalFold) return false;
+  if (typedFold === canonicalFold) return true;
+  const typedCompact = compactName(typed);
+  const canonicalCompact = compactName(canonical);
+  if (!typedCompact || !canonicalCompact || typedCompact[0] !== canonicalCompact[0]) return false;
+  if (Math.abs(typedCompact.length - canonicalCompact.length) > 2) return false;
+  const budget = Math.max(typedCompact.length, canonicalCompact.length) <= 5 ? 1 : 2;
+  if (editDistance(typedCompact, canonicalCompact) <= budget) return true;
+  return editDistance(collapseRepeats(typedCompact), collapseRepeats(canonicalCompact)) <= budget;
+}
+
+export function sireSpellingNote(typed: string, canonical: string) {
+  const next = canonical.trim();
+  if (!next || typed.trim() === next) return "";
+  if (!closeHorseAiFillSpelling(typed, next)) return "";
+  return `Updated sire spelling to "${next}"`;
+}
+
+/** Fill blank fields from a matched profile. Typed values stay, except a tidy or close sire spelling correction. */
 export function planHorseAiFillWrites(
   form: HorseInput,
   profile: HorseAiFillProfile,
@@ -281,7 +348,8 @@ export function planHorseAiFillWrites(
     const current = currentValue(form, field);
     if (current === next) continue;
     const tidy = (field === "name" || field === "sire" || field === "dam") && current.trim() && sameText(current, next);
-    if (!blank(form, field, initialStatus) && !tidy) continue;
+    const sireCorrection = field === "sire" && current.trim() && closeHorseAiFillSpelling(current, next);
+    if (!blank(form, field, initialStatus) && !tidy && !sireCorrection) continue;
     if ((field === "inFoalTo" || field === "coverDate") && form.sex !== "mare" && nextValue(profile, "sex") !== "mare") continue;
     writes.push({
       field,

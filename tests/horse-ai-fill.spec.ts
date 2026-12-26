@@ -70,7 +70,35 @@ const unregisteredFill = {
   billing: { billed: true, priceCents: 10, cached: false, complimentary: false },
 };
 
-type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail";
+const bundleFill = {
+  matched: true,
+  partial: false,
+  profile: {
+    name: "Bundle Doe",
+    breed: "Quarter Horse",
+    sex: "mare",
+    foaledYear: 2014,
+    color: "Bay",
+    sire: "Hennessy",
+    dam: "Bundle Of Roses",
+    damSire: "Dash Ta Fame",
+    status: "breeding",
+    trainer: null,
+    location: null,
+    stateBred: null,
+    inFoalTo: null,
+    coverDate: null,
+    description: "Bundle Doe is an AQHA mare by Hennessy.",
+    registrationNumber: "4847210",
+  },
+  filledFields: ["breed", "sex", "foaledYear", "color", "dam", "damSire", "status", "description", "registrationNumber"],
+  missingFields: ["trainer", "location"],
+  sources: ["https://www.example.com/bundle-doe"],
+  note: "Sire spelling was corrected to Hennessy.",
+  billing: { billed: true, priceCents: 10, cached: false, complimentary: false },
+};
+
+type FillMode = "off" | "on" | "consent" | "unregistered" | "miss" | "slow" | "fail" | "bundle";
 
 async function install(page: Page, mode: FillMode) {
   const fills: unknown[] = [];
@@ -120,6 +148,7 @@ async function fulfill(
     if (mode === "miss") {
       return json({ matched: false, partial: false, profile: {}, filledFields: [], missingFields: [], sources: [], note: null, billing: { billed: true, priceCents: 10, cached: false, complimentary: false } });
     }
+    if (mode === "bundle") return json(bundleFill);
     return json(mode === "unregistered" ? unregisteredFill : registeredFill);
   }
   if (path === "/api/workspace/billing/feature-consents" && method === "GET") {
@@ -165,9 +194,17 @@ function headerFill(page: Page) {
   return page.getByRole("dialog", { name: "Add a horse" }).getByRole("button", { name: /^AI Fill/ });
 }
 
+async function openAddHorse(page: Page) {
+  await page.goto("/account/horses?edit=new");
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.locator("#horse-field-name")).toBeVisible({ timeout: 20_000 });
+  return dialog;
+}
+
 test("flag off hides AI Fill controls", async ({ page }) => {
   const api = await install(page, "off");
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await expect(dialog.getByLabel("Registered name")).toBeVisible();
   await expect(dialog.getByRole("button", { name: /AI Fill/ })).toHaveCount(0);
@@ -192,7 +229,7 @@ async function typeKeepingFocus(page: Page, selector: string, text: string) {
 test("typing horse details keeps focus in the main form and the guided AI Fill sheet", async ({ page }) => {
   await install(page, "on");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await expect(dialog.getByLabel("Registered name")).toBeVisible();
 
@@ -235,7 +272,7 @@ test("typing horse details keeps focus in the main form and the guided AI Fill s
 test("header AI Fill is visible immediately and guides missing required fields", async ({ page }) => {
   const api = await install(page, "on");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   const header = headerFill(page);
   await expect(header).toBeVisible();
@@ -259,7 +296,7 @@ test("header AI Fill is visible immediately and guides missing required fields",
 test("registered AI Fill needs horse name and sire, fills the form, and can undo", async ({ page }) => {
   const api = await install(page, "on");
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await dialog.getByLabel("Registered name").fill("Perfect Practice");
   await dialog.locator("#horse-field-sire").fill("One Famous Eagle");
@@ -273,6 +310,7 @@ test("registered AI Fill needs horse name and sire, fills the form, and can undo
   await expect(dialog.getByRole("radio", { name: "Mare" })).toBeChecked();
   await expect(dialog.locator("#horse-field-foaledYear")).toHaveValue("2018");
   await expect(page.getByRole("button", { name: "Undo AI fill" })).toBeVisible();
+  await expect(page.locator("#haf-pop")).toHaveCount(0);
   await expect(dialog.getByText("No results")).toHaveCount(0);
   expect(api.fills[0]).toMatchObject({
     name: "Perfect Practice",
@@ -290,7 +328,7 @@ test("registered AI Fill needs horse name and sire, fills the form, and can undo
 
 test("unregistered AI Fill needs sire and dam and shows an honest partial notice", async ({ page }) => {
   const api = await install(page, "unregistered");
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   await headerFill(page).click();
   const pop = page.locator("#haf-pop");
   await pop.getByRole("switch", { name: "Not registered yet" }).click();
@@ -305,7 +343,8 @@ test("unregistered AI Fill needs sire and dam and shows an honest partial notice
   await fill.click();
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await expect(dialog.locator("#horse-field-breed")).toHaveValue("Quarter Horse");
-  await expect(pop.getByText(/could not be verified and can be completed manually/)).toBeVisible();
+  await expect(page.locator(".haf-compact").getByText(/could not be verified and can be completed manually/)).toBeVisible();
+  await expect(page.locator("#haf-pop")).toHaveCount(0);
   await expect(dialog.getByText("No results")).toHaveCount(0);
   expect(api.fills[0]).toMatchObject({
     name: "",
@@ -317,7 +356,7 @@ test("unregistered AI Fill needs sire and dam and shows an honest partial notice
 
 test("FEATURE_CONSENT_REQUIRED opens the horse_web_lookup sheet above the editor and retries after approval", async ({ page }) => {
   const api = await install(page, "consent");
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await dialog.getByLabel("Registered name").fill("Perfect Practice");
   await dialog.locator("#horse-field-sire").fill("One Famous Eagle");
@@ -344,7 +383,7 @@ test("FEATURE_CONSENT_REQUIRED opens the horse_web_lookup sheet above the editor
 
 test("an unmatched AI Fill stays honest and does not claim a fill", async ({ page }) => {
   await install(page, "miss");
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await dialog.getByLabel("Registered name").fill("Perfect Practice");
   await dialog.locator("#horse-field-sire").fill("One Famous Eagle");
@@ -357,7 +396,7 @@ test("an unmatched AI Fill stays honest and does not claim a fill", async ({ pag
 
 test("loading stays single, then a failed lookup resets and shows an honest error", async ({ page }) => {
   await install(page, "slow");
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await dialog.getByLabel("Registered name").fill("Perfect Practice");
   await dialog.locator("#horse-field-sire").fill("One Famous Eagle");
@@ -367,7 +406,7 @@ test("loading stays single, then a failed lookup resets and shows an honest erro
   await expect(page.getByText("Looking up verified horse details…")).toHaveCount(0);
 
   await install(page, "fail");
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const again = page.getByRole("dialog", { name: "Add a horse" });
   await again.getByLabel("Registered name").fill("Perfect Practice");
   await again.locator("#horse-field-sire").fill("One Famous Eagle");
@@ -377,12 +416,68 @@ test("loading stays single, then a failed lookup resets and shows an honest erro
   await expect(page.locator("#haf-pop").getByRole("button", { name: "AI Fill", exact: true })).toBeEnabled();
 });
 
+test("Bundle Doe with a close sire spelling applies Hennessy, registration, and clears the empty lookup banner", async ({ page }) => {
+  const api = await install(page, "bundle");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  await dialog.getByLabel("Registered name").fill("Bundle Doe");
+  await expect(dialog.getByText("No public records found yet")).toBeVisible();
+  await dialog.locator("#horse-field-sire").fill("Hennesey");
+  await headerFill(page).click();
+  await expect(dialog.locator("#horse-field-sire")).toHaveValue("Hennessy");
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("4847210");
+  await expect(dialog.getByText("No public records found yet")).toHaveCount(0);
+  await expect(page.locator("#haf-pop")).toHaveCount(0);
+  await expect(page.getByText('Updated sire spelling to "Hennessy"')).toBeVisible();
+  await expect(dialog.locator("#horse-field-color")).toBeVisible();
+  await expect(dialog.locator("#horse-field-foaledYear")).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: "Breeding" })).toBeVisible();
+  await expect(dialog.locator("#horse-field-color")).toHaveValue("Bay");
+  await expect(dialog.locator("#horse-field-foaledYear")).toHaveValue("2014");
+  const colorBox = await dialog.locator("#horse-field-color").boundingBox();
+  const yearBox = await dialog.locator("#horse-field-foaledYear").boundingBox();
+  const statusBox = await dialog.getByRole("radio", { name: "Breeding" }).boundingBox();
+  expect(colorBox, "Colour field is on screen").toBeTruthy();
+  expect(yearBox, "Year foaled field is on screen").toBeTruthy();
+  expect(statusBox, "Status field is on screen").toBeTruthy();
+  const covered = await page.evaluate(() => {
+    const ids = ["horse-field-color", "horse-field-foaledYear"];
+    return ids.some((id) => {
+      const node = document.getElementById(id);
+      if (!(node instanceof HTMLElement)) return true;
+      const box = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return !(hit && (hit === node || node.contains(hit)));
+    });
+  });
+  expect(covered, "AI Fill popover does not cover Colour or Year").toBe(false);
+  expect(api.fills[0]).toMatchObject({ name: "Bundle Doe", sire: "Hennesey", unregistered: false });
+});
+
+test("Registered name stays a single-line field at 390px", async ({ page }) => {
+  await install(page, "on");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAddHorse(page);
+  const dialog = page.getByRole("dialog", { name: "Add a horse" });
+  const name = dialog.locator("#horse-field-name");
+  const breed = dialog.locator("#horse-field-breed");
+  await expect(name).toBeVisible();
+  await expect(breed).toBeVisible();
+  const nameBox = await name.boundingBox();
+  const breedBox = await breed.boundingBox();
+  expect(nameBox?.height ?? 0, "registered name height").toBeGreaterThanOrEqual(40);
+  expect(nameBox?.height ?? 0, "registered name is not unusually tall").toBeLessThanOrEqual(56);
+  expect(Math.abs((nameBox?.height ?? 0) - (breedBox?.height ?? 0)), "registered name matches other inputs").toBeLessThanOrEqual(4);
+});
+
 test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow", async ({ page }) => {
+  test.setTimeout(90_000);
   await install(page, "on");
   await mkdir(ART, { recursive: true });
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await page.goto("/account/horses?edit=new");
+    await openAddHorse(page);
     const dialog = page.getByRole("dialog", { name: "Add a horse" });
     const header = headerFill(page);
     await expect(header).toBeVisible();
@@ -411,7 +506,7 @@ test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow"
   }
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "dark"));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   const dark = page.getByRole("dialog", { name: "Add a horse" });
   await expect(headerFill(page)).toBeVisible();
   await expect(headerFill(page).locator(".stayblz-ai-icon")).toBeVisible();
@@ -422,7 +517,7 @@ test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow"
   await dark.screenshot({ path: `${ART}/horse-ai-fill-390-dark.png` });
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/account/horses?edit=new");
+  await openAddHorse(page);
   await expect(headerFill(page)).toBeVisible();
   await expect(headerFill(page).locator(".stayblz-ai-icon")).toBeVisible();
   expect(await overflow(page), "overflow dark 1280").toBeLessThanOrEqual(1);

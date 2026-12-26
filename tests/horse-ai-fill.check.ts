@@ -5,8 +5,10 @@ import {
   aiFillMissingLabels,
   aiFillReady,
   applyHorseAiFillWrites,
+  closeHorseAiFillSpelling,
   parseHorseAiFill,
   planHorseAiFillWrites,
+  sireSpellingNote,
   undoHorseAiFillWrites,
 } from "../src/horses/horseAiFillRules.ts";
 
@@ -124,6 +126,43 @@ test("AI Fill keeps a multi-sentence About past 255 characters", () => {
   const writes = planHorseAiFillWrites(blank, answer.profile, {}, "racing");
   const aboutWrite = writes.find((write) => write.field === "description");
   assert.equal(aboutWrite?.value, longAbout);
+});
+
+test("a close sire spelling updates to the canonical published sire", () => {
+  assert.equal(closeHorseAiFillSpelling("Hennesey", "Hennessy"), true);
+  assert.equal(closeHorseAiFillSpelling("hennessy", "Hennessy"), true);
+  assert.equal(closeHorseAiFillSpelling("Tapit", "Hennessy"), false);
+  const typed = { ...blank, name: "Bundle Doe", sire: "Hennesey" };
+  const answer = parseHorseAiFill({
+    matched: true,
+    profile: {
+      name: "Bundle Doe",
+      breed: "Quarter Horse",
+      sex: "mare",
+      foaledYear: 2014,
+      color: "Bay",
+      sire: "Hennessy",
+      dam: "Bundle Of Roses",
+      damSire: "Dash Ta Fame",
+      registrationNumber: "4847210",
+      description: "Bundle Doe is an AQHA mare.",
+    },
+  });
+  assert.equal(answer.matched, true);
+  assert.equal(answer.profile.sire, "Hennessy");
+  assert.equal(answer.profile.registrationNumber, "4847210");
+  const writes = planHorseAiFillWrites(typed, answer.profile, {}, "racing");
+  const sireWrite = writes.find((write) => write.field === "sire");
+  const registrationWrite = writes.find((write) => write.field === "registrationNumber");
+  assert.equal(sireWrite?.value, "Hennessy");
+  assert.equal(sireWrite?.previous, "Hennesey");
+  assert.equal(registrationWrite?.value, "4847210");
+  assert.equal(sireSpellingNote("Hennesey", "Hennessy"), 'Updated sire spelling to "Hennessy"');
+  const next = applyHorseAiFillWrites(typed, writes);
+  assert.equal(next.sire, "Hennessy");
+  assert.equal(next.registrationNumber, "4847210");
+  const kept = planHorseAiFillWrites({ ...typed, sire: "Tapit" }, answer.profile, {}, "racing");
+  assert.equal(kept.some((write) => write.field === "sire"), false);
 });
 
 test("missing labels name the two fields AI Fill still needs", () => {
