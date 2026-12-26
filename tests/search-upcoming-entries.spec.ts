@@ -125,7 +125,7 @@ for (const width of [390, 768, 1280, 1440]) {
     await openSearch(page);
     const row = page.getByRole("option", { name: /Classic Legacy/ });
     await expect(row).toContainText("Oaklawn Park · Sat Dec 26 · Race 7 · Post 7");
-    await expect(row).toContainText("Into Mischief × Distorted Legacy");
+    await expect(row).toContainText("Into Mischief x Distorted Legacy");
     await expect(row.getByText("Entered", { exact: true })).toBeVisible();
     await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
     await expect(page.getByText("See all race entries")).toBeVisible();
@@ -173,7 +173,7 @@ test("see all results opens the race horse search with the entry", async ({ page
   await expect(page).toHaveURL(/q=classic(\+|%20)legacy/i);
   await expect(page.getByRole("button", { name: /Classic Legacy/ })).toBeVisible();
   await expect(page.getByText("Oaklawn Park · Sat Dec 26 · Race 7 · Post 7")).toBeVisible();
-  await expect(page.getByText("Into Mischief × Distorted Legacy")).toBeVisible();
+  await expect(page.getByText("Into Mischief x Distorted Legacy")).toBeVisible();
   await expect(page.getByText("Trainer Cipriano Contreras")).toBeVisible();
   await expect(page.getByText("No horses match")).toHaveCount(0);
   await expect(page.getByText('No older US or Canada horse called "classic legacy".')).toHaveCount(0);

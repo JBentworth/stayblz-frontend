@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
-import { fmtDayOrDate } from "../appTime";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import TrackTrainers from "./TrackTrainers";
+import { AuctionSales, UpcomingRace, ValueMeter, claimPill } from "./PickCard";
+import { breedingUpsideBadge, identityMeta } from "./parse";
 import {
   targetBlackTypeNotes,
   targetBlackTypeRows,
@@ -96,13 +98,6 @@ export default function TargetCard({
   const snapshot = targetSnapshotRows(entry);
   const pills = targetWhyPills(entry);
   const summary = targetWhySummary(entry);
-  const strip = [
-    countdown(entry),
-    entry.track,
-    entry.raceNumber ? `Race ${entry.raceNumber}` : "",
-    entry.raceDate ? fmtDayOrDate(entry.raceDate) : "",
-    entry.postTimeLocal || entry.postTime,
-  ].filter(Boolean);
 
   return (
     <li className="cg-target gx-glass">
@@ -112,6 +107,8 @@ export default function TargetCard({
         ) : (
           <strong className="cg-target-name">{item.horseName}</strong>
         )}
+        {identityMeta(entry) ? <p className="cg-pick-meta"><span className="cg-pick-sex">{identityMeta(entry)}</span>{breedingUpsideBadge(entry) ? <span className="cg-pick-age">{breedingUpsideBadge(entry)}</span> : null}</p> : null}
+        <HorsePedigreeLine horse={entry} wrap />
         <span className="cg-status-pill">{TARGET_STATUSES.find((row) => row.status === status)?.label ?? "Watching"}</span>
       </div>
       {href || equibase ? (
@@ -123,6 +120,8 @@ export default function TargetCard({
         </div>
       ) : null}
       {claim ? <span className="cg-claim-pill">{claim}</span> : null}
+      <ValueMeter entry={entry} shownClaimLabel={claimPill(entry)} />
+      <AuctionSales entry={entry} />
       {snapshot.length ? (
         <dl className="cg-target-snap">
           {snapshot.map((row) => (
@@ -139,8 +138,10 @@ export default function TargetCard({
         </ul>
       ) : null}
       {summary ? <p className="cg-why-copy">{summary}</p> : null}
-      {strip.length ? <p className="cg-pick-strip">{strip.join(" · ")}</p> : null}
+      {countdown(entry) ? <p className="cg-pick-strip">{countdown(entry)}</p> : null}
       <TargetBlackType entry={entry} />
+      <UpcomingRace entry={entry} />
+      {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
       {entry.track ? <TrackTrainers track={entry.track} /> : null}
       <button
         type="button"

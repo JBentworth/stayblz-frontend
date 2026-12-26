@@ -24,9 +24,9 @@ function runner(index: number) {
     track: index === 1 ? "Meadowlands" : "Saratoga",
     raceNumber: String((index % 8) + 1),
     raceDate: "2026-12-23",
-    ownBlackType: index === 0 || index === 2,
+    ownBlackType: index === 4 ? null : index === 0 || index === 2,
     ownBlackTypeText: index === 0 ? "At 2: 1st Spinaway S." : index === 2 ? "At 3: stakes-placed" : "",
-    damBlackType: index === 0,
+    damBlackType: index === 4 ? null : index === 0,
     damBlackTypeText: index === 0 ? "1st Frizette S." : "",
     ownStakesWinner: index === 0,
     ownStakesPlaced: index === 0 || index === 2,
@@ -154,32 +154,33 @@ test("changing Per page aborts the in-flight board request", async ({ page }) =>
   expect(api.boardLimits).toContain("10");
 });
 
-async function expectBlackTypeYesNo(card: ReturnType<Page["locator"]>) {
-  await expect(card.getByRole("table")).toBeVisible();
-  await expect(card.getByRole("row", { name: /Own black type/ })).toContainText("Yes");
-  await expect(card.getByRole("row", { name: /Dam black type/ })).toContainText("Yes");
-  await expect(card.getByRole("row", { name: /Horse stakes winner/ })).toContainText("Yes");
-  await expect(card.getByRole("row", { name: /Dam stakes winner/ })).toContainText("No");
-  await expect(card.getByRole("row", { name: /Own black type/ })).not.toContainText("True");
-  await expect(card.getByRole("row", { name: /Dam stakes winner/ })).not.toContainText("False");
+async function expectCompactBlackType(card: ReturnType<Page["locator"]>) {
+  await expect(card.getByRole("table")).toHaveCount(0);
+  await expect(card.locator(".cg-bt-block")).toBeVisible();
+  await expect(card.locator(".cg-bt-summary")).toContainText("Horse:");
+  await expect(card.getByText("Own black type")).toHaveCount(0);
 }
 
-test("cards show a Yes/No black-type table and clean race-type copy", async ({ page }) => {
+test("cards show a compact black-type section and clean race-type copy", async ({ page }) => {
   for (const theme of ["light", "dark"] as const) {
     await install(page, { theme });
     for (const width of [390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
       await page.goto("/claim-game?tab=entries&perPage=10");
       const card = page.locator(".cg-pick").filter({ hasText: "Hot Filly" });
-      await expectBlackTypeYesNo(card);
-      await expect(card.locator(".cg-bt-lines")).toContainText("At 2: 1st Spinaway S.");
-      await expect(card.locator(".cg-bt-lines")).toContainText("1st Frizette S.");
+      await expectCompactBlackType(card);
+      await expect(card.locator(".cg-bt-summary")).toContainText("At 2: 1st Spinaway S.");
+      await expect(card.locator(".cg-bt-summary")).toContainText("1st Frizette S.");
       await expect(page.getByText("CLAIMING / CLAIMING")).toHaveCount(0);
       const meadow = page.locator(".cg-pick").filter({ hasText: "Meadow Star" });
       await expect(meadow.getByText("Meadowlands Handicap")).toBeVisible();
-      await expect(meadow.getByRole("row", { name: /Dam stakes winner/ })).toContainText("—");
+      await expect(meadow.getByRole("table")).toHaveCount(0);
       const brief = page.locator(".cg-pick").filter({ hasText: "Briefless Type" });
-      await expect(brief.locator(".cg-bt-lines")).toContainText("At 3: stakes-placed");
+      await expect(brief.locator(".cg-bt-summary")).toContainText("At 3: stakes-placed");
+      const unchecked = page.locator(".cg-pick").filter({ hasText: "Runner 4" });
+      await expect(unchecked.getByRole("table")).toHaveCount(0);
+      await expect(unchecked.getByText("Own black type")).toHaveCount(0);
+      await expect(unchecked.locator(".cg-bt-block")).toHaveCount(0);
       await expect(brief.getByText("No scout brief is published for this horse yet.")).toHaveCount(0);
       await expect(page.locator("select")).toHaveCount(0);
       await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
@@ -187,7 +188,7 @@ test("cards show a Yes/No black-type table and clean race-type copy", async ({ p
 
       await page.goto("/claim-game");
       await expect(page.getByRole("tab", { name: "Top 20 Picks" })).toHaveAttribute("aria-selected", "true");
-      await expectBlackTypeYesNo(page.locator(".cg-pick").filter({ hasText: "Hot Filly" }));
+      await expectCompactBlackType(page.locator(".cg-pick").filter({ hasText: "Hot Filly" }));
       await noOverflow(page, width);
     }
   }

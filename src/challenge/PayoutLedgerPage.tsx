@@ -16,6 +16,7 @@ import { w9Pill } from "./w9Ui";
 import type { MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 function cardOwnership(statuses: OwnershipStatus[]): OwnershipStatus {
   if (statuses.includes("rejected")) return "rejected";
@@ -156,6 +157,7 @@ export default function PayoutLedgerPage() {
                   <strong>
                     {horse.horseName} · {DIVISION_LABELS[horse.division]} · {ordinal(horse.rank)}
                   </strong>
+                  <HorsePedigreeLine horse={horse} />
                   <span className={`sq-pill sq-pill-${horse.payoutStatus === "disbursed" ? "ok" : horse.payoutStatus === "pending_verification" ? "warn" : "warn"}`}>
                     {payoutStatusLabel(horse.payoutStatus)}
                   </span>

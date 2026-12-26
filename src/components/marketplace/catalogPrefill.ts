@@ -17,6 +17,9 @@ export type PrefillHorse = {
   sex: string;
   color: string;
   location: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 };
 
 export type ListingPrefill = {
@@ -191,6 +194,9 @@ export async function listMyHorses(signal?: AbortSignal): Promise<PrefillHorse[]
         sex: horse.sex,
         color: horse.color,
         location: horse.location,
+        sire: horse.sire,
+        dam: horse.dam,
+        damSire: horse.damSire ?? "",
       }));
   } catch {
     return [];

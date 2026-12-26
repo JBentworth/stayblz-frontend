@@ -63,6 +63,7 @@ const blankHorse: HorseInput = {
   coverDate: "",
   description: "",
   visibility: "inherit",
+  registrationNumber: "",
 };
 const toInput = (h: HorseDetail): HorseInput => ({
   name: h.name,
@@ -81,13 +82,17 @@ const toInput = (h: HorseDetail): HorseInput => ({
   coverDate: h.coverDate || "",
   description: h.description,
   visibility: h.visibility ?? "inherit",
+  registrationNumber: h.registrationNumber ?? "",
 });
 const same = (a: HorseInput, b: HorseInput) => (Object.keys(a) as (keyof HorseInput)[]).every((k) => a[k] === b[k]);
 
 /** An API that has not shipped damSire yet must not receive the field on an empty save. */
 function pedigreeBody(input: HorseInput, damSireKnown: boolean): HorseInput {
-  if (damSireKnown || (input.damSire ?? "").trim()) return input;
-  const { damSire: _omit, ...rest } = input;
+  const next = { ...input };
+  // Community horse save does not store registrationNumber yet; keep it on the form only.
+  delete next.registrationNumber;
+  if (damSireKnown || (next.damSire ?? "").trim()) return next;
+  const { damSire: _omit, ...rest } = next;
   return rest;
 }
 
@@ -535,6 +540,7 @@ function DetailsForm({
           setSaved(false);
           setSent(false);
         }}
+        onMatched={() => lookup.dismissQuietNote()}
       />
       {horse?.mine ? (
         <PublicFactsFill
@@ -574,6 +580,16 @@ function DetailsForm({
             </div>
             {isNew ? <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} /> : null}
           </div>
+          <label className={`cm-field${focusField === "registrationNumber" || focusField === "registration" ? " is-target" : ""}`}>
+            <span>Registration Number</span>
+            <input
+              id="horse-field-registrationNumber"
+              value={f.registrationNumber ?? ""}
+              maxLength={40}
+              onChange={(e) => set("registrationNumber", e.target.value)}
+              placeholder="e.g. 4847210"
+            />
+          </label>
           <label className={`cm-field${focusField === "breed" ? " is-target" : ""}`}>
             <span>Breed</span>
             <input id="horse-field-breed" value={f.breed} maxLength={60} list="cm-breeds" disabled={breedLocked} onChange={(e) => set("breed", e.target.value)} placeholder="Thoroughbred" />

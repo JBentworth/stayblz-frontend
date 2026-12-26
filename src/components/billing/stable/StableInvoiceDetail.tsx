@@ -33,6 +33,7 @@ const DISPUTE_WORDS: Record<string, string> = {
   lost: "Dispute lost",
   closed: "Dispute closed",
 };
+const NO_PHONE_NOTE = "This client has no phone number, so a text cannot be sent.";
 const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
 
 /** One invoice for the stable: send it, share its pay link, take payments, refund, cancel. */
@@ -50,6 +51,20 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [needPay, setNeedPay] = useState(false);
+  // SB-083: the phone a text would go to. The server texts the client's current phone, or else the phone saved on the invoice.
+  const smsClientId = flags.sms && inv.data?.status === "open" && !(inv.data.billTo?.phone ?? "").trim() ? inv.data.clientId ?? null : null;
+  const [clientPhone, setClientPhone] = useState<{ id: string; phone: string } | null>(null);
+  useEffect(() => {
+    if (!smsClientId) return;
+    let live = true;
+    billing.clientSms(smsClientId).then(
+      (r) => live && setClientPhone({ id: smsClientId, phone: (r.phone ?? "").trim() }),
+      () => live && setClientPhone({ id: smsClientId, phone: "" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [billing, smsClientId]);
 
   const reload = inv.reload;
   useEffect(() => {
@@ -102,6 +117,9 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   }
   const link = payLink(invoice.payToken);
   const succeeded = (invoice.payments ?? []).filter((p) => p.status === "succeeded" && p.amount > p.refunded);
+  const phoneChecked = !smsClientId || clientPhone?.id === smsClientId;
+  const hasPhone = !!(invoice.billTo?.phone ?? "").trim() || (!!smsClientId && clientPhone?.id === smsClientId && !!clientPhone.phone);
+  const noPhone = phoneChecked && !hasPhone;
 
   return (
     <>
@@ -151,7 +169,14 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                   </button>
                 )}
                 {flags.sms && (
-                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void (async () => {
+                  <button
+                    type="button"
+                    className={`btn btn-quiet${noPhone ? " is-no-phone" : ""}`}
+                    disabled={busy || !phoneChecked || noPhone}
+                    title={noPhone ? NO_PHONE_NOTE : undefined}
+                    aria-describedby={noPhone ? "sb-sms-no-phone" : undefined}
+                    onClick={() => void (async () => {
+                      if (noPhone || !phoneChecked) return;
                     if (!(await texting.ensure())) return;
                     await act(async () => {
                       setNeedPay(false);
@@ -165,6 +190,11 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                   })()}>
                     Send invoice by text
                   </button>
+                )}
+                {flags.sms && invoice.status === "open" && noPhone && (
+                  <p className="bl-hint bl-sms-no-phone" id="sb-sms-no-phone">
+                    {NO_PHONE_NOTE}
+                  </p>
                 )}
                 {link && (
                   <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => navigator.clipboard?.writeText(link).then(() => setNotice("Pay link copied. Send it to your client by text, email or chat."), () => setNotice(link))}>

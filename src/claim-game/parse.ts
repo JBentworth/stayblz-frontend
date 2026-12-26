@@ -3,6 +3,30 @@
  * A missing field stays blank. Nothing here invents a runner, a black-type line, or a vet check.
  */
 import { fmtDateTime, fmtDay, fmtDayOrDate, fmtTime } from "../appTime";
+import {
+  LEGACY_FACTORS,
+  STAYBLZ_FACTORS,
+  parseStayblzScore,
+  sameFactorText,
+  type StayblzFactor,
+} from "../stayblz/stayblzScore";
+import type { ClaimPickPhoto } from "./types";
+import { formatHorsePedigree } from "../horses/horsePedigree";
+import {
+  collectSaleComps,
+  maxSaleUsd,
+  parseSaleUsd,
+  type SaleComp,
+} from "./saleHistory";
+import {
+  parseCategoryGrades,
+  parseLetterGrade,
+  parseMissingCategories,
+  type ClaimCategoryGradeInput,
+  type ClaimCategoryId,
+} from "../lib/claimGameGrades";
+
+export type { ClaimPickPhoto };
 
 export const OPTIONAL_CAUTION = "Maiden-optional — confirm claim eligibility";
 
@@ -169,11 +193,11 @@ export type ClaimEntry = {
   profilePath: string;
   /** Equibase horse profile URL from the row or scout brief. Blank when none was sent. */
   equibaseUrl: string;
-  /** Weekly pick score when the snapshot sent one. */
-  pickScore: number | null;
-  ownBlackType: boolean;
+  /** Null when the board did not say whether the horse has black type. */
+  ownBlackType: boolean | null;
   ownBlackTypeText: string;
-  damBlackType: boolean;
+  /** Null when the board did not say whether the dam has black type. */
+  damBlackType: boolean | null;
   damBlackTypeText: string;
   /** Null when the board did not say whether the horse is a stakes winner. */
   ownStakesWinner: boolean | null;
@@ -192,6 +216,10 @@ export type ClaimEntry = {
   salePriceUsd: number | null;
   saleRatio: number | null;
   saleNote: string;
+  /** Sold auction comps parsed from salePriceUsd, comps, saleComps, and salesHistory. */
+  saleComps: SaleComp[];
+  /** Backend comp count when sent; otherwise the parsed sale-comp length. */
+  compCount: number | null;
   valueScore: number | null;
   whyValue: string;
   standout: boolean;
@@ -246,6 +274,60 @@ export type ClaimEntry = {
   valueTier: 1 | 2 | 3 | 4 | 5 | null;
   valueTierLabel: string;
   valueTierPhrase: string;
+  /** Published sire stud-fee label, such as `$80,000`. Blank when omitted. */
+  sireStudFeeLabel: string;
+  sireStudFeeCents: number | null;
+  sireStudFeeYear: number | null;
+  sireFarmName: string;
+  /** Unified 0–100 overall value score. Null when the payload omitted it. */
+  overallScore: number | null;
+  /** Backend Stayblz Score 0–100. Null when the payload omitted it. */
+  stayblzScore: number | null;
+  /** Alternate pick score field when the board sent pickScore. */
+  pickScore: number | null;
+  dataConfidence: string;
+  factorsOnFile: number | null;
+  factorsTotal: number | null;
+  sexTrackLabel: string;
+  claimingTagBasis: string;
+  /** Backend overall letter grade when the pick card sent one. */
+  overallGrade: string;
+  categoryGrades: ClaimCategoryGradeInput[];
+  missingCategories: ClaimCategoryId[];
+  scoreMode: "seven" | "eight" | "legacy";
+  commercialValueEstimate: CommercialValueEstimate | null;
+  /** True when the payload included `commercialValueEstimate`, even if the value was null. */
+  commercialValuePresent: boolean;
+  valueFactors: ValueFactor[];
+  whatsGood: string[];
+  whatsNotGood: string[];
+  cautions: string[];
+  highestStakesGrade: string;
+  stakesWins: number | null;
+  stakesPlaced: number | null;
+  stakesFinishNote: string;
+  /** Exact-horse photo when the picks payload sent one. Null when omitted or unusable. */
+  photo: ClaimPickPhoto | null;
+};
+
+export type FactorTone = "strong" | "good" | "neutral" | "weak" | "unavailable";
+
+export type ValueFactor = {
+  id: string;
+  label: string;
+  tone: FactorTone;
+  value: string;
+  note: string;
+  points: number | null;
+  weight: number | null;
+};
+
+export type CommercialValueEstimate = {
+  label: string;
+  lowUsd: number | null;
+  highUsd: number | null;
+  vsClaimPercent: number | null;
+  basis: string;
 };
 
 export type ClaimReport = {
@@ -314,7 +396,7 @@ export type ClaimStatus = {
   hasAccess: boolean;
   hasConsent: boolean;
   hasPaymentMethod: boolean;
-  /** Admin or owner comp. Skips the $99/month paywall. */
+  /** Admin or owner comp. Skips the Claim Game gate. */
   complimentary: boolean;
   planName: string;
   priceCents: number | null;
@@ -400,6 +482,15 @@ function num(value: unknown): number | null {
   return null;
 }
 
+/** Bare counts, or a backend count object such as `{ g1, g2, g3, listed, blackType, total }`. */
+function countOrTotal(value: unknown): number | null {
+  const direct = num(value);
+  if (direct != null) return direct;
+  const obj = record(value);
+  if (!obj) return null;
+  return num(obj.total ?? obj.count);
+}
+
 function flag(value: unknown): boolean {
   return value === true || value === 1 || value === "1" || value === "true";
 }
@@ -414,6 +505,46 @@ function httpUrl(value: unknown): string {
   } catch {
     return "";
   }
+}
+
+function photoUrl(value: unknown): string {
+  const raw = str(value);
+  if (!raw) return "";
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  return httpUrl(raw);
+}
+
+function optionalText(value: unknown): string | null {
+  const text = str(value);
+  return text || null;
+}
+
+/** Read an optional pick photo. CamelCase and snake_case keys are both accepted. */
+export function parseClaimPhoto(value: unknown): ClaimPickPhoto | null {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    const url = photoUrl(value);
+    return url ? { url, credit: null, sourceUrl: null, sourceType: null, verifiedMatch: true } : null;
+  }
+  const obj = record(value);
+  if (!obj) return null;
+  const url = photoUrl(obj.url ?? obj.photoUrl ?? obj.photo_url ?? obj.src ?? obj.href);
+  if (!url) return null;
+  const verified = explicitBool(obj.verifiedMatch ?? obj.verified_match);
+  return {
+    url,
+    credit: optionalText(obj.credit ?? obj.attribution ?? obj.photographer),
+    sourceUrl: photoUrl(obj.sourceUrl ?? obj.source_url ?? obj.creditUrl ?? obj.credit_url) || null,
+    sourceType: optionalText(obj.sourceType ?? obj.source_type ?? obj.source),
+    verifiedMatch: verified !== false,
+  };
+}
+
+/** Photo the pick card may show. Missing, failed, or unverified photos stay hidden. */
+export function shownClaimPhoto(photo: ClaimPickPhoto | null | undefined): ClaimPickPhoto | null {
+  if (!photo?.url) return null;
+  if (photo.verifiedMatch === false) return null;
+  return photo;
 }
 
 export function money(amount: number): string {
@@ -630,7 +761,7 @@ function ratioOf(amount: number | null, price: number | null, explicit: number |
 }
 
 type Evidence = {
-  confirmed: boolean;
+  confirmed: boolean | null;
   text: string;
 };
 
@@ -641,17 +772,23 @@ function evidenceDenied(value: unknown): boolean {
   return explicitBool(obj.confirmed ?? obj.ownBlackType ?? obj.damBlackTypeConfirmed ?? obj.dam_black_type_confirmed) === false;
 }
 
+function mergeBlackTypeFlag(left: boolean | null, right: boolean | null): boolean | null {
+  if (left === true || right === true) return true;
+  if (left === false || right === false) return false;
+  return null;
+}
+
 function evidenceOf(value: unknown, confirmedKeys: string[], textKeys: string[]): Evidence {
   const obj = record(value);
   if (!obj) {
-    const confirmed = explicitBool(value);
-    return { confirmed: confirmed === true, text: "" };
+    if (value === undefined || value === null) return { confirmed: null, text: "" };
+    return { confirmed: explicitBool(value), text: "" };
   }
   const confirmed = explicitBool(obj.confirmed ?? obj[confirmedKeys[0]] ?? obj[confirmedKeys[1]]);
   const text = pick(obj, textKeys);
   if (confirmed === false) return { confirmed: false, text: "" };
   if (confirmed === true) return { confirmed: true, text };
-  return { confirmed: Boolean(text), text };
+  return { confirmed: text ? true : null, text };
 }
 
 function checkedFromList(obj: Record<string, unknown>, keys: string[], token: string): boolean {
@@ -716,7 +853,42 @@ type ValueFields = Pick<
 function triFlag(sources: Array<Record<string, unknown> | null>, keys: string[]): boolean | null {
   const value = firstPresent(sources, keys);
   if (value === undefined) return null;
-  return explicitBool(value);
+  return stakesBool(value);
+}
+
+/** Stakes flags may arrive as booleans, 0/1, or Yes/No. Anything else stays unknown. */
+function stakesBool(value: unknown): boolean | null {
+  const direct = explicitBool(value);
+  if (direct != null) return direct;
+  if (value === 1 || value === "1") return true;
+  if (value === 0 || value === "0") return false;
+  const token = str(value).toLowerCase();
+  if (token === "yes" || token === "y") return true;
+  if (token === "no" || token === "n") return false;
+  return null;
+}
+
+function stakesFlagFromText(textValue: string, kind: "winner" | "placed"): boolean | null {
+  const line = textValue.toLowerCase();
+  if (!line) return null;
+  if (kind === "winner") {
+    if (/\b(?:stakes[- ]winner|black[- ]type winner|graded stakes winner)\b/.test(line)) return true;
+    if (/\b(?:g(?:rade)?\s*(?:1|2|3|i{1,3})|listed)\b.{0,40}\b(?:won|winner|1st)\b/.test(line)) return true;
+    if (/\b1st\b.{0,48}\b(?:s\.|stakes|handicap|derby|oaks|cup|futurity)\b/.test(line)) return true;
+    return null;
+  }
+  if (/\b(?:stakes[- ]placed|black[- ]type placed)\b/.test(line)) return true;
+  if (/\b(?:g(?:rade)?\s*(?:1|2|3|i{1,3})|listed)\b.{0,40}\b(?:placed|2nd|3rd|4th|second|third)\b/.test(line)) return true;
+  if (/\b(?:2nd|3rd|4th)\b.{0,48}\b(?:s\.|stakes|handicap|derby|oaks|cup)\b/.test(line)) return true;
+  return null;
+}
+
+function fillStakesFlag(flagValue: boolean | null, textValue: string, kind: "winner" | "placed", winner: boolean | null): boolean | null {
+  if (flagValue != null) return flagValue;
+  const fromText = stakesFlagFromText(textValue, kind);
+  if (fromText != null) return fromText;
+  if (kind === "placed" && winner === true) return true;
+  return null;
 }
 
 /** A ratio the report wrote down. Present and null stays null. Absent falls back to amount / tag. */
@@ -736,6 +908,9 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const ped = record(nested?.pedigree) ?? (typeof obj.pedigree === "object" ? record(obj.pedigree) : null) ?? record(source.pedigree);
   const stay = record(nested?.stayblz) ?? record(obj.stayblz) ?? record(source.stayblz);
   const evidence = record(obj.valueEvidence) ?? record(obj.value_evidence) ?? record(source.valueEvidence) ?? record(source.value_evidence);
+  const horse = record(obj.horse) ?? record(source.horse);
+  const stakes = record(obj.stakes) ?? record(obj.blackType) ?? record(obj.black_type) ?? record(nested?.stakes) ?? record(nested?.blackType) ?? record(source.stakes);
+  const stakesSources = [obj, nested, evidence, horse, stakes, source];
   const ownFlag = firstPresent([nested, evidence, obj], ["ownBlackType", "own_black_type"]);
   const own = evidenceOf(
     ownFlag,
@@ -750,8 +925,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     ["damBlackTypeText", "dam_black_type_text", "text", "note"],
   );
   const ownText = pick(nested ?? {}, ["ownBlackTypeText", "own_black_type_text"]) || pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
-  if (own.confirmed && !own.text) own.text = ownText;
-  if (!own.confirmed && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
+  if (own.confirmed === true && !own.text) own.text = ownText;
+  if (own.confirmed !== true && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
     own.confirmed = true;
     own.text = ownText;
   }
@@ -759,8 +934,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const damText =
     pick(obj, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]) ||
     pick(nested ?? {}, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]);
-  if (damEvidence.confirmed && !damEvidence.text) damEvidence.text = damText;
-  if (!damEvidence.confirmed && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
+  if (damEvidence.confirmed === true && !damEvidence.text) damEvidence.text = damText;
+  if (damEvidence.confirmed !== true && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
     damEvidence.confirmed = true;
     damEvidence.text = damText;
   }
@@ -777,7 +952,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const earningsUsd = num(nested?.earningsUsd ?? nested?.earnings_usd ?? obj.earningsUsd ?? obj.earnings_usd ?? obj.careerEarnings ?? obj.career_earnings ?? earningsRecord?.earnings_usd ?? earningsRecord?.earningsUsd ?? obj.earnings);
   const ratioSources = [nested, obj].filter((item): item is Record<string, unknown> => item != null);
   const earningsRatio = statedMultiple(ratioSources, ["earningsToTag", "earnings_to_tag", "earningsVsTag", "earnings_vs_tag", "earningsRatio", "earnings_ratio"], earningsUsd, price);
-  const salePriceUsd = num(nested?.salePriceUsd ?? nested?.sale_price_usd ?? nested?.maxSalePriceUsd ?? salesRecord?.maxSalePriceUsd ?? salesRecord?.max_sale_price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.maxSalePriceUsd ?? obj.max_sale_price_usd);
+  const salePriceUsd = parseSaleUsd(nested?.salePriceUsd ?? nested?.sale_price_usd ?? nested?.maxSalePriceUsd ?? salesRecord?.maxSalePriceUsd ?? salesRecord?.max_sale_price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.maxSalePriceUsd ?? obj.max_sale_price_usd)
+    ?? parseSaleUsd(salesRecord?.salesPq ?? salesRecord?.sales_pq ?? salesRecord?.catalogSales ?? salesRecord?.catalog_sales);
   const saleRatio = statedMultiple(ratioSources, ["saleToTag", "sale_to_tag", "saleVsTag", "sale_vs_tag", "saleRatio", "sale_ratio"], salePriceUsd, price);
   const layoffDays = num(nested?.layoffDays ?? nested?.layoff_days ?? layoff?.daysSinceLastStart ?? layoff?.days_since_last_start ?? layoff?.daysSinceLastStartForEntry ?? layoff?.days_since_last_start_for_entry ?? obj.layoffDays ?? obj.layoff_days);
   const layoffSource = layoff ?? nested ?? obj;
@@ -790,7 +966,7 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const sentLabel = (nested ? pick(nested, ["sexLine", "sex_line", "sexLabel", "sex_label"]) : "") || pick(obj, ["sexLabel", "sex_label", "sexLine", "sex_line"]);
   const riskFlags = Array.isArray(nested?.riskFlags) ? nested.riskFlags : Array.isArray(nested?.risk_flags) ? nested.risk_flags : [];
   const mainTrackFlag = riskFlags.some((item) => /main[\s-]*track/i.test(str(item)));
-  const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record"]) : "");
+  const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line", "recordText", "record_text"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record", "recordText", "record_text"]) : "");
   const careerStarts =
     num(nested?.careerStarts ?? nested?.career_starts ?? nested?.starts ?? obj.careerStarts ?? obj.career_starts ?? obj.starts ?? earningsRecord?.starts ?? earningsRecord?.career_starts) ??
     startsFromRecord(recordLine);
@@ -809,10 +985,40 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     ownBlackTypeText: own.text,
     damBlackType: damEvidence.confirmed,
     damBlackTypeText: damEvidence.text,
-    ownStakesWinner: triFlag([obj, nested, evidence], ["ownStakesWinner", "own_stakes_winner"]),
-    ownStakesPlaced: triFlag([obj, nested, evidence], ["ownStakesPlaced", "own_stakes_placed"]),
-    damStakesWinner: triFlag([obj, nested, evidence], ["damStakesWinner", "dam_stakes_winner"]),
-    damStakesPlaced: triFlag([obj, nested, evidence], ["damStakesPlaced", "dam_stakes_placed"]),
+    ownStakesWinner: fillStakesFlag(
+      triFlag(stakesSources, ["ownStakesWinner", "own_stakes_winner", "stakesWinner", "stakes_winner", "isStakesWinner", "is_stakes_winner"]),
+      own.text,
+      "winner",
+      null,
+    ),
+    ownStakesPlaced: fillStakesFlag(
+      triFlag(stakesSources, ["ownStakesPlaced", "own_stakes_placed", "stakesPlacedFlag", "stakes_placed_flag", "isStakesPlaced", "is_stakes_placed"]),
+      own.text,
+      "placed",
+      fillStakesFlag(
+        triFlag(stakesSources, ["ownStakesWinner", "own_stakes_winner", "stakesWinner", "stakes_winner", "isStakesWinner", "is_stakes_winner"]),
+        own.text,
+        "winner",
+        null,
+      ),
+    ),
+    damStakesWinner: fillStakesFlag(
+      triFlag(stakesSources, ["damStakesWinner", "dam_stakes_winner"]),
+      damEvidence.text,
+      "winner",
+      null,
+    ),
+    damStakesPlaced: fillStakesFlag(
+      triFlag(stakesSources, ["damStakesPlaced", "dam_stakes_placed"]),
+      damEvidence.text,
+      "placed",
+      fillStakesFlag(
+        triFlag(stakesSources, ["damStakesWinner", "dam_stakes_winner"]),
+        damEvidence.text,
+        "winner",
+        null,
+      ),
+    ),
     earningsUsd,
     earningsRatio,
     recordLine,
@@ -869,6 +1075,8 @@ export function parseEntry(value: unknown): ClaimEntry | null {
   const facts = factsForFlags;
   const valueEntryId = facts.valueEntryId;
   const status = pipelineStatus(flat.status) || pipelineStatus(flat.reviewStatus ?? flat.review_status) || pipelineStatus(scoutBrief?.status) || "new";
+  const extras = pickCardExtras(flat, obj);
+  const { salePriceFromComps, recordLineFromCard, ...card } = extras;
   return {
     id,
     horseName,
@@ -904,7 +1112,6 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     breeding: facts.breeding,
     profilePath: facts.profilePath,
     equibaseUrl: httpUrl(flat.equibaseUrl ?? flat.equibase_url) || scoutBrief?.equibaseUrl || "",
-    pickScore: num(flat.pickScore ?? flat.pick_score),
     ownBlackType: facts.ownBlackType,
     ownBlackTypeText: facts.ownBlackTypeText,
     damBlackType: facts.damBlackType,
@@ -915,9 +1122,9 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     damStakesPlaced: facts.damStakesPlaced,
     earningsUsd: facts.earningsUsd,
     earningsRatio: facts.earningsRatio,
-    recordLine: facts.recordLine,
+    recordLine: facts.recordLine || recordLineFromCard,
     careerStarts: facts.careerStarts,
-    salePriceUsd: facts.salePriceUsd,
+    salePriceUsd: facts.salePriceUsd ?? salePriceFromComps,
     saleRatio: facts.saleRatio,
     saleNote: facts.saleNote,
     valueScore: facts.valueScore,
@@ -939,15 +1146,289 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     missedRules: textList(flat.missedRules ?? flat.missed_rules ?? obj.missedRules ?? obj.missed_rules),
     ...relativeValueFields(flat, obj),
     ...raceExtras(flat, record(flat.value) ?? record(obj.value)),
+    ...card,
+    photo: parseClaimPhoto(firstPresent(
+      [flat, obj, horse, record(flat.value) ?? record(obj.value)],
+      ["photo", "horsePhoto", "horse_photo"],
+    )),
+  };
+}
+
+const FACTOR_DEFS = LEGACY_FACTORS;
+
+function factorTone(value: unknown): FactorTone {
+  const token = str(value).toLowerCase().replace(/[\s_]+/g, "-");
+  if (token === "strong" || token === "elite") return "strong";
+  if (token === "good" || token === "solid") return "good";
+  if (token === "neutral" || token === "fair") return "neutral";
+  if (token === "weak" || token === "watch-out" || token === "watchout") return "weak";
+  return "unavailable";
+}
+
+function moneyFromCents(cents: number | null): number | null {
+  return cents == null ? null : cents / 100;
+}
+
+function compactUsd(amount: number): string {
+  const abs = Math.abs(amount);
+  if (abs >= 1000) {
+    const thousands = amount / 1000;
+    const digits = Number.isInteger(thousands) ? 0 : 1;
+    return `$${thousands.toLocaleString("en-US", { maximumFractionDigits: digits })}K`;
+  }
+  return money(amount);
+}
+
+function basisText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (!Array.isArray(value)) return "";
+  return value.flatMap((item) => {
+    if (typeof item === "string" && item.trim()) return [item.trim()];
+    const row = record(item);
+    const line = row ? pick(row, ["text", "label", "note", "summary", "basis"]) : str(item);
+    return line ? [line] : [];
+  }).join(" · ");
+}
+
+function compPrice(value: unknown): number | null {
+  const obj = record(value);
+  if (!obj) return parseSaleUsd(value);
+  return parseSaleUsd(obj.priceUsd ?? obj.price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.price ?? obj.amountUsd ?? obj.amount_usd ?? obj.amount ?? obj.text ?? obj.label)
+    ?? moneyFromCents(num(obj.priceCents ?? obj.price_cents ?? obj.salePriceCents ?? obj.sale_price_cents));
+}
+
+function compsRange(value: unknown): CommercialValueEstimate | null {
+  const bag = record(value);
+  const rows = Array.isArray(value)
+    ? value
+    : bag
+      ? (Array.isArray(bag.comps) ? bag.comps
+        : Array.isArray(bag.saleComps) ? bag.saleComps
+        : Array.isArray(bag.sale_comps) ? bag.sale_comps
+        : Array.isArray(bag.items) ? bag.items
+        : null)
+      : null;
+  if (!rows?.length) return null;
+  const prices = rows.map(compPrice).filter((price): price is number => price != null && price > 0);
+  if (!prices.length) return null;
+  const lowUsd = Math.min(...prices);
+  const highUsd = Math.max(...prices);
+  return {
+    label: lowUsd === highUsd ? compactUsd(lowUsd) : `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}`,
+    lowUsd,
+    highUsd,
+    vsClaimPercent: null,
+    basis: `${prices.length} sale ${prices.length === 1 ? "comp" : "comps"} on file`,
+  };
+}
+
+function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    const label = value.trim();
+    return label ? { label, lowUsd: null, highUsd: null, vsClaimPercent: null, basis: "" } : null;
+  }
+  if (Array.isArray(value)) return compsRange(value);
+  const obj = record(value);
+  if (!obj) return null;
+  const lowUsd = num(obj.lowUsd ?? obj.low_usd ?? obj.low ?? obj.minUsd ?? obj.min_usd) ?? moneyFromCents(num(obj.lowCents ?? obj.low_cents ?? obj.minCents ?? obj.min_cents));
+  const highUsd = num(obj.highUsd ?? obj.high_usd ?? obj.high ?? obj.maxUsd ?? obj.max_usd) ?? moneyFromCents(num(obj.highCents ?? obj.high_cents ?? obj.maxCents ?? obj.max_cents));
+  const midUsd = num(obj.midpointUsd ?? obj.midpoint_usd ?? obj.midUsd ?? obj.mid_usd);
+  const label = pick(obj, ["label", "range", "text", "estimate"])
+    || (lowUsd != null && highUsd != null ? `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}` : lowUsd != null ? compactUsd(lowUsd) : highUsd != null ? compactUsd(highUsd) : midUsd != null ? compactUsd(midUsd) : "");
+  if (!label) return compsRange(obj);
+  return {
+    label,
+    lowUsd,
+    highUsd,
+    vsClaimPercent: num(obj.vsClaimPercent ?? obj.vs_claim_percent ?? obj.vsClaimPct ?? obj.vs_claim_pct ?? obj.premiumPercent ?? obj.premium_percent),
+    basis: basisText(obj.basis) || pick(obj, ["note", "info", "summary", "comps", "disclaimer"]),
+  };
+}
+
+function asValueFactor(factor: StayblzFactor): ValueFactor {
+  return {
+    id: factor.id,
+    label: factor.label,
+    tone: factor.tone,
+    value: factor.onFile ? factor.value : "",
+    note: factor.note,
+    points: factor.points,
+    weight: factor.weight,
+  };
+}
+
+function parseValueFactors(flat: Record<string, unknown>, obj: Record<string, unknown>, nested: Record<string, unknown> | null): ValueFactor[] {
+  const view = parseStayblzScore({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value });
+  if (view?.factors.length) return view.factors.map(asValueFactor);
+  const raw = flat.valueFactors ?? flat.value_factors ?? flat.factorScale ?? flat.factor_scale ?? flat.valueFactorScale ?? flat.value_factor_scale
+    ?? obj.valueFactors ?? obj.value_factors ?? obj.factorScale ?? obj.factor_scale
+    ?? nested?.valueFactors ?? nested?.value_factors ?? nested?.factorScale ?? nested?.factors
+    ?? record(flat.scoreBreakdown)?.factors ?? record(obj.scoreBreakdown)?.factors ?? record(flat.score_breakdown)?.factors ?? record(obj.score_breakdown)?.factors;
+  const found = new Map<string, ValueFactor>();
+  const defs = view?.mode === "seven" ? STAYBLZ_FACTORS : FACTOR_DEFS;
+  if (Array.isArray(raw)) {
+    raw.forEach((item, index) => {
+      const row = record(item);
+      const idToken = row ? pick(row, ["id", "key", "factor"]) : "";
+      const def = defs.find((entry) => entry.id === idToken || entry.keys.includes(idToken) || entry.label.toLowerCase() === str(row?.label).toLowerCase())
+        ?? defs[index];
+      if (!def) return;
+      const parsed = factorFromUnknown(def.id, def.label, item);
+      if (parsed) found.set(def.id, parsed);
+    });
+  } else {
+    const bag = record(raw);
+    if (bag) {
+      defs.forEach((def) => {
+        const key = def.keys.find((name) => name in bag);
+        if (!key) return;
+        const parsed = factorFromUnknown(def.id, def.label, bag[key]);
+        if (parsed) found.set(def.id, parsed);
+      });
+    }
+  }
+  return defs.map((def) => found.get(def.id) ?? { id: def.id, label: def.label, tone: "unavailable", value: "", note: "", points: null, weight: null });
+}
+
+function factorFromUnknown(id: string, label: string, value: unknown): ValueFactor | null {
+  if (value == null) return { id, label, tone: "unavailable", value: "", note: "", points: null, weight: null };
+  if (typeof value === "string" || typeof value === "number") {
+    const textValue = str(value);
+    return { id, label, tone: "unavailable", value: textValue, note: "", points: null, weight: null };
+  }
+  const obj = record(value);
+  if (!obj) return null;
+  const display = pick(obj, ["displayValue", "display_value", "value", "text", "display", "amount", "labelValue", "label_value"]);
+  const missing = !display || /^not on file/i.test(display) || factorTone(obj.tone ?? obj.tier ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band) === "unavailable";
+  return {
+    id,
+    label: pick(obj, ["label", "name"]) || label,
+    tone: missing ? "unavailable" : factorTone(obj.tone ?? obj.tier ?? obj.scale ?? obj.rating ?? obj.level ?? obj.band),
+    value: missing ? "" : display,
+    note: sameFactorText(missing ? "" : display, pick(obj, ["note", "detail", "basis", "summary"]))
+      ? ""
+      : pick(obj, ["note", "detail", "basis", "summary"]),
+    points: missing ? null : num(obj.score ?? obj.points ?? obj.earned),
+    weight: num(obj.maxWeight ?? obj.max_weight ?? obj.weight ?? obj.max),
+  };
+}
+
+function stringList(value: unknown): string[] {
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (typeof item === "string") return item.trim() ? [item.trim()] : [];
+    const obj = record(item);
+    const line = obj ? pick(obj, ["text", "label", "note", "summary", "value"]) : "";
+    return line ? [line] : [];
+  });
+}
+
+function pickCardExtras(
+  flat: Record<string, unknown>,
+  obj: Record<string, unknown>,
+) {
+  const nested = record(flat.value) ?? record(obj.value);
+  const pickCard = record(flat.pickCard) ?? record(obj.pickCard) ?? record(flat.pick_card) ?? record(obj.pick_card);
+  const sources = [flat, obj, nested, pickCard].filter((item): item is Record<string, unknown> => item != null);
+  const feeCents = num(firstPresent(sources, ["sireStudFeeCents", "sire_stud_fee_cents", "studFeeCents", "stud_fee_cents"]));
+  const feeUsd = num(firstPresent(sources, ["sireStudFee", "sire_stud_fee", "studFee", "stud_fee"])) ?? moneyFromCents(feeCents);
+  const feeLabel = pick(flat, ["sireStudFeeLabel", "sire_stud_fee_label", "studFeeLabel", "stud_fee_label"])
+    || pick(obj, ["sireStudFeeLabel", "sire_stud_fee_label", "studFeeLabel", "stud_fee_label"])
+    || (nested ? pick(nested, ["sireStudFeeLabel", "sire_stud_fee_label", "studFeeLabel", "stud_fee_label"]) : "")
+    || (feeUsd != null ? money(feeUsd) : "");
+  const feeYear = num(firstPresent(sources, ["sireStudFeeYear", "sire_stud_fee_year", "studFeeYear", "stud_fee_year"]));
+  const farm = pick(flat, ["sireFarmName", "sire_farm_name", "sireFarm", "sire_farm", "farmName", "farm_name", "studFarm", "stud_farm"])
+    || pick(obj, ["sireFarmName", "sire_farm_name", "sireFarm", "sire_farm", "farmName", "farm_name"])
+    || (nested ? pick(nested, ["sireFarmName", "sire_farm_name", "farmName", "farm_name"]) : "");
+  const commercialKeys = ["commercialValueEstimate", "commercial_value_estimate", "commercialValue", "commercial_value"];
+  const compsKeys = ["comps", "saleComps", "sale_comps", "compSummary", "comp_summary", "compRange", "comp_range", "valuation"];
+  const commercialRaw = firstPresent(sources, commercialKeys);
+  const compsRaw = firstPresent(sources, compsKeys);
+  const commercialValueEstimate =
+    parseCommercialValue(commercialRaw === undefined ? null : commercialRaw)
+    ?? parseCommercialValue(pickCard ? firstPresent([pickCard], commercialKeys) ?? null : null)
+    ?? parseCommercialValue(compsRaw === undefined ? null : compsRaw);
+  const overall = num(firstPresent(sources, ["overallScore", "overall_score", "overallValueScore", "overall_value_score"]));
+  const stayblz = parseStayblzScore({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value });
+  const pickScoreRaw = firstPresent(sources, ["pickScore", "pick_score", "score"]);
+  const pickScore = (() => {
+    const sent = typeof pickScoreRaw === "object" && pickScoreRaw
+      ? num((pickScoreRaw as Record<string, unknown>).overall ?? (pickScoreRaw as Record<string, unknown>).score)
+      : num(pickScoreRaw);
+    return sent != null && sent >= 0 && sent <= 100 ? sent : null;
+  })();
+  const stayblzScore = stayblz?.score ?? pickScore;
+  const saleComps = collectSaleComps({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value, pickCard });
+  const salePriceFromComps = maxSaleUsd(saleComps, parseSaleUsd(firstPresent(sources, ["salePriceUsd", "sale_price_usd", "maxSalePriceUsd", "max_sale_price_usd"])));
+  const sentCompCount = num(firstPresent(sources, ["compCount", "comp_count"]));
+  const grade = pick(flat, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"])
+    || pick(obj, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"])
+    || (nested ? pick(nested, ["highestStakesGrade", "highest_stakes_grade", "stakesGrade", "stakes_grade"]) : "");
+  return {
+    sireStudFeeLabel: feeLabel,
+    sireStudFeeCents: feeCents ?? (feeUsd != null ? Math.round(feeUsd * 100) : null),
+    sireStudFeeYear: feeYear != null && feeYear >= 1990 && feeYear <= 2100 ? feeYear : null,
+    sireFarmName: farm,
+    overallScore: overall != null && overall >= 0 && overall <= 100 ? overall : stayblzScore,
+    stayblzScore: (() => {
+      const raw = firstPresent(sources, ["stayblzScore", "stayblz_score"]);
+      const sent = typeof raw === "object" && raw
+        ? num((raw as Record<string, unknown>).overall ?? (raw as Record<string, unknown>).score)
+        : num(raw);
+      if (sent != null && sent >= 0 && sent <= 100) return sent;
+      return stayblzScore;
+    })(),
+    pickScore,
+    dataConfidence: stayblz?.confidence ?? "",
+    factorsOnFile: stayblz?.factorsOnFile ?? null,
+    factorsTotal: stayblz?.factorsTotal ?? null,
+    sexTrackLabel: stayblz?.sexTrackLabel ?? "",
+    claimingTagBasis: stayblz?.claimingTagBasis ?? "",
+    overallGrade: parseLetterGrade(firstPresent(sources, ["overallGrade", "overall_grade", "letterGrade", "letter_grade"])),
+    categoryGrades: parseCategoryGrades(firstPresent(sources, ["categoryGrades", "category_grades"])),
+    missingCategories: parseMissingCategories(firstPresent(sources, ["missingCategories", "missing_categories"])),
+    scoreMode: stayblz?.mode ?? "legacy",
+    commercialValueEstimate: commercialValueEstimate
+      ?? (salePriceFromComps != null
+        ? {
+            label: saleComps.length > 1
+              ? `${compactUsd(Math.min(...saleComps.map((comp) => comp.priceUsd)))} – ${compactUsd(salePriceFromComps)}`
+              : compactUsd(salePriceFromComps),
+            lowUsd: saleComps.length ? Math.min(...saleComps.map((comp) => comp.priceUsd)) : salePriceFromComps,
+            highUsd: salePriceFromComps,
+            vsClaimPercent: null,
+            basis: saleComps.length
+              ? `${saleComps.length} sale ${saleComps.length === 1 ? "comp" : "comps"} on file`
+              : "Sale price on file",
+          }
+        : null),
+    commercialValuePresent: commercialRaw !== undefined || compsRaw !== undefined || saleComps.length > 0 || salePriceFromComps != null,
+    valueFactors: parseValueFactors(flat, obj, nested),
+    whatsGood: stringList(firstPresent(sources, ["whatsGood", "whats_good", "pros", "strengths"])),
+    whatsNotGood: stringList(firstPresent(sources, ["whatsNotGood", "whats_not_good", "whatsBad", "whats_bad", "cons"])),
+    cautions: stringList(firstPresent(sources, ["cautions", "cautionNotes", "caution_notes"])),
+    highestStakesGrade: grade,
+    stakesWins: countOrTotal(firstPresent(sources, ["stakesWins", "stakes_wins", "ownStakesWins", "own_stakes_wins"])),
+    stakesPlaced: countOrTotal(firstPresent(sources, ["stakesPlacedCount", "stakes_placed_count", "ownStakesPlacedCount", "own_stakes_placed_count"]))
+      ?? countOrTotal(firstPresent(sources, ["stakesPlaced", "stakes_placed"])),
+    stakesFinishNote: pick(flat, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish", "stakesNote", "stakes_note"])
+      || pick(obj, ["stakesFinishNote", "stakes_finish_note", "highestStakesFinish", "highest_stakes_finish"])
+      || (nested ? pick(nested, ["stakesFinishNote", "highestStakesFinish", "stakesNote"]) : ""),
+    saleComps,
+    compCount: sentCompCount ?? (saleComps.length ? saleComps.length : null),
+    salePriceFromComps,
+    recordLineFromCard: sources.map((source) => pick(source, ["recordText", "record_text", "recordLine", "record_line"])).find(Boolean) ?? "",
   };
 }
 
 const VALUE_TIER_LABELS: Record<1 | 2 | 3 | 4 | 5, string> = {
-  5: "Rare Standout",
-  4: "Strong Value",
-  3: "Solid Value",
+  5: "Elite",
+  4: "Strong",
+  3: "Solid",
   2: "Playable",
-  1: "Watchlist",
+  1: "Caution",
 };
 
 function valueTierOf(value: unknown): 1 | 2 | 3 | 4 | 5 | null {
@@ -1050,7 +1531,10 @@ function raceExtras(flat: Record<string, unknown>, value: Record<string, unknown
     whyPills: pills,
     whySummary: pick(flat, ["whySummary", "why_summary"]) || (value ? pick(value, ["whySummary", "why_summary"]) : ""),
     firstDamText: pick(flat, ["firstDamText", "first_dam_text"]) || (value ? pick(value, ["firstDamText", "first_dam_text"]) : ""),
-    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"]) || (sales ? pick(sales, ["text", "summary", "line", "salesPq", "sales_pq"]) : ""),
+    salesHistoryText: pick(flat, ["salesHistoryText", "sales_history_text"])
+      || (sales ? pick(sales, ["text", "summary", "line", "salesPq", "sales_pq", "catalogSales", "catalog_sales"]) : ""),
+    saleComps: collectSaleComps(flat),
+    compCount: num(flat.compCount ?? flat.comp_count),
   };
 }
 
@@ -1072,23 +1556,42 @@ export function statusTarget(entry: ClaimEntry): string {
   );
 }
 
-/** Copy the weekly pick's UUID onto a watch row so status buttons do not PATCH the watchlist id. */
+/** Copy the weekly pick's UUID and scored card fields onto a watch row. */
 export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): WatchItem[] {
   return items.map((item) => {
     const pick =
       picks.find((entry) => watchFor(entry, [item])) ??
       picks.find((entry) => entry.horseName.toLowerCase() === item.horseName.toLowerCase() && (!item.entry.raceDate || entry.raceDate === item.entry.raceDate));
     if (!pick) return item;
+    const merged = copyValue(item.entry, pick);
     return {
       ...item,
       entryId: pick.valueEntryId || pick.id || item.entryId,
       entry: {
-        ...item.entry,
+        ...merged,
+        standout: item.entry.standout,
         id: pick.id,
         valueEntryId: pick.valueEntryId || item.entry.valueEntryId,
         briefId: pick.briefId || item.entry.briefId,
         scoutBrief: pick.scoutBrief ?? item.entry.scoutBrief,
         status: item.entry.status && item.entry.status !== "new" ? item.entry.status : pick.status,
+        ownBlackType: mergeBlackTypeFlag(pick.ownBlackType, item.entry.ownBlackType),
+        ownBlackTypeText: pick.ownBlackTypeText || item.entry.ownBlackTypeText,
+        damBlackType: mergeBlackTypeFlag(pick.damBlackType, item.entry.damBlackType),
+        damBlackTypeText: pick.damBlackTypeText || item.entry.damBlackTypeText,
+        stakesWins: pick.stakesWins ?? item.entry.stakesWins,
+        stakesPlaced: pick.stakesPlaced ?? item.entry.stakesPlaced,
+        commercialValueEstimate: pick.commercialValueEstimate ?? item.entry.commercialValueEstimate,
+        commercialValuePresent: pick.commercialValuePresent || item.entry.commercialValuePresent,
+        salePriceUsd: pick.salePriceUsd ?? item.entry.salePriceUsd,
+        saleComps: pick.saleComps.length ? pick.saleComps : item.entry.saleComps,
+        compCount: pick.compCount ?? item.entry.compCount,
+        salesHistoryText: pick.salesHistoryText || item.entry.salesHistoryText,
+        stayblzScore: pick.stayblzScore ?? item.entry.stayblzScore,
+        pickScore: pick.pickScore ?? item.entry.pickScore,
+        overallGrade: pick.overallGrade || item.entry.overallGrade,
+        categoryGrades: pick.categoryGrades.length ? pick.categoryGrades : item.entry.categoryGrades,
+        missingCategories: pick.missingCategories.length ? pick.missingCategories : item.entry.missingCategories,
       },
     };
   });
@@ -1332,11 +1835,11 @@ function sameClaim(entry: ClaimEntry, other: ClaimEntry): boolean {
 
 function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   const next = { ...target, standout: true };
-  if (!next.ownBlackType && extra.ownBlackType) {
+  if (next.ownBlackType !== true && extra.ownBlackType === true) {
     next.ownBlackType = true;
     next.ownBlackTypeText = extra.ownBlackTypeText;
   }
-  if (!next.damBlackType && extra.damBlackType) {
+  if (next.damBlackType !== true && extra.damBlackType === true) {
     next.damBlackType = true;
     next.damBlackTypeText = extra.damBlackTypeText;
   }
@@ -1350,6 +1853,9 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.salePriceUsd == null) next.salePriceUsd = extra.salePriceUsd;
   if (next.saleRatio == null) next.saleRatio = extra.saleRatio;
   if (!next.saleNote) next.saleNote = extra.saleNote;
+  if (!next.saleComps.length && extra.saleComps.length) next.saleComps = extra.saleComps;
+  if (next.compCount == null) next.compCount = extra.compCount;
+  if (!next.salesHistoryText) next.salesHistoryText = extra.salesHistoryText;
   if (next.valueScore == null) next.valueScore = extra.valueScore;
   if (next.relativeValueScore == null) next.relativeValueScore = extra.relativeValueScore;
   if (next.percentile == null) next.percentile = extra.percentile;
@@ -1357,6 +1863,40 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.valueTier == null) next.valueTier = extra.valueTier;
   if (!next.valueTierLabel) next.valueTierLabel = extra.valueTierLabel;
   if (!next.valueTierPhrase) next.valueTierPhrase = extra.valueTierPhrase;
+  if (!next.sireStudFeeLabel) next.sireStudFeeLabel = extra.sireStudFeeLabel;
+  if (next.sireStudFeeCents == null) next.sireStudFeeCents = extra.sireStudFeeCents;
+  if (next.sireStudFeeYear == null) next.sireStudFeeYear = extra.sireStudFeeYear;
+  if (!next.sireFarmName) next.sireFarmName = extra.sireFarmName;
+  if (next.overallScore == null) next.overallScore = extra.overallScore;
+  if (next.stayblzScore == null) next.stayblzScore = extra.stayblzScore;
+  if (next.pickScore == null) next.pickScore = extra.pickScore;
+  if (!next.dataConfidence) next.dataConfidence = extra.dataConfidence;
+  if (next.factorsOnFile == null) next.factorsOnFile = extra.factorsOnFile;
+  if (next.factorsTotal == null) next.factorsTotal = extra.factorsTotal;
+  if (!next.sexTrackLabel) next.sexTrackLabel = extra.sexTrackLabel;
+  if (!next.claimingTagBasis) next.claimingTagBasis = extra.claimingTagBasis;
+  if (!next.overallGrade) next.overallGrade = extra.overallGrade;
+  if (!next.categoryGrades.length && extra.categoryGrades.length) next.categoryGrades = extra.categoryGrades;
+  if (!next.missingCategories.length && extra.missingCategories.length) next.missingCategories = extra.missingCategories;
+  if (next.scoreMode === "legacy" && extra.scoreMode !== "legacy") next.scoreMode = extra.scoreMode;
+  if (!next.commercialValueEstimate && extra.commercialValueEstimate) {
+    next.commercialValuePresent = true;
+    next.commercialValueEstimate = extra.commercialValueEstimate;
+  } else if (!next.commercialValuePresent && extra.commercialValuePresent) {
+    next.commercialValuePresent = true;
+    next.commercialValueEstimate = extra.commercialValueEstimate;
+  }
+  if (!next.valueFactors.some((factor) => factor.value || factor.tone !== "unavailable") && extra.valueFactors.length) {
+    next.valueFactors = extra.valueFactors;
+  }
+  if (!next.whatsGood.length) next.whatsGood = extra.whatsGood;
+  if (!next.whatsNotGood.length) next.whatsNotGood = extra.whatsNotGood;
+  if (!next.cautions.length) next.cautions = extra.cautions;
+  if (!next.highestStakesGrade) next.highestStakesGrade = extra.highestStakesGrade;
+  if (next.stakesWins == null) next.stakesWins = extra.stakesWins;
+  if (next.stakesPlaced == null) next.stakesPlaced = extra.stakesPlaced;
+  if (!next.stakesFinishNote) next.stakesFinishNote = extra.stakesFinishNote;
+  if (!next.photo && extra.photo) next.photo = extra.photo;
   if (!next.whyValue) next.whyValue = extra.whyValue;
   if (!next.profilePath) next.profilePath = extra.profilePath;
   if (next.age == null) next.age = extra.age;
@@ -1420,17 +1960,12 @@ function tierLabel(min: number | null, max: number | null): string {
 }
 
 export function pedigreeLine(entry: ClaimEntry): string {
-  if (entry.pedigree) return entry.pedigree;
   return boardPedigree(entry);
 }
 
-/** Name (Sire × Dam, by Dam Sire). The parenthesis is empty when the card has no parents. */
+/** `Sire x Dam (Dam Sire)` from structured fields, then any stored pedigree string. */
 export function boardPedigree(entry: ClaimEntry): string {
-  const cross = entry.sire && entry.dam ? `${entry.sire} × ${entry.dam}` : entry.sire || entry.dam;
-  if (entry.damSire && cross) return `${cross}, by ${entry.damSire}`;
-  if (cross) return cross;
-  if (entry.damSire) return `by ${entry.damSire}`;
-  return entry.pedigree.trim();
+  return formatHorsePedigree(entry) || entry.pedigree.trim();
 }
 
 export function claimTag(entry: ClaimEntry): string {
@@ -1440,17 +1975,30 @@ export function claimTag(entry: ClaimEntry): string {
 }
 
 export function sexLine(entry: ClaimEntry): string {
-  if (entry.breeding === "gelding") return "GELDING — NO BREEDING FUTURE";
-  if (entry.sexLabel) return entry.sexLabel;
-  const word = sexWord(entry.sex);
-  if (entry.breeding === "breeding") return word ? `${word} — breeding future` : "Breeding future";
-  if (entry.breeding === "ridgling") return word || "Ridgling";
+  const raw = `${entry.sexLabel} ${entry.sex}`.replace(/[_-]+/g, " ");
+  if (entry.breeding === "gelding" || /\bgelding\b/i.test(raw) || entry.sex.trim().toLowerCase() === "g") return "Gelding";
+  if (entry.breeding === "ridgling" || /\bridgling\b/i.test(raw) || entry.sex.trim().toLowerCase() === "r") return "Ridgling";
+  if (/\bfilly\b/i.test(raw) || entry.sex.trim().toLowerCase() === "f") return "Filly";
+  if (/\bmare\b/i.test(raw) || entry.sex.trim().toLowerCase() === "m") return "Mare";
+  if (/\bcolt\b/i.test(raw) || entry.sex.trim().toLowerCase() === "c") return "Colt";
+  if (/\b(horse|entire|stallion)\b/i.test(raw) || entry.sex.trim().toLowerCase() === "h") return "Horse";
   if (entry.breeding === "unverified") return "Sex not verified";
-  return word;
+  return sexWord(entry.sex) || sexWord(entry.sexLabel);
 }
 
 export function ageLabel(entry: ClaimEntry): string {
   return entry.age == null ? "" : `${entry.age}yo`;
+}
+
+/** Consistent card identity, such as `4yo • Mare`. */
+export function identityMeta(entry: ClaimEntry): string {
+  return [ageLabel(entry), sexLine(entry)].filter(Boolean).join(" • ");
+}
+
+export function breedingUpsideBadge(entry: ClaimEntry): string {
+  if (entry.breeding === "gelding") return "";
+  if (entry.breedingUpside || entry.breeding === "breeding") return "Breeding upside";
+  return "";
 }
 
 /** Same ff_ id the public horse page reads. Kept here so Claim Game does not pull the share module into the parser. */
@@ -1788,19 +2336,33 @@ export function priceLine(status: ClaimStatus): string {
   return "";
 }
 
-/** Stayblz Claim Game subscription. Owner decision: $99/month. */
-export const CLAIM_GAME_PRICE = "$99/month";
+/** Claim Game stays free while the board is being refined. */
+export const CLAIM_GAME_FREE = true;
+export const CLAIM_GAME_PRICE = "Free";
+export const CLAIM_GAME_FREE_COPY = "Claim Game is free right now while we refine it.";
 
-export function subscriptionPrice(status: ClaimStatus): string {
+export function subscriptionPrice(_status?: ClaimStatus): string {
+  if (CLAIM_GAME_FREE) return CLAIM_GAME_PRICE;
+  const status = _status;
+  if (!status) return CLAIM_GAME_PRICE;
   const formatted = status.priceFormatted.trim();
   const monthly = /month/i.test(status.interval) || /month/i.test(formatted);
-  if (/\$\s*99(?:\.00)?\s*\/\s*month/i.test(formatted)) return CLAIM_GAME_PRICE;
-  if ((status.priceCents === 9900 || formatted === "$99" || formatted === "$99.00") && (monthly || !status.interval)) return CLAIM_GAME_PRICE;
   if (formatted && monthly && !/month/i.test(formatted)) return `${formatted.replace(/\s*per month/i, "").trim()}/month`;
   if (status.priceCents != null && monthly) return `${money(status.priceCents / 100)}/month`;
   if (formatted) return formatted;
   if (status.priceCents != null) return money(status.priceCents / 100);
   return CLAIM_GAME_PRICE;
+}
+
+export function claimConsentCopy(status: ClaimStatus): string {
+  const text = status.consentText.trim();
+  if (CLAIM_GAME_FREE || /\$\s*99/i.test(text) || /billed monthly/i.test(text)) return CLAIM_GAME_FREE_COPY;
+  return text;
+}
+
+export function claimHasBoardAccess(status: ClaimStatus | null | undefined): boolean {
+  if (CLAIM_GAME_FREE) return true;
+  return Boolean(status && (status.hasAccess || status.complimentary));
 }
 
 export function intervalWords(interval: string): string {
@@ -2029,10 +2591,9 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     breeding: "",
     profilePath: "",
     equibaseUrl: "",
-    pickScore: null,
-    ownBlackType: false,
+    ownBlackType: null,
     ownBlackTypeText: "",
-    damBlackType: false,
+    damBlackType: null,
     damBlackTypeText: "",
     ownStakesWinner: null,
     ownStakesPlaced: null,
@@ -2045,6 +2606,8 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     salePriceUsd: null,
     saleRatio: null,
     saleNote: "",
+    saleComps: [],
+    compCount: null,
     valueScore: null,
     whyValue: "",
     standout: false,
@@ -2087,6 +2650,33 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     valueTier: null,
     valueTierLabel: "",
     valueTierPhrase: "",
+    sireStudFeeLabel: "",
+    sireStudFeeCents: null,
+    sireStudFeeYear: null,
+    sireFarmName: "",
+    overallScore: null,
+    stayblzScore: null,
+    pickScore: null,
+    dataConfidence: "",
+    factorsOnFile: null,
+    factorsTotal: null,
+    sexTrackLabel: "",
+    claimingTagBasis: "",
+    overallGrade: "",
+    categoryGrades: [],
+    missingCategories: [],
+    scoreMode: "legacy",
+    commercialValueEstimate: null,
+    commercialValuePresent: false,
+    valueFactors: [],
+    whatsGood: [],
+    whatsNotGood: [],
+    cautions: [],
+    highestStakesGrade: "",
+    stakesWins: null,
+    stakesPlaced: null,
+    stakesFinishNote: "",
+    photo: parseClaimPhoto(obj.photo ?? obj.horsePhoto ?? obj.horse_photo),
   };
 }
 

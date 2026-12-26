@@ -408,6 +408,10 @@
   line-height: 1.5;
   color: var(--gx-muted, var(--ink-soft));
 }
+.nt-sms-card a {
+  color: var(--gx-accent);
+  font-weight: 650;
+}
 .nt-prompt .dlg-text p + p {
   margin-top: 8px;
 }

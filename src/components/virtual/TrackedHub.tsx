@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { horseImageUrl, money } from "../community/api";
+import { HorseCover } from "../community/horseCover";
+import { afterShellBadgeIdle } from "../../shellIdle";
 import { dateLabel, ordinal } from "../racing/format";
 import { followsApi, type Follow } from "../racing/follows";
 import type { Start } from "../racing/types";
@@ -14,6 +16,8 @@ import HorseShareSheet from "../../share/HorseShareSheet";
 import AiLaunch from "../../ai/AiLaunch";
 import { previewFromHorse, type HorseSharePreview } from "../../share/horseLinks";
 import AddVirtualHorseDialog, { initials } from "./AddVirtualHorseDialog";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { peekVisit, personalVirtualVisitKey, racingFollowsVisitKey, rememberVisit } from "../../visitCache";
 import { horseBreedLabel } from "./breedLabel";
 import {
   SOURCE_LABELS,
@@ -40,14 +44,6 @@ function normName(name: string) {
 }
 function nameOf(f: Follow) {
   return f.horse?.name ?? f.person?.name ?? "Removed record";
-}
-function pedigree(sire?: string | null, dam?: string | null) {
-  const s = sire?.trim();
-  const d = dam?.trim();
-  if (s && d) return `By ${s} out of ${d}`;
-  if (s) return `By ${s}`;
-  if (d) return `Out of ${d}`;
-  return "";
 }
 function sameHorse(virtual: VirtualListHorse, follow: Follow) {
   const id = follow.horse?.id;
@@ -197,8 +193,10 @@ export default function TrackedHub({
   onOpen: (id: string) => void;
 }) {
   const confirm = useConfirm();
-  const [horses, setHorses] = useState<VirtualListHorse[] | null>(null);
-  const [follows, setFollows] = useState<Follow[] | null>(null);
+  const horsesKey = personalVirtualVisitKey();
+  const followsKey = racingFollowsVisitKey();
+  const [horses, setHorses] = useState<VirtualListHorse[] | null>(() => peekVisit<VirtualListHorse[]>(horsesKey) ?? null);
+  const [follows, setFollows] = useState<Follow[] | null>(() => peekVisit<Follow[]>(followsKey) ?? null);
   const [horsesError, setHorsesError] = useState("");
   const [followsError, setFollowsError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -210,35 +208,50 @@ export default function TrackedHub({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [showOlder, setShowOlder] = useState(false);
+  const [mediaReady, setMediaReady] = useState(false);
+
+  useEffect(() => {
+    if (horses === null) return;
+    return afterShellBadgeIdle(() => setMediaReady(true));
+  }, [horses]);
 
   useEffect(() => {
     const c = new AbortController();
+    const heldHorses = peekVisit<VirtualListHorse[]>(horsesKey);
+    const heldFollows = peekVisit<Follow[]>(followsKey);
     setHorsesError("");
     setFollowsError("");
-    setHorses(null);
-    setFollows(null);
+    if (heldHorses) setHorses(heldHorses);
+    else setHorses(null);
+    if (heldFollows) setFollows(heldFollows);
+    else setFollows(null);
     client
       .list(c.signal)
       .then((r) => {
         if (c.signal.aborted) return;
         if (!Array.isArray(r.horses)) throw Error("Your tracked horses couldn't be loaded.");
+        rememberVisit(horsesKey, r.horses);
         setHorses(r.horses);
       })
       .catch((e) => {
-        if (!c.signal.aborted) setHorsesError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded.");
+        if (!c.signal.aborted && !heldHorses) setHorsesError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded.");
       });
     followsApi
       .list(c.signal)
       .then((d) => {
-        if (!c.signal.aborted) setFollows(Array.isArray(d.follows) ? d.follows : []);
+        if (c.signal.aborted) return;
+        const next = Array.isArray(d.follows) ? d.follows : [];
+        rememberVisit(followsKey, next);
+        setFollows(next);
       })
       .catch((e) => {
-        if (!c.signal.aborted) setFollowsError(e instanceof Error ? e.message : "Your follows could not be loaded.");
+        if (!c.signal.aborted && !heldFollows) setFollowsError(e instanceof Error ? e.message : "Your follows could not be loaded.");
       });
     return () => c.abort();
-  }, [client, version, attempt]);
+  }, [client, version, attempt, horsesKey, followsKey]);
 
-  const pending = (horses === null && !horsesError) || (follows === null && !followsError);
+  // Paint tracked horses as soon as that list returns. Families and people fill in when follows arrive.
+  const pending = horses === null && !horsesError;
   const merged = useMemo(() => mergeHorses(horses ?? [], follows ?? []), [horses, follows]);
   const q = filter.trim().toLowerCase();
   const horsesShown = merged.filter((h) => !q || h.name.toLowerCase().includes(q));
@@ -256,10 +269,12 @@ export default function TrackedHub({
   const showHorses = kind === "all" || kind === "horses";
   const showFamilies = kind === "all" || kind === "families";
   const showPeople = kind === "all" || kind === "people";
-  const horsesEmpty = !horsesError && (horses?.length ?? 0) === 0;
-  const followsEmpty = !followsError && (follows?.length ?? 0) === 0;
+  const horsesSettled = horses !== null || !!horsesError;
+  const followsSettled = follows !== null || !!followsError;
+  const horsesEmpty = horsesSettled && !horsesError && (horses?.length ?? 0) === 0;
+  const followsEmpty = followsSettled && !followsError && (follows?.length ?? 0) === 0;
   const noCards = merged.length === 0 && counts.families === 0 && counts.people === 0;
-  const showEmpty = !pending && noCards && !q && (horsesEmpty || followsEmpty);
+  const showEmpty = horsesSettled && followsSettled && noCards && !q && (horsesEmpty || followsEmpty);
 
   async function unfollow(f: Follow) {
     const target = f.horse?.id ?? f.person?.id;
@@ -373,20 +388,19 @@ export default function TrackedHub({
           )}
           {showHorses && horsesShown.length > 0 && (
             <ul className="vs-cards">
-              {horsesShown.map((item) => {
-                const parents = pedigree(item.follow?.horse?.sire || item.virtual?.sire, item.follow?.horse?.dam || item.virtual?.dam);
+              {horsesShown.map((item, index) => {
                 return (
                   <li key={item.key} className="vs-hub-card">
                     <div className="vs-hub-top">
                       <span className="vs-avatar" aria-hidden="true">
-                        {item.virtual?.live?.coverImageId ? <img src={horseImageUrl(item.virtual.live.coverImageId)} alt="" loading="lazy" /> : initials(item.name)}
+                        {mediaReady && item.virtual?.live?.coverImageId ? <HorseCover src={horseImageUrl(item.virtual.live.coverImageId)} eager={index < 2} /> : initials(item.name)}
                       </span>
                       <div className="vs-hub-copy">
                         <p className="vs-hub-kicker">Horse</p>
                         <h3>
                           <Link className="vs-hub-name" to={profileHref(item)}>{item.name}</Link>
                         </h3>
-                        {parents && <p className="vs-hub-ped">{parents}</p>}
+                        <HorsePedigreeLine horse={{ sire: item.follow?.horse?.sire || item.virtual?.sire, dam: item.follow?.horse?.dam || item.virtual?.dam, damSire: item.follow?.horse?.damSire || item.virtual?.damSire }} />
                         {item.virtual && <HorseFacts h={item.virtual} />}
                         {item.follow?.next && <StartLine label="Next" start={item.follow.next} follow={item.follow} />}
                         {item.follow?.last && <StartLine label="Last" start={item.follow.last} follow={item.follow} />}
@@ -517,7 +531,7 @@ function FollowCard({ follow, busy, onUnfollow }: { follow: Follow; busy: boolea
         <p className="vs-hub-kicker">{label}</p>
         <h3>{to ? <Link className="vs-hub-name" to={to}>{nameOf(follow)}</Link> : nameOf(follow)}</h3>
         {detail && <p className="vs-hub-meta">{detail}</p>}
-        {follow.kind === "family" && horse && pedigree(horse.sire, horse.dam) && <p className="vs-hub-ped">{pedigree(horse.sire, horse.dam)}</p>}
+        {follow.kind === "family" && horse ? <HorsePedigreeLine horse={horse} /> : null}
         {follow.next && <StartLine label="Next" start={follow.next} follow={follow} />}
         {follow.last && <StartLine label="Last" start={follow.last} follow={follow} />}
         {!follow.next && !follow.last && <p className="vs-hub-quiet">No published starts yet.</p>}

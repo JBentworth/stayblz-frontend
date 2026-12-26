@@ -103,6 +103,13 @@ async function install(page: Page, items: Record<string, unknown>[]) {
 async function openTargets(page: Page) {
   await page.goto("/claim-game?tab=targets");
   await expect(page.getByRole("heading", { name: "My Targets" })).toBeVisible();
+  // Main groups targets whose race date has passed under a collapsed "Past races" section.
+  const past = page.locator("details.cg-past-targets");
+  await expect(page.locator(".cg-target").first()).toBeAttached();
+  if (await past.count()) {
+    if ((await past.getAttribute("open")) === null) await past.locator("summary").click();
+    await expect(past).toHaveAttribute("open", "");
+  }
 }
 
 async function noOverflow(page: Page) {
@@ -122,15 +129,15 @@ test("a rich My Targets card shows the snapshot, profile links, and populated bl
   await expect(card.getByText("Filly — 4yo")).toBeVisible();
   await expect(card.getByText("Real Stallion × Real Dam, by Real Damsire")).toBeVisible();
   await expect(card.getByText("11 sts: 3-5-3 · $96,000 · 6× tag")).toBeVisible();
-  await expect(card.getByText("KEESEP 24 $90K")).toBeVisible();
-  await expect(card.getByText("Trainer Value Trainer")).toBeVisible();
+  await expect(card.locator(".cg-target-snap").getByText("KEESEP 24 $90K", { exact: true })).toBeVisible();
+  await expect(card.locator(".cg-target-snap").getByText("Trainer Value Trainer")).toBeVisible();
   await expect(card.getByText("Earned 6× tag")).toBeVisible();
   await expect(card.getByText("Value Filly has earned $96,000 against a $16,000 tag (6× the tag).")).toBeVisible();
   await expect(card.getByRole("row", { name: /Own black type/ })).toContainText("Yes");
   await expect(card.getByRole("row", { name: /Dam black type/ })).toContainText("Yes");
   await expect(card.getByRole("row", { name: /Horse stakes winner/ })).toContainText("Yes");
   await expect(card.getByRole("row", { name: /Dam stakes winner/ })).toHaveCount(0);
-  await expect(card.getByText("At 3: 3rd Mike Lee S")).toBeVisible();
+  await expect(card.locator(".cg-target-bt").getByText("At 3: 3rd Mike Lee S")).toBeVisible();
   await expect(card.getByText("No black type on file")).toHaveCount(0);
   await expect(card.getByRole("button", { name: /Alert on/ })).toBeVisible();
   await expect(card.getByRole("button", { name: "Watching" })).toBeVisible();

@@ -1,4 +1,5 @@
-import { claimTag, entryIsClaiming, entryIsOpenRace, type ClaimBoard, type ClaimEntry } from "./parse";
+import { entryIsClaiming, type ClaimBoard, type ClaimEntry } from "./parse";
+import { entryScore } from "./cardDisplay";
 
 /** The backend warm cache is the current week plus the upcoming days, 14 in all. */
 export const RACE_WINDOW_DAYS = 14;
@@ -8,9 +9,18 @@ export type RacePageSize = (typeof RACE_PAGE_SIZES)[number];
 export const DEFAULT_RACE_PAGE_SIZE: RacePageSize = 15;
 
 export type RaceSort = "hottest" | "date" | "price";
+export const DEFAULT_RACE_SORT: RaceSort = "hottest";
 export type RaceKind = "" | "claiming" | "open";
 export type RaceSex = "" | "fm" | "ce" | "gelding";
 export type RaceSignal = "own" | "dam" | "drop" | "breeding";
+/** All includes optional claimers. Straight hides them. Optional shows only optional-claiming races. */
+export type OptionalClaimFilter = "all" | "straight" | "optional";
+export const OPTIONAL_CLAIM_FILTERS: { id: OptionalClaimFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "straight", label: "Straight claiming" },
+  { id: "optional", label: "Optional only" },
+];
+export const MIN_SCORE_STEP = 5;
 
 export const RACE_SIGNALS: { id: RaceSignal; label: string }[] = [
   { id: "own", label: "Own black type" },
@@ -32,6 +42,15 @@ export type RaceEntriesQuery = {
   signals?: RaceSignal[];
   minClaim?: number | null;
   maxClaim?: number | null;
+  minScore?: number | null;
+  optionalClaim?: OptionalClaimFilter;
+};
+
+/** Canonical first-page Race Entries query. Prefetch, cache, and the tab must share this. */
+export const DEFAULT_RACE_ENTRIES_QUERY: RaceEntriesQuery = {
+  limit: DEFAULT_RACE_PAGE_SIZE,
+  offset: 0,
+  sort: DEFAULT_RACE_SORT,
 };
 
 export type RaceKindCounts = { any: number; claiming: number; open: number };
@@ -79,6 +98,15 @@ export function raceEntriesQuery(query: RaceEntriesQuery): string {
   if (query.signals?.length) params.set("signal", query.signals.join(","));
   if (query.minClaim != null) params.set("minClaim", String(query.minClaim));
   if (query.maxClaim != null) params.set("maxClaim", String(query.maxClaim));
+  if (query.minScore != null && query.minScore > 0) params.set("minScore", String(query.minScore));
+  if (query.optionalClaim === "optional") {
+    params.set("optionalClaiming", "optional");
+    params.set("optionalOnly", "1");
+  }
+  if (query.optionalClaim === "straight") {
+    params.set("optionalClaiming", "straight");
+    params.set("excludeOptional", "1");
+  }
   return params.toString();
 }
 
@@ -93,18 +121,138 @@ export function describeRaceFilters(query: RaceEntriesQuery, dateLabel: (day: st
   else if (query.minClaim != null) labels.push(`From ${moneyLabel(query.minClaim)}`);
   else if (query.maxClaim != null) labels.push(`Up to ${moneyLabel(query.maxClaim)}`);
   if (query.sire?.trim()) labels.push(query.sire.trim());
-  if (query.sex === "fm") labels.push("Mares & Fillies");
-  if (query.sex === "ce") labels.push("Colts & Entires");
+  if (query.sex === "fm") labels.push("Fillies & Mares");
+  if (query.sex === "ce") labels.push("Intact Males");
   if (query.sex === "gelding") labels.push("Geldings");
   for (const signal of query.signals ?? []) {
     const label = RACE_SIGNALS.find((item) => item.id === signal)?.label;
     if (label) labels.push(label);
   }
+  if (query.minScore != null && query.minScore > 0) labels.push(`${query.minScore}+`);
+  if (query.optionalClaim === "straight") labels.push("Straight claiming");
+  if (query.optionalClaim === "optional") labels.push("Optional only");
   return labels;
 }
 
 export function raceFilterCount(query: RaceEntriesQuery): number {
   return describeRaceFilters(query).length;
+}
+
+function readRaceKind(raw: string | null): RaceKind {
+  const token = (raw ?? "").trim().toLowerCase();
+  if (token === "claiming" || token === "claim") return "claiming";
+  if (token === "open" || token === "non-claiming" || token === "nonclaiming") return "open";
+  return "";
+}
+
+function readRaceSex(raw: string | null): RaceSex {
+  const token = (raw ?? "").trim().toLowerCase();
+  if (token === "fm" || token === "f" || token === "m") return "fm";
+  if (token === "ce" || token === "c" || token === "h") return "ce";
+  if (token === "gelding" || token === "g") return "gelding";
+  return "";
+}
+
+function readRaceSignals(raw: string | null): RaceSignal[] {
+  if (!raw) return [];
+  const allowed = new Set(RACE_SIGNALS.map((row) => row.id));
+  return raw.split(",").map((part) => part.trim().toLowerCase()).filter((part): part is RaceSignal => allowed.has(part as RaceSignal));
+}
+
+function readMoney(raw: string | null): number | null {
+  if (!raw || !raw.trim()) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+export type RaceEntryChoice = {
+  track: string;
+  date: string;
+  sire: string;
+  race: RaceKind;
+  sex: RaceSex;
+  signals: RaceSignal[];
+  minClaim: number | null;
+  maxClaim: number | null;
+  minScore: number;
+  optionalClaim: OptionalClaimFilter;
+};
+
+export const EMPTY_RACE_CHOICE: RaceEntryChoice = {
+  track: "",
+  date: "",
+  sire: "",
+  race: "",
+  sex: "",
+  signals: [],
+  minClaim: null,
+  maxClaim: null,
+  minScore: 0,
+  optionalClaim: "all",
+};
+
+export function clampMinScore(value: number | null | undefined): number {
+  if (value == null || !Number.isFinite(value) || value <= 0) return 0;
+  const stepped = Math.round(value / MIN_SCORE_STEP) * MIN_SCORE_STEP;
+  return Math.min(100, Math.max(0, stepped));
+}
+
+export function minScoreReadout(value: number): string {
+  return value > 0 ? `${value}+` : "Any";
+}
+
+function readOptionalClaim(params: URLSearchParams): OptionalClaimFilter {
+  const token = (params.get("optionalClaim") ?? params.get("optional") ?? "").trim().toLowerCase();
+  if (token === "straight" || token === "exclude" || token === "0") return "straight";
+  if (token === "optional" || token === "only" || token === "1") return "optional";
+  if (params.get("excludeOptional") === "1" || params.get("optionalClaiming") === "0" || params.get("optionalClaiming") === "straight") return "straight";
+  if (params.get("optionalOnly") === "1" || params.get("optionalClaiming") === "1" || params.get("optionalClaiming") === "optional") return "optional";
+  return "all";
+}
+
+/** Race Entries filters from the address, so a reload keeps the same board. */
+export function raceChoiceFromSearch(params: URLSearchParams): RaceEntryChoice {
+  return {
+    track: (params.get("track") ?? "").trim(),
+    date: (params.get("date") ?? "").trim(),
+    sire: (params.get("sire") ?? "").trim(),
+    race: readRaceKind(params.get("race") ?? params.get("raceType")),
+    sex: readRaceSex(params.get("sex")),
+    signals: readRaceSignals(params.get("signal") ?? params.get("signals")),
+    minClaim: readMoney(params.get("minClaim")),
+    maxClaim: readMoney(params.get("maxClaim")),
+    minScore: clampMinScore(readMoney(params.get("minScore"))),
+    optionalClaim: readOptionalClaim(params),
+  };
+}
+
+export function writeRaceChoice(params: URLSearchParams, choice: RaceEntryChoice): URLSearchParams {
+  const copy = new URLSearchParams(params);
+  const setOrDelete = (key: string, value: string) => {
+    if (value) copy.set(key, value);
+    else copy.delete(key);
+  };
+  setOrDelete("track", choice.track.trim());
+  setOrDelete("date", choice.date.trim());
+  setOrDelete("sire", choice.sire.trim());
+  setOrDelete("race", choice.race);
+  copy.delete("raceType");
+  setOrDelete("sex", choice.sex);
+  setOrDelete("signal", choice.signals.join(","));
+  copy.delete("signals");
+  if (choice.minClaim != null) copy.set("minClaim", String(choice.minClaim));
+  else copy.delete("minClaim");
+  if (choice.maxClaim != null) copy.set("maxClaim", String(choice.maxClaim));
+  else copy.delete("maxClaim");
+  if (choice.minScore > 0) copy.set("minScore", String(choice.minScore));
+  else copy.delete("minScore");
+  if (choice.optionalClaim && choice.optionalClaim !== "all") copy.set("optionalClaim", choice.optionalClaim);
+  else copy.delete("optionalClaim");
+  copy.delete("optional");
+  copy.delete("optionalOnly");
+  copy.delete("excludeOptional");
+  copy.delete("optionalClaiming");
+  return copy;
 }
 
 function sexGroup(entry: ClaimEntry): Exclude<RaceSex, ""> | "" {
@@ -157,6 +305,15 @@ export function entryMatchesRaceQuery(entry: ClaimEntry, query: RaceEntriesQuery
   if (query.sex && sexGroup(entry) !== query.sex) return false;
   if (!signalMatches(entry, query.signals)) return false;
   if (!inClaimRange(entry, query)) return false;
+  const minScore = query.minScore ?? 0;
+  if (minScore > 0) {
+    const score = entryScore(entry);
+    // A present score must clear the slider. A missing score stays, so a
+    // server-filtered page is not dropped just because stayblzScore was omitted.
+    if (score != null && score < minScore) return false;
+  }
+  if (query.optionalClaim === "optional" && !entry.isOptionalClaiming) return false;
+  if (query.optionalClaim === "straight" && entry.isOptionalClaiming) return false;
   return true;
 }
 
@@ -217,9 +374,17 @@ export function presentRacePage(board: ClaimBoard, query: RaceEntriesQuery): Rac
   const wholeWindow = all.length > query.limit || (board.totalEntries <= all.length && !board.hasMore);
   const honored = all.every((entry) => entryMatchesRaceQuery(entry, query));
   let rows = honored ? all.slice() : all.filter((entry) => entryMatchesRaceQuery(entry, query));
+  const minScore = query.minScore ?? 0;
+  if (wholeWindow && minScore > 0) {
+    rows = rows.filter((entry) => {
+      const score = entryScore(entry);
+      return score != null && score >= minScore;
+    });
+  }
   if (wholeWindow || !honored) rows = sortRaceEntries(rows, query.sort);
   if (wholeWindow) {
-    const total = honored ? Math.max(board.totalEntries, rows.length) : rows.length;
+    const localScoreFilter = minScore > 0;
+    const total = honored && !localScoreFilter ? Math.max(board.totalEntries, rows.length) : rows.length;
     return {
       entries: rows.slice(query.offset, query.offset + query.limit),
       total,
@@ -246,47 +411,8 @@ export function isWholeWindow(board: ClaimBoard, limit: number): boolean {
   return count > limit || (board.totalEntries <= count && !board.hasMore);
 }
 
-function sexKind(entry: ClaimEntry): "filly" | "mare" | "" {
-  const sex = `${entry.sex} ${entry.sexLabel}`.trim().toLowerCase();
-  if (entry.breeding === "gelding" || /\bgelding\b/.test(sex) || sex === "g") return "";
-  if (/\bfilly\b/.test(sex) || sex === "f") return "filly";
-  if (/\bmare\b/.test(sex) || sex === "m") return "mare";
-  return "";
-}
-
-function breedingLabel(entry: ClaimEntry): string {
-  const sex = sexKind(entry);
-  if (!entry.breedingUpside && !sex) return "";
-  if (entry.breedingUpside && sex === "filly") return "Breeding upside · Filly";
-  if (entry.breedingUpside && sex === "mare") return "Breeding upside · Mare";
-  if (entry.breedingUpside) return "Breeding upside";
-  return sex === "filly" ? "Filly" : "Mare";
-}
-
 export function requirementBadges(entry: ClaimEntry): RequirementBadge[] {
   const badges: RequirementBadge[] = [];
-  if (entry.ownBlackType || entry.ownBlackTypeText.trim()) {
-    badges.push({ id: "own", label: "Own black type", detail: entry.ownBlackTypeText.trim(), icon: "trophy" });
-  }
-  if (entry.damBlackType || entry.firstDamText.trim() || entry.damBlackTypeText.trim()) {
-    badges.push({
-      id: "dam",
-      label: "1st-dam black type",
-      detail: (entry.firstDamText || entry.damBlackTypeText).trim(),
-      icon: "crown",
-    });
-  }
   if (entry.classDrop) badges.push({ id: "class", label: "Class drop", detail: "", icon: "arrow" });
-  const breeding = breedingLabel(entry);
-  if (breeding) badges.push({ id: "breeding", label: breeding, detail: "", icon: "spark" });
-  if (!entryIsOpenRace(entry) && (entry.isClaiming === true || entry.claimingPrice != null || entry.claimingLabel.trim())) {
-    const tag = claimTag(entry);
-    badges.push({
-      id: "claim",
-      label: tag ? (/claim/i.test(tag) ? tag : `Claim ${tag}`) : "Claiming race",
-      detail: "",
-      icon: "tag",
-    });
-  }
   return badges;
 }

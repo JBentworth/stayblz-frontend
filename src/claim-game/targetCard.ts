@@ -52,7 +52,7 @@ export function targetSexAge(entry: ClaimEntry): string {
 }
 
 export function targetPedigree(entry: ClaimEntry): string {
-  return boardPedigree(entry);
+  return entry.pedigree.trim() || boardPedigree(entry);
 }
 
 export function targetRecordLine(entry: ClaimEntry): string {

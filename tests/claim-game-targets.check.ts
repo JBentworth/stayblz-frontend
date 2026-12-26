@@ -89,7 +89,7 @@ test("a hydrated My Targets row keeps the horse snapshot and profile links", () 
     ["sex-age", "pedigree", "record", "sales", "connections", "value"],
   );
   assert.equal(targetHasBlackType(item!.entry), true);
-  assert.deepEqual(populatedBlackTypeRows(item!.entry).map((row) => row.label), ["Own black type", "Dam black type"]);
+  assert.deepEqual(populatedBlackTypeRows(item!.entry).map((row) => row.label), ["Own black type", "Dam black type", "Dam stakes winner", "Dam stakes placed"]);
   assert.deepEqual(targetBlackTypeNotes(item!.entry).map((note) => note.text), ["At 3: 3rd Mike Lee S", "Dam stakes winner"]);
 });
 

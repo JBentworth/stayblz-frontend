@@ -49,6 +49,17 @@ export function page<T extends ComponentType<any>>(load: () => Promise<{ default
 }
 
 let started = false;
+let pauseUntil = 0;
+
+/** Hold background page downloads while a click is turning into a route change. */
+export function noteNavigationIntent(holdMs = 1200) {
+  pauseUntil = Math.max(pauseUntil, Date.now() + holdMs);
+}
+
+function backgroundPreloadPaused() {
+  return Date.now() < pauseUntil;
+}
+
 /** Fetch the remaining pages one at a time while the device is idle. Skipped on data-saver and very slow connections. */
 export function preloadPages(delayMs = 2500) {
   if (started || typeof window === "undefined") return;
@@ -66,6 +77,10 @@ export function preloadPages(delayMs = 2500) {
     if (document.visibilityState === "hidden") {
       // Nobody is looking: carry on when they are.
       document.addEventListener("visibilitychange", () => idle(step), { once: true });
+      return;
+    }
+    if (backgroundPreloadPaused()) {
+      window.setTimeout(() => idle(step), 160);
       return;
     }
     void loaders[next++]()

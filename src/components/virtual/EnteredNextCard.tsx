@@ -89,7 +89,7 @@ export default function EnteredNextCard({
   const code = horseCode(where?.code ?? next.code);
   const ageFromYear = fallback.foaledYear ? new Date().getFullYear() - fallback.foaledYear : null;
   const snapshotAge = ageSexLabel(card?.age ?? runner?.age ?? ageFromYear, card?.sex ?? runner?.sex ?? fallback.sex);
-  const snapshotPed = pedigreeLine(card?.sire ?? runner?.sire ?? fallback.sire, card?.dam ?? runner?.dam ?? fallback.dam);
+  const snapshotPed = pedigreeLine(card?.sire ?? runner?.sire ?? fallback.sire, card?.dam ?? runner?.dam ?? fallback.dam, card?.damSire ?? runner?.damSire);
   const snapshotCareer = careerRecord(runner?.stats ?? null);
   const snapshotEarnings = earningsLabel(runner?.careerPrizeMoney ?? null);
   const snapshotForm = formLabel(card?.form ?? null, runner?.last20Starts ?? null);

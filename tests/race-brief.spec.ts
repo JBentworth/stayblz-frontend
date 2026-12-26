@@ -288,7 +288,7 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
     await expect(dialog.getByText("Primary Threat", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Live longshot", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Papered Mare").first()).toBeVisible();
-    await expect(dialog.getByText("Khozan × April Rain")).toBeVisible();
+    await expect(dialog.getByText("Khozan x April Rain")).toBeVisible();
     await expect(dialog.getByText("Trainer win")).toBeVisible();
     await expect(dialog.getByText("18%")).toBeVisible();
     await expect(dialog.getByText("Jockey ITM")).toBeVisible();

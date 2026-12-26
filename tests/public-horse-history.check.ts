@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careerRaceCount, enteredRaces, finishCompact, finishSpoken, logLabel, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats, timeFigLabel, tripLabel, webBackfillPriceLabel } from "../src/share/horseHistory.ts";
+import { careerRaceCount, careerStartCount, enteredRaces, finishCompact, finishSpoken, isTrackCondition, logLabel, parseClaimCareerRecord, parseHorseHistory, parseRaceVideo, pastRaces, resolveHeaderStats, resolveStoredCareerRecord, timeFigLabel, tripLabel, webBackfillPriceLabel } from "../src/share/horseHistory.ts";
 import { chartFromRace, parseRaceChart } from "../src/share/horseChartParse.ts";
 import { displayDistance, displaySex, formatSales, horseSexLabel, resolveBreed } from "../src/share/horseDisplay.ts";
 
@@ -212,7 +212,12 @@ test("career history parser keeps additive Equibase fields and stays quiet on th
   });
   assert.equal(live?.historyRefreshing, false);
   assert.equal(live?.races[0]?.raceType, "CLAIMING");
+  assert.equal(live?.races[0]?.surface, "");
   assert.equal(live?.races[0]?.condition, "Good");
+  assert.equal(isTrackCondition("Good"), true);
+  assert.equal(isTrackCondition("Wet Fast"), true);
+  assert.equal(isTrackCondition("Dirt"), false);
+  assert.equal(isTrackCondition("Turf"), false);
   assert.equal(live?.races[0]?.chartUrl, "");
   assert.equal(live?.races[0]?.finalTime, "");
   assert.equal(finishCompact(live!.races[0]!), "3/12");
@@ -252,6 +257,60 @@ test("career history parser keeps additive Equibase fields and stays quiet on th
   assert.equal(full?.races[0]?.video?.youtubeId, "abcdefghijk");
   assert.equal(timeFigLabel(full!.races[0]!), "1:10.24 · 88");
   assert.equal(tripLabel(full!.races[0]!), "6 furlongs Dirt · Fast");
+});
+
+test("a condition word in the surface field is going, not Surface Good", () => {
+  const history = parseHorseHistory({
+    races: [
+      { date: "2026-12-18", track: "Oaklawn Park", raceNumber: 10, finish: 3, fieldSize: 12, surface: "Good" },
+      { date: "2026-12-11", track: "Oaklawn Park", raceNumber: 4, finish: 1, fieldSize: 8, surface: "dirt", condition: "Fast" },
+      { date: "2026-12-04", track: "Fair Grounds", raceNumber: 2, finish: 2, fieldSize: 9, surface: "Wet Fast" },
+    ],
+  });
+  assert.equal(history?.races[0]?.surface, "");
+  assert.equal(history?.races[0]?.condition, "Good");
+  assert.equal(tripLabel(history!.races[0]!, "6f"), "6f · Good");
+  assert.equal(history?.races[1]?.surface, "dirt");
+  assert.equal(history?.races[1]?.condition, "Fast");
+  assert.equal(tripLabel(history!.races[1]!), "Dirt · Fast");
+  assert.equal(history?.races[2]?.surface, "");
+  assert.equal(history?.races[2]?.condition, "Wet Fast");
+  assert.doesNotMatch(tripLabel(history!.races[0]!), /Surface Good/i);
+});
+
+test("16 finished races plus a scratch count as 16 starts", () => {
+  const finished = Array.from({ length: 16 }, (_, index) => ({
+    date: `2026-11-${String((index % 28) + 1).padStart(2, "0")}`,
+    track: "Parx",
+    raceNumber: (index % 9) + 1,
+    finish: index < 4 ? 1 : 4,
+    fieldSize: 8,
+  }));
+  const history = parseHorseHistory({
+    careerStats: { starts: 16, wins: 4, places: 2, shows: 3, earningsUsd: 120000 },
+    profile: { career: { starts: 16, wins: 4, places: 2, shows: 3, earnings: 120000 } },
+    races: [
+      { date: "2026-12-20", track: "Parx", raceNumber: 5, status: "scratched" },
+      ...finished,
+    ],
+  });
+  assert.equal(pastRaces(history).length, 17);
+  assert.equal(pastRaces(history).some((race) => race.status === "scratched" && race.date.startsWith("2026-12-20")), true);
+  assert.equal(careerStartCount(history), 16);
+  assert.equal(careerRaceCount(history), 17);
+  const horse = {
+    starts: 16,
+    wins: 4,
+    places: 2,
+    earnings: "$120,000",
+    statsWindow: "career" as const,
+    careerStats: history?.careerStats ?? null,
+  };
+  const stored = resolveStoredCareerRecord(horse, history, null, { preferLoadedHistory: true });
+  const header = resolveHeaderStats(horse, history, null, { preferLoadedHistory: true });
+  assert.equal(stored.starts, 16);
+  assert.equal(header.starts, "16");
+  assert.notEqual(stored.starts, 17);
 });
 
 test("history parser keeps web backfill flags and stays quiet on the live shape", () => {
