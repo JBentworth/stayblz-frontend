@@ -1,8 +1,8 @@
 # Barn Office QuickBooks and Google Sheets invoice migration
 
-Before merge, `main` was `57ba6000c9c6d3ec8e981a50aea38fd6006662a0`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. No schema, flag, or production data change.
+Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.
 
-Rollback SHA: `57ba6000c9c6d3ec8e981a50aea38fd6006662a0`.
+Rollback SHA: `3e028b7be1b2214de425f33276655d4ddd255657`.
 
 # Invite sheet button polish
 
