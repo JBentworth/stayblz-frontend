@@ -591,6 +591,7 @@ test("marking a mare in foal shows stallion, breed date, and due date on the lis
   await page.getByLabel("Reproductive status").selectOption("in_foal");
   await expect(page.getByLabel("Stallion name")).toBeVisible();
   await page.getByLabel("Stallion name").fill("Dash stallion");
+  await expect(page.getByText("Linked to Stayblz Stallion")).toBeVisible();
   await page.getByRole("textbox", { name: "Breed date", exact: true }).fill("2026-03-01");
   await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-02-04");
   await page.getByRole("button", { name: "Save mare profile" }).click();
@@ -598,7 +599,7 @@ test("marking a mare in foal shows stallion, breed date, and due date on the lis
     reproductiveStatus: "in_foal",
     inFoalTo: "Dash stallion",
     stallionName: "Dash stallion",
-    stallionId: null,
+    stallionId: "stallion-1",
     breedDates: ["2026-03-01"],
     conceptionDate: "2026-03-01",
     expectedFoalingDate: "2027-02-04",
