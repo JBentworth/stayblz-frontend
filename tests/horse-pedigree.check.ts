@@ -52,3 +52,14 @@ test("reads snake_case, camelCase, broodmare sire, and nested pedigree keys", ()
     "Tapit x Untouched Talent (Storm Cat)",
   );
 });
+
+test("whitespace, empty markers, and mixed aliases still format cleanly", () => {
+  assert.equal(
+    formatHorsePedigree({ sire: "  Into   Mischief ", dam: "Songbird", dam_sire: "Medaglia d'Oro" }),
+    "Into Mischief x Songbird (Medaglia d'Oro)",
+  );
+  assert.equal(formatHorsePedigree({ sireName: "Tapit", damName: "Untouched Talent", damSire: "—" }), "Tapit x Untouched Talent");
+  assert.equal(formatHorsePedigree({ sire: "Tapit", dam: "Unknown", damSire: "n/a" }), "Tapit");
+  assert.equal(formatHorsePedigree({ pedigree: { sireName: "Tapit", dam_name: "Untouched Talent" } }), "Tapit x Untouched Talent");
+  assert.equal(formatHorsePedigree({ facts: { sire: "Tapit", dam: "Untouched Talent", broodmare_sire: "Storm Cat" } }), "Tapit x Untouched Talent (Storm Cat)");
+});

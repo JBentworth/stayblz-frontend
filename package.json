@@ -9,6 +9,7 @@
   "scripts": {
     "test": "playwright test",
     "test:unit": "npx --yes tsx --test tests/*.check.ts",
+    "test:regression": "playwright test tests/race-sex-restriction.spec.ts tests/horse-subtitle.spec.ts tests/race-payload.spec.ts tests/startup-budget.spec.ts tests/startup-session.spec.ts tests/new-version-banner.spec.ts",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
@@ -33,6 +34,7 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^5.2.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
     "vite": "^7.3.7"
   }

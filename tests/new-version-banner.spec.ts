@@ -35,6 +35,8 @@ test("the new-version notice stays hidden on first load, then offers Reload", as
   await openWatchedPage(page, { body: newerWorker }, { settleMs: 900 });
   await expect(page.getByRole("status", { name: "New version available" })).toHaveCount(0);
   await expect(page.getByRole("status", { name: "New version available" })).toBeVisible({ timeout: 4000 });
+  await expect(page.getByRole("status", { name: "New version available" })).toContainText("New version ready");
+  await expect(page.getByRole("status", { name: "New version available" })).toContainText("Reload to update Stayblz.");
   await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Dismiss" })).toBeVisible();
 });
@@ -161,6 +163,7 @@ test("Reload activates once and does not bring the same prompt back in a loop", 
   await expect(page).not.toHaveURL(/[?&]_sv=/);
   await page.waitForTimeout(900);
   await expect(page.getByRole("status", { name: "New version available" })).toHaveCount(0);
+  await expect(page.getByText("Reload to update Stayblz.")).toHaveCount(0);
 });
 
 test("Dismiss hides the phone update prompt", async ({ page }) => {

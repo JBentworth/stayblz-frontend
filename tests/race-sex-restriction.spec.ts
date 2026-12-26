@@ -139,3 +139,113 @@ test("race list cards show sex-restriction pills at 390x844 without overflow or 
     expect(pill!.x + pill!.width, "sex pill stays inside the 390px viewport").toBeLessThanOrEqual(390);
   }
 });
+
+test("Gulfstream Park cards keep sex pills for codes and Equibase conditions", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh")
+      return json({ user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } });
+    if (path === "/api/features") return json({});
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path === "/api/ai/status") return json({ available: true });
+    if (path === "/api/health") return json({ ok: true });
+    if (path === "/api/stayblz-data/formfav/status") return json({ enabled: true });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      const date = url.searchParams.get("from") ?? today();
+      return json({
+        from: date,
+        to: url.searchParams.get("to") ?? date,
+        partial: false,
+        meetings: [
+          {
+            date,
+            raceCode: "gallops",
+            timezone: "America/New_York",
+            track: "Gulfstream Park",
+            slug: "gulfstream-park",
+            country: "us",
+            abandoned: false,
+            races: [
+              {
+                number: 1,
+                name: "Gulfstream Fillies",
+                distance: "6f",
+                raceClass: "MSW",
+                abandoned: false,
+                startTime: `${date}T18:00:00Z`,
+                timezone: "America/New_York",
+                runners: 8,
+                purse: 50000,
+                sex_restriction: "F",
+              },
+              {
+                number: 2,
+                name: "Gulfstream Allowance",
+                distance: "1m",
+                raceClass: "AOC",
+                abandoned: false,
+                startTime: `${date}T18:30:00Z`,
+                timezone: "America/New_York",
+                runners: 9,
+                purse: 59000,
+                conditions: "FOR FILLIES AND MARES THREE YEARS OLD AND UPWARD WHICH HAVE NEVER WON TWO RACES",
+              },
+              {
+                number: 3,
+                name: "Gulfstream Sprint",
+                distance: "6f",
+                raceClass: "CLM",
+                abandoned: false,
+                startTime: `${date}T19:00:00Z`,
+                timezone: "America/New_York",
+                runners: 7,
+                purse: 22000,
+                claimingPrice: 16000,
+                sexRestriction: "CG",
+              },
+              {
+                number: 4,
+                name: "Gulfstream Open",
+                distance: "1 1/16m",
+                raceClass: "AOC",
+                abandoned: false,
+                startTime: `${date}T19:30:00Z`,
+                timezone: "America/New_York",
+                runners: 8,
+                purse: 59000,
+                conditions: "FOR THREE YEAR OLDS AND UPWARD",
+              },
+            ],
+          },
+        ],
+      });
+    }
+    return json({});
+  });
+  await page.goto("/stayblz-data");
+  const track = page.getByRole("button", { name: /Gulfstream Park/ }).first();
+  await track.click();
+
+  const fillies = page.locator(".sd-ff-race-card").filter({ has: page.getByRole("button", { name: /R1 Gulfstream Fillies/ }) });
+  const mares = page.locator(".sd-ff-race-card").filter({ has: page.getByRole("button", { name: /R2 Gulfstream Allowance/ }) });
+  const colts = page.locator(".sd-ff-race-card").filter({ has: page.getByRole("button", { name: /R3 Gulfstream Sprint/ }) });
+  const openRace = page.locator(".sd-ff-race-card").filter({ has: page.getByRole("button", { name: /R4 Gulfstream Open/ }) });
+
+  await expect(fillies.locator(".sd-sex-pill")).toHaveText("Fillies");
+  await expect(fillies.locator(".sd-sex-pill")).toHaveClass(/is-female/);
+  await expect(mares.locator(".sd-sex-pill")).toHaveText("Fillies & Mares");
+  await expect(mares.locator(".sd-sex-pill")).toHaveClass(/is-female/);
+  await expect(colts.locator(".sd-sex-pill")).toHaveText("Colts & Geldings");
+  await expect(openRace.locator(".sd-sex-pill")).toHaveText("Open");
+
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: /Gulfstream Park/ }).first().click();
+  await expect(fillies.locator(".sd-sex-pill")).toHaveText("Fillies");
+  await expect(mares.locator(".sd-sex-pill")).toHaveText("Fillies & Mares");
+  await expect(colts.locator(".sd-sex-pill")).toHaveText("Colts & Geldings");
+  await expect(openRace.locator(".sd-sex-pill")).toHaveText("Open");
+});
