@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useBarnInventory } from "../barnInventory";
+import { StayblzLoading } from "../components/StartupLoader";
 import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import { zoneDateInput } from "../appTime";
@@ -71,6 +72,71 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const DATASETS = [
+  "overview",
+  "mares",
+  "recips",
+  "ets",
+  "reminders",
+  "pregnancies",
+  "cycles",
+  "checks",
+  "frozen",
+  "icsi",
+] as const;
+
+type Dataset = (typeof DATASETS)[number];
+
+const EMPTY_READY: Record<Dataset, boolean> = {
+  overview: false,
+  mares: false,
+  recips: false,
+  ets: false,
+  reminders: false,
+  pregnancies: false,
+  cycles: false,
+  checks: false,
+  frozen: false,
+  icsi: false,
+};
+
+function tabDatasets(
+  tab: TabId,
+  boardView: "list" | "calendar",
+  etView: "transfers" | "recips",
+): { blocking: Dataset[]; background: Dataset[] } {
+  if (tab === "overview") return { blocking: ["overview", "mares"], background: [] };
+  if (tab === "mares") {
+    if (boardView === "calendar") {
+      return { blocking: ["mares", "pregnancies", "cycles", "recips", "checks", "reminders", "ets"], background: [] };
+    }
+    return { blocking: ["mares", "pregnancies", "cycles"], background: [] };
+  }
+  if (tab === "reminders") return { blocking: ["reminders", "mares"], background: [] };
+  if (tab === "foaling") {
+    if (boardView === "calendar") return { blocking: ["pregnancies", "mares", "reminders"], background: [] };
+    return { blocking: ["pregnancies", "mares"], background: [] };
+  }
+  if (tab === "foaling-billing") return { blocking: ["mares"], background: [] };
+  if (tab === "et-recips") {
+    if (etView === "recips") return { blocking: ["recips", "ets", "mares"], background: [] };
+    return { blocking: ["ets", "mares"], background: [] };
+  }
+  if (tab === "icsi") return { blocking: ["icsi", "mares"], background: [] };
+  return { blocking: ["frozen"], background: ["mares", "recips"] };
+}
+
+function tabLoadingLabel(tab: TabId) {
+  if (tab === "frozen") return "Loading frozen embryos…";
+  if (tab === "mares") return "Loading mares…";
+  if (tab === "reminders") return "Loading reminders…";
+  if (tab === "foaling") return "Loading foaling…";
+  if (tab === "foaling-billing") return "Loading foaling billing…";
+  if (tab === "et-recips") return "Loading embryo transfers…";
+  if (tab === "icsi") return "Loading ICSI sessions…";
+  return "Loading reproduction…";
+}
+
 export default function ReproductionPage() {
   const flags = useFeatures();
   const { active } = useWorkspace();
@@ -103,6 +169,11 @@ export default function ReproductionPage() {
   const clients = useBarnClients(stableId);
   const [walkOpen, setWalkOpen] = useState(false);
   const [enrollNotice, setEnrollNotice] = useState("");
+  const [ready, setReady] = useState(EMPTY_READY);
+  const [loadingFrozen, setLoadingFrozen] = useState(false);
+  const readyRef = useRef(EMPTY_READY);
+  const inflightRef = useRef<Partial<Record<Dataset, Promise<void>>>>({});
+  const genRef = useRef(0);
   const navigate = useNavigate();
   const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
   const names = useMemo(() => {
@@ -132,57 +203,157 @@ export default function ReproductionPage() {
     setParams(nextParams);
   };
 
-  const load = () => {
-    if (!stableId || !flags.reproduction) return;
-    setError("");
-    Promise.all([
-      api.overview(),
-      api.mares(),
-      api.recips(),
-      api.embryoTransfers(),
-      api.reminders(),
-      api.pregnancies(),
-      api.cycles().catch(() => ({ cycles: [] as Cycle[] })),
-      api.checks().catch(() => ({ checks: [] as Check[] })),
-      api.frozenEmbryos().catch(() => ({ items: [] as FrozenEmbryo[] })),
-      api.icsiSessions().catch(() => ({ sessions: [] as IcsiSession[] })),
-    ])
-      .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, cycleBody, checkBody, frozenBody, icsiBody]) => {
+  const markReady = (key: Dataset, value: boolean) => {
+    readyRef.current = { ...readyRef.current, [key]: value };
+    setReady(readyRef.current);
+  };
+
+  const fetchDataset = useCallback((key: Dataset, force = false): Promise<void> => {
+    if (!stableId || !flags.reproduction) return Promise.resolve();
+    if (!force && readyRef.current[key]) return Promise.resolve();
+    if (!force && inflightRef.current[key]) return inflightRef.current[key]!;
+    const gen = genRef.current;
+    if (key === "frozen" && !readyRef.current.frozen) setLoadingFrozen(true);
+    const pending: { run?: Promise<void> } = {};
+    const run = (async () => {
+      try {
+        if (key === "overview") {
+          const ov = await api.overview();
+          if (gen !== genRef.current) return;
+          setOverview(ov);
+        } else if (key === "mares") {
+          const mareBody = await api.mares();
+          if (gen !== genRef.current) return;
+          setMares((mareBody.mares ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
+        } else if (key === "recips") {
+          const recipBody = await api.recips();
+          if (gen !== genRef.current) return;
+          setRecips((recipBody.recips ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
+        } else if (key === "ets") {
+          const etBody = await api.embryoTransfers();
+          if (gen !== genRef.current) return;
+          setEts((etBody.embryoTransfers ?? []).map((et) => withServiceFields(et as unknown as Record<string, unknown>) as EmbryoTransfer));
+        } else if (key === "reminders") {
+          const remBody = await api.reminders();
+          if (gen !== genRef.current) return;
+          setReminders(remBody.reminders ?? []);
+        } else if (key === "pregnancies") {
+          const pregBody = await api.pregnancies();
+          if (gen !== genRef.current) return;
+          setPregnancies(pregBody.pregnancies ?? []);
+        } else if (key === "cycles") {
+          try {
+            const cycleBody = await api.cycles();
+            if (gen !== genRef.current) return;
+            setCycles(cycleBody.cycles ?? []);
+          } catch (reason) {
+            if (isSchemaPending(reason)) throw reason;
+            if (gen !== genRef.current) return;
+            setCycles([]);
+          }
+        } else if (key === "checks") {
+          try {
+            const checkBody = await api.checks();
+            if (gen !== genRef.current) return;
+            setChecks(checkBody.checks ?? []);
+          } catch (reason) {
+            if (isSchemaPending(reason)) throw reason;
+            if (gen !== genRef.current) return;
+            setChecks([]);
+          }
+        } else if (key === "frozen") {
+          try {
+            const frozenBody = await api.frozenEmbryos();
+            if (gen !== genRef.current) return;
+            setFrozen(frozenBody.items ?? []);
+          } catch (reason) {
+            if (isSchemaPending(reason)) throw reason;
+            if (gen !== genRef.current) return;
+            setFrozen([]);
+          }
+        } else {
+          try {
+            const icsiBody = await api.icsiSessions();
+            if (gen !== genRef.current) return;
+            setIcsi(icsiBody.sessions ?? []);
+          } catch (reason) {
+            if (isSchemaPending(reason)) throw reason;
+            if (gen !== genRef.current) return;
+            setIcsi([]);
+          }
+        }
+        if (gen !== genRef.current) return;
+        markReady(key, true);
         setSchema(false);
-        setOverview(ov);
-        setMares((mareBody.mares ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
-        setRecips((recipBody.recips ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
-        setEts((etBody.embryoTransfers ?? []).map((et) => withServiceFields(et as unknown as Record<string, unknown>) as EmbryoTransfer));
-        setReminders(remBody.reminders ?? []);
-        setPregnancies(pregBody.pregnancies ?? []);
-        setCycles(cycleBody.cycles ?? []);
-        setChecks(checkBody.checks ?? []);
-        setFrozen(frozenBody.items ?? []);
-        setIcsi(icsiBody.sessions ?? []);
-      })
-      .catch((reason) => {
+        setError("");
+      } catch (reason) {
+        if (gen !== genRef.current) return;
         if (isSchemaPending(reason)) setSchema(true);
         else setError(reproError(reason));
-      });
+      } finally {
+        if (inflightRef.current[key] === pending.run) {
+          inflightRef.current[key] = undefined;
+          if (gen === genRef.current && key === "frozen") setLoadingFrozen(false);
+        }
+      }
+    })();
+    pending.run = run;
+    inflightRef.current[key] = run;
+    return run;
+  }, [api, flags.reproduction, stableId]);
+
+  const ensureDatasets = useCallback((keys: Dataset[], force = false) => {
+    return Promise.all(keys.map((key) => fetchDataset(key, force)));
+  }, [fetchDataset]);
+
+  const refreshIfLoaded = (keys: Dataset[]) => {
+    for (const key of keys) {
+      if (readyRef.current[key] || inflightRef.current[key]) void fetchDataset(key, true);
+    }
   };
 
   useEffect(() => {
-    load();
-  }, [stableId, flags.reproduction, api]);
+    genRef.current += 1;
+    readyRef.current = { ...EMPTY_READY };
+    inflightRef.current = {};
+    setReady({ ...EMPTY_READY });
+    setOverview(null);
+    setMares([]);
+    setRecips([]);
+    setEts([]);
+    setReminders([]);
+    setPregnancies([]);
+    setCycles([]);
+    setChecks([]);
+    setFrozen([]);
+    setIcsi([]);
+    setSchema(false);
+    setError("");
+    setLoadingFrozen(false);
+  }, [stableId, flags.reproduction]);
+
+  useEffect(() => {
+    if (!stableId || !flags.reproduction) return;
+    const { blocking, background } = tabDatasets(tab, boardView, etView);
+    void ensureDatasets(blocking);
+    for (const key of background) void fetchDataset(key);
+  }, [tab, boardView, etView, stableId, flags.reproduction, ensureDatasets, fetchDataset]);
+
+  const tabReady = tabDatasets(tab, boardView, etView).blocking.every((key) => ready[key]);
 
   useEffect(() => {
     if (enrolledMares.length > 0) setEnrollNotice("");
   }, [enrolledMares.length]);
 
   useEffect(() => {
-    if (tab !== "mares" || !enrollNotice) return;
+    if (tab !== "mares" || !enrollNotice || !tabReady) return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById("rp-enroll")?.scrollIntoView({ behavior: "smooth", block: "start" });
       const field = document.getElementById("rp-enroll-horse");
       if (field instanceof HTMLElement) field.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [tab, enrollNotice]);
+  }, [tab, enrollNotice, tabReady]);
 
   if (!flags.reproduction) {
     return (
@@ -217,7 +388,8 @@ export default function ReproductionPage() {
       </nav>
       {schema ? <SchemaNotice /> : null}
       {error ? <p role="alert">{error}</p> : null}
-      {!schema && tab === "overview" ? (
+      {!schema && !tabReady && !error && tab !== "frozen" ? <StayblzLoading label={tabLoadingLabel(tab)} /> : null}
+      {!schema && tabReady && tab === "overview" ? (
         <OverviewView
           overview={overview}
           names={names}
@@ -240,7 +412,7 @@ export default function ReproductionPage() {
           }}
         />
       ) : null}
-      {!schema && tab === "mares" ? (
+      {!schema && tabReady && tab === "mares" ? (
         <MaresView
           mares={mares}
           pregnancies={pregnancies}
@@ -257,11 +429,11 @@ export default function ReproductionPage() {
           onEnroll={async (body) => {
             await api.enroll(body);
             setEnrollNotice("");
-            load();
+            refreshIfLoaded(["mares", "overview", "pregnancies", "cycles"]);
           }}
         />
       ) : null}
-      {!schema && tab === "et-recips" ? (
+      {!schema && tabReady && tab === "et-recips" ? (
         <>
           <div className="rp-tabs" aria-label="Embryo transfer views">
             <button type="button" className={`rp-tab${etView === "transfers" ? " is-on" : ""}`} onClick={() => setParams({ tab: "et-recips", view: "transfers" })}>Transfers</button>
@@ -276,17 +448,17 @@ export default function ReproductionPage() {
               onSave={async (body, id) => {
                 if (id) await api.patchEt(id, body);
                 else await api.createEt(body);
-                load();
+                refreshIfLoaded(["ets", "overview"]);
               }}
               onBill={async (et) => {
                 await api.charge({ memberHorseId: et.donorHorseId, presetId: "et_transfer", embryoTransferId: et.id });
-                load();
+                refreshIfLoaded(["ets"]);
               }}
             />
           )}
         </>
       ) : null}
-      {!schema && tab === "icsi" ? (
+      {!schema && tabReady && tab === "icsi" ? (
         <IcsiSessions
           sessions={icsi}
           mares={mares}
@@ -294,54 +466,63 @@ export default function ReproductionPage() {
           onSave={async (body, id) => {
             if (id) await api.patchIcsiSession(id, body);
             else await api.createIcsiSession(body);
-            load();
+            refreshIfLoaded(["icsi"]);
           }}
           onDelete={async (id) => {
             await api.deleteIcsiSession(id);
-            load();
+            refreshIfLoaded(["icsi"]);
           }}
           onFreeze={async (id, body) => {
             await api.freezeIcsiSession(id, body);
-            load();
+            refreshIfLoaded(["icsi"]);
+            markReady("frozen", false);
+            refreshIfLoaded(["overview"]);
           }}
         />
       ) : null}
-      {!schema && tab === "frozen" ? (
+      {!schema && tab === "frozen" && !error ? (
         <FrozenEmbryos
           items={frozen}
           mares={mares}
           recips={recips}
+          clients={clients}
+          loading={loadingFrozen || !ready.frozen}
           inStorageCount={overview?.frozenEmbryosInStorage ?? frozen.filter((item) => item.status === "in_storage").length}
+          onNeedPickers={() => {
+            void fetchDataset("mares");
+            void fetchDataset("recips");
+          }}
           onSave={async (body, id) => {
             if (id) await api.patchFrozenEmbryo(id, body);
             else await api.createFrozenEmbryo(body);
-            load();
+            await fetchDataset("frozen", true);
           }}
           onTransfer={async (id, body) => {
             await api.transferFrozenEmbryo(id, body);
-            load();
+            await fetchDataset("frozen", true);
+            refreshIfLoaded(["ets", "recips"]);
           }}
         />
       ) : null}
-      {!schema && tab === "reminders" ? (
+      {!schema && tabReady && tab === "reminders" ? (
         <RemindersView
           reminders={reminders}
           mares={mares}
           onCreate={async (body) => {
             await api.createReminder(body);
-            load();
+            refreshIfLoaded(["reminders", "overview"]);
           }}
           onComplete={async (id) => {
             await api.completeReminder(id);
-            load();
+            refreshIfLoaded(["reminders", "overview"]);
           }}
           onDismiss={async (id) => {
             await api.dismissReminder(id);
-            load();
+            refreshIfLoaded(["reminders", "overview"]);
           }}
         />
       ) : null}
-      {!schema && tab === "foaling-billing" ? (
+      {!schema && tabReady && tab === "foaling-billing" ? (
         <FoalingBilling
           stableId={stableId}
           staff={active?.role === "owner" || active?.role === "manager"}
@@ -349,7 +530,7 @@ export default function ReproductionPage() {
           barn={barn.items ?? []}
         />
       ) : null}
-      {!schema && tab === "foaling" ? (
+      {!schema && tabReady && tab === "foaling" ? (
         <FoalingView
           pregnancies={pregnancies}
           names={names}
@@ -362,7 +543,7 @@ export default function ReproductionPage() {
           foalingSchedule={foalingSchedule}
           today={today}
           onBoardView={setBoardView}
-          onReload={load}
+          onReload={() => refreshIfLoaded(["pregnancies", "mares", "reminders", "overview"])}
         />
       ) : null}
       {walkOpen ? (

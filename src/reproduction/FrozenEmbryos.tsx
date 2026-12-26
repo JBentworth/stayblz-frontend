@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
+import { StayblzLoading } from "../components/StartupLoader";
 import ReproSheet from "./ReproSheet";
-import { useWorkspace } from "../workspace";
-import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
+import BarnClientPicker from "./BarnClientPicker";
 import { moneyCents, showDay, tankLabel, todayDay } from "./format";
 import { FROZEN_ORIGIN_LABEL, FROZEN_SEX_LABEL, FROZEN_STATUS_LABEL } from "./labels";
 import StallionPicker from "./StallionPicker";
 import { actualStallionName, stallionPayload } from "./stallionName";
+import type { BarnClient } from "./service";
 import type { FrozenEmbryo, FrozenOrigin, FrozenSex, FrozenStatus, Mare } from "./types";
 
 const emptyDraft = () => ({
@@ -36,16 +37,22 @@ export default function FrozenEmbryos({
   items,
   mares,
   recips,
+  clients,
   inStorageCount,
+  loading = false,
   onSave,
   onTransfer,
+  onNeedPickers,
 }: {
   items: FrozenEmbryo[];
   mares: Mare[];
   recips: Mare[];
+  clients: BarnClient[];
   inStorageCount: number;
+  loading?: boolean;
   onSave: (body: Record<string, unknown>, id?: string) => Promise<void>;
   onTransfer: (id: string, body: { recipHorseId: string; transferDate: string; notes?: string }) => Promise<void>;
+  onNeedPickers?: () => void;
 }) {
   const [ownership, setOwnership] = useState("all");
   const [origin, setOrigin] = useState("all");
@@ -58,8 +65,6 @@ export default function FrozenEmbryos({
   const [transferDate, setTransferDate] = useState(todayDay());
   const [transferNotes, setTransferNotes] = useState("");
   const [busy, setBusy] = useState(false);
-  const { active } = useWorkspace();
-  const clients = useBarnClients(active?.id ?? "");
 
   const shown = useMemo(
     () =>
@@ -73,6 +78,7 @@ export default function FrozenEmbryos({
   );
 
   const openForm = (item?: FrozenEmbryo) => {
+    onNeedPickers?.();
     setEditing(item ?? null);
     setDraft(
       item
@@ -141,6 +147,8 @@ export default function FrozenEmbryos({
 
   const availableRecips = recips.filter((mare) => mare.recipStatus === "available" || mare.recipStatus === "synced" || !mare.recipStatus);
 
+  if (loading) return <StayblzLoading label="Loading frozen embryos…" />;
+
   return (
     <>
       <section className="rp-card gx-glass">
@@ -189,7 +197,7 @@ export default function FrozenEmbryos({
               <div className="rp-actions">
                 <button type="button" className="rp-btn" onClick={() => openForm(item)}>Edit</button>
                 {item.status === "in_storage" ? (
-                  <button type="button" className="rp-btn is-primary" onClick={() => { setTransferId(item.id); setRecipHorseId(""); setTransferDate(todayDay()); setTransferNotes(""); }}>
+                  <button type="button" className="rp-btn is-primary" onClick={() => { onNeedPickers?.(); setTransferId(item.id); setRecipHorseId(""); setTransferDate(todayDay()); setTransferNotes(""); }}>
                     Thaw & Transfer to Recip
                   </button>
                 ) : null}
