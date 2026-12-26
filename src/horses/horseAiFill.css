@@ -1,6 +1,7 @@
 .haf-head-btn.ai-launch,
 .haf-btn.ai-launch {
   min-height: 44px;
+  height: 44px;
   min-width: 44px;
   max-width: 100%;
   white-space: nowrap;

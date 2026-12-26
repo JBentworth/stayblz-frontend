@@ -1,5 +1,8 @@
 # Rollback
 
+## Claim Game first paint and comps
+Before merge, `main` was `f5d40fcf7d3dfe65a81b4625eaaf3c3c67e24580`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 4s Claim Game route-ready timeout, delayed boot of status and picks until the app shell loads, and comps parsing that only reads `commercialValueEstimate`. No schema, flag, or production data change.
+
 ## Transient session reconnect
 Before merge, `main` was `538b764ab66a71b82862fa73d5a18dd9ef5047b8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores unbounded `renewPass()` with no retry, and a transient `/api/auth/session` 502/503/504 or timeout that drops a signed-in hint straight to the log in page. Real 401 / `signedOut` still opens log in. The AQHA Sign CSP fix on that `main` stays. No schema, flag, or production data change.
 

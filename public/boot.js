@@ -5,10 +5,33 @@
    Answers: { user, passSeconds } = signed in; { signedOut: true } = the server said no; null = couldn't tell, the app asks itself.
    A stalled cellular or suspended socket is aborted after 20 seconds so a slow auth check is not
    cut off and retried while the first request is still in flight.
-   The signed-in snapshot, when present, lives in localStorage beside stayblz.session and is written by the app, not here. */
+   The signed-in snapshot, when present, lives in localStorage beside stayblz.session and is written by the app, not here.
+   A hard reload of /claim-game also starts status and today's picks immediately, so the board does not wait for the
+   app shell before those reads begin. */
 (function () {
   try {
     if (localStorage.getItem("stayblz.session") !== "1") return;
+    if (location.pathname.indexOf("/claim-game") === 0) {
+      var claimGet = function (path) {
+        return fetch(path, { credentials: "include", cache: "no-store" })
+          .then(function (response) {
+            if (!response.ok) return null;
+            return response.json();
+          })
+          .catch(function () {
+            return null;
+          });
+      };
+      var picksWindow = "today";
+      try {
+        picksWindow = new URLSearchParams(location.search).get("window") || "today";
+      } catch (error) {
+        picksWindow = "today";
+      }
+      var picksPath = "/api/claim-game/picks?limit=20&window=" + encodeURIComponent(picksWindow);
+      window.__stayblzClaimStatus = claimGet("/api/claim-game/status");
+      window.__stayblzClaimPicks = { path: picksPath, body: claimGet(picksPath) };
+    }
     // One question: the server renews a pass that ran out by itself and answers { user: null } when signed out
     // (no 401 in the console on every visit). An API from before that change answers 404: the app asks itself.
     var controller = typeof AbortController === "function" ? new AbortController() : null;

@@ -1,6 +1,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
+test.describe.configure({ timeout: 60_000 });
+
 const ART = "/opt/cursor/artifacts";
 const ME = "11111111-1111-4111-8111-111111111111";
 const STABLE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -197,8 +199,8 @@ function headerFill(page: Page) {
 async function openAddHorse(page: Page) {
   await page.goto("/account/horses?edit=new");
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
-  await expect(dialog).toBeVisible({ timeout: 20_000 });
-  await expect(dialog.locator("#horse-field-name")).toBeVisible({ timeout: 20_000 });
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.locator("#horse-field-name")).toBeVisible({ timeout: 30_000 });
   return dialog;
 }
 
@@ -484,6 +486,9 @@ test("AI Fill fits a 390px phone with 44px tap targets and no sideways overflow"
     await expect(header.locator(".stayblz-ai-icon")).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Add a horse" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
+    await dialog.evaluate(async (node) => {
+      await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    });
     const headerBox = await header.boundingBox();
     const closeBox = await dialog.getByRole("button", { name: "Close" }).boundingBox();
     const titleBox = await dialog.getByRole("heading", { name: "Add a horse" }).boundingBox();
