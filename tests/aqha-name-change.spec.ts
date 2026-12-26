@@ -87,6 +87,32 @@ async function nameChangePdf() {
   return Buffer.from(await pdf.save());
 }
 
+async function aqhaCombCardPdf() {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 792]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  page.drawText("HORSE NAME CHANGE FORM", { x: 48, y: 748, size: 16, font: bold });
+  const fields = pdf.getForm();
+  fields.createTextField("Signature1_es_:signer:signature").addToPage(page, { x: 48, y: 220, width: 320, height: 22, borderWidth: 0 });
+  page.drawLine({ start: { x: 48, y: 220 }, end: { x: 368, y: 220 }, thickness: 0.8 });
+  const boxes: [string, number][] = [["undefined_4", 48], ["undefined_5", 90], ["CARD NUMBER", 132], ["undefined_6", 174]];
+  for (const [name, x] of boxes) {
+    const field = fields.createTextField(name);
+    field.setMaxLength(4);
+    field.enableCombing();
+    field.addToPage(page, { x, y: 120, width: 36, height: 16, borderWidth: 0 });
+  }
+  const exp = fields.createTextField("EXP DATE MMYY");
+  exp.setMaxLength(4);
+  exp.enableCombing();
+  exp.addToPage(page, { x: 220, y: 120, width: 40, height: 16, borderWidth: 0 });
+  fields.createTextField("CARDHOLDER NAME").addToPage(page, { x: 48, y: 90, width: 200, height: 16, borderWidth: 0 });
+  fields.createCheckBox("visa_es_:signature").addToPage(page, { x: 48, y: 60, width: 12, height: 12 });
+  fields.updateFieldAppearances(font);
+  return Buffer.from(await pdf.save());
+}
+
 async function openHorse(page: Page) {
   await page.goto(`/community/horses/${QH}`);
   await expect(page.getByRole("heading", { name: "Bugs Money June", exact: true })).toBeVisible({ timeout: 20_000 });
@@ -415,5 +441,206 @@ test("saved signature routes stay quiet when the migration is pending", async ({
   await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
   await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
   await expect(page.getByText("Saved signatures will be available after the next Stayblz update.")).toBeVisible();
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sign all my spots" })).toBeVisible();
+  await page.getByLabel("Type my name").fill("Ann Archer");
+  await page.getByRole("button", { name: "Save signature" }).click();
+  await expect(page.getByText("Saved signatures will be available after the next Stayblz update.")).toBeVisible();
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible();
+  await expect(page.getByText("Preparing the form…")).toHaveCount(0);
+});
+
+test("Use this card on the PDF with iOS AutoFill formatting and 2 owners reaches a rendered Step 9", async ({ page }) => {
+  test.setTimeout(120_000);
+  const pdf = await aqhaCombCardPdf();
+  const prefills: { paymentMethod?: string; card?: { number?: string; exp?: string }; owners?: { name: string }[] }[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: ME, username: "ann", displayName: "Ann Archer", email: "ann@example.test", role: "member" } } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, filingWizard: true } });
+    if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${QH}/registry-documents`) {
+      return route.fulfill({ json: { breed: "Quarter Horse", registry: "AQHA", groups: [{ category: "name", documents: [form] }] } });
+    }
+    if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
+    if (path === "/api/registry-documents/signature") return route.fulfill({ json: { signature: null } });
+    if (path.includes("/horse-papers")) return route.fulfill({ json: { papers: [], role: "lead" } });
+    if (request.method() === "POST" && path.endsWith("/prefill")) {
+      prefills.push(request.postDataJSON() as { paymentMethod?: string; card?: { number?: string; exp?: string }; owners?: { name: string }[] });
+      return route.fulfill({ status: 200, contentType: "application/pdf", body: pdf });
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.getByRole("button", { name: /Horse Name Change Form/ }).click();
+  await expect(page.getByRole("heading", { name: "Does this look right?" })).toBeVisible();
+  await page.getByRole("button", { name: "Looks right" }).click();
+  await expect(page.getByLabel("Owner 1")).toHaveValue("Ann Archer");
+  await expect(page.getByLabel("Owner 2")).toHaveValue("Ben Bishop");
+  await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByLabel("Name Choice 1").fill("June Bug");
+  await page.getByRole("dialog").getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: "Regular" }).click();
+  await expect(page.getByRole("heading", { name: "How will you pay?" })).toBeVisible();
+  await page.getByLabel("Name on card").fill("Ann Archer");
+  await page.getByLabel("Card number").fill("4111 1111 1111 1111");
+  await page.getByLabel("Expiry").fill("12 / 2029");
+  await page.getByLabel("Billing ZIP").fill("79101");
+  await page.getByRole("button", { name: "Use this card on the PDF" }).click();
+  await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
+  await expect(page.getByText("Preparing the form…")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".fw-sign-spot")).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByText("0 of 0 signed")).toHaveCount(0);
+  await expect(page.getByText("0 of 1 signed")).toBeVisible();
+  await expect.poll(() => prefills.some((body) => body.paymentMethod === "card" && body.card?.number === "4111111111111111" && body.card?.exp === "1229")).toBe(true);
+  expect(prefills.find((body) => body.paymentMethod === "card")?.owners?.map((owner) => owner.name)).toEqual(["Ann Archer", "Ben Bishop"]);
+});
+
+test("Step 9 prep failure shows Retry instead of an infinite shimmer", async ({ page }) => {
+  test.setTimeout(90_000);
+  const pdf = await aqhaCombCardPdf();
+  let fail = true;
+  await page.addInitScript((id) => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem(`stayblz.filing.${id}.aqha_horse_name_change`, JSON.stringify({
+      index: 5,
+      speed: "regular",
+      payment: "card",
+      answers: {},
+      proposedNames: ["June Bug", "", ""],
+      owners: [{ name: "Ann Archer" }, { name: "Ben Bishop" }],
+      ir: false,
+    }));
+  }, QH);
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: ME, username: "ann", displayName: "Ann Archer", email: "ann@example.test", role: "member" } } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, filingWizard: true } });
+    if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${QH}/registry-documents`) {
+      return route.fulfill({ json: { breed: "Quarter Horse", registry: "AQHA", groups: [{ category: "name", documents: [form] }] } });
+    }
+    if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
+    if (path === "/api/registry-documents/signature") return route.fulfill({ json: { signature: null } });
+    if (path.includes("/horse-papers")) return route.fulfill({ json: { papers: [], role: "lead" } });
+    if (route.request().method() === "POST" && path.endsWith("/prefill")) {
+      if (fail) return route.fulfill({ status: 500, json: { error: "The form could not be prepared. Try again, or print and sign in ink." } });
+      return route.fulfill({ status: 200, contentType: "application/pdf", body: pdf });
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
+  await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("The form could not be prepared.");
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print and sign in ink" })).toBeEnabled();
+  await expect(page.getByText("Preparing the form…")).toHaveCount(0);
+  fail = false;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".fw-sign-spot")).toHaveCount(1);
+});
+
+test("Step 9 prep timeout clears the shimmer and keeps print-and-ink available", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript((id) => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem(`stayblz.filing.${id}.aqha_horse_name_change`, JSON.stringify({
+      index: 5,
+      speed: "regular",
+      payment: "general_account",
+      answers: {},
+      proposedNames: ["June Bug", "", ""],
+      owners: [{ name: "Ann Archer" }, { name: "Ben Bishop" }],
+      ir: false,
+    }));
+  }, QH);
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: ME, username: "ann", displayName: "Ann Archer", role: "member" } } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, filingWizard: true } });
+    if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${QH}/registry-documents`) {
+      return route.fulfill({ json: { breed: "Quarter Horse", registry: "AQHA", groups: [{ category: "name", documents: [form] }] } });
+    }
+    if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
+    if (path === "/api/registry-documents/signature") return route.fulfill({ json: { signature: null } });
+    if (path.includes("/horse-papers")) return route.fulfill({ json: { papers: [], role: "lead" } });
+    if (route.request().method() === "POST" && path.endsWith("/prefill")) {
+      await new Promise(() => undefined);
+      return;
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
+  await expect(page.getByRole("heading", { name: "Sign here" })).toBeVisible();
+  await expect(page.getByText("Preparing the form…")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("taking too long", { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print and sign in ink" })).toBeEnabled();
+  await expect(page.getByText("Preparing the form…")).toHaveCount(0);
+});
+
+test("ink-sign Step 10 labels the download and shows the Reply-To email", async ({ page }) => {
+  test.setTimeout(120_000);
+  const pdf = await aqhaCombCardPdf();
+  await page.addInitScript((id) => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem(`stayblz.filing.${id}.aqha_horse_name_change`, JSON.stringify({
+      index: 5,
+      speed: "regular",
+      payment: "general_account",
+      answers: { "Owner email": "owner@example.test" },
+      proposedNames: ["June Bug", "", ""],
+      owners: [{ name: "Ann Archer" }, { name: "Ben Bishop" }],
+      ir: false,
+    }));
+  }, QH);
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: ME, username: "ann", displayName: "Ann Archer", email: "ann@example.test", role: "member" } } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { registryDocumentCenter: true, filingWizard: true } });
+    if (path === `/api/community/horses/${QH}`) return route.fulfill({ json: { horse } });
+    if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
+    if (path === `/api/my-horses/${QH}/registry-documents`) {
+      return route.fulfill({ json: { breed: "Quarter Horse", registry: "AQHA", groups: [{ category: "name", documents: [form] }] } });
+    }
+    if (path.endsWith("/documents")) return route.fulfill({ json: { documents: [] } });
+    if (path === "/api/registry-documents/signature") return route.fulfill({ json: { signature: null } });
+    if (path.includes("/horse-papers")) return route.fulfill({ json: { papers: [], role: "lead" } });
+    if (route.request().method() === "POST" && path.endsWith("/prefill")) return route.fulfill({ status: 200, contentType: "application/pdf", body: pdf });
+    return route.fulfill({ status: 404, json: { error: "Not found" } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHorse(page);
+  await page.locator("#file-next-slot").getByRole("button", { name: /File next|Continue filing/ }).click();
+  await expect(page.locator(".fw-sign-pages canvas")).toBeVisible({ timeout: 20_000 });
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Print and sign in ink" }).click();
+  await downloadPromise;
+  await expect(page.getByRole("heading", { name: "Print to mail or email AQHA" })).toBeVisible();
+  await expect(page.getByText("Form to print & sign")).toBeVisible();
+  await expect(page.getByText("Signed form")).toHaveCount(0);
+  await expect(page.getByText("Signature").locator("..").getByText("You")).toBeVisible();
+  await expect(page.getByText("owner@example.test").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Email to AQHA" })).toBeVisible();
 });

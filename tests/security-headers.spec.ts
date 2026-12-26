@@ -19,6 +19,7 @@ test("the production CSP allows the inline theme script and stays strict", () =>
   expect(csp).toContain(`'${hash}'`);
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("object-src 'none'");
+  expect(csp).toContain("worker-src 'self' blob:");
   expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
 });
 
@@ -124,7 +125,7 @@ test("the API is reached only through the same-origin /api proxy", () => {
   // The framed share card is a function on this project. It is not proxied.
   expect(rewrite?.source).toBe("/api/((?!og/).*)");
   const spa = config().rewrites.find((r: { destination?: string }) => r.destination === "/index.html");
-  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/).*)");
+  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|pdf\\.worker\\.min\\.mjs).*)");
 });
 
 function sourceFiles(dir: string): string[] {
