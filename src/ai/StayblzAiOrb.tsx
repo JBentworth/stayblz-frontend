@@ -12,7 +12,7 @@ import { afterShellBadgeIdle } from "../shellIdle";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
 import { captureVideoFrame, compressImageFile, type AssistantImageAttachment } from "./assistantAttach";
 import { cameraErrorMessage, startCamera, stopCamera, type CameraFacing } from "./assistantCamera";
-import AssistantMarkdown from "./assistantMarkdown";
+import AssistantMarkdown, { stripAssistantReplyFences } from "./assistantMarkdown";
 import { chipsForRoute, reminderKindLabel, type AssistantChip, type AssistantChoice, type AssistantPendingAction, type AssistantReminder, type AssistantTurn } from "./assistantParse";
 import {
   defaultReminderDueAt,
@@ -1452,7 +1452,7 @@ export default function StayblzAiOrb() {
                       </div>
                     </div>
                     <p className="ai-orb-live-caption" aria-live="polite">
-                      {liveCaption || (state === "listening" ? "Listening…" : state === "thinking" ? liveStatus : "")}
+                      {stripAssistantReplyFences(liveCaption) || (state === "listening" ? "Listening…" : state === "thinking" ? liveStatus : "")}
                     </p>
                     <div className="ai-orb-live-foot">
                       <form

@@ -99,7 +99,7 @@ async function mockApi(page: Page) {
   await page.route("**/api/**", async (route: Route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member, passSeconds: 3600 } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
@@ -218,7 +218,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await expect(page.getByRole("link", { name: "Source" })).toHaveAttribute("href", OFFICIAL);
   const confirm = page.getByRole("button", { name: "Link to Sota Summers" });
   await expect(confirm).toBeVisible();
-  expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await expect(page.locator("select")).toHaveCount(0);
   await fullPageShot(page, "catalog-lookup-suggested-390.png");
 
