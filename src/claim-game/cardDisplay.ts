@@ -80,7 +80,7 @@ export function uniqueRaceLabels(...values: string[]): string[] {
   return kept;
 }
 
-export function flagWord(value: BlackTypeFlag): string {
+export function flagWord(value: BlackTypeFlag | undefined): string {
   if (value === true) return "Yes";
   if (value === false) return "No";
   return "—";
