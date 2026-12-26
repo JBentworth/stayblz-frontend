@@ -106,7 +106,8 @@ test("a stalled session check without a snapshot falls back instead of hanging t
   await page.route("**/api/auth/refresh", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
   await page.goto("/login");
   await expect(page.getByText("Opening Stayblz…")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log in", exact: true }).last()).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByText(/couldn't reach Stayblz to check your sign-in/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz is briefly unavailable" })).toBeVisible({ timeout: 50_000 });
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toHaveCount(0);
   await expect(page.getByRole("status", { name: "Loading Stayblz" })).toHaveCount(0);
 });

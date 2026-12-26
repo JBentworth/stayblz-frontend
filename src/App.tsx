@@ -7,6 +7,7 @@ const loadLayout = () => import("./components/Layout");
 const Layout = lazy(loadLayout);
 import Login from "./pages/Login";
 import StartupLoader from "./components/StartupLoader";
+import SessionReconnect from "./components/SessionReconnect";
 import PageLoading from "./components/ui/PageLoading";
 import { WorkspaceProvider, StableGate } from "./workspace";
 import PaidFeatureHost from "./components/billing/PaidFeature";
@@ -228,7 +229,7 @@ function SignedOutFallback() {
 }
 
 export default function App() {
-  const { user, loading, restoring } = useAuth();
+  const { user, loading, restoring, restoreError, preferLogin, retryRestore, chooseDifferentAccount } = useAuth();
   const { pathname } = useLocation();
   useLayoutEffect(() => {
     if (pathname.startsWith("/claim-game")) holdRouteReady();
@@ -276,6 +277,25 @@ export default function App() {
   const claimGameFirstPaint = pathname.startsWith("/claim-game") && Boolean(user);
   if (loading && !publicFirstPaint && !claimGameFirstPaint) {
     return <StartupLoader />;
+  }
+
+  // A previously signed-in device whose session check failed for a restart, timeout, or network
+  // error keeps the reconnect screen. A real 401 still opens log in. Public pages stay reachable.
+  const reconnectInsteadOfLogin =
+    !user &&
+    !preferLogin &&
+    Boolean(restoreError) &&
+    sessionHint() === "in" &&
+    pathname !== "/status" &&
+    !publicFirstPaint;
+  if (reconnectInsteadOfLogin) {
+    return (
+      <SessionReconnect
+        retrying={restoring}
+        onRetry={retryRestore}
+        onDifferentAccount={chooseDifferentAccount}
+      />
+    );
   }
 
   // Login and sign-up stay on the signed-out routes until the session check finishes, so a stale
