@@ -12,6 +12,8 @@ import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
 import FoalingBilling from "./FoalingBilling";
+import FoalingCameras, { FoalingAlertBanner, useFoalingWatch } from "./FoalingCameras";
+import { camerasTabFromSearch } from "./cameras";
 import FoalingCalendar from "./FoalingCalendar";
 import ReproCalendar from "./ReproCalendar";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -63,6 +65,7 @@ const TABS = [
   { id: "mares", label: "Mares" },
   { id: "reminders", label: "Reminders" },
   { id: "foaling", label: "Foaling" },
+  { id: "cameras", label: "Foaling Watch" },
   { id: "foaling-billing", label: "Foaling Billing" },
   { id: "et-recips", label: "ET & Recips" },
   { id: "icsi", label: "ICSI Sessions" },
@@ -77,11 +80,13 @@ export default function ReproductionPage() {
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab = (
-    rawTab === "et" || rawTab === "recips"
-      ? "et-recips"
-      : TABS.some((item) => item.id === rawTab)
-        ? rawTab
-        : "overview"
+    camerasTabFromSearch(params)
+      ? "cameras"
+      : rawTab === "et" || rawTab === "recips"
+        ? "et-recips"
+        : TABS.some((item) => item.id === rawTab)
+          ? rawTab
+          : "overview"
   ) as TabId;
   const etView = rawTab === "recips" || params.get("view") === "recips" ? "recips" : "transfers";
   const boardView = params.get("view") === "calendar" ? "calendar" : "list";
@@ -105,6 +110,7 @@ export default function ReproductionPage() {
   const [enrollNotice, setEnrollNotice] = useState("");
   const navigate = useNavigate();
   const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
+  const watch = useFoalingWatch(stableId, Boolean(stableId && flags.reproduction && !schema));
   const names = useMemo(() => {
     const map = new Map<string, string>();
     for (const mare of mares) map.set(mare.memberHorseId, mare.horseName);
@@ -217,6 +223,16 @@ export default function ReproductionPage() {
       </nav>
       {schema ? <SchemaNotice /> : null}
       {error ? <p role="alert">{error}</p> : null}
+      {!schema ? (
+        <FoalingAlertBanner
+          events={watch.events}
+          cameras={watch.cameras}
+          stableId={stableId}
+          busyId={watch.ackBusy}
+          heading={watch.heading}
+          onAck={(eventId) => void watch.acknowledge(eventId)}
+        />
+      ) : null}
       {!schema && tab === "overview" ? (
         <OverviewView
           overview={overview}
@@ -238,6 +254,7 @@ export default function ReproductionPage() {
             }
             setParams({ tab: "mares" });
           }}
+          onWatch={() => setParams({ tab: "cameras" })}
         />
       ) : null}
       {!schema && tab === "mares" ? (
@@ -349,6 +366,17 @@ export default function ReproductionPage() {
           barn={barn.items ?? []}
         />
       ) : null}
+      {!schema && tab === "cameras" ? (
+        <FoalingCameras
+          stableId={stableId}
+          mares={mares}
+          cameras={watch.cameras}
+          events={watch.events}
+          schemaPending={watch.schemaPending}
+          loadError={watch.loadError}
+          onReload={watch.reload}
+        />
+      ) : null}
       {!schema && tab === "foaling" ? (
         <FoalingView
           pregnancies={pregnancies}
@@ -385,12 +413,14 @@ function OverviewView({
   onCheck,
   onWalk,
   onShare,
+  onWatch,
 }: {
   overview: Overview | null;
   names: Map<string, string>;
   onCheck: () => void;
   onWalk: () => void;
   onShare: () => void;
+  onWatch: () => void;
 }) {
   const reminders = overview?.upcomingReminders ?? [];
   return (
@@ -399,6 +429,7 @@ function OverviewView({
         <button type="button" className="rp-btn is-primary" onClick={onCheck}>Log Mare Check</button>
         <button type="button" className="rp-btn" onClick={onWalk}>Live Ultrasound AI</button>
         <button type="button" className="rp-btn" onClick={onShare}>Share Client Update</button>
+        <button type="button" className="rp-btn" onClick={onWatch}>Foaling Watch</button>
       </section>
       <section className="rp-kpis" aria-label="Reproduction at a glance">
         <article className="rp-kpi gx-glass"><span>Active mares</span><strong>{overview?.activeMares ?? "…"}</strong></article>

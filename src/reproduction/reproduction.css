@@ -756,7 +756,7 @@
   .rp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rp-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp-fields .is-wide { grid-column: 1 / -1; }
-  .rp-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rp-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp-kpi, .rp-card, .rp-panel { padding: 16px 18px; }
 }
 @media (min-width: 1100px) {
@@ -1027,4 +1027,151 @@
   .fb-charges-head { grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: end; }
   .fb-charge { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .fb-toast { left: auto; right: 24px; width: min(420px, calc(100vw - 48px)); bottom: 24px; }
+}
+
+.rp-foal-alert {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 2px solid #9f1239;
+  background: #9f1239;
+  color: #fff7f7;
+}
+.rp-foal-alert.is-acked {
+  border-color: #047857;
+  background: #065f46;
+}
+.rp-foal-alert h2,
+.rp-foal-alert p,
+.rp-foal-alert .rp-kicker { margin: 0; color: inherit; }
+.rp-foal-alert-copy { display: grid; gap: 6px; }
+.rp-foal-alert-signs { font-weight: 700; }
+.rp-foal-alert-go {
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  background: #fff7f7;
+  color: #9f1239;
+  font-size: 18px;
+  font-weight: 800;
+}
+.rp-foal-alert-frame,
+.rp-cam-frame {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 14px;
+  background: #0b1220;
+  color: #e2e8f0;
+}
+.rp-cam-frame.is-empty {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.rp-foal-alert-frame { max-height: 180px; }
+.rp-cam-grid,
+.rp-cam-recs,
+.rp-cam-brands {
+  display: grid;
+  gap: 12px;
+}
+.rp-cam-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  min-width: 0;
+}
+.rp-cam-card.is-focus,
+.rp-row.is-focus { outline: 2px solid var(--gx-accent, #0d9f74); }
+.rp-cam-card-body { display: grid; gap: 8px; }
+.rp-cam-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rp-cam-card h2 { margin: 0; font-size: 20px; }
+.rp-cam-status.is-ok { background: color-mix(in srgb, #047857 18%, transparent); }
+.rp-cam-status.is-warn { background: color-mix(in srgb, #c2410c 18%, transparent); }
+.rp-cam-status.is-alert { background: color-mix(in srgb, #9f1239 22%, transparent); }
+.rp-cam-brand {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  min-height: 56px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--gx-surface-solid, #ffffff);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.rp-cam-brand span { color: var(--gx-muted); }
+.rp-cam-brand.is-on {
+  border-color: transparent;
+  color: var(--gx-accent-ink, #ffffff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+}
+.rp-cam-brand.is-on span { color: inherit; }
+.rp-cam-steps { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.rp-cam-ok {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #047857 18%, transparent);
+  font-weight: 700;
+}
+.rp-spare {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: flex;
+  flex-direction: column;
+  background: #05080d;
+  color: #f8fafc;
+}
+.rp-spare-bar,
+.rp-spare-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
+}
+.rp-spare-foot {
+  display: grid;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.rp-spare-bar p,
+.rp-spare-foot p { margin: 0; }
+.rp-spare-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  background: #000;
+}
+.rp-spare-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rp-spare-awake.is-on { color: #86efac; font-weight: 700; }
+.rp-spare .rp-btn {
+  background: #f8fafc;
+  color: #05080d;
+}
+@media (min-width: 760px) {
+  .rp-foal-alert { grid-template-columns: minmax(0, 1fr) 180px; align-items: center; }
+  .rp-foal-alert-go { grid-column: 1 / -1; }
+  .rp-cam-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-cam-recs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-cam-brands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

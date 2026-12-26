@@ -200,6 +200,14 @@ function PPLoginRedirect() {
   );
 }
 
+function ReproductionAlias() {
+  const { search } = useLocation();
+  const next = new URLSearchParams(search);
+  if (!next.get("tab") && (next.get("camera") || next.get("event"))) next.set("tab", "cameras");
+  const query = next.toString();
+  return <Navigate to={`/workspace/reproduction${query ? `?${query}` : ""}`} replace />;
+}
+
 /** Old "Manage Updates" links keep working. */
 function OldUpdatesAdminLink() {
   const { id = "" } = useParams();
@@ -543,6 +551,14 @@ export default function App() {
           element={
             <StableGate>
               <Reproduction />
+            </StableGate>
+          }
+        />
+        <Route
+          path="/reproduction"
+          element={
+            <StableGate>
+              <ReproductionAlias />
             </StableGate>
           }
         />

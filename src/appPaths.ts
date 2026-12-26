@@ -15,6 +15,7 @@ const prefixes = [
   "/my-racing",
   "/following",
   "/workspace",
+  "/reproduction",
   "/inventory",
   "/tracker",
   "/entries",

@@ -28,6 +28,16 @@ import type {
 } from "./types";
 import { foalingClientsFrom } from "./foalingBilling";
 import { icsiSessionsFrom, normalizeIcsiSession } from "./service";
+import type {
+  AcknowledgeResult,
+  AnalyzeFrameResult,
+  CameraBrandOption,
+  CameraEvent,
+  CameraWrite,
+  FoalingCamera,
+  RecommendedCamera,
+  TestConnectionOk,
+} from "./cameraTypes";
 
 const BASE = "/api/workspace/reproduction";
 
@@ -38,7 +48,8 @@ export function reproHeaders(stableId: string) {
 export function useReproApi(stableId: string) {
   return useMemo(() => {
   const headers = reproHeaders(stableId);
-  const get = <T,>(path: string, signal?: AbortSignal) => api.get<T>(BASE + path, { headers, signal });
+  const get = <T,>(path: string, signal?: AbortSignal, live = false) =>
+    api.get<T>(BASE + path, { headers, signal, cache: live ? "no-store" : undefined });
   const post = <T,>(path: string, body: unknown = {}, timeoutMs?: number) =>
     api.post<T>(BASE + path, body, { headers, timeoutMs });
   const patch = <T,>(path: string, body: unknown) => api.patch<T>(BASE + path, body, { headers });
@@ -168,6 +179,41 @@ export function useReproApi(stableId: string) {
     logFoalingService: (body: Record<string, unknown>) => post<{ charge: unknown }>("/foaling-billing/services", body),
     foalingCharges: (memberHorseId?: string, signal?: AbortSignal) =>
       get<unknown>(`/foaling-billing/charges${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),
+    recommendedCameras: (signal?: AbortSignal) =>
+      get<{ cameras: RecommendedCamera[]; brands: CameraBrandOption[] }>("/cameras/recommended", signal),
+    cameras: (signal?: AbortSignal) => get<{ cameras: FoalingCamera[] }>("/cameras", signal, true),
+    createCamera: (body: CameraWrite) => post<{ camera: FoalingCamera }>("/cameras", body),
+    patchCamera: (id: string, body: Partial<CameraWrite>) =>
+      patch<{ camera: FoalingCamera }>(`/cameras/${encodeURIComponent(id)}`, body),
+    deleteCamera: (id: string) => del<{ ok: true }>(`/cameras/${encodeURIComponent(id)}`),
+    testCameraConnection: (id: string) =>
+      post<TestConnectionOk>(`/cameras/${encodeURIComponent(id)}/test-connection`, {}, 20_000),
+    analyzeCameraFrame: (id: string, body: { imageBase64?: string; mimeType?: string } = {}) =>
+      post<AnalyzeFrameResult>(`/cameras/${encodeURIComponent(id)}/analyze-frame`, body, 50_000),
+    testCameraAlert: (id: string) =>
+      post<{ ok: true; event: CameraEvent; recipients: unknown; channels: unknown }>(
+        `/cameras/${encodeURIComponent(id)}/test-alert`,
+        {},
+        30_000,
+      ),
+    cameraFrameBlob: async (id: string, signal?: AbortSignal) => {
+      const response = await apiRaw(`${BASE}/cameras/${encodeURIComponent(id)}/frame`, { headers, signal });
+      return response.blob();
+    },
+    cameraEvents: (
+      query: { cameraId?: string; mareId?: string; severity?: string; unacknowledged?: boolean; limit?: number } = {},
+      signal?: AbortSignal,
+    ) => {
+      const params = new URLSearchParams();
+      if (query.cameraId) params.set("camera_id", query.cameraId);
+      if (query.mareId) params.set("mare_id", query.mareId);
+      if (query.severity) params.set("severity", query.severity);
+      if (query.unacknowledged) params.set("unacknowledged", "true");
+      params.set("limit", String(query.limit ?? 40));
+      return get<{ events: CameraEvent[] }>(`/cameras/events?${params}`, signal, true);
+    },
+    acknowledgeCameraEvent: (eventId: string) =>
+      post<AcknowledgeResult>(`/cameras/events/${encodeURIComponent(eventId)}/acknowledge`, {}),
   };
   }, [stableId]);
 }
