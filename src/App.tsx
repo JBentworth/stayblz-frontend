@@ -138,19 +138,15 @@ registerRoutePrefetch((path) => path === "/tv" || path.startsWith("/tv/"), () =>
 registerRoutePrefetch((path) => path.startsWith("/paddock"), () => Paddock.preload());
 registerRoutePrefetch((path) => path === "/billing" || path.startsWith("/billing/"), () => {
   Billing.preload();
-  prefetchRouteData("/billing");
 });
 registerRoutePrefetch((path) => path === "/marketplace" || path.startsWith("/marketplace/"), () => {
   Marketplace.preload();
-  prefetchRouteData("/marketplace");
 });
 registerRoutePrefetch((path) => path === "/account/horses" || path.startsWith("/account/horses/") || path === "/my-horses", () => {
   MyHorses.preload();
-  prefetchRouteData("/account/horses");
 });
 registerRoutePrefetch((path) => path === "/nominations" || path.startsWith("/nominations/"), () => {
   MySchedule.preload();
-  prefetchRouteData("/nominations");
 });
 registerRoutePrefetch((path) => path === "/challenge" || path.startsWith("/challenge/"), () => SupremeQChallenge.preload());
 registerRoutePrefetch((path) => path.startsWith("/my-racing"), () => MyRacing.preload());

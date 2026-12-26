@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { afterShellIdle } from "../../../shellIdle";
 import { Link } from "react-router-dom";
 import { dateText, money, type Invoice, type Payment } from "../billingApi";
 import { api } from "../../../api";
@@ -58,7 +59,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
       if (!gone) setListError("Invoices and payments couldn't be loaded. The totals above still use the billing summary.");
     });
     return () => { gone = true; };
-  }, [billing]);
+  }, [billing.stableId]);
 
   useEffect(() => {
     if (!bankOn) {
@@ -68,19 +69,24 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
     }
     let gone = false;
     const today = isoDate(utahToday());
-    fetchBank(billing.stableId).then((bank) => {
-      if (gone || !bank) return;
-      setAccounts(bank.accounts);
-      setItems(bank.items);
-      setBankTxns(bank.transactions.filter((row) => !row.removed && !row.pending && !row.personal && !row.excluded && row.bookedOn <= today));
-    }).catch(() => {
-      if (!gone) {
-        setAccounts([]);
-        setBankTxns([]);
-      }
-    });
-    return () => { gone = true; };
-  }, [bankOn, billing]);
+    const stopIdle = afterShellIdle(() => {
+      fetchBank(billing.stableId).then((bank) => {
+        if (gone || !bank) return;
+        setAccounts(bank.accounts);
+        setItems(bank.items);
+        setBankTxns(bank.transactions.filter((row) => !row.removed && !row.pending && !row.personal && !row.excluded && row.bookedOn <= today));
+      }).catch(() => {
+        if (!gone) {
+          setAccounts([]);
+          setBankTxns([]);
+        }
+      });
+    }, 600);
+    return () => {
+      gone = true;
+      stopIdle();
+    };
+  }, [bankOn, billing.stableId]);
 
   const today = isoDate(utahToday());
   const span = bounds(period, utahToday());

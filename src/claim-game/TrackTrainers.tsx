@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFeatures } from "../features/flags";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { claimApi } from "./api";
 
 type TrainerRow = {
@@ -18,6 +19,23 @@ type TrackTrainersPayload = {
 
 const cache = new Map<string, Promise<TrackTrainersPayload | null>>();
 const VISIBLE_ROWS = 8;
+const TRAINER_CONCURRENCY = 1;
+let trainerActive = 0;
+const trainerWait: Array<() => void> = [];
+
+function enqueueTrainers<T>(run: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const start = () => {
+      trainerActive += 1;
+      run().then(resolve, reject).finally(() => {
+        trainerActive -= 1;
+        trainerWait.shift()?.();
+      });
+    };
+    if (trainerActive < TRAINER_CONCURRENCY) start();
+    else trainerWait.push(start);
+  });
+}
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -64,7 +82,7 @@ function loadTrackTrainers(track: string) {
   const key = track.trim().toLowerCase();
   const held = cache.get(key);
   if (held) return held;
-  const pending = claimApi.trackTrainers(track).then((body) => parsePayload(body, track)).catch(() => null);
+  const pending = enqueueTrainers(() => claimApi.trackTrainers(track).then((body) => parsePayload(body, track)).catch(() => null));
   cache.set(key, pending);
   // A failed read is not an answer: ask again the next time this track is shown.
   void pending.then((payload) => {
@@ -85,13 +103,17 @@ export default function TrackTrainers({ track }: { track: string }) {
   useEffect(() => {
     if (!flags.claimGameTrackTrainers || !name) return;
     let live = true;
-    loadTrackTrainers(name).then((next) => {
-      if (live) setPayload(next);
-    });
+    const start = () => {
+      loadTrackTrainers(name).then((next) => {
+        if (live) setPayload(next);
+      });
+    };
+    const stopIdle = open ? (start(), () => undefined) : afterShellBadgeIdle(start);
     return () => {
       live = false;
+      stopIdle();
     };
-  }, [flags.claimGameTrackTrainers, name]);
+  }, [flags.claimGameTrackTrainers, name, open]);
 
   useLayoutEffect(() => {
     const node = listRef.current;

@@ -61,7 +61,7 @@ export default function ConnectReadinessCard({
       live = false;
       controller.abort();
     };
-  }, [billing, cacheKey, reloadTick]);
+  }, [billing.stableId, cacheKey, reloadTick]);
 
   useEffect(() => rememberProcessor(setupData?.processor), [setupData]);
 

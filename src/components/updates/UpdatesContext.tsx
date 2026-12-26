@@ -3,7 +3,7 @@ import { api } from "../../api";
 import { useAuth } from "../../auth";
 import type { User } from "../../types";
 import type { UpdateFeed, UpdatePost } from "./types";
-import { afterShellIdle } from "../../shellIdle";
+import { afterShellBadgeIdle } from "../../shellIdle";
 
 interface UpdatesState {
   /** Newest posts (first page), or null until loaded. */
@@ -43,7 +43,7 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    const stopIdle = afterShellIdle(() => {
+    const stopIdle = afterShellBadgeIdle(() => {
       if (controller.signal.aborted) return;
       api
         .get<UpdateFeed>("/api/updates?limit=12", { signal: controller.signal, background: true })

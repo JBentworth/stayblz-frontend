@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { afterShellBadgeIdle } from "../shellIdle";
 
 export type FeatureFlags = {
   ownershipStates: boolean;
@@ -321,7 +322,7 @@ function viteCommunityHorseProfile1223On() {
 
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
-    const body = await api.get<Record<string, unknown>>("/api/features", { background: true });
+    const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
     writeStoredFeatureBody(body);
     publish(readFlags(body));
     return cache as FeatureFlags;
@@ -354,13 +355,27 @@ function fallbackFlags(): FeatureFlags {
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
-    pending = fetchFeatures()
-      .catch(() => {
-        alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
-        failed = true;
-        pending = null;
-        return fallbackFlags();
+    const known = lastKnownFeatures();
+    if (known) {
+      publish(known);
+      pending = Promise.resolve(known);
+      afterShellBadgeIdle(() => {
+        void fetchFeatures().catch(() => undefined);
       });
+      return pending;
+    }
+    pending = new Promise<FeatureFlags>((resolve) => {
+      afterShellBadgeIdle(() => {
+        void fetchFeatures()
+          .then(resolve)
+          .catch(() => {
+            alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
+            failed = true;
+            pending = null;
+            resolve(fallbackFlags());
+          });
+      });
+    });
   }
   return pending;
 }
@@ -375,7 +390,13 @@ export function reloadFeatures(): Promise<FeatureFlags> {
   cache = null;
   pending = null;
   failed = false;
-  return loadFeatures();
+  pending = fetchFeatures().catch(() => {
+    alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
+    failed = true;
+    pending = null;
+    return fallbackFlags();
+  });
+  return pending;
 }
 
 export function useFeatures(): FeatureFlags {

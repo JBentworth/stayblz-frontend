@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { horseImageUrl, money } from "../community/api";
-import { HorseCover, preloadHorseCovers } from "../community/horseCover";
+import { HorseCover } from "../community/horseCover";
+import { afterShellBadgeIdle } from "../../shellIdle";
 import { dateLabel, ordinal } from "../racing/format";
 import { followsApi, type Follow } from "../racing/follows";
 import type { Start } from "../racing/types";
@@ -207,6 +208,12 @@ export default function TrackedHub({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [showOlder, setShowOlder] = useState(false);
+  const [mediaReady, setMediaReady] = useState(false);
+
+  useEffect(() => {
+    if (horses === null) return;
+    return afterShellBadgeIdle(() => setMediaReady(true));
+  }, [horses]);
 
   useEffect(() => {
     const c = new AbortController();
@@ -225,7 +232,6 @@ export default function TrackedHub({
         if (!Array.isArray(r.horses)) throw Error("Your tracked horses couldn't be loaded.");
         rememberVisit(horsesKey, r.horses);
         setHorses(r.horses);
-        preloadHorseCovers(r.horses.map((horse) => horse.live?.coverImageId));
       })
       .catch((e) => {
         if (!c.signal.aborted && !heldHorses) setHorsesError(e instanceof Error ? e.message : "Your tracked horses couldn't be loaded.");
@@ -387,7 +393,7 @@ export default function TrackedHub({
                   <li key={item.key} className="vs-hub-card">
                     <div className="vs-hub-top">
                       <span className="vs-avatar" aria-hidden="true">
-                        {item.virtual?.live?.coverImageId ? <HorseCover src={horseImageUrl(item.virtual.live.coverImageId)} eager={index < 6} /> : initials(item.name)}
+                        {mediaReady && item.virtual?.live?.coverImageId ? <HorseCover src={horseImageUrl(item.virtual.live.coverImageId)} eager={index < 2} /> : initials(item.name)}
                       </span>
                       <div className="vs-hub-copy">
                         <p className="vs-hub-kicker">Horse</p>

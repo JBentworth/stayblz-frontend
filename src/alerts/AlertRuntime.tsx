@@ -5,7 +5,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { horseNameMissing, raceWatch } from "../components/overview/raceWatch";
 import { useFeatureGate } from "../features/flags";
-import { afterShellIdle } from "../shellIdle";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { useNotifications } from "../notifications/NotificationsContext";
 import {
   alertRefId,
@@ -109,7 +109,7 @@ export function PushOptInPrompt() {
     if (!features.ready || !flags.alertSettings || !user || n.pushState === "on") return;
     if (pushFirst ? !promptGapOpen() : !promptAllowed()) return;
     const controller = new AbortController();
-    const stopIdle = afterShellIdle(() => {
+    const stopIdle = afterShellBadgeIdle(() => {
       if (controller.signal.aborted) return;
       raceWatch(controller.signal, false, true)
         .then((body) => {
