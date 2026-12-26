@@ -151,8 +151,11 @@ function confidenceOf(value: unknown): DataConfidence {
 }
 
 export function sexTrackFromSex(sex: string): string {
-  const token = sex.trim().toLowerCase();
+  const token = sex.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
   if (!token) return "";
+  if (token === "fillies mares" || token === "fillies and mares") return "Fillies & Mares";
+  if (token === "intact males" || token === "intact male") return "Intact Males";
+  if (token === "geldings" || token === "gelding") return "Geldings";
   if (/\b(filly|mare|fillies)\b/.test(token) || token === "f" || token === "m") return "Fillies & Mares";
   if (/\bgelding/.test(token) || token === "g") return "Geldings";
   if (/\b(colt|horse|ridgling|stallion|intact)\b/.test(token) || token === "c" || token === "h" || token === "r") return "Intact Males";
@@ -198,7 +201,7 @@ export function formatStayblzSexTrack(value: string): string {
 
 function sexTrackLabelOf(sources: Array<Record<string, unknown> | null>, sex: string): string {
   const sent = sources.map((source) => pick(source, ["sexTrackLabel", "sex_track_label", "sexTrack", "sex_track", "scoreTrack", "score_track"])).find(Boolean) ?? "";
-  if (sent) return formatStayblzSexTrack(sent) || sent;
+  if (sent) return formatStayblzSexTrack(sent);
   return sexTrackFromSex(sex) || formatStayblzSexTrack(sex);
 }
 

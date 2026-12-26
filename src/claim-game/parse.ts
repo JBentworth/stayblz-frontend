@@ -189,9 +189,11 @@ export type ClaimEntry = {
   breeding: BreedingKind;
   /** In-app path, including the follow prompt, when the payload sent a Stayblz profile. */
   profilePath: string;
-  ownBlackType: boolean;
+  /** Null when the board did not say whether the horse has black type. */
+  ownBlackType: boolean | null;
   ownBlackTypeText: string;
-  damBlackType: boolean;
+  /** Null when the board did not say whether the dam has black type. */
+  damBlackType: boolean | null;
   damBlackTypeText: string;
   /** Null when the board did not say whether the horse is a stakes winner. */
   ownStakesWinner: boolean | null;
@@ -755,7 +757,7 @@ function ratioOf(amount: number | null, price: number | null, explicit: number |
 }
 
 type Evidence = {
-  confirmed: boolean;
+  confirmed: boolean | null;
   text: string;
 };
 
@@ -766,17 +768,23 @@ function evidenceDenied(value: unknown): boolean {
   return explicitBool(obj.confirmed ?? obj.ownBlackType ?? obj.damBlackTypeConfirmed ?? obj.dam_black_type_confirmed) === false;
 }
 
+function mergeBlackTypeFlag(left: boolean | null, right: boolean | null): boolean | null {
+  if (left === true || right === true) return true;
+  if (left === false || right === false) return false;
+  return null;
+}
+
 function evidenceOf(value: unknown, confirmedKeys: string[], textKeys: string[]): Evidence {
   const obj = record(value);
   if (!obj) {
-    const confirmed = explicitBool(value);
-    return { confirmed: confirmed === true, text: "" };
+    if (value === undefined || value === null) return { confirmed: null, text: "" };
+    return { confirmed: explicitBool(value), text: "" };
   }
   const confirmed = explicitBool(obj.confirmed ?? obj[confirmedKeys[0]] ?? obj[confirmedKeys[1]]);
   const text = pick(obj, textKeys);
   if (confirmed === false) return { confirmed: false, text: "" };
   if (confirmed === true) return { confirmed: true, text };
-  return { confirmed: Boolean(text), text };
+  return { confirmed: text ? true : null, text };
 }
 
 function checkedFromList(obj: Record<string, unknown>, keys: string[], token: string): boolean {
@@ -913,8 +921,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     ["damBlackTypeText", "dam_black_type_text", "text", "note"],
   );
   const ownText = pick(nested ?? {}, ["ownBlackTypeText", "own_black_type_text"]) || pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
-  if (own.confirmed && !own.text) own.text = ownText;
-  if (!own.confirmed && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
+  if (own.confirmed === true && !own.text) own.text = ownText;
+  if (own.confirmed !== true && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
     own.confirmed = true;
     own.text = ownText;
   }
@@ -922,8 +930,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const damText =
     pick(obj, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]) ||
     pick(nested ?? {}, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]);
-  if (damEvidence.confirmed && !damEvidence.text) damEvidence.text = damText;
-  if (!damEvidence.confirmed && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
+  if (damEvidence.confirmed === true && !damEvidence.text) damEvidence.text = damText;
+  if (damEvidence.confirmed !== true && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
     damEvidence.confirmed = true;
     damEvidence.text = damText;
   }
@@ -1561,9 +1569,9 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         briefId: pick.briefId || item.entry.briefId,
         scoutBrief: pick.scoutBrief ?? item.entry.scoutBrief,
         status: item.entry.status && item.entry.status !== "new" ? item.entry.status : pick.status,
-        ownBlackType: pick.ownBlackType || item.entry.ownBlackType,
+        ownBlackType: mergeBlackTypeFlag(pick.ownBlackType, item.entry.ownBlackType),
         ownBlackTypeText: pick.ownBlackTypeText || item.entry.ownBlackTypeText,
-        damBlackType: pick.damBlackType || item.entry.damBlackType,
+        damBlackType: mergeBlackTypeFlag(pick.damBlackType, item.entry.damBlackType),
         damBlackTypeText: pick.damBlackTypeText || item.entry.damBlackTypeText,
         stakesWins: pick.stakesWins ?? item.entry.stakesWins,
         stakesPlaced: pick.stakesPlaced ?? item.entry.stakesPlaced,
@@ -1821,11 +1829,11 @@ function sameClaim(entry: ClaimEntry, other: ClaimEntry): boolean {
 
 function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   const next = { ...target, standout: true };
-  if (!next.ownBlackType && extra.ownBlackType) {
+  if (next.ownBlackType !== true && extra.ownBlackType === true) {
     next.ownBlackType = true;
     next.ownBlackTypeText = extra.ownBlackTypeText;
   }
-  if (!next.damBlackType && extra.damBlackType) {
+  if (next.damBlackType !== true && extra.damBlackType === true) {
     next.damBlackType = true;
     next.damBlackTypeText = extra.damBlackTypeText;
   }
@@ -2575,9 +2583,9 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     sexLabel: "",
     breeding: "",
     profilePath: "",
-    ownBlackType: false,
+    ownBlackType: null,
     ownBlackTypeText: "",
-    damBlackType: false,
+    damBlackType: null,
     damBlackTypeText: "",
     ownStakesWinner: null,
     ownStakesPlaced: null,
