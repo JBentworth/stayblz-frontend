@@ -38,7 +38,11 @@ export default function ClaimGamePage() {
     try {
       // Wait for the status read itself. An 8s client abort was dropping answers the server still returned.
       const next = await claimApi.status(controller.signal);
-      if (mine !== loadGen.current || controller.signal.aborted) return;
+      if (mine !== loadGen.current) return;
+      if (controller.signal.aborted) {
+        if (!unmount?.aborted) void load(unmount);
+        return;
+      }
       if (!next) {
         setStatus(null);
         setPhase("missing");
@@ -48,7 +52,11 @@ export default function ClaimGamePage() {
       setPayHref(next.hasPaymentMethod ? "" : next.billingReturnPath);
       setPhase("ready");
     } catch (reason) {
-      if (mine !== loadGen.current || controller.signal.aborted || unmount?.aborted) return;
+      if (mine !== loadGen.current || unmount?.aborted) return;
+      if (controller.signal.aborted) {
+        void load(unmount);
+        return;
+      }
       const href = paymentRequired(reason);
       if (href) {
         setPayHref(href);

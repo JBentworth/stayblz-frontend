@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { afterShellBadgeIdle } from "../shellIdle";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
-import { afterShellIdle } from "../shellIdle";
 import { markRouteReady } from "../routeReady";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
 import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
@@ -239,12 +238,9 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     void reloadWatch();
   }, [tab, watch, watchMissing]);
 
-  useEffect(() => {
-    if (loading) return;
-    return afterShellIdle(() => {
-      void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));
-    }, 600);
-  }, [loading, params]);
+  useLayoutEffect(() => {
+    void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));
+  }, [params]);
 
   function warmEntries() {
     void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));
@@ -437,6 +433,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           role="tab"
           aria-selected={tab === "entries"}
           onPointerDown={warmEntries}
+          onMouseEnter={warmEntries}
           onClick={() => setTab("entries")}
         >
           Race Entries

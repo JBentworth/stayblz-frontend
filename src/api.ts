@@ -482,14 +482,17 @@ export const api = {
     path: string,
     body?: unknown,
     options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number; background?: boolean },
-  ) =>
-    mutate(() =>
+  ) => {
+    const run = () =>
       request<T>(path, {
         method: "POST",
         ...options,
         body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-    ),
+      });
+    // Session checks are not data writes. Clearing GET cache here dropped the 60s Race Entries board.
+    if (path === "/api/auth/session" || path === "/api/auth/refresh") return run();
+    return mutate(run);
+  },
   patch: <T>(
     path: string,
     body: unknown,
