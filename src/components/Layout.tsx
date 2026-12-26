@@ -57,6 +57,7 @@ import StayblzAiIcon from "../ai/StayblzAiIcon";
 import AiDrawer from "../ai/AiDrawer";
 import StayblzAiOrb from "../ai/StayblzAiOrb";
 import BackButton from "./ui/BackButton";
+import { peekListReturn } from "../listReturn";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
 import { DIRECT_KINDS, SearchSuggestions, useQuickSearch, type Suggestion } from "./community/SearchSuggestions";
@@ -570,7 +571,9 @@ function LayoutFrame() {
     setSearchOpen(false);
     setSuggestOpen(false);
     setNotice("");
-    window.scrollTo(0, 0);
+    const pending = peekListReturn();
+    const href = `${location.pathname}${location.search}`;
+    if (!pending || pending.href !== href) window.scrollTo(0, 0);
   }, [path]);
   useEffect(() => {
     try {
