@@ -5,6 +5,7 @@ import { ApiError } from "../api";
 import { OWNERSHIP_DISCLAIMER } from "../care/api";
 import Modal from "../components/Modal";
 import { community, errorText, type HorseDetail } from "../components/community/api";
+import { papers, paperFileUrl, type HorsePaper } from "../components/community/papers";
 import { useFeatures } from "../features/flags";
 import { clearEmptyDrafts, clearJcProgress, isJockeyClub, jcProgressKey, loadDraft, needsIdentity, nextFiling } from "./filingWizardUtils";
 import {
@@ -42,6 +43,7 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
   const [vault, setVault] = useState<VaultFile[] | null>(null);
   const [hidden, setHidden] = useState(false);
   const [wizard, setWizard] = useState<RegistryForm | null>(null);
+  const [returned, setReturned] = useState<HorsePaper[]>([]);
   const [jcTick, setJcTick] = useState(0);
   const [params, setParams] = useSearchParams();
   const autoOpened = useRef(false);
@@ -76,6 +78,10 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
       .vault(horse.id)
       .then((body) => live && setVault(body.documents ?? []))
       .catch(() => live && setVault([]));
+    papers
+      .list(horse.id)
+      .then((body) => live && setReturned((body.papers ?? []).filter((paper) => paper.kind === "registration")))
+      .catch(() => live && setReturned([]));
     return () => {
       live = false;
     };
@@ -166,6 +172,8 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
                           <small>{progressLine(doc) || "Nothing filled from Stayblz yet"}</small>
                           <span className="dc-meter" aria-hidden="true"><span style={{ width: `${width}%` }} /></span>
                           <small>{feeLine(doc)}</small>
+                          {doc.filing?.papersReceivedAt && <small>Papers received</small>}
+                          {doc.filing?.status === "accepted" && !doc.filing?.papersReceivedAt && <small>Filing accepted</small>}
                         </span>
                       </button>
                       {/transfer/i.test(`${doc.key} ${doc.title}`) && (
@@ -183,6 +191,17 @@ export default function DocumentCenter({ horse, onBreed, onCount }: { horse: Hor
         <Suspense fallback={null}>
           <JockeyClubMessages horse={horse} />
         </Suspense>
+      )}
+      {!needBreed && !open && groups && groups.length > 0 && (
+        <ReturnedPapersPanel
+          horseId={horse.id}
+          forms={groups.flatMap((group) => (Array.isArray(group.documents) ? group.documents : []))}
+          papers={returned}
+          onChange={() => {
+            papers.list(horse.id).then((body) => setReturned((body.papers ?? []).filter((paper) => paper.kind === "registration"))).catch(() => undefined);
+            load();
+          }}
+        />
       )}
       <Vault horseId={horse.id} files={vault} onChange={setVault} />
       <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
@@ -531,7 +550,78 @@ export function SendChoice({ horseName, doc }: { horseName: string; doc: Registr
         </div>
       )}
       {chosen && <Destination horseName={horseName} channel={chosen} note={mailOnly ? (channels[0].notes || "The original certificate must be mailed.") : undefined} />}
+      {doc.submission?.mailUsps && <p className="care-note">USPS: {doc.submission.mailUsps}</p>}
+      {doc.submission?.mailOvernight && <p className="care-note">Overnight / UPS / FedEx: {doc.submission.mailOvernight}</p>}
+      {doc.originalCertificateRequired && <p className="fw-heads-up">{doc.originalCertificateHint || "Mail the original Certificate of Registration to AQHA."}</p>}
     </div>
+  );
+}
+
+function ReturnedPapersPanel({
+  horseId,
+  forms,
+  papers: listed,
+  onChange,
+}: {
+  horseId: string;
+  forms: RegistryForm[];
+  papers: HorsePaper[];
+  onChange: () => void;
+}) {
+  const waiting = forms.filter((doc) => doc.filing?.status === "submitted" || doc.filing?.status === "accepted" || !!doc.filing?.emailedAt);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  async function upload(doc: RegistryForm, file: File) {
+    setBusy(doc.key);
+    setError("");
+    try {
+      await documentCenterApi.uploadPapers(horseId, doc.key, file);
+      onChange();
+    } catch (err) {
+      setError(errorText(err, "The papers could not be uploaded."));
+    } finally {
+      setBusy("");
+    }
+  }
+  if (!listed.length && !waiting.length) return null;
+  return (
+    <section className="dc-returned" aria-labelledby="dc-returned-title">
+      <h3 id="dc-returned-title">Returned papers</h3>
+      {listed.length > 0 ? (
+        <ul className="dc-files">
+          {listed.map((paper) => (
+            <li key={paper.id}>
+              <span>
+                <strong>{paper.label || "Registration papers"}</strong>
+                <small>{paper.file?.name || "Saved on this horse"}</small>
+              </span>
+              {paper.file && <a className="cm-btn cm-btn-sm" href={paperFileUrl(horseId, paper.id, true)} download={paper.file.name}>Download</a>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="care-note">Processed papers show here when AQHA returns them.</p>
+      )}
+      {waiting.map((doc) => (
+        <label key={doc.key} className="cm-btn">
+          {busy === doc.key ? "Uploading…" : `Upload or snap returned papers for ${titleCase(doc.title)}`}
+          <input
+            className="dc-file"
+            type="file"
+            accept="image/*,application/pdf"
+            capture="environment"
+            aria-label={`Upload or snap returned papers for ${titleCase(doc.title)}`}
+            disabled={!!busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void upload(doc, file);
+              event.target.value = "";
+            }}
+          />
+        </label>
+      ))}
+      {error && <p className="cm-error" role="alert">{error}</p>}
+    </section>
   );
 }
 
@@ -585,6 +675,7 @@ export function StatusTracker({ status, filing }: { status: FilingStatus; filing
           {filing?.method !== "email" && filing?.trackingNumber ? `. Tracking ${filing.trackingNumber}` : ""}.
         </p>
       )}
+      {filing?.papersReceivedAt && <p className="care-note">Returned papers received.</p>}
     </div>
   );
 }

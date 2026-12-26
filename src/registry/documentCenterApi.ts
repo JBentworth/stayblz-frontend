@@ -1,4 +1,6 @@
-import { ApiError, api, apiRaw, apiUpload } from "../api";
+import { ApiError, api, apiRaw, apiUpload, clearApiGetCache, getToken } from "../api";
+import { API_BASE } from "../api";
+import type { PrefillPayload } from "./filingPayload";
 
 export type FilingStatus = "draft" | "downloaded" | "signed_uploaded" | "submitted" | "accepted" | "returned";
 export type FilingMethod = "online" | "mail" | "fax" | "email";
@@ -16,6 +18,10 @@ export type RegistryFiling = {
   method?: FilingMethod | null;
   submittedOn?: string | null;
   trackingNumber?: string | null;
+  emailedAt?: string | null;
+  emailedTo?: string | null;
+  papersReceivedAt?: string | null;
+  paperId?: string | null;
   updatedAt?: string | null;
 };
 
@@ -45,14 +51,23 @@ export type RegistryForm = {
     methods?: Array<string | SubmissionChannel>;
     methodTypes?: string[];
     mailAddress?: string | null;
+    mailUsps?: string | null;
+    mailOvernight?: string | null;
     fax?: string | null;
     email?: string | null;
+    maxAttachmentBytes?: number | null;
   } | null;
   fees?: RegistryFee[] | null;
   feeNote?: string | null;
   rush?: { amountUsd?: number; label?: string } | null;
+  cardSurcharge?: string | null;
   prefill?: { total: number; filled: number; missing?: string[] } | null;
   filing?: RegistryFiling | null;
+  foaledYear?: number | null;
+  originalCertificateRequired?: boolean;
+  originalCertificateHint?: string | null;
+  originalCertificateRule?: string | null;
+  signaturesRequired?: number;
 };
 
 export type RegistryGroup = { category: string; documents: RegistryForm[] };
@@ -71,6 +86,38 @@ export type PrefillValues = {
   values: PrefillValue[];
   missing?: string[];
   submission?: { steps?: string[] } | null;
+};
+
+export type SavedSignature = {
+  method: "typed" | "drawn";
+  typedName: string | null;
+  pngBase64: string | null;
+  updatedAt: string;
+};
+
+export type SignatureLoad = {
+  signature: SavedSignature | null;
+  pending: boolean;
+};
+
+export type EmailAqhaResult = {
+  ok: true;
+  emailedTo: string;
+  cc: string | null;
+  replyTo: string | null;
+  filename: string;
+  sentAt: string;
+  savedToHorse: boolean;
+  savedCopy?: { id: string; kind: string; label: string } | null;
+  filing?: RegistryFiling | null;
+  originalCertificateRequired?: boolean;
+  originalCertificateHint?: string | null;
+};
+
+export type ReturnedPaperResult = {
+  paper: { id: string; kind: string; label: string; number?: string; file?: { name?: string; type?: string; size?: number } | null };
+  filing?: RegistryFiling | null;
+  papersPath?: string;
 };
 
 export type VaultType =
@@ -145,7 +192,7 @@ export function sendChannels(doc: RegistryForm): SubmissionChannel[] {
     .map((item) => ({
       ...item,
       to: item.to ?? (item.type === "email" ? doc.submission?.email : null) ?? null,
-      address: item.address ?? (item.type === "mail" ? doc.submission?.mailAddress : null) ?? null,
+      address: item.address ?? (item.type === "mail" ? (doc.submission?.mailUsps || doc.submission?.mailAddress) : null) ?? null,
     }))
     .sort((a, b) => (a.type === "email" ? 0 : 1) - (b.type === "email" ? 0 : 1));
 }
@@ -158,14 +205,76 @@ export function progressLine(doc: RegistryForm) {
 
 const root = (horseId: string) => `/api/my-horses/${horseId}`;
 
+const DEFAULT_PREFILL: PrefillPayload = {
+  proposedNames: [],
+  choices: { rush: false, overnight: null, membership: null },
+  speed: "standard",
+  answers: {},
+  confirmDate: false,
+  owners: [],
+  paymentMethod: null,
+  card: { number: "", exp: "", name: "", zip: "", brand: "visa" },
+  applySignature: false,
+};
+
+async function signatureFetch(method: string, body?: unknown): Promise<SignatureLoad> {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/registry-documents/signature`, {
+      method,
+      credentials: "include",
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "We can't reach Stayblz right now. Check your internet connection and try again.", "network");
+  }
+  let details: Record<string, unknown> = {};
+  try {
+    details = (await res.json()) as Record<string, unknown>;
+  } catch {
+    details = {};
+  }
+  if (res.status === 503 && details.code === "schema_pending") return { signature: null, pending: true };
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      typeof details.error === "string" && details.error.trim() ? details.error : "The saved signature could not be loaded.",
+      typeof details.code === "string" ? details.code : undefined,
+      0,
+      details,
+    );
+  }
+  const signature = details.signature && typeof details.signature === "object" ? (details.signature as SavedSignature) : null;
+  return { signature, pending: false };
+}
+
 export const documentCenterApi = {
   list: (horseId: string) => api.get<RegistryList>(`${root(horseId)}/registry-documents`),
-  prefill: (horseId: string, key: string) =>
+  prefill: (horseId: string, key: string, payload: PrefillPayload = DEFAULT_PREFILL) =>
     apiRaw(`${root(horseId)}/registry-documents/${encodeURIComponent(key)}/prefill`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ choices: { rush: false, overnight: null, membership: null } }),
+      body: JSON.stringify(payload),
     }),
+  emailAqha: (horseId: string, key: string, payload: PrefillPayload) =>
+    api.post<EmailAqhaResult>(`${root(horseId)}/registry-documents/${encodeURIComponent(key)}/email-aqha`, payload, { timeoutMs: 60_000 }),
+  uploadPapers: async (horseId: string, key: string, file: File) => {
+    const res = await apiRaw(`${root(horseId)}/registry-documents/${encodeURIComponent(key)}/papers?name=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+    clearApiGetCache();
+    return (await res.json()) as ReturnedPaperResult;
+  },
+  getSignature: () => signatureFetch("GET"),
+  saveSignature: (body: { method: "typed"; typedName: string } | { method: "drawn"; pngBase64: string }) => signatureFetch("PUT", body),
+  clearSignature: () => signatureFetch("DELETE"),
   setStatus: (horseId: string, key: string, body: { status: FilingStatus; method?: FilingMethod; submittedOn?: string; trackingNumber?: string }) =>
     api.post<{ filing: RegistryFiling }>(`${root(horseId)}/registry-documents/${encodeURIComponent(key)}/status`, body),
   vault: (horseId: string) => api.get<{ documents: VaultFile[] }>(`${root(horseId)}/documents`),
