@@ -270,7 +270,11 @@ export default function App() {
     pathname === "/marketplace" ||
     pathname.startsWith("/auction/catalog") ||
     pathname === "/sale-catalogs";
-  if (loading && !publicFirstPaint) {
+  // Claim Game is signed-in, but a cached session snapshot can open the board
+  // while /api/auth/session is still in flight. Direct /claim-game loads must
+  // not sit on "Opening Stayblz…" for a slow session check.
+  const claimGameFirstPaint = pathname.startsWith("/claim-game") && Boolean(user);
+  if (loading && !publicFirstPaint && !claimGameFirstPaint) {
     return <StartupLoader />;
   }
 

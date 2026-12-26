@@ -668,6 +668,8 @@
   font-variant-numeric: tabular-nums;
 }
 .cg-updated { color: var(--gx-muted); }
+.cg-past-targets { display: grid; gap: 10px; }
+.cg-past-targets summary { cursor: pointer; font-weight: 650; }
 .cg-pick-list, .cg-target-list {
   list-style: none;
   margin: 0;
@@ -874,6 +876,7 @@
 }
 .cg-claim-pill-tail { white-space: nowrap; }
 .cg-entries { display: grid; gap: 14px; min-width: 0; }
+.cg-entries.is-updating .cg-pick-list.is-updating { opacity: 0.55; pointer-events: none; }
 .cg-entries-head { display: grid; gap: 4px; min-width: 0; }
 .cg-entries-head h3, .cg-race-head h3 {
   margin: 0;
@@ -2164,6 +2167,7 @@ html[data-theme="dark"] .cg-page,
 .cg-callout {
   display: grid;
   gap: 6px;
+  align-content: start;
   min-width: 0;
   padding: 10px;
   border-radius: 14px;
