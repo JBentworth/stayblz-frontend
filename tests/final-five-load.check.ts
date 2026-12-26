@@ -22,7 +22,8 @@ test("marketplace splits secondary views and prefetches listings", () => {
   assert.match(page, /lazy\(\(\) => import\("\.\.\/components\/marketplace\/MessageSellerDialog"\)\)/);
   assert.match(page, /lazy\(\(\) => import\("\.\.\/components\/marketplace\/FollowedHorsesTab"\)\)/);
   assert.match(prefetch, /\/api\/marketplace\/listings/);
-  assert.match(app, /prefetchRouteData\("\/marketplace"\)/);
+  assert.match(page, /prefetchRouteData\(`\/marketplace/);
+  assert.doesNotMatch(app, /prefetchRouteData\("\/marketplace"\)/);
 });
 
 test("my horses starts cover photos as soon as the list resolves", () => {

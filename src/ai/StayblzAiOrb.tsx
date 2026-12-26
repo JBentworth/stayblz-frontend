@@ -8,7 +8,7 @@ import AnnaShowcase from "../components/billing/stable/AnnaShowcase";
 import { useStableBilling, type AnnaStatus } from "../components/billing/stable/stableBillingApi";
 import { useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
-import { afterShellIdle } from "../shellIdle";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { assistantApi, ASSISTANT_SEND_FAILED } from "./assistantApi";
 import { captureVideoFrame, compressImageFile, type AssistantImageAttachment } from "./assistantAttach";
 import { cameraErrorMessage, startCamera, stopCamera, type CameraFacing } from "./assistantCamera";
@@ -256,7 +256,7 @@ export default function StayblzAiOrb() {
 
   useEffect(() => {
     let id = 0;
-    const stopIdle = afterShellIdle(() => {
+    const stopIdle = afterShellBadgeIdle(() => {
       void loadReminders(true);
       const tick = () => {
         if (document.hidden) return;

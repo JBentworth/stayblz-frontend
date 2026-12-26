@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { afterShellIdle } from "../shellIdle";
+import { afterShellBadgeIdle } from "../shellIdle";
 import {
   LIVE_TV_TTL_MS,
   loadLiveBroadcasts,
@@ -16,7 +16,7 @@ export function useLiveBroadcasts() {
   useEffect(() => {
     const sync = () => setBroadcasts(peekLiveBroadcasts());
     const stop = subscribeLiveBroadcasts(sync);
-    const stopIdle = afterShellIdle(() => {
+    const stopIdle = afterShellBadgeIdle(() => {
       void loadLiveBroadcasts().then(sync);
     });
     const timer = window.setInterval(() => {

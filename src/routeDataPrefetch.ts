@@ -16,6 +16,20 @@ function once(key: string, run: () => void) {
   run();
 }
 
+function cachedStableHeaders(): Record<string, string> | null {
+  const userId = cachedUserSnapshot()?.id;
+  if (!userId) return null;
+  try {
+    const saved = localStorage.getItem(`stayblz.stable.${userId}`) ?? "";
+    const raw = sessionStorage.getItem(`stayblz.stables.${userId}`) ?? localStorage.getItem(`stayblz.stables.${userId}`);
+    const stables = raw ? (JSON.parse(raw) as Array<{ id?: string }>) : [];
+    const id = stables.some((row) => row?.id === saved) ? saved : stables[0]?.id;
+    return id ? { "X-Stayblz-Stable": id } : null;
+  } catch {
+    return null;
+  }
+}
+
 function storedBreed(): "quarter_horse" | "thoroughbred" {
   try {
     const stored = localStorage.getItem("stayblz.nominations.breed");
@@ -75,6 +89,16 @@ export function prefetchRouteData(href: string) {
       const id = cachedUserSnapshot()?.id;
       if (id) void api.get(`/api/community/people/${id}/horses`).catch(() => undefined);
       void api.get("/api/community/horse-invites").catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path === "/stables") {
+    const headers = cachedStableHeaders();
+    if (!headers) return;
+    once(`stables:${headers["X-Stayblz-Stable"]}`, () => {
+      void api.get("/api/workspaces/members", { headers }).catch(() => undefined);
+      void api.get("/api/workspaces/invitations", { headers }).catch(() => undefined);
     });
     return;
   }

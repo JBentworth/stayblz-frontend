@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { ApiError } from "../api";
@@ -213,7 +214,12 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       if (gone || boot.signal.aborted) return;
       await firstPicks;
       if (gone || boot.signal.aborted) return;
-      await reloadWatch();
+      if (tab === "targets" || tab === "entries") await reloadWatch();
+      else {
+        afterShellBadgeIdle(() => {
+          if (!gone) void reloadWatch();
+        });
+      }
     })();
     return () => {
       gone = true;
@@ -225,6 +231,12 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   useEffect(() => {
     setWatch((current) => (current ? attachWatchPicks(current, pickSources()) : current));
   }, [board.picks, board.nearMisses, picks]);
+
+  useEffect(() => {
+    if (tab !== "targets" && tab !== "entries") return;
+    if (watch !== null || watchMissing) return;
+    void reloadWatch();
+  }, [tab, watch, watchMissing]);
 
   useLayoutEffect(() => {
     void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));

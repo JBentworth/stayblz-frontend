@@ -22,7 +22,7 @@ import {
 import { viewingChat } from "./viewing";
 import { onPresenceChange, presenceState } from "./presence";
 import { claimUnreadPoll, releaseUnreadPoll, setUnreadPollAbort, unreadPollIsOwner } from "./unreadPoll";
-import { afterShellIdle } from "../shellIdle";
+import { afterShellBadgeIdle } from "../shellIdle";
 
 /**
  * Notifications for the whole site: Stayblz Chat (messages, mentions, replies, reactions, requests, friends, groups),
@@ -229,6 +229,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
     const c = new AbortController();
     setLoadError("");
+    const stopIdle = afterShellBadgeIdle(() => {
+    if (c.signal.aborted) return;
     notifyApi
       .settings(c.signal)
       .then((d) => {
@@ -246,7 +248,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         setAlertsUnread(d.unread ?? 0);
       })
       .catch(() => undefined);
+    });
     return () => {
+      stopIdle();
       c.abort();
     };
   }, [signedIn, user?.id, reloadKey]);
@@ -463,7 +467,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       soonTimer = window.setTimeout(load, 250);
     };
     pollSoon.current = soon;
-    idleStop = afterShellIdle(() => {
+    idleStop = afterShellBadgeIdle(() => {
       if (!stopped && unreadPollIsOwner(pollOwner)) void load();
     });
     // Opening an unread chat: one fewer straight away (the check that follows brings the server's exact numbers).

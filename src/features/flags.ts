@@ -322,7 +322,7 @@ function viteCommunityHorseProfile1223On() {
 
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
-    const body = await api.get<Record<string, unknown>>("/api/features", { background: true });
+    const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
     writeStoredFeatureBody(body);
     publish(readFlags(body));
     return cache as FeatureFlags;
@@ -355,6 +355,16 @@ function fallbackFlags(): FeatureFlags {
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
+    const known = lastKnownFeatures();
+    if (known) {
+      publish(known);
+      pending = Promise.resolve(known);
+      // Catalog and other gates paint from last-known flags, then need the fresh answer.
+      void whenRouteReadyPromise().then(() => {
+        void fetchFeatures().catch(() => undefined);
+      });
+      return pending;
+    }
     pending = whenRouteReadyPromise()
       .then(() => fetchFeatures())
       .catch(() => {
@@ -377,7 +387,13 @@ export function reloadFeatures(): Promise<FeatureFlags> {
   cache = null;
   pending = null;
   failed = false;
-  return loadFeatures();
+  pending = fetchFeatures().catch(() => {
+    alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
+    failed = true;
+    pending = null;
+    return fallbackFlags();
+  });
+  return pending;
 }
 
 export function useFeatures(): FeatureFlags {
@@ -428,6 +444,14 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled
   const [gen, setGen] = useState(0);
   useEffect(() => {
     let live = true;
+    const hear = (next: FeatureFlags) => {
+      if (!live) return;
+      setFlags(next);
+      setReady(true);
+      setSettled(true);
+      setFailedNow(false);
+    };
+    listeners.add(hear);
     loadFeatures().then((next) => {
       if (!live) return;
       const bad = featuresRequestFailed();
@@ -440,6 +464,7 @@ export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled
     });
     return () => {
       live = false;
+      listeners.delete(hear);
     };
   }, [gen]);
   return {

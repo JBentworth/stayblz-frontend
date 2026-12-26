@@ -100,7 +100,7 @@ export default function StableBilling() {
             return body;
           })
         : Promise.resolve(null),
-    [billing, allowed, overviewKey],
+    [billing.stableId, allowed, overviewKey],
     () => (allowed ? peekVisit(overviewKey) ?? null : null),
   );
 

@@ -48,7 +48,7 @@ import {
   type TabId,
 } from "./tabBar";
 import { AiProvider } from "../ai/context";
-import { afterShellIdle } from "../shellIdle";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { holdRouteReady, markRouteReady, whenRouteReady } from "../routeReady";
 import { noteNavigationIntent } from "../lazyPages";
 import { preloadForPath } from "../routePreload";
@@ -398,7 +398,7 @@ function useClaimLive() {
   const [live, setLive] = useState<boolean | null>(null);
   useEffect(() => {
     let gone = false;
-    const stopIdle = afterShellIdle(() => {
+    const stopIdle = afterShellBadgeIdle(() => {
       api
         .get<unknown>("/api/claim-game/status", { background: true })
         .then((body) => {

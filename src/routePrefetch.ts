@@ -50,7 +50,7 @@ export function prefetchNavChunks() {
     prefetchPath(NAV_PATHS[next++]);
     idle(step);
   };
-  window.setTimeout(() => idle(step), 400);
+  window.setTimeout(() => idle(step), 1600);
 }
 
 let bound = false;
