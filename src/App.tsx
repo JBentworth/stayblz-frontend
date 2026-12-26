@@ -78,6 +78,7 @@ const PayLink = page(() => import("./pages/PayLink"));
 const StableBilling = page(() => import("./pages/StableBilling"));
 const Reproduction = page(() => import("./pages/Reproduction"));
 const ReproShare = page(() => import("./pages/ReproShare"));
+const FoalingTracker = page(() => import("./pages/FoalingTracker"));
 const PastPerformances = page(() => import("./pages/PastPerformances"));
 const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
@@ -373,6 +374,8 @@ export default function App() {
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/repro/share/:token" element={<ReproShare />} />
+        <Route path="/foaling-tracker" element={<FoalingTracker />} />
+        <Route path="/foaling-tracker/:token" element={<FoalingTracker />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
         <Route path="/nominations/*" element={<NominationsSignedOut />} />
@@ -399,6 +402,8 @@ export default function App() {
       <Route path="/signup" element={<SignedInHome />} />
       <Route path="/faq" element={<FAQ />} />
       <Route path="/repro/share/:token" element={<ReproShare />} />
+      <Route path="/foaling-tracker" element={<FoalingTracker />} />
+      <Route path="/foaling-tracker/:token" element={<FoalingTracker />} />
       <Route path="/status" element={<ServiceStatus />} />
       <Route path="/terms" element={<Legal kind="terms" />} />
       <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />

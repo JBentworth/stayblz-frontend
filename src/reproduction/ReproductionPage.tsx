@@ -12,6 +12,10 @@ import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, sh
 import FoalingBilling from "./FoalingBilling";
 import FoalingCalendar from "./FoalingCalendar";
 import ReproCalendar from "./ReproCalendar";
+import ClientBadge from "./ClientBadge";
+import ClientSharePanel from "./ClientSharePanel";
+import OwnershipFilter from "./OwnershipFilter";
+import { mareMatchesOwnership, type OwnershipFilter as OwnershipFilterId } from "./ownership";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
 import { enrollableMares } from "./enrollMares";
@@ -357,6 +361,7 @@ export default function ReproductionPage() {
           selectedId={params.get("pregnancy")}
           api={api}
           staff={active?.role === "owner" || active?.role === "manager"}
+          stableId={stableId}
           boardView={boardView}
           foalingEvents={foalingEvents}
           foalingSchedule={foalingSchedule}
@@ -655,6 +660,9 @@ function MaresView({
               <div>
                 <h3>{mare.horseName}</h3>
                 <HorsePedigreeLine horse={mare} />
+                <div className="rp-pills">
+                  <ClientBadge ownership={mare.ownership} clientName={mare.clientName} />
+                </div>
                 <p className="rp-muted">{mare.ownership === "client" ? mare.clientName || "Client" : "Stable"} · {ROLE_LABEL[mare.role]}</p>
                 {facts.length ? (
                   <div className="rp-mare-facts">
@@ -918,6 +926,7 @@ function FoalingView({
   selectedId,
   api,
   staff,
+  stableId,
   boardView,
   foalingEvents,
   foalingSchedule,
@@ -931,6 +940,7 @@ function FoalingView({
   selectedId: string | null;
   api: ReturnType<typeof useReproApi>;
   staff: boolean;
+  stableId: string;
   boardView: "list" | "calendar";
   foalingEvents: ReproCalEvent[];
   foalingSchedule: FoalingScheduleRow[];
@@ -944,7 +954,23 @@ function FoalingView({
   const [conceptionDate, setConceptionDate] = useState(todayDay());
   const [stallionId, setStallionId] = useState("");
   const [stallionName, setStallionName] = useState("");
-  const active = pregnancies.filter((item) => item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled");
+  const [ownership, setOwnership] = useState<OwnershipFilterId>("all");
+  const [shareOpen, setShareOpen] = useState(false);
+  const maresByHorse = useMemo(() => new Map(mares.map((mare) => [mare.memberHorseId, mare])), [mares]);
+  const visibleMares = mares.filter((mare) => mareMatchesOwnership(mare, ownership));
+  const visibleHorseIds = new Set(visibleMares.map((mare) => mare.memberHorseId));
+  const active = pregnancies.filter((item) => {
+    if (!(item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled")) return false;
+    return visibleHorseIds.has(item.carryingHorseId);
+  });
+  const visibleEvents = foalingEvents.filter((event) => mareMatchesOwnership(maresByHorse.get(event.mareId) ?? { ownership: event.ownership }, ownership));
+  const visibleSchedule = foalingSchedule.filter((row) => {
+    const mare = maresByHorse.get(row.mareId);
+    if (mare) return mareMatchesOwnership(mare, ownership);
+    if (ownership === "all") return true;
+    if (ownership === "client") return row.clientMare;
+    return !row.clientMare;
+  });
 
   useEffect(() => {
     if (!openId) {
@@ -956,17 +982,30 @@ function FoalingView({
 
   return (
     <>
+      <div className="rp-foaling-toolbar">
+        <OwnershipFilter value={ownership} onChange={setOwnership} />
+        <button type="button" className="rp-btn is-primary" onClick={() => setShareOpen(true)}>Share with Client</button>
+      </div>
       <BoardToggle view={boardView} calendarLabel="Foaling Calendar" onView={onBoardView} />
-      {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} /> : (
+      {shareOpen ? (
+        <ClientSharePanel
+          stableId={stableId}
+          mares={mares}
+          pregnancies={pregnancies}
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+        />
+      ) : null}
+      {boardView === "calendar" ? <FoalingCalendar events={visibleEvents} schedule={visibleSchedule} today={today} /> : (
       <>
       <section className="rp-card gx-glass">
-        <h2>Open a pregnancy</h2>
+        <h2>Record a pregnancy</h2>
         <div className="rp-fields">
           <div className="rp-field">
             <label htmlFor="rp-carry">Carrying mare</label>
             <select id="rp-carry" value={carryingHorseId} onChange={(e) => setCarryingHorseId(e.target.value)}>
               <option value="">Choose mare</option>
-              {mares.map((mare) => <option key={mare.memberHorseId} value={mare.memberHorseId}>{mare.horseName}</option>)}
+              {visibleMares.map((mare) => <option key={mare.memberHorseId} value={mare.memberHorseId}>{mare.horseName}</option>)}
             </select>
           </div>
           <div className="rp-field"><label htmlFor="rp-conc">Conception date</label><input id="rp-conc" type="date" value={conceptionDate} onChange={(e) => setConceptionDate(e.target.value)} /></div>
@@ -1007,6 +1046,9 @@ function FoalingView({
               <div className="rp-row">
                 <div>
                   <h3>{names.get(preg.carryingHorseId) ?? "Mare"}</h3>
+                  <div className="rp-pills">
+                    <ClientBadge ownership={mare?.ownership} clientName={mare?.clientName} />
+                  </div>
                   <p className="rp-muted">
                     {preg.donorHorseId ? `Genetic dam ${names.get(preg.donorHorseId) ?? "donor"} · ` : ""}
                     {actualStallionName(preg.stallionName) ? `In foal to ${actualStallionName(preg.stallionName)}` : "Stallion not set yet"} · {PREGNANCY_STATE_LABEL[preg.status]}
@@ -1019,7 +1061,7 @@ function FoalingView({
                   )}
                   {preg.status !== "foaled" ? <div className="rp-progress" aria-hidden="true"><span style={{ width: `${progress.pct}%` }} /></div> : null}
                 </div>
-                <button type="button" className="rp-btn" onClick={() => setOpenId(preg.id)}>Details</button>
+                <button type="button" className="rp-btn" onClick={() => setOpenId(preg.id)}>View Details</button>
               </div>
             </li>
           );
@@ -1154,7 +1196,7 @@ function PregnancyDetail({
             </button>
           ) : null}
           {detail.foaling.createdMemberHorseId ? (
-            <Link className="rp-btn is-primary" to={`/inventory/${detail.foaling.createdMemberHorseId}`}>Open foal in inventory</Link>
+            <Link className="rp-btn is-primary" to={`/inventory/${detail.foaling.createdMemberHorseId}`}>View foal in inventory</Link>
           ) : (
             <>
               <div className="rp-field">

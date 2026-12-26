@@ -694,11 +694,12 @@ export function firstFoalingMonth(events: ReproCalEvent[], today: string): strin
 }
 
 export function foalingChipLabel(event: ReproCalEvent): string {
-  if (event.kind === "live_foaling") return `${event.mareName} · LIVE`;
-  if (event.kind === "reminder_10") return `${event.mareName} · 10-day`;
-  if (event.kind === "reminder_3") return `${event.mareName} · 3-day`;
-  if (event.kind === "foaled") return `${event.mareName} · Foaled`;
-  return event.mareName;
+  const client = event.ownership === "client" ? " · Client" : "";
+  if (event.kind === "live_foaling") return `${event.mareName}${client} · LIVE`;
+  if (event.kind === "reminder_10") return `${event.mareName}${client} · 10-day`;
+  if (event.kind === "reminder_3") return `${event.mareName}${client} · 3-day`;
+  if (event.kind === "foaled") return `${event.mareName}${client} · Foaled`;
+  return `${event.mareName}${client}`;
 }
 
 export function nextEventDay(events: ReproCalEvent[], today: string): string {

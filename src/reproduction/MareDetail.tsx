@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../workspace";
 import { useReproApi } from "./api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import ClientBadge from "./ClientBadge";
 import {
   calendarDay,
   cleanDays,
@@ -204,9 +205,12 @@ export default function MareDetail({ horseId }: { horseId: string }) {
           <p className="rp-kicker">Mare detail</p>
           <h1>{mare.horseName}</h1>
           <HorsePedigreeLine horse={mare} wrap />
+          <div className="rp-pills">
+            <ClientBadge ownership={mare.ownership} clientName={mare.clientName} />
+          </div>
           <p>
             {ROLE_LABEL[mare.role]} · {STATUS_LABEL[mare.reproductiveStatus]}
-            {mare.ownership === "client" && mare.clientName ? ` · ${mare.clientName}` : " · Stable-owned"}
+            {mare.ownership === "client" ? ` · ${mare.clientName || "Client mare"}` : " · Stable-owned"}
           </p>
           <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
         </div>
@@ -862,7 +866,7 @@ function PregnancyCard({
           </button>
         </div>
       ) : null}
-      <Link className="rp-btn" to={`/workspace/reproduction?tab=foaling&pregnancy=${pregnancy.id}`}>Open foaling board</Link>
+      <Link className="rp-btn" to={`/workspace/reproduction?tab=foaling&pregnancy=${pregnancy.id}`}>View foaling board</Link>
     </section>
   );
 }

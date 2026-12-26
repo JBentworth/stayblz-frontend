@@ -172,6 +172,58 @@
 .rp-pill.is-warn { background: color-mix(in srgb, #c2410c 18%, transparent); }
 .rp-pill.is-ok { background: color-mix(in srgb, #047857 18%, transparent); }
 .rp-pill.is-client { background: color-mix(in srgb, #1d4ed8 16%, transparent); }
+.rp-own-filter,
+.rp-foaling-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.rp-foaling-toolbar { justify-content: space-between; }
+.rp-share-results .rp-row { width: 100%; text-align: left; }
+.rp-share-mare,
+.rp-share-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+}
+.rp-share-mare span { display: grid; gap: 2px; }
+.rp-share-link { display: grid; gap: 8px; }
+.rp-share-tracker { width: min(760px, 100%); }
+.rp-share-stable { display: grid; gap: 12px; }
+.rp-share-mare-card { display: grid; gap: 12px; }
+.rp-share-mare-head {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.rp-share-mare-photo {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--gx-muted) 18%, transparent);
+}
+.rp-share-mare-photo.is-empty { display: block; }
+.rp-share-checkin { display: grid; gap: 8px; }
+.rp-share-checkin-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.rp-share-checkin-photos img,
+.rp-share-camera {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #0b1220;
+}
+.rp-share-mare-card h3,
+.rp-share-mare-card h4,
+.rp-share-stable h2 { margin: 0; }
 .rp-schedule { display: grid; gap: 12px; }
 .rp-schedule-filters {
   display: grid;

@@ -168,12 +168,28 @@ export function useReproApi(stableId: string) {
     logFoalingService: (body: Record<string, unknown>) => post<{ charge: unknown }>("/foaling-billing/services", body),
     foalingCharges: (memberHorseId?: string, signal?: AbortSignal) =>
       get<unknown>(`/foaling-billing/charges${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),
+    clientShares: (signal?: AbortSignal) => get<unknown>("/client-shares", signal),
+    lookupShareMembers: (q: string, signal?: AbortSignal) =>
+      get<unknown>(`/client-shares/lookup-members?q=${encodeURIComponent(q)}`, signal),
+    createClientShare: (body: Record<string, unknown>) =>
+      post<{ share: unknown; sharePath: string; noticeSent: boolean }>("/client-shares", body),
+    patchClientShare: (id: string, body: Record<string, unknown>) =>
+      patch<{ share: unknown }>(`/client-shares/${encodeURIComponent(id)}`, body),
+    revokeClientShare: (id: string) => del<{ ok: true; share: unknown }>(`/client-shares/${encodeURIComponent(id)}`),
   };
   }, [stableId]);
 }
 
 export async function loadPublicReport(token: string, signal?: AbortSignal) {
   return api.get<{ report: PublicReport }>(`/api/reproduction/share/${encodeURIComponent(token)}`, { signal });
+}
+
+export async function loadSharedFoalingTracker(signal?: AbortSignal) {
+  return api.get<unknown>("/api/reproduction/shared-foaling-tracker", { signal });
+}
+
+export async function loadSharedFoalingTrackerByToken(token: string, signal?: AbortSignal) {
+  return api.get<unknown>(`/api/reproduction/shared-foaling-tracker/token/${encodeURIComponent(token)}`, { signal });
 }
 
 export function publicMediaUrl(token: string, mediaId: string) {
