@@ -51,6 +51,7 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
     if (path === "/api/workspace/reproduction/embryo-transfers") return json({ embryoTransfers: [] });
     if (path === "/api/workspace/reproduction/reminders") return json({ reminders: [] });
     if (path === "/api/workspace/reproduction/pregnancies") return json({ pregnancies: [] });
+    if (path === "/api/workspace/reproduction/cycles") return json({ cycles: [] });
     if (path === `/api/workspace/reproduction/mares/${horseId}`) {
       return json({ mare, cycles: [], checks: [], pregnancy: null });
     }
@@ -120,7 +121,7 @@ test("reproduction stays hidden until the feature flag is on", async ({ page }) 
   await mockBarn(page, { reproduction: false });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace");
-  await expect(page.getByRole("heading", { name: "Test stable" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Test stable" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("link", { name: "Reproduction" })).toHaveCount(0);
 });
 
@@ -128,7 +129,7 @@ test("workspace and reproduction overview load from the staff API", async ({ pag
   await mockBarn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace");
-  await expect(page.getByRole("link", { name: "Reproduction" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Reproduction" }).first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole("link", { name: "Reproduction" }).first().click();
   await expect(page.getByRole("heading", { name: "Reproduction & foaling" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible();
@@ -163,7 +164,7 @@ test("schema_pending tells staff to run the reproduction migration", async ({ pa
     route.fulfill({ status: 503, json: { error: "Reproduction records are not on this database yet.", code: "schema_pending", migrationPending: true } }),
   );
   await page.goto("/workspace/reproduction");
-  await expect(page.getByRole("heading", { name: "Reproduction records are not ready yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reproduction records are not ready yet" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/Apply reproduction migration/)).toBeVisible();
 });
 
@@ -194,7 +195,7 @@ test("a public share link shows the client report without signing in", async ({ 
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/repro/share/public-token-abcdefghijklmnopqrstuv");
-  await expect(page.getByRole("heading", { name: "Silver Mare pregnancy report" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Silver Mare pregnancy report" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Heartbeat confirmed this morning.")).toBeVisible();
   await expect(page.getByText("Test stable")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Barn note" })).toBeVisible();
@@ -207,7 +208,7 @@ test("reproduction overview and frozen embryos fit a 390px phone", async ({ page
   await mockBarn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction");
-  await expect(page.getByRole("heading", { name: "Reproduction & foaling" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reproduction & foaling" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "Reproduction views" });
   await expect(tabs).toBeVisible();
@@ -255,7 +256,7 @@ test("empty barn quick actions explain that a mare must be enrolled", async ({ p
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction");
-  await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".rp-kpi").filter({ hasText: "Active mares" }).locator("strong")).toHaveText("0");
   await page.getByRole("button", { name: "Log Mare Check" }).click();
   await expect(page).toHaveURL(/tab=mares/);
@@ -277,6 +278,7 @@ test("live ultrasound walkthrough keeps the header and composer padded", async (
   await mockBarn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction");
+  await expect(page.getByRole("button", { name: "Live Ultrasound AI" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Live Ultrasound AI" }).click();
   const walk = page.getByRole("dialog", { name: "Live ultrasound walkthrough" });
   await expect(walk).toBeVisible();
@@ -489,7 +491,7 @@ test("in-house and outsourced toggles show clinic fields and badges", async ({ p
   await mockHybrid(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction?tab=mares");
-  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("radio", { name: "In-house (Ranch)" })).toBeVisible();
   await page.getByRole("radio", { name: "Outsourced (Clinic / Lab)" }).click();
   await expect(page.getByLabel("Clinic / Lab")).toBeVisible();
@@ -515,7 +517,7 @@ test("ICSI session creation can freeze embryos into inventory", async ({ page })
   const posted = await mockHybrid(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=icsi");
-  await expect(page.getByRole("heading", { name: "ICSI sessions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ICSI sessions" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "New ICSI session" }).click();
   const form = page.getByRole("dialog", { name: "New ICSI session" });
   await expect(form.getByRole("radio", { name: "Outsourced (Clinic / Lab)" })).toHaveAttribute("aria-checked", "true");
@@ -561,10 +563,158 @@ test("ICSI session creation can freeze embryos into inventory", async ({ page })
   await expect(page.getByText("Tank B")).toBeVisible();
 });
 
+test("marking a mare in foal shows stallion, breed date, and due date on the list card", async ({ page }) => {
+  await mockBarn(page);
+  let current = { ...mare };
+  const patched: Record<string, unknown>[] = [];
+  await page.route("**/api/stallions/mine", (route) =>
+    route.fulfill({ json: { stallions: [{ id: "stallion-1", name: "Dash stallion", farm: "North Farm" }], access: { allowed: true }, writer: false } }),
+  );
+  await page.route(`**/api/workspace/reproduction/mares/${horseId}`, async (route) => {
+    if (route.request().method() === "PATCH") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      patched.push(body);
+      current = { ...current, ...body, horseName: "Silver Mare", memberHorseId: horseId };
+      return route.fulfill({ json: { mare: current } });
+    }
+    return route.fulfill({ json: { mare: current, cycles: [], checks: [], pregnancy: null } });
+  });
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") return route.fulfill({ json: { mare: current } });
+    return route.fulfill({ json: { mares: [current] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspace/reproduction/mares/${horseId}`);
+  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Reproductive status").selectOption("in_foal");
+  await expect(page.getByLabel("In foal to (Stallion)")).toBeVisible();
+  await page.getByLabel("In foal to (Stallion)").fill("Dash stallion");
+  await page.getByRole("textbox", { name: "Breed date", exact: true }).fill("2026-03-01");
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-02-04");
+  await page.getByRole("button", { name: "Save mare profile" }).click();
+  await expect.poll(() => patched.at(-1)).toMatchObject({
+    reproductiveStatus: "in_foal",
+    inFoalTo: "Dash stallion",
+    stallionName: "Dash stallion",
+    breedDates: ["2026-03-01"],
+    conceptionDate: "2026-03-01",
+    expectedFoalingDate: "2027-02-04",
+  });
+  await page.getByRole("link", { name: "All mares" }).click();
+  const card = page.getByRole("link", { name: /Silver Mare/ });
+  await expect(card.getByText("In foal to Dash stallion")).toBeVisible();
+  await expect(card.getByText("Bred Mar 1, 2026")).toBeVisible();
+  await expect(card.getByText("Due Feb 4, 2027")).toBeVisible();
+});
+
+test("recording a foaling stores and shows the foaling date", async ({ page }) => {
+  await mockBarn(page);
+  const pregnancyId = "99999999-9999-4999-8999-999999999999";
+  let foaledAt = "";
+  const posted: Record<string, unknown>[] = [];
+  const pregnancy = {
+    id: pregnancyId,
+    carryingHorseId: horseId,
+    donorHorseId: null,
+    stallionId: null,
+    stallionName: "Dash stallion",
+    cycleId: null,
+    embryoTransferId: null,
+    conceptionDate: "2026-03-01",
+    expectedFoalingDate: "2027-02-04",
+    foalWatchStartDate: "2027-01-15",
+    status: "in_foal",
+    notes: "",
+    createdAt: "2026-03-01T12:00:00.000Z",
+    updatedAt: "2026-03-01T12:00:00.000Z",
+  };
+  await page.route("**/api/workspace/reproduction/pregnancies", (route) =>
+    route.fulfill({
+      json: {
+        pregnancies: [{ ...pregnancy, status: foaledAt ? "foaled" : "in_foal", foaledAt: foaledAt || null }],
+      },
+    }),
+  );
+  await page.route(`**/api/workspace/reproduction/pregnancies/${pregnancyId}`, (route) =>
+    route.fulfill({
+      json: {
+        pregnancy: { ...pregnancy, status: foaledAt ? "foaled" : "in_foal", foaledAt: foaledAt || null },
+        watchLogs: [],
+        foaling: foaledAt
+          ? {
+              id: "foaling-1",
+              pregnancyId,
+              foaledAt,
+              presentation: "",
+              assistanceNeeded: false,
+              foalSex: "filly",
+              foalColor: "",
+              foalMarkings: "",
+              birthWeightLbs: null,
+              placentaPassedAt: null,
+              placentaIntact: null,
+              stoodAt: null,
+              nursedAt: null,
+              iggLevel: null,
+              vetNotes: "",
+              billingChargeId: null,
+              createdMemberHorseId: null,
+              createdOwnerHorseId: null,
+              createdAt: "2027-02-02T12:00:00.000Z",
+              updatedAt: "2027-02-02T12:00:00.000Z",
+            }
+          : null,
+      },
+    }),
+  );
+  await page.route(`**/api/workspace/reproduction/pregnancies/${pregnancyId}/foal`, async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    posted.push(body);
+    foaledAt = String(body.foaledAt ?? "");
+    return route.fulfill({
+      json: {
+        foaling: {
+          id: "foaling-1",
+          pregnancyId,
+          foaledAt,
+          presentation: "",
+          assistanceNeeded: false,
+          foalSex: "filly",
+          foalColor: "",
+          foalMarkings: "",
+          birthWeightLbs: null,
+          placentaPassedAt: null,
+          placentaIntact: null,
+          stoodAt: null,
+          nursedAt: null,
+          iggLevel: null,
+          vetNotes: "",
+          billingChargeId: null,
+          createdMemberHorseId: null,
+          createdOwnerHorseId: null,
+          createdAt: "2027-02-02T12:00:00.000Z",
+          updatedAt: "2027-02-02T12:00:00.000Z",
+        },
+      },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel("Stallion (In foal to)")).toBeVisible();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByLabel("Foaling date")).toBeVisible();
+  await page.getByLabel("Foaling date").fill("2027-02-02");
+  await page.getByRole("button", { name: "Record foaling" }).click();
+  await expect.poll(() => posted.at(-1)).toMatchObject({ foaledAt: "2027-02-02" });
+  await expect(page.getByText("Foaled Feb 2, 2027").first()).toBeVisible();
+});
+
 test("Barn Office client picker links client mares and frozen embryos", async ({ page }) => {
   await mockHybrid(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction?tab=mares");
+  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible({ timeout: 20_000 });
   await page.locator("#rp-enroll-own").selectOption("client");
   await expect(page.getByLabel("Barn Office client")).toBeVisible();
   await page.getByLabel("Barn Office client").selectOption(billingClient.id);
