@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Modal from "../components/Modal";
-import { api } from "../api";
+import { ApiError, api } from "../api";
+import { fmtDateTime } from "../appTime";
 import type { HorseDetail } from "../components/community/api";
-import { documentCenterApi, titleCase, type FilingMethod, type RegistryForm } from "./documentCenterApi";
+import { documentCenterApi, titleCase, type EmailAqhaResult, type FilingMethod, type RegistryForm } from "./documentCenterApi";
+import { filingPayload, type PaymentMethod } from "./filingPayload";
 import { GlassDate } from "./DocumentCenter";
 import {
   JOCKEY_CLUB_IR,
@@ -11,6 +13,8 @@ import {
   clearJcProgress,
   draftHasWork,
   jcSurface,
+  mailOvernight,
+  mailUsps,
   openJockeyClubWindow,
   copyRows,
   fieldInput,
@@ -48,10 +52,8 @@ import {
 const ANGLE_LABEL = { front: "Front", rear: "Rear", left: "Left side", right: "Right side" } as const;
 
 /**
- * One decision per screen. AQHA paper forms end in a download the owner signs and sends.
- * Thoroughbreds finish in Jockey Club Interactive Registration. Stayblz never submits.
- * A drawn signature is offered only when AQHA has said that form accepts one.
- * https://www.aqha.com/-/aqha-rolls-out-docusign
+ * One decision per screen. AQHA forms are filled, signed in Stayblz, then printed
+ * for mail or emailed to AQHA. Thoroughbreds finish in Jockey Club Interactive Registration.
  */
 export default function FilingWizard({
   horse,
@@ -75,18 +77,31 @@ export default function FilingWizard({
   const saved = loadDraft(horse.id, doc.key);
   const [index, setIndex] = useState(() => Math.min(saved?.index ?? 0, steps.length - 1));
   const [speed, setSpeed] = useState(saved?.speed ?? "");
-  const [payment, setPayment] = useState<"" | "hand">(saved?.payment ?? "");
+  const [payment, setPayment] = useState<"" | "hand" | PaymentMethod>(saved?.payment ?? "");
   const [answers, setAnswers] = useState<Record<string, string>>(saved?.answers ?? {});
+  const [proposedNames, setProposedNames] = useState<string[]>(() => {
+    const names = saved?.proposedNames ?? [];
+    return [names[0] ?? "", names[1] ?? "", names[2] ?? ""];
+  });
+  const [owners, setOwners] = useState<{ name: string }[]>(() => {
+    if (saved?.owners?.length) return saved.owners;
+    const listed = (horse.owners ?? []).filter((owner) => owner.status !== "pending").map((owner) => ({ name: owner.name }));
+    return listed.length ? listed : [{ name: horse.owner?.name ?? "" }];
+  });
   const [ir] = useState(saved?.ir ?? false);
-  const [card, setCard] = useState({ number: "", expiry: "", cvc: "", name: "" });
+  const [card, setCard] = useState({ number: "", expiry: "", cvc: "", name: "", zip: "" });
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState("");
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [signedBytes, setSignedBytes] = useState<Uint8Array | null>(null);
+  const [applySignature, setApplySignature] = useState(false);
   const [toast, setToast] = useState("");
   const [discardOpen, setDiscardOpen] = useState(false);
   const [roster, setRoster] = useState<{ who: string; signed: boolean }[]>([]);
   const [sendMethod, setSendMethod] = useState<"" | "email" | "mail">("");
+  const [emailResult, setEmailResult] = useState<EmailAqhaResult | null>(null);
+  const [emailError, setEmailError] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
   const jc = isJockeyClub(registry);
   const step = steps[index] ?? steps[0];
   const email = filingEmail(doc, registry);
@@ -94,8 +109,8 @@ export default function FilingWizard({
   useEffect(() => {
     // Opening the wizard must not create a draft. The first save is the step after the first screen.
     if (index < 1) return;
-    saveDraft(horse.id, doc.key, { index, speed, payment, answers, ir });
-  }, [answers, doc.key, horse.id, index, ir, payment, speed]);
+    saveDraft(horse.id, doc.key, { index, speed, payment, answers, proposedNames, owners, ir });
+  }, [answers, doc.key, horse.id, index, ir, owners, payment, proposedNames, speed]);
 
   const skipped = useRef("");
   useEffect(() => {
@@ -107,9 +122,19 @@ export default function FilingWizard({
     setIndex((current) => current + 1);
   }, [index, photos, step.id]);
 
+  const payloadKey = JSON.stringify({ answers, card: payment === "card" ? card : null, owners, payment, proposedNames, speed });
+  const payloadReady = useRef(payloadKey);
+  useEffect(() => {
+    if (payloadReady.current === payloadKey) return;
+    payloadReady.current = payloadKey;
+    setPdfBytes(null);
+    setSignedBytes(null);
+    setApplySignature(false);
+  }, [payloadKey]);
+
   useEffect(() => {
     if (step.id !== "sign" || pdfBytes) return;
-    void ensurePdf();
+    void ensurePdf(false);
   }, [pdfBytes, step.id]);
 
   const draftStarted = index > 0 || draftHasWork(saved);
@@ -122,6 +147,12 @@ export default function FilingWizard({
     setSpeed("");
     setPayment("");
     setAnswers({});
+    setProposedNames(["", "", ""]);
+    setOwners([{ name: horse.owner?.name ?? "" }]);
+    setCard({ number: "", expiry: "", cvc: "", name: "", zip: "" });
+    setPdfBytes(null);
+    setSignedBytes(null);
+    setApplySignature(false);
     setDiscardOpen(false);
     onDiscarded?.();
   }
@@ -183,47 +214,64 @@ export default function FilingWizard({
     }
   }
 
-  async function ensurePdf() {
-    if (signedBytes) return signedBytes;
-    if (pdfBytes) return pdfBytes;
-    const res = await documentCenterApi.prefill(horse.id, doc.key);
+  function payload(sign: boolean) {
+    return filingPayload({
+      proposedNames,
+      speed,
+      answers,
+      owners,
+      paymentMethod: payment,
+      card,
+      applySignature: sign,
+      confirmDate: true,
+    });
+  }
+
+  async function ensurePdf(sign = applySignature) {
+    if (sign && signedBytes) return signedBytes;
+    if (!sign && pdfBytes) return pdfBytes;
+    const res = await documentCenterApi.prefill(horse.id, doc.key, payload(sign));
     const type = res.headers.get("content-type") || "";
     if (!type.includes("pdf")) {
       setNote("This form is filed on the registry site. The values are ready to copy.");
       return null;
     }
     let bytes = new Uint8Array(await res.arrayBuffer());
-    if (payment !== "hand" && card.number) bytes = await stampCard(bytes, card);
-    setPdfBytes(bytes);
+    if (payment === "card" && card.number) bytes = await stampCard(bytes, card);
+    if (sign) {
+      setSignedBytes(bytes);
+      setApplySignature(true);
+    } else {
+      setPdfBytes(bytes);
+    }
     return bytes;
   }
 
-  async function sharePdf(stay = false) {
-    const bytes = await ensurePdf();
-    if (!bytes) return false;
-    const file = pdfFile(bytes, doc.title);
-    const text = `Please file the attached form for ${horse.name}. Stayblz does not submit it.`;
-    const payload = { files: [file], title: `${horse.name} ${titleCase(doc.title)}`, text };
-    if (navigator.canShare?.(payload)) {
-      try {
-        await navigator.share(payload);
-        setNote("");
-        if (!stay) advance();
-        return true;
-      } catch {
-        return false;
-      }
-    }
-    downloadBlob(file);
-    setNote("Attach the PDF you just downloaded.");
-    return false;
-  }
-
   function downloadForInk() {
-    void ensurePdf().then((bytes) => {
+    void ensurePdf(applySignature || !!signedBytes).then((bytes) => {
       if (!bytes) return;
       downloadBlob(pdfFile(bytes, doc.title));
     });
+  }
+
+  async function sendEmail() {
+    if (emailBusy) return;
+    setSendMethod("email");
+    setEmailBusy(true);
+    setEmailError("");
+    try {
+      const result = await documentCenterApi.emailAqha(horse.id, doc.key, payload(true));
+      setEmailResult(result);
+      setApplySignature(true);
+      onSubmitted("submitted", "email");
+      clearDraft(horse.id, doc.key);
+      setToast("Sent to AQHA");
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : "The email could not be sent. Try again or print and mail the form.";
+      setEmailError(message);
+    } finally {
+      setEmailBusy(false);
+    }
   }
 
   async function sharePhotos() {
@@ -259,9 +307,11 @@ export default function FilingWizard({
 
   const total = Math.max(1, steps.length - 1);
   const place = Math.min(index + 1, total);
-  const mail = doc.submission?.mailAddress || "";
+  const mail = mailUsps(doc);
+  const overnight = mailOvernight(doc);
   const checklist = [
-    /transfer|corrected/i.test(doc.key) ? "Include the original Certificate of Registration." : "",
+    doc.originalCertificateRequired ? (doc.originalCertificateHint || "Mail the original Certificate of Registration to AQHA with this form.") : "",
+    !doc.originalCertificateRequired && /transfer|corrected|name_change/i.test(doc.key) ? "Include the original Certificate of Registration." : "",
   ].filter((item): item is string => !!item);
 
   useEffect(() => {
@@ -307,6 +357,12 @@ export default function FilingWizard({
             onYes={advance}
           />
         )}
+        {step.id === "owners" && (
+          <OwnersStep owners={owners} onChange={setOwners} onNext={advance} />
+        )}
+        {step.id === "names" && (
+          <NameChoices names={proposedNames} onChange={setProposedNames} onNext={advance} />
+        )}
         {step.id === "field" && (
           <FieldQuestion
             label={step.field || step.label}
@@ -322,19 +378,25 @@ export default function FilingWizard({
             card={card}
             chosen={payment}
             onCard={setCard}
-            onHand={() => { setPayment("hand"); setCard({ number: "", expiry: "", cvc: "", name: "" }); holdThen(advance); }}
-            onUse={() => { setPayment(""); holdThen(advance); }}
+            onHand={() => { setPayment("hand"); setCard({ number: "", expiry: "", cvc: "", name: "", zip: "" }); holdThen(advance); }}
+            onAccount={(method) => { setPayment(method); setCard({ number: "", expiry: "", cvc: "", name: "", zip: "" }); holdThen(advance); }}
+            onUse={() => { setPayment("card"); holdThen(advance); }}
           />
         )}
         {step.id === "sign" && (
           <SignHere
             formKey={doc.key}
             bytes={pdfBytes}
+            signaturesRequired={doc.signaturesRequired ?? 1}
             onInk={downloadForInk}
             onUploaded={advance}
-            onStamped={setSignedBytes}
+            onStamped={(bytes) => { setSignedBytes(bytes); setApplySignature(true); }}
             onRoster={setRoster}
             onContinue={advance}
+            onApplySaved={async () => {
+              setApplySignature(true);
+              return ensurePdf(true);
+            }}
           />
         )}
         {step.id === "workspace" && (
@@ -355,6 +417,7 @@ export default function FilingWizard({
           <Send
             email={email}
             mail={mail}
+            overnight={overnight}
             horse={horse}
             markings={photos.confirmed ? photos.draft : photos.chart.description}
             speed={speed}
@@ -362,14 +425,33 @@ export default function FilingWizard({
             roster={roster}
             title={titleCase(doc.title)}
             checklist={checklist}
+            certificateHint={doc.originalCertificateRequired ? (doc.originalCertificateHint || "AQHA Rule REG118: mail the original Certificate of Registration with this form.") : ""}
+            maxAttachmentBytes={doc.submission?.maxAttachmentBytes ?? null}
             note={note}
             method={sendMethod}
+            busy={emailBusy}
+            error={emailError}
+            result={emailResult}
             onMethod={setSendMethod}
-            onEmail={() => sharePdf(true)}
+            onPrint={() => downloadForInk()}
+            onEmail={() => void sendEmail()}
+            onRetry={() => void sendEmail()}
             onSent={(method) => void submitted(method)}
           />
         )}
-        {step.id === "done" && <Done jc={jc} horseName={horse.name} toast={toast} onUndo={() => void undoSend()} onClose={onClose} />}
+        {step.id === "done" && (
+          <Done
+            jc={jc}
+            horseId={horse.id}
+            horseName={horse.name}
+            docKey={doc.key}
+            toast={toast}
+            emailResult={emailResult}
+            onUndo={() => void undoSend()}
+            onClose={onClose}
+            onPapers={() => onSubmitted("submitted", emailResult ? "email" : "mail")}
+          />
+        )}
         </div>
       </div>
       {discardOpen && (
@@ -547,6 +629,53 @@ function Details({
   );
 }
 
+function OwnersStep({ owners, onChange, onNext }: { owners: { name: string }[]; onChange: (owners: { name: string }[]) => void; onNext: () => void }) {
+  const ready = owners.some((owner) => owner.name.trim());
+  return (
+    <div className="fw-screen">
+      <h3>Who owns this horse?</h3>
+      <p className="care-note">Add every owner named on the form. One signature is enough.</p>
+      {owners.map((owner, index) => (
+        <label key={index} className="dc-field">
+          <span>Owner {index + 1}</span>
+          <input value={owner.name} autoComplete="name" onChange={(event) => onChange(owners.map((row, rowIndex) => rowIndex === index ? { name: event.target.value } : row))} />
+        </label>
+      ))}
+      <button type="button" className="cm-btn" onClick={() => onChange([...owners, { name: "" }])}>Add another owner</button>
+      <div className="fw-dock">
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onNext}>Next</button>
+      </div>
+    </div>
+  );
+}
+
+function NameChoices({ names, onChange, onNext }: { names: string[]; onChange: (names: string[]) => void; onNext: () => void }) {
+  const ready = !!names[0]?.trim();
+  return (
+    <div className="fw-screen">
+      <h3>New name choices</h3>
+      <p className="care-note">AQHA takes up to three names, 20 characters each, in order of preference.</p>
+      {[0, 1, 2].map((index) => (
+        <label key={index} className="dc-field">
+          <span>Name Choice {index + 1}</span>
+          <input
+            value={names[index] ?? ""}
+            maxLength={20}
+            onChange={(event) => {
+              const next = [names[0] ?? "", names[1] ?? "", names[2] ?? ""];
+              next[index] = event.target.value;
+              onChange(next);
+            }}
+          />
+        </label>
+      ))}
+      <div className="fw-dock">
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!ready} onClick={onNext}>Next</button>
+      </div>
+    </div>
+  );
+}
+
 function FieldQuestion({ label, certificate, value, onChange, onNext }: { label: string; certificate: boolean; value: string; onChange: (value: string) => void; onNext: () => void }) {
   const kind = fieldInput(label);
   return (
@@ -597,24 +726,36 @@ function Payment({
   chosen,
   onCard,
   onHand,
+  onAccount,
   onUse,
 }: {
-  card: { number: string; expiry: string; cvc: string; name: string };
-  chosen: "" | "hand";
-  onCard: (card: { number: string; expiry: string; cvc: string; name: string }) => void;
+  card: { number: string; expiry: string; cvc: string; name: string; zip: string };
+  chosen: "" | "hand" | PaymentMethod;
+  onCard: (card: { number: string; expiry: string; cvc: string; name: string; zip: string }) => void;
   onHand: () => void;
+  onAccount: (method: "general_account" | "aqha_account") => void;
   onUse: () => void;
 }) {
-  const ready = card.number.replace(/\s/g, "").length >= 12 && card.expiry.trim().length >= 4 && card.cvc.trim().length >= 3 && card.name.trim();
+  const ready = card.number.replace(/\s/g, "").length >= 12 && card.expiry.trim().length >= 4 && card.name.trim();
   return (
     <div className="fw-screen">
       <h3>How will you pay?</h3>
-      <p className="care-note">Stayblz doesn't keep a card. A number is written only onto this PDF in your browser.</p>
+      <p className="care-note">A card number is written onto this PDF for this filing only. Stayblz never stores it.</p>
+      <div className="fw-choice">
+        <button type="button" className="fw-card" aria-pressed={chosen === "general_account"} onClick={() => onAccount("general_account")}>
+          <strong>Bill my general account</strong>
+          <small>AQHA charges the account already on file</small>
+        </button>
+        <button type="button" className="fw-card" aria-pressed={chosen === "aqha_account"} onClick={() => onAccount("aqha_account")}>
+          <strong>Bill my AQHA account</strong>
+          <small>Use the AQHA account tied to this membership</small>
+        </button>
+      </div>
       <label className="dc-field"><span>Name on card</span><input value={card.name} autoComplete="cc-name" onChange={(event) => onCard({ ...card, name: event.target.value })} /></label>
       <label className="dc-field"><span>Card number</span><input value={card.number} inputMode="numeric" autoComplete="cc-number" onChange={(event) => onCard({ ...card, number: formatCardNumber(event.target.value) })} /></label>
       <div className="fw-pay-row">
         <label className="dc-field"><span>Expiry</span><input value={card.expiry} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" onChange={(event) => onCard({ ...card, expiry: formatExpiry(event.target.value) })} /></label>
-        <label className="dc-field"><span>CVC</span><input value={card.cvc} inputMode="numeric" autoComplete="cc-csc" onChange={(event) => onCard({ ...card, cvc: event.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
+        <label className="dc-field"><span>Billing ZIP</span><input value={card.zip} inputMode="numeric" autoComplete="postal-code" onChange={(event) => onCard({ ...card, zip: event.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       </div>
       <div className="fw-dock">
         <button type="button" className="fw-card" aria-pressed={chosen === "hand"} onClick={onHand}><strong>I'll write it by hand</strong><small>Leave the card boxes blank</small></button>
@@ -694,6 +835,7 @@ function JcWorkspace({
 function Send({
   email,
   mail,
+  overnight,
   horse,
   markings,
   speed,
@@ -701,14 +843,22 @@ function Send({
   roster,
   title,
   checklist,
+  certificateHint,
+  maxAttachmentBytes,
   note,
   method,
+  busy,
+  error,
+  result,
   onMethod,
+  onPrint,
   onEmail,
+  onRetry,
   onSent,
 }: {
   email: string | null;
   mail: string;
+  overnight: string;
   horse: HorseDetail;
   markings: string;
   speed: "" | "regular" | "rush";
@@ -716,63 +866,87 @@ function Send({
   roster: { who: string; signed: boolean }[];
   title: string;
   checklist: string[];
+  certificateHint: string;
+  maxAttachmentBytes: number | null;
   note: string;
   method: "" | "email" | "mail";
+  busy: boolean;
+  error: string;
+  result: EmailAqhaResult | null;
   onMethod: (method: "" | "email" | "mail") => void;
-  onEmail: () => Promise<boolean>;
+  onPrint: () => void;
+  onEmail: () => void;
+  onRetry: () => void;
   onSent: (method: FilingMethod) => void;
 }) {
-  const horseName = horse.name;
   const fee = speed === "rush" ? (rush ? `Rush · extra $${rush}` : "Rush") : "Regular";
   const unsigned = roster.filter((row) => !row.signed).map((row) => row.who);
-  const still = unsigned.length ? unsigned.join(", ") : roster.length ? "Everyone has signed" : "Mare owner at foaling, stallion owner, buyer";
-  const [needConfirm, setNeedConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const subject = encodeURIComponent(`${horseName} ${title}`);
-  const body = encodeURIComponent("Stayblz does not submit this form.");
-  async function chooseEmail() {
-    if (busy) return;
-    onMethod("email");
-    setBusy(true);
-    await pause(200);
-    const ok = await onEmail();
-    if (ok) onSent("email");
-    else setNeedConfirm(true);
-    setBusy(false);
-  }
-  async function chooseMail() {
-    if (busy) return;
-    onMethod("mail");
-    setBusy(true);
-    await pause(200);
-    onSent("mail");
+  const still = unsigned.length ? unsigned.join(", ") : roster.length ? "Signed" : "One owner signature";
+  if (result) {
+    return (
+      <div className="fw-screen fw-send-success" role="status">
+        <div className="fw-send-check" aria-hidden="true">✓</div>
+        <h3>Sent to AQHA</h3>
+        <p>{fmtDateTime(result.sentAt)}</p>
+        <ul className="fw-summary">
+          <li><span>To</span><strong>{result.emailedTo}</strong></li>
+          {result.cc && <li><span>CC</span><strong>{result.cc}</strong></li>}
+          {result.replyTo && <li><span>Reply-To</span><strong>{result.replyTo}</strong></li>}
+        </ul>
+        {result.savedToHorse && <p>A copy was saved to {horse.name}'s record.</p>}
+        {certificateHint && <p className="fw-heads-up">{certificateHint}</p>}
+        <div className="fw-dock">
+          <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={() => onSent("email")}>Continue</button>
+        </div>
+      </div>
+    );
   }
   return (
-    <div className="fw-screen">
-      <h3>Send it yourself</h3>
-      <p>Stayblz never submits this form. Tap email or mail.</p>
+    <div className={`fw-screen${busy ? " is-sending" : ""}${error ? " is-send-error" : ""}`}>
+      <h3>Print to mail or email AQHA</h3>
+      <p>Print the filled and signed PDF, or email it straight to AQHA. Reply-To and CC go to the owner email on the form so AQHA responses land in that inbox.</p>
       <ul className="fw-summary fw-packet">
         <li><span>Horse</span><strong>{horse.name}</strong></li>
+        <li><span>Form</span><strong>{title}</strong></li>
         <li><span>Sire / dam</span><strong>{[horse.sire, horse.dam].filter(Boolean).join(" / ") || "Not listed"}</strong></li>
         <li><span>Color</span><strong>{horse.color || "Not listed"}</strong></li>
         <li><span>Markings</span><strong>{markings || "None noted"}</strong></li>
         <li><span>Speed and fee</span><strong>{fee}</strong></li>
-        <li><span>Still to sign</span><strong>{still}</strong></li>
-        <li><span>Attached</span><strong>Signed form</strong></li>
+        <li><span>Signature</span><strong>{still}</strong></li>
       </ul>
-      <div className="fw-dock">
-        <div className="fw-choice" role="group" aria-label="How to send it">
-          {email && <button type="button" className="fw-card" aria-pressed={method === "email"} onClick={() => void chooseEmail()}><strong>Email</strong><small>{email}</small></button>}
-          {mail && <button type="button" className="fw-card" aria-pressed={method === "mail"} onClick={() => void chooseMail()}><strong>Mark as mailed</strong><small>{mail}</small></button>}
-        </div>
+      {certificateHint && <p className="fw-heads-up" role="status">{certificateHint}</p>}
+      {checklist.filter((item) => item !== certificateHint).length > 0 && (
+        <ul className="fw-summary">{checklist.filter((item) => item !== certificateHint).map((item) => <li key={item}><span>{item}</span></li>)}</ul>
+      )}
+      <div className={`fw-send-sheet${busy ? " is-folding" : ""}`} aria-hidden="true">
+        <span>Signed form</span>
       </div>
-      {checklist.length > 0 && <ul className="fw-summary">{checklist.map((item) => <li key={item}><span>{item}</span></li>)}</ul>}
-      {needConfirm && (
-        <>
-          {note && <p role="status">{note}</p>}
-          {email && <a className="cm-btn" href={`mailto:${email}?subject=${subject}&body=${body}`}>Open email</a>}
-          <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={() => onSent("email")}>I sent it</button>
-        </>
+      <div className="fw-mail-block">
+        <h4>Print to mail</h4>
+        <p><strong>USPS</strong> {mail}</p>
+        <p><strong>Overnight / UPS / FedEx</strong> {overnight}</p>
+        <button type="button" className="cm-btn" disabled={busy} onClick={onPrint}>Print or download the signed PDF</button>
+        <button type="button" className="fw-card" aria-pressed={method === "mail"} disabled={busy} onClick={() => { onMethod("mail"); onSent("mail"); }}>
+          <strong>Mark as mailed</strong>
+          <small>After you print and send it</small>
+        </button>
+      </div>
+      {email && (
+        <div className="fw-mail-block">
+          <h4>Email straight to AQHA</h4>
+          <p>Stayblz emails the signed PDF to <strong>{email}</strong>. AQHA replies go to the owner email on the form.</p>
+          {maxAttachmentBytes === 10485760 && <p className="care-note">AQHA accepts email attachments totaling 10 MB or smaller.</p>}
+          <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={busy} onClick={onEmail}>
+            {busy ? "Sending…" : "Email to AQHA"}
+          </button>
+        </div>
+      )}
+      {note && !error && <p role="status">{note}</p>}
+      {error && (
+        <div className="fw-send-fail" role="alert">
+          <p>{error}</p>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={onRetry}>Retry</button>
+        </div>
       )}
     </div>
   );
@@ -789,21 +963,93 @@ function formatExpiry(value: string) {
   return `${digits.slice(0, 2)}/${digits.slice(2)}`;
 }
 
-function Done({ jc, horseName, toast, onUndo, onClose }: { jc: boolean; horseName: string; toast: string; onUndo: () => void; onClose: () => void }) {
+function Done({
+  jc,
+  horseId,
+  horseName,
+  docKey,
+  toast,
+  emailResult,
+  onUndo,
+  onClose,
+  onPapers,
+}: {
+  jc: boolean;
+  horseId: string;
+  horseName: string;
+  docKey: string;
+  toast: string;
+  emailResult: EmailAqhaResult | null;
+  onUndo: () => void;
+  onClose: () => void;
+  onPapers: () => void;
+}) {
   return (
     <div className="fw-screen">
-      <h3>You sent {horseName}'s form</h3>
-      <p>{jc ? "The Jockey Club has it only if you submitted it in Interactive Registration." : "The registry has it only if you mailed or emailed it yourself."}</p>
-      <p>Next: watch for their reply. Stayblz does not show the form as verified.</p>
+      <h3>{emailResult ? "Sent to AQHA" : `You sent ${horseName}'s form`}</h3>
+      {emailResult ? (
+        <>
+          <p>{fmtDateTime(emailResult.sentAt)}</p>
+          <p>Emailed to {emailResult.emailedTo}{emailResult.cc ? `. CC and Reply-To: ${emailResult.cc}` : ""}.</p>
+          {emailResult.savedToHorse && <p>A copy was saved to {horseName}'s record.</p>}
+        </>
+      ) : (
+        <>
+          <p>{jc ? "The Jockey Club has it only if you submitted it in Interactive Registration." : "The registry has it only if you mailed or emailed it."}</p>
+          <p>Next: watch for their reply. Stayblz does not show the form as verified.</p>
+        </>
+      )}
+      {!jc && <ReturnedPapers horseId={horseId} docKey={docKey} onSaved={onPapers} />}
       {toast && (
         <div className="fw-toast gx-glass" role="status">
           <p>{toast}</p>
-          <button type="button" className="cm-btn" onClick={onUndo}>Undo</button>
+          {!emailResult && <button type="button" className="cm-btn" onClick={onUndo}>Undo</button>}
         </div>
       )}
       <div className="fw-dock">
         <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onClose}>Done</button>
       </div>
+    </div>
+  );
+}
+
+function ReturnedPapers({ horseId, docKey, onSaved }: { horseId: string; docKey: string; onSaved: () => void }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function upload(file: File) {
+    setBusy(true);
+    setNote("");
+    try {
+      await documentCenterApi.uploadPapers(horseId, docKey, file);
+      setNote("Returned papers saved on this horse.");
+      onSaved();
+    } catch (error) {
+      setNote(error instanceof ApiError ? error.message : "The papers could not be uploaded.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="fw-returned">
+      <h4>Returned papers</h4>
+      <p className="care-note">When AQHA sends the processed papers, they land on Registration & papers. If they arrive another way, upload a file or snap a photo.</p>
+      <label className="cm-btn">
+        {busy ? "Uploading…" : "Upload or snap returned papers"}
+        <input
+          className="dc-file"
+          type="file"
+          accept="image/*,application/pdf"
+          capture="environment"
+          aria-label="Upload or snap returned papers"
+          disabled={busy}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void upload(file);
+            event.target.value = "";
+          }}
+        />
+      </label>
+      {note && <p role="status">{note}</p>}
     </div>
   );
 }
@@ -840,11 +1086,6 @@ function CheckIcon() {
 function holdThen(run: () => void) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.setTimeout(run, reduce ? 0 : 160);
-}
-
-function pause(ms: number) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return new Promise((resolve) => window.setTimeout(resolve, reduce ? 0 : Math.min(160, ms)));
 }
 
 const TEMPLATES = [

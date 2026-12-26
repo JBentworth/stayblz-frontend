@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { ApiError } from "../api";
 import { inkNote, signatureMode } from "./aqhaSignature";
+import { documentCenterApi, type SavedSignature } from "./documentCenterApi";
 import { drawSignatures, isSignatureField, signerOf, type PdfRect } from "./signSpots";
 
 type Spot = {
@@ -28,28 +30,36 @@ const MEMORY_KEY = "stayblz.signature";
 export default function SignHere({
   formKey,
   bytes,
+  signaturesRequired = 1,
   onInk,
   onUploaded,
   onStamped,
   onRoster,
   onContinue,
+  onApplySaved,
 }: {
   formKey: string;
   bytes: Uint8Array | null;
+  signaturesRequired?: number;
   onInk: () => void;
   onUploaded: () => void;
   onStamped: (bytes: Uint8Array) => void;
   onRoster?: (rows: { who: string; signed: boolean }[]) => void;
   onContinue: () => void;
+  onApplySaved?: () => Promise<Uint8Array | null>;
 }) {
   const mode = signatureMode(formKey, "AQHA");
   const [spots, setSpots] = useState<Spot[]>([]);
   const [placed, setPlaced] = useState<string[]>([]);
   const [shown, setShown] = useState<Uint8Array | null>(bytes);
   const [png, setPng] = useState("");
+  const [typedName, setTypedName] = useState("");
   const [busy, setBusy] = useState(false);
   const [focusId, setFocusId] = useState("");
   const [whole, setWhole] = useState(true);
+  const [saved, setSaved] = useState<SavedSignature | null>(null);
+  const [schemaPending, setSchemaPending] = useState(false);
+  const [signNote, setSignNote] = useState("");
   useEffect(() => { setShown(bytes); }, [bytes]);
   useEffect(() => {
     const dock = document.querySelector(".fw-sign > .fw-dock") as HTMLElement | null;
@@ -66,8 +76,30 @@ export default function SignHere({
   useEffect(() => {
     onRoster?.(spots.map((spot) => ({ who: spot.who, signed: placed.includes(spot.id) })));
   }, [spots, placed, onRoster]);
+  useEffect(() => {
+    let live = true;
+    documentCenterApi.getSignature().then((row) => {
+      if (!live) return;
+      setSchemaPending(row.pending);
+      setSaved(row.signature);
+      if (row.signature?.method === "drawn" && row.signature.pngBase64) {
+        const raw = row.signature.pngBase64;
+        setPng(raw.startsWith("data:") ? raw : `data:image/png;base64,${raw}`);
+      }
+      if (row.signature?.method === "typed" && row.signature.typedName) setTypedName(row.signature.typedName);
+    }).catch((error) => {
+      if (!live) return;
+      if (error instanceof ApiError && error.code === "schema_pending") setSchemaPending(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const others = [...new Set(spots.filter((spot) => !spot.owner).map((spot) => spot.who))];
   const signed = placed.length;
+  const need = Math.max(1, signaturesRequired);
+  const ownerSigned = ownerSpots.filter((spot) => placed.includes(spot.id)).length;
+  const ready = ownerSigned >= Math.min(need, Math.max(ownerSpots.length, 1)) || (ownerSpots.length === 0 && signed >= need);
 
   function zoomToggle() {
     if (whole) {
@@ -95,9 +127,79 @@ export default function SignHere({
     }
   }
 
+  async function applySaved() {
+    if (busy) return;
+    setBusy(true);
+    setSignNote("");
+    try {
+      if (onApplySaved) {
+        const next = await onApplySaved();
+        if (next) {
+          setShown(next);
+          setPlaced(ownerSpots.map((spot) => spot.id));
+          onStamped(next);
+          return;
+        }
+      }
+      if (saved?.method === "drawn" && saved.pngBase64 && shown) {
+        const data = saved.pngBase64.startsWith("data:") ? saved.pngBase64 : `data:image/png;base64,${saved.pngBase64}`;
+        const raw = new Uint8Array(await (await fetch(data)).arrayBuffer());
+        const next = await drawSignatures(shown, ownerSpots.map((spot) => spot.rect), raw);
+        setShown(next);
+        setPlaced(ownerSpots.map((spot) => spot.id));
+        onStamped(next);
+      } else if (png) {
+        await placeAll();
+      }
+    } catch (error) {
+      setSignNote(error instanceof ApiError ? error.message : "The saved signature could not be applied.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveCurrent() {
+    setSignNote("");
+    try {
+      const row = png
+        ? await documentCenterApi.saveSignature({ method: "drawn", pngBase64: png })
+        : typedName.trim()
+          ? await documentCenterApi.saveSignature({ method: "typed", typedName: typedName.trim() })
+          : null;
+      if (!row) return;
+      setSchemaPending(row.pending);
+      setSaved(row.signature);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "schema_pending") {
+        setSchemaPending(true);
+        return;
+      }
+      setSignNote(error instanceof ApiError ? error.message : "The signature could not be saved.");
+    }
+  }
+
+  async function clearSaved() {
+    setSignNote("");
+    try {
+      const row = await documentCenterApi.clearSignature();
+      setSchemaPending(row.pending);
+      setSaved(null);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "schema_pending") {
+        setSchemaPending(true);
+        setSaved(null);
+        return;
+      }
+      setSignNote(error instanceof ApiError ? error.message : "The signature could not be cleared.");
+    }
+  }
+
   const dock = mode === "digital" ? (
     <div className="fw-dock">
-      {signed < ownerSpots.length ? (
+      {saved && !ready ? (
+        <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={busy} onClick={() => void applySaved()}>Sign with saved signature</button>
+      ) : null}
+      {!ready ? (
         <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={!png || busy || ownerSpots.length === 0} onClick={() => void placeAll()}>Sign all my spots</button>
       ) : (
         <button type="button" className="cm-btn cm-btn-primary fw-primary" onClick={onContinue}>Continue</button>
@@ -120,7 +222,9 @@ export default function SignHere({
         <div className="fw-photo-head">
           <h3>Sign here</h3>
         </div>
-        <p className="care-note">{mode === "digital" ? "Tap Sign all my spots when the signature looks right. Other people's spots stay blank." : inkNote(formKey)}</p>
+        <p className="care-note">{mode === "digital" ? "One signature is enough. Tap Sign with saved signature or Sign all my spots. Other people's spots stay blank." : inkNote(formKey)}</p>
+        {schemaPending && <p className="care-note">Saved signatures will be available after the next Stayblz update. You can still sign this form now.</p>}
+        {signNote && <p className="cm-error" role="alert">{signNote}</p>}
         <p className="fw-zoom-hint">Tap a name to zoom to that signature line.</p>
         {shown ? (
           <div className="fw-sign-frame">
@@ -148,7 +252,15 @@ export default function SignHere({
           <div className="fw-sign-list" role="list" aria-label="Your signature spots">
             {ownerSpots.map((spot) => <span key={spot.id} className="fw-role-chip" role="listitem">{spot.who}</span>)}
           </div>
-          <SignaturePad onChange={setPng} />
+          {saved && (
+            <p className="care-note">Saved signature: {saved.method === "typed" ? saved.typedName : "Drawn signature"}.</p>
+          )}
+          <SignaturePad initialTyped={typedName} onChange={setPng} onTyped={setTypedName} />
+          <div className="fw-pad-actions">
+            <button type="button" className="cm-btn" disabled={!png && !typedName.trim()} onClick={() => void saveCurrent()}>Save signature</button>
+            <button type="button" className="cm-btn" disabled={!saved} onClick={() => void clearSaved()}>Clear saved signature</button>
+          </div>
+          <button type="button" className="cm-btn" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
         </>
       ) : null}
       </div>
@@ -358,17 +470,21 @@ function maskFormLine(canvas: HTMLCanvasElement, spot: Spot) {
   ctx.fillRect(spot.left * scaleX, (spot.top + spot.height) * scaleY - band / 2, spot.width * scaleX, band);
 }
 
-function SignaturePad({ onChange }: { onChange: (png: string) => void }) {
+function SignaturePad({ initialTyped, onChange, onTyped }: { initialTyped?: string; onChange: (png: string) => void; onTyped?: (name: string) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const history = useRef<ImageData[]>([]);
   const drawing = useRef(false);
   const [remember, setRemember] = useState(false);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(initialTyped ?? "");
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     fit(canvas);
+    if (initialTyped?.trim()) {
+      typeName(initialTyped);
+      return;
+    }
     const saved = localStorage.getItem(MEMORY_KEY);
     if (!saved) return;
     setRemember(true);
@@ -450,6 +566,7 @@ function SignaturePad({ onChange }: { onChange: (png: string) => void }) {
 
   function typeName(value: string) {
     setTyped(value);
+    onTyped?.(value);
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;

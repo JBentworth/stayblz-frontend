@@ -1,5 +1,7 @@
 import type { HorseDetail } from "../components/community/api";
 import type { RegistryForm } from "./documentCenterApi";
+import { isManualSignField, isNameChoiceField, needsProposedNames } from "./filingPayload";
+import type { PaymentMethod } from "./filingPayload";
 
 /** Interactive Registration home. Per-form Submit links are not published as stable URLs. */
 export const JOCKEY_CLUB_IR = "https://www.registry.jockeyclub.com";
@@ -32,11 +34,28 @@ export const AQHA_FILING_EMAIL: Record<string, string> = {
   aqha_corrected_certificate: "registration@aqha.org",
   aqha_international_registration_application: "internationalreg@aqha.org",
   aqha_dna_identity_form: "registration@aqha.org",
+  aqha_horse_name_change: "registration@aqha.org",
   aqha_brazilian_foal_registration_permit: "international@aqha.org",
 };
 
-/** Paper forms whose official PDF has a card block. The number is typed into that copy in the browser only. */
-const CARD_FORMS = new Set(["aqha_registration_application", "aqha_transfer_report", "aqha_international_registration_application"]);
+/** Paper forms whose official PDF has a card block. Card numbers are sent for that request only and never stored. */
+const CARD_FORMS = new Set([
+  "aqha_registration_application",
+  "aqha_transfer_report",
+  "aqha_international_registration_application",
+  "aqha_horse_name_change",
+  "aqha_registration_lease_form",
+  "aqha_embryo_transfer_enrollment",
+  "aqha_frozen_embryo_permit_application",
+  "aqha_frozen_embryo_permit_with_transfer",
+  "aqha_retained_semen_rights_permit",
+  "aqha_retained_semen_rights_permit_with_transfer",
+  "aqha_duplicate_certificate",
+  "aqha_corrected_certificate",
+  "aqha_genetic_testing_order",
+  "aqha_color_testing_order",
+  "aqha_unknown_horse_research",
+]);
 
 export function isJockeyClub(registry: unknown) {
   return typeof registry === "string" && /jockey|^jc$/i.test(registry.trim());
@@ -49,20 +68,33 @@ export function needsIdentity(doc: RegistryForm) {
 }
 
 export function hasCardFields(doc: RegistryForm, registry: string) {
-  return !isJockeyClub(registry) && CARD_FORMS.has(doc.key);
+  if (isJockeyClub(registry)) return false;
+  return CARD_FORMS.has(doc.key) || !!doc.cardSurcharge;
 }
 
 export function filingEmail(doc: RegistryForm, registry: string) {
   if (isJockeyClub(registry)) return null;
-  return AQHA_FILING_EMAIL[doc.key] ?? null;
+  return doc.submission?.email || AQHA_FILING_EMAIL[doc.key] || null;
+}
+
+export function mailUsps(doc: RegistryForm) {
+  return doc.submission?.mailUsps || doc.submission?.mailAddress || "AQHA, P.O. Box 200, Amarillo, TX 79168";
+}
+
+export function mailOvernight(doc: RegistryForm) {
+  return doc.submission?.mailOvernight || "American Quarter Horse Association, 1600 Quarter Horse Dr., Amarillo, TX 79104";
 }
 
 export type WizardStep = {
-  id: "photos" | "markings" | "details" | "field" | "options" | "payment" | "sign" | "ir" | "workspace" | "submitted" | "done";
+  id: "photos" | "markings" | "details" | "owners" | "names" | "field" | "options" | "payment" | "sign" | "ir" | "workspace" | "submitted" | "done";
   label: string;
   field?: string;
   certificate?: boolean;
 };
+
+export function wizardMissing(doc: RegistryForm) {
+  return (doc.prefill?.missing ?? []).filter((label) => !isManualSignField(label) && !isNameChoiceField(label));
+}
 
 export function wizardSteps(doc: RegistryForm, registry: string): WizardStep[] {
   const jc = isJockeyClub(registry);
@@ -72,8 +104,10 @@ export function wizardSteps(doc: RegistryForm, registry: string): WizardStep[] {
     steps.push({ id: "photos", label: "Photos" });
     steps.push({ id: "markings", label: "Markings" });
   }
-  const missing = doc.prefill?.missing ?? [];
+  const missing = wizardMissing(doc);
   steps.push({ id: "details", label: missing.length ? "Details" : "Review" });
+  if (!jc) steps.push({ id: "owners", label: "Owners" });
+  if (!jc && needsProposedNames(doc)) steps.push({ id: "names", label: "New name choices" });
   for (const label of missing) {
     steps.push({ id: "field", label, field: label, certificate: /breeder/i.test(label) });
   }
@@ -98,8 +132,10 @@ export function fieldInput(label: string): "date" | "member" | "text" {
 export type WizardDraft = {
   index: number;
   speed: "" | "regular" | "rush";
-  payment: "" | "hand";
+  payment: "" | "hand" | PaymentMethod;
   answers: Record<string, string>;
+  proposedNames: string[];
+  owners: { name: string }[];
   ir: boolean;
 };
 
@@ -109,6 +145,8 @@ const draftKey = (horseId: string, formKey: string) => `stayblz.filing.${horseId
 export function draftHasWork(draft: WizardDraft | null): boolean {
   if (!draft) return false;
   if (draft.index > 0 || draft.speed || draft.payment || draft.ir) return true;
+  if ((draft.proposedNames ?? []).some((value) => value.trim())) return true;
+  if ((draft.owners ?? []).some((owner) => owner.name.trim())) return true;
   return Object.values(draft.answers).some((value) => value.trim());
 }
 
@@ -118,7 +156,16 @@ export function loadDraft(horseId: string, formKey: string): WizardDraft | null 
     if (!raw) return null;
     const parsed = JSON.parse(raw) as WizardDraft;
     if (!parsed || typeof parsed.index !== "number") return null;
-    const draft = { index: parsed.index, speed: parsed.speed || "", payment: parsed.payment === "hand" ? "hand" : "", answers: parsed.answers ?? {}, ir: !!parsed.ir } as WizardDraft;
+    const payment = parsed.payment === "card" || parsed.payment === "general_account" || parsed.payment === "aqha_account" || parsed.payment === "hand" ? parsed.payment : "";
+    const draft = {
+      index: parsed.index,
+      speed: parsed.speed || "",
+      payment,
+      answers: parsed.answers ?? {},
+      proposedNames: Array.isArray(parsed.proposedNames) ? parsed.proposedNames.map((name) => String(name ?? "")) : ["", "", ""],
+      owners: Array.isArray(parsed.owners) ? parsed.owners.map((owner) => ({ name: String(owner?.name ?? "") })) : [],
+      ir: !!parsed.ir,
+    } as WizardDraft;
     if (!draftHasWork(draft)) {
       localStorage.removeItem(draftKey(horseId, formKey));
       return null;
@@ -141,7 +188,8 @@ export function clearEmptyDrafts(horseId: string) {
 }
 
 export function saveDraft(horseId: string, formKey: string, draft: WizardDraft) {
-  localStorage.setItem(draftKey(horseId, formKey), JSON.stringify(draft));
+  const safe = { ...draft, payment: draft.payment === "card" ? "card" : draft.payment };
+  localStorage.setItem(draftKey(horseId, formKey), JSON.stringify(safe));
 }
 
 export function clearDraft(horseId: string, formKey: string) {
