@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
+import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { claimApi, consentRequired, paymentRequired } from "./api";
 import { forgetRaceEntriesBoard, loadRaceEntriesBoard, peekRaceEntriesBoard } from "./raceEntriesPrefetch";
 import { isAbortError } from "./cardDisplay";
@@ -10,6 +11,7 @@ import PickCard from "./PickCard";
 import { watchFor, type ClaimBoard, type ClaimEntry, type WatchItem } from "./parse";
 import {
   DEFAULT_RACE_PAGE_SIZE,
+  DEFAULT_RACE_SORT,
   EMPTY_RACE_CHOICE,
   RACE_PAGE_SIZES,
   describeRaceFilters,
@@ -25,6 +27,10 @@ import {
   type RacePageSize,
   type RaceSort,
 } from "./raceEntryRules";
+import {
+  raceEntriesSearchForReturn,
+  rememberRaceEntriesSearch,
+} from "./raceEntrySearch";
 
 type EntryChoice = RaceEntryChoice;
 const EMPTY_CHOICE = EMPTY_RACE_CHOICE;
@@ -73,6 +79,10 @@ function readPage(raw: string | null): number {
   return Number.isFinite(page) && page > 0 ? page : 1;
 }
 
+function readSort(raw: string | null): RaceSort {
+  return raw === "date" || raw === "price" || raw === "hottest" ? raw : DEFAULT_RACE_SORT;
+}
+
 export default function RaceEntries({
   watch,
   busy,
@@ -87,28 +97,29 @@ export default function RaceEntries({
   onConsentRequired?: () => void;
 }) {
   const [params, setParams] = useSearchParams();
-  const pageSize = readPageSize(params.get("perPage"));
-  const page = readPage(params.get("page"));
-  const [sort, setSort] = useState<RaceSort>("hottest");
+  const viewParams = useMemo(() => raceEntriesSearchForReturn(params), [params]);
+  const pageSize = readPageSize(viewParams.get("perPage"));
+  const page = readPage(viewParams.get("page"));
+  const [sort, setSort] = useState<RaceSort>(() => readSort(viewParams.get("sort")));
   const [attempt, setAttempt] = useState(0);
-  const [applied, setApplied] = useState<EntryChoice>(() => raceChoiceFromSearch(params));
-  const [draft, setDraft] = useState<EntryChoice>(() => raceChoiceFromSearch(params));
+  const [applied, setApplied] = useState<EntryChoice>(() => raceChoiceFromSearch(viewParams));
+  const [draft, setDraft] = useState<EntryChoice>(() => raceChoiceFromSearch(viewParams));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [knownTracks, setKnownTracks] = useState<string[]>([]);
   const [knownSires, setKnownSires] = useState<string[]>([]);
   const [knownDates, setKnownDates] = useState<string[]>([]);
   const cachedBoard = peekRaceEntriesBoard({
-    limit: readPageSize(params.get("perPage")),
-    offset: (readPage(params.get("page")) - 1) * readPageSize(params.get("perPage")),
-    sort: "hottest",
-    ...raceChoiceFromSearch(params),
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    sort: readSort(viewParams.get("sort")),
+    ...raceChoiceFromSearch(viewParams),
   });
   const [board, setBoard] = useState<ClaimBoard | null>(cachedBoard);
   const [boardQuery, setBoardQuery] = useState(() => ({
-    limit: readPageSize(params.get("perPage")),
-    offset: (readPage(params.get("page")) - 1) * readPageSize(params.get("perPage")),
-    sort: "hottest" as RaceSort,
-    ...raceChoiceFromSearch(params),
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    sort: readSort(viewParams.get("sort")),
+    ...raceChoiceFromSearch(viewParams),
   }));
   const [loading, setLoading] = useState(!cachedBoard);
   const [error, setError] = useState("");
@@ -128,22 +139,32 @@ export default function RaceEntries({
     ...applied,
   }), [page, pageSize, sort, applied]);
 
-  const writePaging = useCallback((nextPage: number, nextSize: RacePageSize, choice: EntryChoice = applied) => {
+  const writePaging = useCallback((nextPage: number, nextSize: RacePageSize, choice: EntryChoice = applied, nextSort: RaceSort = sort) => {
     setParams((current) => {
       const copy = writeRaceChoice(new URLSearchParams(current), choice);
+      if (nextSort === DEFAULT_RACE_SORT) copy.delete("sort");
+      else copy.set("sort", nextSort);
       if (nextPage <= 1) copy.delete("page");
       else copy.set("page", String(nextPage));
       if (nextSize === DEFAULT_RACE_PAGE_SIZE) copy.delete("perPage");
       else copy.set("perPage", String(nextSize));
+      rememberRaceEntriesSearch(copy);
       return copy;
     }, { replace: true });
-  }, [applied, setParams]);
+  }, [applied, setParams, sort]);
 
   useEffect(() => {
-    const next = raceChoiceFromSearch(params);
+    rememberRaceEntriesSearch(viewParams);
+    if (viewParams.toString() === params.toString()) return;
+    setParams(viewParams, { replace: true });
+  }, [params, setParams, viewParams]);
+
+  useEffect(() => {
+    const next = raceChoiceFromSearch(viewParams);
     setApplied((current) => (sameChoice(current, next) ? current : next));
     setDraft((current) => (sameChoice(current, next) ? current : next));
-  }, [params]);
+    setSort(readSort(viewParams.get("sort")));
+  }, [viewParams]);
 
   useEffect(() => {
     if (localRef.current) {
@@ -190,7 +211,7 @@ export default function RaceEntries({
     return () => {
       live = false;
     };
-  }, [query, pageSize, attempt]);
+  }, [query, pageSize, attempt, onConsentRequired]);
 
   const pending = loading || raceEntriesQuery(boardQuery) !== raceEntriesQuery(query);
   const view = board ? presentRacePage(board, pending && !loading ? boardQuery : query) : null;
@@ -198,6 +219,8 @@ export default function RaceEntries({
   const pages = view && view.hasMore && page >= pageCount ? page + 1 : pageCount;
   const filtered = raceFilterCount(query) > 0;
   const summary = describeRaceFilters(query, (day) => fmtDayOrDate(day) || day);
+  const listReady = !pending && !error && Boolean(view && view.entries.length > 0);
+  useRestoreListScroll(listReady);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -300,7 +323,7 @@ export default function RaceEntries({
         }}
         onSort={(next) => {
           setSort(next);
-          writePaging(1, pageSize);
+          writePaging(1, pageSize, applied, next);
         }}
         onPageSize={chooseSize}
         onClear={clearFilters}
@@ -351,9 +374,17 @@ export default function RaceEntries({
         </section>
       ) : null}
       {!error && view && view.entries.length > 0 ? (
-        <ol className={`cg-pick-list${pending ? " is-updating" : ""}`}>
+        <ol
+          className={`cg-pick-list${pending ? " is-updating" : ""}`}
+          onClickCapture={(event) => {
+            const link = (event.target as HTMLElement | null)?.closest("a");
+            if (!link) return;
+            const item = link.closest("li");
+            rememberListReturn(item?.id ?? "");
+          }}
+        >
           {view.entries.map((entry, index) => (
-            <li key={entry.id}>
+            <li key={entry.id} id={`cg-entry-${entry.id}`}>
               <PickCard
                 entry={entry}
                 rank={(page - 1) * pageSize + index + 1}
