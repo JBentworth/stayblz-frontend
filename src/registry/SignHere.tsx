@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { ApiError } from "../api";
 import { inkNote, signatureMode } from "./aqhaSignature";
 import { bytesFromDataUrl } from "./dataUrlBytes";
 import { documentCenterApi, type SavedSignature } from "./documentCenterApi";
+import { loadPdfJs, PDF_RENDER_TIMEOUT_MS, withTimeout } from "./pdfWorker";
 import { drawSignatures, isSignatureField, signerOf, type PdfRect } from "./signSpots";
 
 type Spot = {
@@ -31,6 +31,8 @@ const MEMORY_KEY = "stayblz.signature";
 export default function SignHere({
   formKey,
   bytes,
+  prepError = "",
+  onRetryPrep,
   signaturesRequired = 1,
   onInk,
   onUploaded,
@@ -41,6 +43,8 @@ export default function SignHere({
 }: {
   formKey: string;
   bytes: Uint8Array | null;
+  prepError?: string;
+  onRetryPrep?: () => void;
   signaturesRequired?: number;
   onInk: () => void;
   onUploaded: () => void;
@@ -61,7 +65,8 @@ export default function SignHere({
   const [saved, setSaved] = useState<SavedSignature | null>(null);
   const [schemaPending, setSchemaPending] = useState(false);
   const [signNote, setSignNote] = useState("");
-  useEffect(() => { setShown(bytes); }, [bytes]);
+  const [renderError, setRenderError] = useState("");
+  useEffect(() => { setShown(bytes); setRenderError(""); }, [bytes]);
   useEffect(() => {
     const dock = document.querySelector(".fw-sign > .fw-dock") as HTMLElement | null;
     const sign = dock?.closest(".fw-sign") as HTMLElement | null;
@@ -215,7 +220,7 @@ export default function SignHere({
         Snap or upload the signed form
         <input className="dc-file" type="file" accept="image/*,application/pdf" capture="environment" aria-label="Signed form" onChange={(event) => { if (event.target.files?.[0]) onUploaded(); }} />
       </label>
-      <button type="button" className="cm-btn" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
+      <button type="button" className="cm-btn" onClick={onInk}>Print and sign in ink</button>
     </div>
   );
 
@@ -229,12 +234,20 @@ export default function SignHere({
         <p className="care-note">{mode === "digital" ? "One signature is enough. Tap Sign with saved signature or Sign all my spots. Other people's spots stay blank." : inkNote(formKey)}</p>
         {schemaPending && <p className="care-note">Saved signatures will be available after the next Stayblz update. You can still sign this form now.</p>}
         {signNote && <p className="cm-error" role="alert">{signNote}</p>}
+        {(prepError || renderError) && (
+          <div className="fw-send-fail" role="alert">
+            <p>{prepError || renderError}</p>
+            {onRetryPrep && <button type="button" className="cm-btn cm-btn-primary" onClick={onRetryPrep}>Retry</button>}
+          </div>
+        )}
         <p className="fw-zoom-hint">Tap a name to zoom to that signature line.</p>
         {shown ? (
           <div className="fw-sign-frame">
             <p className="fw-sign-caption">Each line below is a signature. The highlight sits on that line.</p>
-            <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} />
+            <SignSheet bytes={shown} formKey={formKey} placed={placed} focusId={whole ? "" : focusId} onSpots={setSpots} onError={setRenderError} />
           </div>
+        ) : prepError ? (
+          <div className="fw-sign-frame" role="status">The form preview will appear after Retry.</div>
         ) : <div className="jc-skel fw-sign-frame" role="status">Preparing the form…</div>}
       </div>
       <div className="fw-sign-side">
@@ -264,7 +277,7 @@ export default function SignHere({
             <button type="button" className="cm-btn" disabled={!png && !typedName.trim()} onClick={() => void saveCurrent()}>Save signature</button>
             <button type="button" className="cm-btn" disabled={!saved} onClick={() => void clearSaved()}>Clear saved signature</button>
           </div>
-          <button type="button" className="cm-btn" disabled={!bytes} onClick={onInk}>Print and sign in ink</button>
+          <button type="button" className="cm-btn" onClick={onInk}>Print and sign in ink</button>
         </>
       ) : null}
       </div>
@@ -274,13 +287,15 @@ export default function SignHere({
   );
 }
 
-function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8Array; formKey: string; placed: string[]; focusId: string; onSpots: (spots: Spot[]) => void }) {
+function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { bytes: Uint8Array; formKey: string; placed: string[]; focusId: string; onSpots: (spots: Spot[]) => void; onError: (message: string) => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const spotsRef = useRef<Spot[]>([]);
   const onSpotsRef = useRef(onSpots);
+  const onErrorRef = useRef(onError);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const sizeRef = useRef({ w: 0, h: 0 });
   onSpotsRef.current = onSpots;
+  onErrorRef.current = onError;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -303,10 +318,9 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
     if (!host) return;
     let cancel = false;
     void (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+      const pdfjs = await loadPdfJs();
       const task = pdfjs.getDocument({ data: bytes.slice() });
-      const doc = await task.promise;
+      const doc = await withTimeout(task.promise, PDF_RENDER_TIMEOUT_MS, "The form preview timed out.");
       if (cancel || !hostRef.current) {
         await task.destroy();
         return;
@@ -390,7 +404,10 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots }: { bytes: Uint8A
         zoomSpot(host, spotsRef.current, focusId);
       }
       await task.destroy();
-    })().catch(() => undefined);
+      if (!cancel) onErrorRef.current("");
+    })().catch(() => {
+      if (!cancel) onErrorRef.current("The form preview could not be drawn. Try again, or print and sign in ink.");
+    });
     return () => { cancel = true; };
   }, [bytes, formKey, placed, focusId, box]);
 

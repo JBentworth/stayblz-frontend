@@ -6,6 +6,10 @@ import { fmtDateTime } from "../appTime";
 import type { HorseDetail } from "../components/community/api";
 import { documentCenterApi, titleCase, type EmailAqhaResult, type FilingMethod, type RegistryForm } from "./documentCenterApi";
 import { filingPayload, type PaymentMethod } from "./filingPayload";
+import { cardDigits, expiryMmyy, formatCardNumber, formatExpiry, stampCard } from "./cardPdf";
+import { ownerReplyEmail } from "./ownerEmail";
+import { PDF_PREP_TIMEOUT_MS } from "./pdfWorker";
+import { useAuth } from "../auth";
 import { GlassDate } from "./DocumentCenter";
 import {
   JOCKEY_CLUB_IR,
@@ -73,6 +77,7 @@ export default function FilingWizard({
   onDiscarded?: () => void;
 }) {
   const photos = useRegistrationPhotos(horse.id);
+  const { user } = useAuth();
   const steps = wizardSteps(doc, registry);
   const saved = loadDraft(horse.id, doc.key);
   const [index, setIndex] = useState(() => Math.min(saved?.index ?? 0, steps.length - 1));
@@ -98,6 +103,9 @@ export default function FilingWizard({
   const [toast, setToast] = useState("");
   const [discardOpen, setDiscardOpen] = useState(false);
   const [roster, setRoster] = useState<{ who: string; signed: boolean }[]>([]);
+  const [pdfPrepError, setPdfPrepError] = useState("");
+  const [pdfPrepTick, setPdfPrepTick] = useState(0);
+  const [inkPrint, setInkPrint] = useState(false);
   const [sendMethod, setSendMethod] = useState<"" | "email" | "mail">("");
   const [emailResult, setEmailResult] = useState<EmailAqhaResult | null>(null);
   const [emailError, setEmailError] = useState("");
@@ -130,12 +138,32 @@ export default function FilingWizard({
     setPdfBytes(null);
     setSignedBytes(null);
     setApplySignature(false);
+    setPdfPrepError("");
   }, [payloadKey]);
 
   useEffect(() => {
     if (step.id !== "sign" || pdfBytes) return;
-    void ensurePdf(false);
-  }, [pdfBytes, step.id]);
+    let live = true;
+    const abort = new AbortController();
+    setPdfPrepError("");
+    const timer = window.setTimeout(() => abort.abort(), PDF_PREP_TIMEOUT_MS);
+    void ensurePdf(false, abort.signal).then((bytes) => {
+      if (!live) return;
+      if (!bytes) setPdfPrepError("This form could not be prepared. Try again, or print and sign in ink.");
+    }).catch((error) => {
+      if (!live) return;
+      if (abort.signal.aborted) {
+        setPdfPrepError("The form is taking too long to prepare. Try again, or print and sign in ink.");
+        return;
+      }
+      setPdfPrepError(error instanceof ApiError ? error.message : "The form could not be prepared. Try again, or print and sign in ink.");
+    }).finally(() => window.clearTimeout(timer));
+    return () => {
+      live = false;
+      abort.abort();
+      window.clearTimeout(timer);
+    };
+  }, [pdfBytes, pdfPrepTick, step.id]);
 
   const draftStarted = index > 0 || draftHasWork(saved);
 
@@ -153,6 +181,8 @@ export default function FilingWizard({
     setPdfBytes(null);
     setSignedBytes(null);
     setApplySignature(false);
+    setPdfPrepError("");
+    setInkPrint(false);
     setDiscardOpen(false);
     onDiscarded?.();
   }
@@ -227,22 +257,29 @@ export default function FilingWizard({
     });
   }
 
-  async function ensurePdf(sign = applySignature) {
+  async function ensurePdf(sign = applySignature, signal?: AbortSignal) {
     if (sign && signedBytes) return signedBytes;
     if (!sign && pdfBytes) return pdfBytes;
-    const res = await documentCenterApi.prefill(horse.id, doc.key, payload(sign));
+    const res = await documentCenterApi.prefill(horse.id, doc.key, payload(sign), signal);
     const type = res.headers.get("content-type") || "";
     if (!type.includes("pdf")) {
       setNote("This form is filed on the registry site. The values are ready to copy.");
       return null;
     }
     let bytes = new Uint8Array(await res.arrayBuffer());
-    if (payment === "card" && card.number) bytes = await stampCard(bytes, card);
+    if (payment === "card" && card.number) {
+      try {
+        bytes = await stampCard(bytes, card);
+      } catch {
+        // Keep the backend PDF if a card box rejects a stamp. Step 9 still has to open.
+      }
+    }
     if (sign) {
       setSignedBytes(bytes);
       setApplySignature(true);
     } else {
       setPdfBytes(bytes);
+      setPdfPrepError("");
     }
     return bytes;
   }
@@ -255,14 +292,27 @@ export default function FilingWizard({
   }
 
   function downloadForInk() {
-    void ensurePdf(applySignature || !!signedBytes).then((bytes) => {
-      if (!bytes) return;
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => abort.abort(), PDF_PREP_TIMEOUT_MS);
+    void ensurePdf(applySignature || !!signedBytes, abort.signal).then((bytes) => {
+      if (!bytes) {
+        setPdfPrepError("The form could not be prepared for printing. Try again.");
+        return;
+      }
       downloadBlob(pdfFile(bytes, doc.title));
+      setInkPrint(true);
       setSendMethod("mail");
       advance();
     }).catch(() => {
       setNote("The form could not be prepared for printing. Try again.");
-    });
+      setPdfPrepError("The form could not be prepared for printing. Try again.");
+    }).finally(() => window.clearTimeout(timer));
+  }
+
+  function retryPdfPrep() {
+    setPdfPrepError("");
+    setPdfBytes(null);
+    setPdfPrepTick((value) => value + 1);
   }
 
   async function sendEmail() {
@@ -400,6 +450,8 @@ export default function FilingWizard({
             <SignHere
               formKey={doc.key}
               bytes={pdfBytes}
+              prepError={pdfPrepError}
+              onRetryPrep={retryPdfPrep}
               signaturesRequired={doc.signaturesRequired ?? 1}
               onInk={downloadForInk}
               onUploaded={advance}
@@ -443,6 +495,8 @@ export default function FilingWizard({
             maxAttachmentBytes={doc.submission?.maxAttachmentBytes ?? null}
             note={note}
             method={sendMethod}
+            inkPrint={inkPrint}
+            replyEmail={ownerReplyEmail({ answers, accountEmail: user?.email })}
             busy={emailBusy}
             error={emailError}
             result={emailResult}
@@ -750,7 +804,7 @@ function Payment({
   onAccount: (method: "general_account" | "aqha_account") => void;
   onUse: () => void;
 }) {
-  const ready = card.number.replace(/\s/g, "").length >= 12 && card.expiry.trim().length >= 4 && card.name.trim();
+  const ready = cardDigits(card.number).length >= 12 && expiryMmyy(card.expiry).length >= 4 && card.name.trim();
   return (
     <div className="fw-screen">
       <h3>How will you pay?</h3>
@@ -766,9 +820,9 @@ function Payment({
         </button>
       </div>
       <label className="dc-field"><span>Name on card</span><input value={card.name} autoComplete="cc-name" onChange={(event) => onCard({ ...card, name: event.target.value })} /></label>
-      <label className="dc-field"><span>Card number</span><input value={card.number} inputMode="numeric" autoComplete="cc-number" onChange={(event) => onCard({ ...card, number: formatCardNumber(event.target.value) })} /></label>
+      <label className="dc-field"><span>Card number</span><input value={card.number} inputMode="numeric" autoComplete="cc-number" onChange={(event) => onCard({ ...card, number: formatCardNumber(event.target.value) })} onBlur={(event) => onCard({ ...card, number: formatCardNumber(event.target.value) })} /></label>
       <div className="fw-pay-row">
-        <label className="dc-field"><span>Expiry</span><input value={card.expiry} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" onChange={(event) => onCard({ ...card, expiry: formatExpiry(event.target.value) })} /></label>
+        <label className="dc-field"><span>Expiry</span><input value={card.expiry} inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" onChange={(event) => onCard({ ...card, expiry: formatExpiry(event.target.value) })} onBlur={(event) => onCard({ ...card, expiry: formatExpiry(event.target.value) })} /></label>
         <label className="dc-field"><span>Billing ZIP</span><input value={card.zip} inputMode="numeric" autoComplete="postal-code" onChange={(event) => onCard({ ...card, zip: event.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       </div>
       <div className="fw-dock">
@@ -861,6 +915,8 @@ function Send({
   maxAttachmentBytes,
   note,
   method,
+  inkPrint,
+  replyEmail,
   busy,
   error,
   result,
@@ -884,6 +940,8 @@ function Send({
   maxAttachmentBytes: number | null;
   note: string;
   method: "" | "email" | "mail";
+  inkPrint: boolean;
+  replyEmail: string;
   busy: boolean;
   error: string;
   result: EmailAqhaResult | null;
@@ -895,7 +953,8 @@ function Send({
 }) {
   const fee = speed === "rush" ? (rush ? `Rush · extra $${rush}` : "Rush") : "Regular";
   const unsigned = roster.filter((row) => !row.signed).map((row) => row.who);
-  const still = unsigned.length ? unsigned.join(", ") : roster.length ? "Signed" : "One owner signature";
+  const still = inkPrint ? "You" : unsigned.length ? unsigned.join(", ") : roster.length ? "Signed" : "One owner signature";
+  const sheetLabel = inkPrint ? "Form to print & sign" : "Signed form";
   if (result) {
     return (
       <div className="fw-screen fw-send-success" role="status">
@@ -919,6 +978,7 @@ function Send({
     <div className={`fw-screen${busy ? " is-sending" : ""}${error ? " is-send-error" : ""}`}>
       <h3>Print to mail or email AQHA</h3>
       <p>Print the filled and signed PDF, or email it straight to AQHA. Reply-To and CC go to the owner email on the form so AQHA responses land in that inbox.</p>
+      {replyEmail ? <p>Reply-To and CC: <strong>{replyEmail}</strong></p> : null}
       <ul className="fw-summary fw-packet">
         <li><span>Horse</span><strong>{horse.name}</strong></li>
         <li><span>Form</span><strong>{title}</strong></li>
@@ -933,7 +993,7 @@ function Send({
         <ul className="fw-summary">{checklist.filter((item) => item !== certificateHint).map((item) => <li key={item}><span>{item}</span></li>)}</ul>
       )}
       <div className={`fw-send-sheet${busy ? " is-folding" : ""}`} aria-hidden="true">
-        <span>Signed form</span>
+        <span>{sheetLabel}</span>
       </div>
       <div className="fw-mail-block">
         <h4>Print to mail</h4>
@@ -948,7 +1008,7 @@ function Send({
       {email && (
         <div className="fw-mail-block">
           <h4>Email straight to AQHA</h4>
-          <p>Stayblz emails the signed PDF to <strong>{email}</strong>. AQHA replies go to the owner email on the form.</p>
+          <p>Stayblz emails the signed PDF to <strong>{email}</strong>. AQHA replies go to the owner email on the form{replyEmail ? <>: <strong>{replyEmail}</strong></> : "."}</p>
           {maxAttachmentBytes === 10485760 && <p className="care-note">AQHA accepts email attachments totaling 10 MB or smaller.</p>}
           <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={busy} onClick={onEmail}>
             {busy ? "Sending…" : "Email to AQHA"}
@@ -964,17 +1024,6 @@ function Send({
       )}
     </div>
   );
-}
-
-function formatCardNumber(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 19);
-  return digits.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
-}
-
-function formatExpiry(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 4);
-  if (digits.length < 3) return digits;
-  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
 }
 
 function Done({
@@ -1206,20 +1255,3 @@ function downloadBlob(file: File) {
   URL.revokeObjectURL(url);
 }
 
-async function stampCard(bytes: Uint8Array, card: { number: string; expiry: string; cvc: string; name: string }) {
-  const { PDFDocument, PDFTextField } = await import("pdf-lib");
-  const pdf = await PDFDocument.load(bytes);
-  const form = pdf.getForm();
-  const write: [RegExp, string][] = [
-    [/cardholder|name on card/i, card.name],
-    [/card\s*number/i, card.number],
-    [/exp/i, card.expiry],
-    [/cvv|cvc|security code/i, card.cvc],
-  ];
-  for (const field of form.getFields()) {
-    if (!(field instanceof PDFTextField)) continue;
-    const match = write.find(([pattern]) => pattern.test(field.getName()));
-    if (match) field.setText(match[1].slice(0, 32));
-  }
-  return new Uint8Array(await pdf.save());
-}

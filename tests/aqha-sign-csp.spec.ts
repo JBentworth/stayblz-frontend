@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const QH = "22222222-2222-4222-8222-222222222222";
-const STRICT_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:;";
+const STRICT_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self';";
 
 const horse = {
   id: QH,

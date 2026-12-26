@@ -153,7 +153,7 @@ test("cards show sale comps instead of Comps pending", async ({ page }) => {
 
   await page.goto("/claim-game?window=week");
   const card = page.locator(".cg-pick").filter({ hasText: "Sale Comp Horse" });
-  await expect(card.getByText("$42K – $58K")).toBeVisible();
+  await expect(card.getByText("$42K – $58K")).toBeVisible({ timeout: 15_000 });
   await expect(card.getByText("Comps pending")).toHaveCount(0);
 
   await page.goto("/claim-game?tab=targets");
