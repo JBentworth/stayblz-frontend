@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../../api";
 import { useWorkspace } from "../../workspace";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
+import { billingMethodsFallback, billingMethodsHref } from "./billingReturn";
 import "./paid-feature.css";
+
+export { billingMethodsHref, billingReturnLabel, originReturnTo, safeReturnTo } from "./billingReturn";
 
 export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail" | "horse_web_lookup" | "barn_assistant";
 
@@ -38,14 +41,6 @@ export const PAID_FEATURE_TITLES: Record<string, string> = {
 
 const CONSENT_PATH = "/api/workspace/billing/feature-consents";
 
-/** Billing methods URL that returns to the page that asked for a card or bank account. */
-export function billingMethodsHref(returnTo: string, featureKey?: string) {
-  const safe = safeReturnTo(returnTo) ?? "/billing";
-  const params = new URLSearchParams({ returnTo: safe });
-  if (featureKey) params.set("feature", featureKey);
-  return `/billing/methods?${params.toString()}`;
-}
-
 async function loadFeatureConsents(stableId: string | null): Promise<ConsentList> {
   if (stableId) {
     return api.get<ConsentList>(CONSENT_PATH, { headers: { "X-Stayblz-Stable": stableId } });
@@ -68,11 +63,6 @@ async function saveFeatureConsent(feature: PaidFeatureOffer, stableId: string | 
   };
   if (stableId) return api.post(CONSENT_PATH, body, { headers: { "X-Stayblz-Stable": stableId } });
   return api.post(CONSENT_PATH, body);
-}
-
-export function safeReturnTo(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("://") || value.includes("\\")) return null;
-  return value;
 }
 
 export function approvedOn(iso: string) {
@@ -189,6 +179,7 @@ export function usePaidFeature(featureKey: PaidFeatureKey) {
 export default function PaidFeatureHost() {
   const { active } = useWorkspace();
   const location = useLocation();
+  const navigate = useNavigate();
   const [ask, setAsk] = useState<Ask | null>(null);
   const [checked, setChecked] = useState(false);
   const [hasMethod, setHasMethod] = useState(false);
@@ -224,8 +215,9 @@ export default function PaidFeatureHost() {
 
   if (!ask) return null;
   const feature = ask.feature;
-  const returnTo = `${location.pathname}${location.search}`;
-  const addCard = billingMethodsHref(returnTo, feature.featureKey);
+  const here = `${location.pathname}${location.search}`;
+  const returnTo = billingMethodsFallback(here);
+  const addCard = billingMethodsHref(returnTo, feature.featureKey, { add: true });
 
   function close(ok: boolean) {
     const done = current;
@@ -259,7 +251,16 @@ export default function PaidFeatureHost() {
           <>
             <p className="paidf-copy">Add a card or US bank account before Stayblz can bill this.</p>
             <p className="paidf-actions">
-              <Link className="paidf-go" to={addCard}>Add card or bank account</Link>
+              <button
+                type="button"
+                className="paidf-go"
+                onClick={() => {
+                  close(false);
+                  navigate(addCard);
+                }}
+              >
+                Add card or bank account
+              </button>
             </p>
           </>
         )}
