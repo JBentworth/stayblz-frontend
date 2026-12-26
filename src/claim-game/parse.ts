@@ -1150,12 +1150,45 @@ function basisText(value: unknown): string {
   }).join(" · ");
 }
 
+function compPrice(value: unknown): number | null {
+  const obj = record(value);
+  if (!obj) return num(value);
+  return num(obj.priceUsd ?? obj.price_usd ?? obj.salePriceUsd ?? obj.sale_price_usd ?? obj.price ?? obj.amountUsd ?? obj.amount_usd ?? obj.amount)
+    ?? moneyFromCents(num(obj.priceCents ?? obj.price_cents ?? obj.salePriceCents ?? obj.sale_price_cents));
+}
+
+function compsRange(value: unknown): CommercialValueEstimate | null {
+  const bag = record(value);
+  const rows = Array.isArray(value)
+    ? value
+    : bag
+      ? (Array.isArray(bag.comps) ? bag.comps
+        : Array.isArray(bag.saleComps) ? bag.saleComps
+        : Array.isArray(bag.sale_comps) ? bag.sale_comps
+        : Array.isArray(bag.items) ? bag.items
+        : null)
+      : null;
+  if (!rows?.length) return null;
+  const prices = rows.map(compPrice).filter((price): price is number => price != null && price > 0);
+  if (!prices.length) return null;
+  const lowUsd = Math.min(...prices);
+  const highUsd = Math.max(...prices);
+  return {
+    label: lowUsd === highUsd ? compactUsd(lowUsd) : `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}`,
+    lowUsd,
+    highUsd,
+    vsClaimPercent: null,
+    basis: `${prices.length} sale ${prices.length === 1 ? "comp" : "comps"} on file`,
+  };
+}
+
 function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
   if (value == null) return null;
   if (typeof value === "string") {
     const label = value.trim();
     return label ? { label, lowUsd: null, highUsd: null, vsClaimPercent: null, basis: "" } : null;
   }
+  if (Array.isArray(value)) return compsRange(value);
   const obj = record(value);
   if (!obj) return null;
   const lowUsd = num(obj.lowUsd ?? obj.low_usd ?? obj.low ?? obj.minUsd ?? obj.min_usd) ?? moneyFromCents(num(obj.lowCents ?? obj.low_cents ?? obj.minCents ?? obj.min_cents));
@@ -1163,7 +1196,7 @@ function parseCommercialValue(value: unknown): CommercialValueEstimate | null {
   const midUsd = num(obj.midpointUsd ?? obj.midpoint_usd ?? obj.midUsd ?? obj.mid_usd);
   const label = pick(obj, ["label", "range", "text", "estimate"])
     || (lowUsd != null && highUsd != null ? `${compactUsd(lowUsd)} – ${compactUsd(highUsd)}` : lowUsd != null ? compactUsd(lowUsd) : highUsd != null ? compactUsd(highUsd) : midUsd != null ? compactUsd(midUsd) : "");
-  if (!label) return null;
+  if (!label) return compsRange(obj);
   return {
     label,
     lowUsd,
@@ -1257,7 +1290,8 @@ function pickCardExtras(
   obj: Record<string, unknown>,
 ) {
   const nested = record(flat.value) ?? record(obj.value);
-  const sources = [flat, obj, nested].filter((item): item is Record<string, unknown> => item != null);
+  const pickCard = record(flat.pickCard) ?? record(obj.pickCard) ?? record(flat.pick_card) ?? record(obj.pick_card);
+  const sources = [flat, obj, nested, pickCard].filter((item): item is Record<string, unknown> => item != null);
   const feeCents = num(firstPresent(sources, ["sireStudFeeCents", "sire_stud_fee_cents", "studFeeCents", "stud_fee_cents"]));
   const feeUsd = num(firstPresent(sources, ["sireStudFee", "sire_stud_fee", "studFee", "stud_fee"])) ?? moneyFromCents(feeCents);
   const feeLabel = pick(flat, ["sireStudFeeLabel", "sire_stud_fee_label", "studFeeLabel", "stud_fee_label"])
@@ -1268,7 +1302,14 @@ function pickCardExtras(
   const farm = pick(flat, ["sireFarmName", "sire_farm_name", "sireFarm", "sire_farm", "farmName", "farm_name", "studFarm", "stud_farm"])
     || pick(obj, ["sireFarmName", "sire_farm_name", "sireFarm", "sire_farm", "farmName", "farm_name"])
     || (nested ? pick(nested, ["sireFarmName", "sire_farm_name", "farmName", "farm_name"]) : "");
-  const commercialRaw = firstPresent(sources, ["commercialValueEstimate", "commercial_value_estimate", "commercialValue", "commercial_value"]);
+  const commercialKeys = ["commercialValueEstimate", "commercial_value_estimate", "commercialValue", "commercial_value"];
+  const compsKeys = ["comps", "saleComps", "sale_comps", "compSummary", "comp_summary", "compRange", "comp_range", "valuation"];
+  const commercialRaw = firstPresent(sources, commercialKeys);
+  const compsRaw = firstPresent(sources, compsKeys);
+  const commercialValueEstimate =
+    parseCommercialValue(commercialRaw === undefined ? null : commercialRaw)
+    ?? parseCommercialValue(pickCard ? firstPresent([pickCard], commercialKeys) ?? null : null)
+    ?? parseCommercialValue(compsRaw === undefined ? null : compsRaw);
   const overall = num(firstPresent(sources, ["overallScore", "overall_score", "overallValueScore", "overall_value_score"]));
   const stayblz = parseStayblzScore({ ...obj, ...flat, value: nested ?? flat.value ?? obj.value });
   const stayblzScore = stayblz?.score ?? null;
@@ -1291,8 +1332,8 @@ function pickCardExtras(
     sexTrackLabel: stayblz?.sexTrackLabel ?? "",
     claimingTagBasis: stayblz?.claimingTagBasis ?? "",
     scoreMode: stayblz?.mode ?? "legacy",
-    commercialValueEstimate: parseCommercialValue(commercialRaw === undefined ? null : commercialRaw),
-    commercialValuePresent: commercialRaw !== undefined,
+    commercialValueEstimate,
+    commercialValuePresent: commercialRaw !== undefined || compsRaw !== undefined,
     valueFactors: parseValueFactors(flat, obj, nested),
     whatsGood: stringList(firstPresent(sources, ["whatsGood", "whats_good", "pros", "strengths"])),
     whatsNotGood: stringList(firstPresent(sources, ["whatsNotGood", "whats_not_good", "whatsBad", "whats_bad", "cons"])),
@@ -1744,7 +1785,10 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (!next.sexTrackLabel) next.sexTrackLabel = extra.sexTrackLabel;
   if (!next.claimingTagBasis) next.claimingTagBasis = extra.claimingTagBasis;
   if (next.scoreMode === "legacy" && extra.scoreMode !== "legacy") next.scoreMode = extra.scoreMode;
-  if (!next.commercialValuePresent && extra.commercialValuePresent) {
+  if (!next.commercialValueEstimate && extra.commercialValueEstimate) {
+    next.commercialValuePresent = true;
+    next.commercialValueEstimate = extra.commercialValueEstimate;
+  } else if (!next.commercialValuePresent && extra.commercialValuePresent) {
     next.commercialValuePresent = true;
     next.commercialValueEstimate = extra.commercialValueEstimate;
   }

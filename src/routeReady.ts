@@ -27,6 +27,15 @@ export function routeReadyNow() {
   return !held;
 }
 
+function readyTimeout(timeoutMs: number) {
+  // Claim Game keeps shell reads held until picks paint. The usual 4s timeout
+  // was starting badges and workspaces while the page chunk was still opening.
+  if (held && typeof window !== "undefined" && window.location.pathname.startsWith("/claim-game")) {
+    return Math.max(timeoutMs, 20_000);
+  }
+  return timeoutMs;
+}
+
 /** Run after the current route is ready, or when `timeoutMs` passes. */
 export function whenRouteReady(run: () => void, timeoutMs = 4_000): () => void {
   if (!held) {
@@ -42,7 +51,7 @@ export function whenRouteReady(run: () => void, timeoutMs = 4_000): () => void {
     run();
   };
   waiters.add(go);
-  const timer = window.setTimeout(go, timeoutMs);
+  const timer = window.setTimeout(go, readyTimeout(timeoutMs));
   return () => {
     done = true;
     waiters.delete(go);

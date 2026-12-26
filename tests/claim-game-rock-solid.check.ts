@@ -105,6 +105,33 @@ test("Comps pending appears only when commercialValueEstimate is null", () => {
   assert.equal(commercialValueView(omitted!), null);
 });
 
+test("sale comps and nested pickCard estimates render instead of Comps pending", () => {
+  const fromSaleComps = parseEntry({
+    id: "comps-1",
+    horseName: "Sale Comp Horse",
+    claimingPrice: 16000,
+    commercialValueEstimate: null,
+    saleComps: [{ priceUsd: 42000 }, { salePriceUsd: 58000 }],
+  });
+  const fromPickCard = parseEntry({
+    id: "comps-2",
+    horseName: "Pick Card Horse",
+    claimingPrice: 16000,
+    commercialValueEstimate: null,
+    pickCard: { commercialValueEstimate: { lowUsd: 40000, highUsd: 60000 } },
+  });
+  const fromRange = parseEntry({
+    id: "comps-3",
+    horseName: "Range Horse",
+    claimingPrice: 16000,
+    compRange: { lowUsd: 35000, highUsd: 50000 },
+  });
+  assert.equal(commercialValueView(fromSaleComps!)?.label, "$42K – $58K");
+  assert.equal(commercialValueView(fromSaleComps!)?.pending, false);
+  assert.equal(commercialValueView(fromPickCard!)?.label, "$40K – $60K");
+  assert.equal(commercialValueView(fromRange!)?.label, "$35K – $50K");
+});
+
 test("older stake counts and commercial labels still parse", () => {
   const entry = parseEntry({
     id: "legacy",
@@ -159,6 +186,17 @@ test("empty today fallback copy names the week range", () => {
   assert.equal(shouldFallbackTodayToWeek("today", picks), true);
   assert.match(emptyTodayFallbackCopy(picks), /No races today — showing this week's picks/);
   assert.match(emptyTodayFallbackCopy(picks), /Dec 25 – Dec 31/);
+});
+
+test("boot.js starts Claim Game status and picks on a /claim-game reload", () => {
+  const boot = readFileSync("public/boot.js", "utf8");
+  const ready = readFileSync("src/routeReady.ts", "utf8");
+  const board = readFileSync("src/claim-game/Board.tsx", "utf8");
+  assert.match(boot, /__stayblzClaimStatus/);
+  assert.match(boot, /__stayblzClaimPicks/);
+  assert.match(boot, /\/api\/claim-game\/picks\?limit=20&window=/);
+  assert.match(ready, /20_000/);
+  assert.match(board, /prefetchRaceEntriesBoard/);
 });
 
 test("Race Entries filters round-trip through the address", () => {
