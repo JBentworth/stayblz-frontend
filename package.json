@@ -9,7 +9,7 @@
   "scripts": {
     "test": "playwright test",
     "test:unit": "npx --yes tsx --test tests/*.check.ts",
-    "test:regression": "playwright test tests/race-sex-restriction.spec.ts tests/horse-subtitle.spec.ts tests/race-payload.spec.ts tests/startup-budget.spec.ts tests/startup-session.spec.ts tests/new-version-banner.spec.ts",
+    "test:regression": "playwright test tests/race-sex-restriction.spec.ts tests/horse-subtitle.spec.ts tests/race-payload.spec.ts tests/startup-budget.spec.ts tests/startup-session.spec.ts tests/new-version-banner.spec.ts tests/horse-ai-fill.spec.ts",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
