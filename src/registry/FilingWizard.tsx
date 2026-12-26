@@ -7,6 +7,7 @@ import type { HorseDetail } from "../components/community/api";
 import { documentCenterApi, titleCase, type EmailAqhaResult, type FilingMethod, type RegistryForm } from "./documentCenterApi";
 import { filingPayload, type PaymentMethod } from "./filingPayload";
 import { cardDigits, expiryMmyy, formatCardNumber, formatExpiry, stampCard } from "./cardPdf";
+import { aqhaIdFromAnswers, localFormDate, registrationFromAnswers, stampFormFields } from "./formStamp";
 import { ownerReplyEmail } from "./ownerEmail";
 import { PDF_PREP_TIMEOUT_MS } from "./pdfWorker";
 import { useAuth } from "../auth";
@@ -254,6 +255,8 @@ export default function FilingWizard({
       card,
       applySignature: sign,
       confirmDate: true,
+      formDate: localFormDate(),
+      registrationNumber: registrationFromAnswers(answers, horse.registrationNumber ?? ""),
     });
   }
 
@@ -267,6 +270,15 @@ export default function FilingWizard({
       return null;
     }
     let bytes = new Uint8Array(await res.arrayBuffer());
+    try {
+      bytes = await stampFormFields(bytes, {
+        registrationNumber: registrationFromAnswers(answers, horse.registrationNumber ?? ""),
+        aqhaId: aqhaIdFromAnswers(answers),
+        date: localFormDate(),
+      });
+    } catch {
+      // Keep the backend PDF if an identity box rejects a stamp. Step 9 still has to open.
+    }
     if (payment === "card" && card.number) {
       try {
         bytes = await stampCard(bytes, card);
@@ -285,6 +297,7 @@ export default function FilingWizard({
   }
 
   function downloadPdf() {
+    if (sendBlocked) return;
     void ensurePdf(applySignature || !!signedBytes).then((bytes) => {
       if (!bytes) return;
       downloadBlob(pdfFile(bytes, doc.title));
@@ -316,7 +329,7 @@ export default function FilingWizard({
   }
 
   async function sendEmail() {
-    if (emailBusy) return;
+    if (emailBusy || sendBlocked) return;
     setSendMethod("email");
     setEmailBusy(true);
     setEmailError("");
@@ -368,6 +381,11 @@ export default function FilingWizard({
 
   const total = Math.max(1, steps.length - 1);
   const place = Math.min(index + 1, total);
+  const paymentIndex = steps.findIndex((item) => item.id === "payment");
+  const signIndex = steps.findIndex((item) => item.id === "sign");
+  const cardMissing = payment === "card" && cardDigits(card.number).length < 12;
+  const signatureMissing = !inkPrint && !signedBytes && !applySignature;
+  const sendBlocked = step.id === "submitted" && (cardMissing || signatureMissing);
   const mail = mailUsps(doc);
   const overnight = mailOvernight(doc);
   const checklist = [
@@ -500,6 +518,10 @@ export default function FilingWizard({
             busy={emailBusy}
             error={emailError}
             result={emailResult}
+            cardMissing={cardMissing}
+            signatureMissing={signatureMissing}
+            onReturnToCard={() => { if (paymentIndex >= 0) setIndex(paymentIndex); }}
+            onReturnToSign={() => { if (signIndex >= 0) setIndex(signIndex); }}
             onMethod={setSendMethod}
             onPrint={() => downloadPdf()}
             onEmail={() => void sendEmail()}
@@ -920,6 +942,10 @@ function Send({
   busy,
   error,
   result,
+  cardMissing,
+  signatureMissing,
+  onReturnToCard,
+  onReturnToSign,
   onMethod,
   onPrint,
   onEmail,
@@ -945,6 +971,10 @@ function Send({
   busy: boolean;
   error: string;
   result: EmailAqhaResult | null;
+  cardMissing: boolean;
+  signatureMissing: boolean;
+  onReturnToCard: () => void;
+  onReturnToSign: () => void;
   onMethod: (method: "" | "email" | "mail") => void;
   onPrint: () => void;
   onEmail: () => void;
@@ -974,9 +1004,27 @@ function Send({
       </div>
     );
   }
+  const blocked = cardMissing || signatureMissing;
   return (
     <div className={`fw-screen${busy ? " is-sending" : ""}${error ? " is-send-error" : ""}`}>
       <h3>Print to mail or email AQHA</h3>
+      {blocked && (
+        <div className="fw-send-fail" role="alert">
+          <p>
+            {cardMissing && signatureMissing
+              ? "This page was reloaded, so the card details and signature are no longer on this device. Stayblz does not keep a card number or an unsigned download after a refresh."
+              : cardMissing
+                ? "This page was reloaded, so the card details are no longer on this device. Stayblz never stores the card number. Return to payment and enter the card again before you download."
+                : "This page was reloaded, so the signature is no longer on this device. Return to Sign and sign again before you download."}
+          </p>
+          {cardMissing && (
+            <button type="button" className="cm-btn cm-btn-primary" onClick={onReturnToCard}>Return to payment</button>
+          )}
+          {signatureMissing && (
+            <button type="button" className="cm-btn cm-btn-primary" onClick={onReturnToSign}>Return to sign</button>
+          )}
+        </div>
+      )}
       <p>Print the filled and signed PDF, or email it straight to AQHA. Reply-To and CC go to the owner email on the form so AQHA responses land in that inbox.</p>
       {replyEmail ? <p>Reply-To and CC: <strong>{replyEmail}</strong></p> : null}
       <ul className="fw-summary fw-packet">
@@ -999,8 +1047,8 @@ function Send({
         <h4>Print to mail</h4>
         <p><strong>USPS</strong> {mail}</p>
         <p><strong>Overnight / UPS / FedEx</strong> {overnight}</p>
-        <button type="button" className="cm-btn" disabled={busy} onClick={onPrint}>Print or download the signed PDF</button>
-        <button type="button" className="fw-card" aria-pressed={method === "mail"} disabled={busy} onClick={() => { onMethod("mail"); onSent("mail"); }}>
+        <button type="button" className="cm-btn" disabled={busy || blocked} onClick={onPrint}>Print or download the signed PDF</button>
+        <button type="button" className="fw-card" aria-pressed={method === "mail"} disabled={busy || blocked} onClick={() => { onMethod("mail"); onSent("mail"); }}>
           <strong>Mark as mailed</strong>
           <small>After you print and send it</small>
         </button>
@@ -1010,7 +1058,7 @@ function Send({
           <h4>Email straight to AQHA</h4>
           <p>Stayblz emails the signed PDF to <strong>{email}</strong>. AQHA replies go to the owner email on the form{replyEmail ? <>: <strong>{replyEmail}</strong></> : "."}</p>
           {maxAttachmentBytes === 10485760 && <p className="care-note">AQHA accepts email attachments totaling 10 MB or smaller.</p>}
-          <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={busy} onClick={onEmail}>
+          <button type="button" className="cm-btn cm-btn-primary fw-primary" disabled={busy || blocked} onClick={onEmail}>
             {busy ? "Sending…" : "Email to AQHA"}
           </button>
         </div>

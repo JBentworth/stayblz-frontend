@@ -319,7 +319,7 @@ function SignSheet({ bytes, formKey, placed, focusId, onSpots, onError }: { byte
     let cancel = false;
     void (async () => {
       const pdfjs = await loadPdfJs();
-      const task = pdfjs.getDocument({ data: bytes.slice() });
+      const task = pdfjs.getDocument({ data: bytes.slice(), disableFontFace: true });
       const doc = await withTimeout(task.promise, PDF_RENDER_TIMEOUT_MS, "The form preview timed out.");
       if (cancel || !hostRef.current) {
         await task.destroy();

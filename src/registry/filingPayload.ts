@@ -1,3 +1,5 @@
+import { localFormDate } from "./formStamp";
+
 export type PaymentMethod = "card" | "general_account" | "aqha_account";
 
 export type PrefillCard = {
@@ -38,6 +40,12 @@ const ANSWER_KEYS: Record<string, string> = {
   "owner aqha id": "owner.member_id",
   "aqha id number": "owner.member_id",
   "aqha id": "owner.member_id",
+  "aqha id #": "owner.member_id",
+  "aqha id # if known": "owner.member_id",
+  "owner's aqha id number": "owner.member_id",
+  "owner aqha id number": "owner.member_id",
+  "registration number": "horse.registration_number",
+  "horse registration number": "horse.registration_number",
   "owner name": "owner.full_name",
   name: "owner.full_name",
 };
@@ -98,15 +106,21 @@ export function filingPayload(input: {
   card: { number: string; expiry: string; name: string; zip?: string };
   applySignature: boolean;
   confirmDate?: boolean;
+  formDate?: string;
+  registrationNumber?: string;
 }): PrefillPayload {
   const paymentMethod = input.paymentMethod === "card" || input.paymentMethod === "general_account" || input.paymentMethod === "aqha_account"
     ? input.paymentMethod
     : null;
+  const answers = answersForApi(input.answers);
+  const registration = (input.registrationNumber ?? "").trim();
+  if (registration && !answers["horse.registration_number"]) answers["horse.registration_number"] = registration;
+  if (input.confirmDate !== false) answers["form.date"] = (input.formDate ?? localFormDate()).trim() || localFormDate();
   return {
     proposedNames: proposedNameList(input.proposedNames),
     choices: { rush: input.speed === "rush", overnight: null, membership: null },
     speed: input.speed === "rush" ? "rush" : "standard",
-    answers: answersForApi(input.answers),
+    answers,
     confirmDate: input.confirmDate !== false,
     owners: ownersForApi(input.owners),
     paymentMethod,
