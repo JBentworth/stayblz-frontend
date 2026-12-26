@@ -16,6 +16,7 @@ import OwnerAnna from "../components/billing/OwnerAnna";
 import ConsentHistory, { loadBillingConsents } from "../components/billing/ConsentHistory";
 import { useFeatures } from "../features/flags";
 import { prefetchRouteData } from "../routeDataPrefetch";
+import { billingReturnLabel, originReturnTo } from "../components/billing/billingReturn";
 
 const CheckoutDialog = lazy(() => import("../components/billing/CheckoutDialog"));
 const PayDialog = lazy(() => import("../components/billing/PayDialog"));
@@ -32,7 +33,7 @@ export default function Billing() {
   const { section = "" } = useParams();
   const [search] = useSearchParams();
   const returnTo = search.get("returnTo") ?? "";
-  const back = returnTo.startsWith("/") && !returnTo.startsWith("//") && !returnTo.includes("://") ? returnTo.slice(0, 200) : "";
+  const back = originReturnTo(returnTo) ?? "";
   const { user } = useAuth();
   const flags = useFeatures();
   const [data, setData] = useState<Overview | null>(null);
@@ -124,7 +125,7 @@ export default function Billing() {
               {section === "plans" && <PlansList data={data} onSubscribe={setCheckout} />}
               {section === "methods" && (
                 <>
-                  {back && <p><Link to={back}>Back to your sale</Link></p>}
+                  {back && <p><Link to={back}>{billingReturnLabel(back)}</Link></p>}
                   <PaymentMethods data={data} onChanged={load} notify={setNotice} />
                 </>
               )}

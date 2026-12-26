@@ -1,22 +1,36 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { useConfirm } from "../ui/Confirm";
 import { accountDraftKey, clearDraft, useDraft } from "../ui/useDraft";
 import AddMethodDialog from "./AddMethodDialog";
 import { billingApi, methodLabel, type Overview } from "./billingApi";
-import { PAID_FEATURE_TITLES, safeReturnTo } from "./PaidFeature";
+import { PAID_FEATURE_TITLES } from "./PaidFeature";
+import { originReturnTo } from "./billingReturn";
 import { takesBanks, useProcessor } from "./processor/processor";
 
 /** Saved cards and bank accounts, billing details, and autopay for stables that bill you. */
 export default function PaymentMethods({ data, onChanged, notify }: { data: Overview; onChanged: () => void; notify: (t: string) => void }) {
   const confirm = useConfirm();
   const { user } = useAuth();
-  const [params] = useSearchParams();
-  const returnTo = safeReturnTo(params.get("returnTo"));
+  const [params, setParams] = useSearchParams();
+  const rawReturnTo = params.get("returnTo");
+  const returnTo = originReturnTo(rawReturnTo);
   const featureTitle = PAID_FEATURE_TITLES[params.get("feature") ?? ""] || (returnTo?.startsWith("/claim-game") ? "Claim Game" : returnTo?.startsWith("/ai") ? "Stayblz AI" : "");
   const banks = takesBanks(useProcessor());
-  const [adding, setAdding] = useState(false);
+  const wantAdd = params.get("add") === "1";
+  const [adding, setAdding] = useState(wantAdd);
+  useEffect(() => {
+    if (rawReturnTo && rawReturnTo !== returnTo) {
+      const next = new URLSearchParams(params);
+      if (returnTo) next.set("returnTo", returnTo);
+      else next.delete("returnTo");
+      setParams(next, { replace: true });
+    }
+  }, [params, rawReturnTo, returnTo, setParams]);
+  useEffect(() => {
+    if (wantAdd) setAdding(true);
+  }, [wantAdd]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const defaultId = data.profile?.defaultMethodId ?? null;
@@ -229,9 +243,21 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
       {adding && (
         <AddMethodDialog
           first={data.methods.length === 0}
-          onClose={() => setAdding(false)}
+          onClose={() => {
+            setAdding(false);
+            if (params.get("add") === "1") {
+              const next = new URLSearchParams(params);
+              next.delete("add");
+              setParams(next, { replace: true });
+            }
+          }}
           onAdded={() => {
             setAdding(false);
+            if (params.get("add") === "1") {
+              const next = new URLSearchParams(params);
+              next.delete("add");
+              setParams(next, { replace: true });
+            }
             notify("Saved.");
             onChanged();
           }}
