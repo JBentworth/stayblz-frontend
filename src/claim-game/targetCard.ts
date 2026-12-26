@@ -2,7 +2,7 @@
  * My Targets card copy. Empty snapshot fields stay off the card.
  * Nothing here invents a profile, a record, or a black-type line.
  */
-import { hasBlackTypeCopy, populatedBlackTypeRows } from "./cardDisplay";
+import { hasBlackTypeCopy } from "./cardDisplay";
 import {
   ageLabel,
   boardPedigree,
@@ -109,10 +109,6 @@ export function targetSnapshotRows(entry: ClaimEntry): TargetSnapshotRow[] {
 
 export function targetHasBlackType(entry: ClaimEntry): boolean {
   return hasBlackTypeCopy(entry);
-}
-
-export function targetBlackTypeRows(entry: ClaimEntry) {
-  return populatedBlackTypeRows(entry);
 }
 
 export function targetBlackTypeNotes(entry: ClaimEntry): { id: string; label: string; text: string }[] {

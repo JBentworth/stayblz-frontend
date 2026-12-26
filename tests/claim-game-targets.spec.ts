@@ -68,7 +68,7 @@ const sparseTarget = {
   status: "watching",
 };
 
-async function install(page: Page, items: Record<string, unknown>[]) {
+async function install(page: Page, items: Record<string, unknown>[], picks: Record<string, unknown>[] = []) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -90,7 +90,10 @@ async function install(page: Page, items: Record<string, unknown>[]) {
         },
       });
     }
-    if (path === "/api/claim-game/picks") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/claim-game/picks") {
+      if (!picks.length) return route.fulfill({ status: 404, json: { error: "Not found" } });
+      return route.fulfill({ json: { window: "week", picks } });
+    }
     if (path === "/api/claim-game/preferences") return route.fulfill({ status: 404, json: { error: "Not found" } });
     if (path === "/api/claim-game/board") return route.fulfill({ json: { tiers: [], totalEntries: 0, emptyReason: "No picks." } });
     if (path === "/api/claim-game/profile") return route.fulfill({ json: { profile: {} } });
@@ -133,11 +136,9 @@ test("a rich My Targets card shows the snapshot, profile links, and populated bl
   await expect(card.locator(".cg-target-snap").getByText("Trainer Value Trainer")).toBeVisible();
   await expect(card.getByText("Earned 6× tag")).toBeVisible();
   await expect(card.getByText("Value Filly has earned $96,000 against a $16,000 tag (6× the tag).")).toBeVisible();
-  await expect(card.getByRole("row", { name: /Own black type/ })).toContainText("Yes");
-  await expect(card.getByRole("row", { name: /Dam black type/ })).toContainText("Yes");
-  await expect(card.getByRole("row", { name: /Horse stakes winner/ })).toContainText("Yes");
+  await expect(card.locator(".cg-bt-summary")).toContainText("At 3: 3rd Mike Lee S");
+  await expect(card.locator(".cg-bt-summary")).toContainText("Dam stakes winner");
   await expect(card.getByRole("row", { name: /Dam stakes winner/ })).toHaveCount(0);
-  await expect(card.locator(".cg-target-bt").getByText("At 3: 3rd Mike Lee S")).toBeVisible();
   await expect(card.getByText("No black type on file")).toHaveCount(0);
   await expect(card.getByRole("button", { name: /Alert on/ })).toBeVisible();
   await expect(card.getByRole("button", { name: "Watching" })).toBeVisible();
@@ -150,6 +151,37 @@ test("a rich My Targets card shows the snapshot, profile links, and populated bl
   await expect(page).toHaveURL(/\/h\/value-filly/);
 });
 
+test("My Targets copy Top 20 black type onto a sparse watchlist row", async ({ page }) => {
+  await install(
+    page,
+    [{
+      id: "watch-skull",
+      horseName: "Skull My Love",
+      raceDate: "2026-12-27",
+      ownBlackType: false,
+      entry: { id: "skull", horseName: "Skull My Love", raceDate: "2026-12-27", ownBlackType: false },
+    }],
+    [{
+      id: "skull",
+      horseName: "Skull My Love",
+      track: "Oaklawn Park",
+      raceNumber: 5,
+      raceDate: "2026-12-27",
+      claimingPrice: 10000,
+      claimingLabel: "CLAIM FOR $10,000",
+      sex: "F",
+      age: 4,
+      ownBlackType: true,
+      ownBlackTypeText: "At 3: 1st Honeybee S.",
+      damBlackType: true,
+    }],
+  );
+  await openTargets(page);
+  const card = page.locator(".cg-target").filter({ hasText: "Skull My Love" });
+  await expect(card.locator(".cg-bt-summary")).toContainText("At 3: 1st Honeybee S.");
+  await expect(card.getByText("No black type on file")).toHaveCount(0);
+});
+
 test("a horse with no black type hides the empty dash rows", async ({ page }) => {
   await install(page, [sparseTarget]);
   await openTargets(page);
@@ -159,6 +191,7 @@ test("a horse with no black type hides the empty dash rows", async ({ page }) =>
   await expect(card.getByRole("link", { name: "Equibase" })).toHaveCount(0);
   await expect(card.getByText("No black type on file")).toBeVisible();
   await expect(card.locator(".cg-bt-table")).toHaveCount(0);
+  await expect(card.locator(".cg-bt-summary")).toHaveCount(0);
   await expect(card.getByText("—")).toHaveCount(0);
   await expect(card.getByRole("row", { name: /Own black type/ })).toHaveCount(0);
   await expect(card.getByRole("button", { name: /Alert off/ })).toBeVisible();

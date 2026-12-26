@@ -1,11 +1,9 @@
 import { Link } from "react-router-dom";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import TrackTrainers from "./TrackTrainers";
-import { AuctionSales, UpcomingRace, ValueMeter, claimPill } from "./PickCard";
+import { AuctionSales, BlackTypeBlock, UpcomingRace, ValueMeter, claimPill } from "./PickCard";
 import { breedingUpsideBadge, identityMeta } from "./parse";
 import {
-  targetBlackTypeNotes,
-  targetBlackTypeRows,
   targetClaimLabel,
   targetEquibaseUrl,
   targetHasBlackType,
@@ -39,32 +37,7 @@ function TargetBlackType({ entry }: { entry: WatchItem["entry"] }) {
   if (!targetHasBlackType(entry)) {
     return <p className="cg-bt-empty">No black type on file</p>;
   }
-  const rows = targetBlackTypeRows(entry);
-  const notes = targetBlackTypeNotes(entry);
-  return (
-    <div className="cg-bt-block cg-target-bt">
-      {rows.length ? (
-        <table className="cg-bt-table">
-          <caption className="cg-micro">Black type</caption>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <th scope="row">{row.label}</th>
-                <td>Yes</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : null}
-      {notes.length ? (
-        <div className="cg-bt-lines">
-          {notes.map((note) => (
-            <p key={note.id}><span className="cg-micro">{note.label}</span> {note.text}</p>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
+  return <BlackTypeBlock entry={entry} />;
 }
 
 export default function TargetCard({
