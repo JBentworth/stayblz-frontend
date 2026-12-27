@@ -1,3 +1,9 @@
+# SB-116 duplicate link on iPhone Invite share + lowercase OG title
+
+Before merge, main was 4faf8b65293951807be4001756158cf446b63c15. After a squash-merge, git revert -m 1 <squash-sha> restores the Invite sheet share sheet passing the invite text that already contains the link together with url, so iOS Messages shows two identical stayblz-app.com preview cards, and restores the lowercase default og:title "Stayblz: horse racing, horses and stables in one place". No schema, flag, or production data change.
+
+Rollback SHA: 4faf8b65293951807be4001756158cf446b63c15.
+
 # Horse profile pedigree links, Quarter Horse yard-sprint label, and TV Today's Card to profile
 
 Before merge, main was 8523c1c3. After a squash-merge, git revert -m 1 <squash-sha> restores the previous yard-sprint breed label, plain-text Sire / Dam / Dam sire on `/h/:id`, and the Today's Card quick-view horse modal on Stayblz TV. Frontend only; no schema, flag, or data change.

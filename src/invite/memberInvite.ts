@@ -36,8 +36,20 @@ export function inviteCardJoinUrl(raw: string, origin = typeof window !== "undef
 
 export const INVITE_MESSAGE = "Join me on Stayblz — free live racing on Stayblz TV, horse alerts, and barn tools:";
 
+/** Message body for sms:, mailto:, and clipboard fallbacks, which have no separate link field, so the link goes in the text once. */
 export function inviteShareText(url: string): string {
   return `${INVITE_MESSAGE} ${url}`;
+}
+
+/**
+ * Text for the system share sheet (navigator.share). It carries no link and no trailing colon: the link is passed
+ * separately as `url`, and iOS Messages appends `url` to the text, so a link in the text produced two identical
+ * stayblz-app.com preview cards (SB-116).
+ */
+export const INVITE_NATIVE_TEXT = INVITE_MESSAGE.replace(/:\s*$/, ".");
+
+export function inviteNativeShareData(url: string): { title: string; text: string; url: string } {
+  return { title: "Join me on Stayblz", text: INVITE_NATIVE_TEXT, url };
 }
 
 /** The ref on a /join link, only when it is a UUID. */
