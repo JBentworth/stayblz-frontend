@@ -15,6 +15,7 @@ import {
   isAbortError,
   mergeBoards,
 } from "./api";
+import ChallengeExplainer from "./ChallengeExplainer";
 import ChallengeSubnav from "./ChallengeSubnav";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
@@ -759,6 +760,7 @@ export default function LeaderboardPage() {
             </div>
           </div>
         </div>
+        <ChallengeExplainer />
         <div className="sq-industry" aria-label="Prize pool support for industry participants">
           <p className="sq-pool-label">Investment support this year</p>
           <ul>
