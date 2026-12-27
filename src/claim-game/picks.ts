@@ -1,6 +1,7 @@
 import { addZoneDays, fmtDay, zoneDateInput } from "../appTime";
 import { parseStayblzScore, STAYBLZ_TIER_LABELS, tierFromStayblzScore } from "../stayblz/stayblzScore";
 import { fixMoneyArticles, pooledEntries, type ClaimBoard, type ClaimEntry } from "./parse";
+import { roundTagMultiple } from "./tagMultiple";
 
 export type PickWindow = "today" | "tomorrow" | "week";
 
@@ -170,6 +171,13 @@ export function windowTabLabel(id: PickWindow, picks: WeeklyPicks | null): strin
       ? picks?.tomorrowPickCount ?? picks?.windows?.tomorrow.pickCount ?? null
       : picks?.weekPickCount ?? picks?.windows?.week.pickCount ?? null;
   return count == null ? name : `${name} (${count})`;
+}
+
+/** Day tab label with an explicit count (the count reconciled with the picks on screen). */
+export function dayTabLabel(id: PickWindow, count: number | null, picks: WeeklyPicks | null): string {
+  const name = PICK_WINDOWS.find((row) => row.id === id)?.label ?? id;
+  if (!picks || count == null) return windowTabLabel(id, picks);
+  return `${name} (${count})`;
 }
 
 export function emptyTodayCopy(nextActiveRacingDate: string | null): string {
@@ -348,6 +356,22 @@ export function shouldFallbackTodayToWeek(window: PickWindow, picks: WeeklyPicks
   return todayCount === 0 && (weekCount > 0 || picks.picks.length > 0);
 }
 
+/**
+ * Keep only pool rows whose race date falls inside the response's selected day window.
+ * Used for the client board fallback so a day tab never shows horses from other days.
+ * Rows without a race date, or payloads without window bounds, are kept as-is.
+ */
+export function poolInPickWindow(pool: ClaimEntry[], picks: Pick<WeeklyPicks, "window" | "windowStart" | "windowEnd" | "windows">): ClaimEntry[] {
+  const slice = picks.window && picks.windows ? picks.windows[picks.window] : null;
+  const start = (picks.windowStart || slice?.start || "").slice(0, 10);
+  const end = (picks.windowEnd || slice?.end || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return pool;
+  return pool.filter((entry) => {
+    const day = /^(\d{4}-\d{2}-\d{2})/.exec(entry.raceDate ?? "")?.[1] ?? "";
+    return !day || (day >= start && day <= end);
+  });
+}
+
 /** Pick the first non-empty day window when initial load lands on a 0-pick window. */
 export function firstNonEmptyPickWindow(current: PickWindow, picks: WeeklyPicks | null): PickWindow | null {
   if (!picks?.windowsSupported) return null;
@@ -451,8 +475,11 @@ export function reconcileTagMultiples(textValue: string, currentTag: number | nu
       const amount = Number(amountRaw.replace(/,/g, ""));
       const oldTag = Number(oldTagRaw.replace(/,/g, ""));
       if (!Number.isFinite(amount) || !Number.isFinite(oldTag) || oldTag <= 0) return match;
-      if (Math.round(oldTag) === Math.round(currentTag)) return match;
-      const multiple = Math.round((amount / currentTag) * 10) / 10;
+      // Recompute from the dollar amount whenever the prose names an older tag, and also when the
+      // same tag's multiple was rounded differently (toFixed half cases such as 11.35 -> 11.3).
+      const multiple = roundTagMultiple(amount / currentTag);
+      const shown = /\(\s*([\d]+(?:\.[\d]+)?)\s*[x×]/i.exec(match)?.[1] ?? "";
+      if (Math.round(oldTag) === Math.round(currentTag) && Number(shown) === multiple) return match;
       return `${prefix}${multiple}x $${tagFormatted} tag${suffix}`;
     },
   );

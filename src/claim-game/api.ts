@@ -26,7 +26,7 @@ import {
   type TrackedHorse,
   type WatchItem,
 } from "./parse";
-import { emptyWeekly, parseWeeklyPicks, rankBoardPicks, type PickWindow, type WeeklyPicks } from "./picks";
+import { emptyWeekly, parseWeeklyPicks, poolInPickWindow, rankBoardPicks, type PickWindow, type WeeklyPicks } from "./picks";
 import { raceEntriesQuery, type RaceEntriesQuery } from "./raceEntryRules";
 import {
   DEFAULT_SCOUT_RULES,
@@ -151,7 +151,9 @@ export const claimApi = {
         const board = parseBoard(await api.get<unknown>("/api/claim-game/board?limit=60&offset=0", { signal, background }));
         if (board) {
           const ranked = rankBoardPicks(board, 60);
-          pool = ranked;
+          // The board spans the whole week. Keep only the requested day window so an empty
+          // Tomorrow/Today never borrows horses from other days while its tab count says 0.
+          pool = parsed ? poolInPickWindow(ranked, parsed) : ranked;
           if (!parsed) {
             return emptyWeekly({
               picks: ranked.slice(0, limit),

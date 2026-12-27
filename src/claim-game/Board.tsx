@@ -35,7 +35,8 @@ import {
   shouldFallbackTodayToWeek,
   weekLabel,
   windowLabel,
-  windowTabLabel,
+
+  dayTabLabel,
   type PickWindow,
   type WeeklyPicks,
 } from "./picks";
@@ -469,9 +470,15 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const windowsOn = Boolean(picks?.windowsSupported);
   const todayEmpty = windowsOn && dayWindow === "today" && picks?.todayPickCount === 0 && !weekFallback;
   const showPicks = !loading && paintedWindow === dayWindow;
-  const todayCount = picks?.todayPickCount ?? picks?.windows?.today.pickCount ?? 0;
-  const tomorrowCount = picks?.tomorrowPickCount ?? picks?.windows?.tomorrow.pickCount ?? 0;
-  const weekCount = picks?.weekPickCount ?? picks?.windows?.week.pickCount ?? 0;
+  // The tab for the window on screen counts the exact picks actually rendered there, so a
+  // "Tomorrow (0)" badge can never sit above a Tomorrow board that lists matching horses.
+  const shownExact = showPicks && !weekFallback && picks ? board.picks.length : null;
+  const serverToday = picks?.todayPickCount ?? picks?.windows?.today.pickCount ?? 0;
+  const serverTomorrow = picks?.tomorrowPickCount ?? picks?.windows?.tomorrow.pickCount ?? 0;
+  const serverWeek = picks?.weekPickCount ?? picks?.windows?.week.pickCount ?? 0;
+  const todayCount = shownExact != null && dayWindow === "today" ? shownExact : serverToday;
+  const tomorrowCount = shownExact != null && dayWindow === "tomorrow" ? shownExact : serverTomorrow;
+  const weekCount = shownExact != null && dayWindow === "week" ? shownExact : serverWeek;
   const optionalFilteredAll = optionalClaim !== "all" && board.picks.length > 0 && rows.length === 0;
   const relaxRuleId: ScoutRuleId | null = board.mostRestrictiveRule ?? (rulesOn ? ruleChips[0]?.id ?? null : null);
   const relaxRuleLabel = board.mostRestrictiveLabel || (relaxRuleId ? ruleLabel(relaxRuleId, rules) : "");
@@ -538,7 +545,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
               disabled={loading}
               onClick={() => chooseWindow(row.id)}
             >
-              {windowTabLabel(row.id, picks)}
+              {dayTabLabel(row.id, row.id === "today" ? todayCount : row.id === "tomorrow" ? tomorrowCount : weekCount, picks)}
             </button>
           ))}
         </div>

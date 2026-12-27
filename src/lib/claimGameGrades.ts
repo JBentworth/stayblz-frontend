@@ -7,6 +7,7 @@
 
 import { formatStayblzSexTrack, sexTrackFromSex } from "../stayblz/stayblzScore";
 import { hasSaleHistory, saleHistoryLines, type SaleComp } from "../claim-game/saleHistory";
+import { formatTagMultiple } from "../claim-game/tagMultiple";
 
 export const LETTER_GRADES = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D"] as const;
 export type LetterGrade = (typeof LETTER_GRADES)[number];
@@ -165,8 +166,7 @@ export function compactUsd(amount: number): string {
 }
 
 function timesTag(multiple: number): string {
-  const rounded = Number.isInteger(multiple) ? String(multiple) : multiple.toFixed(1).replace(/\.0$/, "");
-  return `${rounded}x`;
+  return formatTagMultiple(multiple);
 }
 
 /** Map a 0–100 Stayblz Score onto the approved A+–D letter scale. */
@@ -305,7 +305,8 @@ function claimValueCategory(entry: ClaimGradeSource): ClaimCategoryGrade | null 
     return null;
   }
 
-  const ratio = entry.earningsRatio ?? (earnings != null && tag != null ? earnings / tag : null);
+  // Prefer the card's own earnings and tag so the badge multiple matches prose computed from the same amounts.
+  const ratio = earnings != null && tag != null ? earnings / tag : entry.earningsRatio;
   let detail = "";
   if (earnings != null && tag != null && ratio != null) {
     detail = `${compactUsd(earnings)} earned · ${timesTag(ratio)} ${compactUsd(tag)} tag`;
@@ -438,7 +439,7 @@ function auctionCategory(entry: ClaimGradeSource): ClaimCategoryGrade | null {
 
   const tag = entry.claimingPrice != null && entry.claimingPrice > 0 ? entry.claimingPrice : null;
   const price = entry.salePriceUsd != null && entry.salePriceUsd > 0 ? entry.salePriceUsd : null;
-  const ratio = entry.saleRatio ?? (price != null && tag != null ? price / tag : null);
+  const ratio = price != null && tag != null ? price / tag : entry.saleRatio;
   let detail = line || saleFactor?.value || "";
   if (detail && ratio != null && !/\bx\b|×/.test(detail)) detail = `${detail} · ${timesTag(ratio)} tag`;
   if (!detail) return null;
