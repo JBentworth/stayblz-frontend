@@ -5,7 +5,11 @@ import {
   barnHorseFromCommunity,
   barnHorseFromInventory,
   divisionLabelFromSex,
+  PICKER_SEARCH_THRESHOLD,
+  filterBarnPicks,
   mergeBarnPicks,
+  pickInventoryStableId,
+  pickerFoaledLabel,
 } from "../src/challenge/barnHorses.ts";
 import { mockNominationCatalog } from "../src/challenge/mockStage3.ts";
 
@@ -75,4 +79,23 @@ test("empty barn falls back to catalog horses for the picker", () => {
   assert.equal(ageCategoryFromFoalYear(2026, 2026), "weanling");
   assert.equal(divisionLabelFromSex("filly", "2yo"), "2YO Fillies");
   assert.equal(divisionLabelFromSex("gelding", "2yo"), "2YO Colts & Geldings");
+});
+
+test("barn inventory stable is chosen only from stables the member belongs to", () => {
+  const stables = [{ id: "stable-a" }, { id: "stable-b" }];
+  assert.equal(pickInventoryStableId(stables, "stable-b"), "stable-b");
+  assert.equal(pickInventoryStableId(stables, "not-mine"), "stable-a");
+  assert.equal(pickInventoryStableId([], "stable-a"), "");
+  assert.equal(pickInventoryStableId(undefined), "");
+});
+
+test("picker search matches real horse details and ignores case and accents", () => {
+  const picks = mergeBarnPicks([], mockNominationCatalog("2026-Q4"));
+  assert.equal(filterBarnPicks(picks, "").length, picks.length);
+  const byName = filterBarnPicks(picks, picks[0].horseName.toUpperCase());
+  assert.ok(byName.some((horse) => horse.horseId === picks[0].horseId));
+  assert.equal(filterBarnPicks(picks, "no such horse zzz").length, 0);
+  assert.equal(pickerFoaledLabel(2024), "Foaled 2024");
+  assert.equal(pickerFoaledLabel(null), "");
+  assert.equal(PICKER_SEARCH_THRESHOLD, 8);
 });

@@ -196,6 +196,8 @@ function MeetingsView({
   const [filter, setFilter] = useState("");
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
+  // SB-089: race numbers on the card the open race came from, for prev/next inside the race dialog.
+  const [raceCard, setRaceCard] = useState<number[] | undefined>(undefined);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const [openMeetingKey, setOpenMeetingKey] = useState<string | null>(null);
   const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
@@ -218,6 +220,7 @@ function MeetingsView({
     if (!where) return;
     formFav.prefetchRace(where);
     setHorse(null);
+    setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
     setRace(where);
   };
   const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
@@ -451,6 +454,7 @@ function MeetingsView({
       {race && (
         <RaceDialog
           where={race}
+          cardRaces={raceCard}
           onClose={() => setRace(null)}
           onStats={(t) => {
             setRace(null);
@@ -470,6 +474,7 @@ function MeetingsView({
           onClose={() => setHorse(null)}
           onRace={(where) => {
             setHorse(null);
+            setRaceCard(undefined);
             setRace(where);
           }}
           extra={<AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code } }} name={horse.name} />}
