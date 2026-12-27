@@ -270,9 +270,9 @@ test("search finds a horse, jockey, or trainer and an HRN card shows the full ru
   await page.getByRole("button", { name: /R1 Santa Anita Allowance/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Open | 3 Year Olds And Up")).toBeVisible();
-  await expect(dialog.getByLabel("Wager menu")).toContainText("Exacta");
-  await expect(dialog.getByLabel("Wager menu")).toContainText("Pick 3");
-  await expect(dialog.getByLabel("Wager menu")).toContainText("Superfecta");
+  // SB-115: wager-pool pills are no longer shown in the Race Detail modal header.
+  await expect(dialog.getByLabel("Wager menu")).toHaveCount(0);
+  await expect(dialog.locator(".sd-detail-head .sd-ff-wager")).toHaveCount(0);
   const runner = dialog.getByRole("row", { name: /Jackson Road/ });
   await expect(runner).toContainText("Good Magic — Dark Before Dawn (Ghostzapper)");
   await expect(runner).toContainText("115 lb");
