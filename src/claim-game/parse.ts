@@ -186,9 +186,13 @@ export type ClaimEntry = {
   age: number | null;
   /** Short sex word, such as Colt. Blank when the payload did not send a sex. */
   sexLabel: string;
+  /** Combined sex and age, such as `Filly — 4yo`. Blank when the payload omitted it. */
+  sexAgeLabel: string;
   breeding: BreedingKind;
   /** In-app path, including the follow prompt, when the payload sent a Stayblz profile. */
   profilePath: string;
+  /** Equibase horse profile URL from the row or scout brief. Blank when none was sent. */
+  equibaseUrl: string;
   /** Null when the board did not say whether the horse has black type. */
   ownBlackType: boolean | null;
   ownBlackTypeText: string;
@@ -1104,8 +1108,10 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     scoutBrief,
     age: facts.age,
     sexLabel: facts.sexLabel,
+    sexAgeLabel: pick(flat, ["sexAgeLabel", "sex_age_label"]),
     breeding: facts.breeding,
     profilePath: facts.profilePath,
+    equibaseUrl: httpUrl(flat.equibaseUrl ?? flat.equibase_url) || scoutBrief?.equibaseUrl || "",
     ownBlackType: facts.ownBlackType,
     ownBlackTypeText: facts.ownBlackTypeText,
     damBlackType: facts.damBlackType,
@@ -2581,8 +2587,10 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     scoutBrief: readBrief(obj.scoutBrief ?? obj.scout_brief ?? obj, ["id", "briefId", "brief_id", "scoutBriefId", "scout_brief_id"]),
     age: null,
     sexLabel: "",
+    sexAgeLabel: "",
     breeding: "",
     profilePath: "",
+    equibaseUrl: "",
     ownBlackType: null,
     ownBlackTypeText: "",
     damBlackType: null,
@@ -2685,7 +2693,7 @@ export function parseWatchItem(value: unknown): WatchItem | null {
 
 export function parseWatchlist(value: unknown): WatchItem[] | null {
   const obj = record(value);
-  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.horses ?? obj.entries : null;
+  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.targets ?? obj.horses ?? obj.entries : null;
   if (!Array.isArray(list)) return null;
   return list.flatMap((item) => {
     const row = record(item);
