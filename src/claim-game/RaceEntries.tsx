@@ -63,11 +63,11 @@ function sameChoice(left: EntryChoice, right: EntryChoice): boolean {
     && left.date === right.date
     && left.sire === right.sire
     && left.race === right.race
-    && left.sex === right.sex
     && left.minClaim === right.minClaim
     && left.maxClaim === right.maxClaim
     && left.minScore === right.minScore
     && left.optionalClaim === right.optionalClaim
+    && left.sexes.join(",") === right.sexes.join(",")
     && left.signals.join(",") === right.signals.join(",");
 }
 
@@ -349,7 +349,7 @@ export default function RaceEntries({
         minClaim={draft.minClaim}
         maxClaim={draft.maxClaim}
         sire={draft.sire}
-        sex={draft.sex}
+        sexes={draft.sexes}
         signals={draft.signals}
         tracks={knownTracks}
         dates={dateChoices}
@@ -361,7 +361,7 @@ export default function RaceEntries({
         onMinClaim={(minClaim) => setDraft((current) => ({ ...current, minClaim }))}
         onMaxClaim={(maxClaim) => setDraft((current) => ({ ...current, maxClaim }))}
         onSire={(sire) => setDraft((current) => ({ ...current, sire }))}
-        onSex={(sex) => setDraft((current) => ({ ...current, sex }))}
+        onSexes={(sexes) => setDraft((current) => ({ ...current, sexes }))}
         onSignals={(signals) => setDraft((current) => ({ ...current, signals }))}
         onClear={clearFilters}
         onApply={applyDraft}
