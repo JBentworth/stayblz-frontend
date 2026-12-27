@@ -1,8 +1,8 @@
 # SB-115 Race Detail modal declutter
 
-Before merge, main was 12205cd52f97e8bd1f50f0dcec5085bd2b62cd04. After a squash-merge, git revert -m 1 <squash-sha> restores the wager-pool pills in the Race Detail modal header and the M/L column that always showed, even when every runner's morning line was empty. No schema, flag, or production data change.
+Before merge, main was a0f060998bd1da23e964a04bd5f646c95b721988. After a squash-merge, git revert -m 1 <squash-sha> restores the wager-pool pills in the Race Detail modal header and the M/L column that always showed, even when every runner's morning line was empty. No schema, flag, or production data change.
 
-Rollback SHA: 12205cd52f97e8bd1f50f0dcec5085bd2b62cd04.
+Rollback SHA: a0f060998bd1da23e964a04bd5f646c95b721988.
 
 # Mobile header Invite button blank pill
 
