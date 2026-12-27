@@ -242,6 +242,8 @@ export default function TodayCard({ track, title }: { track: string; title?: str
       {openRace && where ? (
         <RaceDialog
           where={where}
+          cardRaces={meeting.races.map((race) => race.number)}
+          onRaceChange={(next) => setRaceNo(next.race)}
           onClose={() => setOpenRace(false)}
           onStats={() => setOpenRace(false)}
           onHorse={(next) => {
