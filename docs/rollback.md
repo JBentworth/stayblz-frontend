@@ -1,3 +1,9 @@
+# SB-084 ICSI banner copy
+
+Before merge, main was 2fe454113715bdf4804bde05190b82653329e5f5. After a squash-merge, git revert -m 1 <squash-sha> restores the ICSI Sessions schema_pending banner that showed the API's "Reproduction records are not on this database yet" text and the developer hint to run the Apply reproduction migration workflow. No schema, flag, or production data change.
+
+Rollback SHA: 2fe454113715bdf4804bde05190b82653329e5f5.
+
 # SB-084 ICSI Sessions silent 503
 
 Before merge, main was 2a24c9308f186667984b706eeb0c74215fa6df41. After a squash-merge, git revert -m 1 <squash-sha> restores the ICSI Sessions tab that swallowed load errors and the shared-GET retry of schema_pending 503 responses. No schema, flag, or production data change.

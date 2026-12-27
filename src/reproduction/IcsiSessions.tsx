@@ -181,12 +181,11 @@ export default function IcsiSessions({
       {loadError ? (
         <section className="rp-alert is-warn rp-icsi-error" role="alert" data-testid="icsi-load-error">
           <h3>{schemaPending ? "ICSI sessions aren't available yet" : "ICSI sessions couldn't be loaded"}</h3>
-          <p>{loadError}</p>
           {schemaPending ? (
-            <p className="rp-muted">
-              Barn staff need to run the Apply reproduction migration workflow in stayblz-backend, then retry.
-            </p>
-          ) : null}
+            <p>ICSI session tracking isn't enabled for your barn yet. Try again shortly, or contact Stayblz support if you need access.</p>
+          ) : (
+            <p>{loadError}</p>
+          )}
           {onRetry ? (
             <button type="button" className="rp-btn" disabled={loading} onClick={() => onRetry()}>
               {loading ? "Retrying…" : "Retry"}
