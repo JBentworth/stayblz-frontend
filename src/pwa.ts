@@ -5,6 +5,7 @@
  * Only registered in production builds (dev and tests run without it).
  */
 import { markAppUpdateAvailable } from "./appUpdate";
+import { isNativeIosApp } from "./lib/native-app";
 import { deployedBuildChanged, readDeployedBuildId, updateReloadPending } from "./staleBuild";
 
 export function registerServiceWorker() {
@@ -25,9 +26,10 @@ export function registerServiceWorker() {
   });
 }
 
-/** True when opened from the home screen (no browser bar, so no browser Back button). */
+/** True when opened from the home screen, or inside the native Stayblz iOS app. */
 export function isInstalledApp() {
   return (
+    isNativeIosApp() ||
     window.matchMedia?.("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );

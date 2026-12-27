@@ -10,3 +10,10 @@ test-results/
 playwright-report/
 public/pdf.worker.min.mjs
 CLAUDE.md
+
+# Xcode local state. Keep project.pbxproj, entitlements, AppDelegate.swift,
+# Info.plist, and Assets.xcassets in Git.
+**/xcuserdata/
+**/*.xcuserstate
+ios/DerivedData/
+ios/App/build/
