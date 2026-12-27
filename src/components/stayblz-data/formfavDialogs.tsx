@@ -12,7 +12,7 @@ import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import AiLaunch from "../../ai/AiLaunch";
 import { RunnerCards } from "./runnerSheet";
-import { raceConditions, raceWagers, wagerParts } from "./meetingSearch";
+import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
@@ -328,13 +328,6 @@ function RaceDialogBody({
                 .join(" · ")}
             </p>
             {raceConditions(form) ? <p className="sd-ff-conditions">{raceConditions(form)}</p> : null}
-            {wagerParts(raceWagers(form)).length ? (
-              <p className="sd-ff-wagers" aria-label="Wager menu">
-                {wagerParts(raceWagers(form)).map((part) => (
-                  <span key={part} className="sd-ff-wager">{part}</span>
-                ))}
-              </p>
-            ) : null}
             <RaceMoneyPills race={form} prominent />
             {clock(form.startTime) && <p className="sd-post sd-num">{clock(form.startTime)} · {dateLabel(where.date, "short")}</p>}
             {form.abandoned && <span className="sd-pill is-off">Abandoned</span>}
