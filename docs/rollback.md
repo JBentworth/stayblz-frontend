@@ -1,3 +1,8 @@
+# Mobile bottom nav floating mid-screen
+
+Before merge, main was 198ee0eca2b413a069a88205c4886fffeecda025. After a squash-merge, git revert <squash-sha> restores `html`, `body`, and `#root` at `height: 100%` on every page except Hip Detail, which on iPhone Safari can anchor the fixed bottom tab bar and Stayblz AI orb to that one-viewport box so they float mid-screen while a long page scrolls. No schema, flag, or production data change.
+
+Rollback SHA: 198ee0eca2b413a069a88205c4886fffeecda025.
 # SB-115 Race Detail modal declutter
 
 Before merge, main was 6c2b4d9be6338258244ce60a34caf24a98e3bfb4. After a squash-merge, git revert -m 1 <squash-sha> restores the wager-pool pills in the Race Detail modal header and the M/L column that always showed, even when every runner's morning line was empty. No schema, flag, or production data change.
