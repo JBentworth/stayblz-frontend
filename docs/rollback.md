@@ -1,3 +1,9 @@
+# SB-086 empty new-invoice draft banner
+
+Before merge, main was 83ed9dcacdc63d5fb076af6459960a6eef4cb14d. After a squash-merge, git revert -m 1 <squash-sha> restores the new-invoice form that saved its automatic payment defaults as a browser draft, so /workspace/billing/invoices/new could show "We kept what you typed · Start over" when nothing was typed, and restores Cancel leaving that draft in place. No schema, flag, or production data change.
+
+Rollback SHA: 83ed9dcacdc63d5fb076af6459960a6eef4cb14d.
+
 # SB-087 TV Up next heading
 
 Before merge, main was ac31a27966e07d4a8ee28ad1895dc62c4198c034. After a squash-merge, git revert -m 1 <squash-sha> restores the /tv Up next card whose heading always said "Starting soon" for any scheduled broadcast, however many hours away. No schema, flag, or production data change.
