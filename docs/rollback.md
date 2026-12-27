@@ -1,3 +1,15 @@
+# Invite sheet button polish
+
+Before merge, `main` was `ac5d0143a1247a32b8c2c27b34cda25b4b7f8262`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the gold/brown primary buttons in the Invite sheet. No schema, flag, or production data change.
+
+Rollback SHA: `ac5d0143a1247a32b8c2c27b34cda25b4b7f8262`.
+
+# Member invite V1
+
+Before merge, `main` was `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Invite button and sheet, `/join`, and `/join/start`. Existing invite routes are unchanged. No schema, flag, or production data change.
+
+Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
+
 # Rollback
 
 ## Claim Game sales history, score slider, and optional claimers

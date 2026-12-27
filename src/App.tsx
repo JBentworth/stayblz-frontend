@@ -87,6 +87,13 @@ const InvitationEntry = page(() => import("./pages/InvitationEntry"));
 const AuthConfirm = page(() => import("./pages/AuthConfirm"));
 const NotMe = page(() => import("./pages/NotMe"));
 const Welcome = page(() => import("./pages/Welcome"));
+const Join = page(() => import("./pages/Join"));
+const JoinSignedIn = page(() => import("./pages/Join").then((m) => ({ default: m.JoinSignedIn })));
+function JoinStartSignedOut() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/join", search }} replace />;
+}
+const JoinStart = page(() => import("./pages/JoinStart"));
 const Administration = page(() => import("./pages/Administration"));
 const TeamTasks = page(() => import("./pages/TeamTasks"));
 const UpdatesAdmin = page(() => import("./pages/admin/UpdatesAdmin"));
@@ -320,6 +327,8 @@ export default function App() {
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Login />} />
+        <Route path="/join" element={<Join />} />
+        <Route path="/join/start" element={<JoinStartSignedOut />} />
         <Route path="/stables" element={<InvitationEntry kind="stable" />} />
         <Route
           path="/messages"
@@ -397,6 +406,8 @@ export default function App() {
       <Route path="/" element={<SignedInHome />} />
       <Route path="/login" element={<SignedInHome />} />
       <Route path="/signup" element={<SignedInHome />} />
+      <Route path="/join" element={<JoinSignedIn />} />
+      <Route path="/join/start" element={<JoinStart />} />
       <Route path="/faq" element={<FAQ />} />
       <Route path="/repro/share/:token" element={<ReproShare />} />
       <Route path="/status" element={<ServiceStatus />} />

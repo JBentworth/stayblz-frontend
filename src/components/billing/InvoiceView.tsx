@@ -87,11 +87,11 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                     {l.taxable ? " · Taxed" : ""}
                   </small>
                 </td>
-                {showHorse && <td>{l.horseName}</td>}
-                <td className="num">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                <td className="num">{money(l.unit)}</td>
-                {showShare && <td className="num">{l.shareBps ? percent(l.shareBps) : "100%"}</td>}
-                <td className="num">{money(l.amount)}</td>
+                {showHorse && <td data-label="Horse">{l.horseName}</td>}
+                <td className="num" data-label="Qty">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                <td className="num" data-label="Price">{money(l.unit)}</td>
+                {showShare && <td className="num" data-label="Share">{l.shareBps ? percent(l.shareBps) : "100%"}</td>}
+                <td className="num" data-label="Amount">{money(l.amount)}</td>
               </tr>
             ))}
           </tbody>

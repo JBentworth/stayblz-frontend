@@ -557,11 +557,18 @@ test("live track that only allows YouTube: a link to watch it there", async ({ p
   await expect(page.locator(".tvg-screen iframe")).toHaveCount(0);
 });
 
-test("the featured broadcast stays behind the TV Pass even while tracks are live", async ({ page }) => {
-  await mockTv(page, { status: { ...LIVE_TRACKS, featured: true, title: "STAYBLZ special" }, playback: trackPlayback });
+test("the featured broadcast plays for free even while tracks are live", async ({ page }) => {
+  await mockTv(page, {
+    status: { ...LIVE_TRACKS, featured: true, title: "STAYBLZ special" },
+    playback: (url) =>
+      url.searchParams.get("channel")
+        ? trackPlayback(url)
+        : { status: 200, json: { url: "https://www.youtube-nocookie.com/embed/FEATlive0001?autoplay=1", title: "STAYBLZ special", kind: "embed", embeddable: true } },
+  });
   await stubYouTube(page);
   await page.goto("/tv");
-  await expect(page.locator(".tvg-screen iframe")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "STAYBLZ TV Pass" })).toHaveCount(0);
+  await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /FEATlive0001/);
   await page.getByRole("button", { name: "Watch live: Del Mar" }).click();
   await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /DMlive00001/);
 });

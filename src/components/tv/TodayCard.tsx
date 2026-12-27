@@ -8,7 +8,7 @@ import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
 import { clock } from "../stayblz-data/formfavUi";
 import { usDistance } from "../stayblz-data/usDistance";
 import { morningLineLabel, readRunnerCard } from "../stayblz-data/runnerSheet";
-import { defaultRaceNumber, tracksMatch } from "../../tv/liveBroadcasts";
+import { defaultRaceNumber, pickTodayMeeting } from "../../tv/liveBroadcasts";
 import SaddleTowel from "../SaddleTowel";
 import "../stayblz-data/stayblz-data.css";
 import "./today-card.css";
@@ -17,10 +17,6 @@ import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 const CODES = ["gallops", "harness", "greyhounds"] as const;
 const ZONES = ["America/New_York", "America/Los_Angeles"] as const;
 const COUNTRIES = ["us", "ca"] as const;
-
-function meetingMatches(meeting: Meeting, track: string) {
-  return tracksMatch(track, meeting.track) || tracksMatch(track, (meeting.slug ?? "").replace(/-/g, " "));
-}
 
 function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
   if (!meeting.slug) return null;
@@ -35,7 +31,7 @@ function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
 }
 
 /** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
-export default function TodayCard({ track }: { track: string }) {
+export default function TodayCard({ track, title }: { track: string; title?: string | null }) {
   const day = todayISO();
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [raceNo, setRaceNo] = useState<number | null>(null);
@@ -53,8 +49,8 @@ export default function TodayCard({ track }: { track: string }) {
       .meetings({ from: day, to: day, codes: [...CODES], zones: [...ZONES], countries: [...COUNTRIES] }, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        const hits = (body.meetings ?? []).filter((row) => row.date === day && meetingMatches(row, track) && row.races.length > 0);
-        const picked = hits.sort((a, b) => b.races.length - a.races.length)[0] ?? null;
+        const today = (body.meetings ?? []).filter((row) => row.date === day);
+        const picked = pickTodayMeeting(today, track, title);
         setMeeting(picked);
         setRaceNo(picked ? defaultRaceNumber(picked.races) : null);
       })
@@ -62,7 +58,7 @@ export default function TodayCard({ track }: { track: string }) {
         if (!controller.signal.aborted) setMeeting(null);
       });
     return () => controller.abort();
-  }, [day, track]);
+  }, [day, track, title]);
 
   const selected = meeting?.races.find((race) => race.number === raceNo) ?? null;
   const where = meeting && raceNo != null ? raceWhere(meeting, raceNo) : null;
