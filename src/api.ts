@@ -2,6 +2,7 @@ import { netStatus, tracksSlowRequest } from "./netStatus";
 import { markPass } from "./passClock";
 import { apiGetCacheKey, clearApiGetCache, releaseApiGet, shareApiGet, shouldCacheGet } from "./apiGetCache";
 import { takePrimedClaimGet } from "./claimGamePrime";
+import { takePrimedHorseGet } from "./horsePagePrime";
 
 export { clearApiGetCache };
 
@@ -509,7 +510,7 @@ export const api = {
     const key = apiGetCacheKey(path, options?.headers);
     // Track at the waiter so a later primary caller still counts if a background widget started the same GET.
     const shared = shareApiGet(key, path, (signal) => {
-      const primed = takePrimedClaimGet(path);
+      const primed = takePrimedClaimGet(path) ?? takePrimedHorseGet(path);
       if (!primed) return request<T>(path, { ...options, signal, background: true });
       return primed.then(
         (body) => body as T,
