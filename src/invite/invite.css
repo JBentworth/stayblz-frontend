@@ -39,10 +39,11 @@
 .mi-note { margin: 0; min-height: 1.2em; font-size: 0.88rem; opacity: 0.85; }
 
 .mi-invite-btn {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px;
   border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit;
-  font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+  font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; white-space: nowrap; flex: none;
 }
+.mi-invite-btn .mi-invite-icon { display: block; width: 18px; height: 18px; flex: none; }
 
 .mi-join { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 28px; align-items: start; width: min(1080px, 100%); margin: 0 auto; }
 .mi-join-intro { display: grid; gap: 12px; padding: 12px 4px; min-width: 0; }
@@ -78,6 +79,11 @@
 @media (max-width: 520px) {
   .mi-next { grid-template-columns: minmax(0, 1fr); }
   .mi-picks { grid-template-columns: minmax(0, 1fr); }
-  .mi-invite-btn span { display: none; }
-  .mi-invite-btn { padding: 6px 9px; }
+  .mi-invite-btn .mi-invite-label { display: none; }
+  /* Icon-only Invite button sized like the neighboring header icon buttons (search, bell). */
+  .mi-invite-btn {
+    width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; gap: 0;
+    border-radius: 12px; border-color: transparent; color: var(--gx-text-2, inherit);
+  }
+  .mi-invite-btn .mi-invite-icon { width: 20px; height: 20px; }
 }
