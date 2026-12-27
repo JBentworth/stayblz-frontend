@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import { formatRaceMargin } from "./resultsFormat";
 import { DetailShell, DetailState, useDetail } from "./detail";
@@ -26,6 +26,82 @@ function raceSurface(raw: unknown): string | null {
   const row = raw as Record<string, unknown>;
   const value = row.surface ?? row.trackSurface ?? row.track_surface;
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+// SB-090: the Predictions tab. Desktop keeps the table; narrow sheets (under 640px of room) show one compact card per
+// runner so RANK, horse names and the Win/Place percentages never break mid-word.
+function Predictions({
+  runners,
+  nameOf,
+}: {
+  runners: { number: number | null; name: string | null; winProb: number | null; placeProb: number | null; rank: number | null }[];
+  nameOf: (name: string | null, row?: unknown) => ReactNode;
+}) {
+  const sorted = [...runners].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  return (
+    <div className="sd-pred">
+      <div className="sd-table-wrap sd-pred-table">
+        <table className="sd-table">
+          <thead>
+            <tr>
+              {["Rank", "#", "Runner", "Win", "Place"].map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((p) => (
+              <tr key={`${p.number}-${p.name}`}>
+                <td className="sd-pred-rank">{p.rank ?? "—"}</td>
+                <td>
+                  <SaddleTowel program={p.number} />
+                </td>
+                <td className="sd-pred-runner">{nameOf(p.name, p)}</td>
+                <td>
+                  <PredBar kind="Win" value={p.winProb} />
+                </td>
+                <td>
+                  <PredBar kind="Place" value={p.placeProb} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ol className="sd-pred-cards" aria-label="Predictions by rank">
+        {sorted.map((p) => (
+          <li key={`${p.number}-${p.name}`} className="sd-pred-card">
+            <div className="sd-pred-card-top">
+              <span className="sd-pred-rank" aria-label={`Rank ${p.rank ?? "unknown"}`}>
+                {p.rank ?? "—"}
+              </span>
+              <SaddleTowel program={p.number} />
+              <span className="sd-pred-runner">{nameOf(p.name, p)}</span>
+            </div>
+            <div className="sd-pred-card-probs">
+              <PredBar kind="Win" value={p.winProb} labelled />
+              <PredBar kind="Place" value={p.placeProb} labelled />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function PredBar({ kind, value, labelled = false }: { kind: "Win" | "Place"; value: number | null; labelled?: boolean }) {
+  return (
+    <span className={`sd-pred-prob${kind === "Place" ? " is-place" : ""}`}>
+      {labelled && (
+        <span className="sd-pred-prob-label" aria-hidden="true">
+          {kind}
+        </span>
+      )}
+      <Bar value={value} />
+    </span>
+  );
 }
 
 export function RaceDialog({
@@ -178,20 +254,9 @@ export function RaceDialog({
                   {data.predictions.confidence && ` · ${label(data.predictions.confidence)} confidence`}
                   {data.predictions.predictedAt && ` · predicted ${fmt(data.predictions.predictedAt, { dateStyle: "medium", timeStyle: "short" })}`}
                 </p>
-                <Table
-                  head={["Rank", "#", "Runner", "Win", "Place"]}
-                  rows={[...data.predictions.runners]
-                    .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
-                    .map((p) => ({
-                      key: `${p.number}-${p.name}`,
-                      cells: [
-                        p.rank ?? "—",
-                        <SaddleTowel program={p.number} />,
-                        runner(p.name, p),
-                        <Bar value={p.winProb} />,
-                        <Bar value={p.placeProb} />,
-                      ],
-                    }))}
+                <Predictions
+                  runners={data.predictions.runners}
+                  nameOf={runner}
                 />
               </>
             ) : (

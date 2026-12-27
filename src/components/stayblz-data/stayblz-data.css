@@ -827,3 +827,45 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   white-space: nowrap;
 }
 .sd-ff-day-count::before { content: "·"; margin-right: 10px; font-weight: 500; }
+
+/* SB-090: Race Detail → Predictions. The shared table lets every cell break anywhere (overflow-wrap: anywhere), so on a
+   phone RANK stacked letter by letter, horse names split mid-word and "22%" dropped its % onto a second line. */
+.sd-pred { container-type: inline-size; min-width: 0; }
+.sd-pred-table th { white-space: nowrap; overflow-wrap: normal; }
+.sd-pred-table td.sd-pred-rank { white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.sd-pred-table td.sd-pred-runner,
+.sd-pred-table td.sd-pred-runner .sd-runner,
+.sd-pred-table td.sd-pred-runner strong { overflow-wrap: normal; word-break: normal; }
+.sd-pred .sd-ff-bar { white-space: nowrap; }
+.sd-pred .sd-ff-bar-track { flex: none; }
+.sd-pred-prob { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.sd-pred-prob-label { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gx-muted); }
+.sd-pred-cards { display: none; }
+@container (max-width: 639px) {
+  .sd-pred-table { display: none; }
+  .sd-pred-cards {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--gx-border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .sd-pred-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; border-bottom: 1px solid var(--gx-border); }
+  .sd-pred-card:last-child { border-bottom: 0; }
+  .sd-pred-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .sd-pred-card .sd-pred-rank { flex: none; min-width: 1.25em; text-align: center; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sd-pred-card .gx-towel { flex: none; }
+  .sd-pred-card .sd-pred-runner { flex: 1 1 auto; min-width: 0; font-weight: 750; overflow-wrap: normal; word-break: normal; }
+  .sd-pred-card .sd-pred-runner .sd-runner,
+  .sd-pred-card .sd-pred-runner strong { overflow-wrap: normal; word-break: normal; text-align: left; }
+  .sd-pred-card-probs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-left: calc(1.25em + 10px); }
+  .sd-pred-card .sd-pred-prob { display: flex; }
+  .sd-pred-card .sd-pred-prob .sd-ff-bar { display: flex; flex: 1 1 auto; min-width: 0; gap: 6px; }
+  .sd-pred-card .sd-pred-prob .sd-ff-bar-track { flex: 1 1 24px; width: auto; min-width: 18px; max-width: 72px; }
+  /* Percentages share one right edge per column, so 9.0% lines up under 22%. */
+  .sd-pred-card .sd-pred-prob .sd-ff-bar { justify-content: flex-start; }
+  .sd-pred-card .sd-pred-prob .sd-ff-bar-track { margin-right: auto; }
+}
