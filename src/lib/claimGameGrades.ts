@@ -234,16 +234,33 @@ function scoreFromMultiple(multiple: number): number {
   return 36;
 }
 
+/** In-the-money share of starts. Never returns a value above 100: more top-three finishes than starts means the record was misread. */
+function itmPercent(starts: number, wins: number, places: number, shows: number): number | null {
+  if (!(starts > 0)) return null;
+  const top3 = wins + places + shows;
+  if (top3 > starts) return null;
+  return (top3 / starts) * 100;
+}
+
 function recordParts(line: string): { starts: number | null; wins: number | null; itm: number | null } {
   const text = line.trim();
+  // Stored Claim Game records read "11 sts: 3-5-3" (starts, then wins-places-shows).
+  // Read the labeled start count first so the wins figure is not mistaken for starts.
+  const labeled = /(\d+)\s*(?:sts?|starts?)\b\s*:?\s*(\d+)\s*[-–]\s*(\d+)\s*[-–]\s*(\d+)/i.exec(text);
+  if (labeled) {
+    const starts = Number(labeled[1]);
+    const wins = Number(labeled[2]);
+    const places = Number(labeled[3]);
+    const shows = Number(labeled[4]);
+    return { starts, wins, itm: itmPercent(starts, wins, places, shows) };
+  }
   const dashed = /(\d+)\s*[-–]\s*(\d+)\s*[-–]\s*(\d+)(?:\s*[-–]\s*(\d+))?/.exec(text);
   if (dashed) {
     const starts = Number(dashed[1]);
     const wins = Number(dashed[2]);
     const places = Number(dashed[3]);
     const shows = dashed[4] != null ? Number(dashed[4]) : 0;
-    const itm = starts > 0 ? ((wins + places + shows) / starts) * 100 : null;
-    return { starts, wins, itm };
+    return { starts, wins, itm: itmPercent(starts, wins, places, shows) };
   }
   const starts = /\b(\d+)\s*(?:sts?|starts?)\b/i.exec(text);
   const wins = /\b(\d+)\s*wins?\b/i.exec(text);
