@@ -1,11 +1,18 @@
 import { restoreWindowScroll } from "./scrollRestore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Empty, Icon, Skeletons } from "../community/ui";
+import { Empty, Icon } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
+import { useAuth } from "../../auth";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
+import {
+  STAYBLZ_DATA_FEATURE_WAIT_MS,
+  STAYBLZ_DATA_SLOW_RETRY_MS,
+  meetingsLoadKey,
+  showMeetingsLoading,
+} from "./stayblzDataLoad";
 import { cachedRaceDetail, formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
 import { useFeatureGate } from "../../features/flags";
 import {
@@ -51,6 +58,7 @@ import {
 export type View = "meetings" | "horses" | "stats";
 
 export default function FormFav({ view }: { view: View }) {
+  const { restoring } = useAuth();
   const [params, setParams] = useSearchParams();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [statusError, setStatusError] = useState("");
@@ -58,16 +66,22 @@ export default function FormFav({ view }: { view: View }) {
   const [stats, setStats] = useState<StatsTarget | null>(null);
 
   useEffect(() => {
+    if (restoring) return;
     let live = true;
+    const controller = new AbortController();
     setStatusError("");
     formFav
-      .status()
+      .status(attempt > 0, controller.signal)
       .then((s) => live && setEnabled(s.enabled))
-      .catch((e) => live && setStatusError(errorText(e, "Stayblz Racing Data couldn't be reached.")));
+      .catch((e) => {
+        if (!live || controller.signal.aborted) return;
+        setStatusError(errorText(e, "Stayblz Racing Data couldn't be reached."));
+      });
     return () => {
       live = false;
+      controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, restoring]);
 
   const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(params);
@@ -177,7 +191,15 @@ function MeetingsView({
   onStats: (t: StatsTarget) => void;
 }) {
   const navigate = useNavigate();
+  const { restoring } = useAuth();
   const features = useFeatureGate();
+  const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
+  useEffect(() => {
+    if (features.ready || features.settled || restoring) return;
+    const timer = window.setTimeout(() => setFeaturesFallbackReady(true), STAYBLZ_DATA_FEATURE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [features.ready, features.settled, restoring]);
+  const featuresUsable = features.ready || features.settled;
   const { maxDays, maxSpan } = meetingWindow(features.flags.entriesAhead);
   const today = todayISO();
   const min = shiftDate(today, MIN_DAYS);
@@ -264,10 +286,11 @@ function MeetingsView({
     }
   };
   const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
+  const loadKey = meetingsLoadKey(query, restoring, featuresUsable, featuresFallbackReady);
   const meetings = useTimedLoad(
-    features.settled ? `meetings:${query}` : "",
-    (signal) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal),
-    [query, features.settled],
+    loadKey,
+    (signal, meta) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal, meta.retry),
+    [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
   const data = meetings.data;
@@ -390,7 +413,16 @@ function MeetingsView({
         ? `${dateLabel(groups[0].date)} · ${shown.length} ${meetingWord(shown.length)}`
         : `${dateLabel(groups[0].date, "short")} – ${dateLabel(groups[groups.length - 1].date, "short")} · ${shown.length} meetings`;
 
-  if (!features.ready || !features.settled) return <Skeletons kind="card" count={6} />;
+  const isLoadingMeetings = showMeetingsLoading(
+    restoring,
+    featuresUsable,
+    featuresFallbackReady,
+    meetings.loading,
+    !!data,
+    !!error,
+  );
+  const loadErrorMessage =
+    restoring || (!featuresUsable && !featuresFallbackReady) ? "" : error;
 
   return (
     <>
@@ -449,7 +481,15 @@ function MeetingsView({
         </label>
       </div>
 
-      <LoadNotice loading={meetings.loading && !data} error={error || (!meetings.loading && !data ? "Meetings couldn't be loaded." : "")} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
+      <LoadNotice
+        loading={isLoadingMeetings}
+        error={loadErrorMessage}
+        hasData={!!data}
+        loadingText="Loading meetings…"
+        slowAfterMs={STAYBLZ_DATA_SLOW_RETRY_MS}
+        slowText="Still loading meetings…"
+        onRetry={meetings.retry}
+      />
       {!data ? null : (
         <>
           {savedRacingNote(data) && (
