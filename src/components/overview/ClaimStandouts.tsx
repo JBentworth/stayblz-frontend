@@ -3,6 +3,7 @@ import { claimApi } from "../../claim-game/api";
 import { type ClaimEntry, type ClaimStatus } from "../../claim-game/parse";
 import { DEFAULT_SCOUT_RULES } from "../../claim-game/scoutRules";
 import { useTimedLoad } from "../load/useTimedLoad";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 type StandoutsLoad = { status: ClaimStatus | null; rows: ClaimEntry[] };
 
@@ -10,10 +11,13 @@ export default function ClaimStandouts() {
   const load = useTimedLoad<StandoutsLoad>(
     "overview-claim-standouts",
     async (signal) => {
-      const next = await claimApi.status(signal);
+      const statusWait = claimApi.status(signal);
+      const picksWait = claimApi.picks(20, DEFAULT_SCOUT_RULES, signal, undefined, { background: true });
+      picksWait.catch(() => {});
+      const next = await statusWait;
       if (!next || next.available === false) return { status: next, rows: [] };
       if (!next.hasAccess && !next.complimentary) return { status: next, rows: [] };
-      const weekly = await claimApi.picks(20, DEFAULT_SCOUT_RULES, signal);
+      const weekly = await picksWait;
       return { status: next, rows: (weekly?.picks ?? []).slice(0, 3) };
     },
     [],
@@ -79,6 +83,7 @@ export default function ClaimStandouts() {
         <li key={row.id}>
           <Link to="/claim-game">
             <strong>{row.horseName}</strong>
+            <HorsePedigreeLine horse={row} />
             <small>{[row.track, row.raceNumber ? `Race ${row.raceNumber}` : "", row.claimingPrice != null ? `Claim $${row.claimingPrice.toLocaleString("en-US")}` : ""].filter(Boolean).join(" · ")}</small>
           </Link>
         </li>

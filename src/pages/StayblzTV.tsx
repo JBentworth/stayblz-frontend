@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import TvPlayer from "../components/tv/TvPlayer";
 import TvPassOffer from "../components/billing/TvPassOffer";
+import { TV_PASS_REQUIRED } from "../tv/tvAccess";
 import VolumeControl, { withPlayerApi } from "../components/tv/VolumeControl";
 import CastControl from "../components/tv/CastControl";
 import { TV_NAME } from "../components/tv/brand";
@@ -32,17 +33,18 @@ import "../components/overview/overview.css";
 import "../components/tv/tv.css";
 import "../components/tv/tv-glass.css";
 import "../components/tv/today-card.css";
+import "../components/tv/workout-rows.css";
 import { fmt, fmtDate, fmtDay, zoneDateInput } from "../appTime";
-import { WorkoutShelf } from "../components/tv/WorkoutRows";
 import { TilePreview } from "../components/tv/TilePreview";
 import { AlertBell, AlertHost } from "../tv/tvAlerts";
 import SaddleTowel from "../components/SaddleTowel";
 import { pickLiveSource } from "../tv/liveBroadcasts";
 import TodayCard from "../components/tv/TodayCard";
-import { HorseDialog } from "../components/stayblz-data/FormFavLists";
-import { RaceDialog } from "../components/stayblz-data/formfavDialogs";
 import type { RaceWhere } from "../components/stayblz-data/formfavApi";
-import "../components/stayblz-data/stayblz-data.css";
+
+const WorkoutShelf = lazy(() => import("../components/tv/WorkoutRows").then((m) => ({ default: m.WorkoutShelf })));
+const HorseDialog = lazy(() => import("../components/stayblz-data/FormFavLists").then((m) => ({ default: m.HorseDialog })));
+const RaceDialog = lazy(() => import("../components/stayblz-data/formfavDialogs").then((m) => ({ default: m.RaceDialog })));
 
 /** A track that is live on its YouTube channel right now. */
 type LiveTrack = {
@@ -63,7 +65,7 @@ type TvStatus = {
   runners?: string[];
   /** Paid access (Stayblz Billing) to the featured broadcast: false when it needs the TV Pass and you don't have it. */
   access?: { allowed: boolean; reason: string; plan: string };
-  /** Our own featured broadcast is on air (the only thing behind the TV Pass). */
+  /** Our own featured broadcast is on air. Gated by TV Pass only while TV_PASS_REQUIRED is true. */
   featured?: boolean;
   /** Tracks live on YouTube, latest start first. Free to watch. */
   live?: LiveTrack[];
@@ -357,7 +359,7 @@ function Countdown({ to, now }: { to: string; now: number }) {
 
 /**
  * Live race telecasts plus replays. What's on comes from GET /api/tv/status: every track live on its
- * YouTube channel (free), and the featured broadcast (behind the TV Pass) when it is on. `?live=<id>`
+ * YouTube channel, and the featured broadcast when it is on. `?live=<id>`
  * picks which one plays; the player asks for the stream separately.
  * Past YouTube broadcasts (GET /api/tv/youtube, see youtube.ts) play in the main screen instead of
  * the live feed, marked "Replay", with a button back to live. `?watch=<video id>` keeps that in the address.
@@ -397,7 +399,7 @@ export default function StayblzTV() {
   }, [load]);
 
   const live = status?.state === "live";
-  const locked = !!status?.access && !status.access.allowed;
+  const locked = TV_PASS_REQUIRED && !!status?.access && !status.access.allowed;
   const upcoming = status?.state === "upcoming" && !!status.startsAt;
   const preview = !live && status?.state !== "upcoming" && status?.latest && isVideoId(status.latest.videoId) ? status.latest : null;
   const badge = live ? "Live" : status?.state === "upcoming" ? "Coming up" : preview ? null : status ? "Off air" : null;
@@ -652,7 +654,7 @@ export default function StayblzTV() {
     setParam({ live: id, watch: "" });
     screenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  /** Only the featured broadcast is behind the TV Pass; tracks' YouTube streams are free. */
+  /** Featured broadcast stays gated only while TV_PASS_REQUIRED is true. */
   const passNeeded = locked && current?.id === FEATURED;
 
   // When a track goes live or a broadcast ends, fetch the broadcast list again so it shows as a replay.
@@ -972,7 +974,7 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
-        {showTodayCard && current ? <TodayCard track={current.track || current.name} /> : null}
+        {showTodayCard && current ? <TodayCard track={current.track || current.name} title={current.title} /> : null}
       </div>
 
       <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}${tabsLess ? " has-less" : ""}`}>
@@ -1343,33 +1345,41 @@ export default function StayblzTV() {
       </section>
       )}
 
-      {tab === "workouts" && <WorkoutShelf pane="workouts" />}
-      {tab === "sales" && <WorkoutShelf pane="sales" />}
-      {tab === "shows" && <WorkoutShelf pane="shows" />}
+      {(tab === "workouts" || tab === "sales" || tab === "shows") && (
+        <Suspense fallback={<p role="status">Loading…</p>}>
+          {tab === "workouts" && <WorkoutShelf pane="workouts" />}
+          {tab === "sales" && <WorkoutShelf pane="sales" />}
+          {tab === "shows" && <WorkoutShelf pane="shows" />}
+        </Suspense>
+      )}
 
       {open && <ReplayDialog replay={open} query={q} onClose={() => setOpen(null)} />}
-      {finderHorse ? (
-        <HorseDialog
-          name={finderHorse.name}
-          code="gallops"
-          card={finderHorse.card}
-          onClose={() => setFinderHorse(null)}
-          onRace={(where) => {
-            setFinderHorse(null);
-            setFinderRace(where);
-          }}
-        />
-      ) : null}
-      {finderRace ? (
-        <RaceDialog
-          where={finderRace}
-          onClose={() => setFinderRace(null)}
-          onStats={() => setFinderRace(null)}
-          onHorse={(horse) => {
-            setFinderRace(null);
-            setFinderHorse({ name: horse.name, card: horse.card });
-          }}
-        />
+      {finderHorse || finderRace ? (
+        <Suspense fallback={null}>
+          {finderHorse ? (
+            <HorseDialog
+              name={finderHorse.name}
+              code="gallops"
+              card={finderHorse.card}
+              onClose={() => setFinderHorse(null)}
+              onRace={(where) => {
+                setFinderHorse(null);
+                setFinderRace(where);
+              }}
+            />
+          ) : null}
+          {finderRace ? (
+            <RaceDialog
+              where={finderRace}
+              onClose={() => setFinderRace(null)}
+              onStats={() => setFinderRace(null)}
+              onHorse={(horse) => {
+                setFinderRace(null);
+                setFinderHorse({ name: horse.name, card: horse.card });
+              }}
+            />
+          ) : null}
+        </Suspense>
       ) : null}
     </div>
   );

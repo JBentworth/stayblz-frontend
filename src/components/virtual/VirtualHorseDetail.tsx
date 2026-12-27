@@ -15,6 +15,7 @@ import type { StatsTarget } from "../stayblz-data/formfavUi";
 import type { IndexCode, RaceWhere } from "../stayblz-data/formfavApi";
 import { usDistance } from "../stayblz-data/usDistance";
 import { ManualHorseForm, initials } from "./AddVirtualHorseDialog";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import {
   KIND_LABELS,
   LOCKED_BY_RACE_DATA,
@@ -236,9 +237,9 @@ export default function VirtualHorseDetail({
             <span className="vs-badge is-formfav">Linked: {horse.formfav.name}</span>
           )}
           <h2>{horse.name}</h2>
+          <HorsePedigreeLine horse={horse} wrap />
           <p>{facts.join(" · ") || "Details not added yet"}</p>
           <dl className="vs-facts">
-            {horse.sire || horse.dam ? (<div><dt>Pedigree</dt><dd>{horse.sire || "?"} – {horse.dam || "?"}</dd></div>) : null}
             {horse.trainer && <div><dt>Trainer</dt><dd>{horse.trainer}</dd></div>}
             {horse.ownerName && <div><dt>Owner</dt><dd>{horse.ownerName}</dd></div>}
             {horse.location && <div><dt>Location</dt><dd>{horse.location}</dd></div>}

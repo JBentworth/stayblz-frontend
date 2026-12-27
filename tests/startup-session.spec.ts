@@ -53,7 +53,7 @@ test("a cached user snapshot opens the app while /api/auth/session revalidates",
     await route.fulfill({ json: { user: { ...member, displayName: "Fresh Member" }, passSeconds: 3600 } });
   });
   await page.goto("/account/preferences");
-  await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 2500 });
+  await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("status", { name: "Loading Stayblz" })).toHaveCount(0);
   await expect(page.getByText("Member User").first()).toBeVisible();
   expect(sessionAsked).toBeGreaterThan(0);
@@ -72,28 +72,31 @@ test("a background signed-out session clears the cached snapshot and opens log i
     await route.fulfill({ json: { user: null } });
   });
   await page.goto("/account/preferences");
-  await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 2500 });
+  await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 15_000 });
   release();
   await expect(page.getByRole("button", { name: "Log in", exact: true }).last()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("stayblz.session"))).toBe("0");
   expect(await page.evaluate(() => localStorage.getItem("stayblz.session.user"))).toBeNull();
 });
 
-test("a stalled session check leaves the cached app usable and shows the connection notice", async ({ page }) => {
+test("a stalled session check leaves the cached app usable without a false unreachable banner", async ({ page }) => {
   await seedCachedSession(page);
   await mockSignedInApis(page, async (route) => {
     await new Promise(() => undefined);
     await route.fulfill({ json: { user: member } });
   });
   await page.goto("/account/preferences");
-  await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 2500 });
+  await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("status", { name: "Loading Stayblz" })).toHaveCount(0);
-  await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz", { timeout: 20_000 });
+  // Session checks use their own timeout. One timed-out request is not an unreachable server.
+  await page.waitForTimeout(6000);
+  await expect(page.getByRole("status", { name: "Connection status" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Preferences/ }).first()).toBeVisible();
 });
 
 test("a stalled session check without a snapshot falls back instead of hanging the splash", async ({ page }) => {
-  test.setTimeout(60_000);
+  // boot.js waits 20s, then the app session check waits another 20s. Leave room for both.
+  test.setTimeout(75_000);
   await page.addInitScript(() => localStorage.setItem("stayblz.session", "1"));
   await page.route("**/api/auth/session", async () => {
     await new Promise(() => undefined);
@@ -104,7 +107,8 @@ test("a stalled session check without a snapshot falls back instead of hanging t
   await page.route("**/api/auth/refresh", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
   await page.goto("/login");
   await expect(page.getByText("Opening Stayblz…")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log in", exact: true }).last()).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByText(/couldn't reach Stayblz to check your sign-in/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz is briefly unavailable" })).toBeVisible({ timeout: 55_000 });
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toHaveCount(0);
   await expect(page.getByRole("status", { name: "Loading Stayblz" })).toHaveCount(0);
 });

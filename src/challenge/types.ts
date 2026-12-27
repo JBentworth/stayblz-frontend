@@ -93,6 +93,9 @@ export type PoolSummary = ChallengePeriodMeta & {
   adminReserveSplit: number;
   activeStallionSlots: number;
   maxStallionSlots: number;
+  foundingStallionSlots?: number;
+  uncappedStallions?: boolean;
+  activeNominatedHorses?: number;
   daysRemaining: number;
   quarterStartsOn: string;
   quarterEndsOn: string;
@@ -107,6 +110,7 @@ export type LeaderboardHorse = {
   horseName: string;
   sireName: string;
   damName: string;
+  damSire?: string;
   sex: string;
   foalYear: number;
   breed: ChallengeBreed | "";
@@ -156,6 +160,8 @@ export type YearPoolSummary = {
   activeNominatedHorses: number;
   activeStallionSlots: number;
   maxStallionSlots: number;
+  foundingStallionSlots?: number;
+  uncappedStallions?: boolean;
   daysRemaining: number;
   quarterStartsOn: string;
   quarterEndsOn: string;
@@ -221,6 +227,7 @@ export type HorseChallengeProfile = {
   horseName: string;
   sireName: string;
   damName: string;
+  damSire?: string;
   quarter: string;
   division: ChallengeDivision;
   rank: number | null;
@@ -326,6 +333,8 @@ export function isNominateWaitlist(value: NominateResponse): value is NominateWa
 /** GET /api/challenge/config */
 export type ChallengeConfig = {
   maxStallionSlots: number;
+  foundingStallionSlots: number;
+  uncappedStallions: boolean;
   stallionAnnualFee: number;
   earlyFoundingFee: number;
   foundingTier2Fee: number;
@@ -366,6 +375,7 @@ export type NominationCatalogHorse = {
   registrationNumber: string | null;
   damName: string | null;
   sireName: string | null;
+  damSire?: string | null;
   ageCategory: AgeCategory | null;
   alreadyNominated: boolean;
   eligibleToNominate: boolean;

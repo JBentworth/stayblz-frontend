@@ -9,6 +9,7 @@ export type BarnPickHorse = {
   breed: ChallengeBreed | "";
   sireName: string;
   damName: string;
+  damSire?: string;
   foalYear: number | null;
   ageCategory: AgeCategory | null;
   alreadyNominated: boolean;
@@ -59,6 +60,7 @@ export function barnHorseFromCommunity(row: unknown): Omit<BarnPickHorse, "alrea
     breed: breedFromLabel(text(item.breed)),
     sireName: text(item.sire),
     damName: text(item.dam),
+    damSire: text(item.damSire) || text(item.dam_sire) || text(item.broodmareSire),
     foalYear: yearOf(item.foaledYear),
   };
 }
@@ -78,6 +80,7 @@ export function barnHorseFromInventory(row: unknown): Omit<BarnPickHorse, "alrea
     breed: breedFromLabel(text(item.breed)),
     sireName: text(item.sire),
     damName: text(item.dam),
+    damSire: text(item.damSire) || text(item.dam_sire) || text(item.broodmareSire),
     foalYear,
   };
 }
@@ -90,6 +93,7 @@ function fromCatalog(horse: NominationCatalogHorse): BarnPickHorse {
     breed: horse.breed || "",
     sireName: horse.sireName ?? "",
     damName: horse.damName ?? "",
+    damSire: horse.damSire ?? "",
     foalYear: horse.foalYear,
     ageCategory: horse.ageCategory,
     alreadyNominated: horse.alreadyNominated,
@@ -114,6 +118,7 @@ export function mergeBarnPicks(
       breed: horse.breed || matched?.breed || "",
       sireName: horse.sireName || matched?.sireName || "",
       damName: horse.damName || matched?.damName || "",
+      damSire: horse.damSire || matched?.damSire || "",
       foalYear: horse.foalYear ?? matched?.foalYear ?? null,
       ageCategory,
       alreadyNominated: matched?.alreadyNominated ?? false,

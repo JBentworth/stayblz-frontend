@@ -1,7 +1,7 @@
 /*
- * Small corner notes (BriefNotice.tsx) and the connection pill (status/ConnectionNotice.tsx) share one stack in the
- * bottom-left corner, newest at the bottom (user, 2026-12-09: pop-ups were too big — keep them small and out of the
- * way, on phones too). The stack itself never takes taps; only the notes do.
+ * Small corner notes (BriefNotice.tsx) and the update pill share one stack in the bottom-left corner, newest at
+ * the bottom (user, 2026-12-09: pop-ups were too big — keep them small and out of the way, on phones too). The
+ * connection pill sits under the top header instead. The stack itself never takes taps; only the notes do.
  */
 .corner-notes {
   position: fixed;

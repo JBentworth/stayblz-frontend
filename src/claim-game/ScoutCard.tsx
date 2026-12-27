@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import {
   STATUS_ACTIONS,
   STATUS_FILTERS,
@@ -7,7 +8,6 @@ import {
   briefVisible,
   claimTag,
   isDanny,
-  boardPedigree,
   profileHref,
   publishedLabel,
   riskChips,
@@ -108,7 +108,6 @@ export default function ScoutCard({
   const vetChecked = open ? draft.vetChecked : watch ? watch.vetChecked : entry.vetChecked;
   const unchecked = uncheckedLabel(salesChecked, vetChecked);
   const tag = claimTag(entry);
-  const pedigree = boardPedigree(entry);
   const gelding = entry.breeding === "gelding";
   const when = scheduleLine(entry);
   const identity = [sexLine(entry), ageLabel(entry)].filter(Boolean).join(" · ");
@@ -181,11 +180,14 @@ export default function ScoutCard({
     <article className="cg-scout">
       <div className="cg-scout-main">
         <div className="cg-card-top">
-          {href ? (
-            <Link className="cg-name cg-name-link" to={href}>{entry.horseName}{pedigree ? <span className="cg-name-ped"> ({pedigree})</span> : null}</Link>
-          ) : (
-            <h3 className="cg-name">{entry.horseName}{pedigree ? <span className="cg-name-ped"> ({pedigree})</span> : null}</h3>
-          )}
+          <div>
+            {href ? (
+              <Link className="cg-name cg-name-link" to={href}>{entry.horseName}</Link>
+            ) : (
+              <h3 className="cg-name">{entry.horseName}</h3>
+            )}
+            <HorsePedigreeLine horse={entry} />
+          </div>
           <div className="cg-card-tools">
             {tag ? <span className="cg-chip cg-tag">{tag}</span> : null}
           </div>

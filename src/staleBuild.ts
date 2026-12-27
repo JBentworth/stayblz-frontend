@@ -5,13 +5,18 @@
 // Open tabs also compare this build with the live /sw.js stamp (sw.js is never cached) and offer a Reload notice
 // when a newer build is live, without interrupting the page.
 
-import { armAppUpdateNotice, markAppUpdateAvailable } from "./appUpdate";
+import { armAppUpdateNotice, markAppUpdateAvailable, rememberReloadedUpdate } from "./appUpdate";
 import { buildIdFromServiceWorker } from "./swVersion";
 
 const BUILD = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "local";
 const KEY = `stayblz.reloadedForUpdate.${BUILD}`;
 const SETTLE_MS = 8_000;
 const INTERVAL_MS = 5 * 60_000;
+/** Query flag used only for the update navigation so a cached index.html cannot come back. */
+export const UPDATE_CACHE_BUST_PARAM = "_sv";
+const UPDATE_RELOAD_AT = "stayblz.updateReloadAt";
+const UPDATE_RELOAD_GUARD_MS = 8_000;
+const ACTIVATE_WAIT_MS = 1_500;
 
 type UpdateWatchTest = {
   runningBuild?: string;
@@ -52,14 +57,124 @@ export function noteBackgroundStaleChunk() {
   markAppUpdateAvailable();
 }
 
+function currentUrl(): URL | null {
+  try {
+    if (typeof window === "undefined" || !window.location?.href) return null;
+    return new URL(window.location.href);
+  } catch {
+    return null;
+  }
+}
+
+/** Drop the cache-busting query flag after the fresh document has loaded. */
+export function stripUpdateCacheBustParam() {
+  const url = currentUrl();
+  if (!url || !url.searchParams.has(UPDATE_CACHE_BUST_PARAM)) return;
+  url.searchParams.delete(UPDATE_CACHE_BUST_PARAM);
+  const next = `${url.pathname}${url.search}${url.hash}` || "/";
+  try {
+    window.history.replaceState(window.history.state, "", next);
+  } catch {
+    /* The address bar can keep the flag if history is blocked. */
+  }
+}
+
+function recentlyReloadedForUpdate() {
+  try {
+    const last = Number(sessionStorage.getItem(UPDATE_RELOAD_AT) || 0);
+    return last > 0 && Date.now() - last < UPDATE_RELOAD_GUARD_MS;
+  } catch {
+    return false;
+  }
+}
+
+/** True while this tab is in the short window after a user-initiated update reload. */
+export function updateReloadPending() {
+  return recentlyReloadedForUpdate();
+}
+
+function markUpdateReload() {
+  try {
+    sessionStorage.setItem("stayblz.skipServiceWorkerReload", "1");
+    sessionStorage.setItem(UPDATE_RELOAD_AT, String(Date.now()));
+  } catch {
+    /* Reload anyway. */
+  }
+}
+
+async function activateWaitingWorker() {
+  const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+  if (!sw?.getRegistration) return;
+  try {
+    const registration = await sw.getRegistration();
+    if (!registration) return;
+    await registration.update().catch(() => undefined);
+    const worker = registration.waiting || registration.installing;
+    if (!worker) return;
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        sw.removeEventListener("controllerchange", finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ACTIVATE_WAIT_MS);
+      sw.addEventListener("controllerchange", finish);
+      try {
+        worker.postMessage({ type: "SKIP_WAITING" });
+      } catch {
+        finish();
+        return;
+      }
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "activated" || worker.state === "redundant") finish();
+      });
+    });
+  } catch {
+    /* Reload anyway: iPhone Safari sometimes never fires controllerchange. */
+  }
+}
+
+async function clearAppCachesAndWorkers() {
+  // Unregister every worker first so a controlling worker cannot rewrite Cache Storage
+  // while Reload is clearing it. iOS Home Screen apps can otherwise keep a stale shell.
+  try {
+    const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
+    await Promise.all(registrations.map((registration) => registration.unregister().catch(() => false)));
+  } catch {
+    /* Reload anyway. */
+  }
+  try {
+    if (typeof caches !== "undefined") {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+  } catch {
+    /* Reload anyway. */
+  }
+}
+
+function navigateFresh() {
+  const url = currentUrl();
+  if (!url) {
+    window.location.reload();
+    return;
+  }
+  url.searchParams.set(UPDATE_CACHE_BUST_PARAM, String(Date.now()));
+  const next = url.toString();
+  if (typeof window.location.replace === "function") window.location.replace(next);
+  else window.location.href = next;
+}
+
 /** Reloads the page and returns true, unless offline or this build already reloaded in this tab. */
 export function reloadForUpdate(): boolean {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   try {
     if (sessionStorage.getItem(KEY)) return false;
     sessionStorage.setItem(KEY, String(Date.now()));
-    // The reload itself fetches the new build; skip the extra refresh when the new worker takes over.
-    sessionStorage.setItem("stayblz.skipServiceWorkerReload", "1");
+    markUpdateReload();
   } catch {
     return false;
   }
@@ -69,26 +184,23 @@ export function reloadForUpdate(): boolean {
 
 /**
  * User-initiated update reload. Always does a full document load, even after the automatic
- * once-per-tab recovery already ran. Clears Stayblz caches so a stale shell cannot keep
+ * once-per-tab recovery already ran. Unregisters every service worker, deletes every Cache
+ * Storage entry, then navigates with a cache-busting query so a stale shell cannot keep
  * asking for hashed chunks that 404'd (SB-036).
  */
 export async function reloadAppForUpdate(): Promise<void> {
-  try {
-    sessionStorage.setItem("stayblz.skipServiceWorkerReload", "1");
-  } catch {
-    /* Reload anyway. */
+  const url = currentUrl();
+  const alreadyBusted = !!url?.searchParams.has(UPDATE_CACHE_BUST_PARAM);
+  if (alreadyBusted && recentlyReloadedForUpdate()) {
+    // A second click while the first cache-bust navigation is still in flight must not loop.
+    return;
   }
-  try {
-    if (typeof caches !== "undefined") {
-      const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key.startsWith("stayblz-")).map((key) => caches.delete(key)));
-    }
-    const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-    await Promise.all(registrations.map((registration) => registration.update().catch(() => undefined)));
-  } catch {
-    /* Reload anyway. */
-  }
-  window.location.reload();
+  const deployed = await readDeployedBuildId();
+  rememberReloadedUpdate(deployed || "unknown");
+  markUpdateReload();
+  await activateWaitingWorker();
+  await clearAppCachesAndWorkers();
+  navigateFresh();
 }
 
 /** Vite reports a failed page-file load here first. */

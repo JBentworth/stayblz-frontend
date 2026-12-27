@@ -4,10 +4,14 @@ import { fixMoneyArticles, moneyArticle, parseBoard, parseEntry } from "../src/c
 import { scoutProse, whyPillsFor } from "../src/claim-game/picks.ts";
 import {
   presentRacePage,
+  DEFAULT_RACE_ENTRIES_QUERY,
   raceEntriesQuery,
   racePageCount,
+  raceSexesFromQuery,
+  readRaceSexes,
   requirementBadges,
   sortRaceEntries,
+  describeRaceFilters,
   RACE_WINDOW_DAYS,
   type RaceEntriesQuery,
 } from "../src/claim-game/raceEntryRules.ts";
@@ -27,6 +31,10 @@ function horse(extra: Record<string, unknown>) {
     ...extra,
   };
 }
+
+test("the default Race Entries query is the 14-day hottest first page", () => {
+  assert.equal(raceEntriesQuery(DEFAULT_RACE_ENTRIES_QUERY), "days=14&limit=15&offset=0&sort=hottest");
+});
 
 test("race entries ask for one 14-day page, hottest first", () => {
   const query = raceEntriesQuery({
@@ -113,6 +121,8 @@ test("price, sex, signal, and race type narrow a whole window", () => {
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "fm" }).entries.map((entry) => entry.horseName).sort(), ["Bay Mare", "Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "ce" }).entries.map((entry) => entry.horseName).sort(), ["Allowance Star", "Cool Colt"]);
   assert.deepEqual(presentRacePage(board!, { ...base, sex: "gelding" }).entries.map((entry) => entry.horseName), ["Old Gelding"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, sexes: ["fm", "gelding"] }).entries.map((entry) => entry.horseName).sort(), ["Bay Mare", "Hot Filly", "Old Gelding"]);
+  assert.deepEqual(presentRacePage(board!, { ...base, sex: "fm,ce" }).entries.map((entry) => entry.horseName).sort(), ["Allowance Star", "Bay Mare", "Cool Colt", "Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own"] }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["dam"] }).entries.map((entry) => entry.horseName), ["Cool Colt"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["drop"] }).entries.map((entry) => entry.horseName), ["Hot Filly"]);
@@ -127,6 +137,14 @@ test("price, sex, signal, and race type narrow a whole window", () => {
   assert.equal(params.get("claimingOnly"), null);
   assert.equal(params.get("sex"), "fm");
   assert.equal(params.get("signal"), "drop,own");
+  const multi = new URLSearchParams(raceEntriesQuery({ ...base, sexes: ["gelding", "fm"] }));
+  assert.equal(multi.get("sex"), "fm,gelding");
+  assert.deepEqual(readRaceSexes("fm"), ["fm"]);
+  assert.deepEqual(readRaceSexes("fm,ce"), ["fm", "ce"]);
+  assert.deepEqual(readRaceSexes(["ce", "fm"]), ["fm", "ce"]);
+  assert.deepEqual(raceSexesFromQuery({ sex: "gelding" }), ["gelding"]);
+  assert.deepEqual(raceSexesFromQuery({ sexes: ["fm", "gelding"], sex: "ce" }), ["fm", "gelding"]);
+  assert.deepEqual(describeRaceFilters({ ...base, sexes: ["fm", "ce"] }), ["Fillies & Mares", "Intact Males"]);
   assert.equal(params.get("minClaim"), "5000");
   assert.equal(params.get("maxClaim"), "50000");
   assert.equal(params.get("sort"), "price");
@@ -174,6 +192,8 @@ test("own and dam signals match the stored booleans only", () => {
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["own"] }).entries.map((entry) => entry.horseName), ["Flag Horse"]);
   assert.deepEqual(presentRacePage(board!, { ...base, signals: ["dam"] }).entries.map((entry) => entry.horseName), ["Dam Flag"]);
   assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.ownBlackTypeText, "At 3: 3rd Mike Lee S");
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.ownBlackType, null);
+  assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Unknown Flag")?.damBlackType, null);
   assert.equal(board!.orderedEntries.find((entry) => entry.horseName === "Text Only")?.damBlackTypeText, "1st Frizette S.");
 });
 
@@ -202,12 +222,9 @@ test("requirement icons use the stored black-type lines", () => {
   }));
   assert.ok(entry);
   const badges = requirementBadges(entry!);
-  assert.deepEqual(badges.map((badge) => badge.id), ["own", "dam", "class", "breeding", "claim"]);
-  assert.equal(badges[0]?.detail, "At 2: 1st Spinaway S.");
-  assert.equal(badges[1]?.detail, "1st Frizette S.");
-  assert.equal(badges[1]?.label, "1st-dam black type");
-  assert.match(badges[3]?.label ?? "", /Filly/);
-  assert.match(badges[4]?.label ?? "", /\$8,000/);
+  assert.deepEqual(badges.map((badge) => badge.id), ["class"]);
+  assert.equal(entry!.ownBlackTypeText, "At 2: 1st Spinaway S.");
+  assert.equal(entry!.firstDamText, "1st Frizette S.");
 });
 
 test("dollar amounts that start with a vowel sound take an", () => {

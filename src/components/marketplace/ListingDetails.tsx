@@ -18,11 +18,12 @@ import {
 } from "./options";
 import { getListing, mediaUrl, messageSeller, pictureUrl, posterUrl } from "./media";
 import { createRequestId } from "../../requestId";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { parsePedigreeFromText } from "../../share/marketplaceShare";
 import { PlayIcon } from "./ListingMedia";
 import FeatureListing from "../billing/FeatureListing";
 import MarketDisclaimer from "./MarketDisclaimer";
 import FacebookSharePack from "./FacebookSharePack";
-import { parsePedigreeFromText } from "../../share/marketplaceShare";
 import "./marketplace-media.css";
 
 const I = {
@@ -93,6 +94,14 @@ export default function ListingDetails({
   return (
     <Modal label={`${l.name}, ${formatPrice(l.price)}`} className="modal-wide mkm-details-modal" onClose={onClose}>
       <DialogHead kicker={labelOf(TYPES, l.type)} title={l.name} onClose={onClose} />
+      <HorsePedigreeLine
+        horse={{
+          sire: l.sire || parsePedigreeFromText(l.description ?? "").sire,
+          dam: l.dam || parsePedigreeFromText(l.description ?? "").dam,
+          damSire: l.damSire,
+        }}
+        wrap
+      />
       <div className="dlg mkm-details">
         <section className="mkm-gallery" aria-label="Photos and videos">
           {current ? (

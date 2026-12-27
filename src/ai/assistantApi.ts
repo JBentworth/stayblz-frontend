@@ -1,7 +1,15 @@
 import { api, ApiError } from "../api";
 import { aiApi } from "./api";
 import { isMissingRoute } from "./contract";
-import { parseAssistantTurn, parseProactive, parseReminder, type AssistantReminder, type AssistantTurn } from "./assistantParse";
+import {
+  parseAssistantTurn,
+  parseCreatedReminder,
+  parseReminderList,
+  type AssistantReminder,
+  type AssistantTurn,
+  type ReminderList,
+} from "./assistantParse";
+import type { AssistantImageAttachment } from "./assistantAttach";
 import {
   readAssistantChatStream,
   streamUnavailable,
@@ -21,7 +29,11 @@ export type AssistantChatBody = {
   pageContext?: Record<string, string>;
   barnOffice?: boolean;
   stableId?: string;
+  choiceStableId?: string;
   history?: AssistantHistoryTurn[];
+  attachments?: AssistantImageAttachment[];
+  liveVision?: boolean;
+  voiceMode?: boolean;
   signal?: AbortSignal;
 };
 
@@ -35,6 +47,10 @@ function chatPayload(body: AssistantChatBody) {
     search: body.search ?? "",
     pageContext: body.pageContext ?? {},
     history: body.history ?? [],
+    attachments: body.attachments ?? [],
+    liveVision: body.liveVision === true,
+    voiceMode: body.voiceMode === true,
+    ...(body.choiceStableId ? { stableId: body.choiceStableId, barnId: body.choiceStableId } : {}),
   };
 }
 
@@ -58,7 +74,7 @@ function readLocalReminders(): AssistantReminder[] {
   try {
     const raw = sessionStorage.getItem(LOCAL_REMINDERS);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return parseProactive(parsed);
+    return parseReminderList(parsed).items;
   } catch {
     return [];
   }
@@ -83,6 +99,7 @@ export const assistantApi = {
         await api.post<unknown>("/api/ai/assistant/chat", chatPayload(body), {
           timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS,
           signal: body.signal,
+          headers: stableHeaders(body.choiceStableId),
         }),
       );
       if (turn) return turn;
@@ -122,6 +139,8 @@ export const assistantApi = {
           navigateTo: null,
           highlight: null,
           speaker: "Stayblz AI",
+          chips: [],
+          choices: [],
         };
       }
     } catch (error) {
@@ -136,7 +155,11 @@ export const assistantApi = {
     let sawDelta = false;
     try {
       return await readAssistantChatStream(
-        chatPayload(body) as AssistantChatPayload,
+        {
+          ...(chatPayload(body) as AssistantChatPayload),
+          stableId: body.choiceStableId,
+          barnId: body.choiceStableId,
+        },
         {
           onStatus: handlers.onStatus,
           onDelta: (text) => {
@@ -149,6 +172,7 @@ export const assistantApi = {
     } catch (error) {
       if (aborted(error, body.signal)) throw error;
       if (error instanceof ApiError && error.status === 402) throw error;
+      if (error instanceof ApiError && error.code === "timeout") throw error;
       if (!sawDelta && streamUnavailable(error)) return assistantApi.chat(body);
       throw error;
     }
@@ -183,18 +207,39 @@ export const assistantApi = {
     }
   },
 
-  proactive: async (): Promise<AssistantReminder[]> => {
+  listReminders: async (): Promise<ReminderList> => {
     try {
-      return parseProactive(await api.get<unknown>("/api/ai/assistant/proactive", { background: true, cache: "no-store" }));
+      return parseReminderList(await api.get<unknown>("/api/ai/assistant/reminders", { background: true }));
     } catch (error) {
       if (!missing(error)) throw error;
-      return readLocalReminders();
+    }
+    try {
+      return parseReminderList(await api.get<unknown>("/api/ai/assistant/proactive", { background: true }));
+    } catch (error) {
+      if (!missing(error)) throw error;
+      return { items: readLocalReminders(), migrationPending: false };
     }
   },
 
-  addReminder: async (input: { title: string; kind?: string; dueAt?: string | null; path?: string | null }): Promise<AssistantReminder> => {
+  proactive: async (): Promise<AssistantReminder[]> => {
+    return (await assistantApi.listReminders()).items;
+  },
+
+  addReminder: async (input: { title: string; dueAt: string; kind?: string; path?: string | null }): Promise<AssistantReminder> => {
+    const dueAt = input.dueAt.trim();
+    if (!dueAt) throw new ApiError(400, "Give the reminder a due time.", "due_required");
     try {
-      const created = parseReminder(await api.post<unknown>("/api/ai/assistant/proactive", input));
+      const body = await api.post<unknown>("/api/ai/assistant/reminders", { title: input.title, dueAt });
+      const listed = parseReminderList(body);
+      if (listed.migrationPending) throw new ApiError(503, "Reminders storage is waiting for database setup", "migration_pending");
+      const created = parseCreatedReminder(body);
+      if (created) return created;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "migration_pending") throw error;
+      if (!missing(error)) throw error;
+    }
+    try {
+      const created = parseCreatedReminder(await api.post<unknown>("/api/ai/assistant/proactive", { title: input.title, dueAt, kind: input.kind, path: input.path ?? null }));
       if (created) return created;
     } catch (error) {
       if (!missing(error)) throw error;
@@ -204,7 +249,7 @@ export const assistantApi = {
       kind: input.kind === "bill_owner" || input.kind === "collect_payment" || input.kind === "nomination" ? input.kind : "custom",
       title: input.title,
       body: "",
-      dueAt: input.dueAt ?? null,
+      dueAt,
       path: input.path ?? null,
       actionLabel: "Open",
       status: "due",
@@ -214,6 +259,12 @@ export const assistantApi = {
   },
 
   completeReminder: async (id: string) => {
+    try {
+      await api.patch(`/api/ai/assistant/reminders/${encodeURIComponent(id)}`, { status: "completed" });
+      return;
+    } catch (error) {
+      if (!missing(error) && !id.startsWith("local-")) throw error;
+    }
     try {
       await api.post(`/api/ai/assistant/proactive/${encodeURIComponent(id)}/complete`, { confirm: true });
       return;
@@ -225,12 +276,31 @@ export const assistantApi = {
 
   snoozeReminder: async (id: string, until?: string) => {
     try {
+      await api.patch(`/api/ai/assistant/reminders/${encodeURIComponent(id)}`, {
+        status: "snoozed",
+        ...(until ? { snoozeUntil: until } : {}),
+      });
+      return;
+    } catch (error) {
+      if (!missing(error) && !id.startsWith("local-")) throw error;
+    }
+    try {
       await api.post(`/api/ai/assistant/proactive/${encodeURIComponent(id)}/snooze`, { until: until ?? null });
       return;
     } catch (error) {
       if (!missing(error) && !id.startsWith("local-")) throw error;
     }
     writeLocalReminders(readLocalReminders().map((item) => (item.id === id ? { ...item, status: "snoozed" as const } : item)));
+  },
+
+  deleteReminder: async (id: string) => {
+    try {
+      await api.delete(`/api/ai/assistant/reminders/${encodeURIComponent(id)}`);
+      return;
+    } catch (error) {
+      if (!missing(error) && !id.startsWith("local-")) throw error;
+    }
+    writeLocalReminders(readLocalReminders().filter((item) => item.id !== id));
   },
 
   feedback: async (body: { threadId?: string | null; messageId?: string | null; rating: "up" | "down"; note?: string }) => {
