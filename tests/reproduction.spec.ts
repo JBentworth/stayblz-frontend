@@ -1257,7 +1257,15 @@ test.describe("SB-084 ICSI Sessions load states", () => {
       const banner = page.getByTestId("icsi-load-error");
       await expect(banner).toBeVisible();
       await expect(banner).toHaveAttribute("role", "alert");
-      await expect(banner.getByText("Reproduction records are not on this database yet", { exact: true })).toBeVisible();
+      await expect(banner.getByRole("heading", { name: "ICSI sessions aren't available yet" })).toBeVisible();
+      await expect(
+        banner.getByText(
+          "ICSI session tracking isn't enabled for your barn yet. Try again shortly, or contact Stayblz support if you need access.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(banner.getByText("Reproduction records are not on this database yet")).toHaveCount(0);
+      await expect(banner).not.toContainText(/migration|workflow|database|schema_pending|GitHub Actions/i);
       const retry = banner.getByRole("button", { name: "Retry" });
       await expect(retry).toBeVisible();
       await expect(page.getByTestId("icsi-empty")).toHaveCount(0);
