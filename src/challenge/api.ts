@@ -1,4 +1,5 @@
-import { api, ApiError } from "../api";
+import { api, ApiError, friendly } from "../api";
+import { DATA_TIMEOUT_MS } from "../components/load/useTimedLoad";
 import { onAccountChange } from "../accountMemory";
 import { challengeApiBase, challengeApiUrl, challengeUsesMock } from "./config";
 import { mockHorseProfile, mockLeaderboard, mockMyBarn, mockPoolSummary, mockYearPoolSummary } from "./mockData";
@@ -14,6 +15,7 @@ import {
 import { mockMySignatures, mockSubmitSignature } from "./mockSignatures";
 import { mockAdminVerifications, mockMyVerifications, mockReviewVerification, mockSubmitVerification } from "./mockVerification";
 import { mockAdminW9, mockMyW9, mockReviewW9, mockSubmitW9 } from "./mockW9";
+import { mockPoolShouldFail, mockPoolShouldHang } from "./mockSeason";
 import {
   parseActivityFeed,
   parseChallengeConfig,
@@ -90,17 +92,44 @@ export function clearChallengeReadCache(): void {
 
 onAccountChange(clearChallengeReadCache);
 
-async function fetchLive(path: string): Promise<unknown> {
-  const base = challengeApiBase();
-  if (!base) return api.get<unknown>(path, { cache: "no-store" });
-  const response = await fetch(challengeApiUrl(path), {
-    credentials: "include",
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new ApiError(response.status, "The challenge board could not be loaded.");
+/** Mock pool/config failure or hang. Playwright sets these to cover the Bonus Pool error and timeout paths. */
+async function mockPoolGate(): Promise<void> {
+  if (mockPoolShouldFail()) throw new Error("The bonus pool could not be loaded.");
+  if (mockPoolShouldHang()) {
+    await new Promise((_, reject) => {
+      setTimeout(() => reject(new ApiError(0, "This is taking too long to load.", "timeout")), DATA_TIMEOUT_MS);
+    });
   }
-  return response.json() as Promise<unknown>;
+}
+
+/** Live Challenge reads give up after the 8s DATA_TIMEOUT_MS so the Bonus Pool never stays on Loading. */
+async function fetchLive(path: string): Promise<unknown> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, DATA_TIMEOUT_MS);
+  try {
+    const base = challengeApiBase();
+    if (!base) return await api.get<unknown>(path, { signal: controller.signal, cache: "no-store", timeoutMs: DATA_TIMEOUT_MS });
+    const response = await fetch(challengeApiUrl(path), {
+      credentials: "include",
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      throw new ApiError(response.status, "The challenge board could not be loaded.");
+    }
+    return (await response.json()) as unknown;
+  } catch (error) {
+    if (timedOut || (error instanceof ApiError && error.code === "timeout")) {
+      throw new ApiError(0, friendly.timeout, "timeout");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function readLive(path: string, signal?: AbortSignal, reload = false): Promise<unknown> {
@@ -176,7 +205,10 @@ export async function fetchPoolSummary(signal?: AbortSignal, quarter?: string, b
     return parsePoolSummary(await readLive(challengePoolSummaryPath(requested, undefined, breed), signal));
   }
   const resolved = isYtdPeriod(requested) ? await fetchActiveQuarter(signal) : requested;
-  if (challengeUsesMock()) return mockPoolSummary(new Date(), resolved);
+  if (challengeUsesMock()) {
+    await mockPoolGate();
+    return mockPoolSummary(new Date(), resolved);
+  }
   return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved, undefined, breed), signal));
 }
 
@@ -201,7 +233,10 @@ const DEFAULT_PAYOUT_SPLIT = {
 };
 
 export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PERIOD, breed?: ChallengeBreedFilter): Promise<YearPoolSummary> {
-  if (challengeUsesMock()) return mockYearPoolSummary(new Date(), period);
+  if (challengeUsesMock()) {
+    await mockPoolGate();
+    return mockYearPoolSummary(new Date(), period);
+  }
   const ytdPeriod = isYtdPeriod(period) ? period : YTD_PERIOD;
   // First paint uses the YTD pool only. The current-quarter pool is a follow-up read.
   const ytdBody = await readLive(challengePoolSummaryPath(ytdPeriod, undefined, breed), signal);
@@ -288,7 +323,10 @@ export function flattenBoards(boards: LeaderboardResponse[]): LeaderboardHorse[]
 }
 
 export async function fetchChallengeConfig(signal?: AbortSignal): Promise<ChallengeConfig> {
-  if (challengeUsesMock()) return mockChallengeConfig();
+  if (challengeUsesMock()) {
+    await mockPoolGate();
+    return mockChallengeConfig();
+  }
   return parseChallengeConfig(await readLive("/api/challenge/config", signal));
 }
 

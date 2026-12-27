@@ -15,6 +15,7 @@ import {
   isAbortError,
   mergeBoards,
 } from "./api";
+import ChallengeSubnav from "./ChallengeSubnav";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import { afterShellIdle } from "../shellIdle";
@@ -524,7 +525,14 @@ export default function LeaderboardPage() {
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
         setActiveQuarter((current) => current ?? currentQuarterId());
-        setError(reason instanceof Error ? reason.message : "The Stayblz Racing Challenge dashboard could not be loaded.");
+        const timedOut = reason instanceof Error && ((reason as { code?: string }).code === "timeout" || reason.message === "This is taking too long to load.");
+        setError(
+          timedOut
+            ? "This is taking too long to load."
+            : reason instanceof Error
+              ? reason.message
+              : "The Stayblz Racing Challenge dashboard could not be loaded.",
+        );
         if (!signal?.aborted) setLoading(false);
       }
     },
@@ -568,9 +576,13 @@ export default function LeaderboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const poolReady = Boolean(yearPool || pool);
+  const poolPending = loading && !poolReady;
+  const poolFailed = !loading && !poolReady;
   const bonusValue = useCountUp(yearPool?.ytdBonusPool ?? pool?.bonusPool ?? 0, 1400);
   const paidValue = useCountUp((yearPool?.ytdPaidBack ?? 0) + (yearPool?.ytdProjectedBack ?? 0), 1200);
-  const closeAt = pool ? quarterCloseDate(pool.quarter) : yearPool ? quarterCloseDate(yearPool.currentQuarter) : null;
+  const closeQuarter = yearPool?.currentQuarter ?? pool?.quarter ?? (poolReady ? activeQuarter : null);
+  const closeAt = closeQuarter ? quarterCloseDate(closeQuarter) : null;
   const clock = closeAt ? countdownParts(closeAt, new Date(now)) : null;
   const board = division === "ALL" ? null : (boards.find((item) => item.division === division) ?? null);
   const nationwideHorses = useMemo(() => rankNationwideHorses(flattenBoards(boards)), [boards]);
@@ -677,11 +689,7 @@ export default function LeaderboardPage() {
               </button>
             </div>
             {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-            <nav className="sq-subnav" aria-label="Challenge pages">
-              <Link to="/challenge">Leaderboard</Link>
-              <Link to="/challenge/nominate">Nominate</Link>
-              <Link to="/challenge/payouts">Payout ledger</Link>
-            </nav>
+            <ChallengeSubnav />
             <p className="sq-split-callout">80% Owner · 10% Breeder · 10% Stallion Farm</p>
             <div className="sq-hero-cta">
               <Link className="sq-primary" to="/challenge/nominate?role=offspring">
@@ -692,29 +700,41 @@ export default function LeaderboardPage() {
               </Link>
             </div>
             <p className="sq-pool-sub sq-clock-line">
-              Quarter close · {yearPool ? periodLabel(yearPool.currentQuarter) : "—"}
+              Quarter close · {closeQuarter ? periodLabel(closeQuarter) : poolFailed ? "unavailable" : "—"}
               {clock ? ` · ${clock.days}d ${String(clock.hours).padStart(2, "0")}h ${String(clock.minutes).padStart(2, "0")}m` : ""}
-              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : ""}
+              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : pool?.daysRemaining != null && poolReady ? ` · ${pool.daysRemaining} days remaining` : ""}
             </p>
           </div>
           <div className="sq-spotlight-kpis">
-            <div className="sq-pool-card">
+            <div className="sq-pool-card" aria-busy={poolPending}>
               <p className="sq-pool-label">Bonus Pool</p>
               <p className="sq-pool-value" aria-live="polite">
-                {money(bonusValue)}
+                {poolReady ? money(bonusValue) : "—"}
               </p>
               <p className="sq-pool-sub">
                 {yearPool
                   ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
-                  : <span className="sq-skel sq-skel-line" aria-hidden="true" />}
+                  : pool
+                    ? `${money(pool.grossInflows)} gross inflows this quarter`
+                    : poolPending
+                      ? "Loading pool…"
+                      : "Pool unavailable"}
               </p>
               <p className="sq-pool-sub">
                 {splitCopy}
               </p>
+              {poolFailed ? (
+                <div className="sq-pool-fallback">
+                  <p className="sq-pool-sub">{error || "The bonus pool could not be loaded."}</p>
+                  <button type="button" className="sq-choice" onClick={() => void load(undefined, false, true)}>
+                    Retry
+                  </button>
+                </div>
+              ) : null}
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Total Industry Payouts</p>
-              <p className="sq-count-value">{money(paidValue)}</p>
+              <p className="sq-count-value">{poolReady ? money(paidValue) : "—"}</p>
               <p className="sq-pool-sub">
                 {yearPool ? `${money(yearPool.ytdPaidBack)} paid · ${money(yearPool.ytdProjectedBack)} projected this quarter` : ""}
               </p>
