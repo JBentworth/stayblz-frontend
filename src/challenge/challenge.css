@@ -834,10 +834,15 @@ a.sq-choice {
   max-width: 52ch;
 }
 
-.sq-empty .sq-primary {
+.sq-empty .sq-primary,
+.sq-empty .sq-choice {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+
+.sq-empty .sq-hero-cta {
+  margin: 4px 0 0;
 }
 
 .sq-spotlight {

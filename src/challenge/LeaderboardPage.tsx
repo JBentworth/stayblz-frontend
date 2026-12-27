@@ -214,6 +214,7 @@ function SeasonOpeningCard({ title }: { title: string }) {
     <section className="sq-empty sq-empty-season" aria-label={title}>
       <p className="sq-kicker">Season Opening</p>
       <h2>Season Opening — Be First on the Board</h2>
+      <p>No horses on the board yet.</p>
       <p>
         The Stayblz Racing Challenge board is open. Nominate a horse or enroll a stallion to start the standings. Prize money
         follows the industry split: 80% Owner · 10% Breeder · 10% Stallion Farm.
@@ -230,11 +231,21 @@ function SeasonOpeningCard({ title }: { title: string }) {
   );
 }
 
-function EmptyStandingsCard({ title, body }: { title: string; body: string }) {
+function EmptyStandingsCard({ title, body, actions = false }: { title: string; body: string; actions?: boolean }) {
   return (
     <section className="sq-empty" aria-label={title}>
       <h2>{title}</h2>
       <p>{body}</p>
+      {actions ? (
+        <div className="sq-hero-cta">
+          <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+            Nominate a Horse
+          </Link>
+          <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+            Enroll a Stallion
+          </Link>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -629,6 +640,12 @@ export default function LeaderboardPage() {
   const connectionPodium = searching ? [] : connectionRows.slice(0, 3);
   const connectionRest = searching ? connectionRows : connectionRows.slice(3);
   const seasonEmpty = !loading && !error && boards.length === CHALLENGE_DIVISIONS.length && nationwideHorses.length === 0;
+  const divisionBoardPending = view === "horses" && !searching && division !== "ALL" && !board;
+  const nationwideBoardsPending = needsNationwideBoards && boards.length < CHALLENGE_DIVISIONS.length;
+  const horsesBoardEmpty =
+    view === "horses" && !loading && !error && !seasonEmpty && !searching && !divisionBoardPending && !nationwideBoardsPending && visibleHorses.length === 0;
+  const connectionsBoardEmpty =
+    view !== "horses" && !loading && !error && !seasonEmpty && !searching && !nationwideBoardsPending && unfilteredConnections.length === 0;
 
   return (
     <div className="sq-page">
@@ -858,6 +875,22 @@ export default function LeaderboardPage() {
       ) : null}
 
       {seasonEmpty ? <SeasonOpeningCard title="Season Opening — Be First on the Board" /> : null}
+
+      {horsesBoardEmpty ? (
+        <EmptyStandingsCard
+          title="No horses on the board yet"
+          body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
+          actions
+        />
+      ) : null}
+
+      {connectionsBoardEmpty ? (
+        <EmptyStandingsCard
+          title="No horses on the board yet"
+          body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
+          actions
+        />
+      ) : null}
 
       {view === "horses" && !seasonEmpty && searching && visibleHorses.length === 0 ? (
         <EmptyStandingsCard title="No matching horses" body="No horse, owner, breeder, stallion, or farm matches that search." />
