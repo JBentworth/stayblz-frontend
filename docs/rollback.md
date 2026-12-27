@@ -1,8 +1,14 @@
 # SB-115 Race Detail modal declutter
 
-Before merge, main was a0f060998bd1da23e964a04bd5f646c95b721988. After a squash-merge, git revert -m 1 <squash-sha> restores the wager-pool pills in the Race Detail modal header and the M/L column that always showed, even when every runner's morning line was empty. No schema, flag, or production data change.
+Before merge, main was 51b38cfd8eac211930caa31d5c14b83baf979a66. After a squash-merge, git revert -m 1 <squash-sha> restores the wager-pool pills in the Race Detail modal header and the M/L column that always showed, even when every runner's morning line was empty. No schema, flag, or production data change.
 
-Rollback SHA: a0f060998bd1da23e964a04bd5f646c95b721988.
+Rollback SHA: 51b38cfd8eac211930caa31d5c14b83baf979a66.
+
+# Entries & Results close/back navigation and scroll spot
+
+Before merge, main was 51b38cfd8eac211930caa31d5c14b83baf979a66. After a squash-merge, git revert -m 1 <squash-sha> restores `FormFav.tsx` keeping open meetings and races only in local React state (no history entry, no scroll restoration) and `ResultsView.tsx` opening tracks with `replace: true`, where header/browser Back sent users back to `/dashboard`. No schema, flag, or production data change.
+
+Rollback SHA: 51b38cfd8eac211930caa31d5c14b83baf979a66.
 
 # Mobile header Invite button blank pill
 
