@@ -25,7 +25,7 @@ import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarte
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import { foundingFillPct, foundingSlotsClaimed } from "./wavePricing";
-import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from "./foundingSlots";
+import { foundingStallionSlots, stallionsAreUncapped } from "./foundingSlots";
 import { poolSplitCopy } from "./poolSplit";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { breedBadgeLabel } from "./breed";
@@ -373,7 +373,7 @@ function HorseRows({
 export default function LeaderboardPage() {
   const [params, setParams] = useSearchParams();
   const divisionParam = params.get("division");
-  const division: ChallengeDivisionFilter = isChallengeDivisionFilter(divisionParam) ? divisionParam : "2YO_CG";
+  const division: ChallengeDivisionFilter = isChallengeDivisionFilter(divisionParam) ? divisionParam : "ALL";
   const breed: ChallengeBreedFilter = parseBreedFilter(params.get("breed"));
   const view: ChallengeView = isChallengeView(params.get("view")) ? (params.get("view") as ChallengeView) : "horses";
   const period = parsePeriod(params.get("period"));
@@ -753,7 +753,11 @@ export default function LeaderboardPage() {
               <p className="sq-pool-sub">
                 {foundingClaimed} / {foundingMax} Founding Slots Claimed
               </p>
-              <p className="sq-pool-sub">{foundingWaveCopy(foundingClaimed, foundingMax, slotFilled, uncapped)}</p>
+              <p className="sq-pool-sub">
+                {uncapped
+                  ? `${slotFilled} stallion${slotFilled === 1 ? "" : "s"} enrolled · enrollment stays open`
+                  : "Founding slots lock the renewal rate"}
+              </p>
               <div className="sq-gap sq-slot-bar" aria-label={`Founding ${foundingMax} Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
                 <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled, foundingMax)}%` }} />
               </div>
