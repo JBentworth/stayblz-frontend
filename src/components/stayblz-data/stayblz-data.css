@@ -325,6 +325,8 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-eq { min-width: 0; border: 1px solid var(--gx-border-strong, var(--gx-line)); border-radius: 14px; overflow: hidden; background: var(--gx-surface-solid, #fff); }
 .sd-eq-head, .sd-eq-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 46px; gap: 8px; align-items: start; min-width: 0; padding: 6px 8px; border-bottom: 1px solid var(--gx-border-strong, var(--gx-line)); }
 .sd-eq-row:last-child { border-bottom: 0; }
+/* SB-115: no runner has a morning line, so the M/L column is dropped and the horse column takes its space. */
+.sd-eq.is-no-ml .sd-eq-head, .sd-eq.is-no-ml .sd-eq-row { grid-template-columns: 32px minmax(0, 1fr); }
 .sd-eq-row:nth-child(even) { background: color-mix(in srgb, var(--gx-text) 6%, var(--gx-surface-solid, #fff)); }
 .sd-eq-row:nth-child(odd) { background: color-mix(in srgb, var(--gx-accent-2) 8%, var(--gx-surface-solid, #fff)); }
 .sd-eq-head { align-items: center; color: var(--gx-text-2); font-size: 0.62rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; background: color-mix(in srgb, var(--gx-text) 8%, var(--gx-surface-solid, #fff)); }
