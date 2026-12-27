@@ -214,7 +214,7 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(page.getByRole("tab", { name: "R1" })).toBeVisible();
   const cardPanel = page.locator(".tvg-today");
   await expect(cardPanel.getByRole("button", { name: "First Runner" })).toBeVisible();
-  await expect(cardPanel).toContainText("Sire One × Dam One");
+  await expect(cardPanel).toContainText("Sire One x Dam One");
   await cardPanel.getByRole("tab", { name: "R2" }).click();
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });
@@ -251,6 +251,194 @@ test("Today's card runner opens a horse profile, even when the horse index misse
   await expect(dialog.getByRole("link", { name: "Open horse page" })).toHaveAttribute("href", /\/h\/ff_/);
   await expect(dialog.getByText("Not found.")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
+test("Today's card matches a combined NYRA live label", async ({ page }) => {
+  const day = today();
+  const soon = new Date(Date.now() + 25 * 60_000).toISOString();
+  await mockApp(page);
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({
+      json: {
+        state: "live",
+        title: "Talking Horses - Saturday December 26, 2026",
+        startsAt: null,
+        featured: false,
+        live: [
+          {
+            channelId: "UCnyraLive000000000001",
+            channelName: "NYRA",
+            track: "Aqueduct · Belmont · Saratoga",
+            videoId: "NYRAlive001",
+            title: "Talking Horses - Saturday December 26, 2026",
+            startedAt: "2026-12-26T16:00:00Z",
+            viewers: 653,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/tv/playback**", (route) =>
+    route.fulfill({ json: { url: "https://www.youtube-nocookie.com/embed/NYRAlive001?autoplay=1", title: "Live", kind: "embed", embeddable: true } }),
+  );
+  await page.route("**/api/stayblz-data/formfav/meetings**", (route) =>
+    route.fulfill({
+      json: {
+        from: day,
+        to: day,
+        partial: false,
+        meetings: [
+          {
+            date: day,
+            raceCode: "gallops",
+            timezone: "America/New_York",
+            track: "Aqueduct",
+            slug: "aqueduct",
+            country: "us",
+            abandoned: false,
+            races: [{ number: 1, name: "Aqueduct Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 }],
+          },
+          {
+            date: day,
+            raceCode: "gallops",
+            timezone: "America/New_York",
+            track: "Belmont Park",
+            slug: "belmont-park",
+            country: "us",
+            abandoned: false,
+            races: [
+              { number: 1, name: "Belmont Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+              { number: 2, name: "Belmont Allowance", distance: "1m", raceClass: "ALLOWANCE", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+              { number: 3, name: "Belmont Claiming", distance: "6f", raceClass: "CLAIMING", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/stayblz-data/formfav/race**", (route) =>
+    route.fulfill({
+      json: {
+        form: {
+          date: day,
+          track: "Belmont Park",
+          raceNumber: 1,
+          raceName: "Belmont Maiden",
+          distance: "1207m",
+          condition: "Fast",
+          weather: "Clear",
+          raceClass: "MAIDEN",
+          abandoned: false,
+          startTime: soon,
+          timezone: "America/New_York",
+          prizeMoney: "18000",
+          purse: 18000,
+          claimingPrice: null,
+          numberOfRunners: 2,
+          runners: [
+            { number: 1, name: "Belmont Runner", jockey: "A. Rider", trainer: "B. Trainer", sire: "Sire One", dam: "Dam One", form: "1-2-3", mlOdds: "5-2", scratched: false, badges: [] },
+          ],
+        },
+        predictions: null,
+        results: null,
+      },
+    }),
+  );
+  await page.goto("/tv");
+  await expect(page.locator(".tvg-side-time")).toContainText("Aqueduct · Belmont · Saratoga");
+  await expect(page.locator(".tvg-today").getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "R3" })).toBeVisible();
+  await expect(page.locator(".tvg-today").getByRole("button", { name: "Belmont Runner" })).toBeVisible();
+});
+
+test("Today's card matches a combined Woodbine · Mohawk live label", async ({ page }) => {
+  const day = today();
+  const soon = new Date(Date.now() + 25 * 60_000).toISOString();
+  await mockApp(page);
+  await page.route("**/api/tv/status", (route) =>
+    route.fulfill({
+      json: {
+        state: "live",
+        title: "Mohawk harness card",
+        startsAt: null,
+        featured: false,
+        live: [
+          {
+            channelId: CH_WB,
+            channelName: "Woodbine",
+            track: "Woodbine · Mohawk",
+            videoId: "WBlive00001",
+            title: "Mohawk harness card",
+            startedAt: "2026-12-26T16:00:00Z",
+            viewers: 80,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/stayblz-data/formfav/meetings**", (route) =>
+    route.fulfill({
+      json: {
+        from: day,
+        to: day,
+        partial: false,
+        meetings: [
+          {
+            date: day,
+            raceCode: "gallops",
+            timezone: "America/New_York",
+            track: "Woodbine",
+            slug: "woodbine",
+            country: "ca",
+            abandoned: false,
+            races: [{ number: 1, name: "Woodbine Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 }],
+          },
+          {
+            date: day,
+            raceCode: "harness",
+            timezone: "America/New_York",
+            track: "Woodbine Mohawk Park",
+            slug: "woodbine-mohawk-park",
+            country: "ca",
+            abandoned: false,
+            races: [
+              { number: 1, name: "Mohawk Pace", distance: "1m", raceClass: "PACE", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+              { number: 2, name: "Mohawk Trot", distance: "1m", raceClass: "TROT", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/stayblz-data/formfav/race**", (route) =>
+    route.fulfill({
+      json: {
+        form: {
+          date: day,
+          track: "Woodbine Mohawk Park",
+          raceNumber: 1,
+          raceName: "Mohawk Pace",
+          distance: "1609m",
+          condition: "Fast",
+          weather: "Clear",
+          raceClass: "PACE",
+          abandoned: false,
+          startTime: soon,
+          timezone: "America/New_York",
+          prizeMoney: "18000",
+          purse: 18000,
+          claimingPrice: null,
+          numberOfRunners: 1,
+          runners: [{ number: 1, name: "Mohawk Runner", jockey: "A. Driver", trainer: "B. Trainer", sire: "Sire One", dam: "Dam One", form: "1-2-3", mlOdds: "5-2", scratched: false, badges: [] }],
+        },
+        predictions: null,
+        results: null,
+      },
+    }),
+  );
+  await page.goto("/tv");
+  await expect(page.locator(".tvg-today").getByRole("heading", { name: "Woodbine Mohawk Park", exact: true })).toBeVisible();
+  await expect(page.locator(".tvg-today").getByRole("button", { name: "Mohawk Runner" })).toBeVisible();
 });
 
 test("Today's card stays off when the live track has no meeting", async ({ page }) => {
@@ -292,6 +480,10 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
       const playerBox = (await page.locator(".tvg-screen").boundingBox())!;
       const todayBox = (await page.locator(".tvg-today").boundingBox())!;
       const sideBox = (await page.locator(".tvg-side").boundingBox())!;
+      if (width === 390 || width === 768) {
+        expect(playerBox.width, `player fills the page column at ${width}px`).toBeGreaterThanOrEqual(width - 28);
+        expect(Math.abs(playerBox.x - (width - (playerBox.x + playerBox.width))), `player side margins match at ${width}px`).toBeLessThanOrEqual(2);
+      }
       const r8 = (await page.getByRole("tab", { name: "R8" }).boundingBox())!;
       expect(todayBox.y, `Today's card sits under the player at ${width}px`).toBeGreaterThanOrEqual(playerBox.y + playerBox.height - 1);
       expect(r8.x + r8.width, `R8 stays inside Today's card at ${width}px`).toBeLessThanOrEqual(todayBox.x + todayBox.width + 0.5);
@@ -327,7 +519,11 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
           }),
         );
         for (const card of cards) {
-          expect(card.right, `runner card ${card.name} ends before Ask Stayblz AI at ${width}px ${theme}`).toBeLessThanOrEqual(askBox.x - 4);
+          if (width === 390) {
+            expect(card.right, `runner card ${card.name} stays on screen at ${width}px ${theme}`).toBeLessThanOrEqual(width + 0.5);
+          } else {
+            expect(card.right, `runner card ${card.name} ends before Ask Stayblz AI at ${width}px ${theme}`).toBeLessThanOrEqual(askBox.x - 4);
+          }
         }
         await page.locator(".tvg-today-runners li").last().scrollIntoViewIfNeeded();
         const last = (await page.locator(".tvg-today-runners li").last().boundingBox())!;
@@ -381,9 +577,9 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
             if (!(await target.count())) continue;
             await target.first().evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
             const box = (await target.first().boundingBox())!;
-            const askNow = (await ask.boundingBox())!;
             const visibleRight = Math.min(box.x + box.width, width);
-            expect(visibleRight, `${await target.first().evaluate((node) => node.className || node.tagName)} ends before Ask at ${width}px`).toBeLessThanOrEqual(askNow.x - 2);
+            expect(box.x, `${await target.first().evaluate((node) => node.className || node.tagName)} starts on screen at ${width}px`).toBeGreaterThanOrEqual(-0.5);
+            expect(visibleRight, `${await target.first().evaluate((node) => node.className || node.tagName)} stays on screen at ${width}px`).toBeLessThanOrEqual(width + 0.5);
           }
           expect(askBox.height).toBeGreaterThanOrEqual(44);
         }

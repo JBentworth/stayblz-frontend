@@ -6,9 +6,11 @@ import { formatPostTime } from "../share/postTime";
 import StayblzBriefLoader from "../ai/StayblzBriefLoader";
 import { askPaidFeature, billingMethodsHref, paidFeatureBlock } from "../components/billing/PaidFeature";
 import {
+  careerStartCount,
   enteredRaces,
   finishCompact,
   finishSpoken,
+  isTrackCondition,
   openUpcoming,
   parseHorseHistory,
   pastRaces,
@@ -164,6 +166,7 @@ export default function PublicHorseHistory({
   const [backfillNotice, setBackfillNotice] = useState("");
   const [backfillError, setBackfillError] = useState("");
   const races = [...pastRaces(history)].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.raceNumber ?? 0) - (a.raceNumber ?? 0));
+  const startCount = careerStartCount(history);
   const visible = showAll ? races : races.slice(0, PREVIEW_RACES);
   const entered = enteredRaces(history);
   const upcoming = openUpcoming(history);
@@ -285,7 +288,7 @@ export default function PublicHorseHistory({
       <header className="ph-history-head">
         <p className="ph-kicker">Race record</p>
         <h2 id={titleId}>Race history</h2>
-        {races.length ? <p className="ph-history-count ph-num">{races.length} {races.length === 1 ? "start" : "starts"}</p> : null}
+        {races.length ? <p className="ph-history-count ph-num">{startCount} {startCount === 1 ? "start" : "starts"}</p> : null}
         {showBackfill ? (
           backfill?.signedIn ? (
             <button type="button" className="ph-quiet ph-backfill" onClick={() => void runBackfill()} disabled={backfillBusy}>
@@ -736,7 +739,7 @@ function dayLabel(value: string): string {
 
 function surfaceLabel(value: string): string {
   const raw = value.trim();
-  if (!raw) return "";
+  if (!raw || isTrackCondition(raw)) return "";
   return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
 }
 

@@ -77,11 +77,44 @@
 .sq-subnav {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: stretch;
+  gap: 6px;
   margin: 0 0 14px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--sq-line);
+  background: var(--sq-field);
 }
 
-.sq-subnav a,
+.sq-subnav a {
+  flex: 0 1 auto;
+  min-height: 45px;
+  min-width: 44px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sq-ink-2);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.sq-subnav a.is-on,
+.sq-subnav a[aria-current="page"] {
+  background: var(--sq-accent-soft);
+  border-color: var(--sq-emerald);
+  color: var(--sq-ink);
+  font-weight: 700;
+}
+
 .sq-text-link,
 .sq-barn-links a {
   color: var(--sq-cyan);
@@ -90,6 +123,16 @@
   display: inline-flex;
   align-items: center;
   font-weight: 650;
+}
+
+.sq-pool-fallback {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sq-pool-fallback .sq-choice {
+  width: fit-content;
 }
 
 .sq-slot-card,
@@ -958,10 +1001,15 @@ a.sq-choice {
   max-width: 52ch;
 }
 
-.sq-empty .sq-primary {
+.sq-empty .sq-primary,
+.sq-empty .sq-choice {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+
+.sq-empty .sq-hero-cta {
+  margin: 4px 0 0;
 }
 
 .sq-spotlight {
@@ -1065,6 +1113,39 @@ a.sq-choice {
 .sq-drawer-error {
   padding: 16px 4px;
   color: var(--sq-muted);
+}
+
+.sq-skel {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--sq-field), var(--sq-hover), var(--sq-field));
+  background-size: 200% 100%;
+  animation: sq-skel 1.2s ease-in-out infinite;
+}
+
+.sq-skel-line {
+  width: min(280px, 100%);
+  height: 12px;
+  margin-top: 8px;
+}
+
+.sq-skel-board {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.sq-skel-podium {
+  height: 148px;
+}
+
+.sq-skel-row {
+  height: 72px;
+}
+
+@keyframes sq-skel {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
 }
 
 .sq-error button,
@@ -1635,6 +1716,12 @@ a.sq-choice {
   }
   .sq-explainer-sub {
     font-size: 12px;
+  }
+  .sq-subnav {
+    width: 100%;
+  }
+  .sq-subnav a {
+    flex: 1 1 auto;
   }
   .sq-industry ul {
     grid-template-columns: 1fr 1fr;

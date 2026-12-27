@@ -101,8 +101,8 @@
 .sd-ff-toolbar .cm-seg { min-width: 0; }
 .sd-ff-grid { align-items: start; }
 @media (max-width: 900px) {
-  .sd-ff-grid,
-  .sd-results { padding-right: 64px; }
+  /* Track cards and Results use the same 12px shell inset as the rest of the phone layout.
+     The Stayblz AI orb sits over the corner, so the old 64px right gutter is gone. */
   .sd-ff-race-panel { padding-right: 0; padding-bottom: 88px; }
 }
 .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 220px + env(safe-area-inset-bottom, 0px)); }
@@ -247,8 +247,9 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-ff-rname { overflow-wrap: anywhere; }
 .sd-ff-rmain small { overflow-wrap: anywhere; }
 .sd-ff-rmain small { font-size: 0.74rem; font-weight: 550; color: var(--gx-muted); }
-.sd-ff-rmain .sd-money { margin-top: 2px; gap: 4px; flex-wrap: nowrap; }
+.sd-ff-rmain .sd-money { margin-top: 2px; gap: 4px; flex-wrap: wrap; }
 .sd-ff-rmain .sd-money-pill { padding: 1px 7px; font-size: 0.68rem; }
+.sd-ff-rmain > .sd-sex-pill { align-self: flex-start; margin-top: 2px; padding: 1px 7px; font-size: 0.68rem; }
 .sd-ff-go { display: inline-flex; color: var(--gx-muted); }
 @media (max-width: 767px) {
   .sd-ff-race-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 72px; }
@@ -261,7 +262,7 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
     overflow-wrap: normal;
   }
   .sd-ff-rmain small.sd-num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sd-ff-rmain .sd-money { margin-top: 4px; max-width: 100%; }
+  .sd-ff-rmain .sd-money { margin-top: 4px; max-width: 100%; flex-wrap: wrap; }
   .sd-ff-race-actions { flex-direction: row; align-items: center; justify-content: flex-end; gap: 0; }
   .sd-ff-race .ai-launch.is-brief.is-row {
     position: relative;
@@ -389,6 +390,18 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-money.is-head .sd-money-pill { padding: 4px 10px; font-size: 0.84rem; }
 .sd-money.is-head .sd-money-k { font-size: 0.62rem; }
 .sd-money-pill.is-tag { margin-top: 4px; padding: 1px 7px; font-size: 0.68rem; background: var(--gx-field); }
+.sd-sex-pill.is-female {
+  border-color: color-mix(in srgb, #c45b7a 38%, var(--gx-border));
+  background: color-mix(in srgb, #c45b7a 14%, var(--gx-field));
+  color: color-mix(in srgb, #8d3454 72%, var(--gx-text));
+}
+html[data-theme="dark"] .sd-sex-pill.is-female,
+.gx-shell[data-theme="dark"] .sd-sex-pill.is-female,
+.gx-layer[data-theme="dark"] .sd-sex-pill.is-female {
+  border-color: color-mix(in srgb, #e8a0b5 36%, var(--gx-border));
+  background: color-mix(in srgb, #c45b7a 22%, var(--gx-field));
+  color: color-mix(in srgb, #f3c5d2 78%, var(--gx-text));
+}
 .sd-table td .sd-money-pill.is-tag { display: inline-flex; vertical-align: middle; }
 .gd .ov-record-name { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; max-width: 100%; min-height: 44px; color: var(--gx-text); font-size: 0.88rem; text-decoration: none; }
 .gd .ov-record-name:hover { text-decoration: none; }
@@ -404,7 +417,7 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-card.sd-ff-row { gap: 4px; }
 .sd-entry-matches { display: grid; gap: 8px; margin: 0 0 12px; padding-bottom: 24px; }
 @media (max-width: 900px) {
-  .sd-entry-matches { padding-right: 72px; padding-bottom: 96px; }
+  .sd-entry-matches { padding-bottom: 96px; }
 }
 .sd-entry-row .sd-facts { white-space: normal; }
 .sd-card.sd-entry-row {
@@ -679,8 +692,16 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-older-head p { margin: 2px 0 0; font-size: 0.82rem; color: var(--gx-muted, var(--muted)); }
 .sd-older-card .sd-track { color: var(--gx-warn, var(--gold)); }
 
-/* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page. */
+/* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page.
+   overflow stays visible so the sticky page title can pin under the header; the glow is
+   kept inside the hero so it cannot widen the page by ~100px on a phone. */
 .cm.sd .cm-hero { overflow: visible; }
+.cm.sd .cm-hero::after {
+  right: 0;
+  top: -80px;
+  width: min(280px, 78%);
+  height: min(280px, 78%);
+}
 .cm.sd .cm-hero h1 {
   position: sticky;
   top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) * 2);

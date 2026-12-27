@@ -1,27 +1,33 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  fetchActiveQuarter,
+  clearChallengeReadCache,
   fetchChallengeActivity,
   fetchChallengeConfig,
+  fetchLeaderboard,
   fetchMyBarn,
   fetchPeriodBoards,
   fetchPoolSummary,
   fetchSlotScarcity,
   fetchYearPoolSummary,
+  fillYearPoolCurrentQuarter,
   flattenBoards,
   isAbortError,
+  mergeBoards,
 } from "./api";
-import ActivityTicker from "./ActivityTicker";
 import ChallengeExplainer from "./ChallengeExplainer";
-import SlotWaveCard from "./SlotWaveCard";
+import ChallengeSubnav from "./ChallengeSubnav";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
-import HorseChallengeDrawer from "./HorseChallengeDrawer";
+import { afterShellIdle } from "../shellIdle";
+import { challengeVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarterCloseDate, resolveActiveQuarter, seasonQuarterIds } from "./quarter";
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import { foundingFillPct, foundingSlotsClaimed } from "./wavePricing";
+import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from "./foundingSlots";
+import { poolSplitCopy } from "./poolSplit";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { breedBadgeLabel } from "./breed";
 import {
   filterConnectionStandings,
@@ -51,6 +57,7 @@ import type {
 import {
   BREED_FILTER_LABELS,
   CHALLENGE_DIVISION_FILTERS,
+  CHALLENGE_DIVISIONS,
   CHALLENGE_VIEWS,
   DIVISION_FILTER_LABELS,
   VIEW_LABELS,
@@ -62,6 +69,10 @@ import {
 } from "./types";
 import { useCountUp } from "./useCountUp";
 import "./challenge.css";
+
+const ActivityTicker = lazy(() => import("./ActivityTicker"));
+const SlotWaveCard = lazy(() => import("./SlotWaveCard"));
+const HorseChallengeDrawer = lazy(() => import("./HorseChallengeDrawer"));
 
 function RankDelta({ delta }: { delta: number }) {
   if (delta > 0) {
@@ -159,9 +170,7 @@ function PodiumCard({
         {horse.horseName}
         <BreedBadge breed={horse.breed} />
       </span>
-      <span className="sq-podium-line">
-        {horse.sireName} × {horse.damName}
-      </span>
+      <HorsePedigreeLine horse={horse} />
       <span className="sq-podium-line">{attributionLine(horse)}</span>
       {winTrack ? <span className="sq-track-badge">{winTrack}</span> : null}
       <span className="sq-podium-points">{pointsLabel(horse.totalPoints)} pts</span>
@@ -209,6 +218,7 @@ function SeasonOpeningCard({ title }: { title: string }) {
     <section className="sq-empty sq-empty-season" aria-label={title}>
       <p className="sq-kicker">Season Opening</p>
       <h2>Season Opening — Be First on the Board</h2>
+      <p>No horses on the board yet.</p>
       <p>
         The Stayblz Racing Challenge board is open. Nominate a horse or enroll a stallion to start the standings. Prize money
         follows the industry split: 80% Owner · 10% Breeder · 10% Stallion Farm.
@@ -225,11 +235,21 @@ function SeasonOpeningCard({ title }: { title: string }) {
   );
 }
 
-function EmptyStandingsCard({ title, body }: { title: string; body: string }) {
+function EmptyStandingsCard({ title, body, actions = false }: { title: string; body: string; actions?: boolean }) {
   return (
     <section className="sq-empty" aria-label={title}>
       <h2>{title}</h2>
       <p>{body}</p>
+      {actions ? (
+        <div className="sq-hero-cta">
+          <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+            Nominate a Horse
+          </Link>
+          <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+            Enroll a Stallion
+          </Link>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -273,6 +293,21 @@ function parsePeriod(value: string | null): string {
   return YTD_PERIOD;
 }
 
+type ChallengeVisit = {
+  yearPool: YearPoolSummary | null;
+  pool: PoolSummary | null;
+  boards: LeaderboardResponse[];
+  barnBoard: MyBarnResponse | null;
+  activity: ChallengeActivityEvent[];
+  slots: SlotScarcity | null;
+  config: ChallengeConfig | null;
+  activeQuarter: string | null;
+};
+
+function readChallengeVisit(period: string, breed: string): ChallengeVisit | undefined {
+  return peekVisit<ChallengeVisit>(challengeVisitKey(period, breed));
+}
+
 function HorseRows({
   horses,
   tenth,
@@ -303,6 +338,7 @@ function HorseRows({
                       {horse.horseName}
                       <BreedBadge breed={horse.breed} />
                     </span>
+                <HorsePedigreeLine horse={horse} />
                 <span className="sq-row-sub">{attributionLine(horse)}</span>
                 <span className="sq-row-sub">
                   {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"}
@@ -335,78 +371,173 @@ function HorseRows({
 }
 
 export default function LeaderboardPage() {
-  const [activeQuarter, setActiveQuarter] = useState<string | null>(null);
-  const quarterOptions = activeQuarter ? seasonQuarterIds(activeQuarter) : [];
-  const fullYearLabel = activeQuarter ? fullYearTabLabel(activeQuarter) : "Full Year";
   const [params, setParams] = useSearchParams();
   const divisionParam = params.get("division");
   const division: ChallengeDivisionFilter = isChallengeDivisionFilter(divisionParam) ? divisionParam : "2YO_CG";
   const breed: ChallengeBreedFilter = parseBreedFilter(params.get("breed"));
   const view: ChallengeView = isChallengeView(params.get("view")) ? (params.get("view") as ChallengeView) : "horses";
   const period = parsePeriod(params.get("period"));
-  const [pool, setPool] = useState<PoolSummary | null>(null);
-  const [yearPool, setYearPool] = useState<YearPoolSummary | null>(null);
-  const [boards, setBoards] = useState<LeaderboardResponse[]>([]);
-  const [barnBoard, setBarnBoard] = useState<MyBarnResponse | null>(null);
+  const visit = readChallengeVisit(period, breed);
+  const [activeQuarter, setActiveQuarter] = useState<string | null>(() => visit?.activeQuarter ?? null);
+  const quarterOptions = activeQuarter ? seasonQuarterIds(activeQuarter) : [];
+  const fullYearLabel = activeQuarter ? fullYearTabLabel(activeQuarter) : "Full Year";
+  const [pool, setPool] = useState<PoolSummary | null>(() => visit?.pool ?? null);
+  const [yearPool, setYearPool] = useState<YearPoolSummary | null>(() => visit?.yearPool ?? null);
+  const [boards, setBoards] = useState<LeaderboardResponse[]>(() => visit?.boards ?? []);
+  const [barnBoard, setBarnBoard] = useState<MyBarnResponse | null>(() => visit?.barnBoard ?? null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(visit?.boards.length || visit?.yearPool));
   const [openHorse, setOpenHorse] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   const [updatedAt, setUpdatedAt] = useState(() => Date.now());
-  const [activity, setActivity] = useState<ChallengeActivityEvent[]>([]);
-  const [slots, setSlots] = useState<SlotScarcity | null>(null);
-  const [config, setConfig] = useState<ChallengeConfig | null>(null);
+  const [activity, setActivity] = useState<ChallengeActivityEvent[]>(() => visit?.activity ?? []);
+  const [slots, setSlots] = useState<SlotScarcity | null>(() => visit?.slots ?? null);
+  const [config, setConfig] = useState<ChallengeConfig | null>(() => visit?.config ?? null);
+
+  const needsNationwideBoards = division === "ALL" || view !== "horses" || query.trim().length > 0;
+  const firstDivision = division === "ALL" ? "2YO_CG" : division;
+
+  const rememberChallenge = useCallback(
+    (patch: Partial<ChallengeVisit>) => {
+      const key = challengeVisitKey(period, breed);
+      const current = peekVisit<ChallengeVisit>(key);
+      rememberVisit(key, {
+        yearPool: patch.yearPool ?? current?.yearPool ?? null,
+        pool: patch.pool ?? current?.pool ?? null,
+        boards: patch.boards ?? current?.boards ?? [],
+        barnBoard: patch.barnBoard ?? current?.barnBoard ?? null,
+        activity: patch.activity ?? current?.activity ?? [],
+        slots: patch.slots ?? current?.slots ?? null,
+        config: patch.config ?? current?.config ?? null,
+        activeQuarter: patch.activeQuarter ?? current?.activeQuarter ?? null,
+      });
+    },
+    [period, breed],
+  );
 
   const load = useCallback(
-    async (signal?: AbortSignal, silent = false) => {
-      if (!silent) setLoading(true);
+    async (signal?: AbortSignal, silent = false, reload = false) => {
+      const held = readChallengeVisit(period, breed);
+      if (!silent && !(held?.boards.length || held?.yearPool)) setLoading(true);
       setError("");
+      if (reload) clearChallengeReadCache();
       try {
-        const nextActive = await fetchActiveQuarter(signal);
-        if (signal?.aborted) return;
-        setActiveQuarter(nextActive);
-        const [nextPool, nextYear, nextBoards] = await Promise.all([
-          fetchPoolSummary(signal, isYtdPeriod(period) ? nextActive : period, breed),
+        const poolPeriod = isYtdPeriod(period) ? YTD_PERIOD : period;
+        const boardsPromise = needsNationwideBoards
+          ? fetchPeriodBoards(period, signal, breed)
+          : fetchLeaderboard(firstDivision, period, signal, breed).then((board) => [board]);
+        const [nextYear, nextBoards] = await Promise.all([
           fetchYearPoolSummary(signal, period, breed),
-          fetchPeriodBoards(period, signal, breed),
+          boardsPromise,
         ]);
         if (signal?.aborted) return;
-        setActiveQuarter(resolveActiveQuarter(nextYear.currentQuarter, nextPool.currentQuarter, nextActive));
-        setPool(nextPool);
+        const nextActive = resolveActiveQuarter(nextYear.currentQuarter, held?.config?.activeQuarter, currentQuarterId());
+        setActiveQuarter(nextActive);
         setYearPool(nextYear);
-        setBoards(nextBoards);
+        setBoards((current) => mergeBoards(current, nextBoards));
         setUpdatedAt(Date.now());
-        try {
-          const nextBarn = await fetchMyBarn(isYtdPeriod(period) ? nextActive : period, signal);
-          if (!signal?.aborted) setBarnBoard(nextBarn);
-        } catch (barnError) {
-          if (isAbortError(barnError, signal)) return;
-          setBarnBoard(null);
-        }
-        try {
-          const [nextActivity, nextSlots, nextConfig] = await Promise.all([
-            fetchChallengeActivity(signal),
-            fetchSlotScarcity(signal),
-            fetchChallengeConfig(signal),
-          ]);
-          if (!signal?.aborted) {
-            setActivity(nextActivity.events);
-            setSlots(nextSlots);
-            setConfig(nextConfig);
+        setLoading(false);
+        rememberChallenge({ yearPool: nextYear, boards: mergeBoards(held?.boards ?? [], nextBoards), activeQuarter: nextActive });
+
+        const loadSecondary = () => {
+          if (signal?.aborted) return;
+          void fillYearPoolCurrentQuarter(nextYear, signal, breed)
+            .then((filled) => {
+              if (signal?.aborted) return;
+              setYearPool(filled);
+              rememberChallenge({ yearPool: filled });
+            })
+            .catch((reason) => {
+              if (isAbortError(reason, signal)) return;
+            });
+          if (!isYtdPeriod(period) && poolPeriod !== nextActive) {
+            void fetchPoolSummary(signal, poolPeriod, breed)
+              .then((nextPool) => {
+                if (signal?.aborted) return;
+                setPool(nextPool);
+                rememberChallenge({ pool: nextPool });
+              })
+              .catch((reason) => {
+                if (isAbortError(reason, signal)) return;
+              });
+          } else {
+            void fetchPoolSummary(signal, nextActive, breed)
+              .then((nextPool) => {
+                if (signal?.aborted) return;
+                setPool(nextPool);
+                rememberChallenge({ pool: nextPool });
+              })
+              .catch((reason) => {
+                if (isAbortError(reason, signal)) return;
+              });
           }
-        } catch (waveError) {
-          if (isAbortError(waveError, signal)) return;
+          void fetchChallengeConfig(signal)
+            .then((nextConfig) => {
+              if (signal?.aborted) return;
+              setConfig(nextConfig);
+              const resolved = resolveActiveQuarter(nextYear.currentQuarter, nextConfig.activeQuarter, currentQuarterId());
+              setActiveQuarter(resolved);
+              setYearPool((current) =>
+                current
+                  ? {
+                      ...current,
+                      ownerPayoutPct: nextConfig.ownerPayoutPct,
+                      breederPayoutPct: nextConfig.breederPayoutPct,
+                      stallionPayoutPct: nextConfig.stallionPayoutPct,
+                      trainerPayoutPct: nextConfig.trainerPayoutPct,
+                      jockeyPayoutPct: nextConfig.jockeyPayoutPct,
+                      pursePoolSplit: nextConfig.pursePoolSplit ?? current.pursePoolSplit,
+                      adminReserveSplit: nextConfig.adminReserveSplit ?? current.adminReserveSplit,
+                    }
+                  : current,
+              );
+              rememberChallenge({ config: nextConfig, activeQuarter: resolved });
+            })
+            .catch((reason) => {
+              if (isAbortError(reason, signal)) return;
+            });
+          void fetchMyBarn(isYtdPeriod(period) ? nextActive : period, signal)
+            .then((nextBarn) => {
+              if (signal?.aborted) return;
+              setBarnBoard(nextBarn);
+              rememberChallenge({ barnBoard: nextBarn });
+            })
+            .catch((barnError) => {
+              if (isAbortError(barnError, signal)) return;
+              setBarnBoard(null);
+            });
+          void Promise.all([fetchChallengeActivity(signal), fetchSlotScarcity(signal)])
+            .then(([nextActivity, nextSlots]) => {
+              if (signal?.aborted) return;
+              setActivity(nextActivity.events);
+              setSlots(nextSlots);
+              rememberChallenge({ activity: nextActivity.events, slots: nextSlots });
+            })
+            .catch((waveError) => {
+              if (isAbortError(waveError, signal)) return;
+            });
+        };
+        if (challengeUsesMock()) loadSecondary();
+        else {
+          const stopIdle = afterShellIdle(loadSecondary, 500);
+          signal?.addEventListener("abort", stopIdle, { once: true });
         }
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
         setActiveQuarter((current) => current ?? currentQuarterId());
-        setError(reason instanceof Error ? reason.message : "The Stayblz Racing Challenge dashboard could not be loaded.");
-      } finally {
+        const timedOut = reason instanceof Error && ((reason as { code?: string }).code === "timeout" || reason.message === "This is taking too long to load.");
+        setError(
+          timedOut
+            ? "This is taking too long to load."
+            : reason instanceof Error
+              ? reason.message
+              : "The Stayblz Racing Challenge dashboard could not be loaded.",
+        );
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [period, breed],
+    [period, breed, needsNationwideBoards, firstDivision, rememberChallenge],
   );
 
   useEffect(() => {
@@ -423,6 +554,19 @@ export default function LeaderboardPage() {
   }, [load]);
 
   useEffect(() => {
+    const held = readChallengeVisit(period, breed);
+    setPool(held?.pool ?? null);
+    setYearPool(held?.yearPool ?? null);
+    setBoards(held?.boards ?? []);
+    setBarnBoard(held?.barnBoard ?? null);
+    setActivity(held?.activity ?? []);
+    setSlots(held?.slots ?? null);
+    setConfig(held?.config ?? null);
+    setActiveQuarter(held?.activeQuarter ?? null);
+    setLoading(!(held?.boards.length || held?.yearPool));
+  }, [period, breed]);
+
+  useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
@@ -433,12 +577,33 @@ export default function LeaderboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const poolReady = Boolean(yearPool || pool);
+  const poolPending = loading && !poolReady;
+  const poolFailed = !loading && !poolReady;
   const bonusValue = useCountUp(yearPool?.ytdBonusPool ?? pool?.bonusPool ?? 0, 1400);
   const paidValue = useCountUp((yearPool?.ytdPaidBack ?? 0) + (yearPool?.ytdProjectedBack ?? 0), 1200);
-  const closeAt = pool ? quarterCloseDate(pool.quarter) : yearPool ? quarterCloseDate(yearPool.currentQuarter) : null;
+  const closeQuarter = yearPool?.currentQuarter ?? pool?.quarter ?? (poolReady ? activeQuarter : null);
+  const closeAt = closeQuarter ? quarterCloseDate(closeQuarter) : null;
   const clock = closeAt ? countdownParts(closeAt, new Date(now)) : null;
   const board = division === "ALL" ? null : (boards.find((item) => item.division === division) ?? null);
   const nationwideHorses = useMemo(() => rankNationwideHorses(flattenBoards(boards)), [boards]);
+
+  useEffect(() => {
+    if (loading || error || !boards.length) return;
+    if (nationwideHorses.length > 0) return;
+    if (boards.length === CHALLENGE_DIVISIONS.length) return;
+    const controller = new AbortController();
+    void fetchPeriodBoards(period, controller.signal, breed)
+      .then((extra) => {
+        if (controller.signal.aborted) return;
+        setBoards((current) => mergeBoards(current, extra));
+        rememberChallenge({ boards: mergeBoards(boards, extra) });
+      })
+      .catch((reason) => {
+        if (isAbortError(reason, controller.signal)) return;
+      });
+    return () => controller.abort();
+  }, [loading, error, boards, nationwideHorses.length, period, breed, rememberChallenge]);
   const owners = useMemo(() => rollupOwners(nationwideHorses), [nationwideHorses]);
   const breeders = useMemo(
     () => rollupBreeders(nationwideHorses, yearPool?.breederPayoutPct ?? 10),
@@ -464,8 +629,13 @@ export default function LeaderboardPage() {
     jockey: yearPool?.jockeyPayoutPct ?? 0,
   });
   const slotFilled = slots?.filled ?? yearPool?.activeStallionSlots ?? pool?.activeStallionSlots ?? 0;
-  const foundingClaimed = foundingSlotsClaimed(slotFilled);
-  const foundingMax = slots?.foundingMax ?? 50;
+  const foundingMax = foundingStallionSlots(config, slots);
+  const foundingClaimed = foundingSlotsClaimed(slotFilled, foundingMax);
+  const uncapped = stallionsAreUncapped(config, slots);
+  const splitCopy = poolSplitCopy(
+    config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? pool?.pursePoolSplit,
+    config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? pool?.adminReserveSplit,
+  );
 
   const setParam = (key: string, value: string) => {
     const copy = new URLSearchParams(params);
@@ -489,7 +659,13 @@ export default function LeaderboardPage() {
     view === "owners" ? owners : view === "breeders" ? breeders : view === "stallions" ? stallions : view === "farms" ? farms : [];
   const connectionPodium = searching ? [] : connectionRows.slice(0, 3);
   const connectionRest = searching ? connectionRows : connectionRows.slice(3);
-  const seasonEmpty = !loading && !error && nationwideHorses.length === 0;
+  const seasonEmpty = !loading && !error && boards.length === CHALLENGE_DIVISIONS.length && nationwideHorses.length === 0;
+  const divisionBoardPending = view === "horses" && !searching && division !== "ALL" && !board;
+  const nationwideBoardsPending = needsNationwideBoards && boards.length < CHALLENGE_DIVISIONS.length;
+  const horsesBoardEmpty =
+    view === "horses" && !loading && !error && !seasonEmpty && !searching && !divisionBoardPending && !nationwideBoardsPending && visibleHorses.length === 0;
+  const connectionsBoardEmpty =
+    view !== "horses" && !loading && !error && !seasonEmpty && !searching && !nationwideBoardsPending && unfilteredConnections.length === 0;
 
   return (
     <div className="sq-page">
@@ -499,8 +675,8 @@ export default function LeaderboardPage() {
             <p className="sq-kicker">Stayblz Racing Challenge</p>
             <h1>Stayblz Racing Challenge</h1>
             <p className="sq-lede">
-              The nationwide board for owners, breeders, and stallion owners and farms. Prize money follows Stayblz race results
-              through the year.
+              The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horses and Thoroughbreds compete
+              on the same board. Prize money follows Stayblz race results through the year.
             </p>
             <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
             <div className="sq-live-row">
@@ -509,16 +685,12 @@ export default function LeaderboardPage() {
                 LIVE · Auto-updating
               </span>
               <span className="sq-live-updated">{updatedAgo(updatedAt, now)}</span>
-              <button type="button" className="sq-choice sq-refresh" onClick={() => void load()}>
+              <button type="button" className="sq-choice sq-refresh" onClick={() => void load(undefined, false, true)}>
                 Refresh
               </button>
             </div>
             {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-            <nav className="sq-subnav" aria-label="Challenge pages">
-              <Link to="/challenge">Leaderboard</Link>
-              <Link to="/challenge/nominate">Nominate</Link>
-              <Link to="/challenge/payouts">Payout ledger</Link>
-            </nav>
+            <ChallengeSubnav />
             <p className="sq-split-callout">80% Owner · 10% Breeder · 10% Stallion Farm</p>
             <div className="sq-hero-cta">
               <Link className="sq-primary" to="/challenge/nominate?role=offspring">
@@ -529,48 +701,61 @@ export default function LeaderboardPage() {
               </Link>
             </div>
             <p className="sq-pool-sub sq-clock-line">
-              Quarter close · {yearPool ? periodLabel(yearPool.currentQuarter) : "—"}
+              Quarter close · {closeQuarter ? periodLabel(closeQuarter) : poolFailed ? "unavailable" : "—"}
               {clock ? ` · ${clock.days}d ${String(clock.hours).padStart(2, "0")}h ${String(clock.minutes).padStart(2, "0")}m` : ""}
-              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : ""}
+              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : pool?.daysRemaining != null && poolReady ? ` · ${pool.daysRemaining} days remaining` : ""}
             </p>
           </div>
           <div className="sq-spotlight-kpis">
-            <div className="sq-pool-card">
+            <div className="sq-pool-card" aria-busy={poolPending}>
               <p className="sq-pool-label">Bonus Pool</p>
               <p className="sq-pool-value" aria-live="polite">
-                {money(bonusValue)}
+                {poolReady ? money(bonusValue) : "—"}
               </p>
               <p className="sq-pool-sub">
                 {yearPool
                   ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
-                  : "Loading pool…"}
+                  : pool
+                    ? `${money(pool.grossInflows)} gross inflows this quarter`
+                    : poolPending
+                      ? "Loading pool…"
+                      : "Pool unavailable"}
               </p>
               <p className="sq-pool-sub">
-                {(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? 80)}% Bonus Pool · {(config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? 20)}% Admin Reserve
+                {splitCopy}
               </p>
+              {poolFailed ? (
+                <div className="sq-pool-fallback">
+                  <p className="sq-pool-sub">{error || "The bonus pool could not be loaded."}</p>
+                  <button type="button" className="sq-choice" onClick={() => void load(undefined, false, true)}>
+                    Retry
+                  </button>
+                </div>
+              ) : null}
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Total Industry Payouts</p>
-              <p className="sq-count-value">{money(paidValue)}</p>
+              <p className="sq-count-value">{poolReady ? money(paidValue) : "—"}</p>
               <p className="sq-pool-sub">
                 {yearPool ? `${money(yearPool.ytdPaidBack)} paid · ${money(yearPool.ytdProjectedBack)} projected this quarter` : ""}
               </p>
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Active Nominated Horses</p>
-              <p className="sq-count-value">{yearPool ? yearPool.activeNominatedHorses : "—"}</p>
+              <p className="sq-count-value">{yearPool ? (yearPool.activeNominatedHorses || (boards.length === CHALLENGE_DIVISIONS.length ? nationwideHorses.length : "—")) : "—"}</p>
               <p className="sq-pool-sub">Owners, breeders, and stallion farms on the board</p>
             </div>
             <div className="sq-count-card">
-              <p className="sq-pool-label">Founding 50 Wave</p>
+              <p className="sq-pool-label">Founding {foundingMax} Wave</p>
               <p className="sq-count-value">
                 {foundingClaimed} / {foundingMax}
               </p>
               <p className="sq-pool-sub">
                 {foundingClaimed} / {foundingMax} Founding Slots Claimed
               </p>
-              <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
-                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled)}%` }} />
+              <p className="sq-pool-sub">{foundingWaveCopy(foundingClaimed, foundingMax, slotFilled, uncapped)}</p>
+              <div className="sq-gap sq-slot-bar" aria-label={`Founding ${foundingMax} Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
+                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled, foundingMax)}%` }} />
               </div>
             </div>
           </div>
@@ -595,8 +780,12 @@ export default function LeaderboardPage() {
         </div>
       </header>
 
-      <ActivityTicker events={activity} liveEmpty={!challengeUsesMock()} />
-      <SlotWaveCard slots={slots} config={config} recent={activity} />
+      <Suspense fallback={null}>
+        <ActivityTicker events={activity} liveEmpty={!challengeUsesMock()} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <SlotWaveCard slots={slots} config={config} recent={activity} />
+      </Suspense>
 
       <div className="sq-tabs" role="tablist" aria-label="Standings period">
         <button
@@ -690,7 +879,14 @@ export default function LeaderboardPage() {
         </div>
       ) : null}
 
-      {loading && !boards.length ? <p className="sq-loading">Loading the {periodLabel(period)} standings…</p> : null}
+      {(loading && !boards.length) || (view === "horses" && !searching && division !== "ALL" && !board && !error) || (needsNationwideBoards && boards.length < CHALLENGE_DIVISIONS.length && !error) ? (
+        <div className="sq-skel-board" role="status" aria-label={`Loading the ${periodLabel(period)} standings`}>
+          <span className="sq-skel sq-skel-podium" />
+          <span className="sq-skel sq-skel-row" />
+          <span className="sq-skel sq-skel-row" />
+          <span className="sq-skel sq-skel-row" />
+        </div>
+      ) : null}
 
       {view === "horses" && podiumHorses.length ? (
         <section className="sq-podium" aria-label="Top 3 podium">
@@ -709,6 +905,22 @@ export default function LeaderboardPage() {
       ) : null}
 
       {seasonEmpty ? <SeasonOpeningCard title="Season Opening — Be First on the Board" /> : null}
+
+      {horsesBoardEmpty ? (
+        <EmptyStandingsCard
+          title="No horses on the board yet"
+          body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
+          actions
+        />
+      ) : null}
+
+      {connectionsBoardEmpty ? (
+        <EmptyStandingsCard
+          title="No horses on the board yet"
+          body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
+          actions
+        />
+      ) : null}
 
       {view === "horses" && !seasonEmpty && searching && visibleHorses.length === 0 ? (
         <EmptyStandingsCard title="No matching horses" body="No horse, owner, breeder, stallion, or farm matches that search." />
@@ -736,6 +948,7 @@ export default function LeaderboardPage() {
           >
             <span className="sq-barn-kicker">My Barn</span>
             <span className="sq-barn-name">{barn.horseName}</span>
+            <HorsePedigreeLine horse={barn} />
             <span className="sq-barn-meta">
               {barn.rank ? ordinal(barn.rank) : "Unranked"} · {pointsLabel(barn.totalPoints)} pts
               {(barn.pointsNeededForTop10 ?? 0) > 0
@@ -751,13 +964,15 @@ export default function LeaderboardPage() {
       ) : null}
 
       {openHorse && (pool || yearPool) ? (
-        <HorseChallengeDrawer
-          horseId={openHorse}
-          quarter={period}
-          division={boards.find((item) => item.horses.some((horse) => horse.horseId === openHorse))?.division ?? "2YO_CG"}
-          fallback={board?.horses.find((horse) => horse.horseId === openHorse) ?? nationwideHorses.find((horse) => horse.horseId === openHorse) ?? null}
-          onClose={() => setOpenHorse(null)}
-        />
+        <Suspense fallback={null}>
+          <HorseChallengeDrawer
+            horseId={openHorse}
+            quarter={period}
+            division={boards.find((item) => item.horses.some((horse) => horse.horseId === openHorse))?.division ?? "2YO_CG"}
+            fallback={board?.horses.find((horse) => horse.horseId === openHorse) ?? nationwideHorses.find((horse) => horse.horseId === openHorse) ?? null}
+            onClose={() => setOpenHorse(null)}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

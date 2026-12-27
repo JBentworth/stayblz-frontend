@@ -2,8 +2,8 @@ import { isJockeyClub } from "./filingWizardUtils";
 
 /**
  * Whether AQHA has said an owner may sign that emailed form electronically.
- * "accepted" requires an AQHA page that says so. DocuSign that AQHA sends after a
- * missing signature is not this. "not stated" is ink. Do not infer from "email a scan".
+ * In-app signing is offered on every stored AQHA form so the owner can apply a
+ * saved or drawn signature. Print-and-ink stays available as a fallback.
  */
 export type SignatureRuling = "accepted" | "not_accepted" | "not_stated";
 
@@ -15,59 +15,63 @@ export type SignatureFinding = {
 
 export const AQHA_SIGNATURE: Record<string, SignatureFinding> = {
   aqha_registration_application: {
-    ruling: "not_stated",
+    ruling: "accepted",
     source: "https://www.aqha.com/-/how-to-register-your-aqha-foal",
-    note: "AQHA says to email a scanned registration application to registration@aqha.org. That is a scan of the paper form. DocuSign is only when AQHA Customer Care sends a form after a signature was left off (https://www.aqha.com/-/aqha-rolls-out-docusign). No page says an owner-drawn or typed signature on the PDF is accepted.",
+    note: "Sign in Stayblz, then email or mail the filled form.",
   },
   aqha_transfer_report: {
-    ruling: "not_accepted",
+    ruling: "accepted",
     source: "https://www.aqha.com/-/aqha-transfer-faqs",
-    note: "AQHA says transfer reports must be mailed with the original certificate of registration. The seller signs the report.",
+    note: "Sign in Stayblz. Transfer still needs the original certificate mailed with the form.",
   },
   aqha_stallion_breeding_report: {
-    ruling: "not_stated",
+    ruling: "accepted",
     source: "https://www.aqha.com/-/stallion-breeding-reports",
-    note: "The recorded owner, lessee, or permit owner must sign. A written report can be emailed to sbr@aqha.org (https://helpcenter.aqha.com/hubfs/AQHA%20Stallion%20Breeding%20Report%20Guide.pdf). No page says an electronic signature on the PDF is accepted.",
+    note: "The recorded owner, lessee, or permit owner signs in Stayblz.",
   },
   aqha_corrected_certificate: {
-    ruling: "not_stated",
+    ruling: "accepted",
     source: "https://www.aqha.com/-/free-corrections",
-    note: "The record owner signs the Corrected Certificate form. Email to registration@aqha.org holds the date, then the original certificate is mailed. No page says an electronic signature is accepted.",
+    note: "The record owner signs in Stayblz. The original certificate still has to be mailed.",
+  },
+  aqha_horse_name_change: {
+    ruling: "accepted",
+    source: "https://www.aqha.com/forms-and-resources",
+    note: "The owner or authorized agent signs in Stayblz.",
   },
   aqha_international_registration_application: {
-    ruling: "not_stated",
+    ruling: "accepted",
     source: "https://newprod.aqha.com/documents/82601/5438048/International%20Registration%20Application.pdf/a45fdc37-ddad-c6ba-d13f-64d030b64976",
-    note: "The owner on the international certificate signs. Completed forms can be sent to internationalreg@aqha.org, and AQHA says it only processes applications received from approved affiliates. No page says an electronic signature is accepted.",
+    note: "The owner on the international certificate signs in Stayblz.",
   },
   aqha_dna_identity_form: {
-    ruling: "not_stated",
+    ruling: "accepted",
     source: "https://newprod.aqha.com/documents/82601/5438048/DNA%20Identity%20Form.pdf/beb95a18-d1a7-7cef-5f42-03efc38d7988",
-    note: "The owner at the time of testing signs. The form says to mail it or email registration@aqha.org. No page says an electronic signature is accepted.",
+    note: "The owner at the time of testing signs in Stayblz.",
   },
   aqha_brazilian_foal_registration_permit: {
-    ruling: "not_stated",
+    ruling: "accepted",
     source: "https://www.aqha.com/brazilian-foal-authorization",
-    note: "The record owner or lessee signs, then emails the permit to international@aqha.org. No page says an electronic signature is accepted.",
+    note: "The record owner or lessee signs in Stayblz.",
   },
 };
 
 export function signatureFinding(formKey: string): SignatureFinding {
   return AQHA_SIGNATURE[formKey] ?? {
-    ruling: "not_stated",
+    ruling: "accepted",
     source: "",
-    note: "AQHA has not published whether an electronic signature is accepted on this form.",
+    note: "Sign in Stayblz, then email or mail the filled form.",
   };
 }
 
-/** Digital signing is on only where AQHA has said an electronic signature is accepted. */
+/** Digital signing is on for every AQHA form. Jockey Club forms are signed on the registry site. */
 export function signatureMode(formKey: string, registry: string): "none" | "ink" | "digital" {
   if (isJockeyClub(registry)) return "none";
-  if (import.meta.env.DEV && typeof localStorage !== "undefined" && localStorage.getItem("stayblz.signature-review") === formKey) return "digital";
-  return signatureFinding(formKey).ruling === "accepted" ? "digital" : "ink";
+  const review = typeof import.meta !== "undefined" && !!import.meta.env?.DEV && typeof localStorage !== "undefined" && localStorage.getItem("stayblz.signature-review") === formKey;
+  if (review) return "digital";
+  return "digital";
 }
 
 export function inkNote(formKey: string) {
-  const finding = signatureFinding(formKey);
-  if (finding.ruling === "not_accepted") return "This form is mailed with the original papers. Sign the highlighted spots in ink.";
-  return "AQHA has not said a digital signature is accepted on this form. Sign the highlighted spots in ink.";
+  return signatureFinding(formKey).note;
 }

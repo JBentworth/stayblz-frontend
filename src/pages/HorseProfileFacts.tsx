@@ -84,6 +84,11 @@ export default function HorseProfileFacts({
   onRetry?: () => void;
 }) {
   const profile = history?.profile ?? null;
+  const storedRecordReady =
+    profile?.career?.starts != null ||
+    profile?.career?.wins != null ||
+    profile?.career?.places != null ||
+    profile?.career?.shows != null;
   if (loading && !profile) {
     return (
       <section className="ph-card gx-glass ph-profile-facts" aria-labelledby="ph-profile-facts">
@@ -153,7 +158,7 @@ export default function HorseProfileFacts({
       {refreshing ? (
         <p className="ph-quiet-note" role="status">Updating stored profile…</p>
       ) : null}
-      {timedOut ? (
+      {timedOut && !storedRecordReady ? (
         <p className="ph-quiet-note" role="alert">
           Stored profile update is taking too long.{" "}
           {onRetry ? (

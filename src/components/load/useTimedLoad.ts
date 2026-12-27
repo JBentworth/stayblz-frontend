@@ -79,7 +79,7 @@ export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Prom
     const controller = new AbortController();
     let live = true;
     let settled = false;
-    setLoading(true);
+    setLoading(!held);
     setError("");
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     loadRef.current(controller.signal)

@@ -159,6 +159,15 @@ test("why-claim prose capitalizes sentences and hides a $0 sale", () => {
     sentenceCaseProse("the dam has a black-type record. a past auction sale was $0. the start is at Belmont Park."),
     "The dam has a black-type record. The start is at Belmont Park.",
   );
+  assert.equal(
+    sentenceCaseProse("Elba I. is entered in the next claiming race."),
+    "Elba I. is entered in the next claiming race.",
+  );
+  assert.equal(
+    sentenceCaseProse("Dr. smith saddled the horse. mr. jones claimed it."),
+    "Dr. smith saddled the horse. Mr. jones claimed it.",
+  );
+  assert.equal(sentenceCaseProse("the start is at St. louis."), "The start is at St. louis.");
   const entry = parseEntry({
     id: "entry-zero-prose",
     horseName: "Zero Sale",

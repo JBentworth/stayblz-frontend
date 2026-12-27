@@ -9,6 +9,7 @@ import { validateRealPersonName } from "../../realPersonName";
 import type { User } from "../../types";
 import ProfileNudge from "../account/ProfileNudge";
 import { community } from "../community/api";
+import { inviteCardJoinUrl } from "../../invite/memberInvite";
 import { dismissChecklist, loadGrowth, markVisit, type ChecklistStep, type GrowthSnapshot, type VisitItem } from "./growthApi";
 import { AlertsSheet, FollowHorseSheet } from "./OnboardingSheets";
 import {
@@ -21,6 +22,7 @@ import {
   writeOnboardingCollapsed,
 } from "./onboarding";
 import { raceWatch, type WatchHorse } from "./raceWatch";
+import { afterShellIdle } from "../../shellIdle";
 import "./growth.css";
 
 const FALLBACK: ChecklistStep[] = [
@@ -211,21 +213,26 @@ export function GettingStarted() {
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
-    Promise.all([
-      raceWatch(controller.signal).catch(() => null),
-      community.me().catch(() => null),
-      claimApi.watchlist().catch(() => null),
-    ]).then(([watch, mine, watchlist]) => {
-      if (controller.signal.aborted) return;
-      const list = watch?.horses ?? [];
-      setAnchors({
-        horses: hasOwnedHorse(list) || (mine?.person?.horses ?? 0) > 0,
-        follows: hasFollowedHorse(list),
-        members: (mine?.person?.followingCount ?? 0) > 0,
-        watching: Array.isArray(watchlist) && watchlist.length > 0,
+    const stopIdle = afterShellIdle(() => {
+      Promise.all([
+        raceWatch(controller.signal, false, true).catch(() => null),
+        community.me({ background: true }).catch(() => null),
+        claimApi.watchlist({ background: true }).catch(() => null),
+      ]).then(([watch, mine, watchlist]) => {
+        if (controller.signal.aborted) return;
+        const list = watch?.horses ?? [];
+        setAnchors({
+          horses: hasOwnedHorse(list) || (mine?.person?.horses ?? 0) > 0,
+          follows: hasFollowedHorse(list),
+          members: (mine?.person?.followingCount ?? 0) > 0,
+          watching: Array.isArray(watchlist) && watchlist.length > 0,
+        });
       });
     });
-    return () => controller.abort();
+    return () => {
+      stopIdle();
+      controller.abort();
+    };
   }, [user?.id]);
 
   useEffect(() => {
@@ -382,7 +389,7 @@ export function InviteShareCard() {
     return () => controller.abort();
   }, [user?.id]);
 
-  const url = data?.inviteUrl ? (data.inviteUrl.startsWith("http") ? data.inviteUrl : `${window.location.origin}${data.inviteUrl}`) : "";
+  const url = data?.inviteUrl ? inviteCardJoinUrl(data.inviteUrl, window.location.origin) : "";
   const joined = data?.joined;
 
   async function copy() {

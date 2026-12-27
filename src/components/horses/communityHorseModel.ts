@@ -57,6 +57,9 @@ export type CommunityHorseView = {
   name: string;
   badge: string;
   subtitle: string;
+  sire: string;
+  dam: string;
+  damSire: string;
   photoUrl: string | null;
   photos: { url: string; label: string }[];
   starts: number | null;
@@ -291,6 +294,9 @@ export function viewFromPublicHorse(input: {
     name: horse.name,
     badge: horse.raceData ? "Race data" : "Horse",
     subtitle: [breed, age, sex].filter(Boolean).join(" · "),
+    sire,
+    dam,
+    damSire,
     photoUrl: photos[0]?.url ?? null,
     photos,
     starts,
@@ -407,6 +413,9 @@ export function viewFromRacingHorse(input: {
     name,
     badge: "Racing",
     subtitle: [breed, age, sex].filter(Boolean).join(" · "),
+    sire: horse.sire || "",
+    dam: horse.dam || "",
+    damSire: horse.damSire || "",
     photoUrl: null,
     photos: [],
     starts: startCount,

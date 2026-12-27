@@ -19,6 +19,7 @@ test("the production CSP allows the inline theme script and stays strict", () =>
   expect(csp).toContain(`'${hash}'`);
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("object-src 'none'");
+  expect(csp).toContain("worker-src 'self' blob:");
   expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
 });
 
@@ -54,6 +55,7 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toContain("https://static.wixstatic.com");
   expect(h["content-security-policy"]).toContain("https://falesranch.com");
   expect(h["content-security-policy"]).toContain("https://img1.wsimg.com");
+  expect(h["content-security-policy"]).toContain("https://static.americasbestracing.net");
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
   expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");
@@ -123,7 +125,7 @@ test("the API is reached only through the same-origin /api proxy", () => {
   // The framed share card is a function on this project. It is not proxied.
   expect(rewrite?.source).toBe("/api/((?!og/).*)");
   const spa = config().rewrites.find((r: { destination?: string }) => r.destination === "/index.html");
-  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|media/).*)");
+  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|media/|pdf\\.worker\\.min\\.mjs).*)");
 });
 
 function sourceFiles(dir: string): string[] {

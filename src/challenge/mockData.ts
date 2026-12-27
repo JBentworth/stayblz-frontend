@@ -1,5 +1,5 @@
 import { awardedRacePoints, asRaceClass, classMultiplier, fieldBonus, baseFinishPoints, pointBreakdown, purseShare, roundPoints } from "./points";
-import { mockActiveQuarter, mockSeasonIsEmpty, mockStallionsAreEmpty } from "./mockSeason";
+import { mockActiveQuarter, mockDivisionIsEmpty, mockSeasonIsEmpty, mockStallionsAreEmpty } from "./mockSeason";
 import { mockPoolSplit } from "./mockWave";
 import { dateInQuarter, daysRemaining, quarterCloseDate, quarterNumber, quartersInYear, yearFromQuarter } from "./quarter";
 import { aggregateHorseBoards } from "./standings";
@@ -804,7 +804,7 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
 
 function boardForQuarter(division: ChallengeDivision, quarter: string, now = new Date(), breed?: "all" | "QH" | "TB"): LeaderboardResponse {
   const pool = poolForQuarter(quarter);
-  if (mockSeasonIsEmpty()) return { quarter, division, bonusPool: pool.bonusPool, horses: [] };
+  if (mockSeasonIsEmpty() || mockDivisionIsEmpty(division)) return { quarter, division, bonusPool: pool.bonusPool, horses: [] };
   const rows = standingsFor(division, quarter, breed);
   const divisionPool = pool.bonusPool / CHALLENGE_DIVISIONS.length;
   const earned = quarterIsClosed(quarter, now);

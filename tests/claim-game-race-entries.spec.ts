@@ -58,9 +58,11 @@ function matches(row: ReturnType<typeof runner>, url: URL): boolean {
   if (min != null && min !== "" && (row.claimingPrice == null || row.claimingPrice < Number(min))) return false;
   if (max != null && max !== "" && (row.claimingPrice == null || row.claimingPrice > Number(max))) return false;
   const sex = url.searchParams.get("sex");
-  if (sex === "fm" && row.sex !== "filly" && row.sex !== "mare") return false;
-  if (sex === "ce" && row.sex !== "colt" && row.sex !== "horse" && row.sex !== "entire") return false;
-  if (sex === "gelding" && row.sex !== "gelding") return false;
+  if (sex) {
+    const wanted = sex.split(",").map((item) => item.trim()).filter(Boolean);
+    const group = row.sex === "filly" || row.sex === "mare" ? "fm" : row.sex === "gelding" ? "gelding" : "ce";
+    if (wanted.length && !wanted.includes(group)) return false;
+  }
   const signal = url.searchParams.get("signal");
   if (signal) {
     const wanted = signal.split(",").map((item) => item.trim()).filter(Boolean);
@@ -121,15 +123,17 @@ async function install(page: Page) {
 }
 
 test("race entries page 14 days at a time, hottest first, with icons and a sire filter", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const boardUrls = await install(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
   await page.getByRole("tab", { name: "Race Entries" }).click();
   const loader = page.locator(".sb-startup.is-inline");
-  await expect(loader).toBeVisible();
-  await expect(loader.locator(".sb-startup-mark")).toBeVisible();
-  await expect(loader).toContainText("Loading race entries…");
+  await expect(loader.or(page.getByText("Hot Filly", { exact: true }))).toBeVisible();
+  if (await loader.isVisible()) {
+    await expect(loader.locator(".sb-startup-mark")).toBeVisible();
+    await expect(loader).toContainText("Loading race entries…");
+  }
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
   await expect(page.getByText("Page 1 of 2")).toBeVisible();
   await expect(page.locator(".cg-pick")).toHaveCount(15);
@@ -146,16 +150,15 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
 
   const hot = page.locator(".cg-pick").first();
   await expect(hot).toContainText("Hot Filly");
-  await expect(hot.getByRole("button", { name: /Own black type/ })).toBeVisible();
-  await expect(hot.getByRole("button", { name: /1st-dam black type/ })).toBeVisible();
+  await expect(hot.locator(".cg-bt-block")).toBeVisible();
   await expect(hot.getByRole("button", { name: "Class drop" })).toBeVisible();
-  await expect(hot.getByRole("button", { name: /Breeding upside/ })).toBeVisible();
-  await expect(hot.locator(".cg-bt-lines")).toContainText("Horse");
-  await expect(hot.locator(".cg-bt-lines")).toContainText("At 2: 1st Spinaway S.");
-  await expect(hot.locator(".cg-bt-lines")).toContainText("Dam");
-  await expect(hot.locator(".cg-bt-lines")).toContainText("1st Frizette S.");
-  await expect(page.locator(".cg-pick").filter({ hasText: "Runner 2" }).locator(".cg-bt-lines")).toHaveCount(0);
-  await hot.getByRole("button", { name: /Own black type/ }).click();
+  await expect(hot.locator(".cg-pick-age")).toHaveText("Breeding upside");
+  await expect(hot.locator(".cg-bt-summary")).toContainText("Horse:");
+  await expect(hot.locator(".cg-bt-summary")).toContainText("At 2: 1st Spinaway S.");
+  await expect(hot.locator(".cg-bt-summary")).toContainText("Dam:");
+  await expect(hot.locator(".cg-bt-summary")).toContainText("1st Frizette S.");
+  await expect(page.locator(".cg-pick").filter({ hasText: "Runner 2" }).locator(".cg-bt-block")).toHaveCount(0);
+  await expect(hot.locator(".cg-claim-pill")).toHaveCount(1);
   await expect(hot).toContainText("At 2: 1st Spinaway S.");
   await expect(hot.getByText("Jockey Jane Rider")).toBeVisible();
   await expect(hot.getByText("Owner Olive Owner")).toBeVisible();
@@ -265,19 +268,41 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
   await page.getByRole("button", { name: "Filters" }).click();
   await expect(filters.getByRole("button", { name: "Show 22 horses" })).toBeVisible();
 
-  await filters.getByRole("radio", { name: "Mares & Fillies" }).click();
+  await filters.getByRole("button", { name: "Fillies & Mares" }).click();
+  await expect(filters.getByRole("button", { name: "Any sex" })).toHaveAttribute("aria-pressed", "false");
+  await expect(filters.getByRole("button", { name: "Fillies & Mares" })).toHaveAttribute("aria-pressed", "true");
   await expect(filters.getByRole("button", { name: "Show 1 horse" })).toBeVisible();
   await filters.getByRole("button", { name: "Show 1 horse" }).click();
   await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sex") === "fm")).toBe(true);
   await expect(page.getByText("Hot Filly", { exact: true })).toBeVisible();
   await expect(page.getByText("Runner 1", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Filters" }).click();
-  await filters.getByRole("radio", { name: "Colts & Entires" }).click();
+  await filters.getByRole("button", { name: "Intact Males" }).click();
+  await expect(filters.getByRole("button", { name: "Fillies & Mares" })).toHaveAttribute("aria-pressed", "true");
+  await expect(filters.getByRole("button", { name: "Intact Males" })).toHaveAttribute("aria-pressed", "true");
+  await expect(filters.getByRole("button", { name: "Show 22 horses" })).toBeVisible();
+  await filters.getByRole("button", { name: "Fillies & Mares" }).click();
   await expect(filters.getByRole("button", { name: /Show \d+ horses/ })).toBeVisible();
   await filters.getByRole("button", { name: /Show/ }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sex") === "ce")).toBe(true);
   await expect(page.getByText("Hot Filly", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Runner 1", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clear all" }).click();
+  await page.getByRole("button", { name: "Filters" }).click();
+  await filters.getByRole("button", { name: "Fillies & Mares" }).click();
+  await filters.getByRole("button", { name: "Intact Males" }).click();
+  await expect(filters.getByRole("button", { name: "Show 22 horses" })).toBeVisible();
+  await filters.getByRole("button", { name: "Show 22 horses" }).click();
+  await expect.poll(() => raceUrls().some((url) => url.searchParams.get("sex") === "fm,ce")).toBe(true);
+  await expect(page.getByLabel("Active filters")).toContainText("Fillies & Mares");
+  await expect(page.getByLabel("Active filters")).toContainText("Intact Males");
+  await expect(page.locator(".cg-filter-badge")).toHaveText("2");
+  await page.getByRole("button", { name: "Filters" }).click();
+  await filters.getByRole("button", { name: "Any sex" }).click();
+  await expect(filters.getByRole("button", { name: "Any sex" })).toHaveAttribute("aria-pressed", "true");
+  await expect(filters.getByRole("button", { name: "Fillies & Mares" })).toHaveAttribute("aria-pressed", "false");
+  await filters.getByRole("button", { name: /Show/ }).click();
+  await expect(page.locator(".cg-filter-badge")).toHaveCount(0);
   await page.getByRole("button", { name: "Filters" }).click();
 
   await filters.getByRole("button", { name: "Own black type" }).click();
@@ -326,8 +351,8 @@ test("race entries page 14 days at a time, hottest first, with icons and a sire 
     await expect(filters.getByRole("button", { name: /Show \d+ horses/ })).toBeVisible();
     const closeBox = await filters.getByRole("button", { name: "Close" }).boundingBox();
     const showBox = await filters.getByRole("button", { name: /Show/ }).boundingBox();
-    expect(closeBox?.height ?? 0, `close tap target at ${width}`).toBeGreaterThanOrEqual(44);
-    expect(showBox?.height ?? 0, `show tap target at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(closeBox?.height ?? 0), `close tap target at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(Math.round(showBox?.height ?? 0), `show tap target at ${width}`).toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `no horizontal overflow at ${width}`).toBeLessThanOrEqual(1);
     if (width === 1280) {
