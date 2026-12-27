@@ -14,6 +14,7 @@ import {
 } from "./calendarEvents";
 import { formatDay, formatDays } from "./dates";
 import ReproSheet from "./ReproSheet";
+import type { RecipIdentity } from "./recipLabel";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -33,10 +34,12 @@ export default function FoalingCalendar({
   events,
   schedule,
   today,
+  onViewMare,
 }: {
   events: ReproCalEvent[];
   schedule: FoalingScheduleRow[];
   today: string;
+  onViewMare?: (horseId: string, recip?: RecipIdentity | null) => void;
 }) {
   const [panel, setPanel] = useState<"month" | "schedule">("month");
   const [month, setMonth] = useState(() => today.slice(0, 7));
@@ -266,7 +269,11 @@ export default function FoalingCalendar({
                     {shown.map((row) => (
                       <tr key={row.id}>
                         <td>
-                          <Link to={`/workspace/reproduction/mares/${row.mareId}`}>{row.mareName}</Link>
+                          {onViewMare ? (
+                            <button type="button" className="rp-mare-name" onClick={() => onViewMare(row.mareId)}>{row.mareName}</button>
+                          ) : (
+                            <Link to={`/workspace/reproduction/mares/${row.mareId}`}>{row.mareName}</Link>
+                          )}
                           {row.clientMare ? <span className="rp-pill is-client">Client Mare</span> : null}
                         </td>
                         <td>{row.stallion || "Stallion not set yet"}</td>
@@ -297,7 +304,11 @@ export default function FoalingCalendar({
                       <div><dt>3-day reminder</dt><dd>{showDate(row.reminder3)}</dd></div>
                       <div><dt>Countdown</dt><dd>{row.countdown || "—"}</dd></div>
                     </dl>
-                    <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${row.mareId}`}>Open mare</Link>
+                    {onViewMare ? (
+                      <button type="button" className="rp-btn is-primary" onClick={() => onViewMare(row.mareId)}>View Mare</button>
+                    ) : (
+                      <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${row.mareId}`}>View Mare</Link>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -324,7 +335,11 @@ export default function FoalingCalendar({
             ))}
           </div>
           <div className="rp-actions">
-            <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>Open mare</Link>
+            {onViewMare ? (
+              <button type="button" className="rp-btn is-primary" onClick={() => onViewMare(open.mareId)}>View Mare</button>
+            ) : (
+              <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>View Mare</Link>
+            )}
           </div>
         </ReproSheet>
       ) : null}
