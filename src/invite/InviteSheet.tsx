@@ -4,7 +4,7 @@ import Modal from "../components/Modal";
 import { useAuth } from "../auth";
 import { useWorkspace } from "../workspace";
 import { copyText } from "../components/overview/onboarding";
-import { inviteShareText, memberInviteUrl, trackInviteShared } from "./memberInvite";
+import { inviteNativeShareData, inviteShareText, memberInviteUrl, trackInviteShared } from "./memberInvite";
 import "./invite.css";
 
 type Tab = "friend" | "barn";
@@ -31,7 +31,7 @@ export default function InviteSheet({ onClose }: { onClose: () => void }) {
   async function share() {
     if (!canShare) return;
     try {
-      await navigator.share({ title: "Join me on Stayblz", text, url });
+      await navigator.share(inviteNativeShareData(url));
       setNote("Shared.");
       trackInviteShared("native");
     } catch (error) {
