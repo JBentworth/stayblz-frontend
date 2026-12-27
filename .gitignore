@@ -17,3 +17,7 @@ CLAUDE.md
 **/*.xcuserstate
 ios/DerivedData/
 ios/App/build/
+
+# Android local SDK path and Firebase config. Keep Gradle, Manifest, and icons in Git.
+android/local.properties
+android/app/google-services.json

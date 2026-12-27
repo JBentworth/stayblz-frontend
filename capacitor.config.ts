@@ -4,9 +4,11 @@ const config: CapacitorConfig = {
   appId: 'com.stayblz.app',
   appName: 'Stayblz',
   webDir: 'dist',
-  appendUserAgent: 'StayblziOSApp',
   ios: {
     appendUserAgent: 'StayblziOSApp',
+  },
+  android: {
+    appendUserAgent: 'StayblzAndroidApp',
   },
   server: {
     url: 'https://stayblz-app.com',
