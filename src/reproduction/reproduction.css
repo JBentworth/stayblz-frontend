@@ -1198,3 +1198,22 @@
   .fb-charge { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .fb-toast { left: auto; right: 24px; width: min(420px, calc(100vw - 48px)); bottom: 24px; }
 }
+
+.rp-icsi-error,
+.rp-icsi-empty {
+  margin: 0 0 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.rp-icsi-error h3,
+.rp-icsi-empty h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.rp-icsi-error p,
+.rp-icsi-empty p {
+  margin: 0 0 10px;
+}
+.rp-icsi-error .rp-btn {
+  min-height: 44px;
+}

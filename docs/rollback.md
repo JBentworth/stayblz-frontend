@@ -1,3 +1,9 @@
+# SB-084 ICSI Sessions silent 503
+
+Before merge, main was 2a24c9308f186667984b706eeb0c74215fa6df41. After a squash-merge, git revert -m 1 <squash-sha> restores the ICSI Sessions tab that swallowed load errors and the shared-GET retry of schema_pending 503 responses. No schema, flag, or production data change.
+
+Rollback SHA: 2a24c9308f186667984b706eeb0c74215fa6df41.
+
 # Invite & Share card links to /join
 
 Before merge, `main` was `b00fe458`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the older dashboard Invite & Share Stayblz card showing the home-page `/?ref=` link. No schema, flag, or production data change.
