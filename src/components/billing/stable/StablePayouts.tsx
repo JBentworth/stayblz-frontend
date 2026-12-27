@@ -4,6 +4,7 @@ import { useConfirm } from "../../ui/Confirm";
 import { dateText, money, newKey, unknownOutcome } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useStableBilling, type Merchant } from "./stableBillingApi";
+import { payoutsReady } from "./connectReadiness";
 import { testTag, useProcessor } from "../processor/processor";
 
 /** The stable's Stayblz balance and payouts to its bank account (owner only). */
@@ -18,6 +19,7 @@ export default function StablePayouts({ role, hasPayoutBank, merchant }: { role:
   const [error, setError] = useState("");
   const key = useRef(newKey());
   const b = data.data?.balance;
+  const canPayOut = hasPayoutBank && payoutsReady(merchant);
 
   async function payOut() {
     if (!b) return;
@@ -65,7 +67,7 @@ export default function StablePayouts({ role, hasPayoutBank, merchant }: { role:
         <div className="bl-card-head">
           <h2 id="sb-payouts-h">Payouts</h2>
           {role === "owner" ? (
-            hasPayoutBank ? (
+            canPayOut ? (
               <button type="button" className="btn btn-primary" onClick={payOut} disabled={busy || !b || b.available < 100}>
                 {busy ? "Paying out…" : b && b.available >= 100 ? `Pay out ${money(b.available)}` : "Nothing to pay out"}
               </button>

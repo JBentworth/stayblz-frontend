@@ -110,7 +110,7 @@ test("exact, possible, linked, dismissed, and visitor catalog match cards", asyn
     await expect(catalog.getByText("FOUND")).toHaveCount(0);
     await expect(catalog.getByText("December Digital Sale 2026")).toBeVisible();
     await expect(catalog.getByText("Hip 659")).toBeVisible();
-    await expect(catalog.getByText("Tapit × Stormy Sunday")).toBeVisible();
+    await expect(catalog.getByText("Tapit x Stormy Sunday")).toBeVisible();
     await expect(catalog.getByText("Foaled 2014")).toBeVisible();
     await expect(catalog.getByText("$11,000 · J Bentworth")).toBeVisible();
     await expect(catalog.getByRole("link", { name: "Open catalog page" })).toBeVisible();

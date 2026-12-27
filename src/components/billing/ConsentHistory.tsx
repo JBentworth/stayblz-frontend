@@ -46,6 +46,15 @@ function whenLabel(row: ProfileConsent) {
   return dateText(row.acceptedAt || row.createdAt || null) || "—";
 }
 
+function consentRows(body: { consents?: ProfileConsent[]; items?: ProfileConsent[] } | ProfileConsent[]): ProfileConsent[] {
+  return Array.isArray(body) ? body : Array.isArray(body.consents) ? body.consents : Array.isArray(body.items) ? body.items : [];
+}
+
+/** Start the consents read without waiting for Billing overview. */
+export function loadBillingConsents() {
+  return api.get<{ consents?: ProfileConsent[]; items?: ProfileConsent[] } | ProfileConsent[]>("/api/billing/consents").then(consentRows);
+}
+
 /** Read-only list of consents and mandates saved on the signed-in profile. A missing route stays quiet. */
 export default function ConsentHistory() {
   const [rows, setRows] = useState<ProfileConsent[] | null>(null);
@@ -53,11 +62,9 @@ export default function ConsentHistory() {
 
   useEffect(() => {
     let gone = false;
-    api
-      .get<{ consents?: ProfileConsent[]; items?: ProfileConsent[] } | ProfileConsent[]>("/api/billing/consents")
-      .then((body) => {
+    loadBillingConsents()
+      .then((list) => {
         if (gone) return;
-        const list = Array.isArray(body) ? body : Array.isArray(body.consents) ? body.consents : Array.isArray(body.items) ? body.items : [];
         setRows(list);
       })
       .catch((error) => {

@@ -4,7 +4,9 @@ import { api } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { useFeatureGate } from "../features/flags";
 import { useNotifications } from "../notifications/NotificationsContext";
+import SmsAlertSettings from "../notifications/SmsAlertSettings";
 import type { AlertLevel } from "../notifications/notifyApi";
+import "../notifications/notifications.css";
 import {
   ALERT_CATEGORIES,
   DEFAULT_PREFS,
@@ -54,7 +56,6 @@ export default function AlertSettingsPage() {
   const [levels, setLevels] = useState<Record<string, boolean>>({});
   const [localLevels, setLocalLevels] = useState<Record<string, boolean>>({});
   const [emailOn, setEmailOn] = useState(true);
-  const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,7 +64,8 @@ export default function AlertSettingsPage() {
   const defaultsPending = useRef(alertDefaultsPending());
 
   useEffect(() => {
-    if (!flags.alertSettings) return;
+    // Start the page's own reads on mount. Waiting for /api/features left this
+    // screen idle until the signed-in shell finished its own requests.
     const controller = new AbortController();
     alertsApi
       .prefs(controller.signal)
@@ -90,7 +92,7 @@ export default function AlertSettingsPage() {
       })
       .catch(() => setEmailOn(true));
     return () => controller.abort();
-  }, [flags.alertSettings]);
+  }, []);
 
   useEffect(() => {
     const next: Record<string, boolean> = {};
@@ -121,8 +123,10 @@ export default function AlertSettingsPage() {
     }).catch(() => undefined);
   }, [features.ready, flags.alertSettings, n, params]);
 
-  if (!features.ready) return <StayblzLoading label="Loading alert settings…" />;
-  if (!flags.alertSettings) return <Navigate to={`/account/notifications${params.toString() ? `?${params}` : ""}`} replace />;
+  if (!flags.alertSettings) {
+    if (!features.settled) return <StayblzLoading label="Loading alert settings…" />;
+    return <Navigate to={`/account/notifications${params.toString() ? `?${params}` : ""}`} replace />;
+  }
   if (!prefs || !n.settings) return <StayblzLoading label="Loading alert settings…" />;
 
   async function savePrefs(patch: Partial<AlertPrefs>) {
@@ -252,15 +256,9 @@ export default function AlertSettingsPage() {
           </span>
           <Toggle label="Email" on={emailOn} disabled={busy} onChange={(next) => void toggleEmail(next)} />
         </div>
-        <div className="as-soon">
-          <strong>SMS</strong>
-          <p>Phone verification is coming soon. Texts stay off until a number can be verified.</p>
-          <label className="as-fields">
-            Mobile number
-            <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" placeholder="Coming soon" disabled />
-          </label>
-        </div>
       </section>
+
+      <SmsAlertSettings accountOn={n.settings.enabled} disabled={busy} />
 
       <section className="as-card" aria-labelledby="as-quiet">
         <h2 id="as-quiet">Quiet hours and cap</h2>

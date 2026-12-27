@@ -8,6 +8,7 @@ import type { RaceWhere } from "../stayblz-data/formfavApi";
 import { dateLabel } from "../racing/format";
 import { RACE_HORSES_PATH, todayIso } from "../virtual/api";
 import { finishOf, ordinal, shiftIso, useRaceWatch, watchHref, type WatchHorse, type WatchList } from "./raceWatch";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 type Filter = "all" | "entered" | "tracked" | "mine";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -157,6 +158,7 @@ export default function YourHorsesPanel({
                     <Link className="gd-yh-name" to={watchHref(h)}>
                       {h.name}
                     </Link>
+                    <HorsePedigreeLine horse={h} />
                     <button type="button" className="gd-yh-share" aria-label={`Share ${h.name}`} onClick={() => setShare(h)}>
                       <ShareGlyph />
                     </button>

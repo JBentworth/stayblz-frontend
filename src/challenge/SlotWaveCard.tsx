@@ -40,7 +40,7 @@ export default function SlotWaveCard({
       <p className="sq-wave-early" aria-live="polite">
         {earlyLeft} Early Founding {money(fees.earlyFoundingFee)} {earlyLeft === 1 ? "slot" : "slots"} left
       </p>
-      <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${claimed} / ${foundingMax} Founding Slots Claimed`}>
+      <div className="sq-gap sq-slot-bar" aria-label={`Founding ${foundingMax} Wave ${claimed} / ${foundingMax} Founding Slots Claimed`}>
         <span className="sq-gap-bar" style={{ width: `${foundingFillPct(filled, foundingMax)}%` }} />
       </div>
       <WaveLadder filled={filled} fees={fees} />

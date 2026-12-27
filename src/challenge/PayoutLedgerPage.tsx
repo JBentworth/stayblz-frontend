@@ -12,12 +12,13 @@ import MyStallionSlots from "./MyStallionSlots";
 import { challengeUsesMock } from "./config";
 import { moneyExact, ordinal } from "./format";
 import OwnershipVerifyPanel from "./OwnershipVerifyPanel";
-import { ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL, statusWords } from "./ownershipUi";
+import { connectStatusLabel, ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL } from "./ownershipUi";
 import W9PayoutReadiness from "./W9PayoutReadiness";
 import { w9Pill } from "./w9Ui";
 import type { ChallengeConfig, MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 function cardOwnership(statuses: OwnershipStatus[]): OwnershipStatus {
   if (statuses.includes("rejected")) return "rejected";
@@ -100,7 +101,7 @@ export default function PayoutLedgerPage() {
         <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>Payout ledger</h1>
         <p className="sq-lede">
-          Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.
+          Stakeholder amounts for this quarter, with ownership verification, W-9, and Challenge Connect status. Awards stay held until the related party is verified. Challenge payout onboarding stays in Stripe test mode until it is approved.
           {" "}
           {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}. Quarter Horses and Thoroughbreds share this ledger.
           Founding {foundingStallionSlots(config)} slots lock the renewal rate
@@ -155,7 +156,7 @@ export default function PayoutLedgerPage() {
                     <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
                     <span className={`sq-pill sq-pill-${w9Pill(card.w9Status).tone}`}>{w9Pill(card.w9Status).text}</span>
                     <span className={`sq-pill sq-pill-${card.connectStatus === "ready" ? "ok" : "warn"}`}>
-                      Connect {statusWords(card.connectStatus)}
+                      {connectStatusLabel(card.connectStatus)}
                     </span>
                   </div>
                 </article>
@@ -169,6 +170,7 @@ export default function PayoutLedgerPage() {
                   <strong>
                     {horse.horseName} · {DIVISION_LABELS[horse.division]} · {ordinal(horse.rank)}
                   </strong>
+                  <HorsePedigreeLine horse={horse} />
                   <span className={`sq-pill sq-pill-${horse.payoutStatus === "disbursed" ? "ok" : horse.payoutStatus === "pending_verification" ? "warn" : "warn"}`}>
                     {payoutStatusLabel(horse.payoutStatus)}
                   </span>
@@ -188,7 +190,7 @@ export default function PayoutLedgerPage() {
                             <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
                             <span className={`sq-pill sq-pill-${w9Pill(item.w9Status).tone}`}>{w9Pill(item.w9Status).text}</span>
                             <span className={`sq-pill sq-pill-${item.connectStatus === "ready" ? "ok" : "warn"}`}>
-                              Connect {statusWords(item.connectStatus)}
+                              {connectStatusLabel(item.connectStatus)}
                             </span>
                           </div>
                           <p className="sq-pool-sub">

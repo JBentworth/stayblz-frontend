@@ -162,7 +162,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
               return;
             }
             if (latest.current.mode === "signup" && !latest.current.agreed) {
-              onError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
+              onError("Confirm you're 18 or older and agree to the Terms of Service and Privacy Notice.");
               return;
             }
             if (latest.current.mode === "signup") {
@@ -244,7 +244,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
           onSubmit={(event) => {
             event.preventDefault();
             if (!finish.agree) {
-              onError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
+              onError("Confirm you're 18 or older and agree to the Terms of Service and Privacy Notice.");
               return;
             }
             const nameProblem = validateRealPersonName(finish.firstName, finish.lastName);
@@ -301,7 +301,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
           )}
           <label className="au-check">
             <input type="checkbox" checked={finish.agree} onChange={(event) => setFinish({ ...finish, agree: event.target.checked })} />
-            <span>I'm 18 or older and I agree to the Terms of Use and Privacy Notice.</span>
+            <span>I'm 18 or older and I agree to the Terms of Service and Privacy Notice.</span>
           </label>
           <button className="au-submit" type="submit" disabled={held}>
             {busy ? "Creating your account…" : "Create account"}

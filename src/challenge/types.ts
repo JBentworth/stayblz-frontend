@@ -110,6 +110,7 @@ export type LeaderboardHorse = {
   horseName: string;
   sireName: string;
   damName: string;
+  damSire?: string;
   sex: string;
   foalYear: number;
   breed: ChallengeBreed | "";
@@ -226,6 +227,7 @@ export type HorseChallengeProfile = {
   horseName: string;
   sireName: string;
   damName: string;
+  damSire?: string;
   quarter: string;
   division: ChallengeDivision;
   rank: number | null;
@@ -373,6 +375,7 @@ export type NominationCatalogHorse = {
   registrationNumber: string | null;
   damName: string | null;
   sireName: string | null;
+  damSire?: string | null;
   ageCategory: AgeCategory | null;
   alreadyNominated: boolean;
   eligibleToNominate: boolean;

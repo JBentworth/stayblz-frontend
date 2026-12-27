@@ -48,7 +48,7 @@ test("race conditions, wager menus, and runner lines stay readable", () => {
     "Pick 4",
     "10 cent Superfecta",
   ]);
-  assert.equal(pedigreeLine({ sire: "Good Magic", dam: "Dark Before Dawn", damSire: "Ghostzapper" }), "Good Magic — Dark Before Dawn (Ghostzapper)");
+  assert.equal(pedigreeLine({ sire: "Good Magic", dam: "Dark Before Dawn", damSire: "Ghostzapper" }), "Good Magic x Dark Before Dawn (Ghostzapper)");
   assert.equal(weightLabel("115"), "115 lb");
   assert.equal(weightLabel("115 lb"), "115 lb");
   assert.equal(medicationLabel("L"), "L Lasix");

@@ -8,8 +8,7 @@ const SECTIONS: Record<string, string[]> = {
   "/nominations": ["/nominations"],
   "/account/horses": ["/account/horses", "/community/horses/"],
   "/my-racing": ["/my-racing", "/following"],
-  "/auctions": ["/auctions", "/auction/hips"],
-  "/auction/catalog/built": ["/auction/catalog"],
+  "/auctions": ["/auctions", "/auction/hips", "/auction/catalog", "/sale-catalogs"],
   "/community": ["/community", "/p/"],
   "/billing": ["/billing"],
   "/administration": ["/administration", "/admin/billing", "/admin/auction", "/admin/nominations"],
@@ -19,7 +18,7 @@ const SECTIONS: Record<string, string[]> = {
 const EXCEPT: Record<string, string[]> = {
   "/account": ["/account/horses"],
   "/community": ["/community/horses/"],
-  "/workspace": ["/workspace/virtual", "/workspace/billing"],
+  "/workspace": ["/workspace/virtual", "/workspace/billing", "/workspace/reproduction"],
 };
 
 const under = (path: string, base: string) =>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { loadPdfJs } from "../../registry/pdfWorker";
 import { textFromLoadedPage } from "./catalogPageExtract";
 
 const MIN_ZOOM = 1;
@@ -63,8 +63,7 @@ export function CatalogPdfCanvas({
     setFailed(false);
     setReady(0);
     void (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+      const pdfjs = await loadPdfJs();
       const task = pdfjs.getDocument({ data: bytes.slice() });
       const doc = await task.promise;
       if (cancel) {

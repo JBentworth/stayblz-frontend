@@ -350,6 +350,11 @@ function oddsField(value: unknown): string {
 
 const TRACK_CONDITIONS = /^(fast|good|firm|yielding|soft|heavy|muddy|sloppy|frozen|slow|wet(?:\s+fast)?|sealed)$/i;
 
+/** True when a surface field holds a going/condition word instead of Dirt, Turf, or Synthetic. */
+export function isTrackCondition(value: string): boolean {
+  return TRACK_CONDITIONS.test(value.trim());
+}
+
 function surfaceAndCondition(row: Record<string, unknown>): { surface: string; condition: string } {
   const chart = rec(row.chart) ?? rec(row.raceChart) ?? rec(row.race_chart);
   const surface =
@@ -358,7 +363,7 @@ function surfaceAndCondition(row: Record<string, unknown>): { surface: string; c
   const condition =
     text(pick(row, ["condition", "trackCondition", "track_condition", "going"])) ||
     text(pick(chart ?? {}, ["condition", "trackCondition", "track_condition", "going"]));
-  if (!condition && surface && TRACK_CONDITIONS.test(surface)) return { surface, condition: surface };
+  if (surface && isTrackCondition(surface)) return { surface: "", condition: condition || surface };
   return { surface, condition };
 }
 
@@ -773,6 +778,16 @@ export function careerRaceCount(history: HorseHistory | null): number {
   return pastRaces(history).length;
 }
 
+/** Finished, non-scratched races. Scratches stay in the log and do not count as starts. */
+export function isCareerStart(race: HorseHistoryRace): boolean {
+  if (race.status === "scratched" || race.status === "entered") return false;
+  return race.status === "finished" || race.finish != null;
+}
+
+export function careerStartCount(history: HorseHistory | null): number {
+  return pastRaces(history).filter(isCareerStart).length;
+}
+
 /** Claim Game stores career as `17 sts: 3-1-2`. */
 export function parseClaimCareerRecord(value: unknown, earningsUsd?: unknown): ClaimCareerRecord | null {
   const record = text(value);
@@ -885,7 +900,7 @@ export function resolveStoredCareerRecord(
   const fromRaces = finishedStarts(history);
   const logRecord = finishedRecord(history);
   const window = history?.statsWindow ?? horse.statsWindow;
-  const loadedStarts = options?.preferLoadedHistory && history ? pastRaces(history).length : 0;
+  const loadedStarts = options?.preferLoadedHistory && history ? careerStartCount(history) : 0;
   const careerStarts = career?.starts ?? null;
   const claimStarts = claim?.starts ?? null;
   const logBeatsCareer = loadedStarts > 0 && loadedStarts >= (careerStarts ?? 0) && loadedStarts >= (claimStarts ?? 0);
