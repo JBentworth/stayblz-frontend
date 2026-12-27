@@ -1,35 +1,51 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ApiError } from "../../api";
 import Modal from "../Modal";
 import { Icon } from "../community/ui";
+import { STAYBLZ_DATA_DETAIL_TIMEOUT_MS } from "./stayblzDataLoad";
 
 /** Shared by the Stayblz Data tabs: the detail dialog shell and its load/retry state. */
 
 export const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
 /** A detail dialog stops saying Loading after this long and offers Try again. */
-export const DETAIL_TIMEOUT_MS = 15_000;
+export const DETAIL_TIMEOUT_MS = STAYBLZ_DATA_DETAIL_TIMEOUT_MS;
 
-export function useDetail<T>(load: () => Promise<T>) {
+export function useDetail<T>(load: (signal: AbortSignal) => Promise<T>, timeoutMs = DETAIL_TIMEOUT_MS) {
   const [state, setState] = useState<{ data: T | null; error: string }>({ data: null, error: "" });
   const [attempt, setAttempt] = useState(0);
   const loadRef = useRef(load);
   loadRef.current = load;
   useLayoutEffect(() => {
     let live = true;
+    let timedOut = false;
+    const controller = new AbortController();
     setState({ data: null, error: "" });
     const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
       if (live) setState((current) => (current.data ? current : { data: null, error: "This is taking too long to load." }));
-    }, DETAIL_TIMEOUT_MS);
+    }, timeoutMs);
     loadRef
-      .current()
-      .then((data) => live && setState({ data, error: "" }))
-      .catch((e) => live && setState({ data: null, error: errorText(e, "This record couldn't be loaded.") }))
+      .current(controller.signal)
+      .then((data) => {
+        if (live) setState({ data, error: "" });
+      })
+      .catch((e) => {
+        if (!live) return;
+        const isTimeout = timedOut || (e instanceof ApiError && e.code === "timeout");
+        setState({
+          data: null,
+          error: isTimeout ? "This is taking too long to load." : errorText(e, "This record couldn't be loaded."),
+        });
+      })
       .finally(() => window.clearTimeout(timer));
     return () => {
       live = false;
       window.clearTimeout(timer);
+      controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, timeoutMs]);
   return { ...state, retry: () => setAttempt((n) => n + 1) };
 }
 
