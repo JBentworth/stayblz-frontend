@@ -44,9 +44,16 @@ export function raceKey(date: string | null | undefined, track: string | null | 
   return `${(date ?? "").slice(0, 10)}|${fold(track ?? "")}|${raceNumber ?? ""}`;
 }
 
+/**
+ * A Quarter Horse yard sprint: 440 yards or shorter. A 1,000 y race can be a
+ * Thoroughbred race, so longer yard distances do not decide the breed.
+ */
 function yardSprint(distance: string): boolean {
-  const shown = displayDistance(distance);
-  return /^\d[\d,]*y$/i.test(shown);
+  const shown = displayDistance(distance).trim();
+  const match = /^(\d[\d,]*)\s*(?:y|yds?|yards?)$/i.exec(shown);
+  if (!match) return false;
+  const yards = Number(match[1].replace(/,/g, ""));
+  return yards > 0 && yards <= 440;
 }
 
 function furlongOrMile(distance: string): boolean {

@@ -18,3 +18,43 @@
   overflow: visible;
   text-overflow: unset;
 }
+
+/* Linked parents on public horse pages: clearly interactive, easy to tap, still quiet under the name. */
+.horse-pedigree-line.has-links {
+  line-height: 1.6;
+}
+
+.horse-pedigree-link {
+  display: inline;
+  padding: 3px 1px;
+  color: var(--gx-text, #0f172a);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--gx-accent, #b8892b) 70%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+  transition: color 120ms ease, text-decoration-color 120ms ease, background-color 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.horse-pedigree-link:hover {
+  color: var(--gx-accent, #b8892b);
+  text-decoration-color: currentColor;
+}
+
+.horse-pedigree-link:focus-visible {
+  outline: 2px solid var(--gx-accent, #b8892b);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .horse-pedigree-link {
+    padding: 6px 2px;
+  }
+}
+
+.ph-fact .horse-pedigree-link,
+.cm-facts .horse-pedigree-link {
+  font-weight: inherit;
+}

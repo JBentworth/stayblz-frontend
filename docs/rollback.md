@@ -1,3 +1,9 @@
+# Horse profile pedigree links, Quarter Horse yard-sprint label, and TV Today's Card to profile
+
+Before merge, main was 8523c1c3. After a squash-merge, git revert -m 1 <squash-sha> restores the previous yard-sprint breed label, plain-text Sire / Dam / Dam sire on `/h/:id`, and the Today's Card quick-view horse modal on Stayblz TV. Frontend only; no schema, flag, or data change.
+
+Rollback SHA: 8523c1c3 (origin/main before this branch).
+
 # SB-088 dashboard Claim Game first-load failure
 
 Before merge, main was de4f50781d9f2d9160194b2d0c367a66e4b94717. After a squash-merge, git revert -m 1 <squash-sha> restores `ClaimStandouts` on `/dashboard` using the 8-second default `useTimedLoad` timeout and firing Claim Game GETs before startup `/api/auth/session` restore finishes. No schema, flag, or production data change.

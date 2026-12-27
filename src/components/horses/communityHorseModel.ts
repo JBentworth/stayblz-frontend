@@ -251,7 +251,7 @@ export function viewFromPublicHorse(input: {
   const earnings = moneyUsd(stored.earnings) || moneyUsd(claim?.earnings) || moneyUsd(career?.earnings) || moneyUsd(horse.earnings);
   const sire = horse.sire || history?.sire || claimPedigree.sire || card?.sire || "";
   const dam = horse.dam || history?.dam || claimPedigree.dam || card?.dam || "";
-  const damSire = history?.damSire || claimPedigree.damSire || card?.damSire || "";
+  const damSire = history?.damSire || horse.damSire || claimPedigree.damSire || card?.damSire || "";
   const entered = enteredRaces(history)[0];
   const upcoming = openUpcoming(history);
   const race = entered ?? past[0];
