@@ -16,6 +16,9 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 # Rollback
 
+## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
+Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
+
 ## Claim Game sales history, score slider, and optional claimers
 Before merge, `main` was `1f2139c3fccbed501f3b9e0e90a4292dd5bd94a3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game cards without the auction-sales block, Race Entries without the Minimum Score slider or Optional Claimers control, and the earlier score-card layout. Add Horse AI Fill from that `main` stays. No schema, flag, or production data change.
 

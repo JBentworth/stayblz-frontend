@@ -131,7 +131,9 @@ async function readLive(path: string, signal?: AbortSignal, reload = false): Pro
 async function writeLive(path: string, body: unknown, signal?: AbortSignal, method: "POST" | "PATCH" = "POST"): Promise<unknown> {
   const base = challengeApiBase();
   if (!base) {
-    return method === "PATCH" ? api.patch<unknown>(path, body) : api.post<unknown>(path, body, { signal });
+    const payload = method === "PATCH" ? await api.patch<unknown>(path, body) : await api.post<unknown>(path, body, { signal });
+    clearChallengeReadCache();
+    return payload;
   }
   const response = await fetch(challengeApiUrl(path), {
     method,
@@ -144,6 +146,7 @@ async function writeLive(path: string, body: unknown, signal?: AbortSignal, meth
   if (!response.ok) {
     throw new ApiError(response.status, String(payload.error ?? "The challenge request could not be completed."), String(payload.code ?? ""));
   }
+  clearChallengeReadCache();
   return payload;
 }
 

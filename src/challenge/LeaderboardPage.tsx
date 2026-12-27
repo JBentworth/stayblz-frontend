@@ -23,6 +23,8 @@ import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarte
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import { foundingFillPct, foundingSlotsClaimed } from "./wavePricing";
+import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from "./foundingSlots";
+import { poolSplitCopy } from "./poolSplit";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { breedBadgeLabel } from "./breed";
 import {
@@ -614,8 +616,13 @@ export default function LeaderboardPage() {
     jockey: yearPool?.jockeyPayoutPct ?? 0,
   });
   const slotFilled = slots?.filled ?? yearPool?.activeStallionSlots ?? pool?.activeStallionSlots ?? 0;
-  const foundingClaimed = foundingSlotsClaimed(slotFilled);
-  const foundingMax = slots?.foundingMax ?? 50;
+  const foundingMax = foundingStallionSlots(config, slots);
+  const foundingClaimed = foundingSlotsClaimed(slotFilled, foundingMax);
+  const uncapped = stallionsAreUncapped(config, slots);
+  const splitCopy = poolSplitCopy(
+    config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? pool?.pursePoolSplit,
+    config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? pool?.adminReserveSplit,
+  );
 
   const setParam = (key: string, value: string) => {
     const copy = new URLSearchParams(params);
@@ -655,8 +662,8 @@ export default function LeaderboardPage() {
             <p className="sq-kicker">Stayblz Racing Challenge</p>
             <h1>Stayblz Racing Challenge</h1>
             <p className="sq-lede">
-              The nationwide board for owners, breeders, and stallion owners and farms. Prize money follows Stayblz race results
-              through the year.
+              The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horses and Thoroughbreds compete
+              on the same board. Prize money follows Stayblz race results through the year.
             </p>
             <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
             <div className="sq-live-row">
@@ -702,7 +709,7 @@ export default function LeaderboardPage() {
                   : <span className="sq-skel sq-skel-line" aria-hidden="true" />}
               </p>
               <p className="sq-pool-sub">
-                {(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? 80)}% Bonus Pool · {(config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? 20)}% Admin Reserve
+                {splitCopy}
               </p>
             </div>
             <div className="sq-count-card">
@@ -718,15 +725,16 @@ export default function LeaderboardPage() {
               <p className="sq-pool-sub">Owners, breeders, and stallion farms on the board</p>
             </div>
             <div className="sq-count-card">
-              <p className="sq-pool-label">Founding 50 Wave</p>
+              <p className="sq-pool-label">Founding {foundingMax} Wave</p>
               <p className="sq-count-value">
                 {foundingClaimed} / {foundingMax}
               </p>
               <p className="sq-pool-sub">
                 {foundingClaimed} / {foundingMax} Founding Slots Claimed
               </p>
-              <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
-                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled)}%` }} />
+              <p className="sq-pool-sub">{foundingWaveCopy(foundingClaimed, foundingMax, slotFilled, uncapped)}</p>
+              <div className="sq-gap sq-slot-bar" aria-label={`Founding ${foundingMax} Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
+                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled, foundingMax)}%` }} />
               </div>
             </div>
           </div>
