@@ -93,6 +93,10 @@ function payloadFrom(draft: ReturnType<typeof emptyDraft>) {
 
 export default function IcsiSessions({
   sessions,
+  loadError = "",
+  schemaPending = false,
+  loading = false,
+  onRetry,
   mares,
   clients,
   onSave,
@@ -100,6 +104,11 @@ export default function IcsiSessions({
   onFreeze,
 }: {
   sessions: IcsiSession[];
+  /** Why the ICSI sessions list could not be loaded, or "" when it loaded. */
+  loadError?: string;
+  schemaPending?: boolean;
+  loading?: boolean;
+  onRetry?: () => void;
   mares: Mare[];
   clients: BarnClient[];
   onSave: (body: Record<string, unknown>, id?: string) => Promise<void>;
@@ -169,6 +178,33 @@ export default function IcsiSessions({
           <option value="outsourced">Outsourced</option>
         </select>
       </div>
+      {loadError ? (
+        <section className="rp-alert is-warn rp-icsi-error" role="alert" data-testid="icsi-load-error">
+          <h3>{schemaPending ? "ICSI sessions aren't available yet" : "ICSI sessions couldn't be loaded"}</h3>
+          <p>{loadError}</p>
+          {schemaPending ? (
+            <p className="rp-muted">
+              Barn staff need to run the Apply reproduction migration workflow in stayblz-backend, then retry.
+            </p>
+          ) : null}
+          {onRetry ? (
+            <button type="button" className="rp-btn" disabled={loading} onClick={() => onRetry()}>
+              {loading ? "Retrying…" : "Retry"}
+            </button>
+          ) : null}
+        </section>
+      ) : loading && sessions.length === 0 ? (
+        <p className="rp-muted" role="status">Loading ICSI sessions…</p>
+      ) : sessions.length === 0 ? (
+        <section className="rp-card gx-glass rp-icsi-empty" data-testid="icsi-empty">
+          <h3>No ICSI sessions yet</h3>
+          <p className="rp-muted">Start one with <strong>New ICSI session</strong> to track an aspiration through the lab and freeze embryos into inventory.</p>
+        </section>
+      ) : shown.length === 0 ? (
+        <section className="rp-card gx-glass rp-icsi-empty" data-testid="icsi-empty-filtered">
+          <p className="rp-muted">No ICSI sessions match these filters.</p>
+        </section>
+      ) : null}
       <ul className="rp-list">
         {shown.map((session) => (
           <li key={session.id} className="rp-card gx-glass">

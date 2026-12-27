@@ -519,7 +519,7 @@ test("ICSI session creation can freeze embryos into inventory", async ({ page })
   const posted = await mockHybrid(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=icsi");
-  await expect(page.getByRole("heading", { name: "ICSI sessions" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "ICSI sessions", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "New ICSI session" }).click();
   const form = page.getByRole("dialog", { name: "New ICSI session" });
   await expect(form.getByRole("radio", { name: "Outsourced (Clinic / Lab)" })).toHaveAttribute("aria-checked", "true");
@@ -1232,3 +1232,78 @@ test("cycle and pregnancy forms save a typed outside stallion name", async ({ pa
   await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
 });
 
+
+test.describe("SB-084 ICSI Sessions load states", () => {
+  const pending = { error: "Reproduction records are not on this database yet", code: "schema_pending" };
+
+  for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 500, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`503 schema_pending shows an error banner with Retry at ${viewport.width}px, and Retry recovers`, async ({ page }) => {
+      await mockBarn(page);
+      let failing = true;
+      let gets = 0;
+      await page.route("**/api/workspace/reproduction/icsi-sessions", (route) => {
+        if (route.request().method() !== "GET") return route.fulfill({ json: {} });
+        gets += 1;
+        if (failing) return route.fulfill({ status: 503, json: pending });
+        return route.fulfill({ json: { sessions: [] } });
+      });
+      await page.setViewportSize(viewport);
+      await page.goto("/workspace/reproduction?tab=icsi");
+      await expect(page.getByRole("heading", { name: "ICSI sessions", exact: true })).toBeVisible({ timeout: 20_000 });
+      const banner = page.getByTestId("icsi-load-error");
+      await expect(banner).toBeVisible();
+      await expect(banner).toHaveAttribute("role", "alert");
+      await expect(banner.getByText("Reproduction records are not on this database yet", { exact: true })).toBeVisible();
+      const retry = banner.getByRole("button", { name: "Retry" });
+      await expect(retry).toBeVisible();
+      await expect(page.getByTestId("icsi-empty")).toHaveCount(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(1500);
+      expect(gets).toBe(1);
+
+      failing = false;
+      await retry.click();
+      await expect(page.getByTestId("icsi-empty")).toBeVisible();
+      await expect(banner).toHaveCount(0);
+      expect(gets).toBe(2);
+    });
+
+    test(`empty 200 renders the ICSI empty state at ${viewport.width}px with one request`, async ({ page }) => {
+      await mockBarn(page);
+      let gets = 0;
+      await page.route("**/api/workspace/reproduction/icsi-sessions", (route) => {
+        if (route.request().method() === "GET") gets += 1;
+        return route.fulfill({ json: { sessions: [] } });
+      });
+      await page.setViewportSize(viewport);
+      await page.goto("/workspace/reproduction?tab=icsi");
+      await expect(page.getByRole("heading", { name: "ICSI sessions", exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("icsi-empty")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "No ICSI sessions yet" })).toBeVisible();
+      await expect(page.getByTestId("icsi-load-error")).toHaveCount(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(1500);
+      expect(gets).toBe(1);
+    });
+  }
+
+  test("a non-schema ICSI error shows the banner instead of a blank list", async ({ page }) => {
+    await mockBarn(page);
+    await page.route("**/api/workspace/reproduction/icsi-sessions", (route) =>
+      route.fulfill({ status: 500, json: { error: "ICSI sessions are unavailable right now." } }),
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/workspace/reproduction?tab=icsi");
+    const banner = page.getByTestId("icsi-load-error");
+    await expect(banner).toBeVisible({ timeout: 20_000 });
+    await expect(banner.getByRole("heading", { name: "ICSI sessions couldn't be loaded" })).toBeVisible();
+    await expect(banner.getByText("ICSI sessions are unavailable right now.")).toBeVisible();
+    await expect(banner.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+});

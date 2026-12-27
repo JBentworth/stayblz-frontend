@@ -7,6 +7,7 @@ import { zoneDateInput } from "../appTime";
 import { useReproApi } from "./api";
 import { breedingCalendarEvents, foalingCalendarEvents, foalingMasterSchedule, type FoalingScheduleRow, type ReproCalEvent } from "./calendarEvents";
 import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
+import { ApiError } from "../api";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
 import FoalingBilling from "./FoalingBilling";
@@ -105,6 +106,9 @@ export default function ReproductionPage() {
   const [checks, setChecks] = useState<Check[]>([]);
   const [frozen, setFrozen] = useState<FrozenEmbryo[]>([]);
   const [icsi, setIcsi] = useState<IcsiSession[]>([]);
+  const [icsiError, setIcsiError] = useState("");
+  const [icsiSchemaPending, setIcsiSchemaPending] = useState(false);
+  const [icsiLoading, setIcsiLoading] = useState(true);
   const clients = useBarnClients(stableId);
   const [walkOpen, setWalkOpen] = useState(false);
   const [enrollNotice, setEnrollNotice] = useState("");
@@ -142,6 +146,7 @@ export default function ReproductionPage() {
   const load = () => {
     if (!stableId || !flags.reproduction) return;
     setError("");
+    setIcsiLoading(true);
     Promise.all([
       api.overview(),
       api.mares(),
@@ -152,7 +157,10 @@ export default function ReproductionPage() {
       api.cycles().catch(() => ({ cycles: [] as Cycle[] })),
       api.checks().catch(() => ({ checks: [] as Check[] })),
       api.frozenEmbryos().catch(() => ({ items: [] as FrozenEmbryo[] })),
-      api.icsiSessions().catch(() => ({ sessions: [] as IcsiSession[] })),
+      api.icsiSessions().then(
+        (body) => ({ body, error: null as unknown }),
+        (reason: unknown) => ({ body: { sessions: [] as IcsiSession[] }, error: reason }),
+      ),
     ])
       .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, cycleBody, checkBody, frozenBody, icsiBody]) => {
         setSchema(false);
@@ -165,9 +173,24 @@ export default function ReproductionPage() {
         setCycles(cycleBody.cycles ?? []);
         setChecks(checkBody.checks ?? []);
         setFrozen(frozenBody.items ?? []);
-        setIcsi(icsiBody.sessions ?? []);
+        setIcsi(icsiBody.body.sessions ?? []);
+        if (icsiBody.error) {
+          // Keep the API's own words for schema_pending ("Reproduction records are not on this database yet").
+          const apiWords = icsiBody.error instanceof ApiError ? icsiBody.error.message : "";
+          setIcsiError(
+            isSchemaPending(icsiBody.error) && apiWords
+              ? apiWords
+              : reproError(icsiBody.error, "ICSI sessions couldn't be loaded just now."),
+          );
+          setIcsiSchemaPending(isSchemaPending(icsiBody.error));
+        } else {
+          setIcsiError("");
+          setIcsiSchemaPending(false);
+        }
+        setIcsiLoading(false);
       })
       .catch((reason) => {
+        setIcsiLoading(false);
         if (isSchemaPending(reason)) setSchema(true);
         else setError(reproError(reason));
       });
@@ -305,6 +328,10 @@ export default function ReproductionPage() {
       {!schema && tab === "icsi" ? (
         <IcsiSessions
           sessions={icsi}
+          loadError={icsiError}
+          schemaPending={icsiSchemaPending}
+          loading={icsiLoading}
+          onRetry={() => load()}
           mares={mares}
           clients={clients}
           onSave={async (body, id) => {
