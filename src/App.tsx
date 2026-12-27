@@ -140,6 +140,7 @@ function preloadActiveRoute(pathname: string) {
   else prefetchPath(pathname);
 }
 
+registerRoutePrefetch((path) => path === "/stayblz-data" || path.startsWith("/stayblz-data/"), () => StayblzData.preload());
 registerRoutePrefetch((path) => path === "/community" || path.startsWith("/community/"), () => Feeds.preload());
 registerRoutePrefetch((path) => path.startsWith("/messages") || path.startsWith("/team-messages"), () => Messages.preload());
 registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.preload());
@@ -183,10 +184,15 @@ if (
 }
 // Signed in the last time this device knew: the frame and the page being opened download together.
 if (sessionHint() === "in") preloadActiveRoute(firstPath);
-// A hard reload of /claim-game starts the page file and picks reads even before the session hint is read.
+// A hard reload of /claim-game or /stayblz-data starts the page file and reads even before the session hint is read.
 if (firstPath.startsWith("/claim-game")) {
   void loadLayout();
   ClaimGame.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+}
+if (firstPath.startsWith("/stayblz-data")) {
+  void loadLayout();
+  StayblzData.preload();
   prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
 }
 

@@ -152,6 +152,18 @@ export function morningLineLabel(value: string | null): string {
   return /^\d{1,3}-\d{1,2}$/.test(value) ? value.replace("-", "/") : value;
 }
 
+/** SB-115: a runner has a real morning line only when the value is not blank or a dash placeholder. */
+export function hasMorningLine(value: string | null | undefined): boolean {
+  if (value == null) return false;
+  const trimmed = String(value).trim();
+  return trimmed !== "" && !/^[-\u2012\u2013\u2014\u2015]+$/.test(trimmed);
+}
+
+/** SB-115: show the M/L column only when at least one runner has a real morning line. */
+export function runnersHaveMorningLine(runners: unknown[]): boolean {
+  return runners.some((raw) => hasMorningLine(readRunnerCard(raw).odds));
+}
+
 export function pedigreeLine(card: Pick<RunnerCardFields, "sire" | "dam" | "damSire">): string | null {
   return formatHorsePedigree(card) || null;
 }
@@ -170,12 +182,13 @@ export function RunnerCards({
   person: (kind: "jockey" | "trainer", name: string | null) => ReactNode;
 }) {
   if (!runners.length) return <p className="sd-muted">No runners listed yet.</p>;
+  const showMl = runnersHaveMorningLine(runners);
   return (
-    <div className="sd-eq" role="table" aria-label="Runners">
+    <div className={`sd-eq${showMl ? "" : " is-no-ml"}`} role="table" aria-label="Runners">
       <div className="sd-eq-head" role="row">
         <span role="columnheader">Pgm</span>
         <span role="columnheader">Horse</span>
-        <span role="columnheader">M/L</span>
+        {showMl ? <span role="columnheader">M/L</span> : null}
       </div>
       {runners.map((raw) => {
         const card = readRunnerCard(raw);
@@ -228,7 +241,7 @@ export function RunnerCards({
                 </p>
               ) : null}
             </div>
-            <span className="sd-eq-ml" role="cell">{morningLineLabel(card.odds)}</span>
+            {showMl ? <span className="sd-eq-ml" role="cell">{morningLineLabel(card.odds)}</span> : null}
           </article>
         );
       })}

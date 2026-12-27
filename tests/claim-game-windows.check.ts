@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEntry } from "../src/claim-game/parse.ts";
+import { enrichPicksFromApi, normalizeScoutRuleId } from "../src/claim-game/scoutRules.ts";
 import {
   emptyTodayCopy,
+  firstNonEmptyPickWindow,
   parseWeeklyPicks,
   readPickWindow,
   valueMeterFor,
@@ -101,4 +103,80 @@ test("value meter reads all five tiers and stays off when fields are omitted", (
   }
   const bare = parseEntry({ id: "bare-1", horseName: "Bare Horse" });
   assert.equal(valueMeterFor(bare!), null);
+});
+
+test("firstNonEmptyPickWindow picks Today then Tomorrow then This Week when current window is empty", () => {
+  const emptyTomorrowWithToday = parseWeeklyPicks(
+    {
+      window: "tomorrow",
+      todayPickCount: 1,
+      tomorrowPickCount: 0,
+      weekPickCount: 8,
+      picks: [],
+    },
+    parseEntry,
+  );
+  assert.equal(firstNonEmptyPickWindow("tomorrow", emptyTomorrowWithToday), "today");
+
+  const emptyTomorrowWeekOnly = parseWeeklyPicks(
+    {
+      window: "tomorrow",
+      todayPickCount: 0,
+      tomorrowPickCount: 0,
+      weekPickCount: 8,
+      picks: [],
+    },
+    parseEntry,
+  );
+  assert.equal(firstNonEmptyPickWindow("tomorrow", emptyTomorrowWeekOnly), "week");
+
+  const nonEmptyTomorrow = parseWeeklyPicks(
+    {
+      window: "tomorrow",
+      todayPickCount: 1,
+      tomorrowPickCount: 3,
+      weekPickCount: 8,
+      picks: [standout],
+    },
+    parseEntry,
+  );
+  assert.equal(firstNonEmptyPickWindow("tomorrow", nonEmptyTomorrow), null);
+});
+
+test("parseWeeklyPicks and enrichPicksFromApi read object-shaped mostRestrictiveRule on empty picks", () => {
+  const parsed = parseWeeklyPicks(
+    {
+      window: "tomorrow",
+      todayPickCount: 1,
+      tomorrowPickCount: 0,
+      weekPickCount: 8,
+      picks: [],
+      nearMisses: [],
+      rulesSummary: {
+        mostRestrictiveRule: {
+          key: "blackType",
+          label: "Own black-type only",
+          blockedCount: 12,
+          suggestion: "Relaxing 'Own black-type only' opens up more picks.",
+        },
+      },
+    },
+    parseEntry,
+  );
+  assert.ok(parsed);
+  assert.equal(parsed!.mostRestrictiveRule, "blackType");
+  assert.equal(parsed!.mostRestrictiveLabel, "Own black-type only");
+  assert.equal(normalizeScoutRuleId("allowedSexes"), "sex");
+  assert.equal(normalizeScoutRuleId("maxClaimPrice"), "maxClaimTag");
+
+  const board = enrichPicksFromApi(
+    parsed!.picks,
+    { sexes: ["horse_colt", "mare_filly"], blackType: "own_only", maxStarts: null, maxClaimTag: null, maxAge: null },
+    { mostRestrictiveRule: parsed!.mostRestrictiveRule, mostRestrictiveLabel: parsed!.mostRestrictiveLabel },
+    [],
+    20,
+    [],
+  );
+  assert.equal(board.mostRestrictiveRule, "blackType");
+  assert.equal(board.mostRestrictiveLabel, "Own black-type only");
 });

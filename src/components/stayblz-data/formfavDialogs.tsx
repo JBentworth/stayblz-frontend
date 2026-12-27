@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import { formatRaceMargin } from "./resultsFormat";
 import { DetailShell, DetailState, useDetail } from "./detail";
-import { cachedRaceDetail, formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
+import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode, type PersonRow, type RaceCode, type RaceWhere, type Zone } from "./formfavApi";
+import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
 import { Bar, Facts, Table, clock, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
@@ -11,7 +12,7 @@ import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import AiLaunch from "../../ai/AiLaunch";
 import { RunnerCards } from "./runnerSheet";
-import { raceConditions, raceWagers, wagerParts } from "./meetingSearch";
+import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
@@ -104,22 +105,163 @@ function PredBar({ kind, value, labelled = false }: { kind: "Win" | "Place"; val
   );
 }
 
+const CARD_ZONES: Zone[] = ["America/New_York", "America/Los_Angeles"];
+
+/**
+ * SB-089: the race numbers on this race's card, for callers that do not have the card's race list
+ * (dashboard, horse profiles, TV finder). One meetings request for the race's day; a failure hides the bar.
+ */
+function useCardRaceNumbers(where: RaceWhere, given: readonly (number | null)[] | undefined): readonly (number | null)[] | null {
+  const [found, setFound] = useState<{ key: string; races: number[] | null } | null>(null);
+  const cardKey = `${where.date}|${where.track}|${where.code}|${where.country}|${where.tz}`;
+  useEffect(() => {
+    if (given) return;
+    const controller = new AbortController();
+    const zones = CARD_ZONES.includes(where.tz as Zone) ? [where.tz as Zone] : CARD_ZONES;
+    const countries: Country[] = where.country === "ca" ? ["ca"] : ["us"];
+    formFav
+      .meetings({ from: where.date, to: where.date, codes: [where.code], zones, countries }, controller.signal)
+      .then((body) => {
+        if (!controller.signal.aborted) setFound({ key: cardKey, races: meetingRaceNumbers(body.meetings ?? [], where) });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFound({ key: cardKey, races: null });
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardKey, given === undefined]);
+  if (given) return given;
+  return found && found.key === cardKey ? found.races : null;
+}
+
 export function RaceDialog({
   where,
   onClose,
   onStats,
   onHorse,
+  cardRaces,
+  onRaceChange,
 }: {
   where: RaceWhere;
   onClose: () => void;
   onStats: (t: StatsTarget) => void;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
+  /**
+   * SB-089: race numbers on the track's card, when the caller has them. Left out, the dialog looks the card up
+   * for the race's day so prev/next still works from the dashboard, horse profiles and the TV finder.
+   */
+  cardRaces?: readonly (number | null)[];
+  /** SB-089: told when prev/next moves to another race on the card. */
+  onRaceChange?: (where: RaceWhere) => void;
+}) {
+  // SB-089: prev/next moves within the dialog; the caller's `where` is the race it opened.
+  const [current, setCurrent] = useState(where);
+  const openedKey = raceDetailKey(where);
+  const openedRef = useRef(openedKey);
+  useEffect(() => {
+    if (openedRef.current !== openedKey) {
+      openedRef.current = openedKey;
+      setCurrent(where);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedKey]);
+  const card = useCardRaceNumbers(current, cardRaces);
+  const nav = raceNavState(card, current.race);
+  const [view, setView] = useState<RaceView>("form");
+  const barRef = useRef<HTMLDivElement>(null!);
+  const goTo = (race: number | null) => {
+    if (race == null || race === current.race) return;
+    const next = { ...current, race };
+    setCurrent(next);
+    onRaceChange?.(next);
+    // Show the new race from its header and runners.
+    const modal = barRef.current?.closest(".modal");
+    if (modal) modal.scrollTop = 0;
+  };
+  const navRef = useRef({ nav, goTo });
+  navRef.current = { nav, goTo };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const step = arrowRaceStep(e.key, e.target, e);
+      if (!step || e.defaultPrevented) return;
+      // Only the top-most dialog handles keys (a horse or stats dialog may sit above).
+      const dialogs = document.querySelectorAll(".modal");
+      const mine = barRef.current?.closest(".modal");
+      if (!mine || dialogs[dialogs.length - 1] !== mine) return;
+      const state = navRef.current.nav;
+      if (!state) return;
+      const target = step < 0 ? state.prev : state.next;
+      if (target == null) return;
+      e.preventDefault();
+      navRef.current.goTo(target);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  const toolbar = nav ? (
+    <nav className="sd-race-nav" aria-label="Race navigation" data-testid="race-nav">
+      <button
+        type="button"
+        className="sd-race-nav-btn"
+        aria-label="Previous race"
+        disabled={nav.prev == null}
+        onClick={() => goTo(nav.prev)}
+      >
+        <span aria-hidden="true">‹</span> Prev
+      </button>
+      <span className="sd-race-nav-pos sd-num" aria-live="polite">
+        Race {nav.position} of {nav.total}
+      </span>
+      <button
+        type="button"
+        className="sd-race-nav-btn"
+        aria-label="Next race"
+        disabled={nav.next == null}
+        onClick={() => goTo(nav.next)}
+      >
+        Next <span aria-hidden="true">›</span>
+      </button>
+    </nav>
+  ) : null;
+  return (
+    <>
+      <RaceDialogBody
+        key={raceDetailKey(current)}
+        where={current}
+        onClose={onClose}
+        onStats={onStats}
+        onHorse={onHorse}
+        view={view}
+        setView={setView}
+        toolbar={toolbar}
+        barRef={barRef}
+      />
+    </>
+  );
+}
+function RaceDialogBody({
+  where,
+  onClose,
+  onStats,
+  onHorse,
+  view,
+  setView,
+  toolbar,
+  barRef,
+}: {
+  where: RaceWhere;
+  onClose: () => void;
+  onStats: (t: StatsTarget) => void;
+  onHorse?: (horse: HorseOpen) => void;
+  view: RaceView;
+  setView: (view: RaceView) => void;
+  toolbar: React.ReactNode;
+  barRef: React.RefObject<HTMLDivElement>;
 }) {
   const cached = cachedRaceDetail(where);
   const { data: loaded, error, retry } = useDetail(() => formFav.race(where));
   const data = loaded ?? cached;
-  const [view, setView] = useState<RaceView>("form");
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
@@ -160,7 +302,7 @@ export function RaceDialog({
       "—"
     );
   return (
-    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose}>
+    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef}>
       {!data || !form ? (
         <DetailState error={error} retry={retry} />
       ) : (
@@ -186,13 +328,6 @@ export function RaceDialog({
                 .join(" · ")}
             </p>
             {raceConditions(form) ? <p className="sd-ff-conditions">{raceConditions(form)}</p> : null}
-            {wagerParts(raceWagers(form)).length ? (
-              <p className="sd-ff-wagers" aria-label="Wager menu">
-                {wagerParts(raceWagers(form)).map((part) => (
-                  <span key={part} className="sd-ff-wager">{part}</span>
-                ))}
-              </p>
-            ) : null}
             <RaceMoneyPills race={form} prominent />
             {clock(form.startTime) && <p className="sd-post sd-num">{clock(form.startTime)} · {dateLabel(where.date, "short")}</p>}
             {form.abandoned && <span className="sd-pill is-off">Abandoned</span>}

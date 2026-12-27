@@ -325,6 +325,8 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-eq { min-width: 0; border: 1px solid var(--gx-border-strong, var(--gx-line)); border-radius: 14px; overflow: hidden; background: var(--gx-surface-solid, #fff); }
 .sd-eq-head, .sd-eq-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 46px; gap: 8px; align-items: start; min-width: 0; padding: 6px 8px; border-bottom: 1px solid var(--gx-border-strong, var(--gx-line)); }
 .sd-eq-row:last-child { border-bottom: 0; }
+/* SB-115: no runner has a morning line, so the M/L column is dropped and the horse column takes its space. */
+.sd-eq.is-no-ml .sd-eq-head, .sd-eq.is-no-ml .sd-eq-row { grid-template-columns: 32px minmax(0, 1fr); }
 .sd-eq-row:nth-child(even) { background: color-mix(in srgb, var(--gx-text) 6%, var(--gx-surface-solid, #fff)); }
 .sd-eq-row:nth-child(odd) { background: color-mix(in srgb, var(--gx-accent-2) 8%, var(--gx-surface-solid, #fff)); }
 .sd-eq-head { align-items: center; color: var(--gx-text-2); font-size: 0.62rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; background: color-mix(in srgb, var(--gx-text) 8%, var(--gx-surface-solid, #fff)); }
@@ -868,4 +870,64 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   /* Percentages share one right edge per column, so 9.0% lines up under 22%. */
   .sd-pred-card .sd-pred-prob .sd-ff-bar { justify-content: flex-start; }
   .sd-pred-card .sd-pred-prob .sd-ff-bar-track { margin-right: auto; }
+}
+
+/* SB-089: previous / next race in the Race Detail modal, at the left of the sticky close bar. */
+/* Its own row above the race header (no overlap with the title), pinned while the modal scrolls. */
+.modal-close-bar.has-toolbar {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  margin-bottom: 0;
+  padding: 10px 10px 6px;
+  background: var(--gx-surface-solid, #ffffff);
+}
+.sd-race-nav {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: calc(100% - 52px);
+  padding: 3px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.18));
+  background: var(--gx-surface-solid, #ffffff);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+}
+.sd-race-nav-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--gx-text, #0b1324);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sd-race-nav-btn:hover:not(:disabled) { background: var(--gx-field-strong, #f4f6f8); }
+.sd-race-nav-btn:disabled { opacity: 0.38; cursor: default; }
+.sd-race-nav-pos {
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gx-text-2, var(--gx-muted));
+  white-space: nowrap;
+  text-align: center;
+}
+@media (max-width: 400px) {
+  .sd-race-nav-btn { padding: 0 9px; }
+  .sd-race-nav-pos { font-size: 0.74rem; padding: 0 2px; }
 }

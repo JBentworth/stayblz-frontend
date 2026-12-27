@@ -3,6 +3,42 @@
 Before merge, main was 8523c1c3. After a squash-merge, git revert -m 1 <squash-sha> restores the previous yard-sprint breed label, plain-text Sire / Dam / Dam sire on `/h/:id`, and the Today's Card quick-view horse modal on Stayblz TV. Frontend only; no schema, flag, or data change.
 
 Rollback SHA: 8523c1c3 (origin/main before this branch).
+
+# Mobile bottom nav floating mid-screen
+
+Before merge, main was 198ee0eca2b413a069a88205c4886fffeecda025. After a squash-merge, git revert <squash-sha> restores `html`, `body`, and `#root` at `height: 100%` on every page except Hip Detail, which on iPhone Safari can anchor the fixed bottom tab bar and Stayblz AI orb to that one-viewport box so they float mid-screen while a long page scrolls. No schema, flag, or production data change.
+
+Rollback SHA: 198ee0eca2b413a069a88205c4886fffeecda025.
+# SB-115 Race Detail modal declutter
+
+Before merge, main was 6c2b4d9be6338258244ce60a34caf24a98e3bfb4. After a squash-merge, git revert -m 1 <squash-sha> restores the wager-pool pills in the Race Detail modal header and the M/L column that always showed, even when every runner's morning line was empty. No schema, flag, or production data change.
+
+Rollback SHA: 6c2b4d9be6338258244ce60a34caf24a98e3bfb4.
+
+# SB-093 /stayblz-data load hang & timeout retry
+
+Before merge, main was 51b38cfd8eac211930caa31d5c14b83baf979a66. After a squash-merge, git revert -m 1 <squash-sha> restores `/stayblz-data` without route/data preloading, with the unbounded `features.settled` skeleton gate and startup-restore race, without the 6s immediate Retry button or `cache: "reload"` retry bypass, and with un-aborted 45s default timeouts on FormFav detail dialogs and `PagedList`. No schema, flag, or production data change.
+
+Rollback SHA: 51b38cfd8eac211930caa31d5c14b83baf979a66.
+
+# Entries & Results close/back navigation and scroll spot
+
+Before merge, main was a0f060998bd1da23e964a04bd5f646c95b721988. After a squash-merge, git revert -m 1 <squash-sha> restores `FormFav.tsx` keeping open meetings and races only in local React state (no history entry, no scroll restoration) and `ResultsView.tsx` opening tracks with `replace: true`, where header/browser Back sent users back to `/dashboard`. No schema, flag, or production data change.
+
+Rollback SHA: a0f060998bd1da23e964a04bd5f646c95b721988.
+
+# Mobile header Invite button blank pill
+
+Before merge, main was d0c82ea2cf4b6ac2a3d6684a578d72523ee73bbf. After a squash-merge, git revert -m 1 <squash-sha> restores the header Invite button whose phone rule hid every span, so at <=520px it showed as an empty narrow vertical pill. No schema, flag, or production data change.
+
+Rollback SHA: d0c82ea2cf4b6ac2a3d6684a578d72523ee73bbf.
+
+# SB-089 previous / next race in the Race Detail modal
+
+Before merge, main was 6693e5ca59b84beaa7e82b6802826866aeac0f88. After a squash-merge, git revert -m 1 <squash-sha> restores the Race Detail modal with only the X close button, so moving through a track's card means closing and reopening each race. No schema, flag, or production data change.
+
+Rollback SHA: 6693e5ca59b84beaa7e82b6802826866aeac0f88.
+
 # SB-090 Predictions mobile layout
 
 Before merge, main was 8523c1c3f5b2ceaa968470480961dc51b4a62044. After a squash-merge, git revert -m 1 <squash-sha> restores the Race Detail → Predictions tab as the shared 5-column table at every width, where on phones RANK stacked letter by letter, horse names split mid-word and Win/Place percentages dropped the % onto a second line. No schema, flag, or production data change.

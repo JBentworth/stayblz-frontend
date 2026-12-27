@@ -31,6 +31,8 @@ export default function StayblzData() {
       p.delete("day");
       p.delete("date");
       p.delete("track");
+      p.delete("meeting");
+      p.delete("race");
     }
     setParams(p);
   };
@@ -42,6 +44,8 @@ export default function StayblzData() {
     p.delete("day");
     p.delete("date");
     p.delete("track");
+    p.delete("meeting");
+    p.delete("race");
     p.delete("from");
     p.delete("to");
     if (next === "results") p.set("view", "results");
