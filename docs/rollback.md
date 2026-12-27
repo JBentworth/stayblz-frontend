@@ -1,3 +1,9 @@
+# Claim Game polish follow-ups (Tomorrow tab count, 0.1x rounding, Still loading pill)
+
+Before merge, main was 502e2125f5f4a6480ddf63afaf0abf7ff9ba3b87. After a squash-merge, git revert -m 1 <squash-sha> restores the week-wide board fallback pool on empty day windows, server-only day tab counts, `toFixed(1)` tag multiples on the Claim Value badge, and foreground Claim Game route prefetch. Frontend only; no schema, flag, or data change. If the backend Claim Game polish PR is also merged, it can be reverted independently.
+
+Rollback SHA: 502e2125f5f4a6480ddf63afaf0abf7ff9ba3b87.
+
 # SB-116 duplicate link on iPhone Invite share + lowercase OG title
 
 Before merge, main was 4faf8b65293951807be4001756158cf446b63c15. After a squash-merge, git revert -m 1 <squash-sha> restores the Invite sheet share sheet passing the invite text that already contains the link together with url, so iOS Messages shows two identical stayblz-app.com preview cards, and restores the lowercase default og:title "Stayblz: horse racing, horses and stables in one place". No schema, flag, or production data change.

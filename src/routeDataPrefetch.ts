@@ -128,12 +128,14 @@ export function prefetchRouteData(href: string) {
 
   if (path === "/claim-game" || path.startsWith("/claim-game")) {
     once(`claim-game:${search}`, () => {
-      void api.get("/api/claim-game/status", { priority: "high" }).catch(() => undefined);
+      // Speculative warm-ups: background so a slow prefetch never raises the global "Still loading…" pill
+      // after the board itself has rendered.
+      void api.get("/api/claim-game/status", { priority: "high", background: true }).catch(() => undefined);
       const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
       const window = params.get("window") || "today";
-      void api.get(`/api/claim-game/picks?limit=20&window=${encodeURIComponent(window)}`, { priority: "high" }).catch(() => undefined);
+      void api.get(`/api/claim-game/picks?limit=20&window=${encodeURIComponent(window)}`, { priority: "high", background: true }).catch(() => undefined);
       if (params.get("tab") === "entries") {
-        void api.get("/api/claim-game/board?days=14&limit=15&offset=0&sort=hottest", { priority: "high" }).catch(() => undefined);
+        void api.get("/api/claim-game/board?days=14&limit=15&offset=0&sort=hottest", { priority: "high", background: true }).catch(() => undefined);
       }
     });
     return;
