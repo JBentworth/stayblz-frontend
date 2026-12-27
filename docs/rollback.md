@@ -1,3 +1,9 @@
+# SB-087 TV Up next heading
+
+Before merge, main was ac31a27966e07d4a8ee28ad1895dc62c4198c034. After a squash-merge, git revert -m 1 <squash-sha> restores the /tv Up next card whose heading always said "Starting soon" for any scheduled broadcast, however many hours away. No schema, flag, or production data change.
+
+Rollback SHA: ac31a27966e07d4a8ee28ad1895dc62c4198c034.
+
 # SB-084 ICSI banner copy
 
 Before merge, main was 2fe454113715bdf4804bde05190b82653329e5f5. After a squash-merge, git revert -m 1 <squash-sha> restores the ICSI Sessions schema_pending banner that showed the API's "Reproduction records are not on this database yet" text and the developer hint to run the Apply reproduction migration workflow. No schema, flag, or production data change.
