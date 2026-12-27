@@ -9,19 +9,15 @@ import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { markRouteReady } from "../routeReady";
 import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
 import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
-import PickCard, { AuctionSales, BlackTypeBlock, UpcomingRace, ValueMeter, claimPill } from "./PickCard";
-import { breedingUpsideBadge, identityMeta } from "./parse";
+import PickCard from "./PickCard";
 import RaceEntries from "./RaceEntries";
 import { OptionalClaimToggle } from "./EntryFilters";
 import type { OptionalClaimFilter } from "./raceEntryRules";
-import HorsePedigreeLine from "../horses/HorsePedigreeLine";
-import TrackTrainers from "./TrackTrainers";
-import TrainerLine from "./TrainerLine";
-import { claimHorseFromEntry } from "./trainerCard";
 import ScoutRulesBar from "./ScoutRulesBar";
+// My Targets cards (TargetCard) render the shared HorsePedigreeLine under each horse name.
+import TargetCard from "./TargetCard";
 import {
   attachWatchPicks,
-  profileHref,
   publishedLabel,
   statusTarget,
   watchCreateBody,
@@ -59,25 +55,6 @@ import {
   type ScoutRuleId,
   type ScoutRules,
 } from "./scoutRules";
-
-const TARGET_STATUSES: { status: PipelineStatus; label: string }[] = [
-  { status: "watching", label: "Watching" },
-  { status: "shortlisted", label: "Targeting" },
-  { status: "claimed", label: "Claimed" },
-  { status: "dismissed", label: "Passed" },
-];
-
-function countdown(entry: ClaimEntry): string {
-  if (!entry.postTime.includes("T")) return "";
-  const at = Date.parse(entry.postTime);
-  if (!Number.isFinite(at)) return "";
-  const minutes = Math.round((at - Date.now()) / 60000);
-  if (minutes < 0) return "Posted";
-  if (minutes < 60) return `${minutes} min to post`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ${minutes % 60}m to post`;
-  return `${Math.floor(hours / 24)}d to post`;
-}
 
 function blankBoard(picks: ClaimEntry[]): ScoutBoard {
   return {
@@ -565,93 +542,40 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
           ) : (
             <>
               <ol className="cg-target-list">
-                {(watch ?? []).filter((item) => !isPastRace(item.entry)).map((item) => {
-                  const entry = item.entry;
-                  const status = TARGET_STATUSES.some((row) => row.status === entry.status) ? entry.status : "watching";
-                  const notesOpen = openNotes === item.id;
-                  return (
-                    <li key={item.id} className="cg-target gx-glass">
-                      <div className="cg-target-top">
-                        <strong>{item.horseName}</strong>
-                        {identityMeta(entry) ? <p className="cg-pick-meta"><span className="cg-pick-sex">{identityMeta(entry)}</span>{breedingUpsideBadge(entry) ? <span className="cg-pick-age">{breedingUpsideBadge(entry)}</span> : null}</p> : null}
-                        <HorsePedigreeLine horse={entry} wrap />
-                        <span className="cg-status-pill">{TARGET_STATUSES.find((row) => row.status === status)?.label ?? "Watching"}</span>
-                        {claimPill(entry) ? <span className="cg-claim-pill">{claimPill(entry)}</span> : null}
-                      </div>
-                      {countdown(entry) ? <p className="cg-pick-strip">{countdown(entry)}</p> : null}
-                      <ValueMeter entry={entry} shownClaimLabel={claimPill(entry)} />
-                      <AuctionSales entry={entry} />
-                      <BlackTypeBlock entry={entry} />
-                      <UpcomingRace entry={entry} hideTrainer={Boolean(entry.trainer.trim())} />
-                      {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
-                      <TrainerLine entry={entry} />
-                      {entry.track ? <TrackTrainers track={entry.track} horse={claimHorseFromEntry({ ...entry, profilePath: profileHref(entry) })} /> : null}
-                      <button
-                        type="button"
-                        className={`cg-watch${item.postTimeAlert ? " is-on" : ""}`}
-                        aria-pressed={item.postTimeAlert}
-                        disabled={busy === item.id}
-                        onClick={() => void onAlert(item, !item.postTimeAlert)}
-                      >
-                        {item.postTimeAlert ? "Alert on · day of and 10 min before post" : "Alert off · day of and 10 min before post"}
-                      </button>
-                      <div className="cg-status-row" role="group" aria-label={`Claim status for ${item.horseName}`}>
-                        {TARGET_STATUSES.map((row) => (
-                          <button
-                            key={row.status}
-                            type="button"
-                            className="cg-status-btn"
-                            aria-pressed={status === row.status}
-                            disabled={busy === item.id}
-                            onClick={() => void onStatus(item, row.status)}
-                          >
-                            {row.label}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="cg-pick-actions">
-                        <button type="button" className="cg-quiet-link" aria-expanded={notesOpen} onClick={() => setOpenNotes(notesOpen ? "" : item.id)}>
-                          Barn and vet notes
-                        </button>
-                        <button type="button" className="cg-quiet-link" disabled={busy === item.id} onClick={() => void onRemove(item)}>
-                          Remove
-                        </button>
-                      </div>
-                      {notesOpen ? (
-                        <div className="cg-notes">
-                          <label>
-                            Notes
-                            <textarea
-                              value={drafts[item.id] ?? item.notes}
-                              onChange={(event) => setDrafts((prev) => ({ ...prev, [item.id]: event.target.value }))}
-                            />
-                          </label>
-                          <button type="button" className="cg-watch" disabled={busy === item.id} onClick={() => void saveNotes(item)}>
-                            Save notes
-                          </button>
-                        </div>
-                      ) : null}
-                    </li>
-                  );
-                })}
+                {(watch ?? []).filter((item) => !isPastRace(item.entry)).map((item) => (
+                  <TargetCard
+                    key={item.id}
+                    item={item}
+                    busy={busy === item.id}
+                    notesOpen={openNotes === item.id}
+                    notesDraft={drafts[item.id] ?? item.notes}
+                    onAlert={(on) => void onAlert(item, on)}
+                    onStatus={(status) => void onStatus(item, status)}
+                    onToggleNotes={() => setOpenNotes(openNotes === item.id ? "" : item.id)}
+                    onNotesDraft={(value) => setDrafts((prev) => ({ ...prev, [item.id]: value }))}
+                    onSaveNotes={() => void saveNotes(item)}
+                    onRemove={() => void onRemove(item)}
+                  />
+                ))}
               </ol>
               {(watch ?? []).some((item) => isPastRace(item.entry)) ? (
                 <details className="cg-past-targets" open={pastOpen} onToggle={(event) => setPastOpen((event.target as HTMLDetailsElement).open)}>
                   <summary>Past races</summary>
                   <ol className="cg-target-list">
                     {(watch ?? []).filter((item) => isPastRace(item.entry)).map((item) => (
-                      <li key={item.id} className="cg-target gx-glass">
-                        <div className="cg-target-top">
-                          <strong>{item.horseName}</strong>
-                          {identityMeta(item.entry) ? <p className="cg-pick-meta"><span className="cg-pick-sex">{identityMeta(item.entry)}</span></p> : null}
-                          <HorsePedigreeLine horse={item.entry} wrap />
-                          {claimPill(item.entry) ? <span className="cg-claim-pill">{claimPill(item.entry)}</span> : null}
-                        </div>
-                        <ValueMeter entry={item.entry} shownClaimLabel={claimPill(item.entry)} />
-                        <BlackTypeBlock entry={item.entry} />
-                        <UpcomingRace entry={item.entry} />
-                        <AuctionSales entry={item.entry} />
-                      </li>
+                      <TargetCard
+                        key={item.id}
+                        item={item}
+                        busy={busy === item.id}
+                        notesOpen={openNotes === item.id}
+                        notesDraft={drafts[item.id] ?? item.notes}
+                        onAlert={(on) => void onAlert(item, on)}
+                        onStatus={(status) => void onStatus(item, status)}
+                        onToggleNotes={() => setOpenNotes(openNotes === item.id ? "" : item.id)}
+                        onNotesDraft={(value) => setDrafts((prev) => ({ ...prev, [item.id]: value }))}
+                        onSaveNotes={() => void saveNotes(item)}
+                        onRemove={() => void onRemove(item)}
+                      />
                     ))}
                   </ol>
                 </details>

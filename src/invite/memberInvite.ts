@@ -14,6 +14,26 @@ export function memberInviteUrl(userId: string, origin = typeof window !== "unde
   return `${origin.replace(/\/+$/, "")}/join?${params.toString()}`;
 }
 
+/**
+ * The older dashboard "Invite & Share Stayblz" card shows the growth API's referral link, which still points at
+ * the home page (https://stayblz-app.com/?ref=<id>&utm_source=invite&...). Send it to the personalized /join page
+ * instead, keeping the ref and every UTM tag exactly as the API sent them. Links already on /join, or without a
+ * ref, are returned unchanged.
+ */
+export function inviteCardJoinUrl(raw: string, origin = typeof window !== "undefined" ? window.location.origin : "https://stayblz-app.com"): string {
+  const value = raw.trim();
+  if (!value) return "";
+  const site = origin.replace(/\/+$/, "");
+  try {
+    const parsed = new URL(value, `${site}/`);
+    const path = parsed.pathname.replace(/\/+$/, "") || "/";
+    if (path === "/" && parsed.searchParams.has("ref")) parsed.pathname = "/join";
+    return `${parsed.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return /^https?:\/\//i.test(value) || value.startsWith("/") ? value : `${site}/${value}`;
+  }
+}
+
 export const INVITE_MESSAGE = "Join me on Stayblz — free live racing on Stayblz TV, horse alerts, and barn tools:";
 
 export function inviteShareText(url: string): string {

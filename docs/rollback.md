@@ -1,3 +1,7 @@
+# Invite & Share card links to /join
+
+Before merge, `main` was `b00fe458`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the older dashboard Invite & Share Stayblz card showing the home-page `/?ref=` link. No schema, flag, or production data change.
+
 # Invite sheet button polish
 
 Before merge, `main` was `ac5d0143a1247a32b8c2c27b34cda25b4b7f8262`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the gold/brown primary buttons in the Invite sheet. No schema, flag, or production data change.
