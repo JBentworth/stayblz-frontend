@@ -1,6 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { ApiError } from "../api";
 import { errorMessage, handoffs, schemaPending, when, type OwnerHandoff } from "./api";
 import "./handoff.css";
+
+/** The handoff API is not there yet: migration not applied, or the backend is not deployed. */
+const unavailable = (err: unknown) => schemaPending(err) || (err instanceof ApiError && err.status === 404);
 
 const SendHorseSheet = lazy(() => import("./SendHorseSheet"));
 const STATUSES = ["racing", "training", "resting", "injured", "retired", "for_sale", "breeding"];
@@ -22,7 +26,7 @@ export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) 
       setRows(horseId ? r.handoffs.filter((h) => h.horses.some((x) => x.id === horseId)) : r.handoffs);
       setHidden(false);
     } catch (err) {
-      if (schemaPending(err)) setHidden(true);
+      if (unavailable(err)) setHidden(true);
       else setError(errorMessage(err, "Handoffs couldn't be loaded."));
       setRows([]);
     }
