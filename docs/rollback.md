@@ -1,6 +1,8 @@
 # Mobile header Invite button blank pill
 
-Before merge, main was 8523c1c3f5b2ceaa968470480961dc51b4a62044. After a squash-merge, git revert -m 1 <squash-sha> restores the header Invite button whose phone rule hid every span, so at <=520px it showed as an empty narrow vertical pill. No schema, flag, or production data change.
+Before merge, main was 6693e5ca59b84beaa7e82b6802826866aeac0f88. After a squash-merge, git revert -m 1 <squash-sha> restores the header Invite button whose phone rule hid every span, so at <=520px it showed as an empty narrow vertical pill. No schema, flag, or production data change.
+
+Rollback SHA: 6693e5ca59b84beaa7e82b6802826866aeac0f88.
 
 # SB-090 Predictions mobile layout
 
