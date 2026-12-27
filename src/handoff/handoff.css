@@ -1,0 +1,99 @@
+.ho-backdrop{position:fixed;inset:0;background:rgba(10,16,18,.55);z-index:1200;display:flex;align-items:flex-end;justify-content:center}
+.ho-sheet{background:var(--surface,#fff);color:var(--text,#12181a);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+@media (min-width:720px){.ho-backdrop{align-items:center}.ho-sheet{border-radius:18px}}
+.ho-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ho-sheet-head h2{margin:0;font-size:1.35rem}
+.ho-x{border:0;background:transparent;font-size:1.8rem;line-height:1;cursor:pointer;min-width:44px;min-height:44px;color:inherit}
+.ho-form{display:flex;flex-direction:column;gap:12px}
+.ho-horses{border:0;padding:0;margin:0}
+.ho-horses legend{font-weight:700;margin-bottom:6px}
+.ho-horses ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+.ho-horse{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #d7dedb;border-radius:12px;cursor:pointer;min-height:52px}
+.ho-horse.is-on{border-color:#0b6b4d;background:rgba(11,107,77,.08)}
+.ho-horse input{width:22px;height:22px;accent-color:#0b6b4d}
+.ho-horse img,.ho-thumb{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#e3e8e6;flex:none;display:inline-block}
+.ho-horse small,.ho-item small,.ho-claim-horses small,.ho-care-main small{display:block;color:#5b6765;font-size:.85rem}
+.ho-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eef1ef;border-radius:12px;padding:4px}
+.ho-seg button{border:0;background:transparent;border-radius:9px;min-height:44px;font-weight:700;cursor:pointer;color:inherit}
+.ho-seg button[aria-checked="true"]{background:#0b6b4d;color:#fff}
+.ho-field{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.9rem}
+.ho-field input{min-height:44px;border:1px solid #cfd7d4;border-radius:10px;padding:8px 10px;font:inherit;font-weight:400;background:#fff;color:#12181a}
+.ho-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.ho-two{grid-template-columns:1fr}}
+.ho-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid #cfd7d4;background:#fff;color:#12181a;font-weight:700;cursor:pointer;text-decoration:none}
+.ho-btn:disabled{opacity:.55;cursor:not-allowed}
+.ho-primary{background:#0b6b4d;border-color:#08573e;color:#fff}
+.ho-danger{color:#a3261d}
+.ho-big{min-height:52px;font-size:1.1rem;width:100%}
+.ho-send{width:100%;min-height:50px;font-size:1.05rem}
+.ho-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ho-stack{flex-direction:column;align-items:stretch;margin-top:12px}
+.ho-link{border:0;background:none;color:#0b6b4d;font-weight:700;cursor:pointer;min-height:44px;text-align:center}
+.ho-muted{color:#5b6765}
+.ho-fine{font-size:.85rem;margin:0}
+.ho-error{color:#a3261d}
+.ho-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:.8rem;font-weight:800;white-space:nowrap;background:#e8edf7;color:#23407f}
+.ho-badge.is-pending{background:#fff4d6;color:#7a5600}
+.ho-badge.is-accepted{background:#dcf3e8;color:#0b6b4d}
+.ho-badge.is-returned{background:#ececec;color:#3d4443}
+.ho-badge.is-canceled,.ho-badge.is-declined{background:#fbe3e1;color:#a3261d}
+.ho-owner{margin:16px 0;padding:16px;border-radius:16px}
+.ho-owner-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ho-owner-head h2{margin:0;font-size:1.15rem}
+.ho-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ho-item{border:1px solid #dfe5e2;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ho-item-top{display:flex;align-items:center;gap:10px}
+.ho-item-main{flex:1;min-width:0}
+.ho-thumbs{display:flex}
+.ho-thumbs img,.ho-thumbs .ho-thumb{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #fff;margin-left:-10px;background:#e3e8e6}
+.ho-thumbs :first-child{margin-left:0}
+.ho-steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0;padding:0;font-size:.75rem;color:#7a8583;text-align:center}
+.ho-steps li{padding-top:6px;border-top:3px solid #dfe5e2}
+.ho-steps li.is-done{border-top-color:#0b6b4d;color:#0b6b4d;font-weight:700}
+.ho-meta{margin:0;font-size:.82rem;color:#5b6765}
+.ho-returned{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ho-returned li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ho-strategy{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.ho-strategy input,.ho-strategy select{min-height:44px;border:1px solid #cfd7d4;border-radius:10px;padding:6px 10px;font:inherit}
+.ho-strategy input{flex:1;min-width:180px}
+.ho-public{min-height:100vh;display:flex;flex-direction:column}
+.ho-claim{flex:1;display:flex;justify-content:center;padding:20px 14px 40px}
+.ho-card{background:#fff;color:#12181a;border:1px solid #dfe5e2;border-radius:16px;padding:16px}
+.ho-claim .ho-card{width:100%;max-width:520px;align-self:flex-start}
+.ho-kicker{font-weight:800;color:#0b6b4d;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}
+.ho-claim h1{margin:6px 0 4px;font-size:1.6rem;line-height:1.2}
+.ho-note{background:#f4f6f5;border-radius:10px;padding:10px 12px;font-style:italic}
+.ho-claim-horses{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ho-claim-horses li{display:flex;gap:12px;align-items:center;border:1px solid #e3e8e6;border-radius:12px;padding:8px}
+.ho-claim-horses img,.ho-claim-horses .ho-thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#e3e8e6;flex:none}
+.ho-care{max-width:1040px;margin:0 auto;padding:16px}
+.ho-care-head h1{margin:0 0 4px}
+.ho-care-grid{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.ho-care-card{display:flex;flex-direction:column;gap:10px}
+.ho-care-card>img,.ho-care-card>.ho-thumb{width:100%;height:170px;object-fit:cover;border-radius:12px;background:#e3e8e6}
+.ho-care-main{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.ho-barn{margin-top:16px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;border:1px dashed #0b6b4d;border-radius:14px;padding:14px;background:rgba(11,107,77,.05)}
+.ho-barn p{margin:4px 0 0}
+.ho-detail-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}
+.ho-detail-head img,.ho-detail-head .ho-thumb{width:96px;height:96px;border-radius:14px;object-fit:cover;background:#e3e8e6}
+.ho-detail-head h1{margin:0}
+.ho-detail-head .ho-btn{margin-left:auto}
+.ho-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ho-detail-grid h2{margin-top:0;font-size:1.05rem}
+.ho-dl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
+.ho-dl dt{font-size:.8rem;color:#5b6765}
+.ho-dl dd{margin:0;font-weight:700}
+.ho-records{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ho-records p{margin:2px 0}
+.ho-gallery{display:flex;gap:8px;overflow:auto;margin-bottom:12px}
+.ho-gallery img{height:110px;border-radius:10px}
+.ho-profile-send{margin-top:8px}
+/* Keep Send reachable without scrolling on short screens. */
+.ho-sheet .ho-send{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 14px -10px rgba(0,0,0,.25)}
+.ho-horses ul{max-height:180px}
+.ho-sheet{max-height:calc(100dvh - 24px)}
+@media (min-width:720px){.ho-backdrop{align-items:flex-start;padding-top:24px;overflow:auto}.ho-sheet{max-height:calc(100dvh - 48px)}}
+.ho-backdrop{z-index:3000}
+.ho-sheet{background:#fff}
+@media (max-width:719px){.ho-sheet{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 56px)}}
+@media (max-width:520px){.ho-item-top{flex-wrap:wrap}.ho-item-main{flex:1 1 60%}.ho-item-main strong,.ho-item-main small{overflow-wrap:anywhere}.ho-item-top .ho-badge{margin-left:auto}}
