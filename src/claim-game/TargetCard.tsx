@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import TrackTrainers from "./TrackTrainers";
+import TrainerLine from "./TrainerLine";
+import { claimHorseFromEntry } from "./trainerCard";
 import { AuctionSales, BlackTypeBlock, UpcomingRace, ValueMeter, claimPill } from "./PickCard";
-import { breedingUpsideBadge, identityMeta } from "./parse";
+import { breedingUpsideBadge, identityMeta, profileHref } from "./parse";
 import {
   targetClaimLabel,
   targetEquibaseUrl,
@@ -113,9 +115,10 @@ export default function TargetCard({
       {summary ? <p className="cg-why-copy">{summary}</p> : null}
       {countdown(entry) ? <p className="cg-pick-strip">{countdown(entry)}</p> : null}
       <TargetBlackType entry={entry} />
-      <UpcomingRace entry={entry} />
+      <UpcomingRace entry={entry} hideTrainer={Boolean(entry.trainer.trim())} />
       {entry.isOptionalClaiming ? <p className="cg-chip is-caution">{entry.optionalClaimNote}</p> : null}
-      {entry.track ? <TrackTrainers track={entry.track} /> : null}
+      <TrainerLine entry={entry} />
+      {entry.track ? <TrackTrainers track={entry.track} horse={claimHorseFromEntry({ ...entry, profilePath: profileHref(entry) })} /> : null}
       <button
         type="button"
         className={`cg-watch${item.postTimeAlert ? " is-on" : ""}`}

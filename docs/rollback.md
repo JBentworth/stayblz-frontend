@@ -67,6 +67,9 @@ Before merge, `main` was `74555a8dcc77e3a67ebe7a9b2e4c4a81d0bd99ca`. After a squ
 ## SB-063 Stripe Connect and payout readiness
 Before merge, `main` was `51e368964326d14851dff013930e160d92d0995b`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Barn Office Stripe Connect & Payout Readiness card from Overview and Payouts, and restores invoice Save draft without the in-flight submit lock. No schema, flag, or production data change.
 
+## Claim Game trainer cards and track-trainer drawer
+Before merge, `main` was `51e36896`. After a squash-merge, `git revert -m 1 <squash-sha>` restores plain trainer names on Claim Game cards and the earlier `Trainers at [Track] (N)` list without search, Stayblz pins, or claim-request actions. Day tabs and the Value Meter from `#372` stay. Older backend payloads without trainer stats still work on this change. Companion backend PR https://github.com/JBentworth/stayblz-backend/pull/377. No schema or flag change.
+
 ## Stayblz AI sheet header buttons and thinking indicator
 Before merge, `main` was `e467bda4eccc4f4242ec42bba399cd786c81792a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the compact ghost header icons, the Chat/Reminders bar that shrinks with the header, and a send with no in-thread Thinking… bubble. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, page context, and the `#368` sheet surfaces stay. No schema or flag change.
 
