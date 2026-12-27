@@ -1,3 +1,9 @@
+# Horse profile pedigree links, Quarter Horse yard-sprint label, and TV Today's Card to profile
+
+Before merge, main was 8523c1c3. After a squash-merge, git revert -m 1 <squash-sha> restores the previous yard-sprint breed label, plain-text Sire / Dam / Dam sire on `/h/:id`, and the Today's Card quick-view horse modal on Stayblz TV. Frontend only; no schema, flag, or data change.
+
+Rollback SHA: 8523c1c3 (origin/main before this branch).
+
 # Mobile bottom nav floating mid-screen
 
 Before merge, main was 198ee0eca2b413a069a88205c4886fffeecda025. After a squash-merge, git revert <squash-sha> restores `html`, `body`, and `#root` at `height: 100%` on every page except Hip Detail, which on iPhone Safari can anchor the fixed bottom tab bar and Stayblz AI orb to that one-viewport box so they float mid-screen while a long page scrolls. No schema, flag, or production data change.

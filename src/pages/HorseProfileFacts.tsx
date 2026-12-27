@@ -1,6 +1,8 @@
 import type { ClaimCareerRecord, HorseHistory } from "../share/horseHistory";
 import { currentTrainerName, reconcileFamilySummary, resolveStoredCareerRecord } from "../share/horseHistory";
 import type { HorseSharePreview } from "../share/horseLinks";
+import { resolvePedigreeHrefs, type PedigreeHrefs } from "../share/pedigreeLinks";
+import { PedigreeFactValue } from "../horses/HorsePedigreeLine";
 
 function dash(value: string | number | null | undefined) {
   if (value == null || value === "") return "Not on file";
@@ -17,11 +19,11 @@ function record(starts: number | null, wins: number | null, places: number | nul
   return `${starts}: ${wins ?? 0}-${places ?? 0}-${shows ?? 0}`;
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, href }: { label: string; value: string; href?: string }) {
   return (
     <div className="ph-fact">
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong>{href ? <PedigreeFactValue value={value} href={href} label={label} /> : value}</strong>
     </div>
   );
 }
@@ -84,6 +86,15 @@ export default function HorseProfileFacts({
   onRetry?: () => void;
 }) {
   const profile = history?.profile ?? null;
+  const pedigreeHrefs: PedigreeHrefs | null = profile
+    ? resolvePedigreeHrefs({
+        code: horse?.code ?? null,
+        sire: profile.sire || "",
+        dam: profile.dam || "",
+        damSire: profile.damSire || "",
+        links: [history?.pedigreeLinks, horse?.pedigreeLinks],
+      })
+    : null;
   const storedRecordReady =
     profile?.career?.starts != null ||
     profile?.career?.wins != null ||
@@ -178,9 +189,9 @@ export default function HorseProfileFacts({
         <Fact label="Owner" value={dash(profile.owner)} />
         <Fact label="Trainer" value={dash(trainer)} />
         <Fact label="Last jockey" value={dash(profile.jockey)} />
-        <Fact label="Sire" value={dash(profile.sire)} />
-        <Fact label="Dam" value={dash(profile.dam)} />
-        <Fact label="Dam sire" value={dash(profile.damSire)} />
+        <Fact label="Sire" value={dash(profile.sire)} href={profile.sire ? pedigreeHrefs?.sire : undefined} />
+        <Fact label="Dam" value={dash(profile.dam)} href={profile.dam ? pedigreeHrefs?.dam : undefined} />
+        <Fact label="Dam sire" value={dash(profile.damSire)} href={profile.damSire ? pedigreeHrefs?.damSire : undefined} />
         <Fact
           label="Career"
           value={career.starts != null ? record(career.starts, career.wins, career.places, career.shows) : "Not on file"}

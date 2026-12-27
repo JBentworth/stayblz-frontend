@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import AiLaunch from "../../ai/AiLaunch";
 import { todayISO } from "../racing/format";
 import { formFav, type IndexCode, type Meeting, type RaceDetail, type RaceWhere } from "../stayblz-data/formfavApi";
 import { RaceDialog } from "../stayblz-data/formfavDialogs";
-import { HorseDialog, type HorseCardFacts } from "../stayblz-data/FormFavLists";
+import { type HorseCardFacts } from "../stayblz-data/FormFavLists";
+import { horseSharePath } from "../../share/horseProfile";
 import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
 import { clock } from "../stayblz-data/formfavUi";
 import { usDistance } from "../stayblz-data/usDistance";
@@ -38,7 +40,7 @@ export default function TodayCard({ track, title }: { track: string; title?: str
   const [detail, setDetail] = useState<RaceDetail | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [openRace, setOpenRace] = useState(false);
-  const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: HorseCardFacts } | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,9 +103,23 @@ export default function TodayCard({ track, title }: { track: string; title?: str
   const distance = usDistance(selected?.distance ?? detail?.form?.distance ?? null);
   const conditions = [selected?.raceClass || detail?.form?.raceClass, detail?.form?.condition].filter(Boolean);
   const raceButtons = useMemo(() => (meeting?.races ?? []).filter((race) => race.number != null), [meeting]);
+  /**
+   * A runner opens its full public horse profile (/h/ff_…, the same link the old quick-view
+   * modal offered as "Open horse page"), carrying the card's pedigree and connections.
+   */
+  const profileHref = (name: string, facts?: HorseCardFacts): string => {
+    if (!horseCode || !name.trim()) return "";
+    const card = facts ?? factsFor(name);
+    return horseSharePath(horseCode, name.trim(), card?.trainer ?? "", {
+      breed: "",
+      sire: card?.sire ?? "",
+      dam: card?.dam ?? "",
+      damSire: card?.damSire ?? "",
+    });
+  };
   const openHorse = (name: string, facts?: HorseCardFacts) => {
-    if (!horseCode || !name.trim()) return;
-    setHorse({ name: name.trim(), code: horseCode, card: facts });
+    const href = profileHref(name, facts);
+    if (href) navigate(href);
   };
   const factsFor = (runnerName: string): HorseCardFacts | undefined => {
     const raw = runners.find((runner) => (readRunnerCard(runner).name || runner.name || "").trim() === runnerName.trim());
@@ -178,15 +194,9 @@ export default function TodayCard({ track, title }: { track: string; title?: str
                   <SaddleTowel program={card.number ?? runner.number} />
                   <div className="tvg-today-horse">
                     {name && horseCode ? (
-                      <button
-                        type="button"
-                        className="tvg-today-name"
-                        onClick={() =>
-                          openHorse(name, factsFor(name))
-                        }
-                      >
+                      <Link className="tvg-today-name" to={profileHref(name)} aria-label={`${name}, horse profile`}>
                         {name}
-                      </button>
+                      </Link>
                     ) : (
                       <strong>{name ?? "—"}</strong>
                     )}
@@ -249,18 +259,6 @@ export default function TodayCard({ track, title }: { track: string; title?: str
           onHorse={(next) => {
             setOpenRace(false);
             openHorse(next.name, next.card ?? factsFor(next.name));
-          }}
-        />
-      ) : null}
-      {horse ? (
-        <HorseDialog
-          name={horse.name}
-          code={horse.code}
-          card={horse.card}
-          onClose={() => setHorse(null)}
-          onRace={() => {
-            setHorse(null);
-            setOpenRace(true);
           }}
         />
       ) : null}
