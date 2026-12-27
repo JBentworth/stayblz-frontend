@@ -438,6 +438,26 @@ export function sentenceCaseProse(textValue: string): string {
   return fixMoneyArticles(cased);
 }
 
+/**
+ * Reconcile stale claiming-tag multiples embedded in carried/archived summary_notes or why_value
+ * prose (e.g. "Auction sale $47,000 (9.4x $5,000 tag)") against the card's current claimingPrice.
+ */
+export function reconcileTagMultiples(textValue: string, currentTag: number | null | undefined): string {
+  if (!textValue || currentTag == null || !Number.isFinite(currentTag) || currentTag <= 0) return textValue;
+  const tagFormatted = Math.round(currentTag).toLocaleString("en-US");
+  return textValue.replace(
+    /(\$(\d[\d,]*(?:\.\d+)?)\s*\(\s*)[\d]+(?:\.[\d]+)?\s*[x×]\s*\$(\d[\d,]*(?:\.\d+)?)\s*tag(\s*\))/gi,
+    (match, prefix: string, amountRaw: string, oldTagRaw: string, suffix: string) => {
+      const amount = Number(amountRaw.replace(/,/g, ""));
+      const oldTag = Number(oldTagRaw.replace(/,/g, ""));
+      if (!Number.isFinite(amount) || !Number.isFinite(oldTag) || oldTag <= 0) return match;
+      if (Math.round(oldTag) === Math.round(currentTag)) return match;
+      const multiple = Math.round((amount / currentTag) * 10) / 10;
+      return `${prefix}${multiple}x $${tagFormatted} tag${suffix}`;
+    },
+  );
+}
+
 export function scoutProse(entry: ClaimEntry): string[] {
   const brief = entry.scoutBrief;
   const dam = damRecord(entry);
@@ -456,7 +476,7 @@ export function scoutProse(entry: ClaimEntry): string[] {
   ];
   const seen = new Set<string>();
   return parts.flatMap((part) => {
-    const textValue = sentenceCaseProse(part);
+    const textValue = sentenceCaseProse(reconcileTagMultiples(part, entry.claimingPrice));
     if (!textValue || seen.has(textValue)) return [];
     if (/\$0(?:\.0+)?\b/.test(textValue) && /sale|sold|auction/i.test(textValue)) return [];
     if (dam && textValue === sentenceCaseProse(entry.firstDamText || entry.damBlackTypeText)) return [];
