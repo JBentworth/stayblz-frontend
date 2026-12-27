@@ -544,6 +544,8 @@ function FallbackResults() {
   const today = todayISO();
   const from = shiftDate(today, -(RESULTS_DEFAULT_DAYS - 1));
   const [race, setRace] = useState<RaceWhere | null>(null);
+  // SB-089: race numbers on the card the open race came from, for prev/next inside the race dialog.
+  const [raceCard, setRaceCard] = useState<number[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const meetings = useTimedLoad(
     `results-fallback:${from}|${today}`,
@@ -583,6 +585,7 @@ function FallbackResults() {
       country: meeting.country ?? "us",
     };
     formFav.prefetchRace(where);
+    setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
     setRace(where);
   };
 
@@ -673,7 +676,7 @@ function FallbackResults() {
           })}
         </section>
       )}
-      {race ? <RaceDialog where={race} onClose={() => setRace(null)} onStats={() => setRace(null)} /> : null}
+      {race ? <RaceDialog where={race} cardRaces={raceCard} onClose={() => setRace(null)} onStats={() => setRace(null)} /> : null}
     </div>
   );
 }
