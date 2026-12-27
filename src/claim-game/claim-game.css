@@ -1727,6 +1727,21 @@ html .modal-overlay:has(.cg-trainer-modal) {
   gap: 12px;
   min-width: 0;
 }
+.cg-closest-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.cg-closest-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--gx-text);
+}
 .cg-near-toggle {
   width: fit-content;
   max-width: 100%;

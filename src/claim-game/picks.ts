@@ -287,9 +287,23 @@ export function parseWeeklyPicks(value: unknown, parseEntry: (row: unknown) => C
       const n = obj?.closestCount ?? obj?.closest_count ?? obj?.nearMissCount ?? rules?.closestMatchCount ?? rules?.closestCount ?? rules?.closest_count;
       return typeof n === "number" && Number.isFinite(n) ? n : null;
     })(),
-    mostRestrictiveRule: obj ? text(obj.mostRestrictiveRule ?? obj.most_restrictive_rule ?? rules?.mostRestrictiveRule) : "",
-    mostRestrictiveLabel: obj ? text(obj.mostRestrictiveLabel ?? obj.most_restrictive_label ?? rules?.mostRestrictiveLabel) : "",
-    hint: obj ? text(obj.hint ?? obj.adjustmentHint ?? obj.adjustment_hint ?? rules?.hint) : "",
+    mostRestrictiveRule: (() => {
+      const raw = obj?.mostRestrictiveRule ?? obj?.most_restrictive_rule ?? rules?.mostRestrictiveRule ?? rules?.most_restrictive_rule;
+      const nested = record(raw);
+      return nested ? text(nested.key ?? nested.id ?? nested.rule) : text(raw);
+    })(),
+    mostRestrictiveLabel: (() => {
+      const direct = obj ? text(obj.mostRestrictiveLabel ?? obj.most_restrictive_label ?? rules?.mostRestrictiveLabel ?? rules?.most_restrictive_label) : "";
+      if (direct) return direct;
+      const nested = record(obj?.mostRestrictiveRule ?? obj?.most_restrictive_rule ?? rules?.mostRestrictiveRule ?? rules?.most_restrictive_rule);
+      return nested ? text(nested.label) : "";
+    })(),
+    hint: (() => {
+      const direct = obj ? text(obj.hint ?? obj.adjustmentHint ?? obj.adjustment_hint ?? rules?.hint) : "";
+      if (direct) return direct;
+      const nested = record(obj?.mostRestrictiveRule ?? obj?.most_restrictive_rule ?? rules?.mostRestrictiveRule ?? rules?.most_restrictive_rule);
+      return nested ? text(nested.suggestion) : "";
+    })(),
     pool,
     windowsSupported,
     window,
@@ -332,6 +346,22 @@ export function shouldFallbackTodayToWeek(window: PickWindow, picks: WeeklyPicks
   const todayCount = picks.todayPickCount ?? picks.windows?.today.pickCount ?? (picks.window === "today" ? picks.picks.length : null);
   const weekCount = picks.weekPickCount ?? picks.windows?.week.pickCount ?? 0;
   return todayCount === 0 && (weekCount > 0 || picks.picks.length > 0);
+}
+
+/** Pick the first non-empty day window when initial load lands on a 0-pick window. */
+export function firstNonEmptyPickWindow(current: PickWindow, picks: WeeklyPicks | null): PickWindow | null {
+  if (!picks?.windowsSupported) return null;
+  const counts: Record<PickWindow, number | null> = {
+    today: picks.todayPickCount ?? picks.windows?.today.pickCount ?? (picks.window === "today" ? picks.picks.length : null),
+    tomorrow: picks.tomorrowPickCount ?? picks.windows?.tomorrow.pickCount ?? (picks.window === "tomorrow" ? picks.picks.length : null),
+    week: picks.weekPickCount ?? picks.windows?.week.pickCount ?? (picks.window === "week" ? picks.picks.length : null),
+  };
+  if ((counts[current] ?? 0) > 0) return null;
+  const order: PickWindow[] = ["today", "tomorrow", "week"];
+  for (const candidate of order) {
+    if (candidate !== current && (counts[candidate] ?? 0) > 0) return candidate;
+  }
+  return null;
 }
 
 /** Week label from the API, else the race dates on the picks, else the next seven Utah days. */
