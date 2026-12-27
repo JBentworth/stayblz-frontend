@@ -32,7 +32,7 @@ test("Stayblz Racing Challenge leaderboard shows the pool, divisions, podium, an
   await expect(page.getByText("Standings update automatically from Stayblz race results throughout the year.")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Full Year 2026" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Horses", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tab", { name: "2YO Colts & Geldings" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "All Divisions" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /My Barn Foose Cartel/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /My Barn Foose Cartel/ })).toContainText("pts to Top 10");
