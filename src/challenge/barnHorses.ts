@@ -137,9 +137,84 @@ export function mergeBarnPicks(
   return picks;
 }
 
-async function readJson(path: string, signal?: AbortSignal): Promise<unknown> {
+/** Show the picker search box only when the list is long enough to need it. */
+export const PICKER_SEARCH_THRESHOLD = 8;
+
+function foldSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/** Match a picker search against the horse name and the real details shown on its card. */
+export function filterBarnPicks<T extends Pick<BarnPickHorse, "horseName" | "sex" | "breed" | "sireName" | "damName" | "foalYear" | "ageCategory">>(picks: T[], query: string): T[] {
+  const words = foldSearch(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return picks;
+  return picks.filter((horse) => {
+    const haystack = foldSearch(
+      [
+        horse.horseName,
+        horse.sex,
+        horse.breed,
+        horse.sireName,
+        horse.damName,
+        horse.foalYear ? String(horse.foalYear) : "",
+        divisionLabelFromSex(horse.sex, horse.ageCategory),
+      ].join(" "),
+    );
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+/** Short, real-data line under a picker horse name, e.g. "Foaled 2024". Empty when unknown. */
+export function pickerFoaledLabel(foalYear: number | null): string {
+  return foalYear ? `Foaled ${foalYear}` : "";
+}
+
+async function readJson(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<unknown> {
   const { api } = await import("../api");
-  return api.get<unknown>(path, { signal, cache: "no-store" });
+  return api.get<unknown>(path, { signal, cache: "no-store", ...(headers ? { headers } : {}) });
+}
+
+/**
+ * `/api/inventory` is scoped to one stable through `X-Stayblz-Stable`. Without that header the
+ * backend answers 403 `stable_required`, so the nomination picker only asks for barn inventory
+ * once it knows a stable the member belongs to. Returns "" when there is none.
+ */
+export function pickInventoryStableId(stables: unknown, savedId = ""): string {
+  if (!Array.isArray(stables)) return "";
+  const ids = stables
+    .map((row) => (row && typeof row === "object" ? text((row as Record<string, unknown>).id) : ""))
+    .filter(Boolean);
+  if (savedId && ids.includes(savedId)) return savedId;
+  return ids[0] ?? "";
+}
+
+function savedStableId(userId: string): string {
+  if (!userId) return "";
+  try {
+    return localStorage.getItem(`stayblz.stable.${userId}`) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+async function inventoryStableId(signal?: AbortSignal): Promise<string> {
+  try {
+    const body = (await readJson("/api/workspaces", signal)) as { stables?: unknown };
+    let userId = "";
+    try {
+      const { cachedUserSnapshot } = await import("../sessionHint");
+      userId = cachedUserSnapshot()?.id ?? "";
+    } catch {
+      userId = "";
+    }
+    return pickInventoryStableId(body?.stables, savedStableId(userId));
+  } catch {
+    return "";
+  }
 }
 
 /** Load the signed-in member's horses from My horses and barn inventory. Empty on failure. */
@@ -163,12 +238,16 @@ export async function fetchBarnHorses(signal?: AbortSignal): Promise<Array<Omit<
     /* My horses is optional; inventory or the nomination catalog can still fill the picker. */
   }
 
-  try {
-    const inventory = (await readJson("/api/inventory", signal)) as { items?: unknown[] };
-    for (const row of inventory?.items ?? []) add(barnHorseFromInventory(row));
-  } catch {
-    /* Barn inventory is optional for owners who only keep horses on My horses. */
+  const stableId = await inventoryStableId(signal);
+  if (stableId && !signal?.aborted) {
+    try {
+      const inventory = (await readJson("/api/inventory", signal, { "X-Stayblz-Stable": stableId })) as { items?: unknown[] };
+      for (const row of inventory?.items ?? []) add(barnHorseFromInventory(row));
+    } catch {
+      /* Barn inventory is optional for owners who only keep horses on My horses. */
+    }
   }
+  /* No stable: skip barn inventory entirely instead of sending an un-scoped request that 403s. */
 
   return found;
 }

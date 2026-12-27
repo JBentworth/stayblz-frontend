@@ -4,7 +4,7 @@ import { fetchChallengeConfig, fetchMySignatures, fetchNominationCatalog, fetchP
 import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from "./foundingSlots";
 import { poolSplitCopy } from "./poolSplit";
 import MaresBredCalculator from "./MaresBredCalculator";
-import { ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, mergeBarnPicks, type BarnPickHorse } from "./barnHorses";
+import { PICKER_SEARCH_THRESHOLD, ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, filterBarnPicks, mergeBarnPicks, pickerFoaledLabel, type BarnPickHorse } from "./barnHorses";
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
 import ChallengeSubnav from "./ChallengeSubnav";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
@@ -66,10 +66,15 @@ export default function NominationPage() {
   const [complianceNote, setComplianceNote] = useState("");
   const [manualMode, setManualMode] = useState(false);
   const [maresBred, setMaresBred] = useState(DEFAULT_MARES_BRED);
+  const [pickQuery, setPickQuery] = useState("");
   const [quote, setQuote] = useState<PricingQuote | null>(null);
 
   const fees = config ?? MOCK_FEES;
   const picks = barnHorses;
+  const visiblePicks = useMemo(
+    () => (picks.length > PICKER_SEARCH_THRESHOLD ? filterBarnPicks(picks, pickQuery) : picks),
+    [picks, pickQuery],
+  );
   const noSiresEnrolled = Boolean((slots && slots.filled === 0) || (catalog && catalog.slots.length === 0));
 
   const applyPick = (horse: BarnPickHorse, nextCatalog: NominationCatalog | null) => {
@@ -466,29 +471,78 @@ export default function NominationPage() {
                 </div>
               ) : null}
               <div className="sq-horse-picks" aria-label="Pick from My Horses">
-                <h3>Pick from My Horses</h3>
-                {picks.length ? (
-                  <div className="sq-horse-pick-grid">
-                    {picks.map((horse) => (
-                      <button
-                        key={horse.horseId}
-                        type="button"
-                        className={`sq-horse-pick${horse.horseId === horseId && !manualMode ? " is-on" : ""}`}
-                        onClick={() => pickHorse(horse.horseId)}
-                        disabled={horse.alreadyNominated || !horse.eligibleToNominate}
-                        aria-pressed={horse.horseId === horseId && !manualMode}
-                      >
-                        <strong>{horse.horseName}</strong>
-                        <HorsePedigreeLine horse={horse} />
-                        <span>
-                          {horse.sex || "Sex not listed"} · {divisionLabelFromSex(horse.sex, horse.ageCategory)}
-                          {horse.breed ? ` · ${horse.breed}` : ""}
-                        </span>
-                        <span className="sq-row-sub">{horse.horseId}</span>
-                        {horse.alreadyNominated ? <span>Already nominated</span> : null}
+                <div className="sq-horse-picks-head">
+                  <h3>Pick from My Horses</h3>
+                  {picks.length ? (
+                    <span className="sq-horse-picks-count">
+                      {picks.length} {picks.length === 1 ? "horse" : "horses"}
+                    </span>
+                  ) : null}
+                </div>
+                {picks.length > PICKER_SEARCH_THRESHOLD ? (
+                  <div className="sq-horse-pick-search">
+                    <input
+                      type="search"
+                      value={pickQuery}
+                      onChange={(event) => setPickQuery(event.target.value)}
+                      placeholder="Search by name, sire, dam, or breed"
+                      aria-label="Search your horses"
+                      autoComplete="off"
+                    />
+                    {pickQuery.trim() ? (
+                      <button type="button" className="sq-horse-pick-clear" onClick={() => setPickQuery("")}>
+                        Clear
                       </button>
-                    ))}
+                    ) : null}
                   </div>
+                ) : null}
+                {picks.length ? (
+                  visiblePicks.length ? (
+                    <>
+                      {pickQuery.trim() ? (
+                        <p className="sq-pool-sub sq-horse-pick-status" role="status">
+                          Showing {visiblePicks.length} of {picks.length} horses
+                        </p>
+                      ) : null}
+                      <div className={`sq-horse-pick-grid${picks.length > PICKER_SEARCH_THRESHOLD ? " is-scroll" : ""}`}>
+                        {visiblePicks.map((horse) => {
+                          const on = horse.horseId === horseId && !manualMode;
+                          const foaled = pickerFoaledLabel(horse.foalYear);
+                          const unavailable = horse.alreadyNominated
+                            ? "Already nominated"
+                            : !horse.eligibleToNominate
+                              ? "Not eligible this quarter"
+                              : "";
+                          return (
+                            <button
+                              key={horse.horseId}
+                              type="button"
+                              className={`sq-horse-pick${on ? " is-on" : ""}`}
+                              onClick={() => pickHorse(horse.horseId)}
+                              disabled={horse.alreadyNominated || !horse.eligibleToNominate}
+                              aria-pressed={on}
+                            >
+                              <span className="sq-horse-pick-top">
+                                <strong>{horse.horseName}</strong>
+                                {on ? <span className="sq-horse-pick-badge is-selected">Selected</span> : null}
+                              </span>
+                              <HorsePedigreeLine horse={horse} />
+                              <span className="sq-horse-pick-meta">
+                                {[foaled, horse.sex, divisionLabelFromSex(horse.sex, horse.ageCategory), horse.breed]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                              {unavailable ? <span className="sq-horse-pick-badge is-muted">{unavailable}</span> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="sq-pool-sub" role="status">
+                      No horses match “{pickQuery.trim()}”. Try another name, or enter the details manually below.
+                    </p>
+                  )
                 ) : (
                   <p className="sq-pool-sub">No horses are in My horses yet. Enter the details manually below.</p>
                 )}
@@ -532,7 +586,7 @@ export default function NominationPage() {
                 </>
               ) : selectedPick || horseName ? (
                 <p className="sq-pool-sub">
-                  Selected {horseName || selectedPick?.horseName} · {horseId}
+                  Selected {horseName || selectedPick?.horseName}
                   {horseSex ? ` · ${horseSex}` : ""}
                   {ageCategory ? ` · ${divisionLabelFromSex(horseSex, ageCategory)}` : ""}
                   {sireName ? ` · sire ${sireName}` : ""}
