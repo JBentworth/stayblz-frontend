@@ -1,3 +1,9 @@
+# Entries & Results close/back navigation and scroll spot
+
+Before merge, main was a0f060998bd1da23e964a04bd5f646c95b721988. After a squash-merge, git revert -m 1 <squash-sha> restores `FormFav.tsx` keeping open meetings and races only in local React state (no history entry, no scroll restoration) and `ResultsView.tsx` opening tracks with `replace: true`, where header/browser Back sent users back to `/dashboard`. No schema, flag, or production data change.
+
+Rollback SHA: a0f060998bd1da23e964a04bd5f646c95b721988.
+
 # Mobile header Invite button blank pill
 
 Before merge, main was d0c82ea2cf4b6ac2a3d6684a578d72523ee73bbf. After a squash-merge, git revert -m 1 <squash-sha> restores the header Invite button whose phone rule hid every span, so at <=520px it showed as an empty narrow vertical pill. No schema, flag, or production data change.
