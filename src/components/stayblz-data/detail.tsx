@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Modal from "../Modal";
 import { Icon } from "../community/ui";
 
@@ -33,10 +33,25 @@ export function useDetail<T>(load: () => Promise<T>) {
   return { ...state, retry: () => setAttempt((n) => n + 1) };
 }
 
-export function DetailShell({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function DetailShell({
+  label,
+  onClose,
+  children,
+  toolbar,
+  barRef,
+}: {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** SB-089: controls shown at the left of the sticky close bar (race prev/next). */
+  toolbar?: ReactNode;
+  /** SB-089: the sticky close bar, so the race dialog can find its own (portalled) modal to scroll it. */
+  barRef?: RefObject<HTMLDivElement>;
+}) {
   return (
     <Modal label={label} onClose={onClose} className="sd-modal gx-layer hp-modal">
-      <div className="modal-close-bar">
+      <div ref={barRef} className={toolbar ? "modal-close-bar has-toolbar" : "modal-close-bar"}>
+        {toolbar}
         <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
           <Icon.Close />
         </button>
