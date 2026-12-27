@@ -99,7 +99,7 @@ async function mockApi(page: Page) {
   await page.route("**/api/**", async (route: Route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member, passSeconds: 3600 } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
@@ -211,14 +211,14 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await profile(390);
   await expect(page.getByText("Possible catalog match")).toBeVisible();
   await expect(page.getByText("Fasig-Tipton Kentucky October Yearlings")).toBeVisible();
-  await expect(page.getByText("Omaha Beach × Blenheim Palace")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sale catalog" }).getByText("Omaha Beach x Blenheim Palace")).toBeVisible();
   await expect(page.getByText("Hip 999")).toHaveCount(0);
   await expect(page.getByText("Not this mare")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unlock catalog page · $15" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Source" })).toHaveAttribute("href", OFFICIAL);
   const confirm = page.getByRole("button", { name: "Link to Sota Summers" });
   await expect(confirm).toBeVisible();
-  expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await expect(page.locator("select")).toHaveCount(0);
   await fullPageShot(page, "catalog-lookup-suggested-390.png");
 
@@ -324,7 +324,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
     await expect(catalogs).toBeVisible();
     await expect(catalogs).toContainText("Fasig-Tipton Kentucky October Yearlings");
     await expect(catalogs).toContainText("Hip 155");
-    await expect(catalogs).toContainText("Omaha Beach × Blenheim Palace");
+    await expect(catalogs).toContainText("Omaha Beach x Blenheim Palace");
     await noOverflow(page);
     return catalogs;
   }

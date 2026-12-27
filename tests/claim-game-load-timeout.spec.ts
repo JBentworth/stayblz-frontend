@@ -1,6 +1,6 @@
 /**
- * SB-054: Claim Game loads give up after the 8s data timeout and offer Retry.
- * Fixture horses only.
+ * Claim Game should open when status or picks are slow but successful.
+ * Retry appears only after the server actually fails. Fixture horses only.
  */
 import { expect, test, type Page, type Route } from "@playwright/test";
 
@@ -18,13 +18,15 @@ const pick = {
 };
 
 type Hold = "status" | "picks" | "preferences" | "none";
+type Fail = "status" | "none";
 
-async function install(page: Page, hold: Hold = "none") {
+async function install(page: Page, hold: Hold = "none", fail: Fail = "none") {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   let hang = hold;
+  let failing = fail;
   const picksStarted: string[] = [];
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route: Route) => {
@@ -37,6 +39,7 @@ async function install(page: Page, hold: Hold = "none") {
     if (path === "/api/updates") return json({ updates: [], pinned: [], hasMore: false, signedIn: true });
     if (path === "/api/messages/unread") return json({ personal: 0, team: 0, requests: 0 });
     if (path === "/api/ai/status") return json({ available: false });
+    if (path === "/api/health") return json({ ok: true });
     if (path === "/api/stayblz-data/formfav/status") return json({ enabled: true });
     if (path === "/api/stayblz-data/formfav/overview") {
       return json({
@@ -56,6 +59,9 @@ async function install(page: Page, hold: Hold = "none") {
     if (path === "/api/my-racing/race-watch") return json({ horses: [], building: false, updatedAt: null });
     if (path === "/api/public/racing-overview") return json({ sections: { notes: [] }, fetchedAt: "2026-12-25T06:00:00Z" });
     if (path === "/api/claim-game/status") {
+      if (failing === "status") {
+        return route.fulfill({ status: 503, json: { error: "Stayblz is busy right now." } });
+      }
       if (hang === "status") await held;
       return json({ available: true, hasAccess: true, hasConsent: true, hasPaymentMethod: true, complimentary: false });
     }
@@ -78,6 +84,9 @@ async function install(page: Page, hold: Hold = "none") {
       hang = "none";
       release();
     },
+    recover: () => {
+      failing = "none";
+    },
   };
 }
 
@@ -98,32 +107,45 @@ test("dashboard Claim Game widget times out and Retry reloads the standouts", as
   await expect(widget.getByText("Timeout Standout")).toBeVisible();
 });
 
-test("Claim Game page treats a status timeout as an error with Retry", async ({ page }) => {
+test("Claim Game still opens when status takes longer than 8 seconds", async ({ page }) => {
   test.setTimeout(30_000);
   const api = await install(page, "status");
-  await page.goto("/claim-game");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/claim-game?tab=targets");
   await expect(page.getByText("Opening Claim Game…")).toBeVisible();
+  await page.waitForTimeout(9_000);
+  await expect(page.getByRole("heading", { name: "Claim Game didn't open" })).toHaveCount(0);
+  await expect(page.getByText("Slow connection")).toHaveCount(0);
+  api.release();
+  await expect(page.getByRole("heading", { name: "My Targets" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Claim Game didn't open" })).toHaveCount(0);
+  await expect(page.getByText("Can't reach Stayblz")).toHaveCount(0);
+});
+
+test("Claim Game shows Retry only after status is unavailable, then Retry opens the board", async ({ page }) => {
+  test.setTimeout(30_000);
+  const api = await install(page, "none", "status");
+  await page.goto("/claim-game");
   await expect(page.getByRole("heading", { name: "Claim Game didn't open" })).toBeVisible({ timeout: 12_000 });
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(page.getByText("Opening Claim Game…")).toHaveCount(0);
 
-  api.release();
+  api.recover();
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByText("Timeout Standout")).toBeVisible();
 });
 
-test("weekly picks time out with Retry instead of spinning", async ({ page }) => {
+test("weekly picks still open when the picks read takes longer than 8 seconds", async ({ page }) => {
   test.setTimeout(30_000);
   const api = await install(page, "picks");
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/claim-game");
   await expect(page.getByText("Loading this week's picks…")).toBeVisible();
-  const alert = page.getByRole("alert");
-  await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByText("Loading this week's picks…")).toHaveCount(0);
-
+  await page.waitForTimeout(9_000);
+  await expect(page.getByRole("heading", { name: "Claim Game didn't open" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   api.release();
-  await alert.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("Timeout Standout")).toBeVisible();
 });
 

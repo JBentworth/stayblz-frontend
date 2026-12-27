@@ -203,7 +203,7 @@ test("a dropped catalog search keeps checking instead of an empty match", async 
   await page.screenshot({ path: `${ART}/catalog-retest-checking-390.png`, animations: "disabled" });
 });
 
-test("the notification note pads the page by the space it covers", async ({ page }) => {
+test("the notification note stays in the page flow and clear of catalog content", async ({ page }) => {
   await page.addInitScript(() => {
     if (!("Notification" in window)) return;
     try {
@@ -216,24 +216,22 @@ test("the notification note pads the page by the space it covers", async ({ page
   for (const width of [390, 1280] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/auction/catalog/built");
-    const note = page.locator(".brief-notice");
-    await expect(note).toBeVisible({ timeout: 8000 });
-    const covered = await page.evaluate(() => {
-      const host = document.getElementById("corner-notes");
-      const main = document.querySelector(".gx-main");
-      if (!host || !main) return { pad: 0, need: 1 };
-      const box = host.getBoundingClientRect();
-      const pad = parseFloat(getComputedStyle(main).paddingBottom);
-      return { pad, need: window.innerHeight - box.top };
-    });
-    expect(covered.pad).toBeGreaterThanOrEqual(covered.need - 1);
+    const note = page.getByRole("note", { name: "Turn on notifications" });
+    await expect(note).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator("#shell-note-slot").getByRole("note", { name: "Turn on notifications" })).toBeVisible();
+    await expect(page.locator(".brief-notice")).toHaveCount(0);
+    expect(await note.evaluate((node) => getComputedStyle(node).position)).not.toBe("fixed");
     const clear = await page.evaluate(() => {
-      const host = document.getElementById("corner-notes");
-      const last = document.querySelector(".sc-home-houses");
-      const scroller = document.scrollingElement;
-      if (!host || !last || !scroller) return false;
-      scroller.scrollTop = scroller.scrollHeight;
-      return last.getBoundingClientRect().bottom <= host.getBoundingClientRect().top + 8;
+      const noteEl = document.querySelector("#shell-note-slot .page-note");
+      const content = document.querySelector(".gx-content");
+      const houses = document.querySelector(".sc-home-houses");
+      if (!noteEl || !content) return false;
+      const noteBox = noteEl.getBoundingClientRect();
+      const contentBox = content.getBoundingClientRect();
+      const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      if (overlaps(noteBox, contentBox)) return false;
+      if (houses && overlaps(noteBox, houses.getBoundingClientRect())) return false;
+      return noteBox.bottom <= contentBox.top + 1;
     });
     expect(clear).toBe(true);
     await page.screenshot({ path: `${ART}/catalog-retest-note-${width}.png`, animations: "disabled" });

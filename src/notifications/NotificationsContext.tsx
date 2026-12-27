@@ -22,7 +22,7 @@ import {
 import { viewingChat } from "./viewing";
 import { onPresenceChange, presenceState } from "./presence";
 import { claimUnreadPoll, releaseUnreadPoll, setUnreadPollAbort, unreadPollIsOwner } from "./unreadPoll";
-import { afterShellIdle } from "../shellIdle";
+import { afterShellBadgeIdle } from "../shellIdle";
 
 /**
  * Notifications for the whole site: Stayblz Chat (messages, mentions, replies, reactions, requests, friends, groups),
@@ -229,25 +229,25 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
     const c = new AbortController();
     setLoadError("");
-    const stopIdle = afterShellIdle(() => {
-      if (c.signal.aborted) return;
-      notifyApi
-        .settings(c.signal)
-        .then((d) => {
-          if (c.signal.aborted) return;
-          setSettings(d.settings);
-          setCategories(Array.isArray(d.categories) ? d.categories : []);
-          setPushInfo(d.push);
-        })
-        .catch((e) => !c.signal.aborted && setLoadError(e instanceof Error ? e.message : "Notification settings couldn't be loaded."));
-      notifyApi
-        .alerts(c.signal)
-        .then((d) => {
-          if (c.signal.aborted || !Array.isArray(d?.items)) return;
-          setChatAlerts(d.items);
-          setAlertsUnread(d.unread ?? 0);
-        })
-        .catch(() => undefined);
+    const stopIdle = afterShellBadgeIdle(() => {
+    if (c.signal.aborted) return;
+    notifyApi
+      .settings(c.signal)
+      .then((d) => {
+        if (c.signal.aborted) return;
+        setSettings(d.settings);
+        setCategories(Array.isArray(d.categories) ? d.categories : []);
+        setPushInfo(d.push);
+      })
+      .catch((e) => !c.signal.aborted && setLoadError(e instanceof Error ? e.message : "Notification settings couldn't be loaded."));
+    notifyApi
+      .alerts(c.signal)
+      .then((d) => {
+        if (c.signal.aborted || !Array.isArray(d?.items)) return;
+        setChatAlerts(d.items);
+        setAlertsUnread(d.unread ?? 0);
+      })
+      .catch(() => undefined);
     });
     return () => {
       stopIdle();
@@ -467,7 +467,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       soonTimer = window.setTimeout(load, 250);
     };
     pollSoon.current = soon;
-    idleStop = afterShellIdle(() => {
+    idleStop = afterShellBadgeIdle(() => {
       if (!stopped && unreadPollIsOwner(pollOwner)) void load();
     });
     // Opening an unread chat: one fewer straight away (the check that follows brings the server's exact numbers).
@@ -480,7 +480,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       if (!document.hidden) return soon();
       // Going to the background: stop waiting, and tell the server once that you're away.
       inflight?.abort();
-      void api.get(`/api/messages/unread?presence=idle`).catch(() => undefined);
+      void api.get(`/api/messages/unread?presence=idle`, { background: true }).catch(() => undefined);
       schedule();
     };
     // Going idle or coming back: check in now so friends see Away / Online without waiting.

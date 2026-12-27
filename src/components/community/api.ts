@@ -251,6 +251,9 @@ export type Post = {
     breed: string;
     status: HorseStatus;
     coverImageId: string | null;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
     /** Live photos and videos (main picture first, at most 5) and how many there are in all. */
     media?: HorseMedia[];
     mediaCount?: number;
@@ -274,6 +277,9 @@ export type SearchResults = {
     coverImageId: string | null;
     owner: { id: string; name: string };
     mine: boolean;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
   }[];
 };
 export type Settings = { headline: string; inventoryVisibility: Visibility; showEarnings: boolean; listed: boolean };
@@ -297,6 +303,8 @@ export type HorseInput = {
   coverDate?: string;
   description: string;
   visibility: HorseVisibility;
+  /** Optional papers number. AI Fill can populate it when the lookup returns one. */
+  registrationNumber?: string;
 };
 export type RecordInput = {
   raceDate: string;
@@ -320,7 +328,8 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 };
 
 export const community = {
-  me: (opts?: { cache?: RequestCache }) => api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
+  me: (opts?: { cache?: RequestCache; background?: boolean }) =>
+    api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
   search: (text: string, signal?: AbortSignal) => api.get<SearchResults>(`${BASE}/search${q({ q: text })}`, { signal }),
   saveSettings: (changes: Partial<Settings>) => api.patch<{ settings: Settings }>(`${BASE}/me/settings`, changes),
 

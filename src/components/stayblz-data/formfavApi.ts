@@ -17,6 +17,8 @@ export interface MeetingRace extends RacePurseFields {
   conditions?: string | null;
   wagers?: string | null;
   surface?: string | null;
+  sexRestriction?: string | null;
+  sex_restriction?: string | null;
 }
 export interface Meeting {
   /** The day, code and time zone FormFav lists this meeting under (needed to open its races). */
@@ -66,6 +68,7 @@ export interface Runner extends RacePurseFields {
   sex: string | null;
   sire: string | null;
   dam: string | null;
+  damSire?: string | null;
   careerPrizeMoney: string | null;
   form: string | null;
   last20Starts: string | null;
@@ -98,6 +101,8 @@ export interface RaceForm extends RacePurseFields {
   conditions?: string | null;
   wagers?: string | null;
   surface?: string | null;
+  sexRestriction?: string | null;
+  sex_restriction?: string | null;
 }
 export interface Predictions {
   confidence: string | null;
@@ -268,6 +273,9 @@ export interface HorseRow {
   } | null;
   jockey: string | null;
   trainer: string | null;
+  sire?: string | null;
+  dam?: string | null;
+  damSire?: string | null;
 }
 export interface HorseStart {
   date: string;
@@ -434,7 +442,7 @@ function withSignal<T>(load: Promise<T>, signal?: AbortSignal): Promise<T> {
 }
 
 export const formFav = {
-  status: () => api.get<{ enabled: boolean }>(`${base}/status`),
+  status: (fresh = false) => api.get<{ enabled: boolean }>(`${base}/status`, fresh ? { cache: "reload" } : undefined),
   meetings: (q: MeetingsQuery, signal?: AbortSignal) =>
     api.get<Meetings>(
       `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: q.countries.join(",") })}`,
@@ -457,7 +465,8 @@ export const formFav = {
   horse: (name: string, code: IndexCode, signal?: AbortSignal) => api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`, { signal }),
   people: (kind: "jockey" | "trainer", p: ListParams, signal?: AbortSignal) =>
     api.get<ListPage<PersonRow>>(`${base}/people?${qs({ kind })}&${listQs(p)}`, { signal }),
-  overview: (q: { track?: string }, signal?: AbortSignal) => api.get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal, timeoutMs: 30_000 }),
+  overview: (q: { track?: string }, signal?: AbortSignal, fresh = false) =>
+    api.get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal, timeoutMs: 30_000, cache: fresh ? "reload" : undefined }),
   runner: (id: number) => api.get<RunnerStats>(`${base}/runner/${id}`),
   trackBias: (slug: string, code?: RaceCode, country?: string) =>
     api.get<TrackBias>(`${base}/track-bias/${encodeURIComponent(slug)}?${qs({ race_code: code, country })}`),

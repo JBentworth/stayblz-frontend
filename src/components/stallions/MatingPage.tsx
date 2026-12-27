@@ -12,6 +12,7 @@ import { directoryPath, directoryTitle, isKnownBreed } from "./breeds";
 import { breedLabel, feeText, regionLabel, takesRequests } from "./options";
 import { PhotoCredit, sourcedStallionPhoto } from "./listing";
 import { StallionPhoto } from "./StallionCard";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer } from "./StallionsNav";
 import type { MareDraft, Match, MatingReport, SavedMare, StallionProfile } from "./types";
 
@@ -218,6 +219,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
                   <small>
                     {feeText(stallion)} · {regionLabel(stallion.region)}
                   </small>
+                  <StallionPricingDisclaimer />
                 </div>
                 <button type="button" className="st-link" onClick={() => setParams({}, { replace: true })}>
                   Check every stallion instead
@@ -379,6 +381,7 @@ export default function MatingPage({ signedIn }: { signedIn: boolean }) {
 
       {matches && (
         <section className={`st-panel gx-glass st-result${busy ? " is-checking" : ""}`} aria-label="Every stallion for this mare" aria-busy={busy}>
+          <StallionPricingDisclaimer variant="banner" />
           <div className="st-panel-head">
             <h2 className="st-panel-title">
               {matches.mareName} with {matches.total} {matches.total === 1 ? "stallion" : "stallions"}

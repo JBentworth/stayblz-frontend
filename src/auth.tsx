@@ -25,11 +25,14 @@ import {
 import { markPass } from "./passClock";
 import { startSessionKeeper, stopSessionKeeper } from "./sessionKeeper";
 
-/** Startup session checks give up quickly so a stalled phone socket cannot pin the splash. */
-const STARTUP_TIMEOUT_MS = 5_000;
-/** Even a cached older boot.js with no abort must not leave auth waiting forever. */
-const PRIMED_WAIT_MS = 4_500;
-const STARTUP_RETRY_WAITS = [400, 800, 1600];
+/** Startup session checks wait long enough for a slow auth answer instead of aborting and retrying. */
+const STARTUP_TIMEOUT_MS = 20_000;
+const STARTUP_RETRY_WAITS = [400, 800];
+
+type SessionRestore = { user: User; passSeconds?: number };
+
+/** One in-flight startup session check for the whole page, including React StrictMode remounts. */
+let sessionRestoreFlight: Promise<SessionRestore> | null = null;
 
 interface AuthState {
   user: User | null;
@@ -37,38 +40,97 @@ interface AuthState {
   /** True while the startup /api/auth/session check is still in flight. */
   restoring: boolean;
   restoreError: string;
+  /** True after the person asked to open log in from the reconnect screen. */
+  preferLogin: boolean;
   login: (username: string, password: string, remember?: boolean) => Promise<User>;
   /** A passkey (or any in-page sign-in) already set the session cookie. */
   finishSignIn: (user: User, token?: string | null) => void;
   /** Signs out this device, or every device when `everywhere` is true. */
   logout: (everywhere?: boolean) => Promise<void>;
   acceptUser: (user: User | null) => void;
+  /** Re-runs the startup session check after a transient restore failure. */
+  retryRestore: () => void;
+  /** Leave the reconnect screen and open log in, without treating the last hint as signed out. */
+  chooseDifferentAccount: () => void;
 }
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
-function waitForPrimed<T>(asked: Promise<T | null>, ms: number): Promise<T | null> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      resolve(null);
-    }, ms);
-    asked.then(
-      (value) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        resolve(value);
-      },
-      () => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        resolve(null);
-      },
-    );
+function pause(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms);
   });
+}
+
+function isAbort(error: unknown) {
+  return Boolean(error && typeof error === "object" && "name" in error && (error as { name?: string }).name === "AbortError");
+}
+
+/** A restart or dropped socket can be retried. A timeout or abort must not start a second overlapping check. */
+function waking(error: unknown) {
+  if (!(error instanceof ApiError) || error.code === "timeout") return false;
+  return (
+    error.status === 0 ||
+    error.code === "server_unavailable" ||
+    error.status === 502 ||
+    error.status === 503 ||
+    error.status === 504
+  );
+}
+
+const RESTORE_ERROR =
+  "We couldn't reach Stayblz to check your sign-in. Wait a moment and reload, or log in again.";
+
+async function checkSession(): Promise<SessionRestore> {
+  // public/boot.js may have asked already, while the app was downloading. Wait for that same request.
+  const asked = primedSession<{ user?: User; passSeconds?: number; signedOut?: boolean }>();
+  if (asked) {
+    const early = await asked;
+    usedPrimedSession();
+    if (early?.user) return { user: early.user, passSeconds: early.passSeconds };
+    // It already asked (and renewed if it could), and the server said "signed out": that answer is final.
+    if (early?.signedOut) throw new ApiError(401, "Sign in to continue.");
+  }
+  // One question that renews an ended pass itself and answers {user: null} when signed out: no 401 in the
+  // console on every visit (QA report, 2026-12-10).
+  let answer: { user?: User | null; passSeconds?: number } | undefined;
+  try {
+    answer = await api.post<{ user?: User | null; passSeconds?: number }>("/api/auth/session", {}, {
+      timeoutMs: STARTUP_TIMEOUT_MS,
+    });
+  } catch (error) {
+    // An API from before this change (404 during a release) or a failed answer: ask the old way below.
+    // A timeout or no network (status 0) is not asked twice.
+    if (isAbort(error) || !(error instanceof ApiError) || error.status < 400) throw error;
+  }
+  if (answer?.user) return { user: answer.user, passSeconds: answer.passSeconds };
+  if (answer?.user === null) throw new ApiError(401, "Sign in to continue.");
+  try {
+    return await api.get<{ user: User }>("/api/auth/me", { timeoutMs: STARTUP_TIMEOUT_MS });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    return api.post<{ user: User }>("/api/auth/refresh", {}, { timeoutMs: STARTUP_TIMEOUT_MS });
+  }
+}
+
+async function restoreSessionOnce(): Promise<SessionRestore> {
+  if (!sessionRestoreFlight) {
+    sessionRestoreFlight = (async () => {
+      // A server that is restarting (a release takes a few seconds) gives no answer, or a proxy error page
+      // instead of our JSON. Keep trying for a short while instead of logging people out. A real answer
+      // from our API, even an error, is final.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await checkSession();
+        } catch (error) {
+          if (!waking(error) || attempt >= STARTUP_RETRY_WAITS.length) throw error;
+          await pause(STARTUP_RETRY_WAITS[attempt]);
+        }
+      }
+    })().finally(() => {
+      sessionRestoreFlight = null;
+    });
+  }
+  return sessionRestoreFlight;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -92,112 +154,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(() => sessionHint() !== "out" && !cached);
   const [restoring, setRestoring] = useState(() => sessionHint() !== "out");
   const [restoreError, setRestoreError] = useState("");
+  const [preferLogin, setPreferLogin] = useState(false);
   const epoch = useRef(0);
   const optimistic = useRef(!!cached);
-  useEffect(() => {
-    const controller = new AbortController();
-    const start = epoch.current;
-    // A server that is restarting (a release takes a few seconds) gives no answer, or a proxy error page
-    // instead of our JSON. Keep trying for a short while instead of logging people out. A real answer
-    // from our API, even an error, is final.
-    const waking = (error: unknown) =>
-      error instanceof ApiError &&
-      (error.status === 0 || error.code === "server_unavailable");
-    const pause = (ms: number) =>
-      new Promise<void>((resolve) => {
-        const timer = window.setTimeout(resolve, ms);
-        controller.signal.addEventListener("abort", () => {
-          window.clearTimeout(timer);
-          resolve();
-        });
-      });
-    // public/boot.js may have asked already, while the app was downloading.
-    async function check(): Promise<{ user: User; passSeconds?: number }> {
-      const asked = primedSession<{ user?: User; passSeconds?: number; signedOut?: boolean }>();
-      if (asked) {
-        const early = await waitForPrimed(asked, PRIMED_WAIT_MS);
-        usedPrimedSession();
-        if (early?.user) return { user: early.user, passSeconds: early.passSeconds };
-        // It already asked (and renewed if it could), and the server said "signed out": that answer is final.
-        if (early?.signedOut) throw new ApiError(401, "Sign in to continue.");
-      }
-      // One question that renews an ended pass itself and answers {user: null} when signed out: no 401 in the
-      // console on every visit (QA report, 2026-12-10).
-      let answer: { user?: User | null; passSeconds?: number } | undefined;
-      try {
-        answer = await api.post<{ user?: User | null; passSeconds?: number }>("/api/auth/session", {}, {
-          signal: controller.signal,
-          timeoutMs: STARTUP_TIMEOUT_MS,
-        });
-      } catch (error) {
-        // An API from before this change (404 during a release) or a failed answer: ask the old way below.
-        // A timeout or no network (status 0) is not asked twice.
-        if (controller.signal.aborted || !(error instanceof ApiError) || error.status < 400) throw error;
-      }
-      if (answer?.user) return { user: answer.user, passSeconds: answer.passSeconds };
-      if (answer?.user === null) throw new ApiError(401, "Sign in to continue.");
-      try {
-        return await api.get<{ user: User }>("/api/auth/me", {
-          signal: controller.signal,
-          timeoutMs: STARTUP_TIMEOUT_MS,
-        });
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
-        if (!(error instanceof ApiError) || error.status !== 401) throw error;
-        return api.post<{ user: User }>("/api/auth/refresh", {}, {
-          signal: controller.signal,
-          timeoutMs: STARTUP_TIMEOUT_MS,
-        });
-      }
-    }
-    async function restore() {
-      try {
-        let response: { user: User; passSeconds?: number } | undefined;
-        for (let attempt = 0; ; attempt++) {
-          try {
-            response = await check();
-            break;
-          } catch (error) {
-            if (controller.signal.aborted) return;
-            if (!waking(error) || attempt >= STARTUP_RETRY_WAITS.length) throw error;
-            await pause(STARTUP_RETRY_WAITS[attempt]);
-            if (controller.signal.aborted) return;
-          }
-        }
-        if (!controller.signal.aborted && epoch.current === start) {
+  const applyRestore = useCallback(
+    (start: number, cancelled: () => boolean) => {
+      void restoreSessionOnce()
+        .then((response) => {
+          if (cancelled() || epoch.current !== start) return;
           rememberSession(true);
           // Only a time the server gave (the /me fallback doesn't say): unknown = the keeper checks soon.
           if (typeof response.passSeconds === "number") markPass(response.passSeconds);
           setUser(response.user);
           optimistic.current = false;
-        }
-      } catch (error) {
-        const signedOut = error instanceof ApiError && error.status === 401;
-        // Only a real "not signed in" answer is remembered; a server we couldn't reach says nothing.
-        if (signedOut && !controller.signal.aborted && epoch.current === start) {
-          rememberSession(false);
-          setUser(null);
-          optimistic.current = false;
-        }
-        if (
-          !controller.signal.aborted &&
-          epoch.current === start &&
-          !signedOut &&
-          !optimistic.current
-        )
-          setRestoreError(
-            "We couldn't reach Stayblz to check your sign-in. Wait a moment and reload, or log in again.",
-          );
-      } finally {
-        if (!controller.signal.aborted) {
+          setRestoreError("");
+          setPreferLogin(false);
+        })
+        .catch((error: unknown) => {
+          if (cancelled() || epoch.current !== start) return;
+          const signedOut = error instanceof ApiError && error.status === 401;
+          // Only a real "not signed in" answer is remembered; a server we couldn't reach says nothing.
+          if (signedOut) {
+            rememberSession(false);
+            setUser(null);
+            optimistic.current = false;
+            setRestoreError("");
+            setPreferLogin(false);
+          } else if (!optimistic.current) {
+            setRestoreError(RESTORE_ERROR);
+          }
+        })
+        .finally(() => {
+          if (cancelled() || epoch.current !== start) return;
           setLoading(false);
           setRestoring(false);
-        }
-      }
-    }
-    void restore();
-    return () => controller.abort();
-  }, [setUser]);
+        });
+    },
+    [setUser],
+  );
+  useEffect(() => {
+    let cancelled = false;
+    applyRestore(epoch.current, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [applyRestore]);
+  const retryRestore = useCallback(() => {
+    setRestoring(true);
+    applyRestore(epoch.current, () => false);
+  }, [applyRestore]);
+  const chooseDifferentAccount = useCallback(() => {
+    setPreferLogin(true);
+  }, []);
   const finishSignIn = useCallback((next: User, token?: string | null) => {
     ++epoch.current;
     setToken(token ?? null);
@@ -205,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     markPass();
     setUser(next);
     setRestoreError("");
+    setPreferLogin(false);
     setLoading(false);
     setRestoring(false);
   }, [setUser]);
@@ -215,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // No markPass() here: saving a profile or "View as" returns the user but doesn't renew the pass.
     setUser(next);
     setRestoreError("");
+    setPreferLogin(false);
   }, [setUser]);
   // Signed in: renew the pass before it runs out. Signed out: stop.
   const signedInId = user?.id ?? "";
@@ -231,6 +241,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       restoring,
       restoreError,
+      preferLogin,
+      retryRestore,
+      chooseDifferentAccount,
       finishSignIn,
       login: async (username, password, remember = true) => {
         const start = ++epoch.current;
@@ -245,6 +258,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         markPass();
         setUser(response.user);
         setRestoreError("");
+        setPreferLogin(false);
         setRestoring(false);
         return response.user;
       },
@@ -261,10 +275,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(null);
         rememberSession(false);
         setUser(null);
+        setRestoreError("");
+        setPreferLogin(false);
       },
       acceptUser,
     }),
-    [user, loading, restoring, restoreError, acceptUser, finishSignIn],
+    [user, loading, restoring, restoreError, preferLogin, retryRestore, chooseDifferentAccount, acceptUser, finishSignIn],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

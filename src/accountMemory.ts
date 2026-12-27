@@ -5,7 +5,7 @@
  */
 const OWNER = "stayblz.account-owner";
 const SCOUT_RULES = "stayblz.claimGame.scoutRules";
-const SESSION_PREFIXES = ["stayblz.load.", "stayblz.ai.", "stayblz.breeding-agent.", "stayblz.tv-alert-pending"];
+const SESSION_PREFIXES = ["stayblz.load.", "stayblz.ai.", "stayblz.breeding-agent.", "stayblz.tv-alert-pending", "stayblz.listReturn", "stayblz.claimGame.entriesSearch", "stayblz.myHorses."];
 const LOCAL_KEYS = [
   "stayblz.signature",
   "stayblz.nominations.reminder-ui",

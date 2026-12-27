@@ -198,7 +198,7 @@ test("live but ended before playback: the page re-checks and shows off air", asy
   await expect(page.locator("video")).toHaveCount(0);
 });
 
-for (const width of [320, 375]) {
+for (const width of [320, 375, 390]) {
   test(`phone ${width}px: no overflow, player fills the width (inside the page margins) at 16:9`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await mockTv(page, {
@@ -212,7 +212,8 @@ for (const width of [320, 375]) {
     // The glass redesign keeps a small page margin on phones (no longer edge to edge).
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.width).toBeGreaterThanOrEqual(width - 32 - 68);
+    expect(box.width).toBeGreaterThanOrEqual(width - 28);
+    expect(Math.abs(box.x - (width - (box.x + box.width)))).toBeLessThanOrEqual(2);
     // The video area under the Live strip stays 16:9.
     const video = (await page.locator(".tvg-player").boundingBox())!;
     expect(Math.abs(video.height - (video.width * 9) / 16)).toBeLessThan(2);
@@ -556,11 +557,18 @@ test("live track that only allows YouTube: a link to watch it there", async ({ p
   await expect(page.locator(".tvg-screen iframe")).toHaveCount(0);
 });
 
-test("the featured broadcast stays behind the TV Pass even while tracks are live", async ({ page }) => {
-  await mockTv(page, { status: { ...LIVE_TRACKS, featured: true, title: "STAYBLZ special" }, playback: trackPlayback });
+test("the featured broadcast plays for free even while tracks are live", async ({ page }) => {
+  await mockTv(page, {
+    status: { ...LIVE_TRACKS, featured: true, title: "STAYBLZ special" },
+    playback: (url) =>
+      url.searchParams.get("channel")
+        ? trackPlayback(url)
+        : { status: 200, json: { url: "https://www.youtube-nocookie.com/embed/FEATlive0001?autoplay=1", title: "STAYBLZ special", kind: "embed", embeddable: true } },
+  });
   await stubYouTube(page);
   await page.goto("/tv");
-  await expect(page.locator(".tvg-screen iframe")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "STAYBLZ TV Pass" })).toHaveCount(0);
+  await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /FEATlive0001/);
   await page.getByRole("button", { name: "Watch live: Del Mar" }).click();
   await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /DMlive00001/);
 });

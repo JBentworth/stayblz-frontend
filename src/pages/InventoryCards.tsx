@@ -7,8 +7,11 @@ import type { Horse, HorseSex, HorseStatus } from "../components/community/api";
 import { stablePhotoUrl } from "../components/stablePhoto";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem } from "../types";
+import { inventoryVisitKey, peekVisit, rememberVisit } from "../visitCache";
+import { inventoryLinkLabel } from "../inventory/inventoryLinkLabel";
 import "../components/community/community-glass.css";
 import "../components/stable-glass.css";
+import "../inventory/link-my-horses.css";
 
 type Filter = "all" | "active" | "retired" | "client" | "stable";
 
@@ -84,10 +87,19 @@ function moneyLabel(cents: number) {
 }
 
 /** Stable inventory in the same card grid as My horses. */
-export default function InventoryCards({ listVersion = 0 }: { listVersion?: number }) {
+export default function InventoryCards({
+  listVersion = 0,
+  linkNotice = "",
+  onLinkHorses,
+}: {
+  listVersion?: number;
+  linkNotice?: string;
+  onLinkHorses?: () => void;
+}) {
   const api = useStableApi();
   const { active: stable } = useWorkspace();
-  const [items, setItems] = useState<InventoryItem[] | null>(null);
+  const cacheKey = stable?.id ? inventoryVisitKey(stable.id) : "";
+  const [items, setItems] = useState<InventoryItem[] | null>(() => (cacheKey ? peekVisit<InventoryItem[]>(cacheKey) ?? null : null));
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
@@ -103,15 +115,20 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
 
   useEffect(() => {
     const controller = new AbortController();
+    const held = cacheKey ? peekVisit<InventoryItem[]>(cacheKey) : undefined;
+    if (held) setItems(held);
     setError("");
     api
       .get<{ items: InventoryItem[] }>("/api/inventory", { signal: controller.signal })
       .then((data) => {
         if (!Array.isArray(data.items)) throw Error("Inventory response was invalid.");
-        if (!controller.signal.aborted) setItems(data.items);
+        if (!controller.signal.aborted) {
+          if (cacheKey) rememberVisit(cacheKey, data.items);
+          setItems(data.items);
+        }
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load inventory.");
+        if (!controller.signal.aborted && !held) setError(reason instanceof Error ? reason.message : "Could not load inventory.");
       });
     return () => controller.abort();
   }, [api, attempt]);
@@ -167,12 +184,20 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
           aria-label="Search inventory"
         />
         {canEdit && (
-          <button type="button" className="cm-btn cm-btn-primary" onClick={() => setEditing("new")}>
-            <Icon.Plus /> Add horse
-          </button>
+          <div className="sg-inventory-actions">
+            <button type="button" className="cm-btn cm-btn-primary" onClick={() => setEditing("new")}>
+              <Icon.Plus /> Add horse
+            </button>
+            {onLinkHorses && (
+              <button type="button" className="cm-btn inventory-link" onClick={onLinkHorses}>
+                Link from My horses
+              </button>
+            )}
+          </div>
         )}
         <span className="count">{filtered.length} of {items?.length ?? 0} records</span>
       </div>
+      {linkNotice ? <p className="inv-link-notice" role="status">{linkNotice}</p> : null}
       <div className="sg-filter-row" role="group" aria-label="Filter horses">
         {FILTERS.map((item) => (
           <button key={item.id} type="button" className="sg-filter-chip" aria-pressed={filter === item.id} onClick={() => choose(item.id)}>
@@ -185,7 +210,13 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
           {error} <button type="button" className="cm-btn" onClick={() => setAttempt((n) => n + 1)}>Retry inventory</button>
         </p>
       )}
-      {items === null && !error ? <p className="loading">Loading inventory…</p> : null}
+      {items === null && !error ? (
+        <div className="sg-inv-skel" role="status" aria-label="Loading inventory">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} />
+          ))}
+        </div>
+      ) : null}
       {items && !filtered.length ? (
         <div className="empty">
           {searching ? (
@@ -216,6 +247,7 @@ export default function InventoryCards({ listVersion = 0 }: { listVersion?: numb
               statusLabel: item.status,
               acquired: item.acquiredAt ? fmtDay(item.acquiredAt) : "",
               valueLabel: moneyLabel(item.valueUsd),
+              linkedLabel: inventoryLinkLabel(item) ?? undefined,
             }}
           />
         ))}

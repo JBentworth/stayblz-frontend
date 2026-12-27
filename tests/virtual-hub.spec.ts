@@ -92,7 +92,7 @@ test("Virtual Stayblz is the one hub for horses, families, and people", async ({
   const horse = page.locator(".vs-cards > li").filter({ hasText: "Shared Star" });
   await expect(horse).toHaveCount(1);
   await expect(horse.getByRole("link", { name: "Shared Star" })).toHaveAttribute("href", `/racing/horses/${HORSE}`);
-  await expect(horse).toContainText("By Fixture Sire out of Fixture Dam");
+  await expect(horse).toContainText("Fixture Sire x Fixture Dam");
   await expect(horse.getByRole("link", { name: /Race 3 · FX/ })).toHaveAttribute("href", `/racing/races/${RACE}`);
 
   const link = horse.getByRole("link", { name: "Shared Star" });

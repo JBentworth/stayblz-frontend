@@ -12,6 +12,7 @@ import { OverviewSection } from "./RacingSections";
 import { useAuth } from "../../auth";
 import { accountDraftKey, useDraft } from "../ui/useDraft";
 import { fmtDate } from "../../appTime";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 interface Post {
   id: string;
@@ -47,13 +48,14 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
     setErrors([]);
     const requests = [
       api
-        .get<{ posts: Post[] }>("/api/feed", { signal: controller.signal })
+        .get<{ posts: Post[] }>("/api/feed", { signal: controller.signal, background: true })
         .then((d) => {
           if (!controller.signal.aborted) setPosts(list(d.posts));
         }),
       api
         .get<{ conversations: ConversationPreview[] }>("/api/team-messages", {
           signal: controller.signal,
+          background: true,
         })
         .then((d) => {
           if (!controller.signal.aborted) setMessages(list(d.conversations));
@@ -61,6 +63,7 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
       api
         .get<{ horses: TrackedHorse[] }>("/api/horses", {
           signal: controller.signal,
+          background: true,
         })
         .then((d) => {
           if (!controller.signal.aborted) setHorses(list(d.horses));
@@ -246,6 +249,7 @@ export default function StableActivity({ barn }: { barn: BarnInventory }) {
                 .map((h) => (
                   <Link key={h.id} className="ov-message" to="/tracker">
                     <strong>{h.name}</strong>
+                    <HorsePedigreeLine horse={h} />
                     <p>{h.nextRace}</p>
                   </Link>
                 ))}

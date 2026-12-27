@@ -1,6 +1,6 @@
 # Member text alerts
 
-Stayblz can text a signed-in member and include a link back into the app. The website shows this only when `GET /api/features` sends `sms: true` (the API sets that only when `FEATURE_SMS` is exactly `on`). Live production currently sends `sms: false`.
+Stayblz can text a signed-in member and include a link back into the app. Account → Notifications shows this only when `GET /api/features` sends `sms: true` (the API sets that only when `FEATURE_SMS` is exactly `on`). `/settings/notifications` shows the same opt-in so the signed-in consent screen can be reviewed. Live production currently sends `sms: false`.
 
 The website follows backend pull request #193, `docs/member-sms-alerts.md`. Those routes are not on backend `main` yet. While `FEATURE_SMS` is off they answer **404**. The page never sends a text.
 
@@ -16,14 +16,14 @@ Signed in.
   "phone": "+15055550199",
   "alertsOptedIn": true,
   "carrierOptedOut": false,
-  "consentText": "I agree to receive Stayblz alert texts at this mobile number, including racing alerts. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, START to opt back in.",
+  "consentText": "I agree to receive Stayblz alert texts at this mobile number, including racing alerts. Message frequency varies. Message and data rates may apply. Reply STOP to opt out. Reply HELP for help. Reply START to opt back in. We will not share mobile information with third parties for promotional or marketing purposes.",
   "consentAcceptedAt": "2026-12-21T02:00:00.000Z",
   "sendingReady": false
 }
 ```
 
 - `phone` is E.164 or `null`.
-- Show `consentText` beside the opt-in control.
+- Show the 10DLC consent line beside the opt-in control, including message frequency, message and data rates, STOP, and HELP. The page uses the compliant default copy so a stale API `consentText` cannot hide those disclosures.
 - When sending is not ready, the page says Stayblz is not sending texts yet. It does not print the field name.
 - The page also reads older aliases (`optedIn`, `enabled`) if a payload still uses them.
 

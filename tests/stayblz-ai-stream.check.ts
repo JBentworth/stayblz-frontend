@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { takeCompleteSentences } from "../src/ai/assistantSpeech.ts";
+import { parseAssistantMarkdown, stripAssistantReplyFences } from "../src/ai/assistantMarkdown.tsx";
 import {
   assistantStatusLabel,
   createSseParser,
@@ -62,4 +63,16 @@ test("sentence splitter speaks complete sentences and keeps the tail", () => {
   const decimal = takeCompleteSentences("The purse is 3.5 million");
   assert.deepEqual(decimal.sentences, []);
   assert.equal(decimal.rest, "The purse is 3.5 million");
+});
+
+test("streamed reply assembly drops a leading json fence before markdown parse", () => {
+  let assembled = "";
+  for (const chunk of ["```json", "\n", "Watch the mare overnight.", "\n```"]) {
+    assembled += chunk;
+    const visible = stripAssistantReplyFences(assembled);
+    assert.equal(visible.includes("```"), false);
+    assert.equal(visible.includes("```json"), false);
+  }
+  assert.equal(stripAssistantReplyFences(assembled), "Watch the mare overnight.");
+  assert.equal(parseAssistantMarkdown(assembled)[0]?.type, "p");
 });

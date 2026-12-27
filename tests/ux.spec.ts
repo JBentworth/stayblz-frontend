@@ -107,24 +107,24 @@ test("sign-up fields line up: first and last name side by side", async ({ page }
     .toBeLessThanOrEqual(1);
 });
 
-test("Terms of Use and Privacy Notice open together, in place, and can be agreed to", async ({ page }) => {
+test("Terms of Service and Privacy Notice open together, in place, and can be agreed to", async ({ page }) => {
   await api(page, null);
   await page.goto("/signup");
   await fillSignup(page);
-  await page.getByRole("button", { name: "Terms of Use and Privacy Notice" }).click();
-  const dialog = page.getByRole("dialog", { name: "Terms of Use and Privacy Notice" });
-  await expect(dialog.getByRole("heading", { name: "Terms of Use", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Terms of Service and Privacy Notice" }).click();
+  const dialog = page.getByRole("dialog", { name: "Terms of Service and Privacy Notice" });
+  await expect(dialog.getByRole("heading", { name: "Terms of Service", exact: true })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Privacy Notice", exact: true })).toBeAttached();
   await dialog.getByRole("button", { name: "I agree to both" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: /I agree to the Terms of Use/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /I agree to the Terms of Service/ })).toBeChecked();
   await expect(page).toHaveURL(/\/signup$/);
   // Nothing typed was lost.
   await expect(page.getByLabel("First name", { exact: true })).toHaveValue("Fia");
   await expect(page.getByLabel("Password", { exact: true })).toHaveValue("TestOnlyPassword123");
 
   await page.goto("/legal");
-  await expect(page.getByRole("heading", { name: "Terms of Use & Privacy Notice", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Terms of Service & Privacy Notice", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your account", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What we collect" })).toBeVisible();
 });
