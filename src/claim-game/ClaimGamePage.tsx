@@ -138,6 +138,11 @@ export default function ClaimGamePage() {
     setPayHref(href);
   }, []);
 
+  const onConsentRequired = useCallback(() => {
+    setNeedsConsent(true);
+    setStatus((current) => ({ ...(current ?? FREE_STATUS), hasAccess: false, hasConsent: false }));
+  }, []);
+
   const complimentary = Boolean(status?.complimentary);
   const needsPayment = !CLAIM_GAME_FREE && Boolean(payHref) && !status?.hasAccess && !complimentary;
   const showBoard = Boolean(
@@ -211,10 +216,7 @@ export default function ClaimGamePage() {
       {showBoard ? (
         <Board
           onPayment={onPayment}
-          onConsentRequired={() => {
-            setNeedsConsent(true);
-            setStatus((current) => ({ ...(current ?? FREE_STATUS), hasAccess: false, hasConsent: false }));
-          }}
+          onConsentRequired={onConsentRequired}
         />
       ) : null}
     </div>
