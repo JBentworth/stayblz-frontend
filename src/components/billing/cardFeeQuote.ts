@@ -9,10 +9,64 @@ export interface PayQuote {
   collecting?: boolean;
   feeTermsVersion?: string;
   termsVersion?: string;
+  funding?: string | null;
+  surchargeApplied?: boolean;
+}
+
+/** Rate card from GET /api/pay/:token. Used to show the credit-card fee before the card is quoted. */
+export interface CardFeeOffer {
+  label?: string;
+  percentBps: number;
+  fixedCents: number;
+  maxBps: number;
+  blockedStates: string[];
+  creditCardsOnly?: boolean;
 }
 
 export const CARD_FEE_DISCLOSURE =
-  "Credit cards pay a card processing fee. Debit cards, prepaid cards, and bank payments do not. Confirm the total before you pay.";
+  "Credit cards include a processing fee. Debit cards and bank payments do not.";
+
+export function parseCardFeeOffer(raw: unknown): CardFeeOffer | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const percentBps = typeof row.percentBps === "number" ? row.percentBps : 290;
+  const fixedCents = typeof row.fixedCents === "number" ? row.fixedCents : 30;
+  const maxBps = typeof row.maxBps === "number" ? row.maxBps : 300;
+  const blockedStates = Array.isArray(row.blockedStates) ? row.blockedStates.filter((s): s is string => typeof s === "string") : ["CT", "MA"];
+  return {
+    label: typeof row.label === "string" ? row.label : "Card processing fee",
+    percentBps,
+    fixedCents,
+    maxBps,
+    blockedStates,
+    creditCardsOnly: row.creditCardsOnly !== false,
+  };
+}
+
+/** Same gross-up and 3% cap as the barn card surcharge. */
+export function estimateCreditSurcharge(invoiceCents: number, offer: CardFeeOffer | null): number {
+  if (!offer || !Number.isInteger(invoiceCents) || invoiceCents <= 0) return 0;
+  const cap = Math.round((invoiceCents * offer.maxBps) / 10_000);
+  let fee = 0;
+  for (let i = 0; i < 12; i++) {
+    const stripe = Math.round(((invoiceCents + fee) * offer.percentBps) / 10_000) + offer.fixedCents;
+    const next = Math.min(cap, stripe);
+    if (next === fee) break;
+    fee = next;
+  }
+  return Math.max(0, fee);
+}
+
+export function quotedChargeCents(quote: PayQuote | null, invoiceCents: number) {
+  if (feeQuoteActive(quote) && quote) return quote.totalCents;
+  if (quote && typeof quote.invoiceCents === "number") return quote.invoiceCents;
+  return invoiceCents;
+}
+
+/** True when the live quote is not higher than the total already on the Pay button. */
+export function canChargeQuotedTotal(displayedTotal: number, quote: PayQuote | null, invoiceCents: number) {
+  return quotedChargeCents(quote, invoiceCents) <= displayedTotal;
+}
 
 export const feeQuoteActive = (quote: PayQuote | null) =>
   !!quote && quote.collecting !== false && quote.cardFeeCents > 0 && quote.totalCents > quote.invoiceCents;
