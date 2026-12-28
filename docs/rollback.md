@@ -129,6 +129,10 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 # Rollback
 
+## Phone layout gutters and footer clearance
+
+Added 2026-12-21 on top of main `fd699a1f354a2da31ff66aa76596d851b9c0ff97`. Claim Game and Stayblz TV no longer keep a wide right gutter on phones and tablets. Footer links sit above Ask Stayblz AI. On Entries & Results, the hero keeps its original size. Ask Stayblz AI sits in the sticky header on phones and tablets. Meeting cards, country buttons, and Filter tracks stay full width, and the button stays clear of text and controls. Desktop keeps the existing Ask button. There is no schema. To take it down, revert this pull request. Main before this update is `fd699a1f354a2da31ff66aa76596d851b9c0ff97`.
+
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 
@@ -460,6 +464,7 @@ Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`. The 
 ## Claim Game hard filters, near misses, and phone layout
 
 Added 2026-12-21 on top of main `f836bdb01b26d2b607245f6fb386a39a3d6d6687`. When Scout Rules are active, Claim Game shows only exact matches, a match count, removable rule chips, and a collapsed near-miss list. Phone cards use the full width, and card text plus footer links stay clear of Ask Stayblz AI. Why-claim prose starts with a capital letter and hides a `$0` sale. There is no schema. To take it down, revert this pull request. Main before this update is `f836bdb01b26d2b607245f6fb386a39a3d6d6687`.
+
 
 ## Claim Game track trainers
 

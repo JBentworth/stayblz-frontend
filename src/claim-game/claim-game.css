@@ -33,25 +33,6 @@
   .cg-match-count {
     scroll-margin-bottom: calc(var(--gx-tabbar-space, 86px) + 140px);
   }
-  /* Full-width cards; keep text and controls left of the compact Ask Stayblz AI button. */
-  .cg-pick,
-  .cg-target,
-  .cg-empty,
-  .cg-scout-bar,
-  .cg-scout-panel,
-  .cg-scout-hint,
-  .cg-active-rules,
-  .cg-near-toggle,
-  .cg-entries-head,
-  .cg-entries-summary,
-  .cg-entries-pages,
-  .cg-race-head {
-    padding-right: 60px;
-  }
-  .gx-shell:has(.cg-page) .gx-footer-links {
-    padding-right: 60px;
-    padding-bottom: 12px;
-  }
   body:has(.cg-page) .ai-ask.is-compact {
     right: max(10px, env(safe-area-inset-right));
     bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
@@ -1765,24 +1746,6 @@ html .modal-overlay:has(.cg-trainer-modal) {
 @media (max-width: 420px) {
   .cg-target-snap-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 880px) {
-  /* These paddings sit after the component rules so cards stay full width
-     while text and controls remain left of Ask Stayblz AI. */
-  .cg-pick,
-  .cg-target,
-  .cg-empty,
-  .cg-scout-bar,
-  .cg-scout-panel,
-  .cg-scout-hint,
-  .cg-active-rules,
-  .cg-near-toggle,
-  .cg-entries-head,
-  .cg-entries-summary,
-  .cg-entries-pages,
-  .cg-race-head {
-    padding-right: 60px;
   }
 }
 @media (max-width: 640px) {

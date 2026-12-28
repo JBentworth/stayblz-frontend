@@ -507,12 +507,9 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
           }),
         );
         for (const card of cards) {
-          if (width === 390) {
-            expect(card.right, `runner card ${card.name} stays on screen at ${width}px ${theme}`).toBeLessThanOrEqual(width + 0.5);
-          } else {
-            expect(card.right, `runner card ${card.name} ends before Ask Stayblz AI at ${width}px ${theme}`).toBeLessThanOrEqual(askBox.x - 4);
-          }
+          expect(card.right, `runner card ${card.name} stays on screen at ${width}px ${theme}`).toBeLessThanOrEqual(width + 0.5);
         }
+
         await page.locator(".tvg-today-runners li").last().scrollIntoViewIfNeeded();
         const last = (await page.locator(".tvg-today-runners li").last().boundingBox())!;
         const askAfter = (await ask.boundingBox())!;
@@ -568,6 +565,23 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
             const visibleRight = Math.min(box.x + box.width, width);
             expect(box.x, `${await target.first().evaluate((node) => node.className || node.tagName)} starts on screen at ${width}px`).toBeGreaterThanOrEqual(-0.5);
             expect(visibleRight, `${await target.first().evaluate((node) => node.className || node.tagName)} stays on screen at ${width}px`).toBeLessThanOrEqual(width + 0.5);
+            const controls = target.first().locator("button, a, [role='tab']");
+            const nodes = (await controls.count()) ? controls : target;
+            const count = await nodes.count();
+            for (let i = 0; i < count; i += 1) {
+              const control = nodes.nth(i);
+              if (!(await control.isVisible())) continue;
+              await control.evaluate((node) => node.scrollIntoView({ block: "center", inline: "nearest" }));
+              const controlBox = (await control.boundingBox())!;
+              const askNow = (await ask.boundingBox())!;
+              const overlap =
+                askNow.x < controlBox.x + controlBox.width &&
+                askNow.x + askNow.width > controlBox.x &&
+                askNow.y < controlBox.y + controlBox.height &&
+                askNow.y + askNow.height > controlBox.y;
+              expect(overlap, `${await control.evaluate((node) => (node.textContent || node.className || node.tagName).toString().slice(0, 40))} stays clear of Ask at ${width}px`).toBeFalsy();
+            }
+
           }
           expect(askBox.height).toBeGreaterThanOrEqual(44);
         }

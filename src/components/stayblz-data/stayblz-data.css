@@ -931,3 +931,38 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   .sd-race-nav-btn { padding: 0 9px; }
   .sd-race-nav-pos { font-size: 0.74rem; padding: 0 2px; }
 }
+
+/* Phone and tablet Entries: cards stay full width. Ask Stayblz AI sits in the header, clear of page text and controls. */
+@media (max-width: 900px) {
+  .gx-shell:has(.cm.sd) .gx-header {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    padding-bottom: 8px;
+    anchor-name: --sd-entries-header;
+  }
+  .gx-shell:has(.cm.sd) .gx-header::after {
+    content: "";
+    order: 20;
+    flex: 1 0 100%;
+    height: 56px;
+  }
+  body:has(.cm.sd) .ai-ask {
+    top: calc(70px + env(safe-area-inset-top, 0px));
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    z-index: 51;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    transform: translateX(-50%);
+  }
+}
+@supports (top: anchor(--sd-entries-header bottom)) {
+  @media (max-width: 900px) {
+    body:has(.cm.sd) .ai-ask {
+      top: anchor(--sd-entries-header bottom);
+      margin-top: -56px;
+    }
+  }
+}
