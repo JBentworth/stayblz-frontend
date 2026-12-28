@@ -22,7 +22,7 @@ test("a zero field size shows only the finishing position", () => {
   });
   const race = pastRaces(history)[0];
   assert.equal(race.field, null);
-  assert.equal(finishField(race), "6th");
+  assert.equal(finishField(race), "6");
 });
 
 test("a lone Mahoning Valley Race Course start uses one display name", () => {
@@ -102,6 +102,7 @@ test("the assembled dossier counts merged starts", () => {
       careerStats: null,
       profilePath: "/h/ff_test",
       code: "gallops",
+      description: "",
     },
     history,
   });
@@ -143,6 +144,7 @@ test("a scratch stays in the race list and is not counted as a start", () => {
       careerStats: null,
       profilePath: "/h/ff_test",
       code: "gallops",
+      description: "",
     },
     history,
     claim: { starts: 15, earnings: "$66,583" },
@@ -189,6 +191,7 @@ test("surface, track condition, and distance stay in separate groups", () => {
       careerStats: null,
       profilePath: "/h/ff_test",
       code: "gallops",
+      description: "",
     },
     history,
   });

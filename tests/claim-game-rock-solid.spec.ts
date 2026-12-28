@@ -7,6 +7,8 @@ const member = {
   role: "member",
 };
 
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
 const snapshot = {
   id: member.id,
   username: member.username,
@@ -18,7 +20,7 @@ function horse(partial: Record<string, unknown>) {
   return {
     track: "Oaklawn Park",
     raceNumber: 5,
-    raceDate: "2026-12-27",
+    raceDate: today,
     claimingPrice: 10000,
     claimingLabel: "CLAIM FOR $10,000",
     sex: "F",
@@ -137,7 +139,7 @@ async function install(
         if (signal === "dam" && row.damBlackType !== true) return false;
         return true;
       });
-      return json({ entries: filtered, totalEntries: filtered.length, tracks: ["Oaklawn Park"], dates: ["2026-12-27"] });
+      return json({ entries: filtered, totalEntries: filtered.length, tracks: ["Oaklawn Park"], dates: [today] });
     }
     if (path === "/api/my-racing/virtual") return json({ horses: [] });
     return json({});
@@ -180,9 +182,9 @@ test("My Targets match Top 20 black type and hide past races", async ({ page }) 
       {
         id: "watch-skull",
         horseName: "Skull My Love",
-        raceDate: "2026-12-27",
+        raceDate: today,
         ownBlackType: false,
-        entry: { id: "skull", horseName: "Skull My Love", raceDate: "2026-12-27", ownBlackType: false },
+        entry: { id: "skull", horseName: "Skull My Love", raceDate: today, ownBlackType: false },
       },
       {
         id: "watch-otago",
@@ -263,7 +265,7 @@ test("applying a Race Entries filter does not flash No horses match while loadin
         totalEntries: filtered ? 1 : 22,
         hasMore: !filtered,
         tracks: ["Oaklawn Park"],
-        dates: ["2026-12-27"],
+        dates: [today],
         availableSires: ["Curlin", "Into Mischief"],
       });
     }
