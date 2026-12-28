@@ -231,7 +231,7 @@
 @media (max-width: 880px) {
   .ai-ask.is-compact {
     right: max(10px, env(safe-area-inset-right));
-    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
   }
 }
 .ai-launch.is-chip {
@@ -246,7 +246,7 @@
 }
 .ai-launch.is-row .ai-row-label { display: none; }
 @media (max-width: 880px) {
-  .gx-shell:has(.cm.sd) .ai-ask {
+  body:has(.cm.sd) .ai-ask {
     width: 48px;
     min-width: 48px;
     height: 48px;

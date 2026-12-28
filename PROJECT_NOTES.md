@@ -2,6 +2,8 @@
 
 # Stayblz project notebook
 
+- 2026-12-28: iPhone tab bar still floating after #494, and Stayblz AI orb covering Menu (reported by Jason Berry from iPhone Safari on Stakes / Nominations). Production already had the #494 `html`/`body`/`#root` `height: auto` rule. Desktop Chromium and WebKit keep the bar pinned, so the remaining iPhone trap is the bars living inside `.gx-shell` (`display: grid` + `isolation: isolate`). The tab bar, its home-indicator strip, and the AI orb are now portalled to `document.body`. `--gx-tabbar-*` is set on `html` so the portalled controls keep their spacing. On phones the orb sits 16px above the tab bar top, with a smaller halo, so it does not cover Menu. Chat (`.gx-shell.is-app-page`) and the desktop sidebar are unchanged. Checks: `npx tsc -b`, `npm run build`, Playwright `tests/mobile-bottom-nav-float.spec.ts` (4: Chromium and WebKit at 390x844, 430x932, 768x1024, 1280x800, 1440x900; chat app layout; desktop sidebar). `tests/nav-tabs.spec.ts` "the phone bar starts…" fails the same way on this VM on unmodified `main` (dashboard still on Loading when the 5s assertion runs). Not checked: a real iPhone. Merged onto `origin/main` `251761e6`. Rollback SHA: `251761e60fb1c26f38ff729f4fb6be92fba18bf3`.
+
 - 2026-12-27: Multi-horse handoff V1 UI (PR #493) rebased again onto `origin/main` `2e3ad164` after #498 (manual iOS and Android store release workflows) landed. Rollback SHA: `2e3ad16466fe0f165a3f6a4ee1d7825b2d306aaf`.
 
 - 2026-12-27: Multi-horse handoff V1 UI (PR #493, branch `feat/horse-handoff-fe`) rebased onto `origin/main` `9ae23304` after the Capacitor wrappers #495 landed. Jason Berry approved (Dec 27, 2026, 8:37 PM MT) merging FE #493 after the backend handoff migration is applied. Rollback SHA: `9ae2330479f4ebb7f3448e104e143acb318cd662`.
@@ -16,6 +18,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-28: Merged main `886a2d87ce11bc9d5c13d129139a88bbda8b7aaa` into the tune-in preview. The pinned iPhone tab bar and lifted AI orb from main stay, and scrolled `/tv` pages still keep an opaque header.
 - 2026-12-28: Merged main `251761e60fb1c26f38ff729f4fb6be92fba18bf3` into the tune-in preview. The Anna orb and voice playback from main stay, and a tune-in link still highlights the followed horse.
 - 2026-12-28: Merged main `4a771774de766e3d6473c89f7ca896c206d2827f` into the tune-in preview. Customer card-fee totals from main stay, and a tune-in link still highlights the followed horse.
 - 2026-12-28: Merged main `f3495fbbf12829dba852492e96eed9b875ddd857` into the tune-in preview. Main's later TV, Entries, and store work stays, and a tune-in link still highlights the followed horse on Today's card and in the race dialog.

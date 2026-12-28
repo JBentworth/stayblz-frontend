@@ -230,7 +230,7 @@ html:has(.tvg) {
   .gx-shell:has(.tvg) .gx-footer-links {
     padding-right: 56px;
   }
-  .gx-shell:has(.tvg) .ai-ask {
+  body:has(.tvg) .ai-ask {
     width: 48px;
     min-width: 48px;
     height: 48px;
@@ -238,6 +238,6 @@ html:has(.tvg) {
     gap: 0;
     font-size: 0;
     right: max(10px, env(safe-area-inset-right));
-    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
   }
 }
