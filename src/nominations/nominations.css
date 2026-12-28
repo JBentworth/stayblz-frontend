@@ -1340,7 +1340,21 @@ h1.nom-stake-name { font-size: 1.7rem; }
   border-color: transparent;
 }
 .nom-clear { background: transparent; border-color: transparent; color: var(--gx-accent); text-decoration: underline; text-underline-offset: 3px; }
-.nom-sheet-back { position: fixed; inset: 0; z-index: 60; background: rgba(16, 24, 32, 0.28); display: flex; align-items: flex-end; }
+.nom-sheet-back {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: rgba(16, 24, 32, 0.28);
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 100%;
+  height: -webkit-fill-available;
+  height: 100dvh;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+}
 .nom-sheet {
   width: min(100%, 420px);
   margin: 0 auto;
@@ -1659,12 +1673,19 @@ h1.nom-stake-name { font-size: 1.7rem; }
 .nom-photo-back {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 140;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   background: rgba(16, 24, 32, 0.28);
   padding: 12px;
+  width: 100%;
+  height: 100%;
+  height: -webkit-fill-available;
+  height: 100dvh;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
 }
 .nom-photo-sheet {
   width: min(100%, 480px);

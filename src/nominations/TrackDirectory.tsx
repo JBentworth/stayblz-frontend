@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ApiError, nominationsApi, type HubRaceDay, type HubTrackCard } from "./api";
 import { displayTrackName, PhotoCredit, photoSrc, shownPhoto } from "./HubPhoto";
@@ -131,8 +132,8 @@ export default function TrackDirectory({ suggest = false }: { suggest?: boolean 
         </div>
         {filtered ? <button type="button" className="nom-clear" onClick={() => { setQuery(""); setState(""); setSurface(""); }}>Clear</button> : null}
       </div>
-      {sheet ? (
-        <div className="nom-sheet-back" onClick={() => setSheet(false)}>
+      {sheet ? createPortal(
+        <div className="nom-sheet-back gx-layer" onClick={() => setSheet(false)}>
           <div className="nom-sheet gx-glass" role="dialog" aria-label="State" onClick={(event) => event.stopPropagation()}>
             <div className="nom-sheet-bar">
               <strong>State</strong>
@@ -145,7 +146,8 @@ export default function TrackDirectory({ suggest = false }: { suggest?: boolean 
               </button>
             ))}
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
       {upcoming.length ? (
         <div className="nom-soon">
