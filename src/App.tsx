@@ -83,6 +83,7 @@ const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
 const ServiceStatus = page(() => import("./pages/ServiceStatus"));
 const Legal = page(() => import("./pages/Legal"));
+const Compliance = page(() => import("./pages/Compliance"));
 const InvitationEntry = page(() => import("./pages/InvitationEntry"));
 const AuthConfirm = page(() => import("./pages/AuthConfirm"));
 const NotMe = page(() => import("./pages/NotMe"));
@@ -104,6 +105,8 @@ const CarePage = page(() => import("./care/CarePage"));
 const InvitesPage = page(() => import("./care/InvitesPage"));
 const InvitePage = page(() => import("./care/InvitePage"));
 const ClientInvitePage = page(() => import("./pages/ClientInvite"));
+const HandoffClaimPage = page(() => import("./pages/HandoffClaim"));
+const HorsesInMyCarePage = page(() => import("./pages/HorsesInMyCare"));
 const Auctions = page(() => import("./pages/Auctions"));
 const CatalogPage = page(() => import("./components/auction/CatalogPage"));
 const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
@@ -140,6 +143,7 @@ function preloadActiveRoute(pathname: string) {
   else prefetchPath(pathname);
 }
 
+registerRoutePrefetch((path) => path === "/stayblz-data" || path.startsWith("/stayblz-data/"), () => StayblzData.preload());
 registerRoutePrefetch((path) => path === "/community" || path.startsWith("/community/"), () => Feeds.preload());
 registerRoutePrefetch((path) => path.startsWith("/messages") || path.startsWith("/team-messages"), () => Messages.preload());
 registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.preload());
@@ -183,10 +187,15 @@ if (
 }
 // Signed in the last time this device knew: the frame and the page being opened download together.
 if (sessionHint() === "in") preloadActiveRoute(firstPath);
-// A hard reload of /claim-game starts the page file and picks reads even before the session hint is read.
+// A hard reload of /claim-game or /stayblz-data starts the page file and reads even before the session hint is read.
 if (firstPath.startsWith("/claim-game")) {
   void loadLayout();
   ClaimGame.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+}
+if (firstPath.startsWith("/stayblz-data")) {
+  void loadLayout();
+  StayblzData.preload();
   prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
 }
 
@@ -340,6 +349,9 @@ export default function App() {
         <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/legal" element={<Legal kind="all" />} />
+        <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
+        <Route path="/account-deletion" element={<Navigate to="/delete-account" replace />} />
+        <Route path="/support" element={<Compliance kind="support" />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         <Route path="/updates/manage/*" element={<AskToLogIn />} />
@@ -381,6 +393,7 @@ export default function App() {
         <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
+        <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
@@ -415,6 +428,9 @@ export default function App() {
       <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
       <Route path="/legal" element={<Legal kind="all" />} />
+      <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
+      <Route path="/account-deletion" element={<Navigate to="/delete-account" replace />} />
+      <Route path="/support" element={<Compliance kind="support" />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/auth/not-me" element={<NotMe />} />
       <Route path="/welcome" element={<Welcome />} />
@@ -450,8 +466,10 @@ export default function App() {
         <Route path="/nominations/races/:raceId" element={<NominationsOn><NominationRace /></NominationsOn>} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />
+        <Route path="/horses-in-my-care" element={<HorsesInMyCarePage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
+        <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/stayblz-data" element={<StayblzData />} />

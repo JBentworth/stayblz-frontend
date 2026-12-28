@@ -33,7 +33,14 @@ let micStoppedAt = 0;
 let keepAliveTimer: number | null = null;
 let audioContext: AudioContext | null = null;
 let speechGeneration = 0;
+let playbackSeq = 0;
 let speechMuted = false;
+let currentAudio: HTMLAudioElement | null = null;
+let currentAudioUrl: string | null = null;
+let ttsAbort: AbortController | null = null;
+const TTS_TIMEOUT_MS = 12_000;
+const PREFERRED_VOICE = /samantha|ava|allison|google us english|natural|neural|online|premium/i;
+const LOW_QUALITY_VOICE = /compact|novelty|whisper|zarvox|trinoids|bad news|good news|bells|cellos|boing|bubbles|deranged|hysterical/i;
 
 const MUTE_KEY = "stayblz.ai.orb-mute";
 
@@ -90,8 +97,26 @@ export function setSpeechMuted(muted: boolean) {
 
 export function cancelSpeechPlayback() {
   speechGeneration += 1;
+  playbackSeq += 1;
   clearSpeechTimers();
   stopSpeaking();
+}
+
+function beginPlayback() {
+  playbackSeq += 1;
+  stopNeuralPlayback();
+  if (typeof window !== "undefined" && window.speechSynthesis) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      /* The browser already stopped speaking. */
+    }
+  }
+  return playbackSeq;
+}
+
+function playbackLive(seq: number, generation: number) {
+  return seq === playbackSeq && generation === speechGeneration && !playbackMuted();
 }
 
 function speechCtor(): (new () => SpeechRec) | null {
@@ -122,15 +147,121 @@ function releaseUtterance(utterance: SpeechSynthesisUtterance) {
   if (index >= 0) heldUtterances.splice(index, 1);
 }
 
+function isEnUs(lang: string) {
+  return /^en[-_]us\b/i.test(lang.trim());
+}
+
+function voiceScore(voice: { name?: string; lang?: string; localService?: boolean }): number {
+  const lang = voice.lang ?? "";
+  const name = voice.name ?? "";
+  if (LOW_QUALITY_VOICE.test(name)) return -1000;
+  if (!isEnUs(lang) && !/^en\b/i.test(lang) && !/english/i.test(name)) return -1000;
+  let score = 0;
+  if (isEnUs(lang)) score += 100;
+  else if (/^en[-_](gb|au|in|za|ie|nz)\b/i.test(lang) || /uk english|australian|indian/i.test(name)) score -= 40;
+  if (PREFERRED_VOICE.test(name)) score += 50;
+  if (voice.localService) score += 2;
+  return score;
+}
+
+export function pickNaturalEnglishVoice<T extends { name?: string; lang?: string; localService?: boolean }>(voices: T[]): T | null {
+  let best: T | null = null;
+  let bestScore = 0;
+  for (const voice of voices) {
+    const score = voiceScore(voice);
+    if (score > bestScore) {
+      best = voice;
+      bestScore = score;
+    }
+  }
+  return bestScore > 0 ? best : null;
+}
+
 function englishVoice(): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !window.speechSynthesis?.getVoices) return null;
-  const voices = window.speechSynthesis.getVoices() ?? [];
-  return (
-    voices.find((voice) => /^en(-|_)/i.test(voice.lang) && voice.localService) ||
-    voices.find((voice) => /^en(-|_)/i.test(voice.lang)) ||
-    voices.find((voice) => /english/i.test(voice.name)) ||
-    null
-  );
+  return pickNaturalEnglishVoice(window.speechSynthesis.getVoices() ?? []);
+}
+
+function stopNeuralPlayback() {
+  if (ttsAbort) {
+    ttsAbort.abort();
+    ttsAbort = null;
+  }
+  if (currentAudio) {
+    currentAudio.onended = null;
+    currentAudio.onerror = null;
+    try {
+      currentAudio.pause();
+    } catch {
+      /* The browser already stopped the clip. */
+    }
+    currentAudio.removeAttribute("src");
+    try {
+      currentAudio.load();
+    } catch {
+      /* Ignore a failed reset. */
+    }
+    currentAudio = null;
+  }
+  if (currentAudioUrl) {
+    URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = null;
+  }
+}
+
+async function fetchNeuralSpeech(text: string, signal: AbortSignal): Promise<Blob | null> {
+  try {
+    const res = await fetch("/api/ai/assistant/speech", {
+      method: "POST",
+      credentials: "include",
+      signal,
+      headers: { "Content-Type": "application/json", Accept: "audio/mpeg, audio/wav, audio/*" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) return null;
+    const type = (res.headers.get("content-type") ?? "").toLowerCase();
+    if (type && !type.startsWith("audio/") && !type.includes("octet-stream")) return null;
+    const blob = await res.blob();
+    return blob.size ? blob : null;
+  } catch {
+    return null;
+  }
+}
+
+function playNeuralBlob(blob: Blob, seq: number, generation: number, onEnd?: () => void, onFail?: () => void) {
+  if (typeof window === "undefined" || !playbackLive(seq, generation)) {
+    onEnd?.();
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  currentAudio = audio;
+  currentAudioUrl = url;
+  let settled = false;
+  const finish = (failed: boolean) => {
+    if (settled) return;
+    settled = true;
+    if (currentAudio === audio) {
+      currentAudio = null;
+      if (currentAudioUrl === url) {
+        URL.revokeObjectURL(url);
+        currentAudioUrl = null;
+      }
+    }
+    if (!playbackLive(seq, generation)) {
+      onEnd?.();
+      return;
+    }
+    if (failed) {
+      if (onFail && !playbackMuted()) onFail();
+      else onEnd?.();
+      return;
+    }
+    onEnd?.();
+  };
+  audio.onended = () => finish(false);
+  audio.onerror = () => finish(true);
+  void audio.play().catch(() => finish(true));
 }
 
 function stopKeepAlive() {
@@ -223,6 +354,7 @@ export function startListening(onText: (said: string) => void, onEnd: () => void
 export function stopSpeaking() {
   stopKeepAlive();
   heldUtterances.length = 0;
+  stopNeuralPlayback();
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   try {
     window.speechSynthesis.cancel();
@@ -249,12 +381,14 @@ export function unlockSpeech() {
   }
 }
 
-function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
+function speakBrowserUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
   if (playbackMuted() || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
-    onEnd?.();
+    if (onFail && !playbackMuted()) onFail();
+    else onEnd?.();
     return;
   }
-  const token = speechGeneration;
+  const generation = speechGeneration;
+  const seq = playbackSeq;
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = englishVoice();
   if (voice) utterance.voice = voice;
@@ -271,7 +405,7 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
     }
     releaseUtterance(utterance);
     if (!heldUtterances.length) stopKeepAlive();
-    if (token !== speechGeneration || playbackMuted()) {
+    if (!playbackLive(seq, generation)) {
       onEnd?.();
       return;
     }
@@ -303,15 +437,37 @@ function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
   }
 }
 
-export function speakReply(text: string, onEnd?: () => void, onFail?: () => void) {
-  if (playbackMuted() || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
+function speakUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
+  if (playbackMuted() || typeof window === "undefined" || !text.trim()) {
     onEnd?.();
     return;
   }
-  const token = speechGeneration;
+  const generation = speechGeneration;
+  const seq = beginPlayback();
+  const controller = new AbortController();
+  ttsAbort = controller;
+  const timeout = window.setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
+  pendingSpeechTimers.add(timeout);
+  void fetchNeuralSpeech(text, controller.signal).then((blob) => {
+    window.clearTimeout(timeout);
+    pendingSpeechTimers.delete(timeout);
+    if (ttsAbort === controller) ttsAbort = null;
+    if (!playbackLive(seq, generation)) {
+      onEnd?.();
+      return;
+    }
+    if (blob) {
+      playNeuralBlob(blob, seq, generation, onEnd, () => speakBrowserUtterance(text, onEnd, onFail));
+      return;
+    }
+    speakBrowserUtterance(text, onEnd, onFail);
+  });
+}
+
+function speakBrowserChunks(text: string, seq: number, generation: number, onEnd?: () => void, onFail?: () => void) {
   const chunks = chunkSpeech(text);
   const speakChunk = (index: number) => {
-    if (token !== speechGeneration || playbackMuted()) {
+    if (!playbackLive(seq, generation)) {
       onEnd?.();
       return;
     }
@@ -320,11 +476,11 @@ export function speakReply(text: string, onEnd?: () => void, onFail?: () => void
       onEnd?.();
       return;
     }
-    speakUtterance(
+    speakBrowserUtterance(
       chunk,
       () => speakChunk(index + 1),
       () => {
-        if (token !== speechGeneration || playbackMuted()) {
+        if (!playbackLive(seq, generation)) {
           onEnd?.();
           return;
         }
@@ -333,9 +489,43 @@ export function speakReply(text: string, onEnd?: () => void, onFail?: () => void
       },
     );
   };
+  speakChunk(0);
+}
+
+export function speakReply(text: string, onEnd?: () => void, onFail?: () => void) {
+  if (playbackMuted() || typeof window === "undefined" || !text.trim()) {
+    onEnd?.();
+    return;
+  }
+  const generation = speechGeneration;
+  const start = () => {
+    if (generation !== speechGeneration || playbackMuted()) {
+      onEnd?.();
+      return;
+    }
+    const seq = beginPlayback();
+    const controller = new AbortController();
+    ttsAbort = controller;
+    const timeout = window.setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
+    pendingSpeechTimers.add(timeout);
+    void fetchNeuralSpeech(text, controller.signal).then((blob) => {
+      window.clearTimeout(timeout);
+      pendingSpeechTimers.delete(timeout);
+      if (ttsAbort === controller) ttsAbort = null;
+      if (!playbackLive(seq, generation)) {
+        onEnd?.();
+        return;
+      }
+      if (blob) {
+        playNeuralBlob(blob, seq, generation, onEnd, () => speakBrowserChunks(text, seq, generation, onEnd, onFail));
+        return;
+      }
+      speakBrowserChunks(text, seq, generation, onEnd, onFail);
+    });
+  };
   const wait = micReleaseDelay();
-  if (wait > 0) scheduleSpeech(() => speakChunk(0), wait);
-  else speakChunk(0);
+  if (wait > 0) scheduleSpeech(start, wait);
+  else start();
 }
 
 export function chunkSpeech(text: string): string[] {
@@ -393,7 +583,7 @@ export function createSpeechQueue(onIdle?: () => void, onFail?: () => void): Spe
 
   const speakNext = () => {
     if (closed || playbackMuted()) return;
-    if (typeof window === "undefined" || !window.speechSynthesis) {
+    if (typeof window === "undefined") {
       waiting.length = 0;
       speaking = false;
       if (flushed) onIdle?.();

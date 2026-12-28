@@ -14,10 +14,42 @@ export function memberInviteUrl(userId: string, origin = typeof window !== "unde
   return `${origin.replace(/\/+$/, "")}/join?${params.toString()}`;
 }
 
+/**
+ * The older dashboard "Invite & Share Stayblz" card shows the growth API's referral link, which still points at
+ * the home page (https://stayblz-app.com/?ref=<id>&utm_source=invite&...). Send it to the personalized /join page
+ * instead, keeping the ref and every UTM tag exactly as the API sent them. Links already on /join, or without a
+ * ref, are returned unchanged.
+ */
+export function inviteCardJoinUrl(raw: string, origin = typeof window !== "undefined" ? window.location.origin : "https://stayblz-app.com"): string {
+  const value = raw.trim();
+  if (!value) return "";
+  const site = origin.replace(/\/+$/, "");
+  try {
+    const parsed = new URL(value, `${site}/`);
+    const path = parsed.pathname.replace(/\/+$/, "") || "/";
+    if (path === "/" && parsed.searchParams.has("ref")) parsed.pathname = "/join";
+    return `${parsed.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return /^https?:\/\//i.test(value) || value.startsWith("/") ? value : `${site}/${value}`;
+  }
+}
+
 export const INVITE_MESSAGE = "Join me on Stayblz — free live racing on Stayblz TV, horse alerts, and barn tools:";
 
+/** Message body for sms:, mailto:, and clipboard fallbacks, which have no separate link field, so the link goes in the text once. */
 export function inviteShareText(url: string): string {
   return `${INVITE_MESSAGE} ${url}`;
+}
+
+/**
+ * Text for the system share sheet (navigator.share). It carries no link and no trailing colon: the link is passed
+ * separately as `url`, and iOS Messages appends `url` to the text, so a link in the text produced two identical
+ * stayblz-app.com preview cards (SB-116).
+ */
+export const INVITE_NATIVE_TEXT = INVITE_MESSAGE.replace(/:\s*$/, ".");
+
+export function inviteNativeShareData(url: string): { title: string; text: string; url: string } {
+  return { title: "Join me on Stayblz", text: INVITE_NATIVE_TEXT, url };
 }
 
 /** The ref on a /join link, only when it is a UUID. */

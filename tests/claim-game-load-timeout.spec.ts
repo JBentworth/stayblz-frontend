@@ -90,19 +90,32 @@ async function install(page: Page, hold: Hold = "none", fail: Fail = "none") {
   };
 }
 
-test("dashboard Claim Game widget times out and Retry reloads the standouts", async ({ page }) => {
+test("dashboard Claim Game widget waits past 8 seconds for slow status and Retry recovers from a 503", async ({ page }) => {
   test.setTimeout(30_000);
   const api = await install(page, "status");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/dashboard");
   const widget = page.locator("#claim-game");
   await expect(widget.getByText("Loading Claim Game…")).toBeVisible();
+  await page.waitForTimeout(9_000);
+  await expect(widget.getByText("Claim Game couldn't be loaded.")).toHaveCount(0);
+
+  api.release();
+  await expect(widget.getByText("Timeout Standout")).toBeVisible();
+});
+
+test("dashboard Claim Game widget shows Retry on a 503 and reloads standouts", async ({ page }) => {
+  test.setTimeout(30_000);
+  const api = await install(page, "none", "status");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/dashboard");
+  const widget = page.locator("#claim-game");
   await expect(widget.getByText("Claim Game couldn't be loaded.")).toBeVisible({ timeout: 12_000 });
   await expect(widget.getByRole("link", { name: "Open Claim Game" })).toBeVisible();
   await expect(widget.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(widget.getByText("Loading Claim Game…")).toHaveCount(0);
 
-  api.release();
+  api.recover();
   await widget.getByRole("button", { name: "Retry" }).click();
   await expect(widget.getByText("Timeout Standout")).toBeVisible();
 });

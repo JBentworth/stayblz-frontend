@@ -3,6 +3,7 @@ import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
 import { fetchMyVerifications, isAbortError, submitOwnershipVerification } from "./api";
 import { ownershipPill } from "./ownershipUi";
+import { verifyHorseOptions } from "./verifyHorses";
 import type {
   NominationCatalog,
   OwnershipRole,
@@ -17,8 +18,6 @@ import {
   ROLE_PROOF_DOCUMENTS,
 } from "./types";
 
-type HorseOption = { horseId: string; horseName: string };
-
 export default function OwnershipVerifyPanel({
   open,
   ledger,
@@ -32,14 +31,7 @@ export default function OwnershipVerifyPanel({
   onClose: () => void;
   onSubmitted: () => void;
 }) {
-  const horses = useMemo<HorseOption[]>(() => {
-    const seen = new Map<string, string>();
-    for (const horse of ledger?.horses ?? []) seen.set(horse.horseId, horse.horseName);
-    for (const horse of catalog?.horses ?? []) {
-      if (!seen.has(horse.horseId)) seen.set(horse.horseId, horse.horseName);
-    }
-    return [...seen.entries()].map(([horseId, horseName]) => ({ horseId, horseName }));
-  }, [ledger, catalog]);
+  const horses = useMemo(() => verifyHorseOptions(ledger?.horses, catalog?.horses), [ledger, catalog]);
 
   const [mine, setMine] = useState<OwnershipVerification[]>([]);
   const [role, setRole] = useState<OwnershipRole>("owner");

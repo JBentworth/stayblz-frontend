@@ -93,6 +93,9 @@ export type PoolSummary = ChallengePeriodMeta & {
   adminReserveSplit: number;
   activeStallionSlots: number;
   maxStallionSlots: number;
+  foundingStallionSlots?: number;
+  uncappedStallions?: boolean;
+  activeNominatedHorses?: number;
   daysRemaining: number;
   quarterStartsOn: string;
   quarterEndsOn: string;
@@ -157,6 +160,8 @@ export type YearPoolSummary = {
   activeNominatedHorses: number;
   activeStallionSlots: number;
   maxStallionSlots: number;
+  foundingStallionSlots?: number;
+  uncappedStallions?: boolean;
   daysRemaining: number;
   quarterStartsOn: string;
   quarterEndsOn: string;
@@ -328,6 +333,8 @@ export function isNominateWaitlist(value: NominateResponse): value is NominateWa
 /** GET /api/challenge/config */
 export type ChallengeConfig = {
   maxStallionSlots: number;
+  foundingStallionSlots: number;
+  uncappedStallions: boolean;
   stallionAnnualFee: number;
   earlyFoundingFee: number;
   foundingTier2Fee: number;

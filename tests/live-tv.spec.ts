@@ -213,13 +213,13 @@ test("Entries track cards show Live TV in the header without toggling the card",
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Los Alamitos", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "R1" })).toBeVisible();
   const cardPanel = page.locator(".tvg-today");
-  await expect(cardPanel.getByRole("button", { name: "First Runner" })).toBeVisible();
+  await expect(cardPanel.getByRole("link", { name: "First Runner, horse profile" })).toBeVisible();
   await expect(cardPanel).toContainText("Sire One x Dam One");
   await cardPanel.getByRole("tab", { name: "R2" }).click();
   await expect(cardPanel.locator(".tvg-today-race")).toContainText("Allowance");
 });
 
-test("Today's card runner opens a horse profile, even when the horse index misses", async ({ page }) => {
+test("Today's card runner opens the full horse profile page, even when the horse index misses", async ({ page }) => {
   await mockApp(page);
   await page.route("**/api/stayblz-data/formfav/horse**", (route) =>
     route.fulfill({ status: 404, json: { error: "Not found." } }),
@@ -231,26 +231,14 @@ test("Today's card runner opens a horse profile, even when the horse index misse
   const card = page.locator(".tvg-today");
   await expect(card.getByRole("link", { name: "Entries & Results" })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Race detail" })).toBeVisible();
-  await card.getByRole("button", { name: "First Runner" }).click();
-  const dialog = page.getByRole("dialog", { name: "First Runner" });
-  await expect(dialog.getByRole("heading", { name: "First Runner", level: 2 })).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "Pedigree" })).toBeVisible();
-  await expect(dialog.getByText("Sire One", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Dam One", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Sire One × Dam One")).toHaveCount(0);
-  await expect(dialog.getByRole("heading", { name: "Connections" })).toBeVisible();
-  await expect(dialog.getByText("A. Rider", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("B. Trainer", { exact: true })).toBeVisible();
-  await expect(dialog).toContainText("Form 1-2-3");
-  await expect(dialog.getByText("Pedigree: Not on file")).toHaveCount(0);
-  await expect(dialog.getByText("Jockey Not on file")).toHaveCount(0);
-  await expect(dialog.getByText("Career figures: Not on file")).toHaveCount(0);
-  await expect(dialog.getByText("No past races on file yet.")).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "Pedigree" })).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "Race history" })).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Open horse page" })).toHaveAttribute("href", /\/h\/ff_/);
-  await expect(dialog.getByText("Not found.")).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  const runner = card.getByRole("link", { name: "First Runner, horse profile" });
+  await expect(runner).toHaveAttribute("href", /^\/h\/ff_/);
+  await runner.click();
+  await expect(page).toHaveURL(/\/h\/ff_/);
+  await expect(page.getByRole("heading", { name: "First Runner", level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "First Runner" })).toHaveCount(0);
+  await expect(page.locator(".horse-pedigree-line").first()).toContainText("Sire One");
+  await expect(page.locator(".horse-pedigree-line").first()).toContainText("Dam One");
 });
 
 test("Today's card matches a combined NYRA live label", async ({ page }) => {
@@ -348,7 +336,7 @@ test("Today's card matches a combined NYRA live label", async ({ page }) => {
   await expect(page.locator(".tvg-side-time")).toContainText("Aqueduct · Belmont · Saratoga");
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Belmont Park", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "R3" })).toBeVisible();
-  await expect(page.locator(".tvg-today").getByRole("button", { name: "Belmont Runner" })).toBeVisible();
+  await expect(page.locator(".tvg-today").getByRole("link", { name: "Belmont Runner, horse profile" })).toBeVisible();
 });
 
 test("Today's card matches a combined Woodbine · Mohawk live label", async ({ page }) => {
@@ -438,7 +426,7 @@ test("Today's card matches a combined Woodbine · Mohawk live label", async ({ p
   );
   await page.goto("/tv");
   await expect(page.locator(".tvg-today").getByRole("heading", { name: "Woodbine Mohawk Park", exact: true })).toBeVisible();
-  await expect(page.locator(".tvg-today").getByRole("button", { name: "Mohawk Runner" })).toBeVisible();
+  await expect(page.locator(".tvg-today").getByRole("link", { name: "Mohawk Runner, horse profile" })).toBeVisible();
 });
 
 test("Today's card stays off when the live track has no meeting", async ({ page }) => {

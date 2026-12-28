@@ -178,3 +178,26 @@ test("existing invite routes are untouched", async ({ page }) => {
   await page.goto("/join/start?ref=" + INVITER);
   await expect(page).toHaveURL(new RegExp(`/join\\?ref=${INVITER}$`));
 });
+
+test("the older Invite & Share Stayblz card shows and copies the /join invite link", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockApi(page, { signedIn: true });
+  await page.route("**/api/dashboard/growth", (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        steps: [],
+        dismissed: true,
+        referral: { code: ME, inviteUrl: `https://stayblz-app.com/?ref=${ME}&utm_source=invite&utm_medium=referral&utm_campaign=member_invite`, joinedCount: 2 },
+      },
+    }),
+  );
+  await page.goto("/dashboard");
+  const card = page.locator("#gd-invite");
+  await expect(card.getByRole("heading", { name: "Invite & Share Stayblz" })).toBeVisible();
+  const expected = `https://stayblz-app.com/join?ref=${ME}&utm_source=invite&utm_medium=referral&utm_campaign=member_invite`;
+  await expect(card.locator(".gd-invite-url")).toHaveText(expected);
+  await card.getByRole("button", { name: "Copy link" }).click();
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+});

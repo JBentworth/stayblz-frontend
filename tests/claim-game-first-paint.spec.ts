@@ -106,6 +106,9 @@ test("hard reload paints pick cards as soon as status and picks resolve", async 
 });
 
 test("cards show sale comps instead of Comps pending", async ({ page }) => {
+  // Pin the clock to the fixture race day (2026-12-26) so the My Targets card stays in the
+  // current list instead of moving under the collapsed "Past races" group after that date.
+  await page.clock.setFixedTime(new Date("2026-12-26T19:00:00Z"));
   await seed(page);
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
