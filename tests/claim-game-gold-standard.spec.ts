@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
-const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const fixtureNow = new Date("2026-12-27T18:00:00Z");
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(fixtureNow);
 
 const FACTORS = [
   { key: "earningsStartVsTag", label: "EARNINGS / START VS TAG", displayValue: "1.8× the $5,000 claiming tag", note: "Earned $9,140 per start against this tag.", tier: "strong", score: 16, maxWeight: 20 },
@@ -39,6 +40,9 @@ function pick(partial: Record<string, unknown>) {
 }
 
 async function install(page: Page) {
+  // The fixtures use Dec 27, 2026 race dates. Pin the page clock to that day so targets dated Dec 27
+  // stay current instead of moving to Past races once the real date rolls past Dec 27.
+  await page.clock.setFixedTime(fixtureNow);
   await page.addInitScript((user) => {
     localStorage.setItem("stayblz.theme", "light");
     localStorage.setItem("stayblz.session", "1");
