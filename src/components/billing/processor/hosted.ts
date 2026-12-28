@@ -49,6 +49,8 @@ export interface HostedFieldsProps {
   disabled: boolean;
   /** Which field to mark as wrong after a failed collect (if the processor reports one). */
   errorField?: string;
+  /** Hosted card fields call this when Stripe says the card is complete, so checkout can quote the fee before Pay. */
+  onCardComplete?: () => void;
 }
 
 const StripeFields = lazy(() => import("./StripeFields")) as unknown as ForwardRefExoticComponent<

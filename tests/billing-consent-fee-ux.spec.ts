@@ -206,7 +206,7 @@ test("saved-card pay link quotes the surcharge and sends acceptance fields", asy
   await page.goto(`/pay/${"c".repeat(64)}`);
   const box = page.getByRole("complementary", { name: "Payment" });
   await expect(box.getByRole("button", { name: "Pay $1,477.39" })).toBeVisible();
-  await expect(box.getByText("Card processing fee", { exact: true })).toBeVisible();
+  await expect(box.getByText("Processing fee", { exact: true })).toBeVisible();
   expect(sent.quote[0]).toMatchObject({ methodId });
   await box.getByRole("button", { name: "Pay $1,477.39" }).click();
   await expect(box.getByText("Paid. Thank you.")).toBeVisible();
@@ -235,9 +235,9 @@ test("signed-in PayDialog quotes a saved credit card and sends acceptance fields
   await page.getByRole("button", { name: "Pay now" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Pay $1,477.39" })).toBeVisible();
-  await expect(dialog.getByText("Card processing fee", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Invoice", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Total", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Processing fee", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Subtotal", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Total due", { exact: true })).toBeVisible();
   expect(sent.quote[0]).toMatchObject({ methodId });
   await dialog.getByRole("button", { name: "Pay $1,477.39" }).click();
   await expect(page.getByText("Paid $1,477.39")).toBeVisible();

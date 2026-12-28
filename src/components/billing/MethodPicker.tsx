@@ -53,6 +53,7 @@ export default function MethodPicker({
   errorField,
   defaultId,
   fieldsRef,
+  onCardComplete,
 }: {
   methods: Method[];
   choice: MethodChoice;
@@ -64,6 +65,7 @@ export default function MethodPicker({
   defaultId?: string | null;
   /** Read the new card's form through this (methodIdFor). */
   fieldsRef: RefObject<FieldsHandle>;
+  onCardComplete?: () => void;
 }) {
   const processor = useProcessor();
   const usable = methods.filter((m) => (m.type === "card" ? allowCard : allowBank));
@@ -100,7 +102,7 @@ export default function MethodPicker({
       )}
       {choice.mode === "new" && (
         <div className="bl-pick-new">
-          <CardFields ref={fieldsRef} value={choice.value} onChange={(value) => onChange({ mode: "new", value })} allowBank={allowBank} allowCard={allowCard} errorField={errorField} disabled={disabled} />
+          <CardFields ref={fieldsRef} value={choice.value} onChange={(value) => onChange({ mode: "new", value })} allowBank={allowBank} allowCard={allowCard} errorField={errorField} disabled={disabled} onCardComplete={onCardComplete} />
         </div>
       )}
     </fieldset>
