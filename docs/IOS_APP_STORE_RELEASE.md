@@ -96,3 +96,24 @@ npm run ios:sync
 ```
 
 Then archive and upload again.
+
+## Build and upload from GitHub Actions
+
+`.github/workflows/ios-app-store-release.yml` builds, signs, and uploads the iOS app on a GitHub `macos-latest` runner, so no Mac is needed locally. Start it from **Actions → iOS App Store release → Run workflow**.
+
+Inputs:
+
+- `build_number`: `CURRENT_PROJECT_VERSION`. Empty uses the workflow run number.
+- `marketing_version`: `MARKETING_VERSION`. Default `1.0`.
+- `upload_to_testflight`: default `true`. Set `false` to only save the signed `.ipa` artifact.
+
+The workflow uses Node 22 (this repo requires Node 22.12 or newer), runs `npm ci`, `npm run build`, and `npm run ios:sync`, archives the shared `App` scheme (`ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`), exports with method `app-store-connect`, saves `Stayblz-<version>-<build>.ipa` as an artifact for 7 days, and uploads with `xcrun altool --upload-app`.
+
+Repository secrets (Settings → Secrets and variables → Actions). Use one signing option:
+
+- Option A, manual signing: `APPLE_DIST_CERT_P12_BASE64` (Apple Distribution certificate exported as `.p12`, base64), `APPLE_DIST_CERT_PASSWORD`, `APPLE_PROVISIONING_PROFILE_BASE64` (App Store profile for `com.stayblz.app` with Push Notifications, base64).
+- Option B, automatic signing: `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY_P8_BASE64` (the `.p8` key, base64), and `APPLE_TEAM_ID`.
+
+Uploading to TestFlight always needs the App Store Connect API key: `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY_P8_BASE64`.
+
+Encode a file with `base64 -i <file> | tr -d '\n'`. If signing secrets are missing, the workflow stops before building and lists the missing secret names. Signing files are written only to the runner temp folder and removed at the end.

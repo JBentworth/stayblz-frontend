@@ -1,3 +1,9 @@
+# Manual iOS and Android store release workflows
+
+Before merge, main was 9ae2330479f4ebb7f3448e104e143acb318cd662. After a squash-merge, git revert <squash-sha> removes `.github/workflows/ios-app-store-release.yml`, `.github/workflows/android-play-release.yml`, and the shared iOS `App` scheme, and restores `android/app/build.gradle` without the optional `STAYBLZ_UPLOAD_*` release signing and `STAYBLZ_VERSION_*` settings. The workflows only run when started by hand, so reverting does not change the live website. No schema, flag, or production data change.
+
+Rollback SHA: 9ae2330479f4ebb7f3448e104e143acb318cd662.
+
 # SB-116 duplicate link on iPhone Invite share + lowercase OG title
 
 Before merge, main was 4faf8b65293951807be4001756158cf446b63c15. After a squash-merge, git revert -m 1 <squash-sha> restores the Invite sheet share sheet passing the invite text that already contains the link together with url, so iOS Messages shows two identical stayblz-app.com preview cards, and restores the lowercase default og:title "Stayblz: horse racing, horses and stables in one place". No schema, flag, or production data change.
