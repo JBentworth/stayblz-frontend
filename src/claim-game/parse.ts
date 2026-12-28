@@ -23,6 +23,8 @@ import {
   parseCategoryGrades,
   parseLetterGrade,
   parseMissingCategories,
+  readAgeAndRunway,
+  type AgeAndRunway,
   type ClaimCategoryGradeInput,
   type ClaimCategoryId,
 } from "../lib/claimGameGrades";
@@ -214,6 +216,8 @@ export type ClaimEntry = {
   recordLine: string;
   /** Career starts when the payload sent them, or when the record line names a start count. */
   careerStarts: number | null;
+  /** Backend Age & runway Stayblz Score adjustment. Null when the payload omitted it. */
+  ageAndRunway: AgeAndRunway | null;
   salePriceUsd: number | null;
   saleRatio: number | null;
   saleNote: string;
@@ -722,7 +726,52 @@ function startsFromRecord(line: string): number | null {
   if (!text) return null;
   const labeled = /^(\d+)\s*sts?\b/i.exec(text) || /\b(\d+)\s*starts?\b/i.exec(text);
   if (labeled) return Number(labeled[1]);
+  const dashed = /^(\d+)\s*[-–]\s*(\d+)\s*[-–]\s*(\d+)(?:\s*[-–]\s*(\d+))?/.exec(text);
+  if (dashed) return Number(dashed[1]);
   return null;
+}
+
+function recordLineFromValue(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return str(value);
+  const obj = record(value);
+  if (!obj) return "";
+  const text = pick(obj, ["record", "recordLine", "record_line", "recordText", "record_text", "line", "text", "label", "summary", "display"]);
+  if (text) return text;
+  const starts = num(obj.starts ?? obj.careerStarts ?? obj.career_starts);
+  const wins = num(obj.wins ?? obj.win);
+  const places = num(obj.places ?? obj.seconds ?? obj.place);
+  const shows = num(obj.shows ?? obj.thirds ?? obj.show);
+  if (starts != null && wins != null && places != null && shows != null) return `${starts} sts: ${wins}-${places}-${shows}`;
+  if (starts != null && wins != null && places != null) return `${starts}-${wins}-${places}${shows != null ? `-${shows}` : ""}`;
+  return "";
+}
+
+function startsFromRecordValue(value: unknown): number | null {
+  const obj = record(value);
+  if (!obj) return startsFromRecord(typeof value === "string" ? value : "");
+  return num(obj.starts ?? obj.careerStarts ?? obj.career_starts) ?? startsFromRecord(recordLineFromValue(obj));
+}
+
+function firstRecordLine(sources: Array<Record<string, unknown> | null>): string {
+  for (const source of sources) {
+    if (!source) continue;
+    const fromRecord = recordLineFromValue(source.record);
+    if (fromRecord) return fromRecord;
+    const named = pick(source, ["recordLine", "record_line", "recordText", "record_text"]);
+    if (named) return named;
+  }
+  return "";
+}
+
+function firstCareerStarts(sources: Array<Record<string, unknown> | null>, recordLine: string): number | null {
+  for (const source of sources) {
+    if (!source) continue;
+    const sent = num(source.careerStarts ?? source.career_starts ?? source.starts);
+    if (sent != null) return sent;
+    const fromRecord = startsFromRecordValue(source.record);
+    if (fromRecord != null) return fromRecord;
+  }
+  return startsFromRecord(recordLine);
 }
 
 function ageOf(value: unknown): number | null {
@@ -830,6 +879,7 @@ type ValueFields = Pick<
   | "earningsRatio"
   | "recordLine"
   | "careerStarts"
+  | "ageAndRunway"
   | "salePriceUsd"
   | "saleRatio"
   | "saleNote"
@@ -971,10 +1021,12 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const sentLabel = (nested ? pick(nested, ["sexLine", "sex_line", "sexLabel", "sex_label"]) : "") || pick(obj, ["sexLabel", "sex_label", "sexLine", "sex_line"]);
   const riskFlags = Array.isArray(nested?.riskFlags) ? nested.riskFlags : Array.isArray(nested?.risk_flags) ? nested.risk_flags : [];
   const mainTrackFlag = riskFlags.some((item) => /main[\s-]*track/i.test(str(item)));
-  const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line", "recordText", "record_text"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record", "recordText", "record_text"]) : "");
-  const careerStarts =
-    num(nested?.careerStarts ?? nested?.career_starts ?? nested?.starts ?? obj.careerStarts ?? obj.career_starts ?? obj.starts ?? earningsRecord?.starts ?? earningsRecord?.career_starts) ??
-    startsFromRecord(recordLine);
+  const pickCard = record(obj.pickCard) ?? record(obj.pick_card) ?? record(source.pickCard) ?? record(source.pick_card);
+  const horseRecord = horse;
+  const recordSources = [obj, source, nested, pickCard, horseRecord, earningsRecord];
+  const recordLine = firstRecordLine(recordSources);
+  const careerStarts = firstCareerStarts(recordSources, recordLine);
+  const ageAndRunway = readAgeAndRunway(recordSources);
   const code = formfavCode((nested ? pick(nested, ["formfavCode", "formfav_code"]) : "") || (stay ? pick(stay, ["formfavCode", "formfav_code"]) : ""));
   return {
     sex: sexText,
@@ -1028,6 +1080,7 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     earningsRatio,
     recordLine,
     careerStarts,
+    ageAndRunway,
     salePriceUsd,
     saleRatio,
     saleNote: salePriceUsd == null ? pick(salesRecord ?? {}, ["salesPq", "sales_pq", "catalogSales", "catalog_sales"]) || pick(obj, ["saleNote", "sale_note", "salesPq", "sales_pq"]) : "",
@@ -1128,7 +1181,8 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     earningsUsd: facts.earningsUsd,
     earningsRatio: facts.earningsRatio,
     recordLine: facts.recordLine || recordLineFromCard,
-    careerStarts: facts.careerStarts,
+    careerStarts: facts.careerStarts ?? startsFromRecord(facts.recordLine || recordLineFromCard),
+    ageAndRunway: facts.ageAndRunway,
     salePriceUsd: facts.salePriceUsd ?? salePriceFromComps,
     saleRatio: facts.saleRatio,
     saleNote: facts.saleNote,
@@ -1425,7 +1479,7 @@ function pickCardExtras(
     saleComps,
     compCount: sentCompCount ?? (saleComps.length ? saleComps.length : null),
     salePriceFromComps,
-    recordLineFromCard: sources.map((source) => pick(source, ["recordText", "record_text", "recordLine", "record_line"])).find(Boolean) ?? "",
+    recordLineFromCard: firstRecordLine(sources),
   };
 }
 
@@ -1601,6 +1655,9 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         overallGrade: pick.overallGrade || item.entry.overallGrade,
         categoryGrades: pick.categoryGrades.length ? pick.categoryGrades : item.entry.categoryGrades,
         missingCategories: pick.missingCategories.length ? pick.missingCategories : item.entry.missingCategories,
+        recordLine: pick.recordLine || item.entry.recordLine,
+        careerStarts: pick.careerStarts ?? item.entry.careerStarts,
+        ageAndRunway: pick.ageAndRunway ?? item.entry.ageAndRunway,
       },
     };
   });
@@ -1859,6 +1916,8 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.earningsUsd == null) next.earningsUsd = extra.earningsUsd;
   if (next.earningsRatio == null) next.earningsRatio = extra.earningsRatio;
   if (!next.recordLine) next.recordLine = extra.recordLine;
+  if (next.careerStarts == null) next.careerStarts = extra.careerStarts;
+  if (!next.ageAndRunway && extra.ageAndRunway) next.ageAndRunway = extra.ageAndRunway;
   if (next.salePriceUsd == null) next.salePriceUsd = extra.salePriceUsd;
   if (next.saleRatio == null) next.saleRatio = extra.saleRatio;
   if (!next.saleNote) next.saleNote = extra.saleNote;
@@ -2615,6 +2674,7 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     earningsRatio: null,
     recordLine: "",
     careerStarts: null,
+    ageAndRunway: null,
     salePriceUsd: null,
     saleRatio: null,
     saleNote: "",

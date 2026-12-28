@@ -45,6 +45,14 @@ export type ClaimCategoryGradeInput = {
   score: number | null;
 };
 
+export type AgeAndRunway = {
+  points: number;
+  age: number | null;
+  careerStarts: number | null;
+  label: "Age & runway";
+  summary: string;
+};
+
 export type ClaimGradeSource = {
   claimingPrice: number | null;
   purseUsd: number | null;
@@ -58,6 +66,7 @@ export type ClaimGradeSource = {
   sexLabel: string;
   sexTrackLabel: string;
   age: number | null;
+  ageAndRunway: AgeAndRunway | null;
   sire: string;
   dam: string;
   damSire: string;
@@ -105,7 +114,137 @@ export type ClaimGameGradeView = {
   sexTrackLabel: string;
   claimingTagBasis: string;
   poolRank: string;
+  ageAndRunway: AgeAndRunway | null;
 };
+
+export const AGE_RUNWAY_MIN = -12;
+export const AGE_RUNWAY_MAX = 8;
+
+export function clampAgeRunwayPoints(points: number): number {
+  return Math.max(AGE_RUNWAY_MIN, Math.min(AGE_RUNWAY_MAX, Math.round(points)));
+}
+
+function ageRunwayAgePoints(age: number | null): number {
+  if (age == null) return 0;
+  if (age <= 2) return 6;
+  if (age === 3) return 4;
+  if (age === 4) return 2;
+  if (age === 5) return 0;
+  if (age === 6) return -3;
+  if (age === 7) return -6;
+  return -8;
+}
+
+function ageRunwayStartsPoints(age: number | null, starts: number | null): number {
+  if (starts == null) return 0;
+  if (starts <= 4 && age != null && age <= 4) return 4;
+  if (starts >= 45) return -9;
+  if (starts >= 35) return -7;
+  if (starts >= 25) return -4;
+  return 0;
+}
+
+export function ageRunwaySummary(age: number | null, careerStarts: number | null): string {
+  const bits = [
+    age != null ? `${age}yo` : "",
+    careerStarts != null ? `${careerStarts} start${careerStarts === 1 ? "" : "s"}` : "",
+    careerStarts != null && careerStarts <= 4 && age != null && age <= 4 ? "lightly raced" : "",
+  ].filter(Boolean);
+  return bits.join(" · ");
+}
+
+export function formatAgeRunwayPoints(points: number): string {
+  const value = clampAgeRunwayPoints(points);
+  if (value > 0) return `+${value} pts`;
+  if (value < 0) return `−${Math.abs(value)} pts`;
+  return "0 pts";
+}
+
+/** Client-side Age & runway when the backend omitted the adjustment. */
+export function computeAgeAndRunway(age: number | null, careerStarts: number | null): AgeAndRunway | null {
+  if (age == null && careerStarts == null) return null;
+  const points = clampAgeRunwayPoints(ageRunwayAgePoints(age) + ageRunwayStartsPoints(age, careerStarts));
+  return {
+    points,
+    age,
+    careerStarts,
+    label: "Age & runway",
+    summary: ageRunwaySummary(age, careerStarts),
+  };
+}
+
+function isAgeRunwayToken(value: unknown): boolean {
+  const token = str(value).toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return token === "age runway" || token === "age and runway" || token === "age & runway";
+}
+
+export function parseAgeAndRunway(value: unknown): AgeAndRunway | null {
+  const obj = record(value);
+  if (!obj) return null;
+  const labeled = isAgeRunwayToken(obj.key ?? obj.id ?? obj.factor ?? obj.label ?? obj.name);
+  const points = num(obj.points ?? obj.adjustment ?? obj.pts ?? obj.score);
+  if (points == null && !labeled) return null;
+  if (points == null) return null;
+  const ageRaw = num(obj.age);
+  const startsRaw = num(obj.careerStarts ?? obj.career_starts ?? obj.starts);
+  const age = ageRaw != null && ageRaw >= 1 && ageRaw <= 40 ? Math.round(ageRaw) : null;
+  const careerStarts = startsRaw != null && startsRaw >= 0 ? Math.round(startsRaw) : null;
+  const summary = str(obj.summary ?? obj.detail ?? obj.note ?? obj.text) || ageRunwaySummary(age, careerStarts);
+  return {
+    points: clampAgeRunwayPoints(points),
+    age,
+    careerStarts,
+    label: "Age & runway",
+    summary,
+  };
+}
+
+function ageRunwayFromBreakdown(value: unknown): AgeAndRunway | null {
+  const rows = Array.isArray(value)
+    ? value
+    : record(value) && Array.isArray((record(value) as Record<string, unknown>).factors)
+      ? ((record(value) as Record<string, unknown>).factors as unknown[])
+      : record(value) && Array.isArray((record(value) as Record<string, unknown>).adjustments)
+        ? ((record(value) as Record<string, unknown>).adjustments as unknown[])
+        : [];
+  for (const item of rows) {
+    const obj = record(item);
+    if (!obj) continue;
+    if (!isAgeRunwayToken(obj.key ?? obj.id ?? obj.factor ?? obj.label ?? obj.name)) continue;
+    const parsed = parseAgeAndRunway(obj);
+    if (parsed) return parsed;
+  }
+  const bag = record(value);
+  if (!bag) return null;
+  for (const key of ["age_runway", "ageRunway", "ageAndRunway", "age_and_runway"]) {
+    if (!(key in bag)) continue;
+    const parsed = parseAgeAndRunway(bag[key]);
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+export function readAgeAndRunway(sources: Array<Record<string, unknown> | null | undefined>): AgeAndRunway | null {
+  for (const source of sources) {
+    if (!source) continue;
+    for (const key of ["ageAndRunway", "age_and_runway", "ageRunway", "age_runway"]) {
+      if (!(key in source)) continue;
+      const parsed = parseAgeAndRunway(source[key]);
+      if (parsed) return parsed;
+    }
+    const fromBreakdown = ageRunwayFromBreakdown(source.scoreBreakdown ?? source.score_breakdown ?? source.stayblzScoreBreakdown ?? source.stayblz_score_breakdown);
+    if (fromBreakdown) return fromBreakdown;
+  }
+  return null;
+}
+
+export function resolveAgeAndRunway(entry: Pick<ClaimGradeSource, "ageAndRunway" | "age" | "careerStarts">): AgeAndRunway | null {
+  if (entry.ageAndRunway) {
+    const summary = entry.ageAndRunway.summary.trim() || ageRunwaySummary(entry.ageAndRunway.age ?? entry.age, entry.ageAndRunway.careerStarts ?? entry.careerStarts);
+    return { ...entry.ageAndRunway, points: clampAgeRunwayPoints(entry.ageAndRunway.points), summary, label: "Age & runway" };
+  }
+  return computeAgeAndRunway(entry.age, entry.careerStarts);
+}
 
 const CATEGORY_ALIASES: Record<string, ClaimCategoryId> = {
   claimvalue: "claimValue",
@@ -399,7 +538,6 @@ function pedigreeCategory(entry: ClaimGradeSource): ClaimCategoryGrade | null {
   if (score == null) score = 64;
   if (track === "Fillies & Mares") score = Math.min(100, score + 6);
   if (track === "Geldings") score = Math.max(40, score - 6);
-  if (entry.age != null && entry.age <= 4) score = Math.min(100, score + 3);
   const grade = letterGradeFromScore(score);
   return { id: "pedigreeSire", label: "Pedigree & Sire", grade, detail, score, bar: gradeBarPercent(grade, score) };
 }
@@ -528,6 +666,7 @@ export function claimGameGradeView(entry: ClaimGradeSource): ClaimGameGradeView 
     sexTrackLabel: sexTrack(entry),
     claimingTagBasis: entry.claimingTagBasis.trim(),
     poolRank: /^top\s+\d+/i.test(entry.valueTierPhrase) ? entry.valueTierPhrase : "",
+    ageAndRunway: resolveAgeAndRunway(entry),
   };
 }
 
