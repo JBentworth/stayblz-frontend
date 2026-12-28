@@ -234,7 +234,7 @@ export default function PublicHorseDossier({
       </section>
 
       <div className="ph-grid">
-        <section className="ph-card gx-glass">
+        <section className={`ph-card gx-glass${dossier.sales.length ? "" : " ph-claim-wide"}`}>
           <ClaimValuePanel id={id} summary latestStart={latestStart} />
         </section>
         {dossier.sales.length ? (

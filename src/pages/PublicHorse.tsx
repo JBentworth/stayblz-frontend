@@ -27,12 +27,14 @@ import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { resolvePedigreeHrefs } from "../share/pedigreeLinks";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
 import { careerRaceCount, careerSourceLabel, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
-import { loadRaceCardFacts } from "../share/horseProfile";
+import { loadHorsePublicProfile, loadRaceCardFacts } from "../share/horseProfile";
 import type { HorseCardFacts } from "../share/horseCardFacts";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
 import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
+import PublicHorseDossier from "./PublicHorseDossier";
+import { dossierFromPublic, parseHorseDossier, type HorseDossier } from "../share/horseDossier";
 import HorseCatalogLink from "../share/HorseCatalogLink";
 import HorsePageShare from "../share/HorsePageShare";
 import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
@@ -40,6 +42,8 @@ import HorseProfileFacts from "./HorseProfileFacts";
 import StayblzScoreCard from "../stayblz/StayblzScoreCard";
 import { publicStayblzScore, type StayblzScoreView } from "../stayblz/stayblzScore";
 import { verifiedRoseBowl } from "../share/verifiedPedigree";
+// Signed-out horse pages do not load the app shell, so pull in the glass tokens.
+import "../components/layout-glass.css";
 import "./landing.css";
 import "./faq.css";
 import "./public-horse.css";
@@ -86,6 +90,8 @@ export default function PublicHorse() {
   const [claimCareer, setClaimCareer] = useState<ClaimCareerRecord | null>(null);
   const [claimPedigree, setClaimPedigree] = useState({ sire: "", dam: "", damSire: "" });
   const [claimSex, setClaimSex] = useState("");
+  const [claimAge, setClaimAge] = useState("");
+  const [dossier, setDossier] = useState<HorseDossier | null>(null);
   const [cardPedigree, setCardPedigree] = useState<HorseCardFacts>({});
   const [cardLookup, setCardLookup] = useState<"loading" | "done">(raceDataId ? "loading" : "done");
   const [workouts, setWorkouts] = useState<HorseWorkout[]>([]);
@@ -249,6 +255,7 @@ export default function PublicHorse() {
       setClaimCareer(null);
       setClaimPedigree({ sire: "", dam: "", damSire: "" });
       setClaimSex("");
+      setClaimAge("");
       return;
     }
     const controller = new AbortController();
@@ -264,15 +271,57 @@ export default function PublicHorse() {
           damSire: typeof root?.damSire === "string" ? root.damSire.trim() : "",
         });
         setClaimSex(typeof root?.sexLine === "string" ? root.sexLine : typeof root?.sex === "string" ? root.sex : "");
+        setClaimAge(typeof root?.age === "number" ? String(root.age) : typeof root?.age === "string" ? root.age.trim() : "");
       })
       .catch(() => {
         if (controller.signal.aborted) return;
         setClaimCareer(null);
         setClaimPedigree({ sire: "", dam: "", damSire: "" });
         setClaimSex("");
+        setClaimAge("");
       });
     return () => controller.abort();
   }, [id, raceDataId]);
+
+  useEffect(() => {
+    if (!flags.horseProfile || !horse?.name) {
+      setDossier(null);
+      return;
+    }
+    if (raceDataId && historyLoading) return;
+    const controller = new AbortController();
+    const fallback = (workouts: HorseDossier["workouts"] = []) =>
+      dossierFromPublic({
+        horse,
+        history,
+        claim: {
+          sire: claimPedigree.sire,
+          dam: claimPedigree.dam,
+          damSire: claimPedigree.damSire,
+          sex: claimSex,
+          age: claimAge,
+          earnings: claimCareer?.earnings,
+          starts: claimCareer?.starts,
+        },
+        workouts,
+      });
+    api
+      .get<unknown>(`/api/public/horses/${encodeURIComponent(id)}/profile`, { signal: controller.signal })
+      .then((body) => {
+        if (controller.signal.aborted) return;
+        setDossier(parseHorseDossier(body) ?? fallback());
+      })
+      .catch(async () => {
+        if (controller.signal.aborted) return;
+        let workouts: HorseDossier["workouts"] = [];
+        if (horse.code === "gallops" || horse.code === "harness") {
+          const extra = await loadHorsePublicProfile(horse.code, horse.name, horse.trainer, controller.signal).catch(() => null);
+          workouts = extra?.workouts ?? [];
+        }
+        if (!controller.signal.aborted) setDossier(fallback(workouts));
+      });
+    return () => controller.abort();
+  }, [claimAge, claimCareer?.earnings, claimCareer?.starts, claimPedigree.dam, claimPedigree.damSire, claimPedigree.sire, claimSex, flags.horseProfile, history, historyLoading, horse, id, raceDataId]);
 
   useEffect(() => {
     if (!raceDataId || !horse?.name || !horse.code) {
@@ -324,7 +373,7 @@ export default function PublicHorse() {
   }, [communityProfile, horse?.name]);
 
   const destination = horseReturn(id, location.search, horse);
-  if (user && horse && isHorseProfilePath(horse.profilePath)) {
+  if (!flags.horseProfile && user && horse && isHorseProfilePath(horse.profilePath)) {
     const next = allowedDestination(horse.profilePath) ? horse.profilePath : `/community/horses/${id}?promptFollow=1`;
     return <Navigate to={next} replace />;
   }
@@ -333,7 +382,7 @@ export default function PublicHorse() {
     return <p className="ph-quiet-note" role="status">Loading this horse…</p>;
   }
 
-  if (communityProfile && phase === "ready" && horse) {
+  if (!flags.horseProfile && communityProfile && phase === "ready" && horse) {
     const view = viewFromPublicHorse({
       horse,
       history,
@@ -396,8 +445,16 @@ export default function PublicHorse() {
   }
 
   const showHistory = raceDataId;
+  const verified = horse
+    ? verifiedRoseBowl({
+        name: horse.name,
+        trainer: dossier?.trainer || horse.trainer,
+        track: dossier?.upcoming[0]?.track || dossier?.races[0]?.track || cardPedigree.track,
+        sex: dossier?.sex || horse.sex || claimSex,
+      })
+    : null;
   const body = (
-    <div className={`ph${user ? " ph-signed-in" : ""}`}>
+    <div className={`ph${user ? " ph-signed-in" : ""}${flags.horseProfile ? " ph-wide" : ""}`}>
       {phase === "loading" && <p className="ph-quiet-note" role="status">Loading this horse…</p>}
       {phase === "missing" && (
         <section className="ph-card gx-glass" aria-labelledby="ph-missing">
@@ -410,7 +467,27 @@ export default function PublicHorse() {
           </p>
         </section>
       )}
-      {phase === "ready" && horse && (
+      {phase === "ready" && horse && flags.horseProfile && !dossier ? (
+        <p className="ph-quiet-note" role="status">Loading this horse…</p>
+      ) : null}
+      {phase === "ready" && horse && flags.horseProfile && dossier ? (
+        <PublicHorseDossier
+          id={horse.id || id}
+          dossier={{
+            ...dossier,
+            sire: verified?.sire || dossier.sire || horse.sire || claimPedigree.sire || cardPedigree.sire || "",
+            dam: verified?.dam || dossier.dam || horse.dam || claimPedigree.dam || cardPedigree.dam || "",
+            damSire: verified?.damSire || dossier.damSire || claimPedigree.damSire || cardPedigree.damSire || "",
+            breed: verified?.breed || dossier.breed,
+            sex: dossier.sex || horse.sex || claimSex,
+            age: dossier.age || horse.age || claimAge,
+            trainer: dossier.trainer || horse.trainer || cardPedigree.trainer || "",
+            jockey: dossier.jockey || cardPedigree.jockey || "",
+          }}
+          photo={history?.photo ?? horse.photo ?? dossier.photos[0] ?? null}
+        />
+      ) : null}
+      {phase === "ready" && horse && !flags.horseProfile && (
         <>
           <HorseCard
             horse={horse}
@@ -473,7 +550,7 @@ export default function PublicHorse() {
   );
 
   if (user) return body;
-  return <GuestShell>{body}</GuestShell>;
+  return <GuestShell wide={flags.horseProfile}>{body}</GuestShell>;
 }
 
 function HorseCard({
@@ -834,13 +911,13 @@ function accountLink(destination: string, search: string, intent = "see a shared
   };
 }
 
-function GuestShell({ children }: { children: ReactNode }) {
+function GuestShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const pageRef = usePublicMotion();
   return (
     <div className="landing gx-layer gx-public" id="top" ref={pageRef}>
       <a className="ld-skip" href="#horse-main">Skip to the horse</a>
       <PublicHeader />
-      <main className="faq-main" id="horse-main">
+      <main className={`faq-main${wide ? " ph-wide-main" : ""}`} id="horse-main">
         <BackButton className="legal-back public-back" signedIn={false} />
         {children}
       </main>

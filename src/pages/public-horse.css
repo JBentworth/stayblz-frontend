@@ -43,7 +43,9 @@
   padding: 16px;
   border-radius: 22px;
   min-width: 0;
+  max-width: 100%;
 }
+.ph-card > * { min-width: 0; max-width: 100%; }
 .ph .ss-card,
 .ph-hero-card .ss-card {
   padding: 14px 16px;
@@ -723,6 +725,7 @@ a.ph-backfill { color: var(--gx-text); }
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   gap: 14px;
   min-width: 0;
+  align-items: start;
 }
 .ph-stack { display: grid; gap: 14px; min-width: 0; }
 .ph-wide h2 { margin: 0; font-size: 1.2rem; }
@@ -742,6 +745,7 @@ a.ph-backfill { color: var(--gx-text); }
   font-weight: 700;
 }
 .ph-year-table th { white-space: nowrap; letter-spacing: 0; }
+.ph-claim-wide { grid-column: 1 / -1; }
 .ph-claim-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -759,7 +763,7 @@ a.ph-backfill { color: var(--gx-text); }
 .ph-claim-more { color: var(--gx-muted); font-size: 0.86rem; }
 .ph-claim-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .ph-claim-more ul { margin: 6px 0 0; padding-left: 18px; }
-.ph-table-wrap { overflow-x: auto; min-width: 0; }
+.ph-table-wrap { overflow-x: auto; min-width: 0; max-width: 100%; }
 .ph-table {
   width: 100%;
   border-collapse: collapse;
@@ -829,4 +833,8 @@ a.ph-backfill { color: var(--gx-text); }
 }
 @media (max-width: 640px) {
   .ph-stats-wide, .ph-claim-grid { grid-template-columns: 1fr 1fr; }
+  .ph-year-table { width: 100%; }
+  .ph-year-table th { white-space: normal; overflow-wrap: break-word; font-size: 0.68rem; }
+  .ph-year-table th,
+  .ph-year-table td { padding-left: 4px; padding-right: 4px; }
 }

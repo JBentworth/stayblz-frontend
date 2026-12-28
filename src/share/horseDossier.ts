@@ -222,7 +222,7 @@ const CONDITIONS = /^(fast|good|slow|muddy|sloppy|firm|yielding|soft|heavy|wet f
 const SURFACES = /^(dirt|turf|synthetic|all weather|tapeta|inner turf|awt)$/i;
 
 function titleCase(value: string): string {
-  return value.trim().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+  return value.trim().toLowerCase().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
 }
 
 export function tripParts(race: Pick<HorseHistoryRace, "distance" | "surface" | "condition">) {

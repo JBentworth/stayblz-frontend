@@ -201,3 +201,44 @@ test("surface, track condition, and distance stay in separate groups", () => {
   assert.equal(dossier.splits.find((group) => group.title === "Surface")?.rows[0]?.label, "Dirt");
   assert.equal(dossier.years[0]?.earnings, "");
 });
+
+test("DIRT and Dirt count as the same stored surface", () => {
+  const history = parseHorseHistory({
+    races: [
+      { date: "2026-12-20", track: "Mahoning Valley", raceNumber: 5, status: "finished", finishPosition: 8, distance: "1207m", surface: "DIRT" },
+      { date: "2026-12-03", track: "Mahoning Valley", raceNumber: 6, status: "finished", finishPosition: 6, distance: "1106m", surface: "Dirt" },
+    ],
+  });
+  const dossier = dossierFromPublic({
+    horse: {
+      id: "ff_test",
+      name: "Be Kozy",
+      breed: "",
+      sex: "filly",
+      age: "4",
+      color: "",
+      sire: "Tenkoz",
+      dam: "Be Playful",
+      trainer: "Johanna Urieta",
+      photoUrl: null,
+      photo: null,
+      initials: "BK",
+      raceData: true,
+      starts: null,
+      wins: null,
+      places: null,
+      earnings: null,
+      logCount: null,
+      statsWindow: null,
+      careerStats: null,
+      profilePath: "/h/ff_test",
+      code: "gallops",
+      description: "",
+    },
+    history,
+  });
+  const surface = dossier.splits.find((group) => group.title === "Surface");
+  assert.equal(surface?.rows.length, 1);
+  assert.equal(surface?.rows[0]?.label, "Dirt");
+  assert.equal(surface?.rows[0]?.starts, 2);
+});

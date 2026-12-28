@@ -122,7 +122,7 @@ test("the flagged horse page is wide, merges duplicate starts, and keeps claimin
   }
 });
 
-test("the flag off horse page stays the narrow preview", async ({ page }) => {
+test("the flag off horse page stays the current public preview", async ({ page }) => {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in" } });
@@ -132,6 +132,8 @@ test("the flag off horse page stays the narrow preview", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Be Kozy" })).toBeVisible();
+  await expect(page.locator(".ph.ph-wide")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Pedigree" })).toHaveCount(0);
   const box = await page.locator(".ph").first().boundingBox();
-  expect(box && box.width <= 580).toBeTruthy();
+  expect(box && box.width > 580).toBeTruthy();
 });
