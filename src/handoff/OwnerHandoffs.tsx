@@ -9,6 +9,22 @@ const unavailable = (err: unknown) => schemaPending(err) || (err instanceof ApiE
 const SendHorseSheet = lazy(() => import("./SendHorseSheet"));
 const STATUSES = ["racing", "training", "resting", "injured", "retired", "for_sale", "breeding"];
 
+
+/** Stacked horse photo; a photo that fails to load (or is still blank) falls back to the placeholder circle. */
+function HandoffThumb({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (!src || failed) return <span className="ho-thumb" />;
+  return (
+    <img
+      src={src}
+      alt=""
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 /** Owner's live handoff status: Sent -> Pending acceptance -> In training / At breeding farm -> Returned. */
 export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) {
   const [rows, setRows] = useState<OwnerHandoff[] | null>(null);
@@ -87,7 +103,7 @@ export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) 
               <li key={h.id} className="ho-item" data-status={h.display.key}>
                 <div className="ho-item-top">
                   <div className="ho-thumbs" aria-hidden="true">
-                    {h.horses.slice(0, 3).map((x) => (x.photoUrl ? <img key={x.id} src={x.photoUrl} alt="" /> : <span key={x.id} className="ho-thumb" />))}
+                    {h.horses.slice(0, 3).map((x) => <HandoffThumb key={x.id} src={x.photoUrl} />)}
                   </div>
                   <div className="ho-item-main">
                     <strong>{h.horses.map((x) => x.name).join(", ")}</strong>

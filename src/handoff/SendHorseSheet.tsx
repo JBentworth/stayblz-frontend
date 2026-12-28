@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { community, horseImageUrl } from "../components/community/api";
-import { deliveryText, errorMessage, handoffs, type HandoffRole, type OwnerHandoff } from "./api";
+import { deliveryText, errorMessage, findRecentMatch, handoffs, unconfirmed, type HandoffRole, type OwnerHandoff } from "./api";
 import "./handoff.css";
 
 type Pick = { id: string; name: string; coverImageId: string | null; sub: string };
 
 /** One-screen "Send horse": current horse pre-selected, check others, pick role, contact, Send. */
-export default function SendHorseSheet({ horseId, onClose, onSent }: { horseId?: string | null; onClose: () => void; onSent?: (h: OwnerHandoff) => void }) {
+export default function SendHorseSheet({ horseId, onClose, onSent }: { horseId?: string | null; onClose: () => void; onSent?: (h?: OwnerHandoff) => void }) {
   const [horses, setHorses] = useState<Pick[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set(horseId ? [horseId] : []));
   const [role, setRole] = useState<HandoffRole>("trainer");
@@ -19,6 +19,13 @@ export default function SendHorseSheet({ horseId, onClose, onSent }: { horseId?:
   const [error, setError] = useState("");
   const [sent, setSent] = useState<OwnerHandoff | null>(null);
   const [copied, setCopied] = useState(false);
+  // Double-tap guard: a ref flips synchronously, before React re-renders the disabled button.
+  const inFlight = useRef(false);
+  // One key per sheet session, reused on retry, so the server can recognise a repeated send.
+  const idempotencyKey = useRef<string>(
+    typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2),
+  );
+  const openedAt = useRef(Date.now());
 
   useEffect(() => {
     let live = true;
@@ -51,22 +58,41 @@ export default function SendHorseSheet({ horseId, onClose, onSent }: { horseId?:
   const chosen = useMemo(() => (horses ?? []).filter((h) => selected.has(h.id)).map((h) => h.name), [horses, selected]);
 
   async function send() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
+    const body = {
+      horseIds: [...selected],
+      recipientRole: role,
+      recipientName: name.trim(),
+      phone: phone.trim() || undefined,
+      email: email.trim() || undefined,
+      note: note.trim() || undefined,
+    };
     try {
-      const r = await handoffs.create({
-        horseIds: [...selected],
-        recipientRole: role,
-        recipientName: name.trim(),
-        phone: phone.trim() || undefined,
-        email: email.trim() || undefined,
-        note: note.trim() || undefined,
-      });
+      const r = await handoffs.create(body, idempotencyKey.current);
       setSent(r.handoff);
       onSent?.(r.handoff);
     } catch (err) {
+      // No answer doesn't mean nothing was sent: look for the handoff before inviting another try.
+      if (unconfirmed(err)) {
+        const found = await handoffs
+          .list()
+          .then((list) => findRecentMatch(list.handoffs, body, openedAt.current - 60_000))
+          .catch(() => null);
+        if (found) {
+          setSent(found);
+          onSent?.(found);
+          return;
+        }
+        setError("We didn't get an answer from Stayblz. Your handoff may still have gone through, so check Horse handoffs before sending again.");
+        onSent?.();
+        return;
+      }
       setError(errorMessage(err, "That handoff couldn't be sent. Try again."));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

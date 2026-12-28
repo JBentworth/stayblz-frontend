@@ -37,7 +37,14 @@ export type AssistantChatBody = {
   signal?: AbortSignal;
 };
 
+function activeStableId(body: AssistantChatBody): string | undefined {
+  const fromPage = typeof body.pageContext?.stableId === "string" ? body.pageContext.stableId.trim() : "";
+  const id = (body.choiceStableId || body.stableId || fromPage || "").trim();
+  return id || undefined;
+}
+
 function chatPayload(body: AssistantChatBody) {
+  const stableId = activeStableId(body);
   return {
     message: body.message,
     threadId: body.threadId ?? null,
@@ -50,7 +57,7 @@ function chatPayload(body: AssistantChatBody) {
     attachments: body.attachments ?? [],
     liveVision: body.liveVision === true,
     voiceMode: body.voiceMode === true,
-    ...(body.choiceStableId ? { stableId: body.choiceStableId, barnId: body.choiceStableId } : {}),
+    ...(stableId ? { stableId, barnId: stableId } : {}),
   };
 }
 
@@ -99,7 +106,7 @@ export const assistantApi = {
         await api.post<unknown>("/api/ai/assistant/chat", chatPayload(body), {
           timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS,
           signal: body.signal,
-          headers: stableHeaders(body.choiceStableId),
+          headers: stableHeaders(activeStableId(body)),
         }),
       );
       if (turn) return turn;
@@ -155,11 +162,7 @@ export const assistantApi = {
     let sawDelta = false;
     try {
       return await readAssistantChatStream(
-        {
-          ...(chatPayload(body) as AssistantChatPayload),
-          stableId: body.choiceStableId,
-          barnId: body.choiceStableId,
-        },
+        chatPayload(body) as AssistantChatPayload,
         {
           onStatus: handlers.onStatus,
           onDelta: (text) => {

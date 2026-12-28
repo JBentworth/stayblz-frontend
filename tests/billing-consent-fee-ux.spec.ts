@@ -118,15 +118,20 @@ test("Anna allows read-only and how-to chat before the paid consent", async ({ p
     if (path === "/api/workspace/billing/assistant") {
       return route.fulfill({ json: { name: "Anna", welcome: "Hi, I'm Anna. Ask me who owes money, or how Barn Office works.", suggestedPrompts: ["Who owes me money?"], offer: { monthlySummary: "$49.00 per month per barn", yearlySummary: "$490.00 per year per barn", foundingSummary: "$29.00 per month for 3 months", plusSummary: "$79.00 per month per barn", monthlyCents: 4900, yearlyCents: 49000, foundingMonthlyCents: 2900, foundingMonths: 3, plusMonthlyCents: 7900 } } }), true;
     }
-    if (path === "/api/workspace/billing/assistant/chat") {
+    if (path === "/api/ai/assistant/chat/stream") {
+      return route.fulfill({ status: 404, json: { error: "Not found", code: "route_not_found" } }), true;
+    }
+    if (path === "/api/ai/assistant/chat" || path === "/api/workspace/billing/assistant/chat") {
       return route.fulfill({ json: { threadId: "t1", reply: "Open Invoices, then choose New invoice.", pendingAction: null, suggestedPrompts: [], navigateTo: null, highlight: null, speaker: "Anna" } }), true;
     }
     if (path.startsWith("/api/workspace/billing/")) return route.fulfill({ json: { invoices: [], clients: [], horses: [], charges: [], payments: [] } }), true;
     return false;
   });
   await page.goto("/workspace/billing");
-  await page.getByRole("button", { name: "Ask Anna how" }).click();
+  await page.getByRole("button", { name: "Ask Anna", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Anna" })).toBeVisible();
+  await page.getByLabel("Ask Anna").fill("How do I use this Barn Office page?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Open Invoices, then choose New invoice.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Meet Anna" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "See Anna pricing and details" })).toBeVisible();
@@ -206,7 +211,7 @@ test("saved-card pay link quotes the surcharge and sends acceptance fields", asy
   await page.goto(`/pay/${"c".repeat(64)}`);
   const box = page.getByRole("complementary", { name: "Payment" });
   await expect(box.getByRole("button", { name: "Pay $1,477.39" })).toBeVisible();
-  await expect(box.getByText("Card processing fee", { exact: true })).toBeVisible();
+  await expect(box.getByText("Processing fee", { exact: true })).toBeVisible();
   expect(sent.quote[0]).toMatchObject({ methodId });
   await box.getByRole("button", { name: "Pay $1,477.39" }).click();
   await expect(box.getByText("Paid. Thank you.")).toBeVisible();
@@ -235,9 +240,9 @@ test("signed-in PayDialog quotes a saved credit card and sends acceptance fields
   await page.getByRole("button", { name: "Pay now" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Pay $1,477.39" })).toBeVisible();
-  await expect(dialog.getByText("Card processing fee", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Invoice", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Total", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Processing fee", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Subtotal", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Total due", { exact: true })).toBeVisible();
   expect(sent.quote[0]).toMatchObject({ methodId });
   await dialog.getByRole("button", { name: "Pay $1,477.39" }).click();
   await expect(page.getByText("Paid $1,477.39")).toBeVisible();

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../../api";
+import { speakReply, unlockSpeech } from "../../ai/assistantSpeech";
 import { safeReturnTo } from "./PaidFeature";
 import "./stable/anna.css";
 
@@ -20,7 +21,8 @@ export default function OwnerAnna() {
       const turn = await api.post<{ reply: string; payPath: string | null }>("/api/billing/anna/chat", { message });
       setLines((all) => [...all, turn.reply]);
       setPayPath(safeReturnTo(turn.payPath));
-      if (window.speechSynthesis) window.speechSynthesis.speak(new SpeechSynthesisUtterance(turn.reply));
+      unlockSpeech();
+      speakReply(turn.reply);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Anna couldn't answer just now.");
     }

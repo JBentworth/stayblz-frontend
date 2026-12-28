@@ -782,6 +782,62 @@
 .bl-fee-lines .is-total {
   font-weight: 700;
 }
+.bl-pay-checkout {
+  display: grid;
+  gap: 12px;
+}
+.bl-method-fees {
+  display: grid;
+  gap: 8px;
+}
+.bl-method-fee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-method-fee:disabled {
+  cursor: default;
+}
+.bl-method-fee.is-on {
+  border-color: var(--gx-accent);
+  background: var(--gx-accent-soft);
+}
+.bl-method-fee span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bl-method-fee strong {
+  font-size: 15px;
+  color: var(--gx-text);
+}
+.bl-method-fee small {
+  font-size: 13px;
+  color: var(--gx-muted);
+}
+.bl-method-fee-total {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gx-text);
+}
+.bl-order-summary {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
 .bl-coupon {
   display: grid;
   gap: 6px;
@@ -1022,6 +1078,10 @@
   border-radius: var(--gx-radius, 20px);
   position: sticky;
   top: 12px;
+}
+.gx-public .bl-pay-box {
+  top: 88px;
+  scroll-margin-top: 96px;
 }
 @media (max-width: 860px) {
   .bl-pay-box {
