@@ -52,9 +52,9 @@
     padding-right: 60px;
     padding-bottom: 12px;
   }
-  .gx-shell:has(.cg-page) .ai-ask.is-compact {
+  body:has(.cg-page) .ai-ask.is-compact {
     right: max(10px, env(safe-area-inset-right));
-    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
   }
 }
 .cg-head { display: grid; gap: 6px; min-width: 0; }
