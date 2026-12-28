@@ -5,12 +5,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
+const raceDay = new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 
 const richTarget = {
   id: "watch-rich",
-  horseKey: "value-filly|2026-12-27|los-alamitos",
+  horseKey: `value-filly|${raceDay}|los-alamitos`,
   horseName: "Value Filly",
-  raceDate: "2026-12-27",
+  raceDate: raceDay,
   trackName: "Los Alamitos",
   raceNumber: 4,
   claimingPrice: 16000,
@@ -157,16 +158,16 @@ test("My Targets copy Top 20 black type onto a sparse watchlist row", async ({ p
     [{
       id: "watch-skull",
       horseName: "Skull My Love",
-      raceDate: "2026-12-27",
+      raceDate: raceDay,
       ownBlackType: false,
-      entry: { id: "skull", horseName: "Skull My Love", raceDate: "2026-12-27", ownBlackType: false },
+      entry: { id: "skull", horseName: "Skull My Love", raceDate: raceDay, ownBlackType: false },
     }],
     [{
       id: "skull",
       horseName: "Skull My Love",
       track: "Oaklawn Park",
       raceNumber: 5,
-      raceDate: "2026-12-27",
+      raceDate: raceDay,
       claimingPrice: 10000,
       claimingLabel: "CLAIM FOR $10,000",
       sex: "F",

@@ -7,6 +7,8 @@ const member = {
   role: "member",
 };
 
+const raceDay = new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
+
 const snapshot = {
   id: member.id,
   username: member.username,
@@ -180,9 +182,9 @@ test("My Targets match Top 20 black type and hide past races", async ({ page }) 
       {
         id: "watch-skull",
         horseName: "Skull My Love",
-        raceDate: "2026-12-27",
+        raceDate: raceDay,
         ownBlackType: false,
-        entry: { id: "skull", horseName: "Skull My Love", raceDate: "2026-12-27", ownBlackType: false },
+        entry: { id: "skull", horseName: "Skull My Love", raceDate: raceDay, ownBlackType: false },
       },
       {
         id: "watch-otago",

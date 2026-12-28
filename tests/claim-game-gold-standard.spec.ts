@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
+const raceDay = new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 
 const FACTORS = [
   { key: "earningsStartVsTag", label: "EARNINGS / START VS TAG", displayValue: "1.8× the $5,000 claiming tag", note: "Earned $9,140 per start against this tag.", tier: "strong", score: 16, maxWeight: 20 },
@@ -16,7 +17,7 @@ function pick(partial: Record<string, unknown>) {
   return {
     track: "Oaklawn Park",
     raceNumber: 5,
-    raceDate: "2026-12-27",
+    raceDate: raceDay,
     claimingPrice: 16000,
     claimingLabel: "CLAIM FOR $16,000",
     sex: "F",
@@ -101,7 +102,7 @@ async function install(page: Page) {
           {
             id: "watch-sale",
             horseName: "Sale String Filly",
-            raceDate: "2026-12-27",
+            raceDate: raceDay,
             salePriceUsd: 45000,
             salesHistoryText: "KEESEP'24 hip 12 $45,000",
             salesHistory: { salesPq: "KEESEP'24 hip 12 $45,000", catalogSales: "OBS April 2yo $25k", maxSalePriceUsd: 45000 },
@@ -163,7 +164,7 @@ async function install(page: Page) {
         totalEntries: minScore > 0 || optionalOnly || excludeOptional ? rows.length : 40,
         hasMore: !(minScore > 0 || optionalOnly || excludeOptional),
         tracks: ["Oaklawn Park"],
-        dates: ["2026-12-27"],
+        dates: [raceDay],
       });
     }
     return json({});
