@@ -1,4 +1,14 @@
 import { test, expect } from "@playwright/test";
+test("a first visit with no saved theme opens in light mode", async ({ page }) => {
+  await page.route("**/api/**", (route) =>
+    route.fulfill({ status: 401, json: { error: "Not signed in." } }),
+  );
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await page.evaluate(() => localStorage.getItem("stayblz.theme"))).toBeNull();
+  await expect(page.getByRole("banner").getByRole("switch", { name: "Dark mode" })).toHaveAttribute("aria-checked", "false");
+});
+
 test("header logo toggles the shared theme and preserves the setting", async ({
   page,
 }) => {

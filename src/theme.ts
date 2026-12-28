@@ -5,7 +5,7 @@ const KEY = "stayblz.theme";
 
 const listeners = new Set<() => void>();
 function read(): Theme {
-  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 /** The phone's status bar / browser bar follows the app's background. */
 function paintBars(theme: Theme) {

@@ -1,3 +1,9 @@
+# Light mode default and signup landing value points
+
+Before merge, main was 251761e60fb1c26f38ff729f4fb6be92fba18bf3 (Unify Anna orb, send active stable, and upgrade voice playback, #466). After a squash-merge, git revert <squash-sha> restores the previous signed-out `/` log-in card, the older CSS dark `:root` defaults, and the previous signup/join value copy. No schema, flag, or production data change.
+
+Rollback SHA: 251761e60fb1c26f38ff729f4fb6be92fba18bf3.
+
 # Horse handoff duplicate sends and mobile sheet fixes
 
 Before merge, main was 782e6d78 (Multi-horse handoff V1 UI, #493). After a squash-merge, git revert <squash-sha> removes the Send horse sheet double-tap lock and Idempotency-Key, the check for an already-created handoff after a lost answer, the Phone / Email row width fix, and the horse photo fallback on Horse handoffs. No schema, flag, or production data change.

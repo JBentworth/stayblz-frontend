@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/auth/AuthLayout";
 import AuthForm from "../components/auth/AuthForm";
-import Brand from "../components/Brand";
+import SignupPitch from "../components/auth/SignupPitch";
 import { allowedDestination } from "../authDestination";
 import { googleProblemText } from "../components/auth/providers";
 import { attributionSearch } from "../share/links";
 
 /**
- * The signed-out front door: log in (/, /login) or sign up (/signup), nothing else (boss + senior dev, 2026-11-19).
- * Signed-in visitors never see it (App.tsx sends them to /dashboard).
+ * Signed-out log in (/login) and sign up (/signup). The home address (/) is the public landing.
+ * Signed-in visitors never see these pages (App.tsx sends them to /dashboard).
  */
 export default function Login() {
   const navigate = useNavigate();
@@ -48,19 +48,14 @@ export default function Login() {
   return (
     <AuthLayout>
       <div className="au-split gx-glass">
-        <aside className="au-visual" aria-hidden="true">
+        <aside className="au-visual">
           {showHero ? <img src="/images/racing-editorial.jpg" alt="" fetchPriority="high" /> : null}
           <div className="au-visual-copy">
-            <Brand />
-            <p>
-              Know the horse.
-              <br />
-              Read the race.
-            </p>
-            <small>THE RACING LEDGER</small>
+            <SignupPitch variant="panel" />
           </div>
         </aside>
         <div className="au-panel">
+          {mode === "signup" ? <SignupPitch variant="compact" /> : null}
           <AuthForm
             mode={mode}
             destination={destination}

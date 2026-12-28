@@ -5,6 +5,7 @@ import ThemeSwitch from "../ThemeSwitch";
 import { PublicAmbient } from "../PublicHeader";
 import { InstallButton } from "../../install/InstallGuide";
 import { VERSION_LABEL, VERSION_TITLE } from "../../version";
+import "../layout-glass.css";
 import "./auth.css";
 
 /**

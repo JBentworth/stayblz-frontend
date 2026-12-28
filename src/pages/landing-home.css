@@ -1,0 +1,161 @@
+/* Signed-out Stayblz home: glass hero, value cards, one primary signup CTA. */
+.lh-page .au-main {
+  place-items: start center;
+  padding-top: 4px;
+}
+.lh-wrap {
+  width: min(1120px, 100%);
+  display: grid;
+  gap: 22px;
+  padding-bottom: 12px;
+}
+.lh-hero,
+.lh-card,
+.lh-who {
+  background: var(--gx-surface-strong);
+  border: 1px solid var(--gx-border-strong);
+  box-shadow: var(--gx-shadow);
+  backdrop-filter: var(--gx-blur);
+}
+.lh-hero {
+  padding: clamp(22px, 4vw, 40px);
+  border-radius: 28px;
+}
+.lh-kicker {
+  margin: 0 0 10px;
+  color: var(--gx-text-2);
+  font-family: var(--gx-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.lh-hero h1 {
+  margin: 0;
+  max-width: 18ch;
+  color: var(--gx-text);
+  font-size: clamp(30px, 5vw, 48px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+.lh-lede {
+  margin: 14px 0 0;
+  max-width: 42rem;
+  color: var(--gx-text-2);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.lh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+.lh-cta,
+.lh-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 44px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font: 750 16px/1 "Archivo", system-ui, sans-serif;
+  text-decoration: none;
+}
+.lh-cta {
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  box-shadow: 0 10px 24px -12px var(--gx-accent);
+}
+.lh-cta:hover {
+  filter: brightness(1.06);
+}
+.lh-login {
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface);
+  color: var(--gx-text);
+}
+.lh-free {
+  margin: 12px 0 0;
+  color: var(--gx-muted);
+  font-size: 14.5px;
+}
+.lh-values h2,
+.lh-who h2 {
+  margin: 0 0 14px;
+  color: var(--gx-text);
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.lh-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lh-card {
+  padding: 18px 18px 16px;
+  border-radius: 20px;
+}
+.lh-card h3 {
+  margin: 0 0 6px;
+  color: var(--gx-text);
+  font-size: 17px;
+  font-weight: 800;
+}
+.lh-card p,
+.lh-who span {
+  margin: 0;
+  color: var(--gx-text-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.lh-who {
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: 24px;
+}
+.lh-who ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lh-who li {
+  display: grid;
+  gap: 4px;
+}
+.lh-who strong {
+  color: var(--gx-text);
+  font-size: 16px;
+}
+@media (min-width: 768px) {
+  .lh-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lh-who ul {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 22px;
+  }
+}
+@media (min-width: 1280px) {
+  .lh-grid {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .lh-hero {
+    border-radius: 22px;
+    padding: 20px 18px 22px;
+  }
+  .lh-cta,
+  .lh-login {
+    width: 100%;
+  }
+}

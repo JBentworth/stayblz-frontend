@@ -1,5 +1,8 @@
 /* Shared theme entry point. Existing authenticated pages already use root tokens.
    Landing overrides are scoped here; toggling changes one attribute, not stylesheets. */
+html {
+  color-scheme: light;
+}
 html[data-theme="dark"] {
   color-scheme: dark;
   --gx-line: rgba(200, 255, 225, 0.14);

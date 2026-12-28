@@ -124,7 +124,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(6, 20, 13, 0.05) 35%, rgba(6, 20, 13, 0.82) 100%);
+  background: linear-gradient(180deg, rgba(6, 20, 13, 0.18) 12%, rgba(6, 20, 13, 0.88) 100%);
 }
 .au-visual-copy {
   position: absolute;
@@ -153,6 +153,68 @@
   font-size: 12px;
   letter-spacing: 0.18em;
   opacity: 0.78;
+}
+.au-visual-copy .au-pitch-kicker {
+  margin: 0;
+  font-family: var(--gx-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.86;
+}
+.au-visual-copy .au-pitch-title {
+  margin: 0;
+  font-size: clamp(24px, 2.6vw, 32px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.au-pitch-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.au-pitch-list li {
+  display: grid;
+  gap: 2px;
+}
+.au-pitch-list strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+.au-pitch-list span {
+  font-size: 13.5px;
+  line-height: 1.35;
+  opacity: 0.9;
+}
+.au-pitch-compact {
+  display: none;
+  gap: 8px;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  color: var(--gx-text-2);
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.au-pitch-compact li {
+  position: relative;
+  padding-left: 16px;
+}
+.au-pitch-compact li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
 }
 .au-panel {
   display: grid;
@@ -925,6 +987,9 @@ html[data-theme="dark"] .au-check input:checked {
   }
   .au-visual {
     display: none;
+  }
+  .au-pitch-compact {
+    display: grid;
   }
 }
 @media (max-width: 520px) {

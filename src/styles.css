@@ -22,45 +22,7 @@
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   font-family: 'Archivo', system-ui, -apple-system, sans-serif;
 
-  /* dark (default) */
-  --bg: #08170f;
-  --bg-glow-a: rgba(95, 227, 169, 0.05);
-  --bg-glow-b: rgba(67, 198, 192, 0.06);
-  --surface: #0e2418;
-  --surface-b: #0b1f14;
-  --surface-2: #13301f;
-  --surface-3: #193a27;
-  --line: #24453a;
-  --line-soft: #1a3627;
-  --ink: #ecf5ef;
-  --ink-soft: #a9c2b4;
-  --ink-faint: #7a9686;
-  --gold-ink: #7deab9;          /* accent used as text */
-  --gold-tint: rgba(95, 227, 169, 0.14);
-  --gold-tint-soft: rgba(95, 227, 169, 0.07);
-  --input-bg: #0a1d13;
-  --input-placeholder: #6d8a7a;
-  --danger: #fb7185;
-  --danger-tint: rgba(251, 113, 133, 0.12);
-  --danger-line: rgba(251, 113, 133, 0.45);
-  --danger-ink: #fda4af;
-  --amber: #f2c94c;
-  --green-ink: #7deab9;
-  --green-tint: rgba(95, 227, 169, 0.14);
-  --green-line: rgba(95, 227, 169, 0.4);
-  --bar-track: #0a1d13;
-  --shadow: 0 1px 2px rgba(0, 12, 6, 0.4);
-  --shadow-pop: 0 14px 40px -16px rgba(0, 12, 6, 0.75);
-  --scrim: rgba(2, 10, 6, 0.62);
-  --selection: rgba(95, 227, 169, 0.28);
-  --grid-line: rgba(220, 255, 235, 0.035);
-  --gx-line: rgba(200, 255, 225, 0.14);
-  --gx-ink: #ecf5ef;
-  --gx-surface-2: rgba(220, 255, 235, 0.06);
-}
-
-:root[data-theme='light'] {
-  /* Deep enough for white text on it (about 5:1). */
+  /* light (default) */
   --gold: #0a7f5e;
   --gold-bright: #0d9f74;
   --gold-dim: #6fcfae;
@@ -101,6 +63,89 @@
   --gx-surface-2: rgba(15, 23, 42, 0.04);
 }
 
+:root[data-theme='light'] {
+  /* Same light tokens, kept so older rules that key off data-theme='light' still match. */
+  --gold: #0a7f5e;
+  --gold-bright: #0d9f74;
+  --gold-dim: #6fcfae;
+  --on-accent: #ffffff;
+  --bg: #eef2f9;
+  --bg-glow-a: rgba(255, 255, 255, 0.7);
+  --bg-glow-b: rgba(13, 159, 116, 0.06);
+  --surface: #ffffff;
+  --surface-b: #f7f9fc;
+  --surface-2: #eef2f7;
+  --surface-3: #e2e8f0;
+  --line: #dbe2ec;
+  --line-soft: #e8edf4;
+  --ink: #0b1324;
+  --ink-soft: #475569;
+  --ink-faint: #8391a7;
+  --gold-ink: #0b7d5c;
+  --gold-tint: rgba(13, 159, 116, 0.12);
+  --gold-tint-soft: rgba(13, 159, 116, 0.06);
+  --input-bg: #ffffff;
+  --input-placeholder: #94a3b8;
+  --danger: #e11d48;
+  --danger-tint: rgba(225, 29, 72, 0.08);
+  --danger-line: rgba(225, 29, 72, 0.35);
+  --danger-ink: #be123c;
+  --amber: #b45309;
+  --green-ink: #0b7d5c;
+  --green-tint: rgba(13, 159, 116, 0.12);
+  --green-line: rgba(13, 159, 116, 0.4);
+  --bar-track: #e2e8f0;
+  --shadow: 0 1px 2px rgba(30, 41, 59, 0.08);
+  --shadow-pop: 0 10px 30px -12px rgba(30, 41, 59, 0.25);
+  --scrim: rgba(15, 23, 42, 0.42);
+  --selection: rgba(13, 159, 116, 0.22);
+  --grid-line: rgba(15, 23, 42, 0.04);
+  --gx-line: rgba(15, 23, 42, 0.12);
+  --gx-ink: #0b1324;
+  --gx-surface-2: rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme='dark'] {
+  --gold: #5fe3a9;
+  --gold-bright: #8af0c4;
+  --gold-dim: #3fae80;
+  --on-accent: #062016;
+  --bg: #08170f;
+  --bg-glow-a: rgba(95, 227, 169, 0.05);
+  --bg-glow-b: rgba(67, 198, 192, 0.06);
+  --surface: #0e2418;
+  --surface-b: #0b1f14;
+  --surface-2: #13301f;
+  --surface-3: #193a27;
+  --line: #24453a;
+  --line-soft: #1a3627;
+  --ink: #ecf5ef;
+  --ink-soft: #a9c2b4;
+  --ink-faint: #7a9686;
+  --gold-ink: #7deab9;
+  --gold-tint: rgba(95, 227, 169, 0.14);
+  --gold-tint-soft: rgba(95, 227, 169, 0.07);
+  --input-bg: #0a1d13;
+  --input-placeholder: #6d8a7a;
+  --danger: #fb7185;
+  --danger-tint: rgba(251, 113, 133, 0.12);
+  --danger-line: rgba(251, 113, 133, 0.45);
+  --danger-ink: #fda4af;
+  --amber: #f2c94c;
+  --green-ink: #7deab9;
+  --green-tint: rgba(95, 227, 169, 0.14);
+  --green-line: rgba(95, 227, 169, 0.4);
+  --bar-track: #0a1d13;
+  --shadow: 0 1px 2px rgba(0, 12, 6, 0.4);
+  --shadow-pop: 0 14px 40px -16px rgba(0, 12, 6, 0.75);
+  --scrim: rgba(2, 10, 6, 0.62);
+  --selection: rgba(95, 227, 169, 0.28);
+  --grid-line: rgba(220, 255, 235, 0.035);
+  --gx-line: rgba(200, 255, 225, 0.14);
+  --gx-ink: #ecf5ef;
+  --gx-surface-2: rgba(220, 255, 235, 0.06);
+}
+
 * { box-sizing: border-box; }
 .account-profile { padding: 24px; margin-bottom: 24px; max-width: none; }
 .account-profile h2 { margin-bottom: 12px; }
@@ -128,8 +173,9 @@ html:not(:has(.gx-shell.is-app-page)) #root {
   height: auto;
 }
 /* Same colour as the splash, so the home-indicator strip is never the browser's white. */
-html { background-color: #08170f; font-size: 106.25%; }
-html[data-theme="light"] { background-color: #eef2f9; }
+html { background-color: #eef2f9; font-size: 106.25%; color-scheme: light; }
+html[data-theme="light"] { background-color: #eef2f9; color-scheme: light; }
+html[data-theme="dark"] { background-color: #08170f; color-scheme: dark; }
 
 body {
   margin: 0;

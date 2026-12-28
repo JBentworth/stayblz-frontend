@@ -1,29 +1,45 @@
 import { test, expect } from "@playwright/test";
 
-// The signed-out front door is a log in / sign up page and nothing else (boss + senior dev, 2026-11-19).
+// The signed-out home is a signup landing. /login and /signup stay the account card.
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Not signed in." } }));
 });
 
-test("the front door is only log in / sign up: no marketing sections, no racing data requests", async ({ page }) => {
+test("the front door is a signup landing with shipped value points and no racing data requests", async ({ page }) => {
   const racing: string[] = [];
   page.on("request", (r) => {
     if (/\/api\/(public|racing|updates)/.test(r.url())) racing.push(r.url());
   });
-  for (const path of ["/", "/login"]) {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Log in" })).toHaveAttribute("aria-selected", "true");
-  }
-  await expect(page.locator("h2")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.getByRole("heading", { name: "Horse racing, horses, and stables in one place", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create a free account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What you can do on Stayblz", level: 2 })).toBeVisible();
+  for (const name of [
+    "Entries & Results",
+    "Stayblz TV",
+    "AI Race Briefing",
+    "My horses",
+    "Virtual Stayblz",
+    "Stakes schedule",
+    "Claim Game",
+    "Auctions & catalogs",
+    "Stallions",
+    "Chat, Paddock & alerts",
+  ])
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   expect(racing).toEqual([]);
-  // Tabs switch the address, so Back and links work.
+  await page.getByRole("link", { name: "Create a free account" }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole("heading", { name: "Create your account", level: 1 })).toBeVisible();
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "Welcome back", level: 1 })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Log in" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Sign up" }).click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole("heading", { name: "Create your account", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  // A few quiet links stay at the bottom.
   for (const name of ["Terms of Service & Privacy", "Help", "Updates"])
     await expect(page.getByRole("navigation", { name: "More from Stayblz" }).getByRole("link", { name })).toBeVisible();
 });
@@ -35,6 +51,10 @@ test("every screen fits from small phones to wide screens, in both themes", asyn
     await page.addInitScript((t) => localStorage.setItem("stayblz.theme", t), theme);
     for (const width of [320, 375, 768, 1024, 1440, 2560]) {
       await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("link", { name: "Create a free account" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       for (const path of ["/login", "/signup"]) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

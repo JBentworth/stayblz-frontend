@@ -82,7 +82,7 @@ for (const vp of [
       const res = await page.goto("/join");
       expect(res?.status()).toBe(200);
       await expect(page.getByRole("heading", { name: "Join Stayblz" })).toBeVisible();
-      await expect(page.getByText("Free live racing on Stayblz TV")).toBeVisible();
+      await expect(page.getByText("US Thoroughbred & Quarter Horse entries and results")).toBeVisible();
       await expect(page.getByRole("form", { name: "Create your Stayblz account" })).toBeVisible();
       await noOverflow(page);
     });

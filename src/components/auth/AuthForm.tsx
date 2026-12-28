@@ -275,7 +275,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   }[view];
   const lede = {
     login: "Log in to your Stayblz account.",
-    signup: "It takes a minute. You can add your racing details after.",
+    signup: "Free to join. US Thoroughbred and Quarter Horse racing, Stayblz TV, and your horses in one account.",
     forgot: "Enter your account email and we'll send you a link to choose a new password.",
     inbox: "",
   }[view];

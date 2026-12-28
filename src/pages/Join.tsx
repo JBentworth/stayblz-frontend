@@ -7,9 +7,10 @@ import { fetchInvitePreview, joinRef, JOIN_START, rememberJoinRef, type InvitePr
 import "../invite/invite.css";
 
 const BULLETS = [
-  "Free live racing on Stayblz TV",
-  "Horse & track alerts",
-  "Barn Office for owners & trainers",
+  "US Thoroughbred & Quarter Horse entries and results",
+  "Live Stayblz TV, Cast to TV, and race replays",
+  "My horses, Virtual Stayblz, and horse alerts",
+  "Claim Game, stallions, auctions, Chat, and Paddock",
 ];
 
 /**

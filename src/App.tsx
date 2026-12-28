@@ -6,6 +6,7 @@ import { useAuth } from "./auth";
 const loadLayout = () => import("./components/Layout");
 const Layout = lazy(loadLayout);
 import Login from "./pages/Login";
+import Landing from "./pages/Landing";
 import StartupLoader from "./components/StartupLoader";
 import SessionReconnect from "./components/SessionReconnect";
 import PageLoading from "./components/ui/PageLoading";
@@ -328,11 +329,11 @@ export default function App() {
 
   // Login and sign-up stay on the signed-out routes until the session check finishes, so a stale
   // cached snapshot cannot bounce /signup to the dashboard and then to log in.
-  if (!user || (restoring && (pathname === "/login" || pathname === "/signup"))) {
+  if (!user || (restoring && (pathname === "/" || pathname === "/login" || pathname === "/signup"))) {
     return (
       <Suspense fallback={<PageLoading standalone />}>
       <Routes>
-        <Route path="/" element={<Login />} />
+        <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Login />} />
         <Route path="/join" element={<Join />} />
