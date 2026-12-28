@@ -78,3 +78,26 @@ npm run android:sync
 ```
 
 Then rebuild and upload again.
+
+## Build and upload from GitHub Actions
+
+`.github/workflows/android-play-release.yml` builds a signed Android App Bundle on a GitHub `ubuntu-latest` runner. Start it from **Actions → Android Play release → Run workflow**.
+
+Inputs:
+
+- `version_code`: empty uses the workflow run number. Each Play upload needs a higher `versionCode` than the last.
+- `version_name`: default `1.0`.
+- `track`: `internal`, `alpha`, `beta`, or `production`. Default `internal`.
+- `upload_to_play`: default `false`, so the workflow saves the signed `.aab` artifact even before the Play Developer API is enabled.
+
+The workflow uses Java 21, Node 22, `npm ci`, `npm run build`, and `npm run android:sync`, then runs `./gradlew bundleRelease`. It checks the bundle is signed and saves `stayblz-<versionName>-<versionCode>.aab` as an artifact for 7 days. When `upload_to_play` is `true`, it uploads to the chosen track with `r0adkll/upload-google-play@v1`.
+
+`android/app/build.gradle` reads release signing from Gradle properties `STAYBLZ_UPLOAD_STORE_FILE`, `STAYBLZ_UPLOAD_STORE_PASSWORD`, `STAYBLZ_UPLOAD_KEY_ALIAS`, and `STAYBLZ_UPLOAD_KEY_PASSWORD` (or the same names as environment variables). The workflow passes them through `ORG_GRADLE_PROJECT_*` environment variables. Versions come from `STAYBLZ_VERSION_CODE` and `STAYBLZ_VERSION_NAME`. When none of these are set, local debug builds and Android Studio behave as before and the release build stays unsigned.
+
+Repository secrets (Settings → Secrets and variables → Actions):
+
+- Required: `ANDROID_KEYSTORE_BASE64` (Play upload keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- Optional: `ANDROID_GOOGLE_SERVICES_JSON_BASE64` (Firebase `google-services.json`, base64). When set, it is written to `android/app/google-services.json` for the build so push is included.
+- Required only for `upload_to_play`: `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64` (Play Console service account JSON, base64).
+
+If required secrets are missing, the workflow stops before building and lists the missing secret names. The keystore is decoded to the runner temp folder, outside Git, and removed at the end.

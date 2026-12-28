@@ -1,5 +1,23 @@
 apply plugin: 'com.android.application'
 
+// Release signing and versions come from Gradle properties or environment variables, set by
+// .github/workflows/android-play-release.yml. When they are absent (local Android Studio and
+// debug builds), nothing changes: the release build stays unsigned and versions stay 1 / "1.0".
+def stayblzSetting = { String name ->
+    def value = project.findProperty(name)
+    if (value == null || value.toString().trim().isEmpty()) {
+        value = System.getenv(name)
+    }
+    return (value == null || value.toString().trim().isEmpty()) ? null : value.toString().trim()
+}
+def uploadStoreFile = stayblzSetting('STAYBLZ_UPLOAD_STORE_FILE')
+def uploadStorePassword = stayblzSetting('STAYBLZ_UPLOAD_STORE_PASSWORD')
+def uploadKeyAlias = stayblzSetting('STAYBLZ_UPLOAD_KEY_ALIAS')
+def uploadKeyPassword = stayblzSetting('STAYBLZ_UPLOAD_KEY_PASSWORD')
+def hasUploadSigning = uploadStoreFile && uploadStorePassword && uploadKeyAlias && uploadKeyPassword
+def stayblzVersionCode = stayblzSetting('STAYBLZ_VERSION_CODE')
+def stayblzVersionName = stayblzSetting('STAYBLZ_VERSION_NAME')
+
 android {
     namespace = "com.stayblz.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +25,8 @@ android {
         applicationId "com.stayblz.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode stayblzVersionCode ? stayblzVersionCode.toInteger() : 1
+        versionName stayblzVersionName ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +34,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasUploadSigning) {
+                storeFile file(uploadStoreFile)
+                storePassword uploadStorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasUploadSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
