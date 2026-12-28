@@ -1,5 +1,5 @@
 import { formatStayblzSexTrack } from "../stayblz/stayblzScore";
-import { claimGameGradeView } from "../lib/claimGameGrades";
+import { claimGameGradeView, formatAgeRunwayPoints } from "../lib/claimGameGrades";
 import type { ClaimEntry } from "./parse";
 import { stayblzScoreViewFor } from "./picks";
 import { factorRowsFor } from "./cardDisplay";
@@ -62,23 +62,38 @@ export default function ClaimGameGradeCard({
         {basis && !hideBasis ? <p className="ss-basis">{basis}</p> : null}
         {grades.sexTrackLabel ? <p className="ss-track">{formatStayblzSexTrack(grades.sexTrackLabel) || grades.sexTrackLabel}</p> : null}
       </div>
-      {grades.categories.length ? (
+      {grades.categories.length || grades.ageAndRunway ? (
         <div className="ss-factors">
           <p className="ss-kicker">Category ratings</p>
-          <ul className="cg-grade-list">
-            {grades.categories.map((category) => (
-              <li key={category.id} className="cg-grade-row">
-                <div className="cg-grade-head">
-                  <span className="cg-grade-label">{category.label}</span>
-                  <span className="cg-grade-pill">{category.grade}</span>
-                </div>
-                <p className="cg-grade-detail">{category.detail}</p>
-                <span className="cg-grade-bar" aria-hidden="true">
-                  <span className="cg-grade-bar-fill" style={{ width: `${category.bar}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
+          {grades.categories.length ? (
+            <ul className="cg-grade-list">
+              {grades.categories.map((category) => (
+                <li key={category.id} className="cg-grade-row">
+                  <div className="cg-grade-head">
+                    <span className="cg-grade-label">{category.label}</span>
+                    <span className="cg-grade-pill">{category.grade}</span>
+                  </div>
+                  <p className="cg-grade-detail">{category.detail}</p>
+                  <span className="cg-grade-bar" aria-hidden="true">
+                    <span className="cg-grade-bar-fill" style={{ width: `${category.bar}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {grades.ageAndRunway ? (
+            <div
+              className={`cg-age-runway is-${grades.ageAndRunway.points > 0 ? "up" : grades.ageAndRunway.points < 0 ? "down" : "flat"}`}
+              aria-label={`Age and runway ${formatAgeRunwayPoints(grades.ageAndRunway.points)}`}
+            >
+              <p className="ss-kicker">Score breakdown</p>
+              <div className="cg-grade-head">
+                <span className="cg-grade-label">Age & runway</span>
+                <span className="cg-age-runway-pts">{formatAgeRunwayPoints(grades.ageAndRunway.points)}</span>
+              </div>
+              {grades.ageAndRunway.summary ? <p className="cg-grade-detail">{grades.ageAndRunway.summary}</p> : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {grades.missingLine ? <p className="cg-grade-missing">{grades.missingLine}</p> : null}
