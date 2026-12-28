@@ -1,3 +1,27 @@
+# SB-120 light-theme public header Sign up button
+
+Before merge, main was effb7e7c (Fix FAQ sticky header bleed and invisible gradient heading and footer text, #506). After a squash-merge, git revert -m 1 <squash-sha> restores the public header "Sign up" button (and other public `.ld-button-gold` / `.pg-primary` buttons) whose gradient fill depended on missing `--gx-*` tokens, so in the light theme the white label sat on the pale page with no visible button fill. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: effb7e7c8be21121fb3109c4247b23b4de57e2eb.
+
+# SB-119 / SB-117 / SB-118 public FAQ sticky header and gradient text
+
+Before merge, main was 62af2fc8 (Pin Claim Game browser test clock to the Dec 27 fixture date, #508). After a squash-merge, git revert -m 1 <squash-sha> restores the transparent "questions." heading on /faq, the transparent "Read the race." footer text on public pages, and the see-through sticky header and phone category row on a scrolled /faq. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: 62af2fc84d5c2d3f917bbc9c1b8cff2847342410.
+
+# Claim Game browser tests pinned to their Dec 27 fixture date
+
+Before merge, main was c7566c9f. After a squash-merge, git revert -m 1 <squash-sha> removes the pinned page clock from tests/claim-game-gold-standard.spec.ts and tests/claim-game-rock-solid.spec.ts, so those three tests fail again on any day after Dec 27, 2026. Test-only; no site, schema, flag, or production data change.
+
+Rollback SHA: c7566c9f6297c96adb6a9fc1c25e3223bfe2fd31.
+
+# iPhone Menu drawer cut off around MY BARN
+
+Before merge, main was 886a2d87 (Keep the iPhone tab bar pinned and lift the AI orb off Menu, #501). After a squash-merge, git revert -m 1 <squash-sha> puts the phone Menu overlay back on `--vvh` with the keyboard down, and puts the Marketplace phone filters, horse editor, TV replay dialog, workout claim sheet, and Nominations state/photo sheets back inside the page. On iPhone the Menu drawer and scrim can again stop mid-screen around MY BARN, with the page and Stayblz AI orb showing below. No schema, flag, or production data change.
+
+Rollback SHA: 886a2d87ce11bc9d5c13d129139a88bbda8b7aaa.
+
 # iPhone tab bar float and Stayblz AI orb overlap
 
 Before merge, main was 251761e6 (Unify Anna orb, send active stable, and upgrade voice playback, #466). After a squash-merge, git revert -m 1 <squash-sha> puts the mobile bottom tab bar and Stayblz AI orb back inside `.gx-shell`, restores the previous orb spacing above the tab bar, and removes the portalled home-indicator strip. On iPhone Safari a long page such as Stakes / Nominations can again pin those fixed bars to the shell so they float mid-screen, and the orb can sit on the Menu tab. No schema, flag, or production data change.

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import TvPlayer from "../components/tv/TvPlayer";
@@ -1639,8 +1640,8 @@ function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: st
     };
   }, [onClose]);
   const finishers = [...r.runners].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99));
-  return (
-    <div className="tvg-dialog-wrap">
+  return createPortal(
+    <div className="tvg-dialog-wrap gx-layer">
       <button type="button" className="tvg-scrim" aria-label="Close replay" tabIndex={-1} onClick={onClose} />
       <div className="tvg-dialog gx-glass" role="dialog" aria-modal="true" aria-labelledby="tvg-dialog-title">
         <header className="tvg-dialog-head">
@@ -1711,6 +1712,7 @@ function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: st
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

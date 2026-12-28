@@ -48,12 +48,15 @@ export default function Modal({ onClose, children, label, role = 'dialog', class
       }
     }
     document.addEventListener('keydown', onKey);
+    const previousHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     const preferred = dialogRef.current?.querySelector<HTMLElement>('[data-autofocus]');
     (preferred ?? focusable()[0] ?? dialogRef.current)?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
       previousFocus?.focus({ preventScroll: true });
     };
   }, []);

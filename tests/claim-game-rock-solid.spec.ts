@@ -50,6 +50,9 @@ async function install(
   } = {},
 ) {
   await seed(page);
+  // The fixtures use Dec 27, 2026 race dates. Pin the page clock to that day so targets dated Dec 27
+  // stay current instead of moving to Past races once the real date rolls past Dec 27.
+  await page.clock.setFixedTime(new Date("2026-12-27T18:00:00Z"));
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
