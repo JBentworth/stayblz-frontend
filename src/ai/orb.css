@@ -1193,6 +1193,16 @@ html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
   }
 }
 @media (max-width: 900px) {
+  /* Sit the orb fully above the tab bar, including the halo, so Menu stays tappable. */
+  .ai-orb.ai-ask:not(.is-docked) {
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
+  }
+  .ai-orb.ai-ask:not(.is-docked) .ai-orb-halo { inset: -8px; }
+  .ai-orb.ai-ask:not(.is-docked) .ai-orb-halo-b { inset: -12px; }
+  .ai-orb-bubble {
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 22px);
+  }
   html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .corner-notes {
     bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 20px + env(safe-area-inset-bottom, 0px));
     align-items: flex-start;
@@ -1236,14 +1246,14 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
     min-width: 56px;
     height: 56px;
     right: max(10px, env(safe-area-inset-right, 0px));
-    bottom: calc(var(--gx-tabbar-space, 82px) + 10px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
   }
   .ai-orb-bubble {
     right: calc(max(10px, env(safe-area-inset-right, 0px)) + 64px);
     left: auto;
     width: min(240px, calc(100vw - 92px));
     max-width: 240px;
-    bottom: calc(var(--gx-tabbar-space, 82px) + 16px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 22px);
     border-radius: 16px 16px 6px 16px;
   }
   .ai-orb-drawer,
@@ -1276,13 +1286,13 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
     min-width: 48px;
     height: 48px;
     right: max(10px, env(safe-area-inset-right, 0px));
-    bottom: calc(var(--gx-tabbar-space, 82px) + 10px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
   }
   .ai-orb-bubble {
     right: calc(max(10px, env(safe-area-inset-right, 0px)) + 56px);
     width: min(240px, calc(100vw - 84px));
     max-width: 240px;
-    bottom: calc(var(--gx-tabbar-space, 82px) + 16px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 22px);
   }
   .ai-orb.ai-ask.is-docked,
   html.has-corner-note .ai-orb.ai-ask.is-docked {

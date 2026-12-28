@@ -1,3 +1,9 @@
+# iPhone tab bar float and Stayblz AI orb overlap
+
+Before merge, main was 782e6d78 (Multi-horse handoff V1 UI, #493). After a squash-merge, git revert -m 1 <squash-sha> puts the mobile bottom tab bar and Stayblz AI orb back inside `.gx-shell`, restores the previous orb spacing above the tab bar, and removes the portalled home-indicator strip. On iPhone Safari a long page such as Stakes / Nominations can again pin those fixed bars to the shell so they float mid-screen, and the orb can sit on the Menu tab. No schema, flag, or production data change.
+
+Rollback SHA: 782e6d78b3d857638703d78d5bffb7eefa0e1be1.
+
 # Multi-horse handoff V1 UI
 
 Before merge, main was 2e3ad164 (Add manual iOS and Android store release workflows, #498). After a squash-merge, git revert -m 1 <squash-sha> removes the Send horse sheet, the Horse handoffs status panel, `/handoff/:token`, and `/horses-in-my-care`. No schema, flag, or production data change in the frontend. The backend tables are separate and are not touched by this revert.

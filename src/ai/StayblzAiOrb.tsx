@@ -1291,7 +1291,7 @@ export default function StayblzAiOrb() {
 
   return (
     <>
-      {dockSlot ? createPortal(launcher, dockSlot) : launcher}
+      {dockSlot ? createPortal(launcher, dockSlot) : createPortal(launcher, document.body)}
 
       {open
         ? createPortal(
