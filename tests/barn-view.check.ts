@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { COMPATIBLE_CAMERAS, camerasForFilter, WONT_WORK } from "../src/barn-view/catalog.ts";
+import { clampSampleSeconds, watchModeLabel } from "../src/barn-view/copy.ts";
+import { parseCamera, parseCompatibleCameras, parsePlayback, parseWatchMode } from "../src/barn-view/parse.ts";
+import { qrMatrix } from "../src/barn-view/qr.ts";
+
+test("compatible camera fallback keeps the verified Amazon picks", () => {
+  assert.equal(COMPATIBLE_CAMERAS.length, 9);
+  assert.equal(COMPATIBLE_CAMERAS[0].amazonUrl, "https://www.amazon.com/dp/B08LKC9BJ8");
+  assert.equal(camerasForFilter("cable").every((camera) => camera.filter === "cable"), true);
+  assert.match(WONT_WORK, /Ring, Blink, Google Nest, Arlo/);
+  const parsed = parseCompatibleCameras({});
+  assert.equal(parsed.cameras.length, 9);
+});
+
+test("watch modes and playback tokens stay plain and complete", () => {
+  assert.equal(watchModeLabel("foaling"), "Foaling Watch");
+  assert.equal(parseWatchMode("sick / colic"), "sick_colic");
+  assert.equal(clampSampleSeconds(20), 15);
+  const camera = parseCamera({
+    id: "cam-1",
+    stall_label: "Stall 4",
+    watch_mode: "foaling_watch",
+    horses: [{ horse_id: "h1", horse_name: "Silver Mare" }],
+    unacked_count: 2,
+  });
+  assert.equal(camera?.stallLabel, "Stall 4");
+  assert.equal(camera?.watchMode, "foaling");
+  assert.equal(camera?.horses[0].name, "Silver Mare");
+  const playback = parsePlayback({ hls_url: "https://example.test/live.m3u8", snapshot_url: "/snap.jpg", expires_at: "2026-12-28T00:00:00Z" });
+  assert.equal(playback.hlsUrl.includes("m3u8"), true);
+});
+
+test("spare-phone QR matrix is square and has finder corners", () => {
+  const matrix = qrMatrix("https://stayblz-app.com/barn-view/spare/demo-camera");
+  assert.ok(matrix.length >= 21);
+  assert.equal(matrix.length, matrix[0].length);
+  assert.equal(matrix[0][0], true);
+  assert.equal(matrix[0][6], true);
+  assert.equal(matrix[3][3], true);
+});

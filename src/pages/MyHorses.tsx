@@ -23,6 +23,7 @@ import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import OwnerHandoffs from "../handoff/OwnerHandoffs";
+import { HorseBarnBadge } from "../barn-view/HorseBarnLink";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -289,15 +290,17 @@ export default function MyHorses() {
               }}
             >
               {shown.map((h, index) => (
-                <HorseCard
-                  key={h.id}
-                  horse={h}
-                  showOwnerTools
-                  eagerPhoto={index < 6}
-                  onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
-                  onShare={() => setSharing(h)}
-                  careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
-                />
+                <div key={h.id} className="bv-horse-card-wrap">
+                  <HorseCard
+                    horse={h}
+                    showOwnerTools
+                    eagerPhoto={index < 6}
+                    onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
+                    onShare={() => setSharing(h)}
+                    careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
+                  />
+                  {flags.barnView ? <HorseBarnBadge horseId={h.id} horseName={h.name} /> : null}
+                </div>
               ))}
             </div>
           )}

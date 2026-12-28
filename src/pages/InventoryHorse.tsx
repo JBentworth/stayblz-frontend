@@ -5,6 +5,8 @@ import InventoryCare, { type HorseTracking, type LinkedHorse, type TrainerDetail
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem } from "../types";
 import "../components/community/community-glass.css";
+import { HorseBarnBadge, HorseBarnPanel } from "../barn-view/HorseBarnLink";
+import { useFeatures } from "../features/flags";
 import "../components/stable-glass.css";
 
 type Detail = InventoryItem & { trainer?: TrainerDetails };
@@ -21,6 +23,7 @@ export default function InventoryHorse() {
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
   const canEdit = active?.role === "owner" || active?.role === "manager";
+  const flags = useFeatures();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,6 +55,7 @@ export default function InventoryHorse() {
 
   return (
     <div className="cm cm-horse-page is-stable">
+      {flags.barnView ? <HorseBarnBadge horseId={item.id} horseName={item.horseName} /> : null}
       <InventoryCare
         item={item}
         linked={linked}
@@ -60,6 +64,7 @@ export default function InventoryHorse() {
         onChange={setItem}
         onEditHorse={() => setEditing(true)}
       />
+      {flags.barnView ? <HorseBarnPanel horseId={item.id} horseName={item.horseName} /> : null}
       {editing && (
         <HorseEditor
           item={item}

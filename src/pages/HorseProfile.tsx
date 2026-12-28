@@ -37,6 +37,7 @@ import { HorseWorkouts } from "../components/tv/WorkoutRows";
 import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
+import { HorseBarnBadge, HorseBarnPanel } from "../barn-view/HorseBarnLink";
 import { displayBreed } from "../displayBreed";
 import AboutTheSire from "../components/horses/AboutTheSire";
 import RaceYearStrip from "../nominations/RaceYearStrip";
@@ -302,6 +303,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           </div>
           <HorsePedigreeLine horse={horse} wrap />
           <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
+          {flags.barnView && (horse.mine || horse.careAccess === "provider") ? <HorseBarnBadge horseId={horse.id} horseName={horse.name} /> : null}
           {horse.mine ? <PublicFactsFill horse={horse} onSaved={(next) => setHorse((cur) => (cur ? { ...cur, ...next } : next))} /> : null}
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
@@ -381,6 +383,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         )}
         {!trainer && <div className="cm-horse-hero-listed">{listedBy}</div>}
       </section>
+      {flags.barnView && (horse.mine || horse.careAccess === "provider") ? <HorseBarnPanel horseId={horse.id} horseName={horse.name} /> : null}
 
       <HorseChallengeNominate
         horseId={horse.id}

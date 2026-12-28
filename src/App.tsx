@@ -77,6 +77,8 @@ const BillingInvoice = page(() => import("./pages/BillingInvoice"));
 const PayLink = page(() => import("./pages/PayLink"));
 const StableBilling = page(() => import("./pages/StableBilling"));
 const Reproduction = page(() => import("./pages/Reproduction"));
+const BarnView = page(() => import("./pages/BarnView"));
+const BarnViewSpare = page(() => import("./pages/BarnView").then((m) => ({ default: m.BarnViewSpare })));
 const ReproShare = page(() => import("./pages/ReproShare"));
 const PastPerformances = page(() => import("./pages/PastPerformances"));
 const PublishedRacing = page(() => import("./pages/PublishedRacing"));
@@ -166,6 +168,7 @@ registerRoutePrefetch((path) => path === "/nominations" || path.startsWith("/nom
 });
 registerRoutePrefetch((path) => path === "/challenge" || path.startsWith("/challenge/"), () => SupremeQChallenge.preload());
 registerRoutePrefetch((path) => path.startsWith("/my-racing"), () => MyRacing.preload());
+registerRoutePrefetch((path) => path === "/barn-view" || path.startsWith("/barn-view/") || path.startsWith("/workspace/barn-view"), () => BarnView.preload());
 registerRoutePrefetch((path) => path.startsWith("/tasks"), () => TeamTasks.preload());
 bindRoutePrefetch();
 
@@ -560,6 +563,25 @@ export default function App() {
         <Route path="/billing/invoices/:id" element={<BillingInvoice />} />
         <Route path="/billing/:section?" element={<Billing />} />
         <Route path="/pay/:token" element={<PayLink />} />
+        <Route path="/barn-view" element={<BarnView />} />
+        <Route path="/barn-view/cameras/:cameraId" element={<BarnView />} />
+        <Route path="/barn-view/spare/:cameraId" element={<BarnViewSpare />} />
+        <Route
+          path="/workspace/barn-view"
+          element={
+            <StableGate>
+              <BarnView />
+            </StableGate>
+          }
+        />
+        <Route
+          path="/workspace/barn-view/cameras/:cameraId"
+          element={
+            <StableGate>
+              <BarnView />
+            </StableGate>
+          }
+        />
         <Route
           path="/workspace/reproduction"
           element={

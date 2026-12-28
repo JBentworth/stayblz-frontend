@@ -90,6 +90,8 @@ export type FeatureFlags = {
   quickbooksImport: boolean;
   /** Reproduction and foaling. On when /api/features sends reproduction true or "on". A missing key stays off. */
   reproduction: boolean;
+  /** Barn View cameras. On when /api/features sends barnView true or "on", or VITE_ENABLE_BARN_VIEW is exactly "on". A missing key stays off. */
+  barnView: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -140,6 +142,7 @@ const OFF: FeatureFlags = {
   barnAssistant: false,
   quickbooksImport: false,
   reproduction: false,
+  barnView: false,
 };
 
 function flagOn(value: unknown) {
@@ -258,7 +261,13 @@ function readFlags(body: unknown): FeatureFlags {
   next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
   next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
   next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
+  next.barnView = flagOn(source.barnView) || flagOn(source.FEATURE_BARN_VIEW) || viteBarnViewOn();
   return next;
+}
+
+/** Preview switch for Barn View. Only the exact string "on" turns it on. */
+function viteBarnViewOn() {
+  return String(import.meta.env.VITE_ENABLE_BARN_VIEW ?? "").trim() === "on";
 }
 
 /** Local or preview switch. A missing value stays off, same as the other flags. */
@@ -348,6 +357,7 @@ function fallbackFlags(): FeatureFlags {
     alertPromptPushFirst1223: viteAlertPromptPushFirst1223On(),
     searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
+    barnView: viteBarnViewOn(),
   };
 }
 

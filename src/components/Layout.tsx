@@ -167,6 +167,13 @@ const AuctionIcon = () => (
     <path d="M9 8h6M9 12h6" />
   </svg>
 );
+const CameraIcon = () => (
+  <svg {...ICON_PROPS}>
+    <rect x="3" y="7" width="13" height="10" rx="2" />
+    <path d="M16 10.5 21 8v8l-5-2.5" />
+    <circle cx="9.5" cy="12" r="2.2" />
+  </svg>
+);
 const ReproIcon = () => (
   <svg {...ICON_PROPS}>
     <circle cx="12" cy="12" r="3" />
@@ -370,6 +377,7 @@ const GROUPS = [
 const WORKSPACE_ITEMS = [
   { to: "/workspace", label: "Workspace overview", icon: <DashboardIcon /> },
   { to: "/inventory", label: "Inventory", icon: <InventoryIcon /> },
+  { to: "/workspace/barn-view", label: "Barn View", icon: <CameraIcon />, feature: "barnView" as const },
   { to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon />, feature: "reproduction" as const },
   { to: "/tracker", label: "Horse Tracker", icon: <TrackerIcon /> },
   { to: "/workspace/virtual", label: "Virtual Stayblz", icon: <VirtualIcon /> },
@@ -456,6 +464,7 @@ function LayoutFrame() {
     if (group.label === "MY BARN") {
       items = [...items];
       const extras: typeof items = [];
+      if (featureFlags.barnView) extras.push({ to: "/barn-view", label: "Barn View", icon: <CameraIcon /> });
       if (showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
       if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });
       const at = items.findIndex((item) => item.to === "/account/horses");
@@ -693,6 +702,7 @@ function LayoutFrame() {
           />
           {WORKSPACE_ITEMS.filter((item) => {
             if ("feature" in item && item.feature === "reproduction" && !featureFlags.reproduction) return false;
+            if ("feature" in item && item.feature === "barnView" && !featureFlags.barnView) return false;
             return !("staffOnly" in item) || showBarnOffice;
           }).map((item) => (
             <Link

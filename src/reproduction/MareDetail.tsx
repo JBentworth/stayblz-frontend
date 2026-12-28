@@ -6,6 +6,7 @@ import { useReproApi } from "./api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { MarePhotosProvider, useMarePhotos } from "./MarePhotos";
 import MareThumb from "./MareThumb";
+import { FoalingBarnWidget } from "../barn-view/HorseBarnLink";
 import { myHorseProfilePath } from "./marePhoto";
 import type { Mare } from "./types";
 import {
@@ -262,6 +263,9 @@ function MareDetailBody({ horseId }: { horseId: string }) {
         </div>
       </header>
       {error ? <p role="alert">{error}</p> : null}
+      {mare.reproductiveStatus === "foal_watch" || data.pregnancy?.status === "foal_watch" ? (
+        <FoalingBarnWidget horseId={mare.memberHorseId} horseName={mare.horseName} />
+      ) : null}
 
       <MareProfile
         mare={mare}

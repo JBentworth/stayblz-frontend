@@ -18,7 +18,8 @@ const SECTIONS: Record<string, string[]> = {
 const EXCEPT: Record<string, string[]> = {
   "/account": ["/account/horses"],
   "/community": ["/community/horses/"],
-  "/workspace": ["/workspace/virtual", "/workspace/billing", "/workspace/reproduction"],
+  "/workspace": ["/workspace/virtual", "/workspace/billing", "/workspace/reproduction", "/workspace/barn-view"],
+  "/barn-view": ["/barn-view", "/workspace/barn-view"],
 };
 
 const under = (path: string, base: string) =>

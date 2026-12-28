@@ -32,4 +32,6 @@ interface ImportMetaEnv {
   readonly VITE_CHALLENGE_API_BASE?: string;
   /** Optional override for the /challenge explainer video. Defaults to /media/stayblz-racing-challenge-explainer.mp4. */
   readonly VITE_CHALLENGE_EXPLAINER_VIDEO_URL?: string;
+  /** Barn View. Only the exact string "on" turns the screens on without the API flag. */
+  readonly VITE_ENABLE_BARN_VIEW?: string;
 }

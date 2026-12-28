@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage, handoffs, schemaPending, when, type CareDetail, type CareHandoff } from "../handoff/api";
+import { WatchLiveLink } from "../barn-view/HorseBarnLink";
 import "../handoff/handoff.css";
 
 const BARN_KEY = "stayblz.handoff.barnOfficeCard";
@@ -47,6 +48,7 @@ function HorseDetail({ handoffId, horseId, onBack, onReturned }: { handoffId: st
               <p className="ho-muted">{[d.horse.breed, d.horse.sex, d.horse.foaledYear ? `foaled ${d.horse.foaledYear}` : "", d.horse.color].filter(Boolean).join(" · ")}</p>
               <p className="ho-muted">Owner: {d.senderName} · {d.recipientRoleLabel}</p>
             </div>
+            <WatchLiveLink horseId={horseId} horseName={d.horse.name} />
             <button type="button" className="ho-btn" disabled={busy} onClick={() => void ret()}>Return horse</button>
           </div>
           {d.horse.photos.length > 1 ? (
@@ -151,6 +153,7 @@ export default function HorsesInMyCare() {
             </div>
             <div className="ho-actions">
               <button type="button" className="ho-btn ho-primary" onClick={() => setOpen({ handoffId: h.id, horseId: x.id })}>Open profile & records</button>
+              <WatchLiveLink horseId={x.id} horseName={x.name} />
               <button
                 type="button"
                 className="ho-btn"

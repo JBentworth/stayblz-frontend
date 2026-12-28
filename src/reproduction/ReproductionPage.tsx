@@ -11,6 +11,7 @@ import { ApiError } from "../api";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
 import FoalingBilling from "./FoalingBilling";
+import { FoalingBarnWidget } from "../barn-view/HorseBarnLink";
 import FoalingCalendar from "./FoalingCalendar";
 import ReproCalendar from "./ReproCalendar";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -1163,6 +1164,7 @@ function FoalingView({
                     <p>Expected {showDay(preg.expectedFoalingDate)} · Foal watch {showDay(preg.foalWatchStartDate)} · Day {progress.days} of 340</p>
                   )}
                   {preg.status !== "foaled" ? <div className="rp-progress" aria-hidden="true"><span style={{ width: `${progress.pct}%` }} /></div> : null}
+                  {preg.status === "foal_watch" ? <FoalingBarnWidget horseId={mareId} horseName={mareName} /> : null}
                 </div>
                 <div className="rp-actions">
                   <button type="button" className="rp-btn" onClick={() => onViewMare(mareId, recip)}>View Mare</button>
