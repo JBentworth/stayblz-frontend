@@ -48,6 +48,7 @@
 .bv-form, .bv-done, .bv-checklist { display: grid; gap: 12px; margin-top: 12px; }
 .bv-qr { display: grid; place-items: center; background: #fff; padding: 12px; border-radius: 16px; width: min(100%, 260px); }
 .bv-qr svg { width: 100%; height: auto; fill: #111; }
+.bv-qr rect { fill: #111; }
 .bv-link, .bv-checklist code { overflow-wrap: anywhere; }
 .bv-wont { border: 1px solid var(--gx-danger, #e11d48); border-radius: 16px; padding: 14px; background: color-mix(in srgb, var(--gx-danger, #e11d48) 12%, transparent); }
 .bv-guide-grid, .bv-events, .bv-horse-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }

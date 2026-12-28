@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { barnViewError, useBarnViewApi } from "./api";
 import { CAMERA_MODELS, sparePhonePath } from "./copy";
-import { qrSvg } from "./qr";
+import QrCode from "./QrCode";
 import type { BarnCamera, BarnHorseOption, FoundCamera } from "./types";
 
 type PathId = "spare" | "box" | "reolink";
@@ -36,7 +36,6 @@ export default function AddCameraWizard({
   const model = CAMERA_MODELS.find((item) => item.id === modelId) ?? CAMERA_MODELS[0];
   const horse = horses.find((item) => item.id === horseId);
   const spareLink = created ? `${window.location.origin}${sparePhonePath(created.id)}` : "";
-  const qr = useMemo(() => (spareLink ? qrSvg(spareLink, 220) : ""), [spareLink]);
   const uploadAddress = `${window.location.origin}/api/barn-view/cameras/${created?.id ?? "YOUR-CAMERA"}/frame`;
 
   const copy = async (value: string) => {
@@ -203,7 +202,7 @@ export default function AddCameraWizard({
       {path === "spare" && step === 3 && created ? (
         <div className="bv-done">
           <p>Step 2 of 2 · Open this on the spare phone</p>
-          <div className="bv-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+          <div className="bv-qr">{spareLink ? <QrCode text={spareLink} /> : null}</div>
           <p className="bv-link">{spareLink}</p>
           <div className="bv-actions">
             <button type="button" className="bv-btn is-primary" onClick={() => void copy(spareLink)}>

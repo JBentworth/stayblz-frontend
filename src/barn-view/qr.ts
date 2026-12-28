@@ -279,14 +279,3 @@ export function qrMatrix(text: string): boolean[][] {
   }
   return (best ?? []).map((row) => row.map((cell) => cell === 1));
 }
-
-export function qrSvg(text: string, size = 220) {
-  const matrix = qrMatrix(text);
-  const n = matrix.length || 21;
-  const quiet = 2;
-  const dim = n + quiet * 2;
-  const cells = matrix
-    .flatMap((row, r) => row.map((on, c) => (on ? `<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1"/>` : "")))
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${size}" height="${size}" role="img" aria-label="QR code">${cells}</svg>`;
-}
