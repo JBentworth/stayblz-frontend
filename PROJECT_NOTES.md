@@ -32,6 +32,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-28: Merged main `97eaed4643aaeae9369cdc30b818f6719fcbceba` into the tune-in preview. Claim Game valuation v2 grades, records, and the header-safe loading pill from main stay, and a tune-in link still highlights the followed horse.
 - 2026-12-28: Merged main `ba21bb994a7ee6903d0afbbc7bed7e62a296946f` into the tune-in preview. The QuickBooks and Google Sheets invoice migration from main stays, and a tune-in link still highlights the followed horse.
 - 2026-12-28: Merged main `3463265ce964640206a7e95b5412cfee8ac772da` into the tune-in preview. The Stakes Upcoming and Past lists from main stay, and a tune-in link still highlights the followed horse. `raceTuneIn` stays on the feature flags.
 - 2026-12-28: Merged main `2c73e81308edbf7c2f8164ab485bbe4c7c1b2544` into the tune-in preview. Store-compliance pages, FAQ header fixes, and the full-screen phone Menu from main stay, and a tune-in link still highlights the followed horse.
