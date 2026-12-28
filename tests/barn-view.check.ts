@@ -12,6 +12,8 @@ test("compatible camera fallback keeps the verified Amazon picks", () => {
   assert.match(WONT_WORK, /Ring, Blink, Google Nest, Arlo/);
   const parsed = parseCompatibleCameras({});
   assert.equal(parsed.cameras.length, 9);
+  const fromApi = parseCompatibleCameras({ compatible: COMPATIBLE_CAMERAS.slice(0, 1) });
+  assert.equal(fromApi.cameras[0].id, COMPATIBLE_CAMERAS[0].id);
 });
 
 test("watch modes and playback tokens stay plain and complete", () => {
@@ -22,12 +24,19 @@ test("watch modes and playback tokens stay plain and complete", () => {
     id: "cam-1",
     stall_label: "Stall 4",
     watch_mode: "foaling_watch",
-    horses: [{ horse_id: "h1", horse_name: "Silver Mare" }],
-    unacked_count: 2,
+    horses: [{ horse_id: "h1", barn_horse_id: "barn-1", horse_name: "Silver Mare" }],
+    unackedAlertCount: 2,
+    sampleIntervalSec: 45,
+    customWatchPrompt: "",
+    connectionType: "spare_phone",
+    lastFrameUrl: "/frame.jpg",
   });
   assert.equal(camera?.stallLabel, "Stall 4");
   assert.equal(camera?.watchMode, "foaling");
   assert.equal(camera?.horses[0].name, "Silver Mare");
+  assert.equal(camera?.unackedAlertCount, 2);
+  assert.equal(camera?.connectionType, "spare_phone");
+  assert.equal(parseWatchMode("training"), "training");
   const playback = parsePlayback({ hls_url: "https://example.test/live.m3u8", snapshot_url: "/snap.jpg", expires_at: "2026-12-28T00:00:00Z" });
   assert.equal(playback.hlsUrl.includes("m3u8"), true);
 });

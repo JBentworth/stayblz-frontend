@@ -3,6 +3,14 @@ import type Hls from "hls.js";
 import { useBarnViewApi } from "./api";
 import type { BarnCamera } from "./types";
 
+const RENEW_BEFORE_MS = 60_000;
+
+function renewDelay(expiresAt: string) {
+  const expires = Date.parse(expiresAt);
+  if (!Number.isFinite(expires)) return 14 * 60_000;
+  return Math.max(15_000, expires - Date.now() - RENEW_BEFORE_MS);
+}
+
 export default function CameraPlayer({
   camera,
   stableId,
@@ -27,6 +35,7 @@ export default function CameraPlayer({
     let hls: Hls | null = null;
     let objectUrl = "";
     let photoTimer = 0;
+    let renewTimer = 0;
     const video = videoRef.current;
 
     const showPhoto = async (url?: string) => {
@@ -48,58 +57,77 @@ export default function CameraPlayer({
 
     const startPhotos = (url?: string) => {
       void showPhoto(url);
-      photoTimer = window.setInterval(() => void showPhoto(url), Math.max(15, camera.sampleSeconds || 45) * 1000);
+      photoTimer = window.setInterval(() => void showPhoto(url), Math.max(15, camera.sampleIntervalSec || 45) * 1000);
+    };
+
+    const attachLive = async (hlsUrl: string, snapshotUrl: string) => {
+      const node = videoRef.current;
+      if (!node) {
+        startPhotos(snapshotUrl);
+        return;
+      }
+      hls?.destroy();
+      hls = null;
+      const native = node.canPlayType("application/vnd.apple.mpegurl");
+      if (native) {
+        node.src = hlsUrl;
+        if (autoPlay) await node.play().catch(() => undefined);
+        setMode("live");
+        setNote("Live");
+        return;
+      }
+      const { default: HlsPlayer } = await import("hls.js/light");
+      if (!HlsPlayer.isSupported()) {
+        startPhotos(snapshotUrl);
+        return;
+      }
+      hls = new HlsPlayer({ enableWorker: false, lowLatencyMode: true });
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(node);
+      hls.on(HlsPlayer.Events.MANIFEST_PARSED, () => {
+        if (autoPlay) void node.play().catch(() => undefined);
+        if (!gone) {
+          setMode("live");
+          setNote("Live");
+        }
+      });
+      hls.on(HlsPlayer.Events.ERROR, (_event, data) => {
+        if (data.fatal) {
+          hls?.destroy();
+          hls = null;
+          startPhotos(snapshotUrl);
+        }
+      });
     };
 
     const startLive = async () => {
       if (camera.snapshotOnly || camera.status === "offline") {
-        startPhotos();
+        startPhotos(camera.lastFrameUrl ?? undefined);
         return;
       }
       try {
         const token = await api.playbackToken(camera.id);
         if (gone) return;
         if (!token.hlsUrl) {
-          startPhotos(token.snapshotUrl);
+          startPhotos(token.snapshotUrl || camera.lastFrameUrl || undefined);
           return;
         }
-        const node = videoRef.current;
-        if (!node) {
-          startPhotos(token.snapshotUrl);
-          return;
-        }
-        const native = node.canPlayType("application/vnd.apple.mpegurl");
-        if (native) {
-          node.src = token.hlsUrl;
-          if (autoPlay) await node.play().catch(() => undefined);
-          setMode("live");
-          setNote("Live");
-          return;
-        }
-        const { default: HlsPlayer } = await import("hls.js/light");
-        if (!HlsPlayer.isSupported()) {
-          startPhotos(token.snapshotUrl);
-          return;
-        }
-        hls = new HlsPlayer({ enableWorker: false, lowLatencyMode: true });
-        hls.loadSource(token.hlsUrl);
-        hls.attachMedia(node);
-        hls.on(HlsPlayer.Events.MANIFEST_PARSED, () => {
-          if (autoPlay) void node.play().catch(() => undefined);
-          if (!gone) {
-            setMode("live");
-            setNote("Live");
-          }
-        });
-        hls.on(HlsPlayer.Events.ERROR, (_event, data) => {
-          if (data.fatal) {
-            hls?.destroy();
-            hls = null;
-            startPhotos(token.snapshotUrl);
-          }
-        });
+        await attachLive(token.hlsUrl, token.snapshotUrl);
+        const scheduleRenew = (expiresAt: string) => {
+          window.clearTimeout(renewTimer);
+          renewTimer = window.setTimeout(() => {
+            void api
+              .playbackToken(camera.id)
+              .then((next) => {
+                if (gone || !next.hlsUrl) return;
+                return attachLive(next.hlsUrl, next.snapshotUrl).then(() => scheduleRenew(next.expiresAt));
+              })
+              .catch(() => undefined);
+          }, renewDelay(expiresAt));
+        };
+        scheduleRenew(token.expiresAt);
       } catch {
-        startPhotos();
+        startPhotos(camera.lastFrameUrl ?? undefined);
       }
     };
 
@@ -107,6 +135,7 @@ export default function CameraPlayer({
     return () => {
       gone = true;
       window.clearInterval(photoTimer);
+      window.clearTimeout(renewTimer);
       hls?.destroy();
       if (video) {
         video.removeAttribute("src");

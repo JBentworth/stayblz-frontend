@@ -365,6 +365,7 @@ export default function App() {
             <PayLink standalone />
           }
         />
+        <Route path="/barn-view/spare/:cameraId" element={<BarnViewSpare />} />
         <Route path="/pps/*" element={<PPLoginRedirect />} />
         {/* Stallion pages are public, so owners can share them; listing and requests ask to log in. */}
         <Route

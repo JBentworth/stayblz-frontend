@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import CameraPlayer from "./CameraPlayer";
 import WatchModeCards from "./WatchModeCards";
 import { barnViewError, useBarnViewApi } from "./api";
-import { ACCESS_LEVELS, ACCESS_ROLES, barnViewPath, watchModeLabel } from "./copy";
+import { ACCESS_LEVELS, ACCESS_ROLES, accessRoleLabel, barnViewPath, watchModeLabel } from "./copy";
 import type { BarnCamera, BarnEvent, BarnHorseOption, CameraAccess, WatchMode } from "./types";
 
 export default function CameraDetail({
@@ -33,7 +33,7 @@ export default function CameraDetail({
   const reloadSide = async () => {
     const [nextEvents, nextAccess] = await Promise.all([
       api.events(camera.id).catch(() => [] as BarnEvent[]),
-      api.access(camera.id).catch(() => [] as CameraAccess[]),
+      api.grants(camera.id).catch(() => [] as CameraAccess[]),
     ]);
     setEvents(nextEvents);
     setAccess(nextAccess);
@@ -82,15 +82,15 @@ export default function CameraDetail({
 
       <WatchModeCards
         mode={camera.watchMode}
-        customPrompt={camera.customPrompt}
-        sampleSeconds={camera.sampleSeconds}
+        customWatchPrompt={camera.customWatchPrompt}
+        sampleIntervalSec={camera.sampleIntervalSec}
         busy={busy === "watch"}
         onChange={(next) =>
           void run("watch", async () => {
             await api.patchCamera(camera.id, {
               watchMode: next.watchMode as WatchMode,
-              customPrompt: next.customPrompt,
-              sampleSeconds: next.sampleSeconds,
+              customWatchPrompt: next.customWatchPrompt,
+              sampleIntervalSec: next.sampleIntervalSec,
             });
           })
         }
@@ -147,7 +147,7 @@ export default function CameraDetail({
             <li key={grant.id}>
               <span>
                 {grant.name}
-                {grant.email ? ` · ${grant.email}` : ""} · {ACCESS_ROLES.find((item) => item.id === grant.role)?.label ?? grant.role}
+                {grant.email ? ` · ${grant.email}` : ""} · {accessRoleLabel(grant.granteeRole)}
               </span>
               <button type="button" className="bv-btn" onClick={() => void run(grant.id, () => api.revokeAccess(camera.id, grant.id).then(() => undefined))}>
                 Remove
@@ -178,7 +178,7 @@ export default function CameraDetail({
             disabled={!email.trim() || busy === "access"}
             onClick={() =>
               void run("access", async () => {
-                await api.grantAccess(camera.id, { email: email.trim(), role, level });
+                await api.grantAccess(camera.id, { email: email.trim(), granteeRole: role, level });
                 setEmail("");
               })
             }

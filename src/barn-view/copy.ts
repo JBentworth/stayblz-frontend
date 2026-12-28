@@ -4,7 +4,7 @@ export const WATCH_MODES: { id: WatchMode; label: string; blurb: string }[] = [
   { id: "foaling", label: "Foaling Watch", blurb: "Stayblz watches for a mare lying down, rolling, or showing signs she is foaling." },
   { id: "sick_colic", label: "Sick / Colic Watch", blurb: "Stayblz watches for a horse that is restless, rolling, or not standing quietly." },
   { id: "stall_safety", label: "Stall Safety", blurb: "Stayblz watches for a horse that is stuck, down, or in trouble in the stall." },
-  { id: "training_paddock", label: "Training / Paddock", blurb: "Stayblz watches the paddock, walker, or training area so you can see work and turnout." },
+  { id: "training", label: "Training / Paddock", blurb: "Stayblz watches the paddock, walker, or training area so you can see work and turnout." },
   { id: "custom", label: "Custom", blurb: "Tell Stayblz in your own words what to watch for in this stall." },
   { id: "off", label: "Off", blurb: "Live view stays on. Stayblz will not send AI Watch alerts." },
 ];
@@ -29,7 +29,7 @@ export const ACCESS_ROLES: { id: AccessRole; label: string }[] = [
   { id: "co_owner", label: "Co-owner" },
   { id: "trainer", label: "Trainer" },
   { id: "vet", label: "Vet" },
-  { id: "foaling_staff", label: "Foaling staff" },
+  { id: "foaling_manager", label: "Foaling staff" },
 ];
 
 export const ACCESS_LEVELS: { id: AccessLevel; label: string }[] = [
@@ -48,11 +48,17 @@ export const CAMERA_MODELS = [
 ] as const;
 
 export function watchModeLabel(mode: string | null | undefined) {
+  if (mode === "training_paddock") return "Training / Paddock";
   return WATCH_MODES.find((item) => item.id === mode)?.label ?? (mode && mode !== "off" ? "Custom" : "Off");
 }
 
 export function watchModeBlurb(mode: string | null | undefined) {
   return WATCH_MODES.find((item) => item.id === mode)?.blurb ?? WATCH_MODES[5].blurb;
+}
+
+export function accessRoleLabel(role: string | null | undefined) {
+  if (role === "foaling_staff") return "Foaling staff";
+  return ACCESS_ROLES.find((item) => item.id === role)?.label ?? "Barn helper";
 }
 
 export function statusLabel(status: string | null | undefined, live?: boolean, snapshotOnly?: boolean) {
@@ -77,8 +83,9 @@ export function cameraDetailPath(cameraId: string, workspace = false) {
   return `${barnViewPath(workspace)}/cameras/${encodeURIComponent(cameraId)}`;
 }
 
-export function sparePhonePath(cameraId: string) {
-  return `/barn-view/spare/${encodeURIComponent(cameraId)}`;
+export function sparePhonePath(cameraId: string, uploadToken?: string | null) {
+  const path = `/barn-view/spare/${encodeURIComponent(cameraId)}`;
+  return uploadToken ? `${path}?t=${encodeURIComponent(uploadToken)}` : path;
 }
 
 export function clampSampleSeconds(value: number) {
@@ -87,4 +94,8 @@ export function clampSampleSeconds(value: number) {
   if (value <= 20) return 15;
   if (value <= 50) return 45;
   return 60;
+}
+
+export function normalizePairingCode(value: string) {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 }

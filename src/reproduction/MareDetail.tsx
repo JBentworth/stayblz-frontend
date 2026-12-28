@@ -264,7 +264,7 @@ function MareDetailBody({ horseId }: { horseId: string }) {
       </header>
       {error ? <p role="alert">{error}</p> : null}
       {mare.reproductiveStatus === "foal_watch" || data.pregnancy?.status === "foal_watch" ? (
-        <FoalingBarnWidget horseId={mare.memberHorseId} horseName={mare.horseName} />
+        <FoalingBarnWidget horseId={mare.memberHorseId} horseName={mare.horseName} altIds={mare.ownerHorseId ? [mare.ownerHorseId] : []} />
       ) : null}
 
       <MareProfile

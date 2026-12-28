@@ -4,9 +4,11 @@ import { mockWorkspace, stableId } from "./workspace-fixture";
 
 const member = { id: "11111111-1111-4111-8111-111111111111", displayName: "Ada Owner", role: "member" };
 const horseId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const barnHorseId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const cameraId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const spareId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const eventId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const uploadToken = "spare-upload-token";
 const stallPhoto = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
   <rect width="640" height="400" fill="#1b2a22"/>
   <rect x="40" y="40" width="560" height="250" fill="#24362c"/>
@@ -23,39 +25,44 @@ const cameras = [
     name: "North stall",
     stallLabel: "Stall 1",
     brand: "Reolink",
+    connectionType: "barn_bridge",
     status: "live",
     live: true,
     watchMode: "foaling",
-    sampleSeconds: 45,
-    horses: [{ id: horseId, name: "Silver Mare" }],
-    unackedCount: 1,
+    sampleIntervalSec: 45,
+    customWatchPrompt: "",
+    horses: [{ horseId, barnHorseId, name: "Silver Mare" }],
+    unackedAlertCount: 1,
+    lastFrameUrl: `/api/barn-view/cameras/${cameraId}/frame`,
     lastFrameAt: "2026-12-28T08:00:00.000Z",
   },
   {
     id: spareId,
     name: "Spare phone",
     stallLabel: "Stall 2",
-    brand: "spare_phone",
-    path: "spare_phone",
+    connectionType: "spare_phone",
     status: "watching",
     live: false,
-    snapshotOnly: true,
     watchMode: "sick_colic",
-    sampleSeconds: 45,
-    horses: [{ id: horseId, name: "Silver Mare" }],
-    unackedCount: 0,
+    sampleIntervalSec: 45,
+    customWatchPrompt: "",
+    horses: [{ horseId, barnHorseId, name: "Silver Mare" }],
+    unackedAlertCount: 0,
+    lastFrameUrl: `/api/barn-view/cameras/${spareId}/frame`,
+    uploadToken,
   },
   {
     id: "99999999-9999-4999-8999-999999999999",
     name: "Aisle camera",
     stallLabel: "Aisle",
     brand: "Reolink",
+    connectionType: "barn_bridge",
     status: "offline",
     live: false,
-    watchMode: "stall_safety",
-    sampleSeconds: 60,
+    watchMode: "training",
+    sampleIntervalSec: 60,
     horses: [],
-    unackedCount: 0,
+    unackedAlertCount: 0,
   },
 ];
 
@@ -74,16 +81,21 @@ async function mockBarnView(page: Page, options: { barnView?: boolean; empty?: b
     if (path === "/api/features") return json({ barnView: options.barnView === false ? false : "on", reproduction: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stableId, name: "Test stable", role: "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
-    if (path === "/api/inventory") return json({ items: [{ id: horseId, horseName: "Silver Mare", sex: "Mare" }] });
-    if (path === "/api/barn-view/compatible-cameras") return json({ cameras: [] });
+    if (path === "/api/inventory") return json({ items: [{ id: barnHorseId, horseName: "Silver Mare", sex: "Mare" }] });
+    if (path === "/api/barn-view/compatible-cameras") return json({ compatible: [] });
     if (path === "/api/barn-view/cameras" && method === "GET") {
       const horse = url.searchParams.get("horseId");
       const rows = options.empty ? [] : cameras.map((camera) => (camera.id === cameraId ? { ...camera, watchMode } : camera));
-      return json({ cameras: horse ? rows.filter((camera) => camera.horses.some((item) => item.id === horse)) : rows });
+      return json({
+        cameras: horse
+          ? rows.filter((camera) => camera.horses.some((item) => item.horseId === horse || item.barnHorseId === horse))
+          : rows,
+      });
     }
+    if (path === `/api/barn-view/cameras/${spareId}` && method === "GET") return json({ camera: cameras[1] });
     if (path === "/api/barn-view/cameras" && method === "POST") {
       posted.push({ path, body: route.request().postDataJSON() });
-      return json({ camera: { ...cameras[1], id: spareId } }, 201);
+      return json({ camera: { ...cameras[1], id: spareId, uploadToken } }, 201);
     }
     if (path === `/api/barn-view/cameras/${cameraId}` && method === "PATCH") {
       const body = route.request().postDataJSON() as { watchMode?: string };
@@ -102,7 +114,7 @@ async function mockBarnView(page: Page, options: { barnView?: boolean; empty?: b
           cameraId,
           horseName: "Silver Mare",
           summary: "Silver Mare is lying down and may be foaling.",
-          snapshotUrl: `/api/barn-view/cameras/${cameraId}/frame`,
+          lastFrameUrl: `/api/barn-view/cameras/${cameraId}/frame`,
           acknowledgedAt: acknowledged ? "2026-12-28T08:01:00.000Z" : null,
           createdAt: "2026-12-28T08:00:00.000Z",
           urgent: true,
@@ -114,10 +126,12 @@ async function mockBarnView(page: Page, options: { barnView?: boolean; empty?: b
       posted.push({ path, body: {} });
       return json({ ok: true });
     }
-    if (path === `/api/barn-view/cameras/${cameraId}/access`) return json({ access: [] });
-    if (path === "/api/barn-view/bridges" && method === "POST") {
+    if (path === `/api/barn-view/cameras/${cameraId}/grants`) {
+      return json({ grants: [{ id: "grant-1", email: "vet@example.com", name: "Dr. Lee", granteeRole: "vet", level: "alert" }] });
+    }
+    if (path === "/api/barn-view/bridges/pair" && method === "POST") {
       posted.push({ path, body: route.request().postDataJSON() });
-      return json({ bridge: { id: "bridge-1", name: "Stayblz Barn Box", pairingCode: "123456", online: true, foundCameras: [{ id: "found-1", name: "Stall 1 Reolink" }] } });
+      return json({ pairingCode: "K7QM2X9P", discoveredCameras: [{ id: "found-1", name: "Stall 1 Reolink" }] });
     }
     if (path === "/api/barn-view/bridges") return json({ bridges: [] });
     if (path.startsWith("/api/messages")) return json({ personal: 0, alerts: [], alertsUnread: 0, conversations: [] });
@@ -145,26 +159,36 @@ test("Barn View grid, watch mode, wizard, and camera guide", async ({ page }) =>
   await expect(page.getByText("Silver Mare").first()).toBeVisible();
   await expect(page.getByText("1 alert")).toBeVisible();
   await expect(page.getByText("Latest photo").first()).toBeVisible();
+  await expect(page.getByText("Training / Paddock")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.getByRole("link", { name: /Stall 1/ }).click();
   await expect(page.getByRole("heading", { name: "AI Watch Mode" })).toBeVisible();
-  await expect(page.getByText("AI Watch assists monitoring and does not replace physical checks or a foaling attendant.")).toBeVisible();
+  await expect(page.getByText("AI Watch assists monitoring and does not replace physical checks or a foaling attendant.")).toHaveCount(1);
+  await expect(page.getByText("Dr. Lee · vet@example.com · Vet")).toBeVisible();
   await page.getByRole("button", { name: /Sick \/ Colic Watch/ }).click();
-  await expect.poll(() => posted.some((item) => item.path.endsWith(`/${cameraId}`) && (item.body as { watchMode?: string }).watchMode === "sick_colic")).toBe(true);
+  await expect.poll(() => posted.some((item) => item.path.endsWith(`/${cameraId}`) && (item.body as { watchMode?: string; sampleIntervalSec?: number }).watchMode === "sick_colic")).toBe(true);
   await page.getByRole("button", { name: "Acknowledge" }).click();
   await expect(page.getByText("Acknowledged")).toBeVisible();
   await page.getByRole("link", { name: "All cameras" }).click();
   await page.getByRole("button", { name: "Add camera" }).click();
-  const wizard = page.getByRole("dialog", { name: /How do you want to watch the stall|Use an extra phone/ });
   await expect(page.getByRole("button", { name: /Use an extra phone or iPad/ })).toBeVisible();
   await expect(page.getByText("RTSP")).toHaveCount(0);
   await expect(page.getByText("port forwarding")).toHaveCount(0);
+  await page.getByRole("button", { name: /Connect a Reolink or Tapo camera/ }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Barn Box code").fill("k7qm2x9p");
+  await expect(page.getByLabel("Barn Box code")).toHaveValue("K7QM2X9P");
+  await page.getByRole("button", { name: "Find my camera" }).click();
+  await expect.poll(() => posted.some((item) => item.path === "/api/barn-view/bridges/pair" && (item.body as { pairingCode?: string }).pairingCode === "K7QM2X9P")).toBe(true);
+  await expect(page.getByRole("button", { name: "Stall 1 Reolink" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: /Use an extra phone or iPad/ }).click();
   await page.getByLabel("Stall name").fill("Stall 2");
   await page.getByRole("button", { name: "Show the phone link" }).click();
   await expect(page.getByRole("img", { name: "QR code" })).toBeVisible();
-  await expect.poll(() => posted.some((item) => item.path === "/api/barn-view/cameras")).toBe(true);
+  await expect(page.getByText(new RegExp(`/barn-view/spare/${spareId}\\?t=${uploadToken}`))).toBeVisible();
+  await expect.poll(() => posted.some((item) => item.path === "/api/barn-view/cameras" && (item.body as { connectionType?: string }).connectionType === "spare_phone")).toBe(true);
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Compatible Cameras" }).click();
   await expect(page.getByRole("heading", { name: "Compatible Cameras" })).toBeVisible();
@@ -189,7 +213,7 @@ test("preview screenshots for Barn View review", async ({ page }) => {
   test.skip(!process.env.BARN_VIEW_SHOTS, "screenshots only when asked");
   await mockBarnView(page);
   mkdirSync("/opt/cursor/artifacts", { recursive: true });
-  const shots: { name: string; width: number; height: number; theme: "light" | "dark"; path: string; ready: string }[] = [
+  const shots: { name: string; width: number; height: number; theme: "light" | "dark"; path: string; ready: string; wizard?: boolean }[] = [
     { name: "barn-view-grid-390-light", width: 390, height: 844, theme: "light", path: "/barn-view", ready: "Barn View" },
     { name: "barn-view-grid-390-dark", width: 390, height: 844, theme: "dark", path: "/barn-view", ready: "Barn View" },
     { name: "barn-view-grid-768-light", width: 768, height: 1024, theme: "light", path: "/barn-view", ready: "Barn View" },
@@ -200,6 +224,11 @@ test("preview screenshots for Barn View review", async ({ page }) => {
     { name: "barn-view-watch-1280-light", width: 1280, height: 800, theme: "light", path: `/barn-view/cameras/${cameraId}`, ready: "AI Watch Mode" },
     { name: "barn-view-guide-390-light", width: 390, height: 844, theme: "light", path: "/barn-view", ready: "Compatible Cameras" },
     { name: "barn-view-guide-1280-dark", width: 1280, height: 800, theme: "dark", path: "/barn-view", ready: "Compatible Cameras" },
+    { name: "barn-view-wizard-390-light", width: 390, height: 844, theme: "light", path: "/barn-view", ready: "Barn View", wizard: true },
+    { name: "barn-view-wizard-768-light", width: 768, height: 1024, theme: "light", path: "/barn-view", ready: "Barn View", wizard: true },
+    { name: "barn-view-wizard-1280-light", width: 1280, height: 800, theme: "light", path: "/barn-view", ready: "Barn View", wizard: true },
+    { name: "barn-view-wizard-1280-dark", width: 1280, height: 800, theme: "dark", path: "/barn-view", ready: "Barn View", wizard: true },
+    { name: "barn-view-wizard-1440-light", width: 1440, height: 900, theme: "light", path: "/barn-view", ready: "Barn View", wizard: true },
   ];
   for (const shot of shots) {
     await page.addInitScript((theme) => localStorage.setItem("stayblz.theme", theme), shot.theme);
@@ -207,6 +236,10 @@ test("preview screenshots for Barn View review", async ({ page }) => {
     await page.goto(shot.path);
     if (shot.ready === "Compatible Cameras") await page.getByRole("button", { name: "Compatible Cameras" }).click();
     await expect(page.getByRole("heading", { name: shot.ready })).toBeVisible({ timeout: 20_000 });
-    await page.screenshot({ path: `/opt/cursor/artifacts/${shot.name}.png`, fullPage: true });
+    if (shot.wizard) {
+      await page.getByRole("button", { name: "Add camera" }).click();
+      await expect(page.getByRole("dialog", { name: /How do you want to watch the stall/ })).toBeVisible();
+    }
+    await page.screenshot({ path: `/opt/cursor/artifacts/${shot.name}.png`, fullPage: !shot.wizard });
   }
 });

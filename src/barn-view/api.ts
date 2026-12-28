@@ -8,6 +8,7 @@ import {
   parseCameras,
   parseCompatibleCameras,
   parseEvents,
+  parsePairResult,
   parsePlayback,
 } from "./parse";
 import type { BarnCamera, CameraWrite, PlaybackToken } from "./types";
@@ -44,31 +45,37 @@ export function barnViewApi(stableId?: string) {
       const suffix = params.toString() ? `?${params}` : "";
       return parseCameras(await get<unknown>(`/cameras${suffix}`, signal));
     },
+    camera: async (id: string, uploadToken?: string, signal?: AbortSignal) => {
+      const params = new URLSearchParams();
+      if (uploadToken) params.set("t", uploadToken);
+      const suffix = params.toString() ? `?${params}` : "";
+      const body = await get<unknown>(`/cameras/${encodeURIComponent(id)}${suffix}`, signal);
+      return parseCamera((body as { camera?: unknown }).camera ?? body);
+    },
     createCamera: async (body: CameraWrite) => {
       const result = await post<{ camera?: unknown } | unknown>("/cameras", body);
       return parseCamera((result as { camera?: unknown }).camera ?? result);
     },
-    patchCamera: async (id: string, body: Partial<CameraWrite> & Record<string, unknown>) => {
+    patchCamera: async (id: string, body: { watchMode?: string; sampleIntervalSec?: number; customWatchPrompt?: string }) => {
       const result = await patch<{ camera?: unknown } | unknown>(`/cameras/${encodeURIComponent(id)}`, body);
       return parseCamera((result as { camera?: unknown }).camera ?? result);
     },
     deleteCamera: (id: string) => del<{ ok: true }>(`/cameras/${encodeURIComponent(id)}`),
     linkHorse: (id: string, horseId: string) => post(`/cameras/${encodeURIComponent(id)}/horses`, { horseId }),
     unlinkHorse: (id: string, horseId: string) => del(`/cameras/${encodeURIComponent(id)}/horses/${encodeURIComponent(horseId)}`),
-    access: async (id: string, signal?: AbortSignal) => parseAccessList(await get<unknown>(`/cameras/${encodeURIComponent(id)}/access`, signal)),
-    grantAccess: (id: string, body: { email?: string; name?: string; role: string; level: string }) =>
-      post(`/cameras/${encodeURIComponent(id)}/access`, body),
-    revokeAccess: (id: string, accessId: string) => del(`/cameras/${encodeURIComponent(id)}/access/${encodeURIComponent(accessId)}`),
+    grants: async (id: string, signal?: AbortSignal) => parseAccessList(await get<unknown>(`/cameras/${encodeURIComponent(id)}/grants`, signal)),
+    grantAccess: (id: string, body: { email: string; granteeRole: string; level: string }) =>
+      post(`/cameras/${encodeURIComponent(id)}/grants`, body),
+    revokeAccess: (id: string, grantId: string) => del(`/cameras/${encodeURIComponent(id)}/grants/${encodeURIComponent(grantId)}`),
     playbackToken: async (id: string): Promise<PlaybackToken> => parsePlayback(await post(`/cameras/${encodeURIComponent(id)}/playback-token`, {})),
-    uploadFrame: (id: string, body: { imageBase64: string; mimeType: string }) =>
-      post(`/cameras/${encodeURIComponent(id)}/frame`, body, 50_000),
+    uploadFrame: (id: string, body: { imageBase64: string; mimeType: string; uploadToken?: string }) => {
+      const suffix = body.uploadToken ? `?t=${encodeURIComponent(body.uploadToken)}` : "";
+      return post(`/cameras/${encodeURIComponent(id)}/frame${suffix}`, body, 50_000);
+    },
     events: async (id: string, signal?: AbortSignal) => parseEvents(await get<unknown>(`/cameras/${encodeURIComponent(id)}/events`, signal)),
     acknowledge: (eventId: string) => post(`/events/${encodeURIComponent(eventId)}/acknowledge`, {}),
     bridges: async (signal?: AbortSignal) => parseBridges(await get<unknown>("/bridges", signal)),
-    pairBridge: async (body: { pairingCode: string; brand?: string; model?: string }) => {
-      const result = await post<{ bridge?: unknown } | unknown>("/bridges", body);
-      return parseBridges({ bridges: [(result as { bridge?: unknown }).bridge ?? result] })[0] ?? null;
-    },
+    pairBridge: async (pairingCode: string) => parsePairResult(await post("/bridges/pair", { pairingCode })),
     deleteBridge: (id: string) => del(`/bridges/${encodeURIComponent(id)}`),
     compatibleCameras: async (signal?: AbortSignal) => {
       try {
@@ -78,13 +85,12 @@ export function barnViewApi(stableId?: string) {
       }
     },
     snapshotBlob: async (camera: BarnCamera, snapshotUrl?: string, signal?: AbortSignal) => {
-      const path = snapshotUrl || camera.lastSnapshotUrl || `${BASE}/cameras/${encodeURIComponent(camera.id)}/frame`;
-      const url = path.startsWith("http") || path.startsWith("blob:") || path.startsWith("data:") ? path : path;
-      if (url.startsWith("data:") || url.startsWith("blob:")) {
-        const response = await fetch(url, { signal });
+      const path = snapshotUrl || camera.lastFrameUrl || `${BASE}/cameras/${encodeURIComponent(camera.id)}/frame`;
+      if (path.startsWith("data:") || path.startsWith("blob:")) {
+        const response = await fetch(path, { signal });
         return response.blob();
       }
-      const response = await apiRaw(url.startsWith("/api/") ? url : `${BASE}/cameras/${encodeURIComponent(camera.id)}/frame`, {
+      const response = await apiRaw(path.startsWith("http") || path.startsWith("/api/") ? path : `${BASE}/cameras/${encodeURIComponent(camera.id)}/frame`, {
         headers,
         signal,
       });

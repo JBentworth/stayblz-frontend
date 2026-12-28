@@ -1,13 +1,15 @@
-export type WatchMode = "foaling" | "sick_colic" | "stall_safety" | "training_paddock" | "custom" | "off";
+export type WatchMode = "foaling" | "sick_colic" | "stall_safety" | "training" | "custom" | "off";
 export type CameraStatus = "live" | "watching" | "offline" | "snapshot" | "alerting";
-export type AccessRole = "co_owner" | "trainer" | "vet" | "foaling_staff";
+export type AccessRole = "co_owner" | "trainer" | "vet" | "foaling_manager";
 export type AccessLevel = "view" | "alert";
-export type CameraPath = "spare_phone" | "barn_box" | "reolink_snapshots";
+export type ConnectionType = "barn_bridge" | "spare_phone" | "snapshot_upload";
 export type CameraFilter = "all" | "cable" | "wifi" | "no_wifi";
 
 export type LinkedHorse = {
   id: string;
   name: string;
+  horseId?: string;
+  barnHorseId?: string;
 };
 
 export type BarnCamera = {
@@ -16,18 +18,20 @@ export type BarnCamera = {
   stallLabel: string;
   brand: string;
   model: string;
-  path: CameraPath | string;
+  connectionType: ConnectionType | string;
   status: CameraStatus | string;
   watchMode: WatchMode | string;
-  customPrompt: string;
-  sampleSeconds: number;
+  customWatchPrompt: string;
+  sampleIntervalSec: number;
   horses: LinkedHorse[];
-  unackedCount: number;
+  unackedAlertCount: number;
   lastFrameAt: string | null;
-  lastSnapshotUrl: string | null;
+  lastFrameUrl: string | null;
   live: boolean;
   snapshotOnly: boolean;
   spareUrl: string | null;
+  uploadToken: string | null;
+  uploadUrl: string | null;
 };
 
 export type BarnEvent = {
@@ -46,7 +50,7 @@ export type CameraAccess = {
   id: string;
   name: string;
   email: string;
-  role: AccessRole | string;
+  granteeRole: AccessRole | string;
   level: AccessLevel | string;
 };
 
@@ -55,7 +59,7 @@ export type BarnBridge = {
   name: string;
   pairingCode: string;
   online: boolean;
-  foundCameras: FoundCamera[];
+  discoveredCameras: FoundCamera[];
 };
 
 export type FoundCamera = {
@@ -89,16 +93,15 @@ export type CameraWrite = {
   stallLabel?: string;
   brand?: string;
   model?: string;
-  path?: string;
+  connectionType: ConnectionType;
   horseIds?: string[];
-  watchMode?: string;
-  customPrompt?: string;
-  sampleSeconds?: number;
+  watchMode?: WatchMode | string;
+  customWatchPrompt?: string;
+  sampleIntervalSec?: number;
   pairingCode?: string;
   username?: string;
   password?: string;
   cameraAddress?: string;
-  snapshotUpload?: boolean;
 };
 
 export type BarnHorseOption = {

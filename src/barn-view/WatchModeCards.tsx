@@ -3,16 +3,16 @@ import type { WatchMode } from "./types";
 
 export default function WatchModeCards({
   mode,
-  customPrompt,
-  sampleSeconds,
+  customWatchPrompt,
+  sampleIntervalSec,
   busy,
   onChange,
 }: {
   mode: WatchMode | string;
-  customPrompt: string;
-  sampleSeconds: number;
+  customWatchPrompt: string;
+  sampleIntervalSec: number;
   busy?: boolean;
-  onChange: (next: { watchMode: WatchMode; customPrompt: string; sampleSeconds: number }) => void;
+  onChange: (next: { watchMode: WatchMode; customWatchPrompt: string; sampleIntervalSec: number }) => void;
 }) {
   return (
     <section className="bv-watch" aria-labelledby="bv-watch-title">
@@ -26,7 +26,7 @@ export default function WatchModeCards({
             className={`bv-watch-card${mode === item.id ? " is-on" : ""}`}
             aria-pressed={mode === item.id}
             disabled={busy}
-            onClick={() => onChange({ watchMode: item.id, customPrompt, sampleSeconds })}
+            onClick={() => onChange({ watchMode: item.id, customWatchPrompt, sampleIntervalSec })}
           >
             <strong>{item.label}</strong>
             <span>{item.blurb}</span>
@@ -37,9 +37,9 @@ export default function WatchModeCards({
         <label className="bv-field">
           What should Stayblz watch for?
           <textarea
-            value={customPrompt}
+            value={customWatchPrompt}
             rows={3}
-            onChange={(event) => onChange({ watchMode: "custom", customPrompt: event.target.value, sampleSeconds })}
+            onChange={(event) => onChange({ watchMode: "custom", customWatchPrompt: event.target.value, sampleIntervalSec })}
           />
         </label>
       ) : null}
@@ -50,9 +50,9 @@ export default function WatchModeCards({
             <input
               type="radio"
               name="bv-sample"
-              checked={sampleSeconds === choice.seconds}
+              checked={sampleIntervalSec === choice.seconds}
               disabled={busy}
-              onChange={() => onChange({ watchMode: (mode as WatchMode) || "off", customPrompt, sampleSeconds: choice.seconds })}
+              onChange={() => onChange({ watchMode: (mode as WatchMode) || "off", customWatchPrompt, sampleIntervalSec: choice.seconds })}
             />
             {choice.label}
           </label>

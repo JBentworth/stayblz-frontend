@@ -7,7 +7,6 @@ import AddCameraWizard from "./AddCameraWizard";
 import CameraDetail from "./CameraDetail";
 import CameraPlayer from "./CameraPlayer";
 import CompatibleCameras from "./CompatibleCameras";
-import SparePhoneCam from "./SparePhoneCam";
 import { barnViewError, useBarnViewApi } from "./api";
 import { COMPATIBLE_CAMERAS } from "./catalog";
 import { barnViewPath, cameraDetailPath, statusLabel, statusTone, watchModeLabel } from "./copy";
@@ -16,7 +15,7 @@ import "./barn-view.css";
 
 type InventoryItem = { id?: string; horseName?: string; name?: string };
 
-export default function BarnViewPage({ spare = false }: { spare?: boolean }) {
+export default function BarnViewPage() {
   const flags = useFeatures();
   const { active } = useWorkspace();
   const { cameraId = "" } = useParams();
@@ -73,22 +72,6 @@ export default function BarnViewPage({ spare = false }: { spare?: boolean }) {
         </Link>
       </section>
     );
-  }
-
-  if (spare) {
-    if (!selected && cameras === null) return <p role="status">Opening the stall camera…</p>;
-    if (!selected) {
-      return (
-        <section className="bv-page">
-          <h1>Spare phone camera</h1>
-          <p>This stall camera link is not ready. Ask the barn owner to add the spare phone again.</p>
-          <Link className="bv-btn" to={barnViewPath(false)}>
-            Open Barn View
-          </Link>
-        </section>
-      );
-    }
-    return <SparePhoneCam camera={selected} stableId={active?.id} />;
   }
 
   if (cameraId) {
@@ -168,7 +151,7 @@ export default function BarnViewPage({ spare = false }: { spare?: boolean }) {
                   <p>{camera.horses.map((horse) => horse.name).join(", ") || "No horse linked"}</p>
                   <div className="bv-badges">
                     <span className="bv-badge">{watchModeLabel(camera.watchMode)}</span>
-                    {camera.unackedCount ? <span className="bv-badge is-alert">{camera.unackedCount} alert{camera.unackedCount === 1 ? "" : "s"}</span> : null}
+                    {camera.unackedAlertCount ? <span className="bv-badge is-alert">{camera.unackedAlertCount} alert{camera.unackedAlertCount === 1 ? "" : "s"}</span> : null}
                   </div>
                 </div>
               </Link>

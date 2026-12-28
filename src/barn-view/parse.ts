@@ -10,6 +10,7 @@ import type {
   LinkedHorse,
   PlaybackToken,
   WatchMode,
+  ConnectionType,
 } from "./types";
 
 function rec(value: unknown): Record<string, unknown> {
@@ -41,17 +42,27 @@ export function parseWatchMode(value: unknown): WatchMode {
   if (raw === "foaling" || raw === "foaling_watch" || raw === "overnight") return "foaling";
   if (raw === "sick_colic" || raw === "sick" || raw === "colic" || raw === "sick_/_colic") return "sick_colic";
   if (raw === "stall_safety" || raw === "cast" || raw === "safety") return "stall_safety";
-  if (raw === "training_paddock" || raw === "training" || raw === "paddock") return "training_paddock";
+  if (raw === "training_paddock" || raw === "training" || raw === "paddock") return "training";
   if (raw === "custom") return "custom";
   return "off";
 }
 
 function parseHorse(value: unknown): LinkedHorse | null {
   const row = rec(value);
-  const id = str(pick(row, "id", "horseId", "horse_id", "memberHorseId"));
+  const horseId = str(pick(row, "horseId", "horse_id"));
+  const barnHorseId = str(pick(row, "barnHorseId", "barn_horse_id", "memberHorseId", "member_horse_id"));
+  const id = str(pick(row, "id"), horseId || barnHorseId);
   const name = str(pick(row, "name", "horseName", "horse_name"), "Horse");
-  if (!id && !name) return null;
-  return { id: id || name, name };
+  if (!id && !horseId && !barnHorseId && !name) return null;
+  return { id: id || horseId || barnHorseId || name, name, horseId: horseId || undefined, barnHorseId: barnHorseId || undefined };
+}
+
+function connectionTypeOf(row: Record<string, unknown>): ConnectionType | string {
+  const raw = str(pick(row, "connectionType", "connection_type", "path", "setupPath", "setup_path", "brand"));
+  if (raw === "spare_phone") return "spare_phone";
+  if (raw === "snapshot_upload" || raw === "reolink_snapshots") return "snapshot_upload";
+  if (raw === "barn_bridge" || raw === "barn_box") return "barn_bridge";
+  return raw;
 }
 
 export function parseCamera(value: unknown): BarnCamera | null {
@@ -61,12 +72,31 @@ export function parseCamera(value: unknown): BarnCamera | null {
   const horsesRaw = pick(row, "horses", "linkedHorses", "linked_horses");
   const horses = Array.isArray(horsesRaw) ? horsesRaw.map(parseHorse).filter((item): item is LinkedHorse => !!item) : [];
   const singleId = str(pick(row, "horseId", "horse_id", "mareId", "mare_id"));
+  const barnHorseId = str(pick(row, "barnHorseId", "barn_horse_id"));
   const singleName = str(pick(row, "horseName", "horse_name", "mareName", "mare_name"));
-  if (singleId && !horses.some((horse) => horse.id === singleId)) {
-    horses.push({ id: singleId, name: singleName || "Horse" });
+  if ((singleId || barnHorseId) && !horses.some((horse) => horse.id === singleId || horse.horseId === singleId || horse.barnHorseId === barnHorseId)) {
+    horses.push({
+      id: singleId || barnHorseId,
+      name: singleName || "Horse",
+      horseId: singleId || undefined,
+      barnHorseId: barnHorseId || undefined,
+    });
   }
+  const horseIds = pick(row, "horseIds", "horse_ids");
+  if (Array.isArray(horseIds)) {
+    for (const value of horseIds) {
+      const id = str(value);
+      if (id && !horses.some((horse) => horse.id === id || horse.horseId === id || horse.barnHorseId === id)) {
+        horses.push({ id, name: "Horse", horseId: id });
+      }
+    }
+  }
+  const connectionType = connectionTypeOf(row);
   const status = str(pick(row, "status"), "offline");
-  const snapshotOnly = bool(pick(row, "snapshotOnly", "snapshot_only")) || str(pick(row, "path", "brand")) === "spare_phone" || str(pick(row, "path")) === "reolink_snapshots";
+  const snapshotOnly =
+    bool(pick(row, "snapshotOnly", "snapshot_only")) ||
+    connectionType === "spare_phone" ||
+    connectionType === "snapshot_upload";
   const liveFlag = pick(row, "live", "isLive", "is_live");
   const live = snapshotOnly
     ? false
@@ -79,18 +109,20 @@ export function parseCamera(value: unknown): BarnCamera | null {
     stallLabel: str(pick(row, "stallLabel", "stall_label", "stall"), ""),
     brand: str(pick(row, "brand"), ""),
     model: str(pick(row, "model"), ""),
-    path: str(pick(row, "path", "setupPath", "setup_path"), ""),
+    connectionType,
     status: live && status === "offline" ? "live" : status,
     watchMode: parseWatchMode(pick(row, "watchMode", "watch_mode", "aiWatchMode", "ai_watch_mode")),
-    customPrompt: str(pick(row, "customPrompt", "custom_prompt"), ""),
-    sampleSeconds: clampSampleSeconds(num(pick(row, "sampleSeconds", "sample_seconds", "pollIntervalSeconds", "poll_interval_seconds"), 45)),
+    customWatchPrompt: str(pick(row, "customWatchPrompt", "custom_watch_prompt", "customPrompt", "custom_prompt"), ""),
+    sampleIntervalSec: clampSampleSeconds(num(pick(row, "sampleIntervalSec", "sample_interval_sec", "sampleSeconds", "sample_seconds"), 45)),
     horses,
-    unackedCount: num(pick(row, "unackedCount", "unacked_count", "unacknowledged"), 0),
+    unackedAlertCount: num(pick(row, "unackedAlertCount", "unacked_alert_count", "unackedCount", "unacked_count"), 0),
     lastFrameAt: str(pick(row, "lastFrameAt", "last_frame_at"), "") || null,
-    lastSnapshotUrl: str(pick(row, "lastSnapshotUrl", "last_snapshot_url", "snapshotUrl", "snapshot_url"), "") || null,
+    lastFrameUrl: str(pick(row, "lastFrameUrl", "last_frame_url", "lastSnapshotUrl", "snapshotUrl", "snapshot_url"), "") || null,
     live: live && status !== "offline",
     snapshotOnly,
     spareUrl: str(pick(row, "spareUrl", "spare_url"), "") || null,
+    uploadToken: str(pick(row, "uploadToken", "upload_token"), "") || null,
+    uploadUrl: str(pick(row, "uploadUrl", "upload_url"), "") || null,
   };
 }
 
@@ -130,16 +162,16 @@ export function parseAccess(value: unknown): CameraAccess | null {
   if (!id) return null;
   return {
     id,
-    name: str(pick(row, "name", "displayName", "display_name"), "Barn helper"),
+    name: str(pick(row, "name", "displayName", "display_name", "email"), "Barn helper"),
     email: str(pick(row, "email"), ""),
-    role: str(pick(row, "role"), "trainer"),
+    granteeRole: str(pick(row, "granteeRole", "grantee_role", "role"), "trainer"),
     level: str(pick(row, "level", "access"), "view"),
   };
 }
 
 export function parseAccessList(body: unknown): CameraAccess[] {
   const row = rec(body);
-  const list = Array.isArray(body) ? body : Array.isArray(row.access) ? row.access : Array.isArray(row.grants) ? row.grants : [];
+  const list = Array.isArray(body) ? body : Array.isArray(row.grants) ? row.grants : Array.isArray(row.access) ? row.access : [];
   return list.map(parseAccess).filter((item): item is CameraAccess => !!item);
 }
 
@@ -159,14 +191,29 @@ export function parseBridge(value: unknown): BarnBridge | null {
   const row = rec(value);
   const id = str(pick(row, "id", "bridgeId", "bridge_id"));
   if (!id) return null;
-  const found = pick(row, "foundCameras", "found_cameras", "cameras");
+  const found = pick(row, "discoveredCameras", "discovered_cameras", "foundCameras", "found_cameras", "cameras");
   return {
     id,
     name: str(pick(row, "name"), "Stayblz Barn Box"),
     pairingCode: str(pick(row, "pairingCode", "pairing_code"), ""),
     online: bool(pick(row, "online", "isOnline")) || str(pick(row, "status")) === "online",
-    foundCameras: Array.isArray(found) ? found.map(parseFound).filter((item): item is FoundCamera => !!item) : [],
+    discoveredCameras: Array.isArray(found) ? found.map(parseFound).filter((item): item is FoundCamera => !!item) : [],
   };
+}
+
+export function parsePairResult(body: unknown): BarnBridge {
+  const row = rec(body);
+  const nested = rec(pick(row, "bridge"));
+  const source = nested.id || nested.bridgeId ? { ...nested, discoveredCameras: pick(row, "discoveredCameras", "discovered_cameras") ?? pick(nested, "discoveredCameras", "discovered_cameras") } : row;
+  return (
+    parseBridge({ id: pick(rec(source), "id", "bridgeId", "bridge_id") || "paired", ...rec(source) }) ?? {
+      id: "paired",
+      name: "Stayblz Barn Box",
+      pairingCode: str(pick(row, "pairingCode", "pairing_code")),
+      online: true,
+      discoveredCameras: [],
+    }
+  );
 }
 
 export function parseBridges(body: unknown): BarnBridge[] {
@@ -209,7 +256,7 @@ function parseCompatible(value: unknown): CompatibleCamera | null {
 
 export function parseCompatibleCameras(body: unknown): { cameras: CompatibleCamera[]; incompatible: string[] } {
   const row = rec(body);
-  const list = Array.isArray(row.cameras) ? row.cameras : Array.isArray(body) ? body : [];
+  const list = Array.isArray(row.compatible) ? row.compatible : Array.isArray(row.cameras) ? row.cameras : Array.isArray(body) ? body : [];
   const cameras = list.map(parseCompatible).filter((item): item is CompatibleCamera => !!item);
   const incompatibleRaw = pick(row, "incompatible", "wontWork", "wont_work");
   const incompatible = Array.isArray(incompatibleRaw) ? incompatibleRaw.map((item) => str(item)).filter(Boolean) : [];
@@ -219,7 +266,16 @@ export function parseCompatibleCameras(body: unknown): { cameras: CompatibleCame
   };
 }
 
-export function cameraMatchesHorse(camera: BarnCamera, horseId: string, horseName?: string) {
-  if (!horseId && !horseName) return false;
-  return camera.horses.some((horse) => horse.id === horseId || (!!horseName && horse.name.toLowerCase() === horseName.toLowerCase()));
+export function horseIdsOf(horse: LinkedHorse) {
+  return [horse.id, horse.horseId, horse.barnHorseId].filter((value): value is string => !!value);
+}
+
+export function cameraMatchesHorse(camera: BarnCamera, horseId: string, horseName?: string, altIds: string[] = []) {
+  const wanted = [horseId, ...altIds].filter(Boolean);
+  if (!wanted.length && !horseName) return false;
+  return camera.horses.some((horse) => {
+    const ids = horseIdsOf(horse);
+    if (wanted.some((id) => ids.includes(id))) return true;
+    return !!horseName && horse.name.toLowerCase() === horseName.toLowerCase();
+  });
 }

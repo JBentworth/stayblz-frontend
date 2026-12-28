@@ -8,10 +8,12 @@ type WakeLockSentinel = { release: () => Promise<void> };
 export default function SparePhoneCam({
   camera,
   stableId,
+  uploadToken,
   onClose,
 }: {
   camera: BarnCamera;
   stableId?: string;
+  uploadToken?: string | null;
   onClose?: () => void;
 }) {
   const api = useBarnViewApi(stableId);
@@ -21,7 +23,8 @@ export default function SparePhoneCam({
   const [error, setError] = useState("");
   const [status, setStatus] = useState("Starting the stall camera…");
   const [awake, setAwake] = useState(false);
-  const interval = camera.sampleSeconds || 45;
+  const interval = camera.sampleIntervalSec || 45;
+  const token = uploadToken || camera.uploadToken || undefined;
 
   useEffect(() => {
     let gone = false;
@@ -53,7 +56,7 @@ export default function SparePhoneCam({
       const bytes = new Uint8Array(await blob.arrayBuffer());
       try {
         setStatus("Sending a stall photo to Barn View…");
-        await api.uploadFrame(camera.id, { imageBase64: bytesToBase64(bytes), mimeType: "image/jpeg" });
+        await api.uploadFrame(camera.id, { imageBase64: bytesToBase64(bytes), mimeType: "image/jpeg", uploadToken: token });
         if (!gone) setStatus(`Watching · next photo in ${interval} seconds`);
       } catch (reason) {
         if (!gone) {
@@ -99,7 +102,7 @@ export default function SparePhoneCam({
       void wakeRef.current?.release().catch(() => undefined);
       wakeRef.current = null;
     };
-  }, [api, camera.id, interval]);
+  }, [api, camera.id, interval, token]);
 
   return (
     <div className="bv-spare" role="dialog" aria-label="Spare phone stall camera">

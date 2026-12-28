@@ -9,7 +9,7 @@ import { cameraMatchesHorse } from "./parse";
 import type { BarnCamera } from "./types";
 import "./barn-view.css";
 
-export function useHorseCameras(horseId: string, horseName?: string) {
+export function useHorseCameras(horseId: string, horseName?: string, altIds: string[] = []) {
   const flags = useFeatures();
   const { active } = useWorkspace();
   const api = useBarnViewApi(active?.id);
@@ -24,13 +24,13 @@ export function useHorseCameras(horseId: string, horseName?: string) {
     api
       .cameras({ horseId, stableId: active?.id })
       .then(async (rows) => {
-        const matched = rows.filter((camera) => cameraMatchesHorse(camera, horseId, horseName) || camera.horses.length === 0);
+        const matched = rows.filter((camera) => cameraMatchesHorse(camera, horseId, horseName, altIds) || camera.horses.length === 0);
         if (matched.length) {
           if (!gone) setCameras(matched);
           return;
         }
         const all = await api.cameras({ stableId: active?.id });
-        if (!gone) setCameras(all.filter((camera) => cameraMatchesHorse(camera, horseId, horseName)));
+        if (!gone) setCameras(all.filter((camera) => cameraMatchesHorse(camera, horseId, horseName, altIds)));
       })
       .catch(() => {
         if (!gone) setCameras([]);
@@ -38,13 +38,13 @@ export function useHorseCameras(horseId: string, horseName?: string) {
     return () => {
       gone = true;
     };
-  }, [active?.id, api, flags.barnView, horseId, horseName]);
+  }, [active?.id, altIds.join("|"), api, flags.barnView, horseId, horseName]);
 
   return flags.barnView ? cameras : [];
 }
 
-export function HorseBarnBadge({ horseId, horseName }: { horseId: string; horseName?: string }) {
-  const cameras = useHorseCameras(horseId, horseName);
+export function HorseBarnBadge({ horseId, horseName, altIds }: { horseId: string; horseName?: string; altIds?: string[] }) {
+  const cameras = useHorseCameras(horseId, horseName, altIds);
   if (!cameras.length) return null;
   return (
     <Link className="bv-horse-badge" to={cameraDetailPath(cameras[0].id, true)}>
@@ -53,8 +53,8 @@ export function HorseBarnBadge({ horseId, horseName }: { horseId: string; horseN
   );
 }
 
-export function WatchLiveLink({ horseId, horseName }: { horseId: string; horseName?: string }) {
-  const cameras = useHorseCameras(horseId, horseName);
+export function WatchLiveLink({ horseId, horseName, altIds }: { horseId: string; horseName?: string; altIds?: string[] }) {
+  const cameras = useHorseCameras(horseId, horseName, altIds);
   if (!cameras.length) return null;
   return (
     <Link className="bv-btn is-primary" to={cameraDetailPath(cameras[0].id)}>
@@ -63,16 +63,16 @@ export function WatchLiveLink({ horseId, horseName }: { horseId: string; horseNa
   );
 }
 
-export function HorseBarnPanel({ horseId, horseName }: { horseId: string; horseName: string }) {
-  const cameras = useHorseCameras(horseId, horseName);
+export function HorseBarnPanel({ horseId, horseName, altIds }: { horseId: string; horseName: string; altIds?: string[] }) {
+  const cameras = useHorseCameras(horseId, horseName, altIds);
   if (!cameras.length) return null;
-  return <FoalingBarnWidget horseId={horseId} horseName={horseName} />;
+  return <FoalingBarnWidget horseId={horseId} horseName={horseName} altIds={altIds} />;
 }
 
-export function FoalingBarnWidget({ horseId, horseName }: { horseId: string; horseName: string }) {
+export function FoalingBarnWidget({ horseId, horseName, altIds }: { horseId: string; horseName: string; altIds?: string[] }) {
   const flags = useFeatures();
   const { active } = useWorkspace();
-  const cameras = useHorseCameras(horseId, horseName);
+  const cameras = useHorseCameras(horseId, horseName, altIds);
   const foaling = cameras.filter((camera) => camera.watchMode === "foaling" || camera.watchMode === "off" || !camera.watchMode);
   const shown = foaling.length ? foaling : cameras;
   if (!flags.barnView) return null;
