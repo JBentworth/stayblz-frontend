@@ -6,11 +6,15 @@ import { useAuth } from "../../auth";
 import "./status.css";
 
 const minutes = (ms: number) => Math.floor(ms / 60_000);
+/** Slow-load "Still loading…" hides itself so it cannot sit on card titles. */
+export const SLOW_LOAD_HIDE_MS = 6000;
 
 /**
  * A small pill for offline, slow, or unreachable server, then "Back online" for a moment
- * when it answers again (netStatus re-checks by itself). Shown on every page. Desktop sits
- * under the top header; phones dock it above the tab bar so it stays off card titles.
+ * when it answers again (netStatus re-checks by itself). Shown on every page under the
+ * top header so it stays off card titles, the tab bar, and the Stayblz AI orb.
+ * The slow-load "Still loading…" pill hides after a few seconds. Offline and error
+ * notices stay until the connection recovers or the reader dismisses them.
  * "Details" opens /status. Kept tiny on purpose; the full sentence is read out to screen
  * readers and shown on hover.
  */
@@ -20,14 +24,25 @@ export default function ConnectionNotice() {
   const { loading } = useAuth();
   const [hiddenFor, setHiddenFor] = useState("");
   const [checking, setChecking] = useState(false);
+  const [slowLoadHidden, setSlowLoadHidden] = useState(false);
   const [, tick] = useState(0);
   const kind = state.offline ? "offline" : state.unreachable ? "down" : state.slow > 0 ? "slow" : state.backAt ? "back" : "";
+  const slowLoad = kind === "slow" && state.slowTone === "loading";
 
   useEffect(() => {
     if (kind !== "back") return;
     const t = window.setTimeout(() => netStatus.clearBack(), 4500);
     return () => window.clearTimeout(t);
   }, [kind]);
+  useEffect(() => {
+    if (!slowLoad) {
+      setSlowLoadHidden(false);
+      return;
+    }
+    setSlowLoadHidden(false);
+    const t = window.setTimeout(() => setSlowLoadHidden(true), SLOW_LOAD_HIDE_MS);
+    return () => window.clearTimeout(t);
+  }, [slowLoad, state.slow]);
   // "Not answering for 3 minutes" stays current.
   useEffect(() => {
     if (kind !== "down") return;
@@ -40,6 +55,7 @@ export default function ConnectionNotice() {
 
   // The first-load screen and the status page explain it themselves; the notice would cover them on phones.
   if (!kind || hiddenFor === kind || loading || pathname === "/status") return null;
+  if (slowLoad && slowLoadHidden) return null;
   const down = state.downSince ? minutes(Date.now() - state.downSince) : 0;
   const text = {
     offline: ["You're offline", "Check your Wi-Fi or mobile data. Stayblz will work again when you're back online."],
