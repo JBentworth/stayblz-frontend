@@ -38,6 +38,9 @@
 .ho-field input::placeholder{color:var(--gx-muted)}
 .ho-field input:focus,.ho-strategy input:focus,.ho-strategy select:focus{outline:none;border-color:var(--gx-accent);box-shadow:0 0 0 3px var(--gx-accent-soft)}
 .ho-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ho-two>*{min-width:0}
+.ho-two .ho-field input,.ho-field input{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.ho-form{max-width:100%;min-width:0}
 @media (max-width:420px){.ho-two{grid-template-columns:1fr}}
 .ho-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--gx-border-strong);background:var(--gx-field);color:var(--gx-text);font:inherit;font-weight:700;cursor:pointer;text-decoration:none;transition:background 140ms ease,filter 140ms ease,transform 120ms ease}
 .ho-btn:hover{background:var(--gx-hover)}
@@ -75,6 +78,7 @@ html[data-theme="light"] .ho-badge:not([class*="is-"]){color:#2a52c9}
 .ho-item-main{flex:1;min-width:0}
 .ho-thumbs{display:flex}
 .ho-thumbs img,.ho-thumbs .ho-thumb{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--gx-surface-solid);margin-left:-10px}
+.ho-thumbs img{background:linear-gradient(135deg,var(--gx-accent-soft),color-mix(in srgb,var(--gx-accent-2) 14%,transparent)),var(--gx-field)}
 .ho-thumbs :first-child{margin-left:0}
 .ho-steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0;padding:0;font-size:.74rem;color:var(--gx-muted);text-align:center}
 .ho-steps li{padding-top:7px;border-top:3px solid var(--gx-border-strong);border-radius:2px}

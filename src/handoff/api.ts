@@ -91,8 +91,15 @@ export const HANDOFF_TOKEN = /^[0-9a-f]{64}$/;
 
 export const handoffs = {
   list: () => api.get<{ handoffs: OwnerHandoff[] }>("/api/horse-handoffs", { cache: "no-store" }),
-  create: (body: { horseIds: string[]; recipientRole: HandoffRole; recipientName: string; phone?: string; email?: string; note?: string }) =>
-    api.post<{ handoff: OwnerHandoff }>("/api/horse-handoffs", body),
+  create: (
+    body: { horseIds: string[]; recipientRole: HandoffRole; recipientName: string; phone?: string; email?: string; note?: string },
+    idempotencyKey?: string,
+  ) =>
+    api.post<{ handoff: OwnerHandoff; deduplicated?: boolean }>(
+      "/api/horse-handoffs",
+      body,
+      idempotencyKey ? { headers: { "Idempotency-Key": idempotencyKey } } : undefined,
+    ),
   resend: (id: string) => api.post<{ handoff: OwnerHandoff }>(`/api/horse-handoffs/${id}/resend`, {}),
   cancel: (id: string) => api.post<{ handoff: OwnerHandoff }>(`/api/horse-handoffs/${id}/cancel`, {}),
   strategy: (id: string, horseId: string, body: { strategy?: string; status?: string }) =>
@@ -128,6 +135,36 @@ export function deliveryText(d: { sms: string; email: string }) {
   if (d.sms === "failed") parts.push("Text failed");
   if (d.email === "failed") parts.push("Email failed");
   if (!parts.length) return "Link ready to share";
-  if (d.sms === "off" || d.email === "off") parts.push("share the link for the rest");
+  const sentAny = d.sms === "sent" || d.email === "sent";
+  if (d.sms === "failed" || d.email === "failed") parts.push(sentAny ? "copy the link for the rest" : "copy the link and share it yourself");
+  else if (d.sms === "off" || d.email === "off") parts.push("share the link for the rest");
   return parts.join(" · ");
+}
+
+/** The request got no answer (dropped connection or time limit), so the handoff may still have been created. */
+export function unconfirmed(err: unknown) {
+  return err instanceof ApiError && (err.code === "network" || err.code === "timeout" || err.code === "server_unavailable");
+}
+
+const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "").slice(-10);
+
+/** Finds a handoff this sheet's send may already have created, so a lost answer doesn't lead to a second send. */
+export function findRecentMatch(
+  list: OwnerHandoff[],
+  want: { horseIds: string[]; recipientRole: HandoffRole; recipientName: string; phone?: string; email?: string },
+  sinceMs: number,
+) {
+  const ids = [...want.horseIds].sort().join(",");
+  return (
+    list.find(
+      (h) =>
+        h.status === "sent" &&
+        h.recipientRole === want.recipientRole &&
+        h.recipientName.trim().toLowerCase() === want.recipientName.trim().toLowerCase() &&
+        digits(h.recipientPhone) === digits(want.phone) &&
+        (h.recipientEmail ?? "").toLowerCase() === (want.email ?? "").trim().toLowerCase() &&
+        h.horses.map((x) => x.id).sort().join(",") === ids &&
+        new Date(h.sentAt).getTime() >= sinceMs,
+    ) ?? null
+  );
 }
