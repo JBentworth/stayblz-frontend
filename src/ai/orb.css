@@ -1284,24 +1284,6 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
     max-width: 240px;
     bottom: calc(var(--gx-tabbar-space, 82px) + 16px);
   }
-  .ai-orb.ai-ask.is-docked,
-  html.has-corner-note .ai-orb.ai-ask.is-docked {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: 48px;
-    min-width: 48px;
-    height: 48px;
-  }
-  .anna-orb-slot .ai-orb-bubble,
-  html.has-corner-note .anna-orb-slot .ai-orb-bubble {
-    position: static;
-    right: auto;
-    left: auto;
-    bottom: auto;
-    width: min(240px, calc(100vw - 40px));
-    max-width: 240px;
-  }
 }
 .ai-orb-drawer.is-kb,
 .ai-orb-drawer.anna-panel.is-kb {
