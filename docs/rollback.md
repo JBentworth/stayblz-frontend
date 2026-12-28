@@ -1,3 +1,9 @@
+# Claim Game browser tests pinned to their Dec 27 fixture date
+
+Before merge, main was c7566c9f. After a squash-merge, git revert -m 1 <squash-sha> removes the pinned page clock from tests/claim-game-gold-standard.spec.ts and tests/claim-game-rock-solid.spec.ts, so those three tests fail again on any day after Dec 27, 2026. Test-only; no site, schema, flag, or production data change.
+
+Rollback SHA: c7566c9f6297c96adb6a9fc1c25e3223bfe2fd31.
+
 # iPhone Menu drawer cut off around MY BARN
 
 Before merge, main was 886a2d87 (Keep the iPhone tab bar pinned and lift the AI orb off Menu, #501). After a squash-merge, git revert -m 1 <squash-sha> puts the phone Menu overlay back on `--vvh` with the keyboard down, and puts the Marketplace phone filters, horse editor, TV replay dialog, workout claim sheet, and Nominations state/photo sheets back inside the page. On iPhone the Menu drawer and scrim can again stop mid-screen around MY BARN, with the page and Stayblz AI orb showing below. No schema, flag, or production data change.
