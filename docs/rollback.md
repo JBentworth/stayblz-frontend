@@ -1,8 +1,8 @@
 # Multi-horse handoff V1 UI
 
-Before merge, main was 31b0c020 (Show a running horse while pages load, in the glass colours). After a squash-merge, git revert -m 1 <squash-sha> removes the Send horse sheet, the Horse handoffs status panel, `/handoff/:token`, and `/horses-in-my-care`. No schema, flag, or production data change in the frontend. The backend tables are separate and are not touched by this revert.
+Before merge, main was 9ae23304 (Add Capacitor iOS and Android wrappers for App Store and Play, #495). After a squash-merge, git revert -m 1 <squash-sha> removes the Send horse sheet, the Horse handoffs status panel, `/handoff/:token`, and `/horses-in-my-care`. No schema, flag, or production data change in the frontend. The backend tables are separate and are not touched by this revert.
 
-Rollback SHA: 31b0c02060416b923b4e9e9342c3ac6f7a472f04.
+Rollback SHA: 9ae2330479f4ebb7f3448e104e143acb318cd662.
 
 # Manual iOS and Android store release workflows
 
