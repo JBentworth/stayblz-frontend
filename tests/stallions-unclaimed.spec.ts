@@ -122,7 +122,7 @@ async function mockApp(page: Page, { role = "member" }: { role?: string } = {}) 
       return route.fulfill({
         json: {
           stallions: [
-            card(ID, "Easy Jet", { photo: jetPhoto }),
+            card(ID, "Easy Jet", { photo: jetPhoto, discipline: "racing" }),
             card(OWNED, "Dash For Cash", {
               unclaimed: false,
               listedBy: "owner",
@@ -246,6 +246,7 @@ test("an unclaimed stallion shows the Stayblz badge, farm contact and source, an
   await page.goto("/stallions/quarter-horses");
   const listed = page.locator(".st-card").filter({ hasText: "Easy Jet" });
   await expect(listed.getByText("Listed by Stayblz")).toBeVisible();
+  await expect(listed.getByText("Racing")).toBeVisible();
   await expect(listed).toContainText("405-555-0100");
   await expect(listed).toContainText("office@lazy.example");
   await expect(listed).toContainText("Info from Lazy E roster, updated Mar 1, 2026");

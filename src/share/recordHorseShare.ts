@@ -5,5 +5,5 @@ import type { ShareNetwork } from "./links";
 export function recordHorseShare(horseId: string, network: ShareNetwork | string): void {
   const id = horseId.trim();
   if (!id) return;
-  void api.post(`/api/public/horses/${encodeURIComponent(id)}/share`, { network }).catch(() => undefined);
+  void api.post(`/api/public/horses/${encodeURIComponent(id)}/share`, { network }, { background: true }).catch(() => undefined);
 }

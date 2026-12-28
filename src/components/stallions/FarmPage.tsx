@@ -4,9 +4,11 @@ import { useAuth } from "../../auth";
 import { canUse } from "../account/roles";
 import ClaimDialog, { ClaimOffer } from "./ClaimDialog";
 import StallionCard from "./StallionCard";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
 import { stallionsApi } from "./api";
 import { isKnownBreed } from "./breeds";
+import { rememberStallionCards } from "./stallionPreview";
 import { FarmContactList, ListedByBadge, claimConflictMessage } from "./listing";
 import { regionLabel } from "./options";
 import type { FarmPage as Farm, StallionCard as Card, StallionClaim } from "./types";
@@ -43,6 +45,7 @@ export default function FarmPage({ signedIn }: { signedIn: boolean }) {
       .farm(id, page, c.signal)
       .then((farm) => {
         if (c.signal.aborted) return;
+        rememberStallionCards(farm.stallions);
         setState((st) => ({
           loading: false,
           error: "",
@@ -214,6 +217,7 @@ export default function FarmPage({ signedIn }: { signedIn: boolean }) {
           <p className="st-count-line" role="status">
             {state.loading ? "Loading…" : <strong>{farm.total.toLocaleString("en-US")} {farm.total === 1 ? "stallion" : "stallions"}</strong>}
           </p>
+          <StallionPricingDisclaimer variant="banner" />
           <ul className={`st-grid${state.loading ? " is-loading" : ""}`}>
             {state.list.map((s) => {
               const compare = tray(isKnownBreed(s.breed) ? s.breed : "other");

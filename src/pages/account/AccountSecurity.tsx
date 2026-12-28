@@ -6,6 +6,8 @@ import PasskeySettings from "../../components/account/PasskeySettings";
 import TwoStepSettings from "../../components/account/TwoStepSettings";
 import ViewAsSettings from "../../components/account/ViewAsSettings";
 import AccountHeader from "./AccountNav";
+import PasswordField from "../../components/PasswordField";
+import { passwordRules } from "../../components/auth/inbox";
 import { useConfirm } from "../../components/ui/Confirm";
 
 function ChangePassword() {
@@ -28,7 +30,8 @@ function ChangePassword() {
       await api.post("/api/auth/password", { password, confirmPassword: confirm });
       // Changing the password ends every session, including this one.
       acceptUser(null);
-      navigate("/login", { replace: true });
+      // After the app's own "please log in" redirect, which would replace this message with "come back to Security".
+      window.setTimeout(() => navigate("/login", { replace: true, state: { passwordChanged: true } }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The password could not be changed.");
     } finally {
@@ -38,16 +41,34 @@ function ChangePassword() {
   return (
     <section className="panel account-profile acct-section" aria-labelledby="password-title">
       <h2 id="password-title">Password</h2>
-      <p>Use 12–128 characters with uppercase, lowercase and a number. Changing it signs you out on every device.</p>
-      <form className="acct-form-grid profile-fields" onSubmit={submit}>
-        <label>
-          New password
-          <input type="password" autoComplete="new-password" minLength={12} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
-        <label>
-          Confirm new password
-          <input type="password" autoComplete="new-password" minLength={12} maxLength={128} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
-        </label>
+      <p>Pick one you don't use anywhere else. Saving it signs you out on every device, this one too.</p>
+      <form className="acct-form-grid acct-password" onSubmit={submit}>
+        <PasswordField
+          label="New password"
+          autoComplete="new-password"
+          minLength={12}
+          maxLength={128}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          aria-describedby="acct-password-rules"
+          required
+        />
+        <ul className="acct-rules" id="acct-password-rules" aria-label="Password needs">
+          {passwordRules(password).map((rule) => (
+            <li key={rule.label} className={rule.ok ? "is-ok" : undefined}>
+              <span aria-hidden="true">{rule.ok ? "✓" : "•"}</span> {rule.label}
+            </li>
+          ))}
+        </ul>
+        <PasswordField
+          label="Confirm new password"
+          autoComplete="new-password"
+          minLength={12}
+          maxLength={128}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          required
+        />
         {error && (
           <p className="form-error" role="alert">
             {error}

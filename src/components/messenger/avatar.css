@@ -2,6 +2,10 @@
    Stayblz's own look: rounded-square "saddlecloths" in the eight racing saddlecloth colours (the same
    palette Paddock numbers its seats with), with a faint diagonal sheen. Photos sit in the same shape. */
 /* ————— Avatars ————— */
+.mx-av-host {
+  display: inline-flex;
+  flex: none;
+}
 .mx-av {
   position: relative;
   flex: none;

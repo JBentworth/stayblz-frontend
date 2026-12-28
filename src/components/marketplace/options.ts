@@ -1,7 +1,7 @@
 // Horse marketplace choice lists. The keys must match the server's lists
 // (stayblz-backend src/lib/marketplaceInput.ts); the labels are only shown here.
 
-export type Option = { value: string; label: string };
+export type Option = { value: string; label: string; disabled?: boolean };
 
 export const BREEDS: Option[] = [
   { value: "thoroughbred", label: "Thoroughbred" },
@@ -165,6 +165,11 @@ export interface Listing {
   description?: string;
   media?: ListingMedia[];
   documents?: ListingDocument[];
+  sire?: string;
+  dam?: string;
+  damSire?: string;
+  /** Public catalog cards may send a ready-made photo address. */
+  photoUrl?: string | null;
 }
 
 /** A photo or a video. Videos may have a poster image (a frame shown before playing). */

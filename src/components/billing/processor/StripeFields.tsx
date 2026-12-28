@@ -269,7 +269,7 @@ async function collectBank(stripe: Stripe, holderName: string, email: string, co
   }
 }
 
-const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function StripeFields({ config, purpose, allowCard, allowBank, disabled, errorField }, ref) {
+const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function StripeFields({ config, purpose, allowCard, allowBank, disabled, errorField, onCardComplete }, ref) {
   const key = usableKey(config);
   const [theme] = useTheme();
   const holder = useRef<HTMLDivElement>(null);
@@ -282,6 +282,8 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
   const [copied, setCopied] = useState("");
   const bankMode = allowBank && !allowCard;
   const stripeReady = useRef<Stripe | null>(null);
+  const completeRef = useRef(onCardComplete);
+  completeRef.current = onCardComplete;
   const show = allowCard && !bankMode && key !== null;
 
   // Load Stripe.js and draw its fields (again after "Try again"). The theme at that moment is applied just below.
@@ -311,6 +313,9 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
         element = elements.create("payment", purpose === "pay" ? PAY_ONCE_OPTIONS : ELEMENT_OPTIONS);
         element.on("ready", () => {
           if (!gone) setStatus("ready");
+        });
+        element.on("change", (event) => {
+          if (!gone && event.complete) completeRef.current?.();
         });
         element.on("loaderror", () => {
           if (!gone) setStatus("failed");

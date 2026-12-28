@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+
+const SendHorseSheet = lazy(() => import("../handoff/SendHorseSheet"));
+const OwnerHandoffs = lazy(() => import("../handoff/OwnerHandoffs"));
 import { Link, useParams } from "react-router-dom";
 import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
@@ -23,6 +26,7 @@ import { isEarningsNote } from "../components/community/earningsNote";
 import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "../care/api";
 import { useFeatures } from "../features/flags";
 import SectionBoundary from "../components/status/SectionBoundary";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import DocumentCenter from "../registry/DocumentCenter";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm, { needsBreedConfirm } from "../registry/BreedConfirm";
@@ -34,9 +38,11 @@ import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
 import { displayBreed } from "../displayBreed";
+import AboutTheSire from "../components/horses/AboutTheSire";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
-import AiLaunch from "../ai/AiLaunch";
+import PublicFactsFill from "../horses/PublicFactsFill";
+import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
 
 function cleanRaceNote(note: string | null | undefined): string {
   const text = (note ?? "").trim();
@@ -82,6 +88,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const [loadingMore, setLoadingMore] = useState(false);
   const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [sendingHorse, setSendingHorse] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -270,6 +277,19 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                       <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
                     </Link>
                   )}
+                  {horse.mine && (
+                    <button type="button" className="cm-btn cm-btn-primary" onClick={() => setSendingHorse(true)}>Send horse</button>
+                  )}
+                  {horse.mine && (
+                    <HorseChallengeNominate
+                      horseId={horse.id}
+                      horseName={horse.name}
+                      sireName={horse.sire}
+                      canNominate
+                      signedIn={!!user}
+                      compact
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -280,12 +300,9 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <Icon.Share />
             </button>
           </div>
+          <HorsePedigreeLine horse={horse} wrap />
           <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
-          <AiLaunch
-            tool="listing"
-            label="AI Listing & Update"
-            prefill={{ horse: horse.name, horseId: horse.id, sire: horse.sire, dam: horse.dam, source: "horse-profile" }}
-          />
+          {horse.mine ? <PublicFactsFill horse={horse} onSaved={(next) => setHorse((cur) => (cur ? { ...cur, ...next } : next))} /> : null}
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
               <StatusBadge status={horse.status} label={barn.status || undefined} />
@@ -311,12 +328,20 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                   <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
                 </Link>
               )}
+              {horse.mine && (
+                <button type="button" className="cm-btn cm-btn-primary" onClick={() => setSendingHorse(true)}>Send horse</button>
+              )}
+              {(horse.mine || barn?.canEdit) && (
+                <HorseChallengeNominate
+                  horseId={horse.id}
+                  horseName={horse.name}
+                  sireName={horse.sire}
+                  canNominate
+                  signedIn={!!user}
+                  compact
+                />
+              )}
             </div>
-          )}
-          {ownerActions && (
-            <SectionBoundary label="Sale catalog">
-              <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} />
-            </SectionBoundary>
           )}
           {flags.ownershipStates && (
             <>
@@ -327,7 +352,16 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               <p className="care-note">{horse.disclaimer || OWNERSHIP_DISCLAIMER}</p>
             </>
           )}
-          {!quietStats && (
+        </div>
+        {ownerActions && (
+          <div className="cm-horse-hero-catalog">
+            <SectionBoundary label="Sale catalog">
+              <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} mine={horse.mine} />
+            </SectionBoundary>
+          </div>
+        )}
+        {!quietStats && (
+          <div className="cm-horse-hero-metrics">
             <dl className="cm-big-stats">
               <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
               <div><dt>Record</dt><dd>{stats.wins}-{stats.places}-{stats.shows}</dd></div>
@@ -336,17 +370,25 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                 <div className="is-wide"><dt>Earnings</dt><dd>{money(earningsCents)}</dd></div>
               )}
             </dl>
-          )}
-          {stats.starts > 0 && (
-            <div className="cm-itm" aria-label={`In the money ${itm}% of starts`}>
-              <span>In the money</span>
-              <span className="cm-meter"><span style={{ width: `${itm}%` }} /></span>
-              <strong>{itm}%</strong>
-            </div>
-          )}
-          {!trainer && listedBy}
-        </div>
+            {stats.starts > 0 && (
+              <div className="cm-itm" aria-label={`In the money ${itm}% of starts`}>
+                <span>In the money</span>
+                <span className="cm-meter"><span style={{ width: `${itm}%` }} /></span>
+                <strong>{itm}%</strong>
+              </div>
+            )}
+          </div>
+        )}
+        {!trainer && <div className="cm-horse-hero-listed">{listedBy}</div>}
       </section>
+
+      <HorseChallengeNominate
+        horseId={horse.id}
+        horseName={horse.name}
+        sireName={horse.sire}
+        canNominate={horse.mine || Boolean(barn?.canEdit)}
+        signedIn={!!user}
+      />
 
       {barn && !trainer && <BarnCard barn={barn} />}
 
@@ -362,6 +404,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         {flags.nominationsCalendar && <a href="#suggested-races">Suggested races</a>}
         {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
         {showHistory && <a href="#cm-history">Performance</a>}
+        <a href="#racing-challenge">Racing Challenge</a>
         <a href="#horse-details">Details</a>
       </nav>
 
@@ -471,7 +514,21 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             {horse.mine && user && (
               <Composer
                 me={{ id: user.id, name: user.displayName }}
-                horses={[{ id: horse.id, name: horse.name }]}
+                horses={[{
+                  id: horse.id,
+                  name: horse.name,
+                  sire: horse.sire,
+                  dam: horse.dam,
+                  damSire: horse.damSire,
+                  breed: horse.breed,
+                  sex: horse.sex,
+                  foaledYear: horse.foaledYear,
+                  color: horse.color,
+                  location: horse.location,
+                  description: horse.description,
+                  trainer: horse.trainer,
+                  status: horse.status,
+                }]}
                 presetHorseId={horse.id}
                 onPosted={(p) => setPosts((list) => [p, ...(list ?? [])])}
               />
@@ -505,9 +562,20 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
               </dl>
             </section>
           )}
+          {horse.sire ? <AboutTheSire sireName={horse.sire} breed={horse.breed} /> : null}
         </aside>
       </div>
 
+      {horse && horse.mine && (
+        <Suspense fallback={null}>
+          <OwnerHandoffs horseId={horse.id} />
+        </Suspense>
+      )}
+      {horse && sendingHorse && (
+        <Suspense fallback={null}>
+          <SendHorseSheet horseId={horse.id} onClose={() => setSendingHorse(false)} />
+        </Suspense>
+      )}
       {viewer !== null && <HorseViewer horseId={horse.id} name={horse.name} initial={[]} startId={viewer} onClose={() => setViewer(null)} />}
       {sharing && (
         <HorseShareSheet

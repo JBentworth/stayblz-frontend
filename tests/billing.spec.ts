@@ -4,6 +4,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 // The backend's own tests (stayblz-backend/tests/billing.test.cjs) prove the money rules against real SQL.
 const stable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TV = { id: "tv_monthly", kind: "plan", family: "tv", name: "STAYBLZ TV Pass", description: "Watch live race telecasts on STAYBLZ TV.", amount: 1200, currency: "usd", interval: "month", trialDays: 0, features: ["tv.watch"], effect: null, effectDays: null };
+const STALLIONS = { id: "stallions_monthly", kind: "plan", family: "stallions", name: "Stallion Showcase", description: "List your stallions in Stayblz Stallions.", amount: 1900, currency: "usd", interval: "month", trialDays: 0, features: ["stallions.list"], effect: null, effectDays: null };
 const FEATURE7 = { id: "listing_feature_7", kind: "product", family: "marketplace", name: "Featured listing - 7 days", description: "Shows first.", amount: 999, currency: "usd", interval: null, trialDays: 0, features: [], effect: "marketplace_feature", effectDays: 7 };
 const CARD = { id: "m1111111-1111-4111-8111-111111111111", type: "card", brand: "visa", last4: "4242", expMonth: 12, expYear: 2034, bankName: "", holderName: "Racing Member", test: true };
 
@@ -20,7 +21,7 @@ function overview(extra: Over = {}) {
     bills: [],
     autopay: [],
     billers: [],
-    catalog: [TV, FEATURE7],
+    catalog: [TV, STALLIONS, FEATURE7],
     ...extra,
   };
 }
@@ -74,7 +75,7 @@ async function signedIn(page: Page, { role = "member", theme = "light", handle }
   return calls;
 }
 
-test("Billing is in the Support menu; the old Subscription address opens Plans with the $12/month TV Pass", async ({ page }) => {
+test("Billing is in the Support menu; the old Subscription address opens Plans without the TV Pass", async ({ page }) => {
   await signedIn(page, { handle: (p, r) => (p === "/api/billing/overview" ? (r.fulfill({ json: overview() }), true) : false) });
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -83,10 +84,12 @@ test("Billing is in the Support menu; the old Subscription address opens Plans w
   await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
   await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your plans" })).toBeVisible();
+  await expect(page.getByText("STAYBLZ TV is free for every member.")).toBeVisible();
   await page.goto("/subscription");
   await expect(page).toHaveURL(/\/billing\/plans$/);
-  await expect(page.getByRole("heading", { name: "STAYBLZ TV Pass" })).toBeVisible();
-  await expect(page.getByText("$12.00").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stallion Showcase" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "STAYBLZ TV Pass" })).toHaveCount(0);
+  await expect(page.getByText("$12.00")).toHaveCount(0);
 });
 
 test("subscribe: a test card is turned into a token in the browser; the card number is never sent", async ({ page }) => {
@@ -104,7 +107,7 @@ test("subscribe: a test card is turned into a token in the browser; the card num
         return (
           r.fulfill({
             status: 201,
-            json: { subscription: { id: "s1", status: "active", planId: "tv_monthly", currentPeriodEnd: "2026-12-21T00:00:00Z" }, payment: { id: "p1", status: "succeeded", amount: 1200 } },
+            json: { subscription: { id: "s1", status: "active", planId: "stallions_monthly", currentPeriodEnd: "2026-12-21T00:00:00Z" }, payment: { id: "p1", status: "succeeded", amount: 1900 } },
           }),
           true
         );
@@ -114,26 +117,26 @@ test("subscribe: a test card is turned into a token in the browser; the card num
   });
   await page.goto("/billing/plans");
   await page.getByRole("button", { name: "Subscribe" }).click();
-  const dialog = page.getByRole("dialog", { name: "Subscribe to STAYBLZ TV Pass" });
-  await expect(dialog.getByText(/then \$12\.00\/month on the same day each month until you cancel/)).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Subscribe to Stallion Showcase" });
+  await expect(dialog.getByText(/then \$19\.00\/month on the same day each month until you cancel/)).toBeVisible();
   // A real-looking card that isn't a test card: refused here, nothing sent.
   await dialog.getByLabel("Card number").fill("4111 1111 1111 1111");
   await dialog.getByLabel("Expiry").fill("1234");
   await dialog.getByLabel("Security code").fill("123");
   await dialog.getByLabel("Name on the card").fill("Racing Member");
-  await dialog.getByRole("button", { name: /Pay \$12\.00 and subscribe/ }).click();
+  await dialog.getByRole("button", { name: /Pay \$19\.00 and subscribe/ }).click();
   await expect(dialog.getByRole("alert")).toContainText("isn't a Stayblz test card");
   expect(added).toBe(0);
   // The test card works.
   await dialog.getByLabel("Card number").fill("4242424242424242");
-  await dialog.getByRole("button", { name: /Pay \$12\.00 and subscribe/ }).click();
+  await dialog.getByRole("button", { name: /Pay \$19\.00 and subscribe/ }).click();
   await expect(page.getByText(/You're subscribed/)).toBeVisible();
   const sent = JSON.stringify(calls.map((c) => c.body));
   expect(sent).not.toContain("4242424242424242");
   expect(sent).not.toContain("4111111111111111");
   expect(sent).not.toContain("4111 1111");
   expect(sent).toContain("tok_visa");
-  expect(subscribed).toMatchObject({ planId: "tv_monthly", methodId: CARD.id });
+  expect(subscribed).toMatchObject({ planId: "stallions_monthly", methodId: CARD.id });
   expect(typeof (subscribed as unknown as { key: string }).key).toBe("string");
 });
 
@@ -148,7 +151,7 @@ test("a declined card shows why; the next try uses a new key; a retry after a lo
         attempt++;
         if (attempt === 1) return r.fulfill({ status: 402, json: { code: "card_declined", error: "The card was declined." } }), true;
         if (attempt === 2) return r.abort("connectionreset"), true;
-        return r.fulfill({ status: 201, json: { subscription: { id: "s1", status: "active" }, payment: { status: "succeeded", amount: 1200 } } }), true;
+        return r.fulfill({ status: 201, json: { subscription: { id: "s1", status: "active" }, payment: { status: "succeeded", amount: 1900 } } }), true;
       }
       return false;
     },
@@ -157,7 +160,7 @@ test("a declined card shows why; the next try uses a new key; a retry after a lo
   await page.getByRole("button", { name: "Subscribe" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Visa •••• 4242")).toBeVisible();
-  const pay = dialog.getByRole("button", { name: /Pay \$12\.00/ });
+  const pay = dialog.getByRole("button", { name: /Pay \$19\.00/ });
   await pay.click();
   await expect(dialog.getByRole("alert")).toContainText("The card was declined.");
   await pay.click();
@@ -303,7 +306,23 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
     handle: (p, r) => {
       const method = r.request().method();
       if (p === "/api/workspaces") return r.fulfill({ json: { stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] } }), true;
-      if (p === "/api/workspace/billing/overview") return r.fulfill({ status: 503, json: { error: "Billing is temporarily unavailable." } }), true;
+      if (p === "/api/workspace/billing/overview")
+        return (
+          r.fulfill({
+            json: {
+              role: "owner",
+              stableName: "Bishop Racing",
+              settings: { mode: "test", payoutDelayDays: 2, fees: { card: { bps: 299, fixed: 0, cap: 0 }, bank: { bps: 100, fixed: 0, cap: 0 }, keyed: { bps: 350, fixed: 0, cap: 0 }, reader: { bps: 250, fixed: 0, cap: 0 } } },
+              merchant: { stable_id: stable, status: "active", charges_enabled: true, legal_name: "Bishop Racing LLC", business_type: "company", email: "", phone: "", statement_name: "BISHOP", payout: { bankName: "Stayblz Test Bank", last4: "6789" }, invoice_prefix: "BR", next_number: 8, terms_days: 15, default_memo: "", accept_card: true, accept_bank: true, test: true },
+              balance: { available: 0, pending: 0, gross: 0, fees: 0, refunds: 0, paidOut: 0 },
+              invoices: { drafts: 0, open: 0, openTotal: 0, overdue: 0, overdueTotal: 0, paid30: 0 },
+              charges: { unbilled: 0, unbilledTotal: 0 },
+              clients: 1,
+              recentPayments: [],
+            },
+          }),
+          true
+        );
       if (p === "/api/workspace/billing/clients") return r.fulfill({ json: { clients: [{ id: "c1", name: "Eve Evans", email: "eve@example.test", phone: "", company: "", notes: "", archived: false }] } }), true;
       if (p === "/api/workspace/billing/horses") return r.fulfill({ json: { horses: [{ id: "h1", name: "Golden Gate", owners: [], billedBps: 0 }] } }), true;
       if (p === "/api/workspace/billing/invoices" && method === "POST") {
@@ -362,22 +381,21 @@ test("admin fees: the margin check shows where Stayblz would lose money (in-pers
   await expect(page.getByLabel(/Fee Card \(online, pay link\) percent/)).toBeDisabled();
 });
 
-test("STAYBLZ TV with paid access on: no pass shows the TV Pass offer instead of the player", async ({ page }) => {
+test("STAYBLZ TV stays free even when the server still marks paid access as missing", async ({ page }) => {
   await signedIn(page, {
     handle: (p, r) => {
       if (p === "/api/tv/status") return r.fulfill({ json: { state: "live", title: "Keeneland Race 7", startsAt: null, access: { allowed: false, reason: "required", plan: "tv_monthly" } } }), true;
       if (p === "/api/tv/youtube") return r.fulfill({ json: { channels: [], videos: [] } }), true;
-      if (p === "/api/tv/playback") return r.fulfill({ status: 402, json: { code: "subscription_required", error: "Live races need the STAYBLZ TV Pass." } }), true;
+      if (p === "/api/tv/playback") return r.fulfill({ json: { url: "https://www.youtube-nocookie.com/embed/KEENlive0001?autoplay=1", title: "Keeneland Race 7", kind: "embed", embeddable: true } }), true;
       if (p === "/api/billing/overview") return r.fulfill({ json: overview() }), true;
       return false;
     },
   });
+  await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
   await page.goto("/tv");
-  const offer = page.getByRole("region", { name: "STAYBLZ TV Pass" });
-  await expect(offer.getByRole("heading", { name: "Live now: Keeneland Race 7" })).toBeVisible();
-  await expect(offer.getByText("Watch every live race for $12.00/month. Cancel any time.")).toBeVisible();
-  await offer.getByRole("button", { name: "Get the TV Pass" }).click();
-  await expect(page.getByRole("dialog", { name: "Subscribe to STAYBLZ TV Pass" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "STAYBLZ TV Pass" })).toHaveCount(0);
+  await expect(page.getByText("Get the TV Pass")).toHaveCount(0);
+  await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /KEENlive0001/);
 });
 
 test("phone 320px dark: Billing fits, sections scroll inside, and the menu has Billing", async ({ page }) => {

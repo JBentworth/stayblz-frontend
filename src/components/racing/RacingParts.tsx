@@ -247,7 +247,7 @@ export function RaceView({ race, compact = false, card }: { race: Race; compact?
             tool="race-briefing"
             label="AI Race Briefing"
             prefill={{
-              race: race.name || raceTitle(race),
+              race: race.name || "",
               raceNumber: String(race.number),
               track: card?.track ?? "",
               date: card?.date ?? "",

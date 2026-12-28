@@ -165,13 +165,19 @@ async function entriesAskHits(page: Page) {
     const ask = document.querySelector(".ai-ask")?.getBoundingClientRect();
     if (!ask) return ["missing Ask Stayblz AI"];
     const hits: string[] = [];
-    const overlaps = (box: DOMRect) =>
-      box.width > 0 &&
-      box.height > 0 &&
-      box.bottom > 0 &&
-      box.top < window.innerHeight &&
-      !(box.right <= ask.left || box.left >= ask.right || box.bottom <= ask.top || box.top >= ask.bottom);
-    const roots = [document.querySelector(".cm.sd"), document.querySelector(".gx-footer")].filter((node): node is Element => !!node);
+    const header = document.querySelector(".gx-header");
+    const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
+    const tabTop = document.querySelector(".gx-tabbar")?.getBoundingClientRect().top ?? window.innerHeight;
+    const overlaps = (box: DOMRect, inHeader = false) => {
+      const top = inHeader ? Math.max(box.top, 0) : Math.max(box.top, headerBottom, 0);
+      const bottom = inHeader ? Math.min(box.bottom, window.innerHeight) : Math.min(box.bottom, tabTop, window.innerHeight);
+      return (
+        box.width > 0 &&
+        bottom - top > 1 &&
+        !(box.right <= ask.left || box.left >= ask.right || bottom <= ask.top || top >= ask.bottom)
+      );
+    };
+    const roots = [document.querySelector(".cm.sd"), document.querySelector(".gx-footer"), document.querySelector(".gx-header")].filter((node): node is Element => !!node);
     for (const root of roots) {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
@@ -181,7 +187,7 @@ async function entriesAskHits(page: Page) {
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const rect of range.getClientRects()) {
-          if (overlaps(rect)) hits.push(text.slice(0, 48));
+          if (overlaps(rect, !!node.parentElement?.closest(".gx-header"))) hits.push(text.slice(0, 48));
         }
       }
       for (const control of root.querySelectorAll("button, a, input, select, textarea, .cm-search, .sd-ff-race, .sd-ff-day-head, .sd-ff-day-count")) {
@@ -194,7 +200,7 @@ async function entriesAskHits(page: Page) {
           if (count && overlaps(count)) hits.push((count.textContent || "meeting count").replace(/\s+/g, " ").trim().slice(0, 48));
           continue;
         }
-        if (overlaps(box)) {
+        if (overlaps(box, !!control.closest(".gx-header"))) {
           hits.push((control.getAttribute("aria-label") || control.textContent || control.className || control.tagName).replace(/\s+/g, " ").trim().slice(0, 48));
         }
       }
@@ -232,7 +238,7 @@ test("Entries text and controls stay clear of Ask Stayblz AI", async ({ page }) 
     expect(heroSize, `Entries hero keeps its size at ${width}`).toBeGreaterThan(30);
     const ask = await page.locator(".ai-ask").evaluate((node) => {
       const box = node.getBoundingClientRect();
-      const icon = node.querySelector("svg")?.getBoundingClientRect();
+      const icon = node.querySelector("canvas, svg")?.getBoundingClientRect();
       return {
         width: box.width,
         height: box.height,
@@ -245,13 +251,31 @@ test("Entries text and controls stay clear of Ask Stayblz AI", async ({ page }) 
     expect(ask.iconDx, `Ask icon centered horizontally at ${width}`).toBeLessThanOrEqual(1.5);
     expect(ask.iconDy, `Ask icon centered vertically at ${width}`).toBeLessThanOrEqual(1.5);
 
+    const edges = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll(".sd-ff-meeting")].map((node) => node.getBoundingClientRect().right);
+      const toolbar = document.querySelector(".sd-ff-toolbar")?.getBoundingClientRect();
+      const country = document.querySelector('.sd-ff-filter[aria-label="Country"]')?.getBoundingClientRect();
+      const search = document.querySelector(".sd-ff-toolbar .cm-search")?.getBoundingClientRect();
+      return {
+        card: Math.round(Math.max(...cards)),
+        toolbar: Math.round(toolbar?.right ?? 0),
+        country: Math.round(country?.right ?? 0),
+        search: Math.round(search?.right ?? 0),
+        toolbarInner: Math.round((toolbar?.right ?? 0) - parseFloat(getComputedStyle(document.querySelector(".sd-ff-toolbar")!).paddingRight)),
+      };
+    });
+    expect(edges.card, `meeting card right edge matches the toolbar at ${width}`).toBe(edges.toolbar);
+    expect(edges.toolbar - edges.search, `Filter tracks stays full width at ${width}`).toBeLessThanOrEqual(12);
+    if (width <= 430) expect(edges.toolbar - edges.country, `country buttons stay full width at ${width}`).toBeLessThanOrEqual(12);
+
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(await entriesAskHits(page), `Entries clear of Ask at the top, ${width}`).toEqual([]);
 
-    await page.getByRole("button", { name: "Show Del Mar races" }).click();
-    await expect(page.getByRole("button", { name: /Del Mar Claiming/ })).toBeVisible();
     await page.locator(".sd-ff-day-head").scrollIntoViewIfNeeded();
     expect(await entriesAskHits(page), `Entries clear of Ask on the day heading, ${width}`).toEqual([]);
+
+    await page.getByRole("button", { name: "Show Del Mar races" }).click();
+    await expect(page.getByRole("button", { name: /Del Mar Claiming/ })).toBeVisible();
 
     const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
     for (let y = 0; y <= maxScroll; y += 80) {

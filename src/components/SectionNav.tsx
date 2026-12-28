@@ -5,6 +5,7 @@ import "./section-nav.css";
 export interface SectionLink {
   to: string;
   label: string;
+  highlight?: string;
 }
 
 export default function SectionNav({
@@ -42,7 +43,7 @@ export default function SectionNav({
   return (
     <nav ref={bar} className={`section-nav${more ? " has-more" : ""}`} aria-label={label}>
       {links.map((link) => (
-        <NavLink key={link.to} to={link.to} end state={linkState}>
+        <NavLink key={link.to} to={link.to} end state={linkState} data-ai-highlight={link.highlight}>
           {link.label}
         </NavLink>
       ))}

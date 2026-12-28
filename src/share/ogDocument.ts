@@ -18,7 +18,7 @@ export type PublicPost = {
   /** Pixel size of the first photo, when the API sent it. */
   imageWidth?: number | null;
   imageHeight?: number | null;
-  horse: { id: string; name: string; breed: string } | null;
+  horse: { id: string; name: string; breed: string; sire?: string; dam?: string; damSire?: string } | null;
   createdAt: string;
   counts: { likes: number; comments: number; shares: number };
   example?: boolean;
@@ -37,6 +37,8 @@ export type ShareMeta = {
   imageHeight?: number;
   /** og:image:type, when the card image has a known format. */
   imageType?: string;
+  /** og:type. Posts stay "article". Horse pages use "website". */
+  ogType?: "article" | "website";
 };
 
 const str = (value: unknown, max = 4000) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -118,7 +120,7 @@ export function parsePublicPost(raw: unknown): PublicPost | null {
     const row = nested.horse as Record<string, unknown>;
     const horseId = str(row.id, 80);
     const name = str(row.name, 120);
-    if (POST_ID.test(horseId) && name) horse = { id: horseId, name, breed: str(row.breed, 80) };
+    if (POST_ID.test(horseId) && name) horse = { id: horseId, name, breed: str(row.breed, 80), sire: str(row.sire, 80), dam: str(row.dam, 80), damSire: str(row.damSire ?? row.dam_sire, 80) };
   }
   const pictures = collectImages(nested, id);
   const text = str(nested.text, 4000) || str(nested.body, 4000);
@@ -226,7 +228,7 @@ function escapeAttr(value: string): string {
 
 function metaTags(meta: ShareMeta): string {
   const rows = [
-    `<meta property="og:type" content="article" />`,
+    `<meta property="og:type" content="${meta.ogType === "website" ? "website" : "article"}" />`,
     `<meta property="og:site_name" content="Stayblz" />`,
     `<meta property="og:title" content="${escapeAttr(meta.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(meta.description)}" />`,

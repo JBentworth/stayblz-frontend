@@ -211,7 +211,7 @@ function ChargeDialog({ charge, horses, clients, onClose, onSaved }: { charge?: 
           <label className="bl-field">
             <span>Horse</span>
             <select value={form.horseId} onChange={(e) => set({ horseId: e.target.value })}>
-              {horses.length === 0 && <option value="">Add horses in Inventory first</option>}
+              {horses.length === 0 && <option value="">No horses yet</option>}
               {horses.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name}
@@ -224,7 +224,7 @@ function ChargeDialog({ charge, horses, clients, onClose, onSaved }: { charge?: 
           <label className="bl-field">
             <span>Client</span>
             <select value={form.clientId} onChange={(e) => set({ clientId: e.target.value })}>
-              {clients.length === 0 && <option value="">Add a client first</option>}
+              {clients.length === 0 && <option value="">No clients yet</option>}
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -232,6 +232,16 @@ function ChargeDialog({ charge, horses, clients, onClose, onSaved }: { charge?: 
               ))}
             </select>
           </label>
+        )}
+        {form.billTo === "horse" && horses.length === 0 && (
+          <p className="bl-hint">
+            No horses in this stable yet. <Link to="/inventory?new=1">Add a horse in Inventory</Link>, or bill one client instead.
+          </p>
+        )}
+        {form.billTo === "client" && clients.length === 0 && (
+          <p className="bl-hint">
+            No clients yet. <Link to="/workspace/billing/clients">Add a client</Link> first.
+          </p>
         )}
         {form.billTo === "horse" && horse && horse.owners.length === 0 && (
           <p className="bl-hint">
