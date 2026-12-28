@@ -72,10 +72,13 @@ export default function SendHorseSheet({ horseId, onClose, onSent }: { horseId?:
   }
 
   return createPortal(
-    <div className="ho-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="ho-backdrop gx-layer" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ho-sheet" role="dialog" aria-modal="true" aria-labelledby="ho-send-title">
         <header className="ho-sheet-head">
-          <h2 id="ho-send-title">{sent ? "Handoff sent" : "Send horse"}</h2>
+          <div>
+            <p className="ho-kicker-sm">Stayblz · Horse handoff</p>
+            <h2 id="ho-send-title">{sent ? "Handoff sent" : "Send horse"}</h2>
+          </div>
           <button type="button" className="ho-x" onClick={onClose} aria-label="Close">×</button>
         </header>
 
@@ -134,7 +137,7 @@ export default function SendHorseSheet({ horseId, onClose, onSent }: { horseId?:
                           }}
                         />
                         {h.coverImageId ? <img src={horseImageUrl(h.coverImageId)} alt="" /> : <span className="ho-thumb" aria-hidden="true" />}
-                        <span>
+                        <span className="ho-horse-text">
                           <strong>{h.name}</strong>
                           {h.sub ? <small>{h.sub}</small> : null}
                         </span>

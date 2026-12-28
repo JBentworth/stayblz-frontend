@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth";
-import PublicHeader from "../components/PublicHeader";
-import PublicFooter from "../components/PublicFooter";
+import AuthLayout from "../components/auth/AuthLayout";
+// Signed-out pages do not load the app shell, so pull in the glass tokens (--gx-*) and public glass styles.
+import "../components/layout-glass.css";
+import "../components/public-glass.css";
 import { HANDOFF_TOKEN, errorMessage, handoffs, when, type HandoffPreview } from "../handoff/api";
 import "../handoff/handoff.css";
 
@@ -57,10 +59,8 @@ export default function HandoffClaim() {
   const names = data?.horses.map((h) => h.name) ?? [];
   const pending = data && data.valid && data.status === "sent";
 
-  return (
-    <div className="ho-public">
-      {!user && <PublicHeader />}
-      <main className="ho-claim" aria-labelledby="ho-claim-title">
+  const body = (
+      <div className="ho-claim" aria-labelledby="ho-claim-title">
         <section className="ho-card">
           {!data && !error ? <p className="ho-muted" role="status">Opening your horses…</p> : null}
           {error && !data ? (
@@ -134,8 +134,20 @@ export default function HandoffClaim() {
             </>
           ) : null}
         </section>
-      </main>
-      {!user && <PublicFooter />}
+      </div>
+  );
+
+  // Signed out: the branded Stayblz account frame (logo, theme switch, ambient glass background), like /join.
+  if (!user) {
+    return (
+      <AuthLayout className="ho-public">
+        {body}
+      </AuthLayout>
+    );
+  }
+  return (
+    <div className="ho-public gx-layer">
+      <main style={{ display: "contents" }}>{body}</main>
     </div>
   );
 }
