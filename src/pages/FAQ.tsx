@@ -64,6 +64,16 @@ const topics = [
         answer:
           "After logging in, open your account to update your name, country, and connection to racing. Profile changes do not change your permissions.",
       },
+      {
+        question: "How do I delete my Stayblz account?",
+        answer:
+          "Stayblz LLC deletes a Stayblz account when you ask. There is no delete-account button in the signed-in app yet. Email jason@stayblz.com from the email address registered on the account, or follow the public steps at https://stayblz-app.com/delete-account. We confirm the request, then delete the account and associated personal data within 30 days. Some billing and tax records may be kept when the law or accounting rules require it.",
+      },
+      {
+        question: "How do I contact Stayblz support?",
+        answer:
+          "Email Stayblz LLC at jason@stayblz.com. You can also open Support & contact at https://stayblz-app.com/support. Write from the email address on your Stayblz account when you can.",
+      },
     ],
   },
   {
