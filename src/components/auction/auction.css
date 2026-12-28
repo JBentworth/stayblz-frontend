@@ -608,9 +608,9 @@ a.auc-sale { color: inherit; text-decoration: none; }
 }
 .auc-page.is-readable .page-head h1 { font-size: clamp(1.45rem, 4vw, 2rem); }
 .auc-page.is-readable .auc-dates { font-size: 1rem; font-weight: 650; }
-.gx-shell:has(.auc-page.is-readable) .ai-ask {
+body:has(.auc-page.is-readable) .ai-ask {
   right: max(10px, env(safe-area-inset-right));
-  bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 10px);
+  bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
 }
 .auc-page:has(.lc-hip-page) > :not(.lc) { display: none; }
 .auc-page:has(.lc-hip-page) { padding-top: 0; padding-bottom: calc(var(--gx-tabbar-space, 82px) + 72px); }

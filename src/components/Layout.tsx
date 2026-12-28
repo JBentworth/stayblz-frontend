@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { loadFeatures, useFeatures } from "../features/flags";
 import {
   Link,
@@ -1197,41 +1198,56 @@ function LayoutFrame() {
         )}
       </main>
 
-      {showTabbar && (
-        <nav className="gx-tabbar gx-glass" aria-label="Quick navigation">
-          {mobileTabs.map((tab) => (
-            <Link
-              key={tab.id}
-              to={tab.to}
-              aria-current={navActive(tab.to) ? "page" : undefined}
-              className={`gx-tab${navActive(tab.to) ? " active" : ""}`}
-              aria-label={
-                navBadge[tab.to]
-                  ? `${tab.name} (${navBadge[tab.to]} unread)`
-                  : tab.name
-              }
+      {/* Portalled to <body>: iPhone Safari can pin position:fixed to .gx-shell
+          (display:grid + isolation) so the tab bar rides up with a long page. */}
+      {showTabbar &&
+        createPortal(
+          <>
+            <nav
+              className="gx-tabbar gx-glass gx-layer"
+              data-theme={isDark ? "dark" : "light"}
+              aria-label="Quick navigation"
             >
-              <span className="gx-tab-icon">
-                {TAB_ICONS[tab.id]}
-                {badge(navBadge[tab.to])}
-              </span>
-              <span className="gx-tab-label">{tab.label}</span>
-            </Link>
-          ))}
-          <button
-            type="button"
-            className={`gx-tab${open ? " active" : ""}`}
-            onClick={() => setOpen(true)}
-            aria-label={unreadCount ? `Menu (${unreadCount} new updates)` : "Menu"}
-          >
-            <span className="gx-tab-icon">
-              <MenuIcon />
-              {badge(unreadCount)}
-            </span>
-            <span className="gx-tab-label">Menu</span>
-          </button>
-        </nav>
-      )}
+              {mobileTabs.map((tab) => (
+                <Link
+                  key={tab.id}
+                  to={tab.to}
+                  aria-current={navActive(tab.to) ? "page" : undefined}
+                  className={`gx-tab${navActive(tab.to) ? " active" : ""}`}
+                  aria-label={
+                    navBadge[tab.to]
+                      ? `${tab.name} (${navBadge[tab.to]} unread)`
+                      : tab.name
+                  }
+                >
+                  <span className="gx-tab-icon">
+                    {TAB_ICONS[tab.id]}
+                    {badge(navBadge[tab.to])}
+                  </span>
+                  <span className="gx-tab-label">{tab.label}</span>
+                </Link>
+              ))}
+              <button
+                type="button"
+                className={`gx-tab${open ? " active" : ""}`}
+                onClick={() => setOpen(true)}
+                aria-label={unreadCount ? `Menu (${unreadCount} new updates)` : "Menu"}
+              >
+                <span className="gx-tab-icon">
+                  <MenuIcon />
+                  {badge(unreadCount)}
+                </span>
+                <span className="gx-tab-label">Menu</span>
+              </button>
+            </nav>
+            <div
+              className="gx-tabbar-safe gx-layer"
+              data-theme={isDark ? "dark" : "light"}
+              aria-hidden="true"
+            />
+          </>,
+          document.body,
+        )}
 
       <BottomBarCustomizer
         open={customizeOpen}
