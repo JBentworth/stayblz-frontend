@@ -83,6 +83,7 @@ const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
 const ServiceStatus = page(() => import("./pages/ServiceStatus"));
 const Legal = page(() => import("./pages/Legal"));
+const Compliance = page(() => import("./pages/Compliance"));
 const InvitationEntry = page(() => import("./pages/InvitationEntry"));
 const AuthConfirm = page(() => import("./pages/AuthConfirm"));
 const NotMe = page(() => import("./pages/NotMe"));
@@ -348,6 +349,9 @@ export default function App() {
         <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/legal" element={<Legal kind="all" />} />
+        <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
+        <Route path="/account-deletion" element={<Navigate to="/delete-account" replace />} />
+        <Route path="/support" element={<Compliance kind="support" />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         <Route path="/updates/manage/*" element={<AskToLogIn />} />
@@ -424,6 +428,9 @@ export default function App() {
       <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
       <Route path="/legal" element={<Legal kind="all" />} />
+      <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
+      <Route path="/account-deletion" element={<Navigate to="/delete-account" replace />} />
+      <Route path="/support" element={<Compliance kind="support" />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/auth/not-me" element={<NotMe />} />
       <Route path="/welcome" element={<Welcome />} />

@@ -1190,9 +1190,11 @@ function LayoutFrame() {
             <span className="gx-footer-links">
               <Link to="/updates">Updates</Link>
               <Link to="/faq">Help &amp; FAQ</Link>
+              <Link to="/support">Support</Link>
               <Link to="/status">Status</Link>
               <Link to="/terms">Terms of Service</Link>
               <Link to="/privacy">Privacy</Link>
+              <Link to="/delete-account">Delete account</Link>
             </span>
           </footer>
         )}
