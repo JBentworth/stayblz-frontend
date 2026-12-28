@@ -28,12 +28,37 @@
   color: var(--gx-text);
   text-wrap: balance;
 }
+/* SB-117: the glass tokens (--gx-*) come from layout-glass.css, which a direct visit to a public page does not load,
+   so the gradient was invalid and dropped, leaving "questions." transparent. Fallbacks are the same glass colours
+   (light #0d9f74 / #3b6cf6, dark #5fe3a9 / #43c6c0), and the visible colour stays as the base so the word can never
+   disappear; the gradient is only clipped to the text where background-clip: text is supported. */
 .faq-intro h1 em {
   font-style: normal;
-  background: linear-gradient(120deg, var(--gx-accent), var(--gx-accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gx-accent, #0d9f74);
+}
+html[data-theme="dark"] .faq-intro h1 em {
+  color: var(--gx-accent, #5fe3a9);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .faq-intro h1 em {
+    background-image: linear-gradient(120deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  html[data-theme="dark"] .faq-intro h1 em {
+    background-image: linear-gradient(120deg, var(--gx-accent, #5fe3a9), var(--gx-accent-2, #43c6c0));
+  }
+}
+
+/* SB-119: the sticky public header is a floating bar with background: none, and its glass fill (.gx-glass) and the
+   category row's fill both need the missing --gx-* tokens, so on /faq and the legal pages scrolled text showed
+   through the header, the gap under it, and the phone category row. Paint the sticky header with the page colour. */
+:root .gx-public:has(.faq-index) .ld-header.pg-header {
+  background: var(--gx-bg, #eef2f9);
+}
+html[data-theme="dark"] .gx-public:has(.faq-index) .ld-header.pg-header {
+  background: var(--gx-bg, #08170f);
 }
 .faq-intro p {
   margin: 0;
@@ -340,9 +365,14 @@
     overflow-y: hidden;
     scrollbar-width: none;
     scroll-snap-type: x proximity;
-    background: var(--gx-surface-strong, var(--gx-surface-solid));
-    -webkit-backdrop-filter: var(--gx-blur);
-    backdrop-filter: var(--gx-blur);
+    /* SB-119: solid page-coloured fill (with token fallbacks) so questions never show through the pinned row.
+       top matches the phone header height so no strip of scrolled text shows between the header and the row. */
+    top: 68px;
+    background: var(--gx-bg, #eef2f9);
+    box-shadow: none;
+  }
+  html[data-theme="dark"] .faq-index {
+    background: var(--gx-bg, #08170f);
   }
   .faq-index::-webkit-scrollbar {
     display: none;
