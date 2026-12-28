@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api";
 import { fmt, fmtDay } from "../../appTime";
+import { isCanadianTrack } from "../stayblz-data/usRacing";
 
 /* ==========================================================================
    STAYBLZ TV — broadcasts and replays from the racetracks' own YouTube
@@ -96,7 +97,14 @@ export function useYouTubeReplays() {
       const d = await api.get<{ channels: YouTubeChannel[]; videos: YouTubeVideo[] }>("/api/tv/youtube");
       if (mine !== generation.current) return;
       if (!Array.isArray(d?.channels) || !Array.isArray(d?.videos)) throw new Error("YouTube replays couldn't be loaded.");
-      setState({ loading: false, error: "", channels: d.channels, videos: d.videos.filter((v) => isVideoId(v.id)) });
+      const channels = d.channels.filter((channel) => !isCanadianTrack(null, channel.track || channel.name));
+      const allowed = new Set(channels.map((channel) => channel.id));
+      setState({
+        loading: false,
+        error: "",
+        channels,
+        videos: d.videos.filter((v) => isVideoId(v.id) && allowed.has(v.channelId)),
+      });
     } catch (e) {
       if (mine !== generation.current) return;
       setState((s) => ({

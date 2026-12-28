@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { dateLabel, ordinal } from "../racing/format";
 import { HorseDialog, codeLabel } from "../stayblz-data/FormFavLists";
 import { RaceDialog, StatsDialog } from "../stayblz-data/formfavDialogs";
-import { COUNTRIES, Toggles, regionName, savedRacingNote, type StatsTarget } from "../stayblz-data/formfavUi";
+import { Toggles, savedRacingNote, type StatsTarget } from "../stayblz-data/formfavUi";
 import type { Country, IndexCode, ListMeta, ListPage, RaceWhere } from "../stayblz-data/formfavApi";
 import PagedList from "../stayblz-data/PagedList";
 import type { RacingHorseRow, VirtualApi, VirtualMode } from "./api";
@@ -43,7 +43,7 @@ export default function RacingHorsesPanel({
 }) {
   const [query, setQuery] = useState(q.trim());
   const [codes, setCodes] = useState<IndexCode[]>(["gallops", "harness"]);
-  const [countries, setCountries] = useState<Country[]>(["us", "ca"]);
+  const [countries] = useState<Country[]>(["us"]);
   const [tracking, setTracking] = useState(false);
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -56,7 +56,6 @@ export default function RacingHorsesPanel({
   useEffect(() => {
     if (filters) return;
     setCodes(["gallops", "harness"]);
-    setCountries(["us", "ca"]);
     setTracking(false);
   }, [filters]);
 
@@ -76,7 +75,6 @@ export default function RacingHorsesPanel({
     <section className="vs-racing" aria-label="Racing horses">
       {filters && <div className="cm-toolbar gx-glass sd-ff-toolbar vs-rtoolbar">
         <Toggles label="Code" options={CODES} value={codes} onChange={setCodes} />
-        <Toggles label="Country" options={COUNTRIES} value={countries} onChange={setCountries} />
         <label className="vs-check">
           <input type="checkbox" checked={tracking} onChange={(e) => setTracking(e.target.checked)} />
           <span>{mode === "personal" ? "Tracking only" : "Team tracking only"}</span>
@@ -94,7 +92,7 @@ export default function RacingHorsesPanel({
               </button>
             </>
           ) : (
-            `US and Canada race cards, ${shortDay(meta.coverage.from)} – ${shortDay(meta.coverage.to)}. Most followed first. Updates about every 30 minutes.`
+            `US race cards, ${shortDay(meta.coverage.from)} – ${shortDay(meta.coverage.to)}. Most followed first. Updates about every 30 minutes.`
           )}
         </p>
       )}
@@ -110,14 +108,13 @@ export default function RacingHorsesPanel({
             ? "Turn off “Tracking only” and choose Track on a horse to follow it here."
             : meta?.building
               ? "The list fills in as the last 30 days are read. Try Refresh in a minute."
-              : "Try another name, code or country."
+              : "Try another name or code."
         }
         render={(h) => {
           const id = trackedId(h);
           return (
             <article className="sd-card gx-glass sd-ff-row vs-rcard" data-horse={h.name}>
               <span className="sd-track">
-                {h.countries.length ? `${h.countries.map(regionName).join(" · ")} · ` : ""}
                 {codeLabel(h.code)}
               </span>
               <button type="button" className="vs-rname" onClick={() => (id ? onOpenTracked(id) : setOpen({ name: h.name, code: h.code }))}>

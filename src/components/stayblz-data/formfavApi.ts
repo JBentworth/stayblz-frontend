@@ -5,6 +5,7 @@ import {
   STAYBLZ_DATA_MEETINGS_TIMEOUT_MS,
   STAYBLZ_DATA_STATUS_TIMEOUT_MS,
 } from "./stayblzDataLoad";
+import { horseInUsRacing, isUsRacingCountry, isUsTrack, usCountriesOnly } from "./usRacing";
 
 /** Stayblz Data → FormFav: form, results, predictions and stats served by /api/stayblz-data/formfav (signed in). */
 
@@ -209,6 +210,7 @@ export interface TrackBias {
 }
 
 export type Country = "us" | "ca";
+const US_ONLY: Country[] = ["us"];
 export type Zone = "America/New_York" | "America/Los_Angeles";
 export interface MeetingsQuery {
   from: string;
@@ -389,7 +391,61 @@ export interface Overview extends ListMeta {
 
 const base = "/api/stayblz-data/formfav";
 const listQs = (p: ListParams) =>
-  qs({ offset: p.offset, limit: p.limit, q: p.q, codes: p.codes.join(","), countries: p.countries.join(",") });
+  qs({ offset: p.offset, limit: p.limit, q: p.q, codes: p.codes.join(","), countries: US_ONLY.join(",") });
+
+function usMeetings(body: Meetings): Meetings {
+  return { ...body, meetings: (body.meetings ?? []).filter((meeting) => isUsTrack(meeting)) };
+}
+
+function usHorseRow<T extends HorseRow>(row: T): T | null {
+  if (!horseInUsRacing(row.countries)) return null;
+  if (row.nextEntry && !isUsTrack(row.nextEntry)) return null;
+  if (row.lastStart && row.lastStart.country && !isUsTrack(row.lastStart)) return null;
+  return { ...row, countries: usCountriesOnly(row.countries).length ? usCountriesOnly(row.countries) : ["us"] };
+}
+
+function usHorsePage(page: ListPage<HorseRow>): ListPage<HorseRow> {
+  const records = (page.records ?? []).map(usHorseRow).filter((row): row is HorseRow => !!row);
+  return { ...page, records, total: records.length === (page.records ?? []).length ? page.total : records.length };
+}
+
+function usHorseDetail(detail: HorseDetail): HorseDetail {
+  const history = (detail.history ?? []).filter((start) => isUsTrack(start));
+  const lastStart = detail.lastStart && isUsTrack(detail.lastStart) ? detail.lastStart : history.find((start) => start.status !== "pending") ?? null;
+  const nextEntry = detail.nextEntry && isUsTrack(detail.nextEntry) ? detail.nextEntry : null;
+  return {
+    ...detail,
+    countries: usCountriesOnly(detail.countries).length ? usCountriesOnly(detail.countries) : ["us"],
+    history,
+    lastStart,
+    nextEntry,
+  };
+}
+
+function usOverviewRace<T extends OverviewRace>(row: T) {
+  return isUsTrack(row);
+}
+
+function usOverview(body: Overview): Overview {
+  const upcoming = (body.upcoming ?? []).filter(usOverviewRace);
+  const results = (body.results ?? []).filter(usOverviewRace);
+  return {
+    ...body,
+    tracks: (body.tracks ?? []).filter((track) => isUsTrack(track)),
+    upcoming,
+    results,
+    stakes: {
+      upcoming: (body.stakes?.upcoming ?? []).filter(usOverviewRace),
+      results: (body.stakes?.results ?? []).filter(usOverviewRace),
+    },
+    leaders: {
+      horses: (body.leaders?.horses ?? []).map(usHorseRow).filter((row): row is OverviewHorse => !!row),
+      jockeys: body.leaders?.jockeys ?? [],
+      trainers: body.leaders?.trainers ?? [],
+    },
+    inForm: (body.inForm ?? []).map(usHorseRow).filter((row): row is OverviewHorse => !!row),
+  };
+}
 const qs = (o: Record<string, string | number | undefined>) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== "") p.set(k, String(v));
@@ -454,46 +510,57 @@ export const formFav = {
       timeoutMs: STAYBLZ_DATA_STATUS_TIMEOUT_MS,
     }),
   meetings: (q: MeetingsQuery, signal?: AbortSignal, fresh = false) =>
-    api.get<Meetings>(
-      `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: q.countries.join(",") })}`,
-      { signal, timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, ...(fresh ? { cache: "reload" as const } : {}) },
-    ),
+    api
+      .get<Meetings>(
+        `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: US_ONLY.join(",") })}`,
+        { signal, timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, ...(fresh ? { cache: "reload" as const } : {}) },
+      )
+      .then(usMeetings),
   race: (w: RaceWhere, signal?: AbortSignal) => {
     if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
     return withSignal(loadRaceDetail(w), signal);
   },
   prefetchRace: prefetchRaceDetail,
   searchRunners: (q: string, code: RaceCode, signal?: AbortSignal) =>
-    api.get<SearchResults<RunnerHit>>(`${base}/search?${qs({ kind: "runner", q, race_code: code })}`, {
-      signal,
-      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
-    }),
+    api
+      .get<SearchResults<RunnerHit>>(`${base}/search?${qs({ kind: "runner", q, race_code: code })}`, {
+        signal,
+        timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+      })
+      .then((body) => ({ ...body, results: (body.results ?? []).filter((row) => isUsRacingCountry(row.country)) })),
   person: (kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean, signal?: AbortSignal) =>
     api.get<PersonStats>(`${base}/${kind}/${encodeURIComponent(name)}?${qs({ race_code: code, older: older ? 1 : undefined })}`, {
       signal,
       timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
     }),
   olderHorses: (q: string, codes: IndexCode[], signal?: AbortSignal) =>
-    api.get<{ query: string; records: OlderHorse[] }>(`${base}/older?${qs({ kind: "horse", q, codes: codes.join(",") })}`, {
-      signal,
-      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
-    }),
+    api
+      .get<{ query: string; records: OlderHorse[] }>(`${base}/older?${qs({ kind: "horse", q, codes: codes.join(",") })}`, {
+        signal,
+        timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+      })
+      .then((body) => ({
+        ...body,
+        records: (body.records ?? []).filter((horse) => !horse.country || isUsRacingCountry(horse.country)),
+      })),
   olderPeople: (kind: "jockey" | "trainer", q: string, signal?: AbortSignal) =>
     api.get<{ query: string; records: OlderPerson[] }>(`${base}/older?${qs({ kind, q })}`, {
       signal,
       timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
     }),
   horses: (p: ListParams, signal?: AbortSignal) =>
-    api.get<ListPage<HorseRow>>(`${base}/horses?${listQs(p)}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }),
+    api.get<ListPage<HorseRow>>(`${base}/horses?${listQs(p)}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }).then(usHorsePage),
   horse: (name: string, code: IndexCode, signal?: AbortSignal) =>
-    api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }),
+    api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }).then(usHorseDetail),
   people: (kind: "jockey" | "trainer", p: ListParams, signal?: AbortSignal) =>
     api.get<ListPage<PersonRow>>(`${base}/people?${qs({ kind })}&${listQs(p)}`, {
       signal,
       timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
     }),
   overview: (q: { track?: string }, signal?: AbortSignal, fresh = false) =>
-    api.get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal, timeoutMs: 30_000, cache: fresh ? "reload" : undefined }),
+    api
+      .get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal, timeoutMs: 30_000, cache: fresh ? "reload" : undefined })
+      .then(usOverview),
   runner: (id: number, signal?: AbortSignal) =>
     api.get<RunnerStats>(`${base}/runner/${id}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }),
   trackBias: (slug: string, code?: RaceCode, country?: string, signal?: AbortSignal) =>

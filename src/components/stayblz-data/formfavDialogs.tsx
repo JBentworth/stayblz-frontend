@@ -118,7 +118,7 @@ function useCardRaceNumbers(where: RaceWhere, given: readonly (number | null)[] 
     if (given) return;
     const controller = new AbortController();
     const zones = CARD_ZONES.includes(where.tz as Zone) ? [where.tz as Zone] : CARD_ZONES;
-    const countries: Country[] = where.country === "ca" ? ["ca"] : ["us"];
+    const countries: Country[] = ["us"];
     formFav
       .meetings({ from: where.date, to: where.date, codes: [where.code], zones, countries }, controller.signal)
       .then((body) => {
@@ -453,7 +453,7 @@ export function StatsDialog({ target, onClose }: { target: StatsTarget; onClose:
 }
 
 
-/** A jockey or trainer: our US/Canada 30-day summary (from the A–Z list) and FormFav's career stats by name. */
+/** A jockey or trainer: our US 30-day summary (from the A–Z list) and FormFav's career stats by name. */
 export function PersonStatsView({
   target,
 }: {
@@ -490,7 +490,7 @@ export function PersonStatsView({
       </header>
       {data?.history && (
         <>
-          <h3>Stayblz history (US &amp; Canada)</h3>
+          <h3>Stayblz history (US)</h3>
           <Facts
             items={[
               [target.kind === "jockey" ? "Stayblz history rides" : "Stayblz history runners", n(data.history.rides)],
@@ -505,7 +505,7 @@ export function PersonStatsView({
       )}
       {s && (
         <>
-          <h3>US &amp; Canada, last 30 days</h3>
+          <h3>US, last 30 days</h3>
           <Facts
             items={[
               [target.kind === "jockey" ? "Last 30 days rides" : "Last 30 days runners", n(s.rides)],

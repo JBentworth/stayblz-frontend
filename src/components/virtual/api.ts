@@ -4,6 +4,7 @@ import { useStableApi } from "../../workspace";
 import type { HorseDetail } from "../community/api";
 import type { HistoryStart, Horse as RacingHorse, Start, Stats, Workout } from "../racing/types";
 import type { Country, HorseDetail as RaceHorse, HorseRow, IndexCode, ListMeta, ListPage } from "../stayblz-data/formfavApi";
+import { horseInUsRacing, isUsRacingCountry } from "../stayblz-data/usRacing";
 import { zoneDateInput, fmtDay } from "../../appTime";
 
 /* ==========================================================================
@@ -178,9 +179,12 @@ export function virtualApi(client: Client, base: string) {
       if (p.limit) q.set("limit", String(p.limit));
       if (p.q) q.set("q", p.q);
       q.set("codes", p.codes.join(","));
-      q.set("countries", p.countries.join(","));
+      q.set("countries", "us");
       if (p.tracking) q.set("tracking", "1");
-      return client.get<ListPage<RacingHorseRow>>(`${base}/racing-horses?${q}`, { signal });
+      return client.get<ListPage<RacingHorseRow>>(`${base}/racing-horses?${q}`, { signal }).then((page) => ({
+        ...page,
+        records: (page.records ?? []).filter((row) => horseInUsRacing(row.countries)),
+      }));
     },
     link: (id: string, target: { name: string; code: IndexCode; runnerId?: number | null }) => client.post<{ horse: VirtualHorse }>(`${base}/${id}/formfav`, target),
     unlink: (id: string) => client.post<{ horse: VirtualHorse }>(`${base}/${id}/formfav/remove`, {}),
@@ -204,7 +208,7 @@ export function useVirtualApis() {
 /** Where a tracked horse opens (race-data horses too: one tracked list). */
 export const virtualHorsePath = (mode: VirtualMode, id: string) =>
   mode === "personal" ? `/my-racing?tab=virtual&horse=${id}` : `/workspace/virtual?horse=${id}`;
-/** Public horses → race horses, to find a US or Canada race horse to track. */
+/** Public horses → race horses, to find a US race horse to track. */
 export const RACE_HORSES_PATH = "/my-racing?tab=virtual&vtab=public&vshow=race";
 
 export const SOURCE_LABELS: Record<VirtualSource, string> = {
@@ -213,8 +217,8 @@ export const SOURCE_LABELS: Record<VirtualSource, string> = {
   manual: "Added by hand",
   formfav: "Race data",
 };
-/** Stayblz tracks and shows race data for the United States and Canada only ("US"/"USA", "CA"/"CAN", any case). */
-export const isNorthAmerica = (country: string | null | undefined) => !!country && ["us", "ca", "usa", "can"].includes(country.trim().toLowerCase());
+/** Stayblz tracks and shows race data for the United States only ("US"/"USA", any case). */
+export const isNorthAmerica = (country: string | null | undefined) => isUsRacingCountry(country) && !!country?.trim();
 
 /** Details race data keeps up to date (and locks) while a horse is linked. */
 export const LOCKED_BY_RACE_DATA = "Trainer, sire, dam, sex, foaling year and breed come from race data while the horse is linked.";

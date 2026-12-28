@@ -1,3 +1,5 @@
+import { isCanadianTrack } from "../components/stayblz-data/usRacing";
+
 const FEATURED = "featured";
 
 export type LiveBroadcast = {
@@ -166,7 +168,9 @@ function asLiveTrack(raw: unknown): LiveBroadcast | null {
 export function broadcastsFromStatus(body: unknown): LiveBroadcast[] {
   if (!body || typeof body !== "object") return [];
   const status = body as TvStatusLite;
-  const liveRows = Array.isArray(status.live) ? status.live.map(asLiveTrack).filter((row): row is LiveBroadcast => !!row) : [];
+  const liveRows = Array.isArray(status.live)
+    ? status.live.map(asLiveTrack).filter((row): row is LiveBroadcast => !!row && !isCanadianTrack(null, row.track || row.name))
+    : [];
   const featuredOn = status.featured === true || (status.state === "live" && status.featured !== false && liveRows.length === 0);
   const out: LiveBroadcast[] = [];
   if (featuredOn) {

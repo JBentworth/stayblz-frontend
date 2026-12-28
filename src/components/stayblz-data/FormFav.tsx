@@ -33,11 +33,11 @@ import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { RaceMoneyPills } from "./RaceMoneyPills";
 import AiLaunch from "../../ai/AiLaunch";
 import { usDistance } from "./usDistance";
+import { isUsTrack } from "./usRacing";
 import LiveTvPill from "../tv/LiveTvPill";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import {
   CODES,
-  COUNTRIES,
   MIN_DAYS,
   ZONES,
   meetingWindow,
@@ -45,13 +45,12 @@ import {
   clock,
   listParam,
   listValue,
-  regionName,
   savedRacingNote,
   type StatsTarget,
 } from "./formfavUi";
 
 /**
- * Stayblz Data (FormFav, US + Canada): Meeting (meetings → race form, predictions, results), Horses (A–Z) and Stats
+ * Stayblz Data (FormFav, United States): Meeting (meetings → race form, predictions, results), Horses (A–Z) and Stats
  * (jockeys / trainers A–Z), all through our server. Each view's filters live in the URL.
  */
 
@@ -143,17 +142,8 @@ function meetingWord(count: number) {
   return count === 1 ? "meeting" : "meetings";
 }
 
-function meetingCountry(country: string | null | undefined) {
-  const value = (country ?? "").trim().toLowerCase();
-  if (value === "usa" || value === "us") return "us";
-  if (value === "can" || value === "ca") return "ca";
-  return value;
-}
-
-function meetingInCountries(meeting: Meeting, countries: string[]) {
-  const country = meetingCountry(meeting.country);
-  if (!country) return countries.length === 2;
-  return countries.includes(country);
+function meetingInUs(meeting: Meeting) {
+  return isUsTrack(meeting);
 }
 
 function meetingPanelKey(meeting: Meeting) {
@@ -215,8 +205,8 @@ function MeetingsView({
   const queryTo = !custom ? horizon : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap ? rawTo : queryFrom;
   const codes = listParam(params.get("codes"), CODES);
   const zones = listParam(params.get("tz"), ZONES);
-  const countries = listParam(params.get("country"), COUNTRIES);
-  const narrowed = codes.length < CODES.length || zones.length < ZONES.length || countries.length < COUNTRIES.length;
+  const countries = ["us"] as const;
+  const narrowed = codes.length < CODES.length || zones.length < ZONES.length;
   const [filter, setFilter] = useState("");
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
@@ -289,7 +279,7 @@ function MeetingsView({
   const loadKey = meetingsLoadKey(query, restoring, featuresUsable, featuresFallbackReady);
   const meetings = useTimedLoad(
     loadKey,
-    (signal, meta) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal, meta.retry),
+    (signal, meta) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries: [...countries] }, signal, meta.retry),
     [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
@@ -309,8 +299,8 @@ function MeetingsView({
   const error = meetings.error;
 
   const countryMeetings = useMemo(
-    () => (data?.meetings ?? []).filter((meeting) => meetingInCountries(meeting, countries)),
-    [data, countries],
+    () => (data?.meetings ?? []).filter(meetingInUs),
+    [data],
   );
   const availableDates = useMemo(() => {
     const dates = new Set<string>();
@@ -467,7 +457,6 @@ function MeetingsView({
         </div>
         <Toggles label="Code" options={CODES} value={codes} onChange={(v) => set({ codes: listValue(v, CODES) })} />
         <Toggles label="Day by" options={ZONES} value={zones} onChange={(v) => set({ tz: listValue(v, ZONES) })} />
-        <Toggles label="Country" options={COUNTRIES} value={countries} onChange={(v) => set({ country: listValue(v, COUNTRIES) })} />
         <label className="cm-search">
           <Icon.Search />
           <input
@@ -635,7 +624,7 @@ function MeetingHead({
       <div className="sd-ff-meeting-main">
         {onOpen ? (
           <button type="button" className="sd-ff-meeting-toggle" onClick={onOpen}>
-            <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
+            <span className="sd-ff-kicker">{code ?? "Meeting"}</span>
             <strong className="sd-title">{title}</strong>
             <span className="sd-facts">
               {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
@@ -646,7 +635,7 @@ function MeetingHead({
           </button>
         ) : (
           <div className="sd-ff-meeting-toggle is-static">
-            <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
+            <span className="sd-ff-kicker">{code ?? "Meeting"}</span>
             <strong className="sd-title">{title}</strong>
             <span className="sd-facts">
               {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}

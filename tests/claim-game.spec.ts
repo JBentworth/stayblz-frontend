@@ -187,7 +187,7 @@ test("free Claim Game opens without a $99 paywall", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Top 20 Picks" })).toBeVisible();
   await page.getByRole("button", { name: "What's included" }).click();
   await expect(page.getByRole("heading", { name: "What's Included in Claim Game", level: 2 })).toBeVisible();
-  await expect(page.getByText("Daily US & Canada Entries & Results Scan")).toBeVisible();
+  await expect(page.getByText("Daily US Entries & Results Scan")).toBeVisible();
   await themesAndWidths(page);
 });
 
@@ -256,7 +256,7 @@ test("complimentary access skips the paywall", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Unlock Claim Game" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Add a card or bank account" })).toHaveCount(0);
   await page.getByRole("button", { name: "What's included" }).click();
-  await expect(page.getByRole("heading", { name: "Daily US & Canada Entries & Results Scan", level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Daily US Entries & Results Scan", level: 3 })).toBeVisible();
   await expect(page.locator(".cg-copy").filter({ hasText: "Claim Game is free right now while we refine it." })).toBeVisible();
   await expect(page.locator(".cg-price")).toHaveCount(0);
   await themesAndWidths(page);

@@ -28,19 +28,19 @@ function meetingsBody(url: URL) {
   for (let date = from; date <= to; date = new Date(Date.parse(date + "T12:00:00Z") + 86400000).toISOString().slice(0, 10)) {
     out.push(
       { date, raceCode: "gallops", timezone: "America/Los_Angeles", track: "Santa Anita Park", slug: "santa-anita", country: "us", abandoned: false, races: [meetingRace(3), meetingRace(1), meetingRace(2)] },
-      { date, raceCode: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", abandoned: false, races: [{ ...meetingRace(1), name: "Woodbine Maiden" }] },
+      { date, raceCode: "gallops", timezone: "America/New_York", track: "Keeneland", slug: "keeneland", country: "us", abandoned: false, races: [{ ...meetingRace(1), name: "Keeneland Maiden" }] },
     );
   }
   return { from, to, partial: false, meetings: out };
 }
 
 function raceBody(track: string, number: number) {
-  const name = track === "woodbine" ? "Woodbine Maiden" : NAMES[number];
-  const runner = track === "woodbine" ? "Northern Star" : RUNNERS[number];
+  const name = track === "keeneland" ? "Keeneland Maiden" : NAMES[number];
+  const runner = track === "keeneland" ? "Northern Star" : RUNNERS[number];
   return {
     form: {
       date: today(),
-      track: track === "woodbine" ? "Woodbine" : "Santa Anita Park",
+      track: track === "keeneland" ? "Keeneland" : "Santa Anita Park",
       raceNumber: number,
       raceName: name,
       distance: "1200m",
@@ -212,11 +212,11 @@ test("SB-089: a standalone single-race card hides prev/next", async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   await mock(page);
   await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Woodbine/ }).first().click();
-  await page.getByRole("button", { name: /R1 Woodbine Maiden/ }).click();
+  await page.getByRole("button", { name: /Keeneland/ }).first().click();
+  await page.getByRole("button", { name: /R1 Keeneland Maiden/ }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Woodbine Maiden" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Keeneland Maiden" })).toBeVisible();
   await expect(dialog.getByTestId("race-nav")).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
-  await expect(dialog.getByRole("heading", { name: "Woodbine Maiden" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Keeneland Maiden" })).toBeVisible();
 });

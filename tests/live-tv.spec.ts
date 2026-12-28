@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const CH_LA = "UCalamitosLive000000001";
-const CH_WB = "UCwoodbineLive0000000001";
+const CH_WB = "UCkeenelandLive000000001";
 
 const today = () => {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -15,7 +15,7 @@ const LIVE = {
   featured: false,
   live: [
     { channelId: CH_LA, channelName: "Los Alamitos Race Course", track: "Los Alamitos", videoId: "LIVEvideo01", title: "Race 4", startedAt: "2026-12-20T01:00:00Z", viewers: 500 },
-    { channelId: CH_WB, channelName: "Woodbine", track: "Woodbine", videoId: "WBlive00001", title: "Autumn Mile", startedAt: "2026-12-20T00:30:00Z", viewers: 80 },
+    { channelId: CH_WB, channelName: "Keeneland", track: "Keeneland", videoId: "WBlive00001", title: "Autumn Mile", startedAt: "2026-12-20T00:30:00Z", viewers: 80 },
   ],
 };
 
@@ -28,18 +28,18 @@ const overview = () => {
     updatedAt: new Date().toISOString(),
     coverage: { from: day, to: day },
     tracks: [
-      { slug: "woodbine", name: "Woodbine", country: "ca", codes: ["gallops"] },
+      { slug: "keeneland", name: "Keeneland", country: "us", codes: ["gallops"] },
       { slug: "aqueduct", name: "Aqueduct", country: "us", codes: ["gallops"] },
     ],
     counts: { meetingsToday: 2, racesToday: 2, resultsToday: 0, stakesAhead: 1 },
     upcoming: [
       { date: day, code: "gallops", timezone: "America/New_York", country: "us", track: "Aqueduct", slug: "aqueduct", raceNumber: 2, raceName: "Evening Sprint", raceClass: "Maiden Claiming", distance: "1207m", startTime: start, runners: 8, stakes: false },
-      { date: day, code: "gallops", timezone: "America/New_York", country: "ca", track: "Woodbine", slug: "woodbine", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", distance: "1609m", startTime: start, runners: 8, stakes: true },
+      { date: day, code: "gallops", timezone: "America/New_York", country: "us", track: "Keeneland", slug: "keeneland", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", distance: "1609m", startTime: start, runners: 8, stakes: true },
     ],
     results: [],
     stakes: {
       upcoming: [
-        { date: day, code: "gallops", timezone: "America/New_York", country: "ca", track: "Woodbine", slug: "woodbine", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", distance: "1609m", startTime: start, runners: 8, stakes: true },
+        { date: day, code: "gallops", timezone: "America/New_York", country: "us", track: "Keeneland", slug: "keeneland", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", distance: "1609m", startTime: start, runners: 8, stakes: true },
       ],
       results: [],
     },
@@ -62,7 +62,7 @@ const raceWatch = () => ({
       race: {
         starts: 3, wins: 1, places: 3, trainer: "B. Cox", jockey: "K. Lee",
         lastStart: null,
-        nextEntry: { date: today(), track: "Woodbine", slug: "woodbine", country: "ca", code: "gallops", timezone: "America/New_York", raceNumber: 5, startTime: new Date(Date.now() + 40 * 60_000).toISOString() },
+        nextEntry: { date: today(), track: "Keeneland", slug: "keeneland", country: "us", code: "gallops", timezone: "America/New_York", raceNumber: 5, startTime: new Date(Date.now() + 40 * 60_000).toISOString() },
         recent: [],
       },
     },
@@ -187,13 +187,13 @@ test("live TV pills use real broadcasts and open the matching stream", async ({ 
   await expect(nav.getByRole("link", { name: "Stayblz TV (live)" })).toBeVisible();
 
   const hero = page.locator(".gd-spot");
-  await expect(hero.getByRole("link", { name: "Live on Stayblz TV: Woodbine" })).toBeVisible();
+  await expect(hero.getByRole("link", { name: "Live on Stayblz TV: Keeneland" })).toBeVisible();
   await expect(page.locator(".gd-spot-races").getByRole("link", { name: /Live on Stayblz TV/ })).toHaveCount(0);
-  await expect(page.locator(".gd-spot-card").filter({ hasText: "Your entries" }).getByRole("link", { name: "Live on Stayblz TV: Woodbine" })).toBeVisible();
+  await expect(page.locator(".gd-spot-card").filter({ hasText: "Your entries" }).getByRole("link", { name: "Live on Stayblz TV: Keeneland" })).toBeVisible();
 
-  await hero.getByRole("link", { name: "Live on Stayblz TV: Woodbine" }).click();
+  await hero.getByRole("link", { name: "Live on Stayblz TV: Keeneland" }).click();
   await expect(page).toHaveURL(/\/tv\?/);
-  await expect(page).toHaveURL(/stream=UCwoodbineLive0000000001/);
+  await expect(page).toHaveURL(/stream=UCkeenelandLive000000001/);
   await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /WBlive00001/);
 });
 
@@ -339,94 +339,25 @@ test("Today's card matches a combined NYRA live label", async ({ page }) => {
   await expect(page.locator(".tvg-today").getByRole("link", { name: "Belmont Runner, horse profile" })).toBeVisible();
 });
 
-test("Today's card matches a combined Woodbine · Mohawk live label", async ({ page }) => {
-  const day = today();
-  const soon = new Date(Date.now() + 25 * 60_000).toISOString();
+test("Stayblz TV hides Canadian live tracks", async ({ page }) => {
   await mockApp(page);
   await page.route("**/api/tv/status", (route) =>
     route.fulfill({
       json: {
         state: "live",
-        title: "Mohawk harness card",
+        title: "Race 4",
         startsAt: null,
         featured: false,
         live: [
-          {
-            channelId: CH_WB,
-            channelName: "Woodbine",
-            track: "Woodbine · Mohawk",
-            videoId: "WBlive00001",
-            title: "Mohawk harness card",
-            startedAt: "2026-12-26T16:00:00Z",
-            viewers: 80,
-          },
+          { channelId: CH_LA, channelName: "Los Alamitos Race Course", track: "Los Alamitos", videoId: "LIVEvideo01", title: "Race 4", startedAt: "2026-12-20T01:00:00Z", viewers: 500 },
+          { channelId: "UCwoodbineLive0000000001", channelName: "Woodbine", track: "Woodbine", videoId: "WBlive00001", title: "Autumn Mile", startedAt: "2026-12-20T00:30:00Z", viewers: 80 },
         ],
-      },
-    }),
-  );
-  await page.route("**/api/stayblz-data/formfav/meetings**", (route) =>
-    route.fulfill({
-      json: {
-        from: day,
-        to: day,
-        partial: false,
-        meetings: [
-          {
-            date: day,
-            raceCode: "gallops",
-            timezone: "America/New_York",
-            track: "Woodbine",
-            slug: "woodbine",
-            country: "ca",
-            abandoned: false,
-            races: [{ number: 1, name: "Woodbine Maiden", distance: "6f", raceClass: "MAIDEN", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 }],
-          },
-          {
-            date: day,
-            raceCode: "harness",
-            timezone: "America/New_York",
-            track: "Woodbine Mohawk Park",
-            slug: "woodbine-mohawk-park",
-            country: "ca",
-            abandoned: false,
-            races: [
-              { number: 1, name: "Mohawk Pace", distance: "1m", raceClass: "PACE", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
-              { number: 2, name: "Mohawk Trot", distance: "1m", raceClass: "TROT", abandoned: false, startTime: soon, timezone: "America/New_York", runners: 2 },
-            ],
-          },
-        ],
-      },
-    }),
-  );
-  await page.route("**/api/stayblz-data/formfav/race**", (route) =>
-    route.fulfill({
-      json: {
-        form: {
-          date: day,
-          track: "Woodbine Mohawk Park",
-          raceNumber: 1,
-          raceName: "Mohawk Pace",
-          distance: "1609m",
-          condition: "Fast",
-          weather: "Clear",
-          raceClass: "PACE",
-          abandoned: false,
-          startTime: soon,
-          timezone: "America/New_York",
-          prizeMoney: "18000",
-          purse: 18000,
-          claimingPrice: null,
-          numberOfRunners: 1,
-          runners: [{ number: 1, name: "Mohawk Runner", jockey: "A. Driver", trainer: "B. Trainer", sire: "Sire One", dam: "Dam One", form: "1-2-3", mlOdds: "5-2", scratched: false, badges: [] }],
-        },
-        predictions: null,
-        results: null,
       },
     }),
   );
   await page.goto("/tv");
-  await expect(page.locator(".tvg-today").getByRole("heading", { name: "Woodbine Mohawk Park", exact: true })).toBeVisible();
-  await expect(page.locator(".tvg-today").getByRole("link", { name: "Mohawk Runner, horse profile" })).toBeVisible();
+  await expect(page.getByText("Los Alamitos").first()).toBeVisible();
+  await expect(page.getByText("Woodbine")).toHaveCount(0);
 });
 
 test("Today's card stays off when the live track has no meeting", async ({ page }) => {
@@ -445,7 +376,7 @@ test("live TV surfaces fit phone, tablet, and desktop in light and dark", async 
     for (const width of [390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto("/dashboard");
-      await expect(page.getByRole("link", { name: "Live on Stayblz TV: Woodbine" }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: "Live on Stayblz TV: Keeneland" }).first()).toBeVisible();
       await noOverflow(page);
       await page.goto("/stayblz-data");
       const liveCard = page.locator(".sd-ff-meeting").filter({ hasText: "Los Alamitos" });

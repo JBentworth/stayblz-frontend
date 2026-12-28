@@ -1,4 +1,5 @@
 import { api } from "../../api";
+import { isUsTrack } from "./usRacing";
 
 /** Stayblz Data Results archive from backend PR #208. Signed in. Hidden unless /api/features sends resultsArchive. */
 
@@ -114,14 +115,36 @@ const qs = (o: Record<string, string | undefined>) => {
   return p.toString();
 };
 
+function usResultsList(body: ResultsList): ResultsList {
+  const days = (body.days ?? [])
+    .map((day) => {
+      const tracks = (day.tracks ?? []).filter((track) => isUsTrack(track));
+      return {
+        ...day,
+        tracks,
+        trackCount: tracks.length,
+        raceCount: tracks.reduce((sum, track) => sum + (track.raceCount || track.races?.length || 0), 0),
+      };
+    })
+    .filter((day) => day.tracks.length > 0);
+  return { ...body, days };
+}
+
 export const resultsArchive = {
   list: (q: { from?: string; to?: string }, signal?: AbortSignal) =>
-    api.get<ResultsList>(`/api/stayblz-data/results?${qs({ from: q.from, to: q.to })}`, { signal, timeoutMs: 20_000 }),
+    api.get<ResultsList>(`/api/stayblz-data/results?${qs({ from: q.from, to: q.to })}`, { signal, timeoutMs: 20_000 }).then(usResultsList),
   track: (date: string, slug: string, signal?: AbortSignal) =>
-    api.get<ResultTrack & { date: string }>(`/api/stayblz-data/results/${encodeURIComponent(date)}/${encodeURIComponent(slug)}`, {
-      signal,
-      timeoutMs: 20_000,
-    }),
+    api
+      .get<ResultTrack & { date: string }>(`/api/stayblz-data/results/${encodeURIComponent(date)}/${encodeURIComponent(slug)}`, {
+        signal,
+        timeoutMs: 20_000,
+      })
+      .then((track) => {
+        if (!isUsTrack(track)) throw new Error("That track is not listed.");
+        return track;
+      }),
   search: (q: string, signal?: AbortSignal) =>
-    api.get<ResultSearch>(`/api/stayblz-data/results/search?${qs({ q })}`, { signal, timeoutMs: 20_000 }),
+    api
+      .get<ResultSearch>(`/api/stayblz-data/results/search?${qs({ q })}`, { signal, timeoutMs: 20_000 })
+      .then((body) => ({ ...body, results: (body.results ?? []).filter((hit) => isUsTrack(hit)) })),
 };

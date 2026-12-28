@@ -356,10 +356,10 @@ export default function Dashboard() {
       : race.error
         ? `${race.error}${data ? " Showing the last race data loaded." : ""}`
         : !data
-          ? "Loading US & Canada race data…"
+          ? "Loading US race data…"
           : data.building
             ? "Race data is loading on the server for the first time…"
-            : `US & Canada race data${updated ? ` · Updated ${updated}` : ""}`;
+            : `US race data${updated ? ` · Updated ${updated}` : ""}`;
   const trackOptions = data?.tracks ?? [];
 
   return (
@@ -510,7 +510,7 @@ export default function Dashboard() {
             id="racing-desk"
             number={number}
             title="Entries & results"
-            subtitle="US & Canada race cards and results"
+            subtitle="US race cards and results"
             link={deskAll}
           >
             <div className="gd-racing-top">
@@ -544,7 +544,7 @@ export default function Dashboard() {
               <div className="gd-race-links">
                 {[
                   ["/stayblz-data", "Meetings", "Race cards, form and results"],
-                  ["/stayblz-data?tab=horses", "Horses", "Every US & Canada horse A–Z"],
+                  ["/stayblz-data?tab=horses", "Horses", "Every US horse A–Z"],
                   ["/stayblz-data?tab=stats", "Jockeys & trainers", "30-day stats"],
                 ].map(([to, title, sub]) => (
                   <Link key={to} to={to} className="gd-tile">
@@ -574,7 +574,7 @@ export default function Dashboard() {
           <Section key={id} id="leaderboard" number={number} title="Leaders" subtitle="Horses, jockeys and trainers" link="/stayblz-data?tab=stats">
             <div className="gd-panel-toolbar">
               {seg<LeaderView>(["horses", "jockeys", "trainers"], LEADER_LABELS, leader, setLeader, "Leaderboard view")}
-              <span>By wins · US &amp; Canada, last 30 days</span>
+              <span>By wins · US, last 30 days</span>
             </div>
             {leaderTable()}
           </Section>
@@ -630,7 +630,7 @@ export default function Dashboard() {
               <p className="gd-empty">{empty}</p>
             )}
             <p className="gd-footnote">
-              From US &amp; Canada results over the last 30 days (two runs or more). Form shows the latest finish first.
+              From US results over the last 30 days (two runs or more). Form shows the latest finish first.
             </p>
           </Section>
               );
@@ -774,7 +774,7 @@ export default function Dashboard() {
               <span className="gd-chip gd-chip-warn">Preview</span>
             </div>
             <p>
-              Race data covers the United States and Canada: about the last
+              Race data covers the United States: about the last
               30 days and the next 2, updated every 30 minutes. Race videos,
               past performance reports and betting pools are not available yet.
             </p>

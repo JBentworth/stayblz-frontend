@@ -39,7 +39,7 @@ export default function RaceDataPanel({
     <section className="vs-live vs-racedata" aria-label="Race data">
       <div className="vs-block-head">
         <h3>
-          Race data <small>{codeLabel(data.code)} · US and Canada race cards</small>
+          Race data <small>{codeLabel(data.code)} · US race cards</small>
         </h3>
         <span className="vs-followers">{data.followers} following on Stayblz</span>
       </div>

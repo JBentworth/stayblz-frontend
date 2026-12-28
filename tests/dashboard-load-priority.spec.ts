@@ -108,5 +108,5 @@ test("returning to dashboard reuses the last race overview without a blank loadi
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page.locator(".gd-stage")).toContainText("Autumn Mile");
   await expect(page.getByText("Loading race data…")).toHaveCount(0);
-  await expect(page.getByText("Loading US & Canada race data…")).toHaveCount(0);
+  await expect(page.getByText("Loading US race data…")).toHaveCount(0);
 });

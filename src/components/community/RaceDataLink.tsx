@@ -91,7 +91,7 @@ export default function RaceDataLink({ horse, onChange }: { horse: HorseDetail; 
       {!link ? (
         <>
           <p className="cm-muted">
-            Is {horse.name} racing in the US or Canada? Link it to its race-data horse: its details and race records then update
+            Is {horse.name} racing in the US? Link it to its race-data horse: its details and race records then update
             from the race cards, and you get alerts when it's entered, scratched or has run.
           </p>
           <button type="button" className="cm-btn cm-btn-primary" onClick={() => setLinking(true)}>

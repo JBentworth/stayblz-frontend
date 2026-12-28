@@ -10,15 +10,12 @@ export const CODES: { value: RaceCode; key: string; label: string }[] = [
   { value: "harness", key: "harness", label: "Harness" },
   { value: "greyhounds", key: "greyhounds", label: "Greyhounds" },
 ];
-/** FormFav decides which racing falls on a date by the time zone; Stayblz covers North America. */
+/** FormFav decides which racing falls on a date by the time zone; Stayblz covers United States racing. */
 export const ZONES: { value: Zone; key: string; label: string }[] = [
   { value: "America/New_York", key: "ny", label: "New York" },
   { value: "America/Los_Angeles", key: "la", label: "Los Angeles" },
 ];
-export const COUNTRIES: { value: Country; key: string; label: string }[] = [
-  { value: "us", key: "us", label: "United States" },
-  { value: "ca", key: "ca", label: "Canada" },
-];
+export const COUNTRIES: { value: Country; key: string; label: string }[] = [{ value: "us", key: "us", label: "United States" }];
 /** Longest day range one search covers (the server's limit too). */
 export const MAX_SPAN = 7;
 export const MIN_DAYS = -30;

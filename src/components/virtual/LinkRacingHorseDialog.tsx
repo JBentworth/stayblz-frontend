@@ -5,7 +5,6 @@ import { TopLayer } from "../community/HorseShare";
 import { dateLabel, ordinal } from "../racing/format";
 import { formFav, type HorseRow, type IndexCode } from "../stayblz-data/formfavApi";
 import { codeLabel } from "../stayblz-data/FormFavLists";
-import { regionName } from "../stayblz-data/formfavUi";
 import { olderHorseFacts, useOlderHorses } from "../stayblz-data/OlderResults";
 import type { OlderHorse } from "../stayblz-data/formfavApi";
 
@@ -62,7 +61,7 @@ export default function LinkRacingHorseDialog({
     const c = new AbortController();
     const t = window.setTimeout(() => {
       formFav
-        .horses({ offset: 0, limit: 12, q: text, codes: codeKey.split(",").filter(Boolean) as IndexCode[], countries: ["us", "ca"] }, c.signal)
+        .horses({ offset: 0, limit: 12, q: text, codes: codeKey.split(",").filter(Boolean) as IndexCode[], countries: ["us"] }, c.signal)
         .then((r) => g === generation.current && setRows(r.records))
         .catch((e) => g === generation.current && !c.signal.aborted && setError(e instanceof Error ? e.message : "Race data couldn't be searched."));
     }, 300);
@@ -92,7 +91,7 @@ export default function LinkRacingHorseDialog({
           <p className="vs-muted">{note}</p>
           <label className="vs-field">
             <span>Racing horse's name</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} data-autofocus placeholder="Search US and Canada race data" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} data-autofocus placeholder="Search US race data" />
           </label>
           {saveError && (
             <p className="form-error" role="alert">
@@ -107,7 +106,7 @@ export default function LinkRacingHorseDialog({
             <p className="vs-muted">Type at least 2 letters.</p>
           ) : rows.length === 0 ? (
             <p className="vs-muted" role="status">
-              No horse by that name raced or was entered in the US or Canada in the last 30 days.
+              No horse by that name raced or was entered in the US in the last 30 days.
               {debounced.length >= 3 ? " Older horses are below." : " Type 3 letters or more to search older horses."}
             </p>
           ) : (
@@ -119,7 +118,7 @@ export default function LinkRacingHorseDialog({
                     <span className="vs-result-text">
                       <strong>{h.name}</strong>
                       <small>
-                        {[listName(h.code), h.countries.map(regionName).join(" · "), h.trainer && `Trainer ${h.trainer}`].filter(Boolean).join(" · ")}
+                        {[listName(h.code), h.trainer && `Trainer ${h.trainer}`].filter(Boolean).join(" · ")}
                       </small>
                       <small>
                         {[

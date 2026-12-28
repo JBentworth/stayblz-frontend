@@ -9,7 +9,7 @@ type Benefit = {
 
 const BENEFITS: Benefit[] = [
   {
-    title: "Daily US & Canada Entries & Results Scan",
+    title: "Daily US Entries & Results Scan",
     body: "Every upcoming claiming and optional-claiming card is scanned each morning and organized by claiming price tier.",
     tags: [
       { label: "$50k+" },

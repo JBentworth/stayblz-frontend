@@ -197,7 +197,7 @@ export function HorsePage() {
             <>
               <FollowButtons target="horse" id={horse.id} name={horse.name} />
               <button type="button" className="btn btn-quiet" onClick={() => setSharing(true)}>Share</button>
-              {/* Virtual Stayblz tracks United States and Canada horses only (the server refuses the rest). */}
+              {/* Virtual Stayblz tracks United States horses only (the server refuses the rest). */}
               {isNorthAmerica(horse.country) && <AddToVirtualButton target={{ racingHorseId: horse.id }} name={horse.name} />}
             </>
           ) : undefined

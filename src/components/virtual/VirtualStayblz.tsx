@@ -283,7 +283,7 @@ function VirtualHorseList({
         <div className="vs-empty">
           <h3>No horses tracked yet</h3>
           <p>
-            Add a horse from <strong>Public horses</strong> (members' horses and US and Canada race horses), from a horse shared in Feeds,
+            Add a horse from <strong>Public horses</strong> (members' horses and US race horses), from a horse shared in Feeds,
             or type one in by hand.
           </p>
         </div>

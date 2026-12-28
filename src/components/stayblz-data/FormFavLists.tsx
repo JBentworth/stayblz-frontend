@@ -12,7 +12,7 @@ import { RaceDialog } from "./formfavDialogs";
 import HorseProfileBody from "./HorseProfileBody";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
 import { Career } from "./CareerLookup";
-import { COUNTRIES, Toggles, listParam, listValue, n, pct, regionName, savedRacingNote, type StatsTarget } from "./formfavUi";
+import { Toggles, listParam, listValue, n, pct, savedRacingNote, type StatsTarget } from "./formfavUi";
 import PagedList from "./PagedList";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
@@ -20,7 +20,7 @@ import type { OlderHorse } from "./formfavApi";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /**
- * Stayblz Data → Horses and Stats: A–Z lists, 20 per scroll, built on our server from FormFav's US/Canada race cards
+ * Stayblz Data → Horses and Stats: A–Z lists, 20 per scroll, built on our server from FormFav's US race cards
  * (about the last 30 days and the next 1–2; lib/formFavIndex.ts in the backend).
  */
 
@@ -104,7 +104,7 @@ function Coverage({
 }) {
   if (!meta) return null;
   const to = latestEntryDate && latestEntryDate > meta.coverage.to ? latestEntryDate : meta.coverage.to;
-  const source = entriesOn ? `${noun} from US and Canada race cards and upcoming entries` : `${noun} from US and Canada race cards`;
+  const source = entriesOn ? `${noun} from US race cards and upcoming entries` : `${noun} from US race cards`;
   return (
     <p className="sd-ff-coverage" role="note">
       {savedRacingNote(meta) ? (
@@ -127,7 +127,7 @@ function Coverage({
 
 export function HorsesView({ params, set, onStats }: { params: URLSearchParams; set: Set_; onStats: (t: StatsTarget) => void }) {
   const codes = listParam(params.get("hcodes"), LIST_CODES);
-  const countries = listParam(params.get("hcountry"), COUNTRIES);
+  const countries = ["us"] as const;
   // The header search links here with ?q= (fills the search) and ?horse=&hcode= (opens that horse). With ?older=<runner
   // id> the horse is one only FormFav knows (not raced here since Oct 26): its FormFav profile opens instead.
   const linkQ = params.get("q") ?? "";
@@ -203,7 +203,6 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
           <input type="search" value={q} maxLength={60} placeholder="Search horses by name" aria-label="Search horses" onChange={(e) => setQ(e.target.value)} />
         </label>
         <Toggles label="Code" options={LIST_CODES} value={codes} onChange={(v) => set({ hcodes: listValue(v, LIST_CODES) })} />
-        <Toggles label="Country" options={COUNTRIES} value={countries} onChange={(v) => set({ hcountry: listValue(v, COUNTRIES) })} />
       </div>
       <Coverage
         meta={meta}
@@ -215,7 +214,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
       <EntryMatches query={query} onStatus={setEntryStatus} />
       <PagedList<HorseRow, ListPage<HorseRow>>
         key={`horses|${codes}|${countries}|${query}|${attempt}`}
-        load={(offset, signal) => formFav.horses({ offset, limit: PAGE_SIZE, q: query, codes, countries }, signal)}
+        load={(offset, signal) => formFav.horses({ offset, limit: PAGE_SIZE, q: query, codes, countries: [...countries] }, signal)}
         onPage={setMeta}
         idOf={(h) => `${h.code}|${h.name}`}
         noun="horses"
@@ -227,8 +226,8 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
             : query.length >= 3
               ? entriesOn
                 ? "No upcoming entry or last-30-day start matched that name. Older horses are listed below."
-                : "Not in the last 30 days of US and Canada racing. Older horses are listed below."
-              : "Try another name, code or country. Type 3 letters or more to search older horses too."
+                : "Not in the last 30 days of US racing. Older horses are listed below."
+              : "Try another name or code. Type 3 letters or more to search older horses too."
         }
         render={(h) => <HorseCard horse={h} onOpen={() => setOpen({ name: h.name, code: h.code })} />}
       />
@@ -374,7 +373,7 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
   return (
     <button type="button" className="sd-card gx-glass sd-ff-row" onClick={onOpen}>
       <span className="sd-track">
-        {horse.countries.map(regionName).join(" · ")} · {codeLabel(horse.code)}
+        {codeLabel(horse.code)}
       </span>
       <strong className="sd-title">{horse.name}</strong>
       <HorsePedigreeLine horse={horse} />
@@ -439,7 +438,7 @@ type Kind = "jockey" | "trainer";
 export function PeopleView({ params, set, onStats }: { params: URLSearchParams; set: Set_; onStats: (t: StatsTarget) => void }) {
   const kind: Kind = params.get("kind") === "trainer" ? "trainer" : "jockey";
   const codes = listParam(params.get("pcodes"), LIST_CODES);
-  const countries = listParam(params.get("pcountry"), COUNTRIES);
+  const countries = ["us"] as const;
   const { q, setQ, query } = useSearch();
   const [meta, setMeta] = useState<ListMeta | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -461,13 +460,12 @@ export function PeopleView({ params, set, onStats }: { params: URLSearchParams; 
           <input type="search" value={q} maxLength={60} placeholder={`Search ${noun} by name`} aria-label={`Search ${noun}`} onChange={(e) => setQ(e.target.value)} />
         </label>
         <Toggles label="Code" options={LIST_CODES} value={codes} onChange={(v) => set({ pcodes: listValue(v, LIST_CODES) })} />
-        <Toggles label="Country" options={COUNTRIES} value={countries} onChange={(v) => set({ pcountry: listValue(v, COUNTRIES) })} />
       </div>
       <Coverage meta={meta} noun={kind === "jockey" ? "Jockeys and drivers" : "Trainers"} onRefresh={() => setAttempt((a) => a + 1)} />
       <PagedList<PersonRow, ListPage<PersonRow>>
         key={`${kind}|${codes}|${countries}|${query}|${attempt}`}
         load={async (offset, signal) => {
-          const page = await formFav.people(kind, { offset, limit: PAGE_SIZE, q: query, codes, countries }, signal);
+          const page = await formFav.people(kind, { offset, limit: PAGE_SIZE, q: query, codes, countries: [...countries] }, signal);
           return { ...page, records: mergePersonRows(page.records) };
         }}
         onPage={setMeta}
@@ -478,8 +476,8 @@ export function PeopleView({ params, set, onStats }: { params: URLSearchParams; 
           meta?.building
             ? "The list fills in as the last 30 days are read. Try Refresh in a minute."
             : query.length >= 3
-              ? `Not in the last 30 days of US and Canada racing. Older ${noun} are listed below.`
-              : `Try another name, code or country. Type 3 letters or more to search older ${noun} too.`
+              ? `Not in the last 30 days of US racing. Older ${noun} are listed below.`
+              : `Try another name or code. Type 3 letters or more to search older ${noun} too.`
         }
         render={(p) => (
           <PersonCard person={p} onOpen={() => onStats({ kind, name: p.name, summary: p, code: codes.length === 1 ? codes[0] : undefined })} />

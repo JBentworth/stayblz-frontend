@@ -10,7 +10,7 @@ import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 export { olderHorseFacts };
 
 /**
- * Horses and people not in the last 30 days of US/Canada race data: first the Stayblz race history (kept for a year,
+ * Horses and people not in the last 30 days of US race data: first the Stayblz race history (kept for a year,
  * from Oct 26 2026), then FormFav's search (older horses: FormFav's profile only; people: country not confirmed).
  * Shown under the A–Z lists once a search has 3+ letters, and in the Virtual Stayblz add/link dialogs.
  */
@@ -64,14 +64,14 @@ export function OlderHorses({
     <section className="sd-older" aria-label="Older horses">
       <header className="sd-older-head">
         <h3>Older horses</h3>
-        <p>Not raced in the US or Canada in the last 30 days. {HISTORY_NOTE}</p>
+        <p>Not raced in the US in the last 30 days. {HISTORY_NOTE}</p>
       </header>
       {error ? (
         <p className="cm-error" role="status">{error}</p>
       ) : rows === null ? (
         <p className="sd-muted" role="status">Searching older records…</p>
       ) : rows.length === 0 ? (
-        <p className="sd-muted" role="status">No older US or Canada horse called “{q.trim()}”.</p>
+        <p className="sd-muted" role="status">No older US horse called “{q.trim()}”.</p>
       ) : (
         <div className="cm-grid sd-grid">
           {rows.map((h) => (
@@ -97,7 +97,7 @@ export function OlderPeople({ kind, q, onOpen }: { kind: "jockey" | "trainer"; q
     <section className="sd-older" aria-label={`Older ${noun}`}>
       <header className="sd-older-head">
         <h3>Older {noun}</h3>
-        <p>Not seen in US or Canada racing in the last 30 days. Where a person rides is not confirmed, so those are marked.</p>
+        <p>Not seen in US racing in the last 30 days. Where a person rides is not confirmed, so those are marked.</p>
       </header>
       {error ? (
         <p className="cm-error" role="status">{error}</p>
@@ -142,7 +142,7 @@ export function OlderHorseDialog({ horse, onClose }: { horse: OlderHorse; onClos
           {[horse.lastDate ? `Last raced ${longDay(horse.lastDate)}` : "No recent race date", horse.starts ? `${horse.starts} career starts` : null].filter(Boolean).join(" · ")}
         </p>
         <p className="sd-muted">
-          Not raced in the US or Canada since Stayblz started keeping results (Oct 26, 2026), so there are no race-by-race results. Track it to get
+          Not raced in the US since Stayblz started keeping results (Oct 26, 2026), so there are no race-by-race results. Track it to get
           an alert when it's entered again.
         </p>
         <AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code, runnerId: horse.runnerId ?? null } }} name={horse.name} />

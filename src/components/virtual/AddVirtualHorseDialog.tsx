@@ -68,7 +68,7 @@ export default function AddVirtualHorseDialog({
           {(
             [
               ["stayblz", "Stayblz horses"],
-              ["racing", "US & Canada racing"],
+              ["racing", "US racing"],
               ["manual", "Enter by hand"],
             ] as const
           ).map(([key, label]) => (
@@ -156,7 +156,7 @@ function StayblzSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Public
 }
 
 const CODE_LABEL: Record<IndexCode, string> = { gallops: "Gallops", harness: "Harness" };
-const COUNTRY_LABEL: Record<string, string> = { us: "United States", ca: "Canada" };
+const COUNTRY_LABEL: Record<string, string> = { us: "United States" };
 const shortDay = (iso: string) => fmtDay(iso, { month: "short", day: "numeric" });
 
 /**
@@ -178,7 +178,7 @@ function RaceDataSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Horse
     const c = new AbortController();
     setError("");
     formFav
-      .horses({ offset: 0, limit: 20, q, codes: ["gallops", "harness"], countries: ["us", "ca"] }, c.signal)
+      .horses({ offset: 0, limit: 20, q, codes: ["gallops", "harness"], countries: ["us"] }, c.signal)
       .then((r) => !c.signal.aborted && setHorses(Array.isArray(r.records) ? r.records : []))
       .catch((e) => !c.signal.aborted && setError(e instanceof Error ? e.message : "Race data couldn't be searched."));
     return () => c.abort();
@@ -186,7 +186,7 @@ function RaceDataSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Horse
   return (
     <div className="vs-search">
       <label className="vs-field">
-        <span>Search US and Canada race cards (last 30 days and upcoming; older horses too)</span>
+        <span>Search US race cards (last 30 days and upcoming; older horses too)</span>
         <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="At least 2 letters" maxLength={60} data-autofocus />
       </label>
       {error ? (
@@ -197,7 +197,7 @@ function RaceDataSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Horse
         <p className="vs-muted" aria-busy="true">Searching…</p>
       ) : horses.length === 0 ? (
         <p className="vs-muted">
-          No horse called “{q}” raced or was entered in the US or Canada in the last 30 days.
+          No horse called “{q}” raced or was entered in the US in the last 30 days.
           {q.length >= 3 ? " Older horses are below; or enter it by hand." : " You can enter it by hand instead."}
         </p>
       ) : (

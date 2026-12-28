@@ -21,7 +21,7 @@ export default function TrackMenu({
     ...(value && !tracks.some((track) => track.slug === value) ? [{ slug: value, label: value }] : []),
     ...tracks.map((track) => ({
       slug: track.slug,
-      label: `${track.name || track.slug}${track.country ? ` (${track.country.toUpperCase()})` : ""}`,
+      label: `${track.name || track.slug}`,
     })),
   ];
   const current = options.find((option) => option.slug === value)?.label ?? "All tracks";

@@ -10,7 +10,7 @@ type Tab = "meeting" | "horses" | "stats";
 type Mode = "entries" | "results";
 
 /**
- * /stayblz-data (Explore → Stayblz Data): FormFav racing for the United States and Canada — Meeting (meetings, race
+ * /stayblz-data (Explore → Stayblz Data): FormFav racing for the United States — Meeting (meetings, race
  * form, predictions, results), Horses (A–Z) and Stats (jockeys and trainers A–Z). components/stayblz-data/FormFav.tsx.
  * The Equibase Races / Horses tabs are hidden (components/stayblz-data/EquibaseTabs.tsx).
  */
@@ -64,7 +64,7 @@ export default function StayblzData() {
             Entries &amp; Results<span>.</span>
           </h1>
           <p>
-            Racing in the United States and Canada: meetings, race form, results and model predictions, every horse A–Z, and jockey
+            Racing in the United States: meetings, race form, results and model predictions, every horse A–Z, and jockey
             and trainer stats. Stayblz Racing Data.
           </p>
         </div>

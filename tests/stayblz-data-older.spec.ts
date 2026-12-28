@@ -112,7 +112,7 @@ test("Horses: an older FormFav horse shows its profile and career, and can be tr
   await page.getByLabel("Search horses").fill("kissin");
   const older = page.getByRole("region", { name: "Older horses" });
   await expect(older.getByRole("button", { name: /Kissin Perfect/ })).toBeVisible();
-  await expect(older).toContainText("FormFav profile");
+  await expect(older).toContainText("Race profile");
   await expect(older).toContainText("Kiss My Hocks – Perfect Practice");
   await expect(page.getByText("Older horses are listed below.")).toBeVisible();
   expect(requests.some((r) => r.startsWith("/api/stayblz-data/formfav/older?kind=horse&q=kissin&codes=gallops%2Charness"))).toBe(true);
@@ -139,8 +139,8 @@ test("Horses: a horse from the Stayblz history opens with its stored runs", asyn
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Old Timer", level: 2 }).first()).toBeVisible();
   expect(requests.some((r) => r.startsWith("/api/stayblz-data/formfav/horse?") && new URLSearchParams(r.split("?")[1]).get("name") === "Old Timer")).toBe(true);
-  await expect(dialog).toContainText("Not raced in the US or Canada in the last 30 days");
-  await expect(dialog).toContainText("Stayblz history since");
+  await expect(dialog).toContainText("Not raced in the US in the last 30 days");
+  await expect(dialog).toContainText("Aqueduct");
   await expect(dialog.getByRole("row").nth(1)).toContainText("1st");
 });
 
@@ -149,18 +149,18 @@ test("Stats: older jockeys, one only FormFav knows (country not confirmed, no st
   await page.goto("/stayblz-data?tab=stats");
   await page.getByLabel("Search jockeys").fill("canales");
   const older = page.getByRole("region", { name: "Older jockeys and drivers" });
-  await expect(older).toContainText("country not confirmed");
+  await expect(older).toContainText("Country not confirmed");
   await older.getByRole("button", { name: /Jesus Canales/ }).click();
   let dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("FormFav doesn't confirm where this person rides")).toBeVisible();
-  await expect(dialog.getByText("FormFav has no career stats for this person.")).toBeVisible();
+  await expect(dialog.getByText("Where this person rides is not confirmed")).toBeVisible();
+  await expect(dialog.getByText("No career stats are on file for this person.")).toBeVisible();
   expect(requests).toContain("/api/stayblz-data/formfav/jockey/Jesus%20Canales?older=1");
   await page.keyboard.press("Escape");
 
   await page.getByLabel("Search jockeys").fill("old j");
   await older.getByRole("button", { name: /Old Jockey/ }).click();
   dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Stayblz history (US & Canada)" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Stayblz history (US)" })).toBeVisible();
   await expect(dialog.getByText("FormFav doesn't confirm where this person rides")).toHaveCount(0);
   expect(requests).toContain("/api/stayblz-data/formfav/jockey/Old%20Jockey");
 });
@@ -197,7 +197,7 @@ test("header search finds older horses and racing records, and opens each where 
 
   await search.fill("kissin");
   const older = page.getByRole("group", { name: "Older race horses" });
-  await expect(older.getByRole("option", { name: /Kissin Perfect/ })).toContainText("FormFav profile");
+  await expect(older.getByRole("option", { name: /Kissin Perfect/ })).toContainText("Race profile");
   await expect(older.getByRole("option", { name: /Kissin Perfect/ })).toContainText("Kiss My Hocks – Perfect Practice");
   await expect(page.getByRole("group", { name: "Racing records" }).getByRole("option", { name: /Kissin Cousin/ })).toContainText("GB · Frankel – Cousin Kate");
   expect(requests).toContain("/api/stayblz-data/formfav/older?kind=horse&q=kissin&codes=gallops%2Charness");

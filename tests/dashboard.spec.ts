@@ -70,7 +70,7 @@ const sections = {
     },
   ],
 };
-// ── FormFav US/Canada race data (dashboard overview) and "Your horses" ───────────────────────────────────────────────
+// ── FormFav US race data (dashboard overview) and "Your horses" ───────────────────────────────────────────────
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayOffset = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
 const TODAY = dayOffset(0);
@@ -88,7 +88,7 @@ const raceRow = <T extends Record<string, unknown>>(o: T) => ({
   stakes: false,
   ...o,
 });
-const autumnMile = raceRow({ track: "Woodbine", slug: "woodbine", country: "ca", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", stakes: true, purse: 500000, claimingPrice: 10000 });
+const autumnMile = raceRow({ track: "Keeneland", slug: "keeneland", country: "us", raceNumber: 5, raceName: "Autumn Mile", raceClass: "Stakes", stakes: true, purse: 500000, claimingPrice: 10000 });
 const eveningSprint = raceRow({ track: "Aqueduct", slug: "aqueduct", raceNumber: 2, raceName: "Evening Sprint", distance: "1207m", raceClass: "Maiden Claiming", purse_usd: 36000, claiming_price: 25000 });
 const gotham = {
   ...raceRow({ date: YESTERDAY, track: "Aqueduct", slug: "aqueduct", raceNumber: 8, raceName: "Gotham Stakes (G3)", stakes: true, purseAmount: 75000, claimingPrice: 5000 }),
@@ -122,7 +122,7 @@ const overview = (track: string | null) => {
     coverage: { from: dayOffset(-29), to: dayOffset(2) },
     tracks: [
       { slug: "aqueduct", name: "Aqueduct", country: "us", codes: ["gallops"] },
-      { slug: "woodbine", name: "Woodbine", country: "ca", codes: ["gallops"] },
+      { slug: "keeneland", name: "Keeneland", country: "us", codes: ["gallops"] },
     ],
     counts: { meetingsToday: 2, racesToday: 18, resultsToday: 4, stakesAhead: 1 },
     upcoming: [eveningSprint, autumnMile].filter(on),
@@ -151,7 +151,7 @@ const raceWatch = {
       race: {
         starts: 3, wins: 1, places: 3, trainer: "B. Cox", jockey: "K. Lee",
         lastStart: start(YESTERDAY, 2),
-        nextEntry: { date: TODAY, track: "Woodbine", slug: "woodbine", country: "ca", code: "gallops", timezone: "America/New_York", raceNumber: 5, startTime: autumnMile.startTime },
+        nextEntry: { date: TODAY, track: "Keeneland", slug: "keeneland", country: "us", code: "gallops", timezone: "America/New_York", raceNumber: 5, startTime: autumnMile.startTime },
         recent: [{ date: YESTERDAY, position: 2, track: "Aqueduct", fieldSize: 9 }, { date: LONG_AGO, position: 3, track: "Aqueduct", fieldSize: 8 }],
       },
     },
@@ -185,7 +185,7 @@ const raceWatch = {
   ],
 };
 const raceDetail = {
-  form: { date: TODAY, track: "Woodbine", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, purse: 500000, claimingPrice: 10000, numberOfRunners: 2, runners: [
+  form: { date: TODAY, track: "Keeneland", raceNumber: 5, raceName: "Autumn Mile", distance: "1609m", condition: null, weather: null, raceClass: "Stakes", abandoned: false, startTime: autumnMile.startTime, timezone: "America/New_York", prizeMoney: null, purse: 500000, claimingPrice: 10000, numberOfRunners: 2, runners: [
     { number: 1, name: "Maple Leaf", jockey: "J. Ortiz", trainer: "M. Casse", weight: 122, claim: 5, claimingPrice: 8000, barrier: 1, age: 4, sex: "Colt", sire: null, dam: null, careerPrizeMoney: null, form: "121", last20Starts: null, scratched: false, stats: null, speedMap: null, classProfile: null, badges: [] },
   ] },
   predictions: null,
@@ -251,7 +251,7 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   });
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "US & Canada race data" }).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "US race data" }).first()).toBeVisible();
   await expect(page.locator(".gd-stage")).toContainText("Autumn Mile");
   await expect(page.locator(".gd-stage")).toContainText("Evening Sprint");
   await expect(
@@ -286,11 +286,11 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(desk).not.toContainText("1609m");
   // The track filter is sent to the server.
   await page.getByRole("combobox", { name: "Filter overview by track" }).click();
-  await page.getByRole("option", { name: /Woodbine/ }).click();
+  await page.getByRole("option", { name: /Keeneland/ }).click();
   await expect(desk.getByRole("button", { name: /Evening Sprint/ })).toHaveCount(0);
-  await expect.poll(() => overviewRequests.some((u) => new URL(u).searchParams.get("track") === "woodbine")).toBe(true);
+  await expect.poll(() => overviewRequests.some((u) => new URL(u).searchParams.get("track") === "keeneland")).toBe(true);
   await desk.getByRole("button", { name: /Autumn Mile/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Woodbine race 5" });
+  const dialog = page.getByRole("dialog", { name: "Keeneland race 5" });
   await expect(dialog).toContainText("Autumn Mile");
   await expect(dialog).toContainText("$500,000");
   await expect(dialog).not.toContainText("Claim");
@@ -335,14 +335,14 @@ test("a runner in the dashboard's race card opens the horse, with Track in Virtu
     horseRequests.push(new URL(route.request().url()).search);
     return route.fulfill({
       json: {
-        name: "Maple Leaf", code: "gallops", countries: ["ca"], starts: 2, wins: 1, places: 2, lastStart: null, nextEntry: null, jockey: "J. Ortiz", trainer: "M. Casse",
-        history: [{ date: TODAY, code: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", raceNumber: 5, raceName: "Autumn Mile", startTime: autumnMile.startTime, status: "pending", position: null, scratched: false, jockey: "J. Ortiz", trainer: "M. Casse" }],
+        name: "Maple Leaf", code: "gallops", countries: ["us"], starts: 2, wins: 1, places: 2, lastStart: null, nextEntry: null, jockey: "J. Ortiz", trainer: "M. Casse",
+        history: [{ date: TODAY, code: "gallops", timezone: "America/New_York", track: "Keeneland", slug: "keeneland", country: "us", raceNumber: 5, raceName: "Autumn Mile", startTime: autumnMile.startTime, status: "pending", position: null, scratched: false, jockey: "J. Ortiz", trainer: "M. Casse" }],
       },
     });
   });
   await page.goto("/dashboard");
   await page.locator("#racing-desk").getByRole("button", { name: /Autumn Mile/ }).click();
-  const race = page.getByRole("dialog", { name: "Woodbine race 5" });
+  const race = page.getByRole("dialog", { name: "Keeneland race 5" });
   await race.getByRole("button", { name: "Maple Leaf", exact: true }).click();
   const horse = page.getByRole("dialog", { name: "Maple Leaf" });
   await expect(horse.getByRole("heading", { name: "Maple Leaf", level: 2 })).toBeVisible();
@@ -351,7 +351,7 @@ test("a runner in the dashboard's race card opens the horse, with Track in Virtu
   await expect(horse.getByRole("button", { name: "Track in Virtual Stayblz" })).toBeVisible();
   // Its race opens the race card again.
   await horse.getByRole("row").nth(1).getByRole("button").click();
-  await expect(page.getByRole("dialog", { name: "Woodbine race 5" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Keeneland race 5" })).toBeVisible();
 });
 
 test("Your horses: entered first, result colours, New tag, filters and the right links", async ({ page }) => {
@@ -395,8 +395,8 @@ test("Your horses: entered first, result colours, New tag, filters and the right
   await panel.getByRole("button", { name: /^Tracked/ }).click();
   await expect(rows).toHaveCount(2);
 
-  await joe.getByRole("button", { name: /Woodbine R5/ }).click();
-  await expect(page.getByRole("dialog", { name: "Woodbine race 5" })).toBeVisible();
+  await joe.getByRole("button", { name: /Keeneland R5/ }).click();
+  await expect(page.getByRole("dialog", { name: "Keeneland race 5" })).toBeVisible();
 });
 
 test("a long Virtual Stayblz list stays one row, with the count and View all", async ({ page }) => {

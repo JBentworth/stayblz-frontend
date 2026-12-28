@@ -19,7 +19,7 @@ export const STAYBLZ_DATA_MEETINGS_TIMEOUT_MS = MEETINGS_TIMEOUT_MS;
 
 const DEFAULT_CODES = "gallops,harness,greyhounds";
 const DEFAULT_ZONES = "America/New_York,America/Los_Angeles";
-const DEFAULT_COUNTRIES = "us,ca";
+const DEFAULT_COUNTRIES = "us";
 
 function shiftIsoDate(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);

@@ -48,8 +48,8 @@ export type Suggestion =
 export const DIRECT_KINDS: Suggestion["kind"][] = ["person", "horse", "virtual", "race-horse", "older-horse", "published-horse", "entry-horse", "catalog"];
 
 /**
- * Members and their horses, plus everywhere else a horse is found: your Virtual Stayblz list, US & Canada race data
- * (last 30 days), older US & Canada horses (race history and FormFav profiles) and the earlier published racing records.
+ * Members and their horses, plus everywhere else a horse is found: your Virtual Stayblz list, US race data
+ * (last 30 days), older US horses (race history and FormFav profiles) and the earlier published racing records.
  */
 export type QuickResults = SearchResults & { virtual: VirtualHit[]; raceHorses: RaceHit[]; older: OlderHit[]; published: PublishedHit[]; catalog: CatalogSearchHit[]; entries: EntryHit[] };
 
@@ -352,8 +352,8 @@ export function SearchSuggestions({
       )}
 
       {raceHorses.length > 0 && (
-        <div className="gx-suggest-group" role="group" aria-label="Race horses, US and Canada">
-          <div className="gx-suggest-head"><Icon.Flag /> Race horses · US &amp; Canada</div>
+        <div className="gx-suggest-group" role="group" aria-label="Race horses, US">
+          <div className="gx-suggest-head"><Icon.Flag /> Race horses · US</div>
           {raceHorses.map((h) => {
             const i = indexOf("race-horse", `${h.code}|${h.name}`);
             return (

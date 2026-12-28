@@ -181,12 +181,12 @@ export default function HorseProfileBody({
         {horse ? (
           horse.inWindow === false ? (
             <p className="hp-facts">
-              Not raced in the US or Canada in the last 30 days
+              Not raced in the US in the last 30 days
               {horse.lastStart ? ` · last raced ${shortDay(horse.lastStart.date)}` : ""}
             </p>
           ) : (
             <p className="hp-facts">
-              Last 30 days in the US &amp; Canada: {horse.starts} starts · {horse.wins} wins · {horse.places} top 3
+              Last 30 days in the US: {horse.starts} starts · {horse.wins} wins · {horse.places} top 3
             </p>
           )
         ) : null}

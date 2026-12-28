@@ -1,3 +1,9 @@
+# US-only racing UI
+
+Before merge, main was 251761e60fb1c26f38ff729f4fb6be92fba18bf3. After a squash-merge, git revert -m 1 <squash-sha> restores Canada country toggles and mixed US/Canada track lists on Entries & Results, Stayblz Data, dashboard race data, Virtual Stayblz race horses, search, and Stayblz TV. No schema, flag, or production data change.
+
+Rollback SHA: 251761e60fb1c26f38ff729f4fb6be92fba18bf3.
+
 # Horse handoff duplicate sends and mobile sheet fixes
 
 Before merge, main was 782e6d78 (Multi-horse handoff V1 UI, #493). After a squash-merge, git revert <squash-sha> removes the Send horse sheet double-tap lock and Idempotency-Key, the check for an already-created handoff after a lost answer, the Phone / Email row width fix, and the horse photo fallback on Horse handoffs. No schema, flag, or production data change.

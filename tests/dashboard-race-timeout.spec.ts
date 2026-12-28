@@ -80,5 +80,5 @@ test("dashboard race data times out with Retry, and Overview copy stays consiste
   );
   await page.locator(".gd-toolbar").getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("Race data is taking too long to load.")).toHaveCount(0);
-  await expect(page.locator(".gd-toolbar")).toContainText("US & Canada race data");
+  await expect(page.locator(".gd-toolbar")).toContainText("US race data");
 });

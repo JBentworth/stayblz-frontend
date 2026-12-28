@@ -18,7 +18,7 @@ import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 const CODES = ["gallops", "harness", "greyhounds"] as const;
 const ZONES = ["America/New_York", "America/Los_Angeles"] as const;
-const COUNTRIES = ["us", "ca"] as const;
+const COUNTRIES = ["us"] as const;
 
 function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
   if (!meeting.slug) return null;

@@ -179,10 +179,10 @@ test("formFav.overview() starts without waiting for formFav.status() to resolve"
 
   await expect.poll(() => seen.includes("/api/stayblz-data/formfav/overview")).toBe(true);
   expect(seen).toContain("/api/stayblz-data/formfav/status");
-  await expect(page.locator(".gd-toolbar")).toContainText("Loading US & Canada race data…");
+  await expect(page.locator(".gd-toolbar")).toContainText("Loading US race data…");
 
   releaseStatus();
-  await expect(page.locator(".gd-toolbar")).toContainText("US & Canada race data");
+  await expect(page.locator(".gd-toolbar")).toContainText("US race data");
 });
 
 test("disabled FormFav status still shows that race data isn't available", async ({ page }) => {

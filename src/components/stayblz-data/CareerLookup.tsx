@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { RunnerStatsView } from "./formfavDialogs";
 import { formFav, type IndexCode } from "./formfavApi";
 
-/** FormFav's career stats for a horse found by name (FormFav's search needs 3+ letters; US and Canada horses only). */
+/** FormFav's career stats for a horse found by name (FormFav's search needs 3+ letters; US horses only). */
 export function Career({
   name,
   code,
@@ -27,7 +27,7 @@ export function Career({
       .searchRunners(name.trim().slice(0, 100), code, ctrl.signal)
       .then((r) => {
         if (ctrl.signal.aborted) return;
-        const home = r.results.filter((x) => x.id !== null && x.name?.toLowerCase() === name.toLowerCase() && /^(US|USA|CA|CAN)$/i.test(x.country ?? ""));
+        const home = r.results.filter((x) => x.id !== null && x.name?.toLowerCase() === name.toLowerCase() && /^(US|USA)$/i.test(x.country ?? "US"));
         const pick = home.sort((a, b) => (b.lastRaceDate ?? "").localeCompare(a.lastRaceDate ?? ""))[0];
         setState({ id: pick?.id ?? null, done: true, error: "" });
       })

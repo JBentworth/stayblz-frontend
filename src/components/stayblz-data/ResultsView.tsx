@@ -10,7 +10,8 @@ import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import { formFav, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
 import { RaceSexPill } from "./RaceMoneyPills";
 import { RaceDialog } from "./formfavDialogs";
-import { CODES, COUNTRIES, ZONES } from "./formfavUi";
+import { CODES, ZONES } from "./formfavUi";
+import { isUsTrack } from "./usRacing";
 import { usDistance } from "./usDistance";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import {
@@ -23,7 +24,6 @@ import {
 } from "./resultsApi";
 import {
   breedLabel,
-  countryLabel,
   formatRaceMargin,
   horseNameWithoutMargin,
   payoutFor,
@@ -382,7 +382,6 @@ function ResultsDays({
 
 function TrackCard({ track, onOpen }: { track: ResultTrack; onOpen: () => void }) {
   const breed = breedLabel(track.breed, track.raceCode);
-  const country = countryLabel(track.country);
   const strip = winnerStripText(track.winners);
   return (
     <button type="button" className="sd-results-card gx-glass" onClick={onOpen}>
@@ -390,7 +389,6 @@ function TrackCard({ track, onOpen }: { track: ResultTrack; onOpen: () => void }
         <strong className="sd-title">{track.track}</strong>
         <span className="sd-results-badges">
           {breed ? <span className="sd-results-badge">{breed}</span> : null}
-          {country ? <span className="sd-results-badge">{country}</span> : null}
         </span>
       </span>
       <span className="sd-facts">
@@ -438,7 +436,7 @@ function TrackDrillDown({
             <p className="sd-ff-kicker">{resultsDayHeading(date, today)}</p>
             <h2>{track.track}</h2>
             <p className="sd-facts">
-              {[breedLabel(track.breed, track.raceCode), countryLabel(track.country), `${track.raceCount} ${track.raceCount === 1 ? "race" : "races"}`]
+              {[breedLabel(track.breed, track.raceCode), `${track.raceCount} ${track.raceCount === 1 ? "race" : "races"}`]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -594,7 +592,7 @@ function FallbackResults() {
           to: today,
           codes: CODES.map((c) => c.value),
           zones: ZONES.map((z) => z.value),
-          countries: COUNTRIES.map((c) => c.value),
+          countries: ["us"],
         },
         signal,
       ),
@@ -605,6 +603,7 @@ function FallbackResults() {
     const map = new Map<string, Meeting[]>();
     for (const meeting of meetings.data?.meetings ?? []) {
       if (meeting.date > today) continue;
+      if (!isUsTrack(meeting)) continue;
       const rows = map.get(meeting.date);
       if (rows) rows.push(meeting);
       else map.set(meeting.date, [meeting]);
@@ -666,7 +665,6 @@ function FallbackResults() {
                             <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
                             <span className="sd-results-badges">
                               {breedLabel(null, meeting.raceCode) ? <span className="sd-results-badge">{breedLabel(null, meeting.raceCode)}</span> : null}
-                              {countryLabel(meeting.country) ? <span className="sd-results-badge">{countryLabel(meeting.country)}</span> : null}
                             </span>
                           </span>
                           <span className="sd-facts">

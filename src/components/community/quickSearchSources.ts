@@ -10,9 +10,9 @@ export { dedupeEntryHits, entryHitsFromBody, entryPageFromBody, entrySubtitle, h
 
 /**
  * The header search's extra places (boss, 2026-11-29: "one search … it should pull up where the horse is in the data"):
- * US & Canada race data (Entries & Results → Horses) and your own Virtual Stayblz list, next to members and their horses.
+ * US race data (Entries & Results → Horses) and your own Virtual Stayblz list, next to members and their horses.
  * Each place can fail on its own: the others still show.
- * Older horses too (boss, 2026-11-30: "all the horses … even the old horse data"): US/Canada horses out of the 30-day
+ * Older horses too (boss, 2026-11-30: "all the horses … even the old horse data"): US horses out of the 30-day
  * window (Stayblz race history, then FormFav's profiles) and the earlier published racing records (/racing/horses/:id).
  */
 export type RaceHit = { name: string; code: IndexCode; countries: string[]; starts: number; wins: number; to: string; sire?: string; dam?: string; damSire?: string };
@@ -75,7 +75,7 @@ export async function searchHorseFollowState(name: string, code: IndexCode, sign
 }
 
 export async function searchRaceHorses(text: string, signal: AbortSignal): Promise<RaceHit[]> {
-  const page = await formFav.horses({ offset: 0, limit: 4, q: text, codes: ["gallops", "harness"], countries: ["us", "ca"] }, signal);
+  const page = await formFav.horses({ offset: 0, limit: 4, q: text, codes: ["gallops", "harness"], countries: ["us"] }, signal);
   return page.records.slice(0, 4).map((h) => ({
     name: h.name,
     code: h.code,
@@ -86,7 +86,7 @@ export async function searchRaceHorses(text: string, signal: AbortSignal): Promi
   }));
 }
 
-/** Not raced in US/Canada in the last 30 days. Uses FormFav's search too, so it shares the same allowance. */
+/** Not raced in the US in the last 30 days. Uses FormFav's search too, so it shares the same allowance. */
 export async function searchOlderHorses(text: string, signal: AbortSignal): Promise<OlderHit[]> {
   const r = await formFav.olderHorses(text, ["gallops", "harness"], signal);
   return (Array.isArray(r.records) ? r.records : []).slice(0, 4).map((h) => ({

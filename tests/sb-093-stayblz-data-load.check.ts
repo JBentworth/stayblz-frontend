@@ -54,7 +54,7 @@ test("SB-093: buildDefaultMeetingsPrefetchPath matches default 7-day and entries
   assert.equal(normal.searchParams.get("to"), "2027-01-02");
   assert.equal(normal.searchParams.get("race_codes"), "gallops,harness,greyhounds");
   assert.equal(normal.searchParams.get("timezones"), "America/New_York,America/Los_Angeles");
-  assert.equal(normal.searchParams.get("countries"), "us,ca");
+  assert.equal(normal.searchParams.get("countries"), "us");
 
   const ahead = new URL(buildDefaultMeetingsPrefetchPath("2026-12-27", true), "http://stayblz.local");
   assert.equal(ahead.searchParams.get("from"), "2026-12-27");

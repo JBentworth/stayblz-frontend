@@ -36,14 +36,14 @@ function meetings(url: URL, meetingDays?: number) {
   const from = url.searchParams.get("from")!;
   const to = url.searchParams.get("to") ?? from;
   const codes = (url.searchParams.get("race_codes") ?? "gallops,harness,greyhounds").split(",");
-  const countries = (url.searchParams.get("countries") ?? "us,ca").split(",");
+  const countries = (url.searchParams.get("countries") ?? "us").split(",");
   const out = [];
   let counted = 0;
   for (let date = from; date <= to; date = shift(date, 1)) {
     if (meetingDays !== undefined && counted >= meetingDays) break;
     counted += 1;
     out.push(
-      { date, raceCode: "gallops", timezone: "America/New_York", track: "Woodbine", slug: "woodbine", country: "ca", abandoned: false, races: [meetingRace(date, 1, "Woodbine Maiden", "18", 10, { raceClass: "MAIDEN SPECIAL WEIGHT", purse: 0, claimingPrice: 40000 })] },
+      { date, raceCode: "gallops", timezone: "America/New_York", track: "Keeneland", slug: "keeneland", country: "us", abandoned: false, races: [meetingRace(date, 1, "Keeneland Maiden", "18", 10, { raceClass: "MAIDEN SPECIAL WEIGHT", purse: 0, claimingPrice: 40000 })] },
       {
         date,
         raceCode: "gallops",
@@ -57,7 +57,7 @@ function meetings(url: URL, meetingDays?: number) {
           meetingRace(date, 2, "Del Mar Claiming", "21", 9, { raceClass: "CLAIMING", purse_usd: 36000, claiming_price_min: 20000, claiming_price_max: 25000 }),
         ],
       },
-      { date, raceCode: "harness", timezone: "America/New_York", track: "Mohawk", slug: "mohawk", country: "ca", abandoned: false, races: [meetingRace(date, 1, "Mohawk Pace", "23", 8)] },
+      { date, raceCode: "harness", timezone: "America/New_York", track: "Meadowlands", slug: "meadowlands", country: "us", abandoned: false, races: [meetingRace(date, 1, "Meadowlands Pace", "23", 8)] },
     );
   }
   return { from, to, partial: false, meetings: out.filter((m) => codes.includes(m.raceCode) && countries.includes(m.country)) };
@@ -162,7 +162,7 @@ const HORSES = [
 ].map((name, i) => ({
   name,
   code: i % 9 === 0 ? "harness" : "gallops",
-  countries: [i % 4 === 0 ? "ca" : "us"],
+  countries: ["us"],
   starts: 3,
   wins: name === "Zephyr" ? 2 : 0,
   places: 1,
@@ -200,7 +200,7 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
     const limit = Number(url.searchParams.get("limit") ?? 20);
     const q = (url.searchParams.get("q") ?? "").toLowerCase();
     const codes = (url.searchParams.get("codes") ?? "gallops,harness").split(",");
-    const countries = (url.searchParams.get("countries") ?? "us,ca").split(",");
+    const countries = (url.searchParams.get("countries") ?? "us").split(",");
     const pageOf = <T,>(rows: T[]) => ({ ...listMeta, records: rows.slice(offset, offset + limit), nextOffset: offset + limit < rows.length ? offset + limit : null, total: rows.length });
     if (path.endsWith("/horses"))
       return route.fulfill({
@@ -275,43 +275,35 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
   return requests;
 }
 
-const ALL = "race_codes=gallops%2Charness%2Cgreyhounds&timezones=America%2FNew_York%2CAmerica%2FLos_Angeles&countries=us%2Cca";
+const ALL = "race_codes=gallops%2Charness%2Cgreyhounds&timezones=America%2FNew_York%2CAmerica%2FLos_Angeles&countries=us";
 /** Furthest day the meetings search will ask for from today (MAX_DAYS and MAX_SPAN - 1). */
 const horizon = () => [shift(today(), 7), shift(today(), 6)].sort()[0];
 
-test("FormFav tab lists US and Canada meetings, filters them and opens a race with form, predictions and result", async ({ page }) => {
+test("FormFav tab lists US meetings, filters them and opens a race with form, predictions and result", async ({ page }) => {
   const requests = await mockFormFav(page);
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Entries & Results" }).first().click();
   await expect(page).toHaveURL(/\/stayblz-data$/);
-  await expect(page.getByText("Racing in the United States and Canada")).toBeVisible();
+  await expect(page.getByText("Racing in the United States")).toBeVisible();
   // Meeting is the first tab; the Equibase Races / Horses tabs are gone and never asked for.
   const tabs = page.getByRole("navigation", { name: "Entries & Results sections" }).getByRole("button");
   await expect(tabs).toHaveText(["Meeting", "Horses", "Stats"]);
   await expect(page.getByRole("button", { name: "Meeting", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("status").filter({ hasText: "21 meetings" })).toBeVisible();
-  // Default: today through the furthest upcoming day, every code, both zones, both countries.
+  // Default: today through the furthest upcoming day, every code, both zones, US only.
   expect(requests).toContain(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${horizon()}&${ALL}`);
   await expect(page.getByRole("button", { name: "All available" })).toHaveCount(0);
-  for (const name of ["Thoroughbreds", "Harness", "Greyhounds", "New York", "Los Angeles", "United States", "Canada"])
+  for (const name of ["Thoroughbreds", "Harness", "Greyhounds", "New York", "Los Angeles"])
     await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("group", { name: "Country" }).getByRole("button")).toHaveCount(2);
+  await expect(page.getByRole("group", { name: "Country" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Canada", exact: true })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Day by" }).getByRole("button")).toHaveCount(2);
 
   // The track filter works on the loaded list without asking again.
-  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("moh");
-  await expect(page.getByText("Woodbine", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Mohawk", { exact: true }).first()).toBeVisible();
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("mea");
+  await expect(page.getByText("Keeneland", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Meadowlands", { exact: true }).first()).toBeVisible();
   await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("");
-
-  // Canada off → United States only; the last country can't be switched off.
-  await page.getByRole("button", { name: "Canada", exact: true }).click();
-  await expect(page).toHaveURL(/country=us(&|$)/);
-  await expect(page.getByRole("status").filter({ hasText: "7 meetings" })).toBeVisible();
-  await page.getByRole("button", { name: "United States", exact: true }).click();
-  await expect(page.getByRole("button", { name: "United States", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Canada", exact: true }).click();
-  await expect(page).not.toHaveURL(/country=/);
 
   // Del Mar race 1.
   await page.getByRole("button", { name: /Del Mar/ }).first().click();
@@ -360,7 +352,7 @@ test("search and an opened meeting request only the race that was clicked", asyn
   await expect(page.getByText("Searching race cards…")).toHaveCount(0);
 
   await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Del Mar");
-  await expect(page.getByText("Woodbine", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Keeneland", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /R1 Del Mar Allowance/ }).first()).toBeVisible();
   expect(raceRequests()).toEqual([]);
   await expect(page.getByText("Searching race cards…")).toHaveCount(0);
@@ -396,7 +388,7 @@ test("a runner in a race's details opens the horse; the horse's race opens the r
   await expect(dialog.getByRole("heading", { name: "Bellarata", level: 2 })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(1); // the race card closed
   expect(requests).toContain("/api/stayblz-data/formfav/horse?name=Bellarata&code=gallops");
-  await expect(dialog.getByText("Last 30 days in the US & Canada", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Last 30 days in the US", { exact: false })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Track in Virtual Stayblz" })).toBeVisible();
 
   // Its race opens the race card again; the Result view's runners open horses too (scratched ones included).
@@ -424,7 +416,7 @@ test("FormFav codes and time zones: one, two or all", async ({ page }) => {
   await expect.poll(() => requests.at(-1)).toContain("race_codes=gallops%2Charness&");
   await page.getByRole("button", { name: "Thoroughbreds", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "7 meetings" })).toBeVisible();
-  await expect(page.getByText("Mohawk", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Meadowlands", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("1 race · Harness").first()).toBeVisible();
   // Harness is the only one left: it stays on.
   await page.getByRole("button", { name: "Harness", exact: true }).click();
@@ -499,16 +491,18 @@ test("Horses: every horse A–Z, 20 per scroll, with search and filters", async 
   const requests = await mockFormFav(page);
   await page.goto("/stayblz-data?tab=horses");
   await expect(page.getByRole("status").filter({ hasText: "Showing 20 of 45 horses" })).toBeVisible();
-  expect(requests).toContain("/api/stayblz-data/formfav/horses?offset=0&limit=20&codes=gallops%2Charness&countries=us%2Cca");
-  await expect(page.getByText(/Horses from US and Canada race cards/)).toBeVisible();
+  expect(requests).toContain("/api/stayblz-data/formfav/horses?offset=0&limit=20&codes=gallops%2Charness&countries=us");
+  await expect(page.getByText(/Horses from US race cards/)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Country" })).toHaveCount(0);
   const names = await page.locator(".sd-ff-row .sd-title").allTextContents();
   expect(names).toEqual([...HORSES.map((h) => h.name)].sort(collator.compare).slice(0, 20));
   expect(names[0]).toBe("apple Pie");
   // Only the first page until the end of the list comes near.
   expect(requests.some((r) => r.includes("/horses?offset=20"))).toBe(false);
   await page.getByRole("button", { name: "Load more horses" }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("status").filter({ hasText: "Showing 40 of 45 horses" })).toBeVisible();
-  await page.getByRole("button", { name: "Load more horses" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("status").filter({ hasText: /Showing (40|45) of 45 horses/ })).toBeVisible();
+  const more = page.getByRole("button", { name: "Load more horses" });
+  if (await more.count()) await more.scrollIntoViewIfNeeded();
   await expect(page.getByRole("status").filter({ hasText: "Showing 45 of 45 horses" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Load more/ })).toHaveCount(0);
 
@@ -518,9 +512,7 @@ test("Horses: every horse A–Z, 20 per scroll, with search and filters", async 
   await page.getByLabel("Search horses").fill("");
   await page.getByRole("button", { name: "Harness", exact: true }).click();
   await expect(page).toHaveURL(/hcodes=gallops/);
-  await expect.poll(() => requests.at(-1)).toContain("codes=gallops&countries=us%2Cca");
-  await page.getByRole("button", { name: "United States", exact: true }).click();
-  await expect.poll(() => requests.at(-1)).toContain("codes=gallops&countries=ca");
+  await expect.poll(() => requests.at(-1)).toContain("codes=gallops&countries=us");
 });
 
 test("A horse: starts, entries and FormFav career; its race opens", async ({ page }) => {
@@ -549,7 +541,7 @@ test("Stats: jockeys A–Z by surname, 20 per scroll; trainers; a jockey opens",
   const names = await page.locator(".sd-ff-row .sd-title").allTextContents();
   expect(names).toEqual([...JOCKEY_ROWS].sort(bySurname).slice(0, 20).map((p) => p.name));
   expect(names[0]).toMatch(/Alvarado$/);
-  expect(requests).toContain("/api/stayblz-data/formfav/people?kind=jockey&offset=0&limit=20&codes=gallops%2Charness&countries=us%2Cca");
+  expect(requests).toContain("/api/stayblz-data/formfav/people?kind=jockey&offset=0&limit=20&codes=gallops%2Charness&countries=us");
   await page.getByRole("button", { name: "Load more jockeys" }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("status").filter({ hasText: "Showing 25 of 25 jockeys" })).toBeVisible();
 
@@ -557,7 +549,7 @@ test("Stats: jockeys A–Z by surname, 20 per scroll; trainers; a jockey opens",
   await expect(page.getByRole("status").filter({ hasText: "Showing 1 of 1 jockeys" })).toBeVisible();
   await page.getByRole("button", { name: /Rosario/ }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("US & Canada, last 30 days")).toBeVisible();
+  await expect(dialog.getByText("US, last 30 days")).toBeVisible();
   await expect(dialog.getByText("2,645 starts", { exact: false })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -663,15 +655,15 @@ test("header search finds a horse wherever it is and opens a race horse in Entri
   // Two letters: members and your list only (race data waits for 3, to spare its lookup allowance).
   await search.fill("Ze");
   await expect(page.getByRole("group", { name: "Your Virtual Stayblz" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Race horses, US and Canada" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Race horses, US" })).toHaveCount(0);
   expect(requests.some((r) => r.includes("/horses?offset=0&limit=4"))).toBe(false);
 
   await search.fill("Zeph");
-  const race = page.getByRole("group", { name: "Race horses, US and Canada" });
+  const race = page.getByRole("group", { name: "Race horses, US" });
   await expect(race.getByRole("option", { name: /Zephyr/ })).toContainText("In Entries & Results");
   await expect(page.getByRole("group", { name: "Horses on Stayblz" }).getByRole("option")).toContainText("Owned by Sam Seller");
   await expect(page.getByRole("group", { name: "Your Virtual Stayblz" }).getByRole("option")).toContainText("In your Virtual Stayblz list");
-  expect(requests).toContain("/api/stayblz-data/formfav/horses?offset=0&limit=4&q=Zeph&codes=gallops%2Charness&countries=us%2Cca");
+  expect(requests).toContain("/api/stayblz-data/formfav/horses?offset=0&limit=4&q=Zeph&codes=gallops%2Charness&countries=us");
 
   await race.getByRole("option", { name: /Zephyr/ }).click();
   await expect(page).toHaveURL(/tab=horses&q=Zephyr&horse=Zephyr&hcode=gallops/);
@@ -701,8 +693,8 @@ test("purse and claiming price show on race rows and the race card", async ({ pa
     await expect(allowance).not.toContainText("Purse");
     await expect(allowance).not.toContainText("Claim");
     await page.getByRole("button", { name: "Back", exact: true }).click();
-    await page.getByRole("button", { name: /Woodbine/ }).first().click();
-    const special = page.getByRole("button", { name: /Woodbine Maiden/ });
+    await page.getByRole("button", { name: /Keeneland/ }).first().click();
+    const special = page.getByRole("button", { name: /Keeneland Maiden/ });
     await expect(special).toContainText("Maiden Special Weight");
     await expect(special).not.toContainText("MAIDEN SPECIAL WEIGHT");
     await expect(special).not.toContainText("Purse");

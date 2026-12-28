@@ -42,6 +42,7 @@ import { pickLiveSource } from "../tv/liveBroadcasts";
 import TodayCard from "../components/tv/TodayCard";
 import { upNextHeading } from "../tv/upNextHeading";
 import type { RaceWhere } from "../components/stayblz-data/formfavApi";
+import { isCanadianTrack } from "../components/stayblz-data/usRacing";
 
 const WorkoutShelf = lazy(() => import("../components/tv/WorkoutRows").then((m) => ({ default: m.WorkoutShelf })));
 const HorseDialog = lazy(() => import("../components/stayblz-data/FormFavLists").then((m) => ({ default: m.HorseDialog })));
@@ -376,7 +377,10 @@ export default function StayblzTV() {
     try {
       const next = await api.get<TvStatus>("/api/tv/status");
       if (mine !== generation.current) return;
-      setStatus(next);
+      setStatus({
+        ...next,
+        live: (next.live ?? []).filter((row) => !isCanadianTrack(null, row.track || row.channelName)),
+      });
       setError("");
     } catch (e) {
       if (mine !== generation.current) return;

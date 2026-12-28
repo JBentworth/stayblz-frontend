@@ -80,7 +80,7 @@ export default function YourHorsesPanel({
   if (!all.length)
     return (
       <div className="gd-empty gd-yh-empty">
-        <p>No horses to show yet. Track US &amp; Canada racing horses in Virtual Stayblz, or link your own horses to race data.</p>
+        <p>No horses to show yet. Track US racing horses in Virtual Stayblz, or link your own horses to race data.</p>
         <div className="gd-yh-empty-links">
           <Link className="gd-btn" to={RACE_HORSES_PATH}>
             Find racing horses
@@ -207,7 +207,7 @@ export default function YourHorsesPanel({
                     </p>
                   )}
                   {h.race?.fromHistory && !lastInWindow && <p className="gd-yh-line gd-yh-muted">No runs in the last 30 days (last run from Stayblz history).</p>}
-                  {h.linked && !h.race && <p className="gd-yh-line gd-yh-muted">No US or Canada runs since Stayblz started keeping results.</p>}
+                  {h.linked && !h.race && <p className="gd-yh-line gd-yh-muted">No US runs since Stayblz started keeping results.</p>}
                 </div>
                 {h.race && (
                   <div className="gd-yh-side">
@@ -236,7 +236,7 @@ export default function YourHorsesPanel({
       )}
       {!collapsed && (
         <p className="gd-footnote">
-          Won, placed, and unplaced use the accent, gold, and grey marks. Race data: US &amp; Canada, last 30 days and the next 2.
+          Won, placed, and unplaced use the accent, gold, and grey marks. Race data: US, last 30 days and the next 2.
         </p>
       )}
       {share && (

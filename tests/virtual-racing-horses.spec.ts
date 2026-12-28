@@ -92,11 +92,11 @@ async function mockApp(page: Page, opts: { stables?: Row[] } = {}) {
       return route.fulfill({ json: { ...row(url.searchParams.get("name") ?? "", 0), history } });
     if (path.startsWith("/api/stayblz-data/formfav/")) return route.fulfill({ status: 503, json: { error: "FormFav data isn't available right now." } });
     // Racing pages: one horse from the (non-North-American) Racing API feed, one from the US.
-    const racing = /^\/api\/public\/racing\/horses\/(gb|us)$/.exec(path);
+    const racing = /^\/api\/public\/racing\/horses\/(gb|us|ca)$/.exec(path);
     if (racing)
       return route.fulfill({
         json: {
-          horse: { id: racing[1], name: racing[1] === "gb" ? "Galway Girl" : "Yankee Doodle", country: racing[1] === "gb" ? "GB" : "USA", foaled: 2022, sex: "filly", color: "", sire: "", dam: "", damSire: "", breeder: "", breed: "thoroughbred" },
+          horse: { id: racing[1], name: racing[1] === "gb" ? "Galway Girl" : racing[1] === "ca" ? "Northern Dancer" : "Yankee Doodle", country: racing[1] === "gb" ? "GB" : racing[1] === "ca" ? "CAN" : "USA", foaled: 2022, sex: "filly", color: "", sire: "", dam: "", damSire: "", breeder: "", breed: "thoroughbred" },
           stats: { starts: 0, wins: 0, places: 0, shows: 0, earnings: 0 },
           starts: [],
           workouts: [],
@@ -231,7 +231,7 @@ test("Public horses: members' and race horses from one search; Show narrows it a
   // Back to All: a filter chosen under Race horses no longer narrows the list.
   await page.getByRole("radio", { name: "All" }).click();
   await expect(cards).toHaveCount(3);
-  expect(calls.racing.at(-1)).not.toContain("tracking=1");
+  await expect(page.getByLabel("Tracking only")).toHaveCount(0);
 
   // My tracked horses: one list, the race horse with the others, no sections.
   await page.getByRole("tab", { name: "My tracked horses" }).click();
@@ -422,15 +422,15 @@ test("Public horses fits a 360 px phone without sideways scrolling, in each Show
   }
 });
 
-test("+ Add horse: racing horses come from US and Canada race data only and open in the tracked list", async ({ page }) => {
+test("+ Add horse: racing horses come from US race data only and open in the tracked list", async ({ page }) => {
   const { calls } = await mockApp(page);
   await page.goto("/my-racing?tab=virtual");
   await page.getByRole("button", { name: "+ Add horse" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a horse to Virtual Stayblz" });
   await expect(dialog.getByRole("tab", { name: "Racing data" })).toHaveCount(0);
-  await dialog.getByRole("tab", { name: "US & Canada racing" }).click();
-  await dialog.getByLabel(/Search US and Canada race cards/).fill("lucky");
-  await expect(dialog.getByText("Thoroughbred · United States · Trainer Bob Smith")).toBeVisible();
+  await dialog.getByRole("tab", { name: "US racing" }).click();
+  await dialog.getByLabel(/Search US race cards/).fill("lucky");
+  await expect(dialog.getByText("Gallops · United States · Trainer Bob Smith")).toBeVisible();
   expect(calls.searches.at(-1)).toBe("lucky");
   await dialog.getByRole("button", { name: "Add Lucky Star" }).click();
   await expect(dialog).toBeHidden();
@@ -439,10 +439,13 @@ test("+ Add horse: racing horses come from US and Canada race data only and open
   await expect(page.getByRole("button", { name: "← All tracked horses" })).toBeVisible();
 });
 
-test("racing horse pages offer tracking only for US and Canada horses", async ({ page }) => {
+test("racing horse pages offer tracking only for US horses", async ({ page }) => {
   await mockApp(page);
   await page.goto("/racing/horses/gb");
   await expect(page.getByRole("heading", { name: /Galway Girl/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Track in Virtual Stayblz" })).toHaveCount(0);
+  await page.goto("/racing/horses/ca");
+  await expect(page.getByRole("heading", { name: /Northern Dancer/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Track in Virtual Stayblz" })).toHaveCount(0);
   await page.goto("/racing/horses/us");
   await expect(page.getByRole("heading", { name: /Yankee Doodle/ })).toBeVisible();

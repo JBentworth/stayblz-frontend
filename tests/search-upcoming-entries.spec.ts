@@ -249,7 +249,7 @@ test("Chiringo stays in Race entries when the 30-day race horse row matches", as
   await expect(row).toContainText("Oaklawn Park · Sun Dec 27 · Race 5 · Post 14");
   await expect(row).toContainText("Last ran Oaklawn Park · Dec 18, 2026 · Finished 3rd");
   await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Race horses, US and Canada" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Race horses, US" })).toHaveCount(0);
   const name = row.locator("strong").first();
   const clipped = await name.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(clipped).toBeLessThanOrEqual(1);

@@ -158,7 +158,7 @@ function archiveDays() {
         raceCount: 2,
         tracks: [
           track("Parx Racing", "parx-racing", [chart(1, "Night Ops", "$7.10")]),
-          track("Woodbine", "woodbine", [chart(1, "Moira", "$3.80")], { country: "ca" }),
+          track("Tampa Bay Downs", "tampa-bay-downs", [chart(1, "Moira", "$3.80")], { country: "us" }),
         ],
       },
     ],
@@ -279,7 +279,7 @@ test("Entries stays the default and Results lists every track without a date pic
   await expect(page.getByRole("button", { name: /Meadowlands/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Los Alamitos/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Parx Racing/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Woodbine/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Tampa Bay Downs/ })).toBeVisible();
   await expect(page.getByText("R1 Bourbon Madness $4.06")).toBeVisible();
   await expect(page.getByRole("button", { name: /Belmont Park/ })).toContainText("2 races");
   await expect(page.getByRole("group", { name: "Day by" })).toHaveCount(0);
@@ -321,7 +321,7 @@ test("day pills, search, and track drill-down show full charts", async ({ page }
   await expect(red.locator("small")).toContainText("by ¾");
   await expect(page.locator(".sd-results-podium li", { hasText: "Red State" })).not.toContainText("by ¾");
   await expect(page.getByText("2 races")).toBeVisible();
-  await page.getByRole("button", { name: "Back to results" }).click();
+  await page.getByRole("button", { name: "Back to results", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 });
 
@@ -342,7 +342,7 @@ test("Results first page and race charts fit 390, 768, and 1440", async ({ page 
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/stayblz-data?view=results");
     await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Woodbine/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Tampa Bay Downs/ })).toBeVisible();
     await noOverflow(page);
     await page.screenshot({ path: `${ARTIFACTS}/results-list-${width}.png` });
     await page.screenshot({ path: `${ARTIFACTS}/results-list-${width}-full.png`, fullPage: true });
