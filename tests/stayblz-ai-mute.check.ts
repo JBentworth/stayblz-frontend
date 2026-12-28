@@ -43,6 +43,16 @@ function installBrowser() {
   };
   const win = globalThis as typeof globalThis & Record<string, unknown>;
   Object.defineProperty(globalThis, "window", { value: win, configurable: true });
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: async () => ({
+      ok: false,
+      status: 404,
+      headers: { get: () => "application/json" },
+      json: async () => ({ error: "Not found" }),
+      blob: async () => new Blob(),
+    }),
+  });
   Object.defineProperty(globalThis, "speechSynthesis", { value: speechSynthesis, configurable: true });
   Object.defineProperty(globalThis, "SpeechSynthesisUtterance", { value: SpeechSynthesisUtterance, configurable: true });
   Object.defineProperty(win, "speechSynthesis", { value: speechSynthesis, configurable: true });
@@ -94,7 +104,7 @@ test("muted speech never calls speechSynthesis.speak or the failure callback", a
   );
   queue.enqueue("The mare is due in April.");
   queue.flush("Claiming keeps the horse racing now.");
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(speech.isSpeechMuted(), true);
   assert.deepEqual(spoken, []);
   assert.equal(failed, 0);
@@ -113,7 +123,7 @@ test("sessionStorage mute blocks playback even if playback is attempted", async 
       failed += 1;
     },
   );
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(speech.readMuted(), true);
   assert.equal(speech.isSpeechMuted(), true);
   assert.deepEqual(spoken, []);
@@ -131,7 +141,7 @@ test("turning mute on before a rejected utterance settles swallows the error cal
     },
   );
   speech.setSpeechMuted(true);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(failed, 0);
   assert.equal(speech.isSpeechMuted(), true);
 });
@@ -146,7 +156,7 @@ test("unmuted rejected playback still reports failure", async () => {
       failed += 1;
     },
   );
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(failed, 1);
   assert.equal(spoken.includes("The farrier comes Friday."), true);
 });
