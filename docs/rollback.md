@@ -1,3 +1,9 @@
+# Stakes Upcoming vs Past lists
+
+Before merge, main was 4a771774 (Show customer card fees and the final total before Pay, #465). After a squash-merge, git revert -m 1 <squash-sha> removes the Upcoming | Past stakes toggle, late-pay badges, Past results blocks, and the `stakesUpcomingPast` flag read. Leave the flag off to keep the mixed stakes list. No schema or production data change.
+
+Rollback SHA: 4a771774de766e3d6473c89f7ca896c206d2827f.
+
 # Horse handoff duplicate sends and mobile sheet fixes
 
 Before merge, main was 782e6d78 (Multi-horse handoff V1 UI, #493). After a squash-merge, git revert <squash-sha> removes the Send horse sheet double-tap lock and Idempotency-Key, the check for an already-created handoff after a lost answer, the Phone / Email row width fix, and the horse photo fallback on Horse handoffs. No schema, flag, or production data change.

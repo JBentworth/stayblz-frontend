@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type CalendarEntry, type RaceCalendar, type RaceSummary, type Region, type Track } from "./api";
 import { dayLabel, todayIso } from "./format";
+import StakeWindowToggle from "./StakeWindowToggle";
+import { inStakeWindow, readStakeWindow, type StakeWindow } from "./stakeWindow";
 import MonthBoard, { type CalItem } from "./MonthBoard";
 import { FilterChips, LoadState, NomEmpty, RaceLink, TypeFilters } from "./ui";
 import { eventGroup, eventLabel, type EventGroup, type EventKind } from "./format";
@@ -24,8 +27,10 @@ function mergeEntries(current: CalendarEntry[] | null, next: CalendarEntry[] | n
 }
 
 export default function CalendarPage() {
+  const splitOn = useFeatures().stakesUpcomingPast;
   const [params, setParams] = useSearchParams();
   const view: View = params.get("view") === "month" ? "month" : "list";
+  const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
   const region = params.get("region") ?? "";
   const track = params.get("track") ?? "";
   const [regions, setRegions] = useState<Region[]>([]);
@@ -112,9 +117,10 @@ export default function CalendarPage() {
     return (races ?? []).filter((race) => {
       if (region && !race.regionIds.includes(region) && !race.regionSlugs.includes(region)) return false;
       if (track && race.trackId !== track) return false;
+      if (splitOn && !inStakeWindow(race, windowView)) return false;
       return true;
     });
-  }, [races, region, track]);
+  }, [races, region, track, splitOn, windowView]);
 
   const calItems = useMemo(() => {
     const items: CalItem[] = [];
@@ -149,8 +155,11 @@ export default function CalendarPage() {
         });
       }
     }
-    return dedupeCalendarItems(items);
-  }, [board, shown, types]);
+    const deduped = dedupeCalendarItems(items);
+    if (!splitOn) return deduped;
+    const today = todayIso();
+    return deduped.filter((item) => (windowView === "past" ? item.dueOn < today : item.dueOn >= today));
+  }, [board, shown, types, splitOn, windowView]);
 
   return (
     <div className="nom">
@@ -160,6 +169,12 @@ export default function CalendarPage() {
         <h1>Calendar</h1>
         <p className="nom-lead">Published deadlines only. Each one is a lead checked against the official form.</p>
       </header>
+      {splitOn ? (
+        <StakeWindowToggle
+          value={windowView}
+          onChange={(next) => setQuery({ when: next === "past" ? "past" : "" })}
+        />
+      ) : null}
       <div className="nom-toolbar">
         <FilterChips
           label="Calendar view"

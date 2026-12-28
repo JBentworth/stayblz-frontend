@@ -9,6 +9,7 @@
 import { api, apiRaw, apiUpload, ApiError } from "../api";
 import { eventKindFrom, type EventKind } from "./format";
 import { displayHorseName } from "./horseName";
+import { resultFromRace, type StakeResult } from "./stakeWindow";
 
 export { ApiError };
 
@@ -95,6 +96,16 @@ export type Suggestion = {
   formUrl: string;
   payable: boolean;
   closedLabel: string;
+  raceDateStart?: string | null;
+  raceDateEnd?: string | null;
+  ranOn?: string | null;
+  window?: string;
+  latePayOpen?: boolean | null;
+  supplementalOpen?: boolean | null;
+  latePayDueOn?: string | null;
+  latePayAmountCents?: number | null;
+  latePayKind?: string;
+  result?: StakeResult | null;
 };
 
 export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[]; gaps: ProfileFix[] };
@@ -157,7 +168,9 @@ export type RaceSummary = {
   eligibilityNote: string;
   trialsText: string;
   finalsText: string;
+  raceDateStart: string | null;
   raceDateEnd: string | null;
+  ranOn: string | null;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
@@ -165,6 +178,13 @@ export type RaceSummary = {
   seedOnly: boolean;
   payable: boolean;
   closedLabel: string;
+  window: string;
+  latePayOpen: boolean | null;
+  supplementalOpen: boolean | null;
+  latePayDueOn: string | null;
+  latePayAmountCents: number | null;
+  latePayKind: string;
+  result: StakeResult | null;
   distance: string;
   deadlines: RaceDeadline[];
   events: RaceDeadline[];
@@ -190,7 +210,9 @@ export type RaceDetail = {
   eligibilityNote: string;
   trialsText: string;
   finalsText: string;
+  raceDateStart: string | null;
   raceDateEnd: string | null;
+  ranOn: string | null;
   sexes: string[];
   ageMin: number | null;
   ageMax: number | null;
@@ -201,6 +223,13 @@ export type RaceDetail = {
   seedOnly: boolean;
   payable: boolean;
   closedLabel: string;
+  window: string;
+  latePayOpen: boolean | null;
+  supplementalOpen: boolean | null;
+  latePayDueOn: string | null;
+  latePayAmountCents: number | null;
+  latePayKind: string;
+  result: StakeResult | null;
   officialPageUrl: string;
   sourceLabel: string;
   sourceUrl: string;
@@ -703,7 +732,8 @@ function suggestion(value: unknown, fallbackHorseId: string): Suggestion {
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     payable: raw.payable !== false,
-    closedLabel: str(raw.closedLabel),
+    closedLabel: str(raw.closedLabel) || str(race.closedLabel),
+    ...stakeExtras({ ...race, ...raw }),
   };
 }
 
@@ -815,6 +845,7 @@ function raceSummary(value: unknown): RaceSummary {
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
     payable: raw.payable !== false,
     closedLabel: str(raw.closedLabel),
+    ...stakeExtras(raw),
     distance: str(raw.distance),
     deadlines,
     events,
@@ -843,6 +874,28 @@ function sexesOf(raw: Record<string, unknown>): string[] {
 }
 
 /** Backend #98 sends one `purseCents` (added, otherwise estimated). Specific fields still win. */
+function flagOrNull(value: unknown): boolean | null {
+  if (value === true || value === "true" || value === "on") return true;
+  if (value === false || value === "false" || value === "off") return false;
+  return null;
+}
+
+/** Optional Upcoming/Past, late-pay, and matched-result fields. Missing keys stay empty. */
+function stakeExtras(raw: Record<string, unknown>) {
+  const late = bag(pick(raw, ["latePay", "late_pay", "supplemental"]));
+  return {
+    raceDateStart: str(pick(raw, ["raceDateStart", "race_date_start"])) || null,
+    ranOn: str(pick(raw, ["ranOn", "ran_on"])) || null,
+    window: str(pick(raw, ["window", "bucket", "stakeWindow", "stake_window", "when"])),
+    latePayOpen: flagOrNull(pick(raw, ["latePayOpen", "late_pay_open"]) ?? pick(late, ["open", "latePayOpen"])),
+    supplementalOpen: flagOrNull(pick(raw, ["supplementalOpen", "supplemental_open"]) ?? pick(late, ["supplementalOpen", "supplemental"])),
+    latePayDueOn: str(pick(raw, ["latePayDueOn", "late_pay_due_on", "latePayDeadline", "late_pay_deadline"]) || pick(late, ["dueOn", "due_on", "deadline"])) || null,
+    latePayAmountCents: num(pick(raw, ["latePayAmountCents", "late_pay_amount_cents"]) ?? pick(late, ["amountCents", "amount_cents"])),
+    latePayKind: str(pick(raw, ["latePayKind", "late_pay_kind"]) || pick(late, ["kind", "label"])),
+    result: resultFromRace(raw),
+  };
+}
+
 function listedPurse(raw: Record<string, unknown>): { added: number | null; estimated: number | null } {
   const added = num(pick(raw, ["purseAddedCents", "purse_added_cents"]));
   const estimated = num(pick(raw, ["purseEstimatedCents", "purse_estimated_cents"]));
@@ -870,6 +923,7 @@ function raceDetail(value: unknown): RaceDetail {
     trialsText: str(pick(race, ["trialsText", "trials_text"])),
     finalsText: str(pick(race, ["finalsText", "finals_text"])),
     raceDateEnd: str(pick(race, ["raceDateEnd", "race_date_end"])) || null,
+    ...stakeExtras(race),
     sexes: sexesOf(race),
     ageMin: num(pick(eligibilityOf(race), ["ageMin", "age_min"])),
     ageMax: num(pick(eligibilityOf(race), ["ageMax", "age_max"])),

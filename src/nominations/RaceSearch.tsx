@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type NomFilters, type RaceCalendar } from "./api";
 import { dayLabel, moneyCents, paymentKindLabel } from "./format";
+import StakeWindowToggle from "./StakeWindowToggle";
+import { inStakeWindow, latePayBadge, readStakeWindow, type StakeWindow } from "./stakeWindow";
+import StakeResults from "./StakeResults";
 import { LoadState, NomEmpty, RaceLink } from "./ui";
 
 const EMPTY: NomFilters = { states: [], tracks: [], unmapped: [], unsetBreed: null };
@@ -16,10 +20,12 @@ function writeParam(current: URLSearchParams, key: string, value: string) {
 
 /** Race search on /nominations. Text, state, and track stay in the URL. */
 export default function RaceSearch() {
+  const splitOn = useFeatures().stakesUpcomingPast;
   const [params, setParams] = useSearchParams();
   const qParam = params.get("q") ?? "";
   const state = (params.get("state") ?? "").toUpperCase();
   const track = params.get("track") ?? "";
+  const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
   const [draft, setDraft] = useState(qParam);
   const [filters, setFilters] = useState<NomFilters>(EMPTY);
   const [board, setBoard] = useState<RaceCalendar | null>(null);
@@ -97,8 +103,18 @@ export default function RaceSearch() {
     }, { replace: true });
   }
 
-  const races = board?.races ?? [];
-  const total = board?.total ?? races.length;
+  const races = (board?.races ?? []).filter((race) => !splitOn || inStakeWindow(race, windowView));
+  const total = splitOn ? races.length : (board?.total ?? races.length);
+  const chipStates = splitOn
+    ? Object.entries(
+        (board?.races ?? [])
+          .filter((race) => inStakeWindow(race, windowView))
+          .reduce<Record<string, number>>((counts, race) => {
+            if (race.state) counts[race.state] = (counts[race.state] ?? 0) + 1;
+            return counts;
+          }, {}),
+      ).map(([code, count]) => ({ state: code, name: filters.states.find((item) => item.state === code)?.name || code, count }))
+    : filters.states;
   const named = describeFilters(qParam, state, track, filters);
   const trackOptions = [
     { value: "", label: "All tracks" },
@@ -111,6 +127,12 @@ export default function RaceSearch() {
   return (
     <section className="nom-search" aria-labelledby="nom-find-title">
       <h2 id="nom-find-title">Find a race</h2>
+      {splitOn ? (
+        <StakeWindowToggle
+          value={windowView}
+          onChange={(next) => setParams((current) => writeParam(current, "when", next === "past" ? "past" : ""), { replace: true })}
+        />
+      ) : null}
       <form
         className="nom-search-grid"
         onSubmit={(event) => {
@@ -137,7 +159,7 @@ export default function RaceSearch() {
           <button type="button" className="nom-chip" aria-pressed={state === ""} onClick={() => setFilter("state", "")}>
             All states
           </button>
-          {filters.states.map((item) => (
+          {chipStates.map((item) => (
             <button
               key={item.state}
               type="button"
@@ -179,6 +201,9 @@ export default function RaceSearch() {
                 </p>
                 <p className="nom-meta">{[race.trackName, race.state, race.year ? String(race.year) : ""].filter(Boolean).join(" · ")}</p>
                 <p className="nom-meta">{[kind, dayLabel(race.nextDueOn), moneyCents(race.nextAmountCents)].filter(Boolean).join(" · ")}</p>
+                {splitOn && latePayBadge(race) ? <p className="nom-late-pay">{latePayBadge(race)}</p> : null}
+                {splitOn && windowView === "past" ? <StakeResults result={race.result} /> : null}
+                {splitOn && windowView === "past" && race.closedLabel ? <p className="nom-closed">{race.closedLabel}</p> : null}
               </li>
             );
           })}
