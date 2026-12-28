@@ -215,12 +215,25 @@
   letter-spacing: -0.02em;
   color: var(--gx-text);
 }
+/* SB-118: same missing --gx-* tokens as SB-117 on public pages, so the gradient dropped and "Read the race."
+   was transparent. Visible accent colour as the base, gradient clipped to the text only where supported. */
 :root .gx-public .ld-public-footer-top em {
   font-style: normal;
-  background: linear-gradient(120deg, var(--gx-accent), var(--gx-accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gx-accent, #0d9f74);
+}
+html[data-theme="dark"] .gx-public .ld-public-footer-top em {
+  color: var(--gx-accent, #5fe3a9);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  :root .gx-public .ld-public-footer-top em {
+    background-image: linear-gradient(120deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  html[data-theme="dark"] .gx-public .ld-public-footer-top em {
+    background-image: linear-gradient(120deg, var(--gx-accent, #5fe3a9), var(--gx-accent-2, #43c6c0));
+  }
 }
 :root .gx-public .ld-public-footer-top nav {
   font-size: 14px;
