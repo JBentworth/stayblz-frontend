@@ -7,12 +7,19 @@ import { useNotifications, type AppAlert } from "./NotificationsContext";
 import NotificationSetup from "./NotificationSetup";
 import BriefNotice from "../components/ui/BriefNotice";
 import { maskSecrets } from "./maskSecrets";
+import { useFeatures } from "../features/flags";
 import "./notifications.css";
 
 const BellIcon = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
     <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+  </svg>
+);
+const GearIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3.5v2.2M12 18.3v2.2M4.8 6.5l1.6 1.6M17.6 15.9l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.8 17.5l1.6-1.6M17.6 8.1l1.6-1.6" />
   </svg>
 );
 const ago = (at: number) => {
@@ -101,13 +108,13 @@ function ToastCard({ alert, onOpen, onClose }: { alert: AppAlert; onOpen: () => 
   );
 }
 
-/** On Care and a horse profile the note sits at the top of the page, so it cannot cover the stats or the access controls. */
+/** Prefer a page slot (Care, Claim Game, horse profile, TV). Otherwise the shell slot keeps the note in the main column. The corner toast is only for pages outside the shell. */
 function NotificationNote({ pathname, onClose, onSetup }: { pathname: string; onClose: () => void; onSetup: () => void }) {
   const { search } = useLocation();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const find = () => {
-      const next = document.getElementById("page-note-slot");
+      const next = document.getElementById("page-note-slot") ?? document.getElementById("shell-note-slot");
       setSlot((current) => (current === next ? current : next));
     };
     find();
@@ -186,6 +193,8 @@ export function NotificationPrompt() {
 /** Header bell: your Stayblz alerts (saved, on every device), a way to set up this device, and settings. */
 export function NotificationBell() {
   const { settings, bell, bellUnread, openAlert, openSetup, markAllRead, counts, deviceReady, pushState } = useNotifications();
+  const flags = useFeatures();
+  const alertSettingsHref = flags.uxPolish1222 && flags.alertSettings ? "/settings/notifications" : "/account/notifications";
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -245,7 +254,13 @@ export function NotificationBell() {
                 </button>
               )}
               <Link to="/care/invites">Invites</Link>
-              <Link to="/account/notifications">Settings</Link>
+              {flags.uxPolish1222 && flags.alertSettings ? (
+                <Link to={alertSettingsHref} className="nt-gear" aria-label="Alert settings" title="Alert settings" onClick={() => setOpen(false)}>
+                  <GearIcon />
+                </Link>
+              ) : (
+                <Link to="/account/notifications">Settings</Link>
+              )}
             </span>
           </div>
           {(off || deviceOff) && (

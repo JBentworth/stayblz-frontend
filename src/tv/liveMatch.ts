@@ -71,6 +71,86 @@ export function tracksMatch(a: string | null | undefined, b: string | null | und
   return !!left && left === right;
 }
 
+/** Combined live-channel labels such as "Aqueduct · Belmont · Saratoga" or "Woodbine · Mohawk". */
+const TRACK_LABEL_SPLIT = /\s*[·•|,/]\s*/;
+
+/** Split a live-channel label into the tracks it covers. A single name stays one part. */
+export function splitTrackLabel(label: string | null | undefined): string[] {
+  const text = (label ?? "").trim();
+  if (!text) return [];
+  const parts = text.split(TRACK_LABEL_SPLIT).map((part) => part.trim()).filter(Boolean);
+  return parts.length ? parts : [text];
+}
+
+/**
+ * A combined-label part such as "Mohawk" may name a longer course ("Woodbine Mohawk Park").
+ * Single-track matching stays exact, so Woodbine still does not match Woodbine Mohawk Park.
+ */
+function partMatchesName(part: string, name: string | null | undefined): boolean {
+  if (tracksMatch(part, name)) return true;
+  const left = canonicalTrack(part);
+  const right = canonicalTrack(name ?? "");
+  if (!left || !right || left.length < 4) return false;
+  return right.split(" ").includes(left);
+}
+
+/**
+ * True when a meeting or query names a track covered by a live-channel label.
+ * Combined labels match any of their parts; identical combined labels still match as a whole.
+ */
+export function trackLabelMatches(label: string | null | undefined, name: string | null | undefined): boolean {
+  if (tracksMatch(label, name)) return true;
+  const left = splitTrackLabel(label);
+  const right = splitTrackLabel(name);
+  if (left.length <= 1 && right.length <= 1) return false;
+  return left.some((a) => right.some((b) => partMatchesName(a, b) || partMatchesName(b, a)));
+}
+
+function titleNamesTrack(title: string, track: string | null | undefined): boolean {
+  const name = canonicalTrack(track ?? "");
+  if (!name) return false;
+  return ` ${normalizeTrack(title)} `.includes(` ${name} `);
+}
+
+function titleNamesMeeting(title: string, meeting: MeetingLike, label: string): boolean {
+  const slug = (meeting.slug ?? "").replace(/-/g, " ");
+  if (titleNamesTrack(title, meeting.track) || titleNamesTrack(title, slug)) return true;
+  const heading = ` ${normalizeTrack(title)} `;
+  return splitTrackLabel(label).some((part) => {
+    const name = canonicalTrack(part);
+    if (!name || !heading.includes(` ${name} `)) return false;
+    return partMatchesName(part, meeting.track) || partMatchesName(part, slug);
+  });
+}
+
+type MeetingLike = {
+  track?: string | null;
+  slug?: string | null;
+  races: readonly unknown[];
+};
+
+function meetingMatchesLabel(meeting: MeetingLike, label: string): boolean {
+  return trackLabelMatches(label, meeting.track) || trackLabelMatches(label, (meeting.slug ?? "").replace(/-/g, " "));
+}
+
+/**
+ * Today's meeting for a live-channel label. Combined labels match any covered track.
+ * When more than one covered track has a card, prefer a track named in the broadcast title,
+ * otherwise keep the meeting with the most races.
+ */
+export function pickTodayMeeting<T extends MeetingLike>(
+  meetings: readonly T[],
+  label: string,
+  title?: string | null,
+): T | null {
+  const hits = meetings.filter((row) => meetingMatchesLabel(row, label) && row.races.length > 0);
+  if (!hits.length) return null;
+  const heading = (title ?? "").trim();
+  const named = heading ? hits.filter((row) => titleNamesMeeting(heading, row, label)) : [];
+  const pool = named.length ? named : hits;
+  return [...pool].sort((a, b) => b.races.length - a.races.length)[0] ?? null;
+}
+
 function asLiveTrack(raw: unknown): LiveBroadcast | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
@@ -105,7 +185,7 @@ export function broadcastsFromStatus(body: unknown): LiveBroadcast[] {
 export function matchLiveBroadcast(track: string | null | undefined, broadcasts: readonly LiveBroadcast[]): LiveBroadcast | null {
   const name = (track ?? "").trim();
   if (!name) return null;
-  return broadcasts.find((row) => tracksMatch(name, row.track) || tracksMatch(name, row.name)) ?? null;
+  return broadcasts.find((row) => trackLabelMatches(name, row.track) || trackLabelMatches(name, row.name)) ?? null;
 }
 
 /** Address that opens Stayblz TV on this live broadcast. */
@@ -152,7 +232,7 @@ export function pickLiveSource<T extends { id: string; track: string | null; nam
   }
   const track = (query.track ?? "").trim();
   if (track) {
-    const hit = sources.find((row) => tracksMatch(track, row.track) || tracksMatch(track, row.name));
+    const hit = sources.find((row) => trackLabelMatches(track, row.track) || trackLabelMatches(track, row.name));
     if (hit) return hit;
   }
   return sources[0] ?? null;

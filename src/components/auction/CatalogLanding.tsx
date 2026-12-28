@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
+import { sessionHint } from "../../sessionHint";
 import HorseChooser from "./HorseChooser";
 import LoadNotice from "../load/LoadNotice";
 import { useTimedLoad } from "../load/useTimedLoad";
@@ -18,7 +19,7 @@ import "./saleCatalog.css";
 
 /** Member landing for sale catalogs. A bare address is a search, never a dead end. */
 export default function CatalogLanding() {
-  const { user, loading } = useAuth();
+  const { user, restoring } = useAuth();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
@@ -27,7 +28,7 @@ export default function CatalogLanding() {
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState("");
   const recentLoad = useTimedLoad(
-    user ? "catalog-recent" : "",
+    user || sessionHint() === "in" ? "catalog-recent" : "",
     (signal) => loadRecentCatalogs(signal),
     [user?.id],
   );
@@ -73,15 +74,7 @@ export default function CatalogLanding() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="sc-page sc-built-page">
-        <p className="sc-lookup-status" role="status">Loading sale catalogs…</p>
-      </div>
-    );
-  }
-
-  if (!user) {
+  if (!user && !restoring && sessionHint() !== "in") {
     return (
       <div className="sc-page sc-built-page">
         <section className="sc-lookup gx-glass">

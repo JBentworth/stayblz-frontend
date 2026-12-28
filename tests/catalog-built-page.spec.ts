@@ -125,8 +125,9 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       expect(cardTop, `${horse.key} ${width}`).toBeLessThan(1600);
       await catalog.scrollIntoViewIfNeeded();
       await expect(catalog.getByText("Hip:").first()).toHaveCount(0);
-      if (horse.built.identity === "exact") await expect(catalog.getByText("Found").first()).toBeVisible();
-      else await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
+      await expect(catalog.locator(".sc-match-kicker", { hasText: "Sale catalog" }).first()).toBeVisible();
+      await expect(catalog.getByText("Possible catalog match")).toHaveCount(0);
+      await expect(catalog.getByText("Found", { exact: true })).toHaveCount(0);
       await shoot(page, `catalog-profile-${horse.key}-${width}`);
       await catalog.getByRole("link", { name: "Open catalog page" }).click();
       const sheet = page.locator(".sc-built");

@@ -13,11 +13,18 @@ export function nominationsFromSchedule(horseId: string, schedule: ScheduleItem[
   for (const item of schedule) {
     if (!item.raceId || known.has(item.raceId) || extra.has(item.raceId)) continue;
     const mark = horseMarkOn(item, horseId);
+    const eligibleOnly = mark?.status === "eligible" && !item.pointed;
+    // The horse schedule is already limited to this horse. A deadline on that schedule is a nomination
+    // unless the horse is marked eligible and not pointed. The header strip counts those same rows.
+    const onThisHorse = !item.horseId || item.horseId === horseId || !!mark;
     const nominated =
-      mark?.status === "nominated" ||
-      mark?.status === "paid" ||
-      (!item.grouped && item.horseId === horseId && item.paymentStatus !== "not_applicable") ||
-      (item.pointed && (!mark || mark.status !== "eligible") && (!item.horseId || item.horseId === horseId));
+      !eligibleOnly &&
+      onThisHorse &&
+      (mark?.status === "nominated" ||
+        mark?.status === "paid" ||
+        item.pointed ||
+        item.paymentStatus !== "not_applicable" ||
+        item.eventKind === "deadline");
     if (!nominated) continue;
     extra.set(item.raceId, {
       raceId: item.raceId,

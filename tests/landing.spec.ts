@@ -24,7 +24,7 @@ test("the front door is only log in / sign up: no marketing sections, no racing 
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   // A few quiet links stay at the bottom.
-  for (const name of ["Terms & Privacy", "Help", "Updates"])
+  for (const name of ["Terms of Service & Privacy", "Help", "Updates"])
     await expect(page.getByRole("navigation", { name: "More from Stayblz" }).getByRole("link", { name })).toBeVisible();
 });
 
@@ -99,6 +99,34 @@ test("Get the app shows directions for this device, and for iPhone explains noti
     await expect(guide).toHaveCount(0);
     await context.close();
   }
+});
+
+test("the native iOS wrapper hides the browser Get the app install button", async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 StayblziOSApp",
+    baseURL: "http://127.0.0.1:5178",
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Not signed in." } }));
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Get the app" })).toHaveCount(0);
+  await context.close();
+});
+
+test("the native Android wrapper hides the browser Get the app install button", async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 StayblzAndroidApp",
+    baseURL: "http://127.0.0.1:5178",
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Not signed in." } }));
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Get the app" })).toHaveCount(0);
+  await context.close();
 });
 
 // Boss, 2026-11-29: a Marketplace disclaimer. "Marketplace rules" links open the Terms at that section, below the header.

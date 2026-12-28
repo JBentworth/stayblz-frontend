@@ -29,6 +29,20 @@ export type HipAnalysisRequest = {
   saleName?: string;
 };
 
+export type HipSaleHistoryRow = {
+  horse: string;
+  relation: string;
+  sale: string;
+  year: string;
+  price: string;
+  sourced: boolean;
+};
+
+export type HipAnalysisSource = {
+  label: string;
+  url: string;
+};
+
 export type HipAnalysisResult = {
   pedigreePageRundown: string;
   raceRecord: string;
@@ -36,8 +50,22 @@ export type HipAnalysisResult = {
   dams: string;
   estimatedValue: string;
   estimatedValueWhy: string[];
+  estimatedValueConfidence: string;
+  familySalesHistory: HipSaleHistoryRow[];
+  sources: HipAnalysisSource[];
+  unsourced: string[];
+  pedigreeSourced: boolean;
+  raceRecordSourced: boolean;
+  sireSourced: boolean;
+  damsSourced: boolean;
+  valueSourced: boolean;
+  gemini: boolean;
   warnings: string[];
   usage: AiUsage | null;
+  jobId: string;
+  jobStatus: "running" | "done" | "";
+  pendingSections: string[];
+  tryLater: string;
 };
 
 const TEXT_CAP = 20_000;
@@ -67,6 +95,80 @@ function stringList(value: unknown): string[] {
     if (line && !lines.includes(line)) lines.push(line);
   }
   return lines;
+}
+
+const FIRST_DAM_LABELS = ["1st dam", "first dam"];
+const SECOND_DAM_LABELS = ["2nd dam", "second dam"];
+
+function damLabelAt(value: string, labels: string[]): string {
+  const lower = value.toLowerCase();
+  for (const label of labels) {
+    if (lower === label || lower.startsWith(`${label} `) || lower.startsWith(`${label}:`)) return label;
+  }
+  return "";
+}
+
+function dropRepeatedDamLabel(value: string, labels: string[]): string {
+  let text = value;
+  for (let i = 0; i < 4; i++) {
+    const label = damLabelAt(text, labels);
+    if (!label) return text;
+    let rest = text.slice(label.length).trim();
+    if (rest.startsWith(":")) rest = rest.slice(1).trim();
+    if (!damLabelAt(rest, labels)) return text;
+    text = rest;
+  }
+  return text;
+}
+
+function collapseSecondDamLabels(value: string): string {
+  let text = value;
+  for (const label of SECOND_DAM_LABELS) {
+    let from = 0;
+    while (from < text.length) {
+      const at = text.toLowerCase().indexOf(label, from);
+      if (at < 0) break;
+      const before = at === 0 ? " " : text.charAt(at - 1);
+      if (before !== " ") {
+        from = at + label.length;
+        continue;
+      }
+      const collapsed = dropRepeatedDamLabel(text.slice(at), SECOND_DAM_LABELS);
+      text = `${text.slice(0, at)}${collapsed}`;
+      from = at + label.length;
+    }
+  }
+  return text;
+}
+
+/** Drop a repeated dam label, including "1st dam: 1st dam BH INXS". */
+export function formatDamNotes(value: string): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  return collapseSecondDamLabels(dropRepeatedDamLabel(text, FIRST_DAM_LABELS)).trim();
+}
+
+function labeledDam(label: "1st dam" | "2nd dam", value: string): string {
+  const body = formatDamNotes(value);
+  if (!body) return "";
+  const labels = label === "1st dam" ? FIRST_DAM_LABELS : SECOND_DAM_LABELS;
+  return damLabelAt(body, labels) ? body : `${label}: ${body}`;
+}
+
+function damsFromBag(bag: Record<string, unknown>): string {
+  const direct =
+    firstText(bag, ["dams", "firstAndSecondDam", "first_and_second_dam", "damNotes", "femaleFamily"]) ||
+    "";
+  if (direct) return formatDamNotes(direct);
+  const nested = record(bag.dams) ?? record(bag.firstAndSecondDam) ?? record(bag.first_and_second_dam);
+  if (!nested) {
+    const first = text(bag.firstDam ?? bag.first_dam ?? bag.damNotes);
+    const second = text(bag.secondDam ?? bag.second_dam);
+    return formatDamNotes([labeledDam("1st dam", first), labeledDam("2nd dam", second)].filter(Boolean).join(" "));
+  }
+  const first = text(nested.firstDam ?? nested.first_dam ?? nested.dam ?? nested.first);
+  const second = text(nested.secondDam ?? nested.second_dam ?? nested.second);
+  return formatDamNotes([labeledDam("1st dam", first), labeledDam("2nd dam", second)].filter(Boolean).join(" "));
 }
 
 function firstText(bag: Record<string, unknown>, keys: string[]): string {
@@ -174,25 +276,47 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     headingSlice(prose, ["sire & stallion fee", "sire and stallion fee", "stallion fee"], ["1st dam", "first dam", "estimated value"]);
 
   const dams =
-    firstText(bag, ["dams", "firstAndSecondDam", "first_and_second_dam", "damNotes", "femaleFamily"]) ||
-    sectionBody(sections, ["1st dam", "first dam", "2nd dam", "second dam"]) ||
-    headingSlice(prose, ["1st dam & 2nd dam", "1st dam and 2nd dam", "first dam"], ["estimated value"]);
+    damsFromBag(bag) ||
+    formatDamNotes(sectionBody(sections, ["1st dam", "first dam", "2nd dam", "second dam"])) ||
+    formatDamNotes(headingSlice(prose, ["1st dam & 2nd dam", "1st dam and 2nd dam", "first dam"], ["estimated value"]));
 
   const valueBlock =
     firstText(bag, ["estimatedValue", "estimated_value", "valueRange", "value", "estimate"]) ||
     sectionBody(sections, ["estimated value"]) ||
     headingSlice(prose, ["estimated value & why", "estimated value and why", "estimated value"], []);
 
+  const valueRecord = record(bag.estimatedValue) ?? record(bag.estimated_value);
   const estimatedValueWhy = whyFrom(
     valueBlock,
-    stringList(bag.estimatedValueWhy ?? bag.estimated_value_why ?? bag.valueWhy ?? bag.why ?? bag.reasoning ?? bag.valueReasons),
-  );
-  const estimatedValue = text(bag.estimatedValueRange ?? bag.valueRange) || valueRange(valueBlock) || valueRange(prose) || valueBlock;
+    stringList(
+      bag.estimatedValueWhy ??
+        bag.estimated_value_why ??
+        valueRecord?.why ??
+        bag.valueWhy ??
+        bag.why ??
+        bag.reasoning ??
+        bag.valueReasons,
+    ),
+  ).slice(0, 4);
+  const rangeFromObject = text(valueRecord?.range);
+  const estimatedValue =
+    shortRange(text(bag.estimatedValueRange ?? bag.valueRange) || rangeFromObject || valueRange(valueBlock) || valueRange(prose)) ||
+    shortRange(valueBlock) ||
+    valueBlock;
 
+  const familySalesHistory = saleRows(bag.familySalesHistory ?? bag.family_sales_history ?? bag.familySales);
+  const sources = citationRows(bag.sources ?? bag.citations ?? root.sources);
+  const unsourced = stringList(bag.unsourced ?? root.unsourced);
+  const gemini = text(bag.source ?? root.source) === "gemini" || familySalesHistory.length > 0 || sources.length > 0;
   const warnings = stringList(bag.warnings ?? bag.notChecked ?? root.notChecked);
   const usage = parseUsage(root.usage ?? bag.usage);
+  const jobId = text(bag.jobId ?? root.jobId);
+  const jobStatusRaw = text(bag.jobStatus ?? root.jobStatus);
+  const jobStatus = jobStatusRaw === "running" || jobStatusRaw === "done" ? jobStatusRaw : "";
+  const pendingSections = stringList(bag.pendingSections ?? root.pendingSections);
+  const tryLater = text(bag.tryLater ?? root.tryLater);
 
-  if (!pedigreePageRundown && !raceRecord && !sireAndFee && !dams && !estimatedValue && !estimatedValueWhy.length && !prose) return null;
+  if (!pedigreePageRundown && !raceRecord && !sireAndFee && !dams && !estimatedValue && !estimatedValueWhy.length && !prose && jobStatus !== "running") return null;
 
   return {
     pedigreePageRundown: pedigreePageRundown || prose,
@@ -201,9 +325,82 @@ export function parseHipAnalysis(value: unknown): HipAnalysisResult | null {
     dams,
     estimatedValue,
     estimatedValueWhy,
+    estimatedValueConfidence: confidenceLabel(valueRecord?.confidence ?? bag.estimatedValueConfidence ?? bag.confidence),
+    familySalesHistory,
+    sources,
+    unsourced,
+    pedigreeSourced: bag.pedigreeSourced !== false,
+    raceRecordSourced: bag.raceRecordSourced !== false,
+    sireSourced: bag.sireSourced !== false,
+    damsSourced: bag.damsSourced !== false,
+    valueSourced: bag.valueSourced !== false,
+    gemini,
     warnings,
     usage,
+    jobId,
+    jobStatus,
+    pendingSections,
+    tryLater,
   };
+}
+
+function shortRange(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.length <= 24 && /\$/.test(trimmed)) return trimmed.replace(/\s+/g, "");
+  return valueRange(trimmed);
+}
+
+function confidenceLabel(value: unknown): string {
+  const raw = text(value).toLowerCase();
+  if (raw === "high") return "High";
+  if (raw === "low") return "Low";
+  if (raw === "med" || raw === "medium") return "Medium";
+  return "";
+}
+
+function salePrice(value: unknown) {
+  const raw = text(value);
+  if (!raw) return "—";
+  if (/^\$/.test(raw) || /rna/i.test(raw)) return raw;
+  if (/^\d+(\.\d+)?$/.test(raw)) return `$${Math.round(Number(raw)).toLocaleString("en-US")}`;
+  return raw;
+}
+
+function saleRows(value: unknown): HipSaleHistoryRow[] {
+  if (!Array.isArray(value)) return [];
+  const rows: HipSaleHistoryRow[] = [];
+  for (const item of value) {
+    const row = record(item);
+    if (!row) continue;
+    const horse = text(row.horse ?? row.name);
+    const sale = text(row.sale ?? row.saleName);
+    if (!horse && !sale) continue;
+    const rna = row.rna === true;
+    rows.push({
+      horse: horse || "Unnamed",
+      relation: text(row.relation) || "family",
+      sale: sale || "Sale not named",
+      year: text(row.year),
+      price: rna ? "RNA" : salePrice(row.price),
+      sourced: row.sourced !== false,
+    });
+    if (rows.length >= 16) break;
+  }
+  return rows;
+}
+
+function citationRows(value: unknown): HipAnalysisSource[] {
+  if (!Array.isArray(value)) return [];
+  const rows: HipAnalysisSource[] = [];
+  for (const item of value) {
+    const row = record(item);
+    const url = text(row?.url ?? item);
+    if (!/^https:\/\//i.test(url) || rows.some((have) => have.url === url)) continue;
+    rows.push({ label: text(row?.label) || "Source", url });
+    if (rows.length >= 8) break;
+  }
+  return rows;
 }
 
 export function hipAnalysisPayload(input: HipAnalysisRequest): Record<string, unknown> {

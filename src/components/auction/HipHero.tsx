@@ -1,6 +1,8 @@
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import { displayFact, resultPhrase, sexLabel, textOf } from "./format";
 import type { SaleHip } from "./types";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 function hipBadge(hip: SaleHip): string {
   const number = textOf(hip.hip);
@@ -49,6 +51,7 @@ export function HipHero({
         <div className="lc-hip-hero-copy">
           <p className="lc-hip-badge">{hipBadge(hip)}</p>
           <h2 id="lc-hip-title">{horseName}</h2>
+          <HorsePedigreeLine horse={hip} wrap />
           {pills.length ? (
             <ul className="lc-hip-pills">
               {pills.map((pill) => (
@@ -66,6 +69,7 @@ export function HipHero({
               {analyzing ? "Analyzing…" : "Analyze Hip with AI"}
             </button>
           ) : null}
+          {analyzing ? <StayblzBriefLoader compact compactLabel="Reading the catalog page…" /> : null}
           <button type="button" className="lc-hip-star" aria-pressed={starred} onClick={onStar}>
             <span className="lc-hip-star-icon" aria-hidden="true">{starred ? "★" : "☆"}</span>
             {starred ? "Starred" : "Star"}

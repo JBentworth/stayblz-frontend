@@ -1,8 +1,6 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import useRacingOverview, { type RacingRecord } from "../components/landing/useRacingOverview";
-import { RecordDialog } from "../components/overview/RacingSections";
-import MyRacingPanel from "../components/overview/MyRacingPanel";
+import type { RacingRecord } from "../components/landing/useRacingOverview";
 import YourHorsesPanel from "../components/overview/YourHorsesPanel";
 import { useFormFavOverview } from "../components/overview/raceWatch";
 import type { DashOpen } from "../components/overview/DashboardDialogs";
@@ -14,17 +12,14 @@ import { dateLabel } from "../components/racing/format";
 import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";
 import TrackMenu from "../components/overview/TrackMenu";
 import { sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
-import ClaimStandouts from "../components/overview/ClaimStandouts";
-import WorkoutPeek from "../components/overview/WorkoutPeek";
 import BreedingPeek from "../components/overview/BreedingPeek";
 import StayblzAiIcon from "../ai/StayblzAiIcon";
 import { useAiOptional } from "../ai/context";
 import DashboardStage from "../components/overview/DashboardStage";
-import { useFeatures } from "../features/flags";
+import { useFeatureGate } from "../features/flags";
 import { useAuth } from "../auth";
 import { usDistance } from "../components/stayblz-data/usDistance";
-import UpcomingCard from "../nominations/UpcomingCard";
-import LoadNotice from "../components/load/LoadNotice";
+import WhenVisible from "../components/overview/WhenVisible";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
@@ -32,6 +27,12 @@ import { RACE_HORSES_PATH } from "../components/virtual/api";
 import { fmtTime, zoneDateInput } from "../appTime";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
+const RecordDialog = lazy(() => import("../components/overview/RacingSections").then((mod) => ({ default: mod.RecordDialog })));
+const ClaimStandouts = lazy(() => import("../components/overview/ClaimStandouts"));
+const WorkoutPeek = lazy(() => import("../components/overview/WorkoutPeek"));
+const UpcomingCard = lazy(() => import("../nominations/UpcomingCard"));
+const MyRacingPanel = lazy(() => import("../components/overview/MyRacingPanel"));
+const RacingNotes = lazy(() => import("../components/overview/RacingNotes"));
 const codeName = (c: string) => (c === "harness" ? "Harness" : "Thoroughbred");
 
 function stakesLabel(value: string | null | undefined): string | null {
@@ -106,18 +107,18 @@ const localToday = () => zoneDateInput();
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const flags = useFeatures();
+  const { flags, settled } = useFeatureGate();
   const ai = useAiOptional();
   const order = useMemo(() => sectionOrder(user), [user]);
   const visible = order.filter((id) => {
-    if (id === "nominations") return flags.nominationsCalendar;
-    if (id === "ai-tools") return ai?.live === true;
+    if (id === "nominations") return !settled || flags.nominationsCalendar;
+    if (id === "ai-tools") return ai?.live === true || ai?.live === null;
     return true;
   });
   const [version, setVersion] = useState(0);
   const [track, setTrack] = useState("");
   const race = useFormFavOverview(track, version);
-  const { data: notesData, error: notesError, refreshing: notesRefreshing, refresh: refreshNotes } = useRacingOverview();
+  const notesRefresh = useRef<() => void>(() => {});
   const [params, setParams] = useSearchParams();
   const query = (params.get("q") ?? "").trim().toLocaleLowerCase();
   const [desk, setDesk] = useState<DeskView>("upcoming");
@@ -138,7 +139,6 @@ export default function Dashboard() {
   const horseLeaders = (data?.leaders.horses ?? []).filter((h) => has(h.name, h.trainer, h.jockey));
   const peopleLeaders = (kind: "jockeys" | "trainers") => (data?.leaders[kind] ?? []).filter((p) => has(p.name));
   const inForm = (data?.inForm ?? []).filter((h) => has(h.name, h.trainer, h.jockey));
-  const notes = (notesData?.sections.notes ?? []).filter((r) => has(r.name, r.category, r.summary));
   const featured = stakesUpcoming[0] ?? upcoming[0];
   // Meetings page: upcoming = today and the next 2 days; results = the last 7 days.
   const dayNow = data?.today ?? localToday();
@@ -164,26 +164,31 @@ export default function Dashboard() {
     );
   const loading = !data && race.refreshing;
   const disabled = race.enabled === false;
+  const raceTimedOut = race.buildingTimedOut;
 
   const empty = loading
     ? "Loading race data…"
     : disabled && !data
       ? "Race data isn't available right now."
-      : !data && race.error
-        ? "Race data is unavailable. Use Refresh to try again."
-        : data?.building
-          ? "Race data is still loading on the server. This can take a minute."
-          : query
-            ? "Nothing matches your search."
-            : "No races are listed for this view. Open Entries & Results to see every meeting.";
+      : raceTimedOut
+        ? "Race data is taking too long to load."
+        : !data && race.error
+          ? "Race data is unavailable. Use Refresh to try again."
+          : data?.building
+            ? "Race data is still loading on the server. This can take a minute."
+            : query
+              ? "Nothing matches your search."
+              : "No races are listed for this view. Open Entries & Results to see every meeting.";
   const openRace = (r: OverviewRace) => {
     const where = whereOfRace(r);
     if (where) setDialog({ kind: "race", where });
   };
   const refresh = () => {
     setVersion((v) => v + 1);
-    refreshNotes();
+    notesRefresh.current();
   };
+  const eagerSection = (id: string, index: number) =>
+    index < 2 || id === "racing-desk" || id === "your-horses";
 
   const seg = <K extends string>(keys: K[], labels: Record<K, string>, active: K, change: (key: K) => void, label: string) => (
     <div className="gd-seg" role="group" aria-label={label}>
@@ -340,19 +345,21 @@ export default function Dashboard() {
   };
 
   const updated = data?.updatedAt ? fmtTime(data.updatedAt, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : null;
-  const statusError = (!data && !!race.error) || (disabled && !data);
+  const statusError = raceTimedOut || (!data && !!race.error) || (disabled && !data);
   const savedNote = savedRacingNote(data);
   const statusText = savedNote
     ? savedNote
     : disabled
     ? "Race data isn't available right now."
-    : race.error
-      ? `${race.error}${data ? " Showing the last race data loaded." : ""}`
-      : !data
-        ? "Loading US & Canada race data…"
-        : data.building
-          ? "Race data is loading on the server for the first time…"
-          : `US & Canada race data${updated ? ` · Updated ${updated}` : ""}`;
+    : raceTimedOut
+      ? "Race data is taking too long to load."
+      : race.error
+        ? `${race.error}${data ? " Showing the last race data loaded." : ""}`
+        : !data
+          ? "Loading US & Canada race data…"
+          : data.building
+            ? "Race data is loading on the server for the first time…"
+            : `US & Canada race data${updated ? ` · Updated ${updated}` : ""}`;
   const trackOptions = data?.tracks ?? [];
 
   return (
@@ -375,12 +382,17 @@ export default function Dashboard() {
         <div className={`gd-status${statusError ? " is-error" : ""}`} role="status">
           <span className="gd-status-dot" aria-hidden="true" />
           <span>{statusText}</span>
+          {raceTimedOut && (
+            <button type="button" className="gd-link-btn" onClick={refresh}>
+              Retry
+            </button>
+          )}
         </div>
         <div className="gd-toolbar-controls">
           <TrackMenu value={track} tracks={trackOptions} onChange={setTrack} />
           <button
             type="button"
-            className={`gd-btn${race.refreshing || notesRefreshing ? " is-busy" : ""}`}
+            className={`gd-btn${race.refreshing ? " is-busy" : ""}`}
             onClick={refresh}
             disabled={race.refreshing}
           >
@@ -433,19 +445,40 @@ export default function Dashboard() {
             if (id === "nominations")
               return (
                 <div key={id} id="nominations">
-                  <UpcomingCard />
+                  {!settled && !flags.nominationsCalendar ? (
+                    <section className="nom nom-upcoming gx-glass" aria-labelledby="nom-upcoming-title">
+                      <div className="nom-upcoming-head">
+                        <span className="gd-num" aria-hidden="true">{number}</span>
+                        <h2 id="nom-upcoming-title">Stakes deadlines</h2>
+                      </div>
+                    </section>
+                  ) : (
+                    <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading deadlines…</p>}>
+                      <Suspense fallback={<p className="gd-empty" role="status">Loading deadlines…</p>}>
+                        <UpcomingCard number={number} />
+                      </Suspense>
+                    </WhenVisible>
+                  )}
                 </div>
               );
             if (id === "claim-game")
               return (
                 <Section key={id} id="claim-game" number={number} title="Claim Game" subtitle="Value standouts from today's claiming races" link="/claim-game">
-                  <ClaimStandouts />
+                  <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading Claim Game…</p>}>
+                    <Suspense fallback={<p className="gd-empty" role="status">Loading Claim Game…</p>}>
+                      <ClaimStandouts />
+                    </Suspense>
+                  </WhenVisible>
                 </Section>
               );
             if (id === "workouts")
               return (
                 <Section key={id} id="workouts" number={number} title="Workouts" subtitle="Published morning work" link="/racing-records/workouts">
-                  <WorkoutPeek />
+                  <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading workouts…</p>}>
+                    <Suspense fallback={<p className="gd-empty" role="status">Loading workouts…</p>}>
+                      <WorkoutPeek />
+                    </Suspense>
+                  </WhenVisible>
                 </Section>
               );
             if (id === "breeding")
@@ -456,14 +489,18 @@ export default function Dashboard() {
               );
             if (id === "ai-tools")
               return (
-                <Section key={id} id="ai-tools" number={number} title="Stayblz AI" subtitle="Race briefings and barn tools" link="/ai">
-                  <Link className="gd-focus-link" to="/ai">
-                    <StayblzAiIcon size={34} />
-                    <span>
-                      <strong>Open Stayblz AI</strong>
-                      <small>Drafts stay marked Not checked</small>
-                    </span>
-                  </Link>
+                <Section key={id} id="ai-tools" number={number} title="Stayblz AI" subtitle="Race briefings and barn tools" link={ai?.live === true ? "/ai" : undefined}>
+                  {ai?.live === true ? (
+                    <Link className="gd-focus-link" to="/ai">
+                      <StayblzAiIcon size={34} />
+                      <span>
+                        <strong>Open Stayblz AI</strong>
+                        <small>Drafts stay marked Not checked</small>
+                      </span>
+                    </Link>
+                  ) : (
+                    <p className="gd-empty">Checking Stayblz AI…</p>
+                  )}
                 </Section>
               );
             if (id === "racing-desk")
@@ -614,38 +651,21 @@ export default function Dashboard() {
             if (id === "my-racing")
               return (
           <div key={id} className="gd-legacy gx-glass">
-            <MyRacingPanel number={number} />
+            <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading your account…</p>}>
+              <Suspense fallback={<p className="gd-empty" role="status">Loading your account…</p>}>
+                <MyRacingPanel number={number} />
+              </Suspense>
+            </WhenVisible>
           </div>
               );
             if (id === "racing-notes")
               return (
           <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
-            {notesError && notes.length > 0 && <LoadNotice loading={false} error={notesError} hasData loadingText="Loading racing news…" onRetry={refreshNotes} />}
-            {notes.length ? (
-              <div className="gd-notes">
-                {notes.map((r) => (
-                  <button type="button" key={r.id} className="gd-note" onClick={() => setNote(r)}>
-                    <span className="gd-chip">{r.category ?? "Racing note"}</span>
-                    <h3>{r.name}</h3>
-                    <p>{r.summary}</p>
-                    <span className="gd-note-cta">
-                      Read note <Arrow />
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <LoadNotice
-                loading={!notesData && notesRefreshing}
-                error={!notesData ? notesError : ""}
-                hasData={false}
-                loadingText="Loading racing news…"
-                onRetry={refreshNotes}
-              />
-            )}
-            {notes.length === 0 && notesData && !notesRefreshing && (
-              <p className="gd-empty">{query ? "Nothing in racing news matches your search." : "Racing news will show here when a note is published."}</p>
-            )}
+            <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading racing news…</p>}>
+              <Suspense fallback={<p className="gd-empty" role="status">Loading racing news…</p>}>
+                <RacingNotes query={query} refreshRef={notesRefresh} onOpen={setNote} />
+              </Suspense>
+            </WhenVisible>
           </Section>
               );
             return null;
@@ -768,7 +788,11 @@ export default function Dashboard() {
         </aside>
       </div>
 
-      {note && <RecordDialog record={note} kind="notes" onClose={() => setNote(null)} />}
+      {note && (
+        <Suspense fallback={null}>
+          <RecordDialog record={note} kind="notes" onClose={() => setNote(null)} />
+        </Suspense>
+      )}
       {dialog && (
         <Suspense fallback={null}>
           <DashboardDialogs open={dialog} onOpen={setDialog} />

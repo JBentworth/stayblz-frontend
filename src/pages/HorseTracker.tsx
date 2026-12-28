@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem, TrackedHorse } from "../types";
 import HorseEditor from "../components/HorseEditor";
 import { withBarnStatus } from "../barnStatus";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 function statusChip(status: string): string {
   switch (status) {
@@ -64,7 +66,8 @@ export default function HorseTracker() {
       {error && !loading && <div className="empty" role="alert">{error} <button className="ws-button" onClick={() => setVersion(v => v + 1)}>Retry tracking</button></div>}
       {!loading && !error && !horses.length && (
         <div className="empty">
-          No horses registered yet. Add a horse in Inventory to start tracking.
+          No horses registered yet.{" "}
+          <Link to="/inventory?new=1">Add a horse in Inventory</Link> to start tracking.
         </div>
       )}
       {editing && (
@@ -87,6 +90,7 @@ export default function HorseTracker() {
               </span>
               <div>
                 <div className="n">{h.name}</div>
+                <HorsePedigreeLine horse={h} />
                 <div className="d">
                   {h.breed} · {h.age} yo · {h.location}
                 </div>

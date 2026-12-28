@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
-import { clearAuthReturn } from "../../authDestination";
+import { clearAuthReturn, rememberAuthReturn } from "../../authDestination";
 import { api, ApiError } from "../../api";
 import PasswordField from "../PasswordField";
 import { TERMS_UPDATED, TERMS_VERSION } from "../../content/legal";
@@ -11,7 +11,9 @@ import LegalDocs from "../legal/LegalDocs";
 import { useDraft } from "../ui/useDraft";
 import { useQuickTransition } from "../usePublicMotion";
 import { inboxFor, passwordRules } from "./inbox";
+import { immediateSignupUser, signupLanding, type SignupAnswer } from "./signup";
 import { attributionFromSearch } from "../../share/links";
+import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../../realPersonName";
 import OtherSignIn from "./OtherSignIn";
 import "../../pages/legal.css";
 
@@ -27,6 +29,8 @@ interface Props {
   onModeChange: (mode: "login" | "signup") => void;
   destination: string;
   intent: string;
+  /** Said once when the page opens, e.g. after a password change signed you out. */
+  firstNotice?: string;
   /** Set when Google sent the person back with ?google=error. */
   googleProblem?: string;
 }
@@ -34,8 +38,9 @@ interface Props {
 /**
  * The Stayblz account card: log in, sign up (name, email, password, one agreement), forgot password, and
  * "Check your inbox" after we email a link. Verification and password resets work by link only (no codes).
+ * When signup returns an immediate session, the new account is signed in here instead of waiting on email.
  */
-export default function AuthForm({ mode, onModeChange, destination, intent, googleProblem = "" }: Props) {
+export default function AuthForm({ mode, onModeChange, destination, intent, googleProblem = "", firstNotice = "" }: Props) {
   const { login, finishSignIn, restoreError } = useAuth();
   const navigate = useNavigate();
   const { key: navigationKey, search: locationSearch } = useLocation();
@@ -54,7 +59,8 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   const [inbox, setInbox] = useState<{ kind: InboxKind; email: string }>({ kind: "verify", email: "" });
   const [resetEmail, setResetEmail] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [notice, setNotice] = useState(firstNotice);
   const [busy, setBusy] = useState(false);
   const [altBusy, setAltBusy] = useState(false);
   const [retryUntil, setRetryUntil] = useState(0);
@@ -70,7 +76,8 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     ++operation.current;
     setView(mode);
     setError("");
-    setNotice("");
+    setNameError("");
+    setNotice(firstNotice);
     setPassword("");
     setConfirmPassword("");
     setBusy(false);
@@ -79,7 +86,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     return () => {
       ++operation.current;
     };
-  }, [mode, navigationKey, googleProblem]);
+  }, [mode, navigationKey, googleProblem, firstNotice]);
   // After the person switches screens, focus goes to that screen's first field.
   useEffect(() => {
     if (!moved.current) return;
@@ -107,6 +114,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     ++operation.current;
     moved.current = true;
     setError("");
+    setNameError("");
     setNotice("");
     setPassword("");
     setConfirmPassword("");
@@ -116,7 +124,14 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
   }
   function report(reason: unknown, fallback: string) {
     setNotice("");
-    setError(reason instanceof Error ? reason.message : fallback);
+    const message = personNameApiMessage(reason, fallback);
+    if (isInvalidPersonName(reason)) {
+      setNameError(message);
+      setError("");
+    } else {
+      setNameError("");
+      setError(message);
+    }
     if (reason instanceof ApiError && reason.status === 429) {
       const seconds = Math.max(1, reason.retryAfterSeconds);
       setRetrySeconds(seconds);
@@ -161,14 +176,17 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     event.preventDefault();
     if (held || waiting) return;
     setError("");
+    setNameError("");
     setNotice("");
+    const nameProblem = validateRealPersonName(signup.firstName, signup.lastName);
+    if (nameProblem) return setNameError(nameProblem);
     if (password !== confirmPassword) return setError("Passwords do not match.");
-    if (!agreed) return setError("Confirm you're 18 or older and agree to the Terms of Use and Privacy Notice.");
+    if (!agreed) return setError("Confirm you're 18 or older and agree to the Terms of Service and Privacy Notice.");
     setBusy(true);
     const current = ++operation.current;
     const email = signup.email.trim();
     try {
-      const answer = await api.post<{ requiresVerification: boolean; message: string }>("/api/auth/signup", {
+      const answer = await api.post<SignupAnswer>("/api/auth/signup", {
         firstName: signup.firstName,
         lastName: signup.lastName,
         email,
@@ -181,12 +199,22 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
         ...attributionFromSearch(locationSearch),
       });
       if (operation.current !== current) return;
-      if (!answer.requiresVerification) throw new Error("Registration could not be confirmed. Please try again.");
+      const signedIn = immediateSignupUser(answer);
+      if (!signedIn && !answer.requiresVerification) throw new Error("Registration could not be confirmed. Please try again.");
       setPassword("");
       setConfirmPassword("");
       // The account exists now: forget what was typed on this device (shared computers).
       clearSignup();
       setAgreed(false);
+      if (signedIn) {
+        const landing = signupLanding(destination, signedIn);
+        // Signed-in /signup is handled by SignedInHome, which reads this return path.
+        rememberAuthReturn(landing);
+        finishSignIn(signedIn, answer.token);
+        if (landing === "/dashboard") clearAuthReturn();
+        navigate(landing, { replace: true });
+        return;
+      }
       showInbox("verify", email);
     } catch (reason) {
       if (operation.current !== current) return;
@@ -302,6 +330,11 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
             onError={(message) => {
               if (viewRef.current !== "login" && viewRef.current !== "signup") return;
               setNotice("");
+              if (message === REAL_PERSON_NAME_MESSAGE) {
+                setNameError(message);
+                setError("");
+                return;
+              }
               setError(message);
             }}
             onSignedIn={(user, token) => {
@@ -367,6 +400,10 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
             <button className="au-submit" type="submit" disabled={held}>
               {busy ? "Logging in…" : "Log in"}
             </button>
+            <p className="au-small au-legal-note">
+              By logging in you agree to the{" "}
+              <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Notice</Link>.
+            </p>
           </form>
         )}
 
@@ -390,13 +427,42 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
             <div className="au-pair">
               <label className="au-field">
                 <span>First name</span>
-                <input name="firstName" autoComplete="given-name" value={signup.firstName} onChange={(e) => set("firstName")(e.target.value)} maxLength={60} required />
+                <input
+                  name="firstName"
+                  autoComplete="given-name"
+                  value={signup.firstName}
+                  onChange={(e) => {
+                    set("firstName")(e.target.value);
+                    if (nameError) setNameError("");
+                  }}
+                  maxLength={60}
+                  required
+                  aria-invalid={!!nameError || undefined}
+                  aria-describedby={nameError ? "au-name-error" : undefined}
+                />
               </label>
               <label className="au-field">
                 <span>Last name</span>
-                <input name="lastName" autoComplete="family-name" value={signup.lastName} onChange={(e) => set("lastName")(e.target.value)} maxLength={60} required />
+                <input
+                  name="lastName"
+                  autoComplete="family-name"
+                  value={signup.lastName}
+                  onChange={(e) => {
+                    set("lastName")(e.target.value);
+                    if (nameError) setNameError("");
+                  }}
+                  maxLength={60}
+                  required
+                  aria-invalid={!!nameError || undefined}
+                  aria-describedby={nameError ? "au-name-error" : undefined}
+                />
               </label>
             </div>
+            {nameError && (
+              <p className="au-name-error" id="au-name-error" role="alert">
+                {nameError}
+              </p>
+            )}
             <label className="au-field">
               <span>Email address</span>
               <input
@@ -446,7 +512,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
               <span>
                 I'm 18 or older and I agree to the{" "}
                 <button type="button" className="au-inline" onClick={() => setLegalOpen(true)}>
-                  Terms of Use and Privacy Notice
+                  Terms of Service and Privacy Notice
                 </button>
                 .
               </span>
@@ -540,16 +606,16 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
         )}
       </div>
       {legalOpen && (
-        <Modal label="Terms of Use and Privacy Notice" className="modal-wide modal-landing gx-layer" onClose={() => setLegalOpen(false)}>
-          <DialogHead kicker={`Updated ${TERMS_UPDATED}`} title="Terms of Use & Privacy Notice" onClose={() => setLegalOpen(false)} />
+        <Modal label="Terms of Service and Privacy Notice" className="modal-wide modal-landing gx-layer" onClose={() => setLegalOpen(false)}>
+          <DialogHead kicker={`Updated ${TERMS_UPDATED}`} title="Terms of Service & Privacy Notice" onClose={() => setLegalOpen(false)} />
           <div className="legal-dialog-jump" role="group" aria-label="Jump to">
             {(["terms", "privacy"] as const).map((key) => (
               <button key={key} type="button" onClick={() => document.getElementById(`dlg-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-                {key === "terms" ? "Terms of Use" : "Privacy Notice"}
+                {key === "terms" ? "Terms of Service" : "Privacy Notice"}
               </button>
             ))}
           </div>
-          <div className="legal-dialog-body" tabIndex={0} role="region" aria-label="Terms of Use and Privacy Notice text">
+          <div className="legal-dialog-body" tabIndex={0} role="region" aria-label="Terms of Service and Privacy Notice text">
             <LegalDocs kind="all" idPrefix="dlg-" />
           </div>
           <div className="legal-dialog-foot">

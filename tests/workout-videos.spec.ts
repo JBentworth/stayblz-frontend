@@ -361,7 +361,8 @@ test("live hero, starting soon, and a thin shelf", async ({ page }) => {
   }
   await page.goto("/tv");
   await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Starting soon" })).toBeVisible();
+  // The fixture's next show is in 2099, so the Up next card is "Upcoming", not "Starting soon" (SB-087).
+  await expect(page.locator("#tvg-soon-title")).toHaveText("Upcoming");
   await widths("tv-hero-live");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Alert me", exact: true }).first().click();

@@ -24,7 +24,7 @@ const party = {
 test("the board name puts the parents in parentheses", () => {
   const entry = parseEntry(party);
   assert.ok(entry);
-  assert.equal(boardPedigree(entry), "Army Mule × Party Like Grandma, by Desert Party");
+  assert.equal(boardPedigree(entry), "Army Mule x Party Like Grandma (Desert Party)");
 });
 
 test("claiming value posts the horse identity and not the card facts", () => {

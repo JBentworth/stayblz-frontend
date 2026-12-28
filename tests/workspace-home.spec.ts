@@ -55,6 +55,8 @@ test("the workspace overview shows live barn, billing, and stakes", async ({ pag
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace");
   await expect(page.getByRole("heading", { name: "Supreme Q Racing" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Horses in barn/ })).toContainText("2");
+  await expect(page.locator("#stable-activity").getByRole("link", { name: "2 Horses in stable" })).toBeVisible();
   await expect(page.getByText("1 with a trainer record")).toBeVisible();
   await expect(page.getByText("BR-1042 is overdue")).toBeVisible();
   await expect(page.getByRole("link", { name: "Record payment" })).toBeVisible();

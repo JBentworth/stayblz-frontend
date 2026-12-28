@@ -43,7 +43,8 @@
   letter-spacing: -0.03em;
 }
 .pp-join p { margin: 0; max-width: 46ch; color: var(--gx-text-2, var(--gx-muted)); }
-.pp-join-cta {
+/* ".landing" on purpose: it must beat ".landing a", which turned this button's words dark. */
+.landing .pp-join-cta {
   margin-top: 8px;
   min-width: min(100%, 240px);
   text-decoration: none;

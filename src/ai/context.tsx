@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { useNavigate } from "react-router-dom";
 import { aiApi } from "./api";
 import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isNotReady, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
@@ -61,6 +62,8 @@ export function AiProvider({ children }: { children: ReactNode }) {
     let gone = false;
     setPhase((current) => (current === "ready" || current === "missing" || current === "error" ? current : "loading"));
     setError("");
+    const stopIdle = afterShellBadgeIdle(() => {
+    if (gone) return;
     aiApi
       .status()
       .then((next) => {
@@ -109,8 +112,10 @@ export function AiProvider({ children }: { children: ReactNode }) {
         setError(reason instanceof Error ? reason.message : "Stayblz AI could not be opened.");
         setPhase("error");
       });
+    });
     return () => {
       gone = true;
+      stopIdle();
     };
   }, [tick]);
 
@@ -195,7 +200,10 @@ export function AiProvider({ children }: { children: ReactNode }) {
       noteUsage,
       refreshUsage,
       openCopilot: () => setDrawer({ kind: "copilot" }),
-      openTool: (tool, prefill, onApply) => setDrawer({ kind: "tool", tool, prefill: cleanPrefill(prefill), onApply }),
+      openTool: (tool, prefill, onApply) => {
+        if (tool === "listing") return;
+        setDrawer({ kind: "tool", tool, prefill: cleanPrefill(prefill), onApply });
+      },
       openExplain: (request) => setDrawer({ kind: "explain", request }),
       closeDrawer: () => setDrawer(null),
       drawer,

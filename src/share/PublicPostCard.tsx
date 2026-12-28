@@ -4,6 +4,7 @@ import { fmtDateTime } from "../appTime";
 import { timeAgo } from "../components/community/api";
 import { Avatar, Icon, Lightbox } from "../components/community/ui";
 import type { PublicPost } from "./ogDocument";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 /** One public post, in the same card the feed uses. Guests get counts, not buttons. */
 export function PublicPostCard({ post, linked }: { post: PublicPost; linked: boolean }) {
@@ -51,6 +52,7 @@ export function PublicPostCard({ post, linked }: { post: PublicPost; linked: boo
             <span className="cm-horse-chip-icon"><Icon.Horse /></span>
             <span>
               <strong>{post.horse.name}</strong>
+              <HorsePedigreeLine horse={post.horse} />
               <small>{post.horse.breed}</small>
             </span>
             <Icon.Arrow />
@@ -60,6 +62,7 @@ export function PublicPostCard({ post, linked }: { post: PublicPost; linked: boo
             <span className="cm-horse-chip-icon"><Icon.Horse /></span>
             <span>
               <strong>{post.horse.name}</strong>
+              <HorsePedigreeLine horse={post.horse} />
               <small>{post.horse.breed}</small>
             </span>
           </div>

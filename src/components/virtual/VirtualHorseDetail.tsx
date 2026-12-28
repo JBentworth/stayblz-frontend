@@ -6,7 +6,7 @@ import { useConfirm } from "../ui/Confirm";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { TopLayer } from "../community/HorseShare";
-import { STATUS_LABELS, horseImageUrl, money, ordinal, racingSexLabel, type HorseDetail, type HorseStatus } from "../community/api";
+import { STATUS_LABELS, ageYearsLabel, horseImageUrl, money, ordinal, racingSexLabel, type HorseDetail, type HorseStatus } from "../community/api";
 import { EarlierStarts, StartsTable, StatTiles, WorkoutTable } from "../../pages/racing/ProfilePages";
 import EntryDialog from "./EntryDialog";
 import AddToVirtualButton from "./AddToVirtualButton";
@@ -15,6 +15,7 @@ import type { StatsTarget } from "../stayblz-data/formfavUi";
 import type { IndexCode, RaceWhere } from "../stayblz-data/formfavApi";
 import { usDistance } from "../stayblz-data/usDistance";
 import { ManualHorseForm, initials } from "./AddVirtualHorseDialog";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import {
   KIND_LABELS,
   LOCKED_BY_RACE_DATA,
@@ -218,7 +219,7 @@ export default function VirtualHorseDetail({
   const raceData = data.raceData ?? null;
   const linked = !!horse.formfav;
   const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
-  const facts = [horse.breed, horse.sex && racingSexLabel(horse.sex, age), age !== null ? `${age} yrs (${horse.foaledYear})` : "", horse.color].filter(Boolean);
+  const facts = [horse.breed, horse.sex && racingSexLabel(horse.sex, age), age !== null ? `${ageYearsLabel(age)} (${horse.foaledYear})` : "", horse.color].filter(Boolean);
   const cover = community?.coverImageId;
   const sourceLink = horse.communityHorseId && community ? `/community/horses/${horse.communityHorseId}` : horse.racingHorseId && racing ? `/racing/horses/${horse.racingHorseId}` : null;
 
@@ -236,9 +237,9 @@ export default function VirtualHorseDetail({
             <span className="vs-badge is-formfav">Linked: {horse.formfav.name}</span>
           )}
           <h2>{horse.name}</h2>
+          <HorsePedigreeLine horse={horse} wrap />
           <p>{facts.join(" · ") || "Details not added yet"}</p>
           <dl className="vs-facts">
-            {horse.sire || horse.dam ? (<div><dt>Pedigree</dt><dd>{horse.sire || "?"} – {horse.dam || "?"}</dd></div>) : null}
             {horse.trainer && <div><dt>Trainer</dt><dd>{horse.trainer}</dd></div>}
             {horse.ownerName && <div><dt>Owner</dt><dd>{horse.ownerName}</dd></div>}
             {horse.location && <div><dt>Location</dt><dd>{horse.location}</dd></div>}

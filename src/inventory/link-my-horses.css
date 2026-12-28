@@ -1,0 +1,209 @@
+.lmh-modal.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-width: 560px;
+  max-height: min(88dvh, calc(100dvh - 24px));
+  overflow: hidden;
+  background: var(--gx-surface-solid, #ffffff);
+  color: var(--gx-text, #0b1324);
+}
+.lmh-sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: inherit;
+  height: 100%;
+  padding: 16px 16px 12px;
+  gap: 12px;
+  overflow: hidden;
+}
+.lmh-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lmh-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+.lmh-head p {
+  margin: 4px 0 0;
+  color: var(--gx-muted, #64748b);
+  font-size: 0.92rem;
+}
+.lmh-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.lmh-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.16));
+  background: var(--gx-field, #fff);
+  color: inherit;
+  font: inherit;
+  box-sizing: border-box;
+}
+.lmh-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lmh-pill,
+.lmh-toggle,
+.lmh-link {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.16));
+  background: var(--gx-surface-strong, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.lmh-pill[aria-pressed="true"] {
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.14));
+  border-color: var(--gx-accent, #0d9f74);
+}
+.lmh-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lmh-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.lmh-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.1));
+  background: var(--gx-surface-strong, #fff);
+}
+.lmh-row.is-linked {
+  opacity: 0.72;
+}
+.lmh-row input {
+  width: 18px;
+  height: 18px;
+  margin-top: 4px;
+  accent-color: var(--gx-accent, #0d9f74);
+}
+.lmh-name {
+  margin: 0;
+  font-weight: 750;
+}
+.lmh-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.lmh-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.14));
+  color: var(--gx-text, #0b1324);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lmh-badge.is-linked {
+  background: color-mix(in srgb, var(--gx-muted, #64748b) 16%, transparent);
+}
+.lmh-empty,
+.lmh-error {
+  margin: 0;
+  color: var(--gx-muted, #64748b);
+}
+.lmh-foot {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+.lmh-submit {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  color: var(--gx-accent-ink, #fff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.lmh-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sg-inventory-actions,
+.sg-inventory-tools .sg-inventory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.sg-inventory .sg-inventory-actions .inventory-add {
+  margin-bottom: 0;
+}
+.sg-inventory .sg-inventory-actions {
+  margin-bottom: 16px;
+}
+.sg-inventory .inventory-link,
+.sg-inventory-tools .inventory-link {
+  min-height: 44px;
+}
+.inv-link-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  color: var(--gx-muted, #64748b);
+  font-size: 0.82rem;
+}
+.inv-link-notice {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.14));
+  color: var(--gx-text, #0b1324);
+}
+@media (max-width: 560px) {
+  .lmh-modal.modal {
+    width: 100%;
+    max-width: none;
+    max-height: min(88dvh, calc(var(--vvh, 100dvh) - var(--safe-top, 0px) - 8px));
+    border-radius: 18px 18px 0 0;
+  }
+  .lmh-sheet {
+    padding: 12px 14px calc(12px + var(--safe-bottom, 0px));
+  }
+}

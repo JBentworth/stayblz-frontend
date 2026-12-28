@@ -6,6 +6,7 @@ import { stablePhotoUrl } from "../stablePhoto";
 import { useStableApi } from "../../workspace";
 import type { InventoryItem } from "../../types";
 import HorseCatalogPageButton from "../../catalog-page/HorseCatalogPageButton";
+import HorseChallengeNominate from "../../challenge/HorseChallengeNominate";
 
 export type TrainerDetails = Record<string, string | number>;
 export type LinkedHorse = {
@@ -242,6 +243,14 @@ export default function InventoryCare({
           </div>
         </div>
       </section>
+
+      <HorseChallengeNominate
+        horseId={item.ownerHorseId || item.id}
+        horseName={registered}
+        sireName={item.sire || linked?.sire}
+        canNominate={canEdit}
+        signedIn
+      />
 
       <nav className="inv-tabs" aria-label="Horse details">
         {SECTIONS.map((row) => (

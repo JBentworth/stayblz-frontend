@@ -114,8 +114,10 @@ test("Anonymity, Truge, and Panther Island resolve on the catalog card", async (
       await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
       await page.goto(`/community/horses/${HORSE}`);
       const catalog = page.locator(".sc-catalog-block");
-      if (horse.hit.identity === "exact") await expect(catalog.getByText("Found").first()).toBeVisible();
-      else await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
+      if (horse.hit.identity === "exact") await expect(catalog.locator(".sc-match-kicker", { hasText: "Sale catalog" }).first()).toBeVisible();
+      else await expect(catalog.getByText("Possible catalog match").first()).toBeVisible();
+      await expect(catalog.getByText("Found", { exact: true })).toHaveCount(0);
+      await expect(catalog.getByRole("button", { name: /Is this / })).toHaveCount(0);
       if ("note" in horse.hit && horse.hit.note) await expect(catalog.getByText(horse.hit.note)).toBeVisible();
       await expect(catalog.getByText(`Hip ${horse.hit.hip}`)).toBeVisible();
       await expect(catalog.getByText(`Foaled ${horse.hit.foalingYear}`)).toBeVisible();

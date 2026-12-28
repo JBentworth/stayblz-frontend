@@ -60,7 +60,7 @@ export default function HorseInvites({ onAccepted }: { onAccepted: () => void })
         {(invites ?? []).map((inv) => (
           <li key={inv.horse.id}>
             <span className="cm-ed-thumb" aria-hidden="true">
-              {inv.horse.coverImageId ? <img src={horseImageUrl(inv.horse.coverImageId)} alt="" /> : <Icon.Horse />}
+              {inv.horse.coverImageId ? <img src={horseImageUrl(inv.horse.coverImageId)} alt="" loading="lazy" decoding="async" /> : <Icon.Horse />}
             </span>
             <span className="cm-invite-text">
               <strong>{inv.horse.name}</strong>
