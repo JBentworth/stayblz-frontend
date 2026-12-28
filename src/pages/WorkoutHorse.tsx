@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import HorseShareSheet from "../share/HorseShareSheet";
@@ -300,8 +301,8 @@ export default function WorkoutHorsePage() {
         ))}
       </ul>
       <HorsesToWatch currentId={stub.id} />
-      {sheet && (
-        <div className="wh-sheet" role="dialog" aria-modal="true" aria-labelledby="wh-claim-title">
+      {sheet && createPortal(
+        <div className="wh-sheet gx-layer" role="dialog" aria-modal="true" aria-labelledby="wh-claim-title">
           <button type="button" className="wh-scrim" aria-label="Close" onClick={() => setSheet(false)} />
           <div className="wh-sheet-card gx-glass">
             <h2 id="wh-claim-title">Claim {stub.name}</h2>
@@ -317,7 +318,8 @@ export default function WorkoutHorsePage() {
             </ul>
             <button type="button" className="cm-btn" onClick={() => setSheet(false)}>Cancel</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
     </article>
