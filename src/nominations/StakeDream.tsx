@@ -49,6 +49,7 @@ type Dream = {
   raceDateStart: string | null;
   raceDateEnd: string | null;
   ranOn: string | null;
+  raceOn: string | null;
   distance: string;
   formUrl: string;
   officialPageUrl: string;
@@ -56,9 +57,12 @@ type Dream = {
   payable: boolean;
   closedLabel: string;
   window: string;
+  statusBucket: string;
+  latePayAvailable: boolean | null;
   latePayOpen: boolean | null;
   supplementalOpen: boolean | null;
   latePayDueOn: string | null;
+  latePayDeadline: string | null;
   latePayAmountCents: number | null;
   latePayKind: string;
   result: StakeResult | null;
@@ -111,6 +115,7 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     raceDateStart: race.raceDateStart,
     raceDateEnd: race.raceDateEnd,
     ranOn: race.ranOn,
+    raceOn: race.raceOn,
     distance: race.distance,
     formUrl: race.formUrl,
     officialPageUrl: race.officialPageUrl,
@@ -118,9 +123,12 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     payable: race.payable,
     closedLabel: race.closedLabel,
     window: race.window,
+    statusBucket: race.statusBucket,
+    latePayAvailable: race.latePayAvailable,
     latePayOpen: race.latePayOpen,
     supplementalOpen: race.supplementalOpen,
     latePayDueOn: race.latePayDueOn,
+    latePayDeadline: race.latePayDeadline,
     latePayAmountCents: race.latePayAmountCents,
     latePayKind: race.latePayKind,
     result: race.result,
@@ -151,6 +159,7 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     raceDateStart: race.raceDateStart,
     raceDateEnd: race.raceDateEnd,
     ranOn: race.ranOn,
+    raceOn: race.raceOn,
     distance: race.distance,
     formUrl: race.formUrl,
     officialPageUrl: race.officialPageUrl,
@@ -158,9 +167,12 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     payable: race.payable,
     closedLabel: race.closedLabel,
     window: race.window,
+    statusBucket: race.statusBucket,
+    latePayAvailable: race.latePayAvailable,
     latePayOpen: race.latePayOpen,
     supplementalOpen: race.supplementalOpen,
     latePayDueOn: race.latePayDueOn,
+    latePayDeadline: race.latePayDeadline,
     latePayAmountCents: race.latePayAmountCents,
     latePayKind: race.latePayKind,
     result: race.result,

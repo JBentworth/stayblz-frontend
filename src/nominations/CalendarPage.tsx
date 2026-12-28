@@ -67,6 +67,7 @@ export default function CalendarPage() {
       region: region || undefined,
       track: track || undefined,
       month: monthQuery || undefined,
+      status: splitOn ? ("all" as const) : undefined,
     };
     (async () => {
       try {
@@ -101,7 +102,7 @@ export default function CalendarPage() {
     return () => {
       live = false;
     };
-  }, [region, track, monthQuery, attempt]);
+  }, [region, track, monthQuery, attempt, splitOn]);
 
   function setQuery(next: Record<string, string>) {
     const merged = new URLSearchParams(params);

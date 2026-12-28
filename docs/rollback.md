@@ -1,8 +1,8 @@
 # Stakes Upcoming vs Past lists
 
-Before merge, main was 4a771774 (Show customer card fees and the final total before Pay, #465). After a squash-merge, git revert -m 1 <squash-sha> removes the Upcoming | Past stakes toggle, late-pay badges, Past results blocks, and the `stakesUpcomingPast` flag read. Leave the flag off to keep the mixed stakes list. No schema or production data change.
+Before merge, main was effb7e7c (Fix FAQ sticky header bleed and invisible gradient heading and footer text, #506). After a squash-merge, git revert -m 1 <squash-sha> removes the Upcoming | Past stakes toggle, late-pay badges, Past results blocks, track season-board split, `status=all` race-list reads, and the `stakesUpcomingPast` flag read. Leave the flag off to keep the mixed stakes list. No schema or production data change.
 
-Rollback SHA: 4a771774de766e3d6473c89f7ca896c206d2827f.
+Rollback SHA: effb7e7c8be21121fb3109c4247b23b4de57e2eb.
 
 # SB-119 / SB-117 / SB-118 public FAQ sticky header and gradient text
 

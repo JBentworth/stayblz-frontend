@@ -71,7 +71,7 @@ export default function RaceSearch() {
     setLoading(true);
     setError("");
     nominationsApi
-      .races({ q: qParam.trim() || undefined, state: state || undefined, track: track || undefined })
+      .races({ q: qParam.trim() || undefined, state: state || undefined, track: track || undefined, status: splitOn ? "all" : undefined })
       .then((next) => {
         if (!live) return;
         setBoard(next);
@@ -86,7 +86,7 @@ export default function RaceSearch() {
     return () => {
       live = false;
     };
-  }, [active, qParam, state, track, attempt]);
+  }, [active, qParam, state, track, attempt, splitOn]);
 
   function setFilter(key: "state" | "track", value: string) {
     setParams((current) => writeParam(current, key, value), { replace: true });

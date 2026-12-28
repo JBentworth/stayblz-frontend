@@ -81,9 +81,26 @@ describe("stakes upcoming vs past", () => {
     assert.equal(stakeWindow(race, today), "past");
   });
 
-  it("trusts a backend window when it is upcoming or past", () => {
+  it("trusts a backend statusBucket when it is upcoming or past", () => {
+    assert.equal(stakeWindow({ statusBucket: "past", nextDueOn: "2027-01-01" }, today), "past");
+    assert.equal(stakeWindow({ statusBucket: "upcoming", closedLabel: "Ran Jul 2026" }, today), "upcoming");
     assert.equal(stakeWindow({ window: "past", nextDueOn: "2027-01-01" }, today), "past");
-    assert.equal(stakeWindow({ bucket: "upcoming", closedLabel: "Ran Jul 2026" }, today), "upcoming");
+  });
+
+  it("reads latePayAvailable, latePayDeadline, and raceOn from the backend card", () => {
+    const late = {
+      statusBucket: "upcoming",
+      latePayAvailable: true,
+      latePayDeadline: "2027-01-15",
+      raceOn: "2027-02-01",
+    };
+    assert.equal(stakeWindow(late, today), "upcoming");
+    assert.match(latePayBadge(late, today), /Late pay open/);
+    assert.match(latePayBadge(late, today), /Jan 15, 2027/);
+    const ran = { statusBucket: "past", latePayAvailable: false, raceOn: "2026-07-18" };
+    assert.equal(raceHasRun(ran, today), true);
+    assert.equal(stakeWindow(ran, today), "past");
+    assert.equal(latePayOffer(ran, today), null);
   });
 
   it("reads a verified matched result and ignores null or unverified payloads", () => {
@@ -91,12 +108,12 @@ describe("stakes upcoming vs past", () => {
     assert.equal(parseStakeResult({ verified: false, winner: "Fake Horse" }), null);
     assert.equal(resultFromRace({ result: null }), null);
     const result = resultFromRace({
-      matchedResult: {
-        verified: true,
+      result: {
         winner: "Fast Colt",
-        second: "Night Run",
+        runnerUp: "Night Run",
         third: "Third Star",
         chartUrl: "https://www.example.com/chart.pdf",
+        raceDate: "2026-07-18",
       },
     });
     assert.deepEqual(result, {
@@ -104,7 +121,7 @@ describe("stakes upcoming vs past", () => {
       second: "Night Run",
       third: "Third Star",
       chartUrl: "https://www.example.com/chart.pdf",
-      ranOn: null,
+      ranOn: "2026-07-18",
     });
   });
 

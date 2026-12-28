@@ -327,10 +327,9 @@ function viteCommunityHorseProfile1223On() {
   return String(import.meta.env.VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223 ?? "").trim() === "on";
 }
 
-/** Preview switch for Upcoming vs Past stakes. A missing value stays off. */
+/** Preview switch for Upcoming vs Past stakes. On only when the value is exactly `on`. */
 function viteStakesUpcomingPastOn() {
-  const raw = String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim().toLowerCase();
-  return raw === "on" || raw === "true" || raw === "1";
+  return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {

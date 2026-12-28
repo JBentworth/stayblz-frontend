@@ -30,6 +30,7 @@ export type StakeLike = {
   year?: number | null;
   closedLabel?: string;
   payable?: boolean;
+  placeholder?: boolean;
   nextDueOn?: string | null;
   nextKind?: string;
   nextLabel?: string;
@@ -37,11 +38,15 @@ export type StakeLike = {
   raceDateStart?: string | null;
   raceDateEnd?: string | null;
   ranOn?: string | null;
+  raceOn?: string | null;
   window?: string;
   bucket?: string;
+  statusBucket?: string;
+  latePayAvailable?: boolean | null;
   latePayOpen?: boolean | null;
   supplementalOpen?: boolean | null;
   latePayDueOn?: string | null;
+  latePayDeadline?: string | null;
   latePayAmountCents?: number | null;
   latePayKind?: string;
   deadlines?: StakeDeadlineLike[];
@@ -88,15 +93,19 @@ function deadlinesOf(race: StakeLike): StakeDeadlineLike[] {
 }
 
 function statedWindow(race: StakeLike): StakeWindow | null {
-  const value = (race.window || race.bucket || "").trim().toLowerCase();
+  const value = (race.statusBucket || race.window || race.bucket || "").trim().toLowerCase();
   if (value === "upcoming" || value === "past") return value;
   return null;
+}
+
+function raceDay(race: StakeLike): string | null {
+  return day(race.raceOn) || day(race.ranOn) || day(race.raceDateEnd) || day(race.raceDateStart);
 }
 
 /** True when the race date is already behind today, or the card says it ran. */
 export function raceHasRun(race: StakeLike, today = todayIso()): boolean {
   if (/^ran\b/i.test(race.closedLabel ?? "")) return true;
-  const ranOn = day(race.ranOn) || day(race.raceDateEnd) || day(race.raceDateStart);
+  const ranOn = raceDay(race);
   return Boolean(ranOn && ranOn < today);
 }
 
@@ -107,9 +116,20 @@ function openDue(item: StakeDeadlineLike, today: string): boolean {
 
 /** Open late-pay or supplemental payment, from backend fields or the payment schedule. */
 export function latePayOffer(race: StakeLike, today = todayIso()): LatePayOffer | null {
+  if (race.latePayAvailable === false) return null;
+  const statedDue = day(race.latePayDeadline) || day(race.latePayDueOn);
+  if (race.latePayAvailable === true) {
+    const kind = race.supplementalOpen === true && race.latePayOpen !== true ? "supplement" : lateKind(race);
+    return {
+      open: true,
+      kind,
+      dueOn: statedDue,
+      amountCents: race.latePayAmountCents ?? null,
+      label: kind === "supplement" ? "Supplemental" : "Late pay",
+    };
+  }
   if (raceHasRun(race, today)) return null;
   if (race.latePayOpen === false && race.supplementalOpen === false) return null;
-  const statedDue = day(race.latePayDueOn);
   if (race.latePayOpen === true || race.supplementalOpen === true) {
     if (statedDue && statedDue < today) return null;
     const kind = race.supplementalOpen === true && race.latePayOpen !== true ? "supplement" : lateKind(race);
@@ -148,11 +168,12 @@ function datesNotAnnounced(race: StakeLike): boolean {
 /**
  * Upcoming: the race has not run, and a payment or late-pay window is still open.
  * Past: the race ran, or every entry and late-pay window is closed.
- * A backend `window` / `bucket` wins when it is upcoming or past.
+ * A backend `statusBucket` wins when it is upcoming or past.
  */
 export function stakeWindow(race: StakeLike, today = todayIso()): StakeWindow {
   const stated = statedWindow(race);
   if (stated) return stated;
+  if (race.placeholder) return "upcoming";
   if (raceHasRun(race, today)) return "past";
   if (latePayOffer(race, today)) return "upcoming";
   if (hasOpenPayment(race, today)) return "upcoming";
@@ -203,7 +224,7 @@ export function latePayBadge(race: StakeLike, today = todayIso()): string {
 
 export function ranLabel(race: StakeLike): string {
   if (/^ran\b/i.test(race.closedLabel ?? "")) return race.closedLabel ?? "";
-  const ranOn = day(race.ranOn) || day(race.raceDateEnd) || day(race.raceDateStart);
+  const ranOn = raceDay(race);
   if (!ranOn) return race.closedLabel ?? "";
   const month = new Date(`${ranOn}T12:00:00Z`).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   return `Ran ${month} ${ranOn.slice(0, 4)}`;
@@ -245,7 +266,7 @@ function finishersOf(raw: Record<string, unknown>): { winner: string; second: st
   }
   return {
     winner: horseName(raw.winner) || horseName(raw.first) || horseName(raw.win) || byPlace.get(1) || "",
-    second: horseName(raw.second) || horseName(raw.place) || byPlace.get(2) || "",
+    second: horseName(raw.runnerUp) || horseName(raw.runner_up) || horseName(raw.second) || horseName(raw.place) || byPlace.get(2) || "",
     third: horseName(raw.third) || horseName(raw.show) || byPlace.get(3) || "",
   };
 }
@@ -261,7 +282,17 @@ export function parseStakeResult(value: unknown): StakeResult | null {
   if (raw.verified === false || raw.matched === false) return null;
   const finishes = finishersOf(raw);
   const chartUrl = httpUrl(raw.chartUrl) || httpUrl(raw.chart_url) || httpUrl(raw.resultUrl) || httpUrl(raw.result_url) || httpUrl(raw.chartHref) || httpUrl(raw.href);
-  const ranOn = day(typeof raw.ranOn === "string" ? raw.ranOn : typeof raw.ran_on === "string" ? raw.ran_on : typeof raw.raceDate === "string" ? raw.raceDate : null);
+  const ranOn = day(
+    typeof raw.raceOn === "string"
+      ? raw.raceOn
+      : typeof raw.ranOn === "string"
+        ? raw.ranOn
+        : typeof raw.ran_on === "string"
+          ? raw.ran_on
+          : typeof raw.raceDate === "string"
+            ? raw.raceDate
+            : null,
+  );
   if (!finishes.winner && !chartUrl) return null;
   return { ...finishes, chartUrl, ranOn };
 }

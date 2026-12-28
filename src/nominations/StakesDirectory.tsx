@@ -64,7 +64,7 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
 
 const RACE_PAGE = 100;
 
-type RaceFilter = { breed: BreedChoice; q: string; state: string; track: string };
+type RaceFilter = { breed: BreedChoice; q: string; state: string; track: string; status?: "all" | "upcoming" | "past" };
 
 function mergeRaces(current: RaceSummary[], next: RaceSummary[]): RaceSummary[] {
   const seen = new Set(current.map((race) => race.id).filter(Boolean));
@@ -80,6 +80,7 @@ async function loadRacePage(filter: RaceFilter, offset: number): Promise<{ races
     track: filter.track || undefined,
     limit: RACE_PAGE,
     offset,
+    status: filter.status,
   });
   return {
     races: page.races.filter((race) => belongs(race, filter.breed)),
@@ -225,7 +226,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     setRaces(null);
     setRaceTotal(null);
     setPageSize(0);
-    const filter: RaceFilter = { breed, q: qParam.trim(), state, track };
+    const filter: RaceFilter = { breed, q: qParam.trim(), state, track, status: splitOn ? "all" : undefined };
     (splitOn ? loadEveryPage(filter) : loadFirstPage(filter))
       .then((next) => {
         if (!live) return;
@@ -250,7 +251,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     if (!breed || loadingMore || !races) return;
     setLoadingMore(true);
     try {
-      const next = await loadRacePage({ breed, q: qParam.trim(), state, track }, pageSize);
+      const next = await loadRacePage({ breed, q: qParam.trim(), state, track, status: splitOn ? "all" : undefined }, pageSize);
       setRaces((current) => mergeRaces(current ?? [], next.races));
       setRaceTotal(next.total);
       setPageSize((current) => current + next.rawCount);
