@@ -30,6 +30,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-28: Merged main `3463265ce964640206a7e95b5412cfee8ac772da` into the tune-in preview. The Stakes Upcoming and Past lists from main stay, and a tune-in link still highlights the followed horse. `raceTuneIn` stays on the feature flags.
 - 2026-12-28: Merged main `2c73e81308edbf7c2f8164ab485bbe4c7c1b2544` into the tune-in preview. Store-compliance pages, FAQ header fixes, and the full-screen phone Menu from main stay, and a tune-in link still highlights the followed horse.
 - 2026-12-28: Merged main `886a2d87ce11bc9d5c13d129139a88bbda8b7aaa` into the tune-in preview. The pinned iPhone tab bar and lifted AI orb from main stay, and scrolled `/tv` pages still keep an opaque header.
 - 2026-12-28: Merged main `251761e60fb1c26f38ff729f4fb6be92fba18bf3` into the tune-in preview. The Anna orb and voice playback from main stay, and a tune-in link still highlights the followed horse.
