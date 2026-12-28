@@ -8,10 +8,10 @@
   /* Bumps the hashed CSS filename so a stale immutable CDN copy is not reused. */
   --stayblz-asset-rev: 3;
   /* shared */
-  --gold: #5fe3a9;
-  --gold-bright: #8af0c4;
-  --gold-dim: #3fae80;
-  --on-accent: #062016;
+  --gold: #0a7f5e;
+  --gold-bright: #0d9f74;
+  --gold-dim: #6fcfae;
+  --on-accent: #ffffff;
   --turf: #2e8560;
   --turf-deep: #1e6b48;
   --radius: 12px;
@@ -166,11 +166,16 @@ html, body, #root {
    with that box and sit in the middle of the screen, with page content below them.
    Let these boxes grow with the content (min-height still fills the screen) so
    fixed bars stay pinned to the viewport. Chat and other app pages scroll inside
-   the shell, so they keep height: 100%. */
+   the shell, so they keep height: 100%. overflow stays visible: overflow-x:hidden
+   on html/body is another iOS trap that turns position:fixed into a mid-screen float. */
 html:not(:has(.gx-shell.is-app-page)),
 html:not(:has(.gx-shell.is-app-page)) body,
 html:not(:has(.gx-shell.is-app-page)) #root {
   height: auto;
+}
+html, body {
+  overflow-x: visible;
+  overflow-y: visible;
 }
 /* Same colour as the splash, so the home-indicator strip is never the browser's white. */
 html { background-color: #eef2f9; font-size: 106.25%; color-scheme: light; }

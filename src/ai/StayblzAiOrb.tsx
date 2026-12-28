@@ -1270,7 +1270,7 @@ export default function StayblzAiOrb() {
 
   return (
     <>
-      {launcher}
+      {createPortal(launcher, document.body)}
 
       {open
         ? createPortal(

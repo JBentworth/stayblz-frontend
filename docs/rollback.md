@@ -1,6 +1,12 @@
 # Light mode default and signup landing value points
 
-Before merge, main was 251761e60fb1c26f38ff729f4fb6be92fba18bf3 (Unify Anna orb, send active stable, and upgrade voice playback, #466). After a squash-merge, git revert <squash-sha> restores the previous signed-out `/` log-in card, the older CSS dark `:root` defaults, and the previous signup/join value copy. No schema, flag, or production data change.
+Before merge, main was 886a2d87ce11bc9d5c13d129139a88bbda8b7aaa (Keep the iPhone tab bar pinned and lift the AI orb off Menu, #501). After a squash-merge, git revert <squash-sha> restores the previous signed-out `/` log-in card, the older CSS dark `:root` defaults, and the previous signup/join value copy. No schema, flag, or production data change.
+
+Rollback SHA: 886a2d87ce11bc9d5c13d129139a88bbda8b7aaa.
+
+# iPhone tab bar float and Stayblz AI orb overlap
+
+Before merge, main was 251761e6 (Unify Anna orb, send active stable, and upgrade voice playback, #466). After a squash-merge, git revert -m 1 <squash-sha> puts the mobile bottom tab bar and Stayblz AI orb back inside `.gx-shell`, restores the previous orb spacing above the tab bar, and removes the portalled home-indicator strip. On iPhone Safari a long page such as Stakes / Nominations can again pin those fixed bars to the shell so they float mid-screen, and the orb can sit on the Menu tab. No schema, flag, or production data change.
 
 Rollback SHA: 251761e60fb1c26f38ff729f4fb6be92fba18bf3.
 
