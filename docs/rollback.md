@@ -1,3 +1,9 @@
+# SB-120 light-theme public header Sign up button
+
+Before merge, main was effb7e7c (Fix FAQ sticky header bleed and invisible gradient heading and footer text, #506). After a squash-merge, git revert -m 1 <squash-sha> restores the public header "Sign up" button (and other public `.ld-button-gold` / `.pg-primary` buttons) whose gradient fill depended on missing `--gx-*` tokens, so in the light theme the white label sat on the pale page with no visible button fill. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: effb7e7c8be21121fb3109c4247b23b4de57e2eb.
+
 # SB-119 / SB-117 / SB-118 public FAQ sticky header and gradient text
 
 Before merge, main was 62af2fc8 (Pin Claim Game browser test clock to the Dec 27 fixture date, #508). After a squash-merge, git revert -m 1 <squash-sha> restores the transparent "questions." heading on /faq, the transparent "Read the race." footer text on public pages, and the see-through sticky header and phone category row on a scrolled /faq. CSS only, plus one Playwright spec. No schema, flag, or production data change.
