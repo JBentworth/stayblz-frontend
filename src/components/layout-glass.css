@@ -1202,41 +1202,78 @@ html[data-theme="dark"] .gx-layer,
 .gx-pill-danger { color: var(--gx-danger); }
 .gx-pill:disabled { opacity: 0.6; cursor: progress; }
 
-/* Phone and tablet: Menu opens as a panel in the visible screen.
+/* Phone and tablet: Menu opens as a panel that covers the whole screen.
    The shared dialog sheet slides in with translateY. On an iPhone that shift stays
-   on, so the panel sits below the screen and only the Stayblz header peeks in. */
+   on, so the panel sits below the screen and only the Stayblz header peeks in.
+   Size from --vvh only while the keyboard is up or iOS left the page offset:
+   a measured visual-viewport height otherwise stops short of the bottom on iPhone
+   (Home Screen apps, and Safari when visualViewport.height is wrong), which cut
+   the drawer and scrim off around MY BARN and left the page and AI orb showing. */
 @media (max-width: 900px) {
   .modal-overlay:has(> .modal-drawer) {
+    position: fixed;
+    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    height: -webkit-fill-available;
+    height: 100dvh;
+    min-height: 100%;
+    min-height: -webkit-fill-available;
+    min-height: 100dvh;
     place-items: stretch;
     padding: 0;
+    z-index: 140;
+  }
+  html:is(.kb-open, .vv-drift) .modal-overlay:has(> .modal-drawer) {
+    inset: auto 0;
     top: var(--vv-offset, 0px);
-    right: 0;
     bottom: auto;
-    left: 0;
     height: var(--vvh, 100dvh);
+    min-height: 0;
   }
   .modal.modal-drawer {
     width: min(400px, 100%);
     max-width: none;
     height: 100%;
+    min-height: 100%;
     max-height: 100%;
     margin: 0;
     align-self: stretch;
     justify-self: start;
-    border-radius: 0 22px 22px 0;
-    border-bottom: 1px solid var(--line);
+    border-radius: 0 22px 0 0;
+    border-bottom: 0;
     padding: 0;
+    overflow-x: hidden;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     transform: none !important;
     animation: none !important;
     background: var(--surface, #fff);
   }
   .modal.modal-drawer::before { display: none; }
-  /* The tab bar sits on top of a see-through sheet. Hide it while Menu is open. */
+  .modal.modal-drawer .gx-drawer {
+    min-height: 100%;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  /* The tab bar and Stayblz AI orb sit on top of a see-through sheet. Hide them while Menu is open. */
   body:has(.modal-drawer) .gx-tabbar,
   body:has(.modal-drawer) .gx-tabbar-safe,
-  body:has(.modal-drawer) .gx-shell.has-tabbar::after {
+  body:has(.modal-drawer) .gx-shell.has-tabbar::after,
+  body:has(.modal-drawer) .ai-orb,
+  body:has(.modal-drawer) .ai-ask,
+  body:has(.modal-drawer) .ai-orb-bubble {
     display: none;
+  }
+  html:has(.modal-drawer),
+  body:has(.modal-drawer) {
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 }
 

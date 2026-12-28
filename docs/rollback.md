@@ -1,3 +1,9 @@
+# iPhone Menu drawer cut off around MY BARN
+
+Before merge, main was 886a2d87 (Keep the iPhone tab bar pinned and lift the AI orb off Menu, #501). After a squash-merge, git revert -m 1 <squash-sha> puts the phone Menu overlay back on `--vvh` with the keyboard down, and puts the Marketplace phone filters, horse editor, TV replay dialog, workout claim sheet, and Nominations state/photo sheets back inside the page. On iPhone the Menu drawer and scrim can again stop mid-screen around MY BARN, with the page and Stayblz AI orb showing below. No schema, flag, or production data change.
+
+Rollback SHA: 886a2d87ce11bc9d5c13d129139a88bbda8b7aaa.
+
 # iPhone tab bar float and Stayblz AI orb overlap
 
 Before merge, main was 251761e6 (Unify Anna orb, send active stable, and upgrade voice playback, #466). After a squash-merge, git revert -m 1 <squash-sha> puts the mobile bottom tab bar and Stayblz AI orb back inside `.gx-shell`, restores the previous orb spacing above the tab bar, and removes the portalled home-indicator strip. On iPhone Safari a long page such as Stakes / Nominations can again pin those fixed bars to the shell so they float mid-screen, and the orb can sit on the Menu tab. No schema, flag, or production data change.
