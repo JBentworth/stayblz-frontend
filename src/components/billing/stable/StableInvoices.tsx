@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { dateText, invoiceStatusLabel, money } from "../billingApi";
-import { useLoad } from "../useLoad";
+import { dateText, invoiceStatusLabel, money, type Invoice } from "../billingApi";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
@@ -21,7 +20,42 @@ export default function StableInvoices() {
   const flags = useFeatures();
   const [filter, setFilter] = useState("");
   const [collections, setCollections] = useState(false);
-  const list = useLoad(() => billing.invoices(filter).then((r) => r.invoices), [billing, filter]);
+  const [invoices, setInvoices] = useState<Invoice[] | null>(null);
+  const [error, setError] = useState("");
+  const [more, setMore] = useState(false);
+  const [nextBefore, setNextBefore] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const generation = useRef(0);
+
+  const load = useCallback(
+    async (before?: string) => {
+      const mine = ++generation.current;
+      if (!before) {
+        setInvoices(null);
+        setError("");
+        setMore(false);
+        setNextBefore(null);
+      } else setLoadingMore(true);
+      try {
+        const page = await billing.invoices(filter, "", before ?? "");
+        if (mine !== generation.current) return;
+        setInvoices((old) => (before ? [...(old ?? []), ...page.invoices] : page.invoices));
+        const cursor = page.nextBefore ?? page.invoices[page.invoices.length - 1]?.createdAt ?? null;
+        const hasMore = page.hasMore ?? page.invoices.length === 100;
+        setMore(hasMore && !!cursor);
+        setNextBefore(hasMore ? cursor : null);
+        setError("");
+      } catch (e) {
+        if (mine === generation.current) setError(e instanceof Error ? e.message : "Invoices couldn't be loaded.");
+      } finally {
+        if (mine === generation.current) setLoadingMore(false);
+      }
+    },
+    [billing, filter],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-inv-h">
       <div className="bl-card-head">
@@ -49,22 +83,22 @@ export default function StableInvoices() {
         )}
       </div>
       {collections && flags.aiCollections ? <Collections /> : null}
-      {!collections && list.error && (
+      {!collections && error && (
         <p className="bl-error" role="alert">
-          {list.error}{" "}
-          <button type="button" className="bl-link" onClick={() => void list.reload()}>
+          {error}{" "}
+          <button type="button" className="bl-link" onClick={() => void load()}>
             Try again
           </button>
         </p>
       )}
-      {!collections && !list.data && !list.error && <p className="bl-muted" role="status">Loading invoices…</p>}
-      {!collections && list.data && list.data.length === 0 && (
+      {!collections && !invoices && !error && <p className="bl-muted" role="status">Loading invoices…</p>}
+      {!collections && invoices && invoices.length === 0 && (
         <div className="bl-empty">
           <strong>{filter ? "No invoices here" : "No invoices yet"}</strong>
           Add charges and use <Link to="/workspace/billing/charges">Bill owners</Link>, or make a <Link to="/workspace/billing/invoices/new">new invoice</Link>.
         </div>
       )}
-      {!collections && list.data && list.data.length > 0 && (
+      {!collections && invoices && invoices.length > 0 && (
         <div className="bl-table-wrap">
           <table className="bl-table">
             <caption className="sr-only">Invoices</caption>
@@ -79,7 +113,7 @@ export default function StableInvoices() {
               </tr>
             </thead>
             <tbody>
-              {list.data.map((i) => {
+              {invoices.map((i) => {
                 const s = invoiceStatusLabel(i);
                 return (
                   <tr key={i.id} className={s.text === "Overdue" ? "is-flag" : undefined}>
@@ -99,6 +133,13 @@ export default function StableInvoices() {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+      {!collections && more && (
+        <div className="bl-actions">
+          <button type="button" className="btn btn-quiet" disabled={loadingMore} onClick={() => void load(nextBefore ?? undefined)}>
+            {loadingMore ? "Loading…" : "Show older invoices"}
+          </button>
         </div>
       )}
     </section>

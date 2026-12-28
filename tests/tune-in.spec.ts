@@ -191,7 +191,6 @@ async function settleWatch(page: Page) {
   await expect(page.getByText("Your horse")).toBeVisible();
   await expect(page.getByText("Authentic Gal")).toBeVisible();
   await expect(page.locator(".tvg-player iframe")).toHaveAttribute("src", /youtube/);
-  await expect(page.getByRole("link", { name: "Watch on YouTube" })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -199,7 +198,7 @@ async function settleEntries(page: Page) {
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("Your horse")).toBeVisible();
-  await expect(dialog.getByText("Mind Control – Ghosting")).toBeVisible();
+  await expect(dialog.getByText("Mind Control x Ghosting")).toBeVisible();
   await expect(dialog.getByText("Authentic Gal")).toBeVisible();
   await expect(dialog.getByText("Bourbon Madness")).toBeVisible();
   await expect(page.locator(".sd-modal")).toHaveCount(1);
@@ -305,8 +304,7 @@ test("tune-in notification, My racing, watch, and entries fallback", async ({ pa
     for (const width of WIDTHS) {
       await page.goto(`/tv?live=${CHANNEL_ID}&stream=${CHANNEL_ID}&track=${encodeURIComponent(TRACK)}&race=${RACE_NUMBER}&highlight=${encodeURIComponent(FOLLOWED)}`);
       await settleWatch(page);
-      await expect(page.locator(".tvg-live-poster")).toBeVisible();
-      await expect(page.getByRole("link", { name: "Watch on YouTube" })).toBeVisible();
+      await expect(page.locator(".tvg-player iframe")).toBeVisible();
       await expect(page.getByText("Sign in to confirm you’re not a bot")).toHaveCount(0);
       await shot(page, "tune-in-watch", width, theme);
       await expect(page.getByRole("tab", { name: "Live" })).toHaveAttribute("aria-selected", "true");

@@ -1291,9 +1291,6 @@
   }
 }
 @media (max-width: 900px) {
-  .tvg {
-    padding-right: 68px;
-  }
   .tvg-tabs-wrap {
     position: relative;
     min-width: 0;

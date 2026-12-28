@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { HorseInput } from "../src/components/community/api.ts";
+import {
+  aiFillMissingLabels,
+  aiFillReady,
+  applyHorseAiFillWrites,
+  closeHorseAiFillSpelling,
+  parseHorseAiFill,
+  planHorseAiFillWrites,
+  sireSpellingNote,
+  undoHorseAiFillWrites,
+} from "../src/horses/horseAiFillRules.ts";
+
+const blank: HorseInput = {
+  name: "Perfect Practice",
+  breed: "",
+  sex: "",
+  foaledYear: null,
+  color: "",
+  sire: "One Famous Eagle",
+  dam: "",
+  damSire: "",
+  status: "racing",
+  trainer: "",
+  location: "",
+  stateBred: "",
+  inFoalTo: "",
+  coverDate: "",
+  description: "",
+  visibility: "inherit",
+};
+
+const matched = {
+  matched: true,
+  partial: false,
+  profile: {
+    name: "Perfect Practice",
+    breed: "Quarter Horse",
+    sex: "mare",
+    foaledYear: 2018,
+    color: "Sorrel",
+    sire: "One Famous Eagle",
+    dam: "Cashing In",
+    damSire: "First Down Dash",
+    status: null,
+    trainer: null,
+    location: null,
+    stateBred: "TX",
+    inFoalTo: null,
+    coverDate: null,
+    description: null,
+  },
+  filledFields: ["breed", "sex", "foaledYear", "color", "dam", "damSire", "stateBred"],
+  missingFields: ["status", "trainer", "location"],
+  sources: ["https://www.example.com/perfect-practice"],
+  note: null,
+};
+
+test("registered AI Fill needs name and sire; unregistered needs sire and dam", () => {
+  assert.equal(aiFillReady({ name: "Perfect Practice", sire: "One Famous Eagle", dam: "" }, false), true);
+  assert.equal(aiFillReady({ name: "Perfect Practice", sire: "", dam: "" }, false), false);
+  assert.equal(aiFillReady({ name: "", sire: "One Famous Eagle", dam: "Cashing In" }, true), true);
+  assert.equal(aiFillReady({ name: "", sire: "One Famous Eagle", dam: "" }, true), false);
+});
+
+test("a matched profile fills blanks and leaves a typed colour alone", () => {
+  const answer = parseHorseAiFill(matched);
+  assert.equal(answer.matched, true);
+  const typed = { ...blank, color: "Bay" };
+  const writes = planHorseAiFillWrites(typed, answer.profile, {}, "racing");
+  const fields = writes.map((write) => write.field);
+  assert.deepEqual(fields, ["breed", "sex", "foaledYear", "dam", "damSire", "stateBred"]);
+  const next = applyHorseAiFillWrites(typed, writes);
+  assert.equal(next.breed, "Quarter Horse");
+  assert.equal(next.sex, "mare");
+  assert.equal(next.foaledYear, 2018);
+  assert.equal(next.color, "Bay");
+  assert.equal(next.dam, "Cashing In");
+  assert.equal(next.damSire, "First Down Dash");
+  assert.equal(next.stateBred, "TX");
+  const undone = undoHorseAiFillWrites(next, writes);
+  assert.equal(undone.breed, "");
+  assert.equal(undone.color, "Bay");
+  assert.equal(undone.dam, "");
+});
+
+test("an unmatched answer stays unmatched", () => {
+  const answer = parseHorseAiFill({ matched: false, partial: false, profile: {}, filledFields: [], missingFields: [], sources: [], note: null });
+  assert.equal(answer.matched, false);
+});
+
+test("a nested or root profile still maps verified fields", () => {
+  const nested = parseHorseAiFill({
+    matched: true,
+    profile: { breed: "Quarter Horse", sex: "mare", foaledYear: 2018, colour: "Sorrel", dam: "Cashing In" },
+  });
+  assert.equal(nested.matched, true);
+  assert.equal(nested.profile.breed, "Quarter Horse");
+  assert.equal(nested.profile.color, "Sorrel");
+  const rooted = parseHorseAiFill({
+    breed: "Quarter Horse",
+    sex: "mare",
+    foaledYear: 2018,
+    dam: "Cashing In",
+  });
+  assert.equal(rooted.matched, true);
+  assert.equal(rooted.profile.dam, "Cashing In");
+});
+
+test("AI Fill keeps a multi-sentence About past 255 characters", () => {
+  const about = [
+    "Perfect Practice is a 2018 Quarter Horse mare by One Famous Eagle.",
+    "She won at Los Alamitos and later produced runners with the same early speed.",
+    "Owners describe her as calm in the stall and sharp when asked.",
+  ].join("\n\n");
+  const longAbout = `${about} ${"She stays sound and willing in training. ".repeat(30)}`.trim();
+  assert.ok(longAbout.length > 1200);
+  const answer = parseHorseAiFill({
+    matched: true,
+    profile: { ...matched.profile, description: longAbout },
+  });
+  assert.equal(answer.profile.description, longAbout);
+  assert.ok((answer.profile.description || "").length > 255);
+  assert.equal((answer.profile.description || "").includes("\n\n"), true);
+  const writes = planHorseAiFillWrites(blank, answer.profile, {}, "racing");
+  const aboutWrite = writes.find((write) => write.field === "description");
+  assert.equal(aboutWrite?.value, longAbout);
+});
+
+test("a close sire spelling updates to the canonical published sire", () => {
+  assert.equal(closeHorseAiFillSpelling("Hennesey", "Hennessy"), true);
+  assert.equal(closeHorseAiFillSpelling("hennessy", "Hennessy"), true);
+  assert.equal(closeHorseAiFillSpelling("Tapit", "Hennessy"), false);
+  const typed = { ...blank, name: "Bundle Doe", sire: "Hennesey" };
+  const answer = parseHorseAiFill({
+    matched: true,
+    profile: {
+      name: "Bundle Doe",
+      breed: "Quarter Horse",
+      sex: "mare",
+      foaledYear: 2014,
+      color: "Bay",
+      sire: "Hennessy",
+      dam: "Bundle Of Roses",
+      damSire: "Dash Ta Fame",
+      registrationNumber: "4847210",
+      description: "Bundle Doe is an AQHA mare.",
+    },
+  });
+  assert.equal(answer.matched, true);
+  assert.equal(answer.profile.sire, "Hennessy");
+  assert.equal(answer.profile.registrationNumber, "4847210");
+  const writes = planHorseAiFillWrites(typed, answer.profile, {}, "racing");
+  const sireWrite = writes.find((write) => write.field === "sire");
+  const registrationWrite = writes.find((write) => write.field === "registrationNumber");
+  assert.equal(sireWrite?.value, "Hennessy");
+  assert.equal(sireWrite?.previous, "Hennesey");
+  assert.equal(registrationWrite?.value, "4847210");
+  assert.equal(sireSpellingNote("Hennesey", "Hennessy"), 'Updated sire spelling to "Hennessy"');
+  const next = applyHorseAiFillWrites(typed, writes);
+  assert.equal(next.sire, "Hennessy");
+  assert.equal(next.registrationNumber, "4847210");
+  const kept = planHorseAiFillWrites({ ...typed, sire: "Tapit" }, answer.profile, {}, "racing");
+  assert.equal(kept.some((write) => write.field === "sire"), false);
+});
+
+test("missing labels name the two fields AI Fill still needs", () => {
+  assert.deepEqual(aiFillMissingLabels({ name: "", sire: "", dam: "" }, false), ["Horse name", "Sire"]);
+  assert.deepEqual(aiFillMissingLabels({ name: "Perfect Practice", sire: "", dam: "" }, false), ["Sire"]);
+  assert.deepEqual(aiFillMissingLabels({ name: "", sire: "One Famous Eagle", dam: "" }, true), ["Dam"]);
+});

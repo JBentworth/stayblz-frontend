@@ -1,6 +1,5 @@
-import type { ForwardRefExoticComponent, RefAttributes } from "react";
+import { lazy, type ForwardRefExoticComponent, type RefAttributes } from "react";
 import type { ProcessorConfig } from "./processor";
-import StripeFields, { finishStripeCheck } from "./StripeFields";
 
 /**
  * WHERE A REAL PROCESSOR'S BROWSER PART PLUGS IN (guide: stayblz-backend/docs/billing-processor-handoff.md).
@@ -52,10 +51,17 @@ export interface HostedFieldsProps {
   errorField?: string;
 }
 
+const StripeFields = lazy(() => import("./StripeFields")) as unknown as ForwardRefExoticComponent<
+  HostedFieldsProps & RefAttributes<FieldsHandle>
+>;
+
 export const HOSTED_FIELDS: Record<string, ForwardRefExoticComponent<HostedFieldsProps & RefAttributes<FieldsHandle>>> = {
   stripe: StripeFields,
 };
 
 export const HOSTED_ACTIONS: Record<string, (config: ProcessorConfig, clientSecret: string) => Promise<void>> = {
-  stripe: finishStripeCheck,
+  stripe: async (config, clientSecret) => {
+    const { finishStripeCheck } = await import("./StripeFields");
+    await finishStripeCheck(config, clientSecret);
+  },
 };

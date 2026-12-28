@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { nominationsApi, type DeadlineFact, type TimelineStep } from "./api";
-import { dayLabel, eventGroup, eventLabel, timelineWithToday, todayIso } from "./format";
+import { calendarDay, dayLabel, eventGroup, eventLabel, timelineWithToday, todayIso } from "./format";
 
 /** Vertical race timeline. Today is marked. Earlier steps are dimmed. */
 export default function RaceTimeline({ raceId, deadlines }: { raceId: string; deadlines: DeadlineFact[] }) {
@@ -47,17 +47,18 @@ export default function RaceTimeline({ raceId, deadlines }: { raceId: string; de
             if (row.marker === "today") {
               return (
                 <li key="today" className="is-today-mark">
-                  Today
+                  Today · {dayLabel(today)}
                 </li>
               );
             }
             const step = row.step;
-            const past = Boolean(step.on && step.on < today);
+            const on = calendarDay(step.on);
+            const past = Boolean(on && on < today);
             return (
               <li key={step.id} className={past ? "is-past" : undefined}>
                 <span className={`nom-badge is-${eventGroup(step.kind)}`}>{eventLabel(step.kind)}</span>
                 <strong>{step.label}</strong>
-                <span>{step.on ? dayLabel(step.on) : "Date not stated"}</span>
+                <span>{on ? dayLabel(on) : "Date not stated"}</span>
                 {step.note ? <span className="nom-meta">{step.note}</span> : null}
               </li>
             );

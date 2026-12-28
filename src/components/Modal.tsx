@@ -54,7 +54,7 @@ export default function Modal({ onClose, children, label, role = 'dialog', class
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
     };
   }, []);
 

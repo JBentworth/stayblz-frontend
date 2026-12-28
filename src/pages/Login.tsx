@@ -14,7 +14,7 @@ import { attributionSearch } from "../share/links";
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const state = location.state as { destination?: unknown; intent?: unknown } | null;
+  const state = location.state as { destination?: unknown; intent?: unknown; passwordChanged?: unknown } | null;
   const mode = location.pathname === "/signup" ? "signup" : "login";
   const queryReturn = new URLSearchParams(location.search).get("returnTo") ?? "";
   const destination = allowedDestination(state?.destination)
@@ -66,6 +66,7 @@ export default function Login() {
             destination={destination}
             intent={intent}
             googleProblem={googleProblem}
+            firstNotice={state?.passwordChanged === true ? "Password changed. Log in with your new one." : ""}
             onModeChange={(next) => {
               const kept = new URLSearchParams(attributionSearch(location.search));
               if (allowedDestination(destination) && destination !== "/dashboard") kept.set("returnTo", destination);

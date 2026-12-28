@@ -1,67 +1,64 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../../auth";
 import { claimApi } from "../../claim-game/api";
 import { type ClaimEntry, type ClaimStatus } from "../../claim-game/parse";
+import { DEFAULT_SCOUT_RULES } from "../../claim-game/scoutRules";
+import { useTimedLoad } from "../load/useTimedLoad";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import {
+  CLAIM_STANDOUTS_TIMEOUT_MS,
+  claimStandoutsLoadKey,
+  showClaimStandoutsLoading,
+} from "./claimStandoutsLoad";
+
+type StandoutsLoad = { status: ClaimStatus | null; rows: ClaimEntry[] };
 
 export default function ClaimStandouts() {
-  const [status, setStatus] = useState<ClaimStatus | null>(null);
-  const [rows, setRows] = useState<ClaimEntry[] | null>(null);
-  const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
+  const { restoring } = useAuth();
+  const load = useTimedLoad<StandoutsLoad>(
+    claimStandoutsLoadKey(restoring),
+    async (signal) => {
+      const statusWait = claimApi.status(signal);
+      const picksWait = claimApi.picks(20, DEFAULT_SCOUT_RULES, signal, undefined, { background: true });
+      picksWait.catch(() => {});
+      const next = await statusWait;
+      if (!next || next.available === false) return { status: next, rows: [] };
+      if (!next.hasAccess && !next.complimentary) return { status: next, rows: [] };
+      const weekly = await picksWait;
+      return { status: next, rows: (weekly?.picks ?? []).slice(0, 3) };
+    },
+    [],
+    CLAIM_STANDOUTS_TIMEOUT_MS,
+  );
 
-  useEffect(() => {
-    let live = true;
-    claimApi
-      .status()
-      .then(async (next) => {
-        if (!live) return;
-        setStatus(next);
-        if (!next || next.available === false) {
-          setRows([]);
-          return;
-        }
-        if (!next.hasAccess && !next.complimentary) {
-          setRows([]);
-          return;
-        }
-        const weekly = await claimApi.picks(20);
-        if (!live) return;
-        setRows((weekly?.picks ?? []).slice(0, 3));
-      })
-      .catch(() => {
-        if (!live) return;
-        setError("Claim Game couldn't be loaded.");
-        setRows([]);
-      })
-      .finally(() => {
-        if (live) setReady(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  if (!ready) {
+  if (showClaimStandoutsLoading(restoring, load.loading, !!load.data, !!load.error)) {
     return (
       <p className="gd-empty" role="status">
         Loading Claim Game…
       </p>
     );
   }
+
+  const status = load.data?.status ?? null;
+  const rows = load.data?.rows ?? null;
+
+  if (load.error && !load.data) {
+    return (
+      <div className="gd-empty">
+        <p>Claim Game couldn't be loaded.</p>
+        <Link className="gd-btn" to="/claim-game">
+          Open Claim Game
+        </Link>
+        <button type="button" className="gd-btn" onClick={load.retry}>
+          Retry
+        </button>
+      </div>
+    );
+  }
   if (!status || status.available === false) {
     return (
       <div className="gd-empty">
         <p>Claim Game is not open on this account yet.</p>
-        <Link className="gd-btn" to="/claim-game">
-          Open Claim Game
-        </Link>
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div className="gd-empty">
-        <p>{error}</p>
         <Link className="gd-btn" to="/claim-game">
           Open Claim Game
         </Link>
@@ -94,6 +91,7 @@ export default function ClaimStandouts() {
         <li key={row.id}>
           <Link to="/claim-game">
             <strong>{row.horseName}</strong>
+            <HorsePedigreeLine horse={row} />
             <small>{[row.track, row.raceNumber ? `Race ${row.raceNumber}` : "", row.claimingPrice != null ? `Claim $${row.claimingPrice.toLocaleString("en-US")}` : ""].filter(Boolean).join(" · ")}</small>
           </Link>
         </li>

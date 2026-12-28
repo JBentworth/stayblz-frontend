@@ -22,6 +22,14 @@ export const BREEDS: Option[] = [
 /** Thoroughbred foals are only registered from live cover. */
 export const LIVE_COVER_ONLY = new Set(["thoroughbred"]);
 
+export const DISCIPLINES: Option[] = [
+  { value: "racing", label: "Racing" },
+  { value: "barrel", label: "Barrel" },
+  { value: "performance", label: "Performance" },
+  { value: "other", label: "Other" },
+];
+export const disciplineLabel = (value: string) => DISCIPLINES.find((item) => item.value === value)?.label ?? "";
+
 export const AVAILABILITY: (Option & { tone: string; hint: string })[] = [
   { value: "open", label: "Taking bookings", tone: "ok", hint: "Breeders can book seasons now." },
   { value: "limited", label: "A few seasons left", tone: "warn", hint: "Most of his book is full." },

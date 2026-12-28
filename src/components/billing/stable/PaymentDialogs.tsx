@@ -1,10 +1,13 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Modal from "../../Modal";
 import DialogHead from "../../ui/DialogHead";
 import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
+import { cardPayload } from "../TestCardFields";
 import { testTag, useProcessor } from "../processor/processor";
 import TestModeNotice from "../TestModeNotice";
 import { centsToInput, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
+import CardFeeLines from "../CardFeeLines";
+import { feeAcceptance, feeQuoteActive, requestPayQuote, type PayQuote } from "../cardFeeQuote";
 import { useStableBilling, type Rate } from "./stableBillingApi";
 
 const feeOf = (r: Rate | undefined, amount: number) => {
@@ -29,9 +32,43 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
   const key = useRef(newKey());
   const fields = useRef<FieldsHandle>(null);
   const processor = useProcessor();
+  const [quote, setQuote] = useState<PayQuote | null>(null);
+  const shownQuote = useRef<PayQuote | null>(null);
   // The simulated reader is the test processor's; a real reader pairs through the processor's own kit (not built yet).
   const readerAvailable = processor.provider === "test";
   const fee = how === "offline" ? 0 : feeOf(fees?.[how], invoice.due);
+  const chargeTotal = feeQuoteActive(quote) && quote ? quote.totalCents : invoice.due;
+
+  useEffect(() => {
+    if (how === "offline") {
+      setQuote(null);
+      shownQuote.current = null;
+      return;
+    }
+    const token = how === "reader" ? (reader === "approve" ? "tok_visa" : "tok_declined") : cardPayload(card).payload?.token;
+    if (!token) return;
+    let gone = false;
+    void requestPayQuote(`/api/workspace/billing/invoices/${invoice.id}/quote`, { token, paymentMethod: token, channel: how, type: "card" })
+      .then((next) => {
+        if (gone) return;
+        if (feeQuoteActive(next) && next) {
+          setQuote(next);
+          shownQuote.current = next;
+        } else {
+          setQuote(null);
+          shownQuote.current = null;
+        }
+      })
+      .catch(() => {
+        if (!gone) {
+          setQuote(null);
+          shownQuote.current = null;
+        }
+      });
+    return () => {
+      gone = true;
+    };
+  }, [how, reader, card, invoice.id]);
 
   async function take() {
     setError("");
@@ -53,6 +90,21 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
         return setError(check.error ?? "Check the card.");
       }
       body = { channel: "keyed", token: check.payload.token, key: key.current };
+    }
+    if (how !== "offline") {
+      const token = typeof body.token === "string" ? body.token : "";
+      const next = await requestPayQuote(`/api/workspace/billing/invoices/${invoice.id}/quote`, { token, paymentMethod: token, channel: how, type: "card" }).catch(() => null);
+      if (feeQuoteActive(next) && next) {
+        const seen = shownQuote.current;
+        const same = !!seen && seen.cardFeeCents === next.cardFeeCents && seen.totalCents === next.totalCents;
+        setQuote(next);
+        shownQuote.current = next;
+        if (!same) return;
+      } else {
+        setQuote(null);
+        shownQuote.current = null;
+      }
+      Object.assign(body, feeAcceptance(shownQuote.current));
     }
     setBusy(true);
     try {
@@ -136,9 +188,12 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
             <p className="bl-hint">Records money you received outside Stayblz. No fee, and it doesn't go into your Stayblz balance.</p>
           </div>
         )}
+        {how !== "offline" && <CardFeeLines quote={quote} />}
         {how !== "offline" && (
           <p className="bl-hint">
-            Card payments pay the full {money(invoice.due)}. Stayblz fee {fees?.[how] ? `(${percent(fees[how].bps)}${fees[how].fixed ? ` + ${money(fees[how].fixed)}` : ""})` : ""}: {money(fee)} · you get {money(invoice.due - fee)}.
+            The cardholder is authorizing {money(chargeTotal)}
+            {feeQuoteActive(quote) && quote ? ` (${money(quote.invoiceCents)} invoice + ${money(quote.cardFeeCents)} card processing fee)` : ""}.
+            Stayblz fee {fees?.[how] ? `(${percent(fees[how].bps)}${fees[how].fixed ? ` + ${money(fees[how].fixed)}` : ""})` : ""}: {money(fee)} · you get {money(invoice.due - fee)}.
           </p>
         )}
         {error && <p className="bl-error" role="alert">{error}</p>}
@@ -147,7 +202,7 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? "Working…" : how === "offline" ? "Record payment" : `Charge ${money(invoice.due)}`}
+            {busy ? "Working…" : how === "offline" ? "Record payment" : `Charge ${money(chargeTotal)}`}
           </button>
         </div>
       </form>

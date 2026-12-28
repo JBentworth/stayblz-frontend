@@ -84,6 +84,12 @@ export interface Payment {
   fee?: number;
   net?: number;
   refunded: number;
+  /** Credit-card surcharge charged on top of the invoice. Missing or 0 means no fee line. */
+  cardFee?: number;
+  /** Stayblz platform fee. Taken from the barn; never printed on the client receipt. */
+  platformFee?: number;
+  invoiceAmount?: number;
+  receipt?: { label: string; amount: number }[];
   status: "pending" | "processing" | "succeeded" | "failed";
   failureCode?: string | null;
   failureMessage?: string | null;
@@ -144,6 +150,8 @@ export interface Invoice {
   inFlight: boolean;
   /** Paid with test money or, with nothing paid online yet, billing is in test mode. The server works it out per invoice. */
   test?: boolean;
+  /** True when this invoice is not a test invoice. Missing means the page uses `test`. */
+  livemode?: boolean;
   createdAt: string;
   lines?: InvoiceLine[];
   payments?: Payment[];
@@ -204,6 +212,16 @@ export function newKey() {
 export const unknownOutcome = (error: unknown) =>
   error instanceof ApiError && (error.status === 0 || error.code === "payment_unconfirmed" || error.code === "refund_unconfirmed" || error.code === "payout_unconfirmed");
 
+/** Client receipt lines for a credit-card surcharge. Null when there is no fee to print. Never includes the platform fee. */
+export function clientCardFee(payment: Pick<Payment, "amount" | "cardFee" | "invoiceAmount" | "receipt">) {
+  const receiptFee = payment.receipt?.find((row) => row.label === "Card processing fee")?.amount;
+  const fee = typeof payment.cardFee === "number" ? payment.cardFee : typeof receiptFee === "number" ? receiptFee : 0;
+  if (!(fee > 0)) return null;
+  const invoiceAmount = typeof payment.invoiceAmount === "number" ? payment.invoiceAmount : payment.amount - fee;
+  const total = payment.receipt?.find((row) => row.label === "Total")?.amount ?? payment.amount;
+  return { fee, invoiceAmount, total };
+}
+
 export const methodLabel = (m: { type?: string; brand?: string; last4?: string; bankName?: string } | null | undefined) => {
   if (!m || !m.last4) return "";
   const brand = m.type === "bank" ? m.bankName || "Bank account" : ({ visa: "Visa", mastercard: "Mastercard", amex: "American Express", discover: "Discover" } as Record<string, string>)[m.brand ?? ""] ?? "Card";
@@ -250,8 +268,9 @@ export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlig
     } as Record<string, { text: string; tone: string }>
   )[i.status];
 };
-/** Says "Test" unless the server clearly says it's a real one: test money must never look like real money. */
-export const isTestInvoice = (i: Pick<Invoice, "test">) => i.test !== false;
+/** Test unless this invoice's own livemode or test flag says it is real. A missing flag stays test. */
+export const isTestInvoice = (i: Pick<Invoice, "test" | "livemode">) => (typeof i.livemode === "boolean" ? !i.livemode : i.test !== false);
+export const invoiceModeLabel = (i: Pick<Invoice, "test" | "livemode">) => (isTestInvoice(i) ? "Test" : "Live");
 /** The small print on a test invoice or receipt (isTestInvoice), on the page and in the PDF. Real ones have none. */
 export const testNote = (i: Pick<Invoice, "status">) => `Test mode: this ${i.status === "paid" ? "receipt" : "invoice"} is from Stayblz's billing test. No real money moved.`;
 export const subStatusLabel = (s: Subscription) => {
@@ -314,8 +333,10 @@ export const billingApi = {
   purchase: (body: { productId: string; listingId?: string; stallionId?: string; methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>("/api/billing/purchases", body),
   invoices: (before?: string) => api.get<{ invoices: Invoice[] }>(`/api/billing/invoices${before ? `?before=${encodeURIComponent(before)}` : ""}`),
   invoice: (id: string, signal?: AbortSignal) => api.get<{ invoice: Invoice; canPayOnline?: boolean }>(`/api/billing/invoices/${id}`, { signal }),
-  payInvoice: (id: string, body: { methodId: string; key: string }) => api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/invoices/${id}/pay`, body),
-  setAutopay: (stableId: string, methodId: string) => api.put<{ ok: true }>("/api/billing/autopay", { stableId, methodId }),
+  payInvoice: (id: string, body: { methodId: string; key: string; acceptedTotalCents?: number; acceptedSurchargeCents?: number; feeTermsVersion?: string }) =>
+    api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/invoices/${id}/pay`, body),
+  setAutopay: (stableId: string, methodId: string, mandate?: { acceptedMandate: true; mandateVersion: string }) =>
+    api.put<{ ok: true }>("/api/billing/autopay", { stableId, methodId, ...(mandate ?? {}) }),
   removeAutopay: (stableId: string) => api.post<{ ok: true }>("/api/billing/autopay/remove", { stableId }),
 };
 

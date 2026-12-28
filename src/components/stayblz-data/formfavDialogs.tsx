@@ -1,16 +1,20 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { dateLabel } from "../racing/format";
+import { formatRaceMargin } from "./resultsFormat";
 import { DetailShell, DetailState, useDetail } from "./detail";
-import { formFav, type IndexCode, type PersonRow, type RaceCode, type RaceWhere } from "./formfavApi";
+import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode, type PersonRow, type RaceCode, type RaceWhere, type Zone } from "./formfavApi";
+import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, Table, clock, label, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, Table, clock, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import AiLaunch from "../../ai/AiLaunch";
 import { RunnerCards } from "./runnerSheet";
+import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -25,12 +29,119 @@ function raceSurface(raw: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+// SB-090: the Predictions tab. Desktop keeps the table; narrow sheets (under 640px of room) show one compact card per
+// runner so RANK, horse names and the Win/Place percentages never break mid-word.
+function Predictions({
+  runners,
+  nameOf,
+}: {
+  runners: { number: number | null; name: string | null; winProb: number | null; placeProb: number | null; rank: number | null }[];
+  nameOf: (name: string | null, row?: unknown) => ReactNode;
+}) {
+  const sorted = [...runners].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  return (
+    <div className="sd-pred">
+      <div className="sd-table-wrap sd-pred-table">
+        <table className="sd-table">
+          <thead>
+            <tr>
+              {["Rank", "#", "Runner", "Win", "Place"].map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((p) => (
+              <tr key={`${p.number}-${p.name}`}>
+                <td className="sd-pred-rank">{p.rank ?? "—"}</td>
+                <td>
+                  <SaddleTowel program={p.number} />
+                </td>
+                <td className="sd-pred-runner">{nameOf(p.name, p)}</td>
+                <td>
+                  <PredBar kind="Win" value={p.winProb} />
+                </td>
+                <td>
+                  <PredBar kind="Place" value={p.placeProb} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ol className="sd-pred-cards" aria-label="Predictions by rank">
+        {sorted.map((p) => (
+          <li key={`${p.number}-${p.name}`} className="sd-pred-card">
+            <div className="sd-pred-card-top">
+              <span className="sd-pred-rank" aria-label={`Rank ${p.rank ?? "unknown"}`}>
+                {p.rank ?? "—"}
+              </span>
+              <SaddleTowel program={p.number} />
+              <span className="sd-pred-runner">{nameOf(p.name, p)}</span>
+            </div>
+            <div className="sd-pred-card-probs">
+              <PredBar kind="Win" value={p.winProb} labelled />
+              <PredBar kind="Place" value={p.placeProb} labelled />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function PredBar({ kind, value, labelled = false }: { kind: "Win" | "Place"; value: number | null; labelled?: boolean }) {
+  return (
+    <span className={`sd-pred-prob${kind === "Place" ? " is-place" : ""}`}>
+      {labelled && (
+        <span className="sd-pred-prob-label" aria-hidden="true">
+          {kind}
+        </span>
+      )}
+      <Bar value={value} />
+    </span>
+  );
+}
+
+const CARD_ZONES: Zone[] = ["America/New_York", "America/Los_Angeles"];
+
+/**
+ * SB-089: the race numbers on this race's card, for callers that do not have the card's race list
+ * (dashboard, horse profiles, TV finder). One meetings request for the race's day; a failure hides the bar.
+ */
+function useCardRaceNumbers(where: RaceWhere, given: readonly (number | null)[] | undefined): readonly (number | null)[] | null {
+  const [found, setFound] = useState<{ key: string; races: number[] | null } | null>(null);
+  const cardKey = `${where.date}|${where.track}|${where.code}|${where.country}|${where.tz}`;
+  useEffect(() => {
+    if (given) return;
+    const controller = new AbortController();
+    const zones = CARD_ZONES.includes(where.tz as Zone) ? [where.tz as Zone] : CARD_ZONES;
+    const countries: Country[] = where.country === "ca" ? ["ca"] : ["us"];
+    formFav
+      .meetings({ from: where.date, to: where.date, codes: [where.code], zones, countries }, controller.signal)
+      .then((body) => {
+        if (!controller.signal.aborted) setFound({ key: cardKey, races: meetingRaceNumbers(body.meetings ?? [], where) });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFound({ key: cardKey, races: null });
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardKey, given === undefined]);
+  if (given) return given;
+  return found && found.key === cardKey ? found.races : null;
+}
+
 export function RaceDialog({
   where,
   onClose,
   onStats,
   onHorse,
   highlightName,
+  cardRaces,
+  onRaceChange,
 }: {
   where: RaceWhere;
   onClose: () => void;
@@ -38,9 +149,124 @@ export function RaceDialog({
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
   highlightName?: string | null;
+  /**
+   * SB-089: race numbers on the track's card, when the caller has them. Left out, the dialog looks the card up
+   * for the race's day so prev/next still works from the dashboard, horse profiles and the TV finder.
+   */
+  cardRaces?: readonly (number | null)[];
+  /** SB-089: told when prev/next moves to another race on the card. */
+  onRaceChange?: (where: RaceWhere) => void;
 }) {
-  const { data, error, retry } = useDetail(() => formFav.race(where));
+  // SB-089: prev/next moves within the dialog; the caller's `where` is the race it opened.
+  const [current, setCurrent] = useState(where);
+  const openedKey = raceDetailKey(where);
+  const openedRef = useRef(openedKey);
+  useEffect(() => {
+    if (openedRef.current !== openedKey) {
+      openedRef.current = openedKey;
+      setCurrent(where);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedKey]);
+  const card = useCardRaceNumbers(current, cardRaces);
+  const nav = raceNavState(card, current.race);
   const [view, setView] = useState<RaceView>("form");
+  const barRef = useRef<HTMLDivElement>(null!);
+  const goTo = (race: number | null) => {
+    if (race == null || race === current.race) return;
+    const next = { ...current, race };
+    setCurrent(next);
+    onRaceChange?.(next);
+    // Show the new race from its header and runners.
+    const modal = barRef.current?.closest(".modal");
+    if (modal) modal.scrollTop = 0;
+  };
+  const navRef = useRef({ nav, goTo });
+  navRef.current = { nav, goTo };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const step = arrowRaceStep(e.key, e.target, e);
+      if (!step || e.defaultPrevented) return;
+      // Only the top-most dialog handles keys (a horse or stats dialog may sit above).
+      const dialogs = document.querySelectorAll(".modal");
+      const mine = barRef.current?.closest(".modal");
+      if (!mine || dialogs[dialogs.length - 1] !== mine) return;
+      const state = navRef.current.nav;
+      if (!state) return;
+      const target = step < 0 ? state.prev : state.next;
+      if (target == null) return;
+      e.preventDefault();
+      navRef.current.goTo(target);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  const toolbar = nav ? (
+    <nav className="sd-race-nav" aria-label="Race navigation" data-testid="race-nav">
+      <button
+        type="button"
+        className="sd-race-nav-btn"
+        aria-label="Previous race"
+        disabled={nav.prev == null}
+        onClick={() => goTo(nav.prev)}
+      >
+        <span aria-hidden="true">‹</span> Prev
+      </button>
+      <span className="sd-race-nav-pos sd-num" aria-live="polite">
+        Race {nav.position} of {nav.total}
+      </span>
+      <button
+        type="button"
+        className="sd-race-nav-btn"
+        aria-label="Next race"
+        disabled={nav.next == null}
+        onClick={() => goTo(nav.next)}
+      >
+        Next <span aria-hidden="true">›</span>
+      </button>
+    </nav>
+  ) : null;
+  return (
+    <>
+      <RaceDialogBody
+        key={raceDetailKey(current)}
+        where={current}
+        onClose={onClose}
+        onStats={onStats}
+        onHorse={onHorse}
+        highlightName={highlightName}
+        view={view}
+        setView={setView}
+        toolbar={toolbar}
+        barRef={barRef}
+      />
+    </>
+  );
+}
+function RaceDialogBody({
+  where,
+  onClose,
+  onStats,
+  onHorse,
+  highlightName,
+  view,
+  setView,
+  toolbar,
+  barRef,
+}: {
+  where: RaceWhere;
+  onClose: () => void;
+  onStats: (t: StatsTarget) => void;
+  onHorse?: (horse: HorseOpen) => void;
+  highlightName?: string | null;
+  view: RaceView;
+  setView: (view: RaceView) => void;
+  toolbar: React.ReactNode;
+  barRef: React.RefObject<HTMLDivElement>;
+}) {
+  const cached = cachedRaceDetail(where);
+  const { data: loaded, error, retry } = useDetail(() => formFav.race(where));
+  const data = loaded ?? cached;
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
@@ -57,14 +283,21 @@ export function RaceDialog({
     onHorse({ name, code: horseCode, card: raw ? factsFromRunner(raw, form, where) : { raceDate: where.date, raceNumber: where.race, slug: where.track, country: where.country, timezone: where.tz, code: horseCode, post: form?.startTime, distance: form?.distance, track: form?.track } });
   };
   // User, 2026-12-01: the horse in a race's details opens its details, like jockeys and trainers open their stats.
-  const runner = (name: string | null) =>
-    name && onHorse && horseCode ? (
+  const runner = (name: string | null, row?: unknown) => {
+    const label = name && onHorse && horseCode ? (
       <button type="button" className="cm-link sd-runner sd-horse-link" onClick={() => openHorse(name)}>
         {name}
       </button>
     ) : (
       <strong>{name ?? "—"}</strong>
     );
+    return (
+      <>
+        {label}
+        <HorsePedigreeLine horse={row ?? { name }} />
+      </>
+    );
+  };
   const person = (kind: "jockey" | "trainer", name: string | null) =>
     name ? (
       <button type="button" className="cm-link" onClick={() => onStats({ kind, name, code: where.code })}>
@@ -74,7 +307,7 @@ export function RaceDialog({
       "—"
     );
   return (
-    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose}>
+    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef}>
       {!data || !form ? (
         <DetailState error={error} retry={retry} />
       ) : (
@@ -99,7 +332,8 @@ export function RaceDialog({
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-            {money && <RaceMoneyPills race={form} prominent />}
+            {raceConditions(form) ? <p className="sd-ff-conditions">{raceConditions(form)}</p> : null}
+            <RaceMoneyPills race={form} prominent />
             {clock(form.startTime) && <p className="sd-post sd-num">{clock(form.startTime)} · {dateLabel(where.date, "short")}</p>}
             {form.abandoned && <span className="sd-pill is-off">Abandoned</span>}
             <p className="sd-ff-actions">
@@ -160,24 +394,13 @@ export function RaceDialog({
                   {data.predictions.confidence && ` · ${label(data.predictions.confidence)} confidence`}
                   {data.predictions.predictedAt && ` · predicted ${fmt(data.predictions.predictedAt, { dateStyle: "medium", timeStyle: "short" })}`}
                 </p>
-                <Table
-                  head={["Rank", "#", "Runner", "Win", "Place"]}
-                  rows={[...data.predictions.runners]
-                    .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
-                    .map((p) => ({
-                      key: `${p.number}-${p.name}`,
-                      cells: [
-                        p.rank ?? "—",
-                        <SaddleTowel program={p.number} />,
-                        runner(p.name),
-                        <Bar value={p.winProb} />,
-                        <Bar value={p.placeProb} />,
-                      ],
-                    }))}
+                <Predictions
+                  runners={data.predictions.runners}
+                  nameOf={runner}
                 />
               </>
             ) : (
-              <p className="sd-muted">No predictions for this race. Predictions appear close to race day when there is enough data.</p>
+              <p className="sd-muted">No model predictions for this race. The entries, links, and AI Race Briefing still use the stored card.</p>
             ))}
 
           {view === "result" &&
@@ -197,10 +420,10 @@ export function RaceDialog({
                         p.scratched ? "SCR" : (p.position ?? "—"),
                         <SaddleTowel program={p.number} />,
                         <>
-                          {runner(p.name)}
+                          {runner(p.name, p)}
                           <RunnerClaimTag race={form} runner={runnerPrice(p)} />
                         </>,
-                        p.margin ?? "—",
+                        formatRaceMargin(p.margin) || "—",
                         p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
                         person("jockey", p.jockey),
                       ],
@@ -253,7 +476,7 @@ export function PersonStatsView({
         <h2>{data?.name ?? target.name}</h2>
         {career && (
           <p className="sd-facts">
-            Career: {n(career.totalStarts)} starts · {n(career.totalWins)} wins · {pct(career.winRate)} win · {pct(career.placeRate)} place
+            FormFav career: {n(career.totalStarts)} {career.totalStarts === 1 ? "start" : "starts"} · {n(career.totalWins)} {career.totalWins === 1 ? "win" : "wins"} · {pct(career.winRate)} win · {pct(career.placeRate)} place
           </p>
         )}
         {savedRacingNote(data) && (
@@ -275,7 +498,7 @@ export function PersonStatsView({
           <h3>Stayblz history (US &amp; Canada)</h3>
           <Facts
             items={[
-              [target.kind === "jockey" ? "Rides" : "Runners", n(data.history.rides)],
+              [target.kind === "jockey" ? "Stayblz history rides" : "Stayblz history runners", n(data.history.rides)],
               ["Wins", n(data.history.wins)],
               ["Top 3", n(data.history.places)],
               ["Tracks", n(data.history.tracks)],
@@ -290,7 +513,7 @@ export function PersonStatsView({
           <h3>US &amp; Canada, last 30 days</h3>
           <Facts
             items={[
-              [target.kind === "jockey" ? "Rides" : "Runners", n(s.rides)],
+              [target.kind === "jockey" ? "Last 30 days rides" : "Last 30 days runners", n(s.rides)],
               ["Wins", n(s.wins)],
               ["Win rate", pct(s.winRate)],
               ["Top 3", n(s.places)],
@@ -302,7 +525,12 @@ export function PersonStatsView({
       )}
       {!data ? (
         s && error ? (
-          <p className="sd-muted">{error === "Not found." ? "No career record is on file under this name." : error}</p>
+          <div className="cm-error" role="alert">
+            {error === "Not found." ? "No career record is on file under this name." : error}{" "}
+            <button type="button" className="cm-link" onClick={retry}>
+              Try again
+            </button>
+          </div>
         ) : (
           <DetailState error={error} retry={retry} />
         )
@@ -311,7 +539,7 @@ export function PersonStatsView({
           <h3>Career by track</h3>
           <Table
             head={["Track", "Starts", "Wins", "Win", "Place"]}
-            rows={(career.tracks ?? []).map((r, i) => ({ key: `${r.venue}-${i}`, cells: [text(r.venue), ...rateCols(r)] }))}
+            rows={mergeCareerTracks(career.tracks).map((r, i) => ({ key: `${r.venue}-${i}`, cells: [text(r.venue), ...rateCols(r)] }))}
             empty="Not enough data."
           />
           {career.conditions && career.conditions.length > 0 && (

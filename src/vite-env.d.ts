@@ -24,3 +24,12 @@ declare const __APP_BUILD__: string;
  * Production stays false so empty sales are hidden instead of filled with samples.
  */
 declare const __AUCTION_EXAMPLES__: boolean;
+
+interface ImportMetaEnv {
+  /** `live` calls GET /api/challenge/*. Any other value, including a missing one, uses mock Stage 2 data. */
+  readonly VITE_CHALLENGE_API?: string;
+  /** Optional host for the challenge API when it is not the same origin as Stayblz. */
+  readonly VITE_CHALLENGE_API_BASE?: string;
+  /** Optional override for the /challenge explainer video. Defaults to /media/stayblz-racing-challenge-explainer.mp4. */
+  readonly VITE_CHALLENGE_EXPLAINER_VIDEO_URL?: string;
+}

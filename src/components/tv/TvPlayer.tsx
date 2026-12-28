@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { api, ApiError } from "../../api";
+import { TV_PASS_REQUIRED } from "../../tv/tvAccess";
 import { withPlayerApi } from "./VolumeControl";
 
 /**
@@ -25,7 +26,7 @@ const AUTO_RETRIES = 3;
  * instead (YouTube's player, controls and sound button). The site CSP allows only YouTube frames.
  *
  * `channel`: a track's YouTube channel id, to play that track's live stream
- * (GET /api/tv/playback?channel=…, free). Without it: the featured broadcast (behind the TV Pass).
+ * (GET /api/tv/playback?channel=…). Without it: the featured broadcast.
  */
 export default function TvPlayer({ channel, onOffAir }: { channel?: string; onOffAir: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -65,8 +66,12 @@ export default function TvPlayer({ channel, onOffAir }: { channel?: string; onOf
         playback = await api.get<Playback>(path, { signal: controller.signal });
       } catch (error) {
         if (controller.signal.aborted) return;
-        // Off air, or the TV Pass is needed (paid access just switched on): the page re-checks what to show.
-        if (error instanceof ApiError && (error.code === "off_air" || error.code === "subscription_required")) return onOffAir();
+        // Off air: the page re-checks what to show. A TV Pass 402 still re-checks while the pass is required.
+        if (error instanceof ApiError && error.code === "off_air") return onOffAir();
+        if (error instanceof ApiError && error.code === "subscription_required") {
+          if (TV_PASS_REQUIRED) return onOffAir();
+          return fail("The broadcast couldn't be opened.");
+        }
         return fail(error instanceof ApiError ? error.message : "The broadcast couldn't be opened.");
       }
       if (stopped) return;

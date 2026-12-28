@@ -26,13 +26,25 @@ import {
 import HorseOwners from "./HorseOwners";
 import { Icon, StatusBadge } from "./ui";
 import { usDistance } from "../stayblz-data/usDistance";
-import { zoneDateInput } from "../../appTime";
+import { zoneDateInput, fmtDay } from "../../appTime";
 import { horseFieldDomId } from "./horseField";
 import FoalingStatePicker from "./FoalingStatePicker";
+import { foalingStateLabel } from "./foalingStates";
+import PublicFactsFill from "../../horses/PublicFactsFill";
+import HorseAiFill from "../../horses/HorseAiFill";
+import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
+import { foalingStateCode, sexCode, yearFrom, type PublicProfile } from "../../horses/publicProfile";
+import { usePublicHorseLookup, type LookupSlot } from "../../horses/usePublicHorseLookup";
 
 type Tab = "details" | "photos" | "records" | "owners";
 
 const SENT_FOR_APPROVAL = "Sent to the other owners. It shows once one of them accepts it.";
+const ABOUT_MAX = 4000;
+const EMPTY_STATS: HorseStats = { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null };
+
+function withHorseStats<T extends { stats?: HorseStats | null }>(horse: T): T & { stats: HorseStats } {
+  return { ...horse, stats: horse.stats ?? EMPTY_STATS };
+}
 
 const blankHorse: HorseInput = {
   name: "",
@@ -51,6 +63,7 @@ const blankHorse: HorseInput = {
   coverDate: "",
   description: "",
   visibility: "inherit",
+  registrationNumber: "",
 };
 const toInput = (h: HorseDetail): HorseInput => ({
   name: h.name,
@@ -69,13 +82,17 @@ const toInput = (h: HorseDetail): HorseInput => ({
   coverDate: h.coverDate || "",
   description: h.description,
   visibility: h.visibility ?? "inherit",
+  registrationNumber: h.registrationNumber ?? "",
 });
 const same = (a: HorseInput, b: HorseInput) => (Object.keys(a) as (keyof HorseInput)[]).every((k) => a[k] === b[k]);
 
 /** An API that has not shipped damSire yet must not receive the field on an empty save. */
 function pedigreeBody(input: HorseInput, damSireKnown: boolean): HorseInput {
-  if (damSireKnown || (input.damSire ?? "").trim()) return input;
-  const { damSire: _omit, ...rest } = input;
+  const next = { ...input };
+  // Community horse save does not store registrationNumber yet; keep it on the form only.
+  delete next.registrationNumber;
+  if (damSireKnown || (next.damSire ?? "").trim()) return next;
+  const { damSire: _omit, ...rest } = next;
   return rest;
 }
 
@@ -132,7 +149,12 @@ export default function HorseEditor({
   useEffect(() => {
     // A new horse starts in the name field (autoFocus); an existing one starts on Close.
     if (horseId && !focusField) closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && void closeRefFn.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // AI Fill and billing sheets sit above this editor; Escape closes those first.
+      if (document.querySelector(".haf-pop, .modal-overlay")) return;
+      void closeRefFn.current();
+    };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -147,7 +169,7 @@ export default function HorseEditor({
     let live = true;
     community
       .horse(id)
-      .then((r) => live && setHorse(r.horse))
+      .then((r) => live && setHorse(withHorseStats(r.horse)))
       .catch((e) => live && setLoadError(errorText(e, "This horse couldn't be loaded.")));
     return () => {
       live = false;
@@ -227,17 +249,20 @@ export default function HorseEditor({
             {horse ? (
               <div className="cm-ed-meta">
                 <StatusBadge status={horse.status} />
-                <span>{horse.stats.starts} starts</span>
-                <span>{horse.stats.wins} wins</span>
-                <span className="is-money">{money(horse.stats.earningsCents)}</span>
+                <span>{horse.stats?.starts ?? 0} starts</span>
+                <span>{horse.stats?.wins ?? 0} wins</span>
+                <span className="is-money">{money(horse.stats?.earningsCents ?? 0)}</span>
               </div>
             ) : (
               !id && <p className="cm-ed-sub">Start with the basics. Photos and race records come next.</p>
             )}
           </div>
-          <button ref={closeRef} type="button" className="cm-icon-btn cm-ed-close" aria-label="Close" onClick={() => void requestClose()}>
-            <Icon.Close />
-          </button>
+          <div className="cm-ed-head-actions">
+            <div id="horse-ai-fill-slot" className="cm-ed-ai-slot" />
+            <button ref={closeRef} type="button" className="cm-icon-btn cm-ed-close" aria-label="Close" onClick={() => void requestClose()}>
+              <Icon.Close />
+            </button>
+          </div>
         </header>
 
         <nav className="cm-steps" aria-label="Horse sections">
@@ -274,10 +299,12 @@ export default function HorseEditor({
               onDirty={setDirty}
               onSaved={(saved, isNew) => {
                 setDirty(false);
+                const next = withHorseStats(saved);
+                changed(next);
                 if (isNew) {
-                  setId(saved.id);
+                  setId(next.id);
                   setTab("photos");
-                } else changed(saved);
+                }
               }}
               onRemove={id && horse?.role !== "coowner" ? remove : undefined}
             />
@@ -369,6 +396,17 @@ function forSave(
   return next;
 }
 
+function slot(
+  id: string,
+  label: string,
+  read: () => string,
+  write: (value: string) => void,
+  pick: (profile: PublicProfile) => string,
+  show?: (value: string) => string,
+): LookupSlot {
+  return { id, label, blank: () => !read().trim(), read, write, pick, show };
+}
+
 function DetailsForm({
   horse,
   isNew,
@@ -393,6 +431,7 @@ function DetailsForm({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [sent, setSent] = useState(false);
+  const aboutRef = useRef<HTMLTextAreaElement>(null);
   const coOwner = horse?.role === "coowner";
   const dirty = !same(f, base) || (isNew && !!f.name.trim());
   useEffect(() => onDirty(!same(f, base)), [f, base, onDirty]);
@@ -401,6 +440,30 @@ function DetailsForm({
     setSaved(false);
     setSent(false);
   };
+  const lookup = usePublicHorseLookup({
+    enabled: isNew,
+    name: f.name,
+    hints: () => ({
+      breed: f.breed,
+      sire: f.sire,
+      dam: f.dam,
+      foalingYear: f.foaledYear,
+      sex: f.sex,
+      color: f.color,
+    }),
+    slots: [
+      slot("breed", "Breed", () => f.breed, (value) => set("breed", value), (profile) => profile.fields.breed || ""),
+      slot("color", "Color", () => f.color, (value) => set("color", value), (profile) => profile.fields.color || ""),
+      slot("foaledYear", "Foaling year", () => (f.foaledYear ? String(f.foaledYear) : ""), (value) => set("foaledYear", Number(value)), (profile) => yearFrom(profile.fields.foalingYear || profile.fields.foalingDate || "")),
+      slot("sex", "Sex", () => f.sex, (value) => set("sex", value as HorseSex), (profile) => sexCode(profile.fields.sex || ""), (value) => SEX_LABELS[value as HorseSex] || value),
+      slot("sire", "Sire", () => f.sire, (value) => set("sire", value), (profile) => profile.fields.sire || ""),
+      slot("dam", "Dam", () => f.dam, (value) => set("dam", value), (profile) => profile.fields.dam || ""),
+      slot("damSire", "Dam sire", () => f.damSire ?? "", (value) => set("damSire", value), (profile) => profile.fields.damSire || ""),
+      slot("trainer", "Trainer", () => f.trainer, (value) => set("trainer", value), (profile) => profile.fields.trainer || ""),
+      slot("stateBred", "Foaled in", () => f.stateBred ?? "", (value) => set("stateBred", value), (profile) => foalingStateCode(profile.fields.foaledIn || ""), (value) => foalingStateLabel(value)),
+      slot("description", "About", () => f.description, (value) => set("description", value), (profile) => profile.suggestedBio),
+    ],
+  });
   const thisYear = new Date().getFullYear();
   const had = {
     stateBred: Boolean(horse?.stateBred || horse?.foalingState),
@@ -413,6 +476,12 @@ function DetailsForm({
     el?.scrollIntoView({ block: "center" });
     if (el instanceof HTMLElement) el.focus();
   }, [focusField]);
+  useEffect(() => {
+    const el = aboutRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 160), 420)}px`;
+  }, [f.description]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -435,7 +504,7 @@ function DetailsForm({
       }
       if (isNew) {
         const r = await community.createHorse({ ...pedigreeBody(forSave(f, had, mare), false), share, shareText });
-        onSaved({ ...r.horse, images: [], records: [], owner: { id: r.horse.ownerId, name: "", headline: "", isFollowing: false, me: true } }, true);
+        onSaved(withHorseStats({ ...r.horse, images: [], records: [], owner: { id: r.horse.ownerId, name: "", headline: "", isFollowing: false, me: true } }), true);
       } else if (horse) {
         const r = await community.updateHorse(horse.id, pedigreeBody(forSave(f, had, mare), "damSire" in horse));
         if (r.pending) {
@@ -462,6 +531,28 @@ function DetailsForm({
   const breedLocked = locked || papersLocked;
   return (
     <form className="cm-ed-form" onSubmit={submit} noValidate>
+      <HorseAiFill
+        form={f}
+        locks={{ breed: breedLocked, raceData: locked }}
+        initialStatus={base.status}
+        onForm={(next) => {
+          setF(next);
+          setSaved(false);
+          setSent(false);
+        }}
+        onMatched={() => lookup.dismissQuietNote()}
+      />
+      {horse?.mine ? (
+        <PublicFactsFill
+          horse={horse}
+          onSaved={(saved) => {
+            const next = toInput(saved);
+            setBase(next);
+            setF(next);
+            onSaved(saved, false);
+          }}
+        />
+      ) : null}
       {locked && (
         <p className="cm-muted cm-ed-locked" role="note">
           Linked to race data ({horse!.raceData!.name}): breed, year foaled, sex, sire, dam and trainer update from it.
@@ -469,9 +560,35 @@ function DetailsForm({
       )}
       <Section n="01" title="Identity">
         <div className="cm-ed-grid">
-          <label className={`cm-field cm-span-all${focusField === "name" ? " is-target" : ""}`}>
-            <span>Registered name <em>*</em></span>
-            <input id="horse-field-name" value={f.name} maxLength={80} required autoFocus={isNew && !focusField} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Midnight Ledger" />
+          <div className={`cm-field cm-span-all pf-name-block${focusField === "name" ? " is-target" : ""}`}>
+            <span id="horse-name-label">Registered name <em>*</em></span>
+            <div className="pf-name-row">
+              <input
+                id="horse-field-name"
+                aria-labelledby="horse-name-label"
+                value={f.name}
+                maxLength={80}
+                required
+                autoFocus={isNew && !focusField}
+                onChange={(e) => set("name", e.target.value)}
+                onBlur={isNew ? lookup.onBlur : undefined}
+                placeholder="e.g. Midnight Ledger"
+              />
+              {isNew ? (
+                <FindHorseButton disabled={lookup.busy || f.name.trim().length < 3} onClick={() => void lookup.run(true)} />
+              ) : null}
+            </div>
+            {isNew ? <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} /> : null}
+          </div>
+          <label className={`cm-field${focusField === "registrationNumber" || focusField === "registration" ? " is-target" : ""}`}>
+            <span>Registration Number</span>
+            <input
+              id="horse-field-registrationNumber"
+              value={f.registrationNumber ?? ""}
+              maxLength={40}
+              onChange={(e) => set("registrationNumber", e.target.value)}
+              placeholder="e.g. 4847210"
+            />
           </label>
           <label className={`cm-field${focusField === "breed" ? " is-target" : ""}`}>
             <span>Breed</span>
@@ -571,11 +688,20 @@ function DetailsForm({
       <Section n="04" title="About" hint="Optional">
         <label className="cm-field">
           <span className="cm-sr">About this horse</span>
-          <textarea value={f.description} maxLength={4000} rows={4} onChange={(e) => set("description", e.target.value)} placeholder="Temperament, training notes, highlights…" />
+          <textarea
+            ref={aboutRef}
+            id="horse-field-description"
+            className="cm-about"
+            value={f.description}
+            maxLength={ABOUT_MAX}
+            rows={6}
+            onChange={(e) => set("description", e.target.value)}
+            placeholder="Temperament, training notes, highlights…"
+          />
         </label>
         <div className="cm-counter">
-          <span className="cm-meter is-thin"><span style={{ width: `${(f.description.length / 4000) * 100}%` }} /></span>
-          <span>{f.description.length.toLocaleString()} / 4,000</span>
+          <span className="cm-meter is-thin"><span style={{ width: `${(f.description.length / ABOUT_MAX) * 100}%` }} /></span>
+          <span>{f.description.length.toLocaleString()} / {ABOUT_MAX.toLocaleString()}</span>
         </div>
       </Section>
 
@@ -876,8 +1002,8 @@ function RecordsPanel({ horse, onChange }: { horse: HorseDetail; onChange: (h: H
               <li key={r.id}>
                 <span className={`cm-pos${r.finish === 1 ? " is-win" : r.finish && r.finish <= 3 ? " is-place" : ""}`}>{r.finish ? ordinal(r.finish) : "—"}</span>
                 <span className="cm-ed-race-date">
-                  <b>{new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { day: "2-digit" })}</b>
-                  <small>{new Date(`${r.raceDate}T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" })}</small>
+                  <b>{fmtDay(r.raceDate, { day: "2-digit" })}</b>
+                  <small>{fmtDay(r.raceDate, { month: "short", year: "2-digit" })}</small>
                 </span>
                 <span className="cm-record-text">
                   <strong>{r.raceName || r.track}</strong>

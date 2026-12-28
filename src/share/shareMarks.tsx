@@ -6,13 +6,14 @@ import type { ShareNetwork } from "./links";
  * black on a light page and white on a dark page, which is the allowed lockup. Text, email,
  * and copy use the same 18px slot in the Stayblz stroke style.
  */
-export function ShareMark({ id }: { id: ShareNetwork | "native" }) {
+export function ShareMark({ id }: { id: ShareNetwork | "native" | "chat" }) {
   if (id === "facebook") return <Facebook />;
   if (id === "x") return <XMark />;
   if (id === "linkedin") return <LinkedIn />;
   if (id === "whatsapp") return <WhatsApp />;
   if (id === "sms") return <TextMark />;
   if (id === "email") return <EmailMark />;
+  if (id === "chat") return <ChatMark />;
   return <CopyMark />;
 }
 
@@ -75,6 +76,14 @@ function EmailMark() {
     <svg {...box} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="5" width="18" height="14" rx="2.2" />
       <path d="m4 7 8 6 8-6" />
+    </svg>
+  );
+}
+
+function ChatMark() {
+  return (
+    <svg {...box} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H11l-4 3.5V15H7.5A2.5 2.5 0 0 1 5 12.5z" />
     </svg>
   );
 }

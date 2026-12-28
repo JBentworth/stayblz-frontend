@@ -140,7 +140,7 @@ export interface UnreadAnswer {
 
 export const notifyApi = {
   settings: (signal?: AbortSignal) =>
-    api.get<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", { signal }),
+    api.get<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", { signal, background: true }),
   save: (changes: SettingsChange) =>
     api.post<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", changes),
   subscribe: (subscription: PushSubscriptionJSON) => api.post<{ ok: true; devices: number }>("/api/notifications/push/subscribe", subscription),

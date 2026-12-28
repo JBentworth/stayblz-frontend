@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
-import { YourCopies } from "./Documents";
-import DeadlineReminders from "./DeadlineReminders";
 import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./format";
+import { displayHorseName } from "./horseName";
+import { loadMonth, loadSchedule, loadScheduleBrowse, peekSchedule } from "./scheduleCache";
 import MonthBoard, { type CalItem } from "./MonthBoard";
-import { loadMonth, loadSchedule, peekSchedule } from "./scheduleCache";
 import StakesDirectory from "./StakesDirectory";
-import TrackDirectory from "./TrackDirectory";
 import { thumbForTrack } from "./trackMedia";
 import { NomEmpty, NomSkeleton, OfficialFormLink, PayActions } from "./ui";
+import { prefetchRouteData } from "../routeDataPrefetch";
 import "./nominations.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+
+const YourCopies = lazy(() => import("./Documents").then((m) => ({ default: m.YourCopies })));
+const DeadlineReminders = lazy(() => import("./DeadlineReminders"));
+const TrackDirectory = lazy(() => import("./TrackDirectory"));
 
 type TabId = "shop" | "mine" | "calendar" | "reminders" | "tracks";
 type ChipId = "soon" | "unpaid" | "trials" | "finals";
@@ -76,6 +80,9 @@ type HorseCardModel = {
   name: string;
   races: RaceRow[];
   eligible: number;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 };
 
 type ReminderUi = { days: number[]; email: boolean; inApp: boolean; scope: string };
@@ -101,7 +108,7 @@ function legacyRedirect(params: URLSearchParams): URLSearchParams | null {
 
 function hasNomination(items: ScheduleItem[]): boolean {
   return items.some((item) => {
-    if (item.grouped) return item.eligibleHorses.some((horse) => horse.status === "nominated" || horse.status === "paid");
+    if (item.grouped) return item.pointed || item.eligibleHorses.some((horse) => horse.status === "nominated" || horse.status === "paid");
     return Boolean(item.horseId) && item.paymentStatus !== "not_applicable";
   });
 }
@@ -131,7 +138,7 @@ function horseCards(items: ScheduleItem[]): HorseCardModel[] {
   function slot(id: string, name: string) {
     const current = map.get(id);
     if (current) return current;
-    const created: HorseCardModel = { id, name: name || "Horse", races: [], eligible: 0 };
+    const created: HorseCardModel = { id, name: displayHorseName(name), races: [], eligible: 0 };
     map.set(id, created);
     return created;
   }
@@ -225,9 +232,24 @@ export default function NominationsHub() {
   const tabs = flags.nominationsHub ? [...TABS, { id: "tracks" as const, short: "Tracks", full: "Tracks" }] : TABS;
   const [params, setParams] = useSearchParams();
   const [schedule, setSchedule] = useState<ScheduleItem[] | null>(() => peekSchedule());
-  const [seen, setSeen] = useState<Set<TabId>>(() => new Set());
+  const [seen, setSeen] = useState<Set<TabId>>(() => new Set<TabId>(["shop"]));
   const legacy = legacyRedirect(params);
-  const tab = (params.get("tab") as TabId | null) ?? null;
+  const tabParam = params.get("tab") as TabId | null;
+  const tab: TabId = tabParam && tabs.some((item) => item.id === tabParam) ? tabParam : "shop";
+
+  useEffect(() => {
+    prefetchRouteData("/nominations");
+    let breed: "quarter_horse" | "thoroughbred" = "quarter_horse";
+    try {
+      const stored = localStorage.getItem("stayblz.nominations.breed");
+      if (stored === "thoroughbred" || stored === "quarter_horse") breed = stored;
+    } catch {
+      /* Shop starts with Quarter Horses. */
+    }
+    void nominationsApi.races({ breed, limit: 100, offset: 0 }).catch(() => undefined);
+    void nominationsApi.filters(breed).catch(() => undefined);
+    void import("./TrackDirectory");
+  }, []);
 
   useEffect(() => {
     if (!ready || flags.nominationsHub || tab !== "tracks") return;
@@ -240,9 +262,9 @@ export default function NominationsHub() {
   }, [legacy, setParams]);
 
   useEffect(() => {
-    if (tab || params.get("view") || params.get("window")) return;
+    if (tabParam || params.get("view") || params.get("window")) return;
     let live = true;
-    loadSchedule()
+    loadScheduleBrowse()
       .then((rows) => {
         if (!live) return;
         setSchedule(rows);
@@ -265,7 +287,7 @@ export default function NominationsHub() {
     return () => {
       live = false;
     };
-  }, [tab, params, setParams]);
+  }, [tabParam, params, setParams]);
 
   useEffect(() => {
     if (!tab) return;
@@ -344,10 +366,9 @@ export default function NominationsHub() {
           </button>
         ))}
       </div>
-      {!tab ? <NomSkeleton /> : null}
       {seen.has("shop") ? (
         <div id="nom-panel-shop" role="tabpanel" aria-labelledby="nom-tab-shop" hidden={tab !== "shop"}>
-          <Shop fits={fits} ready={schedule !== null || !params.get("horse") && params.get("fits") !== "1"} />
+          <Shop fits={fits} ready={schedule !== null || (!params.get("horse") && params.get("fits") !== "1")} />
         </div>
       ) : null}
       {seen.has("mine") ? (
@@ -362,7 +383,9 @@ export default function NominationsHub() {
       ) : null}
       {flags.nominationsHub && seen.has("tracks") ? (
         <div id="nom-panel-tracks" role="tabpanel" aria-labelledby="nom-tab-tracks" hidden={tab !== "tracks"}>
-          <TrackDirectory />
+          <Suspense fallback={<NomSkeleton />}>
+            <TrackDirectory />
+          </Suspense>
         </div>
       ) : null}
       {seen.has("reminders") ? (
@@ -452,9 +475,10 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
           {cards.map((card) => (
             <li key={card.id} className="nom-card gx-glass nom-horse-card">
               <h2>{card.name}</h2>
+              <HorsePedigreeLine horse={card} />
               <ul className="nom-race-rows">
                 {card.races.map((race) => (
-                  <RaceLine key={`${race.raceId}-${race.deadlineId}-${race.eventKind}`} race={race} />
+                  <RaceLine key={`${race.raceId}-${race.deadlineId}-${race.eventKind}`} race={race} horseName={card.name} />
                 ))}
               </ul>
               {card.eligible > 0 ? (
@@ -470,7 +494,7 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
   );
 }
 
-function RaceLine({ race }: { race: RaceRow }) {
+function RaceLine({ race, horseName }: { race: RaceRow; horseName: string }) {
   const [open, setOpen] = useState(false);
   const thumb = thumbForTrack(race.trackName);
   const due = race.dueOn ? `Next due ${dayLabel(race.dueOn)}${race.amountCents != null ? ` ${moneyCents(race.amountCents)}` : ""}` : "";
@@ -489,9 +513,17 @@ function RaceLine({ race }: { race: RaceRow }) {
               {open ? "Hide copies and reminders" : "Copies and reminders"}
             </button>
           ) : null}
-          {open && race.raceId ? <YourCopies horseId={race.horseId} raceId={race.raceId} /> : null}
-          {open && race.deadlineId ? <DeadlineReminders horseId={race.horseId} deadlineId={race.deadlineId} autoOn /> : null}
-          {race.status !== "paid" && race.payable !== false && !race.closedLabel && !(race.dueOn && race.dueOn < todayIso()) ? (
+          {open && race.raceId ? (
+            <Suspense fallback={null}>
+              <YourCopies horseId={race.horseId} raceId={race.raceId} horseName={horseName} />
+            </Suspense>
+          ) : null}
+          {open && race.deadlineId ? (
+            <Suspense fallback={null}>
+              <DeadlineReminders horseId={race.horseId} deadlineId={race.deadlineId} autoOn />
+            </Suspense>
+          ) : null}
+          {race.status !== "paid" && race.payable !== false && !race.closedLabel ? (
             <PayActions
               raceId={race.raceId}
               horseId={race.horseId}
@@ -595,7 +627,8 @@ function HorseRows({ horses }: { horses: ScheduleItem["eligibleHorses"] }) {
       <ul>
         {shown.map((horse) => (
           <li key={`${horse.id}-${horse.name}`}>
-            <span className="nom-horse-name">{horse.name}</span>
+            <span className="nom-horse-name">{displayHorseName(horse.name, horse)}</span>
+            <HorsePedigreeLine horse={horse} />
             {horse.status !== usual ? <span className={`nom-pill is-${horse.status}`}>{horse.status === "paid" ? "Paid" : horse.status === "nominated" ? "Nominated" : "Eligible"}</span> : null}
           </li>
         ))}

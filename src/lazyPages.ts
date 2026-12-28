@@ -1,5 +1,10 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { isStaleBuildError, reloadForUpdate } from "./staleBuild";
+import {
+  beginActiveLazyLoad,
+  endActiveLazyLoad,
+  isStaleBuildError,
+  noteBackgroundStaleChunk,
+} from "./staleBuild";
 
 /**
  * Each page is its own small download, so the first screen doesn't wait for every page of Stayblz.
@@ -15,6 +20,10 @@ export type LazyPage<T extends ComponentType<any>> = LazyExoticComponent<T> & {
   preload: () => void;
 };
 
+function noteIfStale(error: unknown) {
+  if (isStaleBuildError(error)) noteBackgroundStaleChunk();
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function page<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): LazyPage<T> {
   // One download per page however many times it is asked for; a failed one may be tried again.
@@ -25,17 +34,32 @@ export function page<T extends ComponentType<any>>(load: () => Promise<{ default
       throw error;
     }));
   loaders.push(once);
-  const component = lazy(() =>
-    once().catch((error) => {
-      // After a release an open tab asks for page files that are gone: reload once for the new version.
-      if (isStaleBuildError(error) && reloadForUpdate()) return new Promise<{ default: T }>(() => undefined);
-      throw error;
-    }),
-  );
-  return Object.assign(component, { preload: () => void once().catch(() => undefined) });
+  const component = lazy(() => {
+    beginActiveLazyLoad();
+    return once().finally(() => {
+      endActiveLazyLoad();
+    });
+  });
+  return Object.assign(component, {
+    preload: () =>
+      void once().catch((error) => {
+        noteIfStale(error);
+      }),
+  });
 }
 
 let started = false;
+let pauseUntil = 0;
+
+/** Hold background page downloads while a click is turning into a route change. */
+export function noteNavigationIntent(holdMs = 1200) {
+  pauseUntil = Math.max(pauseUntil, Date.now() + holdMs);
+}
+
+function backgroundPreloadPaused() {
+  return Date.now() < pauseUntil;
+}
+
 /** Fetch the remaining pages one at a time while the device is idle. Skipped on data-saver and very slow connections. */
 export function preloadPages(delayMs = 2500) {
   if (started || typeof window === "undefined") return;
@@ -55,8 +79,16 @@ export function preloadPages(delayMs = 2500) {
       document.addEventListener("visibilitychange", () => idle(step), { once: true });
       return;
     }
+    if (backgroundPreloadPaused()) {
+      window.setTimeout(() => idle(step), 160);
+      return;
+    }
     void loaders[next++]()
-      .catch(() => undefined)
+      .catch((error) => {
+        if (!isStaleBuildError(error)) return;
+        noteBackgroundStaleChunk();
+        next = loaders.length;
+      })
       .then(() => window.setTimeout(() => idle(step), 120));
   };
   window.setTimeout(() => idle(step), delayMs);

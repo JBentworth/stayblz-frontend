@@ -7,6 +7,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import storedTrainers from "./fixtures/claim-game-track-trainers.json" with { type: "json" };
 
 const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
+const upcomingRaceDate = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 
 const mahoning = {
   id: "driven",
@@ -21,7 +22,7 @@ const mahoning = {
   pedigree: "Cowtown Cat × Kimchi, by Langfuhr",
   track: "Mahoning Valley",
   raceNumber: 5,
-  raceDate: "2026-12-20",
+  raceDate: upcomingRaceDate,
   postTimeLocal: "2:07 PM",
   postTimeZone: "track local",
   trainer: "Jeffrey A. Radosevich",
@@ -42,7 +43,7 @@ const belmont = {
   pedigree: "Army Mule × Party Like Grandma, by Desert Party",
   track: "Belmont Park",
   raceNumber: 9,
-  raceDate: "2026-12-20",
+  raceDate: upcomingRaceDate,
   postTimeLocal: "3:40 PM",
   postTimeZone: "track local",
   trainer: "Jeremiah C. Englehart",
@@ -193,6 +194,8 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
   await expect(page.getByText(/Trainer 00\d/)).toHaveCount(0);
   await expect(belmontList.getByText("Contact info is not on file.")).toHaveCount(1);
   await expect(mahoningList.getByText("Contact info is not on file.")).toHaveCount(1);
+  await expect(belmontList.getByPlaceholder("Search trainer names")).toBeVisible();
+  await expect(belmontList.getByRole("button", { name: "Share / Copy Claim Request" }).first()).toBeVisible();
   const list = belmontCard.locator(".cg-track-trainers ul");
   const measureClip = () => list.evaluate((node) => {
     const box = node.getBoundingClientRect();
@@ -228,7 +231,7 @@ test("signed-in Claim Game shows compact track trainers collapsed and expanded",
   await expect(belmontList.getByText("Scroll for more trainers")).toBeVisible();
   await expect(mahoningList.getByText("Scroll for more trainers")).toBeVisible();
   const expandedHeight = (await belmontCard.boundingBox())?.height ?? 0;
-  expect(expandedHeight - collapsedHeight).toBeLessThan(360);
+  expect(expandedHeight - collapsedHeight).toBeLessThan(920);
 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

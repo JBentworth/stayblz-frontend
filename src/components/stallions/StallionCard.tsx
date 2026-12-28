@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { stallionPicture } from "./api";
 import { isKnownBreed } from "./breeds";
-import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, farmLabel, safeImage, sourcedStallionPhoto } from "./listing";
-import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, feeText, hands, labelOf, recordText, regionLabel } from "./options";
+import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, cspSafeImage, farmLabel, sourcedStallionPhoto } from "./listing";
+import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, disciplineLabel, feeText, hands, labelOf, recordText, regionLabel } from "./options";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
+import { warmStallionOpen } from "./stallionProfileLoad";
 import type { StallionCard as Card } from "./types";
 
 export const CrestIcon = ({ size = 34 }: { size?: number }) => (
@@ -17,14 +19,33 @@ const HeartIcon = ({ on }: { on: boolean }) => (
   </svg>
 );
 
-export function StallionPhoto({ stallion, className = "" }: { stallion: Pick<Card, "cover" | "name" | "photo">; className?: string }) {
+export function StallionPhoto({
+  stallion,
+  className = "",
+  eager = false,
+}: {
+  stallion: Pick<Card, "cover" | "name" | "photo" | "photoUrl">;
+  className?: string;
+  eager?: boolean;
+}) {
   const [broken, setBroken] = useState(false);
   const owned = stallionPicture(stallion.cover);
   const sourced = sourcedStallionPhoto(stallion);
-  const src = broken ? null : owned || (sourced ? safeImage(sourced.url) : null);
+  const src = broken ? null : owned || (sourced ? cspSafeImage(sourced.url) : null);
   return (
     <span className={`st-photo ${className}`}>
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /> : <CrestIcon />}
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          fetchPriority={eager ? "high" : "low"}
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <CrestIcon />
+      )}
     </span>
   );
 }
@@ -43,6 +64,7 @@ export default function StallionCard({
   onSave,
   saving,
   inBreedList = false,
+  eagerPhoto = false,
 }: {
   stallion: Card;
   compared: boolean;
@@ -53,6 +75,8 @@ export default function StallionCard({
   saving?: boolean;
   /** Inside one breed's directory the breed name is the page title, so the card skips it. */
   inBreedList?: boolean;
+  /** First cards on a page load their photo immediately; later cards stay lazy. */
+  eagerPhoto?: boolean;
 }) {
   const age = ageOf(s.foaled);
   const facts = [inBreedList && isKnownBreed(s.breed) ? "" : breedLabel(s.breed), age !== null && age >= 0 ? (age === 1 ? "1 yr" : `${age} yrs`) : "", s.color, hands(s.heightIn)].filter(Boolean).join(" · ");
@@ -60,14 +84,27 @@ export default function StallionCard({
   const farm = farmLabel(s);
   const place = s.location || s.farmContact?.location || "";
   const sourced = sourcedStallionPhoto(s);
+  const openTo = `/stallions/${s.id}`;
+  const openState = { stallionPreview: s };
+  const warm = () => warmStallionOpen(s);
   return (
     <article className={`st-card gx-glass${s.featured ? " is-featured" : ""}`}>
       <div className="st-card-media">
-      <Link to={`/stallions/${s.id}`} className="st-card-link" aria-label={`${s.name}, ${feeText(s)}. Open his page`}>
-        <StallionPhoto stallion={s} className="st-card-photo" />
+      <Link
+        to={openTo}
+        state={openState}
+        className="st-card-link"
+        aria-label={`${s.name}, ${feeText(s)}. Open his page`}
+        onPointerDown={warm}
+        onTouchStart={warm}
+        onMouseEnter={warm}
+        onFocus={warm}
+      >
+        <StallionPhoto stallion={s} className="st-card-photo" eager={eagerPhoto} />
         <span className="st-card-badges">
           {s.featured && <span className="st-tag is-featured">Featured</span>}
           <ListedByBadge listedBy={s.listedBy} />
+          {s.breed === "quarter_horse" && s.discipline && <span className="st-tag is-discipline">{disciplineLabel(s.discipline)}</span>}
           {s.videoCount > 0 && <span className="st-tag is-dark">Video</span>}
         </span>
       </Link>
@@ -76,13 +113,16 @@ export default function StallionCard({
       <div className="st-card-body">
         <div className="st-card-title">
           <h3>
-            <Link to={`/stallions/${s.id}`}>{s.name}</Link>
+            <Link to={openTo} state={openState} onPointerDown={warm} onTouchStart={warm} onMouseEnter={warm} onFocus={warm}>
+              {s.name}
+            </Link>
           </h3>
           <span className="st-card-fee">
             {feeText(s)}
             {s.fee !== null && <small> {s.seasonYear}</small>}
           </span>
         </div>
+        {s.fee !== null && <StallionPricingDisclaimer variant="compact" />}
         {breedingLine(s) && <p className="st-card-line">{breedingLine(s)}</p>}
         <p className="st-card-facts">{facts}</p>
         <p className="st-card-where">

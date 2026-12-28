@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import AiLaunch from "../../ai/AiLaunch";
 import { todayISO } from "../racing/format";
 import { formFav, type IndexCode, type Meeting, type RaceDetail, type RaceWhere } from "../stayblz-data/formfavApi";
 import { RaceDialog } from "../stayblz-data/formfavDialogs";
-import { HorseDialog, type HorseCardFacts } from "../stayblz-data/FormFavLists";
+import { type HorseCardFacts } from "../stayblz-data/FormFavLists";
+import { horseSharePath } from "../../share/horseProfile";
 import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
 import { clock } from "../stayblz-data/formfavUi";
 import { usDistance } from "../stayblz-data/usDistance";
 import { morningLineLabel, readRunnerCard } from "../stayblz-data/runnerSheet";
-import { defaultRaceNumber, tracksMatch } from "../../tv/liveBroadcasts";
+import { defaultRaceNumber, pickTodayMeeting } from "../../tv/liveBroadcasts";
 import SaddleTowel from "../SaddleTowel";
 import "../stayblz-data/stayblz-data.css";
 import "./today-card.css";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 const CODES = ["gallops", "harness", "greyhounds"] as const;
 const ZONES = ["America/New_York", "America/Los_Angeles"] as const;
 const COUNTRIES = ["us", "ca"] as const;
-
-function meetingMatches(meeting: Meeting, track: string) {
-  return tracksMatch(track, meeting.track) || tracksMatch(track, (meeting.slug ?? "").replace(/-/g, " "));
-}
 
 function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
   if (!meeting.slug) return null;
@@ -33,20 +32,15 @@ function raceWhere(meeting: Meeting, race: number): RaceWhere | null {
   };
 }
 
-function pedigree(sire: string | null, dam: string | null) {
-  if (sire && dam) return `${sire} × ${dam}`;
-  return sire || dam || "";
-}
-
 /** Today's Entries & Results card for the live track. Hidden when that track has no meeting on file. */
-export default function TodayCard({ track, race, horseName }: { track: string; race?: number | null; horseName?: string | null }) {
+export default function TodayCard({ track, title, race, horseName }: { track: string; title?: string | null; race?: number | null; horseName?: string | null }) {
   const day = todayISO();
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [raceNo, setRaceNo] = useState<number | null>(null);
   const [detail, setDetail] = useState<RaceDetail | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [openRace, setOpenRace] = useState(false);
-  const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: HorseCardFacts } | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,8 +51,8 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
       .meetings({ from: day, to: day, codes: [...CODES], zones: [...ZONES], countries: [...COUNTRIES] }, controller.signal)
       .then((body) => {
         if (controller.signal.aborted) return;
-        const hits = (body.meetings ?? []).filter((row) => row.date === day && meetingMatches(row, track) && row.races.length > 0);
-        const picked = hits.sort((a, b) => b.races.length - a.races.length)[0] ?? null;
+        const today = (body.meetings ?? []).filter((row) => row.date === day);
+        const picked = pickTodayMeeting(today, track, title);
         setMeeting(picked);
         const wanted = race && picked?.races.some((row) => row.number === race) ? race : picked ? defaultRaceNumber(picked.races) : null;
         setRaceNo(wanted);
@@ -67,7 +61,7 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
         if (!controller.signal.aborted) setMeeting(null);
       });
     return () => controller.abort();
-  }, [day, track, race]);
+  }, [day, track, title, race]);
 
   const selected = meeting?.races.find((race) => race.number === raceNo) ?? null;
   const where = meeting && raceNo != null ? raceWhere(meeting, raceNo) : null;
@@ -81,16 +75,26 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
     let live = true;
     setDetail(null);
     setDetailError(false);
+    const timer = window.setTimeout(() => {
+      if (live) setDetailError(true);
+    }, 8_000);
     formFav
       .race(where)
       .then((body) => {
-        if (live) setDetail(body);
+        if (live) {
+          window.clearTimeout(timer);
+          setDetail(body);
+        }
       })
       .catch(() => {
-        if (live) setDetailError(true);
+        if (live) {
+          window.clearTimeout(timer);
+          setDetailError(true);
+        }
       });
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
   }, [where?.date, where?.track, where?.race, where?.code, where?.country, where?.tz]);
 
@@ -100,9 +104,23 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
   const distance = usDistance(selected?.distance ?? detail?.form?.distance ?? null);
   const conditions = [selected?.raceClass || detail?.form?.raceClass, detail?.form?.condition].filter(Boolean);
   const raceButtons = useMemo(() => (meeting?.races ?? []).filter((race) => race.number != null), [meeting]);
+  /**
+   * A runner opens its full public horse profile (/h/ff_…, the same link the old quick-view
+   * modal offered as "Open horse page"), carrying the card's pedigree and connections.
+   */
+  const profileHref = (name: string, facts?: HorseCardFacts): string => {
+    if (!horseCode || !name.trim()) return "";
+    const card = facts ?? factsFor(name);
+    return horseSharePath(horseCode, name.trim(), card?.trainer ?? "", {
+      breed: "",
+      sire: card?.sire ?? "",
+      dam: card?.dam ?? "",
+      damSire: card?.damSire ?? "",
+    });
+  };
   const openHorse = (name: string, facts?: HorseCardFacts) => {
-    if (!horseCode || !name.trim()) return;
-    setHorse({ name: name.trim(), code: horseCode, card: facts });
+    const href = profileHref(name, facts);
+    if (href) navigate(href);
   };
   const factsFor = (runnerName: string): HorseCardFacts | undefined => {
     const raw = runners.find((runner) => (readRunnerCard(runner).name || runner.name || "").trim() === runnerName.trim());
@@ -169,7 +187,6 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
           ? runners.map((runner, index) => {
               const card = readRunnerCard(runner);
               const name = card.name || runner.name;
-              const line = pedigree(card.sire || runner.sire, card.dam || runner.dam);
               const connections = [card.jockey || runner.jockey, card.trainer || runner.trainer].filter(Boolean).join(" · ");
               const ml = morningLineLabel(card.odds);
               const form = card.form || runner.form;
@@ -179,20 +196,14 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
                   <SaddleTowel program={card.number ?? runner.number} />
                   <div className="tvg-today-horse">
                     {name && horseCode ? (
-                      <button
-                        type="button"
-                        className="tvg-today-name"
-                        onClick={() =>
-                          openHorse(name, factsFor(name))
-                        }
-                      >
+                      <Link className="tvg-today-name" to={profileHref(name)} aria-label={`${name}, horse profile`}>
                         {name}
                         {followed ? <span className="sd-eq-follow">Your horse</span> : null}
-                      </button>
+                      </Link>
                     ) : (
                       <strong>{name ?? "—"}</strong>
                     )}
-                    {line ? <small>{line}</small> : null}
+                    <HorsePedigreeLine horse={card} />
                     {connections ? <small>{connections}</small> : null}
                     <small className="sd-num">{[ml !== "—" ? `ML ${ml}` : "", form ? `Form ${form}` : ""].filter(Boolean).join(" · ")}</small>
                     {card.badges.filter((badge) => badge.label).length ? (
@@ -213,7 +224,7 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
             })
           : (
             <li className="tvg-today-empty">
-              {detailError ? "This race card is not available right now." : "Loading runners…"}
+              {detailError ? "This race card is not available right now." : detail ? "No runners on this card yet." : "Loading runners…"}
             </li>
           )}
       </ol>
@@ -244,24 +255,14 @@ export default function TodayCard({ track, race, horseName }: { track: string; r
       {openRace && where ? (
         <RaceDialog
           where={where}
+          highlightName={horseName}
+          cardRaces={meeting.races.map((race) => race.number)}
+          onRaceChange={(next) => setRaceNo(next.race)}
           onClose={() => setOpenRace(false)}
           onStats={() => setOpenRace(false)}
           onHorse={(next) => {
             setOpenRace(false);
             openHorse(next.name, next.card ?? factsFor(next.name));
-          }}
-          highlightName={horseName}
-        />
-      ) : null}
-      {horse ? (
-        <HorseDialog
-          name={horse.name}
-          code={horse.code}
-          card={horse.card}
-          onClose={() => setHorse(null)}
-          onRace={() => {
-            setHorse(null);
-            setOpenRace(true);
           }}
         />
       ) : null}

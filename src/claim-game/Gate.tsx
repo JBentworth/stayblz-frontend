@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { claimApi, isMissingRoute, paymentRequired } from "./api";
-import { subscriptionPrice, type ClaimStatus } from "./parse";
+import { CLAIM_GAME_FREE, claimConsentCopy, subscriptionPrice, type ClaimStatus } from "./parse";
 import ValueExplainer from "./ValueExplainer";
 
 export default function Gate({
@@ -19,7 +19,8 @@ export default function Gate({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const price = subscriptionPrice(status);
-  const canUnlock = accepted && Boolean(status.consentText) && !needsPayment;
+  const consentCopy = claimConsentCopy(status);
+  const canUnlock = accepted && Boolean(consentCopy) && (CLAIM_GAME_FREE || !needsPayment);
 
   async function unlock() {
     if (!canUnlock || busy) return;
@@ -42,7 +43,7 @@ export default function Gate({
   return (
     <>
       <ValueExplainer price={price} />
-      {needsPayment ? (
+      {needsPayment && !CLAIM_GAME_FREE ? (
         <section className="cg-card gx-glass" aria-labelledby="cg-pay-title">
           <p className="cg-micro">Payment method</p>
           <h2 id="cg-pay-title">Add a card or US bank account</h2>
@@ -53,7 +54,7 @@ export default function Gate({
         <section className="cg-card gx-glass" aria-labelledby="cg-consent-title">
           <p className="cg-micro">Consent</p>
           <h2 id="cg-consent-title">Agree before Claim Game opens</h2>
-          {status.consentText ? <p className="cg-copy">{status.consentText}</p> : <p className="cg-status">Stayblz hasn't published the Claim Game consent text yet.</p>}
+          {consentCopy ? <p className="cg-copy">{consentCopy}</p> : <p className="cg-status">Stayblz hasn't published the Claim Game consent text yet.</p>}
           <button type="button" className="cg-consent" role="checkbox" aria-checked={accepted} onClick={() => setAccepted((on) => !on)}>
             <span>I agree to the Claim Game terms shown above.</span>
             <span className="cg-box" aria-hidden="true" />

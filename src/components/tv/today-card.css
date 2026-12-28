@@ -109,6 +109,9 @@
 .tvg-today-horse { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tvg-today-horse small { color: var(--gx-muted); overflow-wrap: anywhere; }
 .tvg-today-name {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -151,7 +154,7 @@
   .tvg-today { order: 3; }
 }
 html:has(.tvg) {
-  --tv-header-clear: calc(var(--gx-gap, 14px) + var(--gx-header-h, 64px) + 12px);
+  --tv-header-clear: calc(var(--gx-gap, 14px) + var(--gx-header-h, 64px) + 28px);
   scroll-padding-top: var(--tv-header-clear);
 }
 .tvg-live-now,

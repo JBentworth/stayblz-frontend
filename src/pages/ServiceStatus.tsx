@@ -9,7 +9,7 @@ import SpeedCheck from "../components/status/SpeedCheck";
 import type { ServerSide } from "../components/status/speedMeasure";
 import { API_BASE } from "../api";
 import { netStatus } from "../netStatus";
-import { VERSION_TITLE } from "../version";
+import { APP_BUILD, VERSION_LABEL, VERSION_TITLE } from "../version";
 import { useAuth } from "../auth";
 import { statusHeadline } from "../components/status/statusHeadline";
 import "./landing.css";
@@ -108,6 +108,7 @@ export default function ServiceStatus() {
   const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: 0, ok: null });
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [apiBuild, setApiBuild] = useState("");
   const latest = useRef(0);
 
   const run = useCallback(async () => {
@@ -116,6 +117,16 @@ export default function ServiceStatus() {
     const result = await checkStatus();
     if (id !== latest.current) return; // a newer check started
     setCheck(result);
+    void fetch(`${API_BASE}/api/health`, { cache: "no-store", credentials: "omit" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (id !== latest.current) return;
+        const version = body && typeof body.version === "string" ? body.version.trim() : "";
+        setApiBuild(version);
+      })
+      .catch(() => {
+        if (id === latest.current) setApiBuild("");
+      });
     setBusy(false);
   }, []);
 
@@ -270,7 +281,10 @@ export default function ServiceStatus() {
               questions are in <Link to="/faq">Help &amp; FAQ</Link>.
             </li>
           </ol>
-          <p className="svc-version">{VERSION_TITLE}</p>
+          <p className="svc-version" title={VERSION_TITLE}>
+            Stayblz {VERSION_LABEL} · app build {APP_BUILD}
+            {apiBuild ? ` · API build ${apiBuild}` : ""}
+          </p>
         </section>
       </main>
       <PublicFooter />

@@ -83,8 +83,9 @@ export default function PublicHeader({
             </Link>
             <ThemeSwitch className="pg-theme" />
             {user ? (
-              <Link className="ld-button ld-button-gold pg-primary ld-header-continue" to="/dashboard">
-                <span className="pg-hide-sm">{user.displayName || user.username} · </span>Continue to dashboard
+              <Link className="ld-button ld-button-gold pg-primary ld-header-continue" to="/dashboard" aria-label="Continue to dashboard">
+                <span className="pg-hide-sm">Continue to dashboard</span>
+                <span className="pg-only-sm">Dashboard</span>
               </Link>
             ) : (
               <>

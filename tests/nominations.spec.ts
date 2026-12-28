@@ -655,10 +655,10 @@ test("a deadline with eligible horses loads each horse and never an empty id", a
     paymentUrlVerified: true,
     paymentStatus: "unpaid",
     eligibleHorses: [
-      { id: WEANLING, name: "Demo Weanling" },
+      { id: WEANLING, name: "Demo Weanling", status: "nominated" },
       { id: "", name: "No id" },
       { name: "Also missing" },
-      { id: YEARLING, name: "Preview Yearling" },
+      { id: YEARLING, name: "Preview Yearling", status: "nominated" },
     ],
   };
   await page.route("**/api/**", async (route) => {

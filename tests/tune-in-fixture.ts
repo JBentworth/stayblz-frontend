@@ -3,12 +3,12 @@
  * formfav_cards / formfav_entries, Belmont Park, 2026-12-20, Race 1.
  * Names, pedigree, jockeys, and trainers are the stored values. Nothing here is invented.
  */
-export const RACE_DATE = "2026-12-20";
+export const RACE_DATE = new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 export const TRACK = "Belmont Park";
 export const SLUG = "belmont-park";
 export const RACE_NUMBER = 1;
 export const FOLLOWED = "Ghost Busta";
-export const START_TIME = "2026-12-20T16:40:00.000Z";
+export const START_TIME = `${RACE_DATE}T16:40:00.000Z`;
 export const CHANNEL_ID = "UCbelmontParkLive0000001";
 
 export const runners = [

@@ -7,8 +7,12 @@ import {
   matchLiveBroadcast,
   defaultRaceNumber,
   pickLiveSource,
+  pickTodayMeeting,
+  splitTrackLabel,
+  trackLabelMatches,
   tracksMatch,
 } from "../src/tv/liveMatch.ts";
+import { offeredPlans, TV_PASS_REQUIRED } from "../src/tv/tvAccess.ts";
 import { isYoutubePlaceholderSize } from "../src/components/tv/youtubeThumb.ts";
 
 test("Los Alamitos variants match, without matching a different track", () => {
@@ -73,6 +77,62 @@ test("YouTube's 120×90 missing frame is treated as a placeholder", () => {
   assert.equal(isYoutubePlaceholderSize(1, 1), false);
 });
 
+test("combined live-channel labels split on multi-track separators", () => {
+  assert.deepEqual(splitTrackLabel("Aqueduct · Belmont · Saratoga"), ["Aqueduct", "Belmont", "Saratoga"]);
+  assert.deepEqual(splitTrackLabel("Woodbine · Mohawk"), ["Woodbine", "Mohawk"]);
+  assert.deepEqual(splitTrackLabel("Aqueduct, Belmont / Saratoga | Finger Lakes"), ["Aqueduct", "Belmont", "Saratoga", "Finger Lakes"]);
+  assert.deepEqual(splitTrackLabel("Los Alamitos"), ["Los Alamitos"]);
+});
+
+test("combined NYRA and Woodbine labels match today's meetings", () => {
+  assert.equal(trackLabelMatches("Aqueduct · Belmont · Saratoga", "Belmont Park"), true);
+  assert.equal(trackLabelMatches("Aqueduct · Belmont · Saratoga", "Aqueduct"), true);
+  assert.equal(trackLabelMatches("Aqueduct · Belmont · Saratoga", "Saratoga"), true);
+  assert.equal(trackLabelMatches("Aqueduct · Belmont · Saratoga", "Del Mar"), false);
+  assert.equal(trackLabelMatches("Woodbine · Mohawk", "Woodbine"), true);
+  assert.equal(trackLabelMatches("Woodbine · Mohawk", "Woodbine Mohawk Park"), true);
+  assert.equal(trackLabelMatches("Woodbine", "Woodbine Mohawk Park"), false);
+  assert.equal(tracksMatch("Woodbine", "Woodbine Mohawk Park"), false);
+});
+
+test("today's card prefers a track named in the broadcast title, otherwise the fullest card", () => {
+  const meetings = [
+    { track: "Aqueduct", slug: "aqueduct", races: [{}, {}, {}] },
+    { track: "Belmont Park", slug: "belmont-park", races: [{}, {}, {}, {}, {}] },
+    { track: "Saratoga", slug: "saratoga", races: [{}, {}] },
+  ];
+  assert.equal(pickTodayMeeting(meetings, "Aqueduct · Belmont · Saratoga")?.track, "Belmont Park");
+  assert.equal(pickTodayMeeting(meetings, "Aqueduct · Belmont · Saratoga", "Talking Horses - Saturday December 26, 2026")?.track, "Belmont Park");
+  assert.equal(pickTodayMeeting(meetings, "Aqueduct · Belmont · Saratoga", "Live from Aqueduct")?.track, "Aqueduct");
+  const woodbine = [
+    { track: "Woodbine", slug: "woodbine", races: [{}, {}, {}, {}] },
+    { track: "Woodbine Mohawk Park", slug: "woodbine-mohawk-park", races: [{}, {}] },
+  ];
+  assert.equal(pickTodayMeeting(woodbine, "Woodbine · Mohawk")?.track, "Woodbine");
+  assert.equal(pickTodayMeeting(woodbine, "Woodbine · Mohawk", "Mohawk harness card")?.track, "Woodbine Mohawk Park");
+});
+
+test("a combined live label still badges a covered meeting track", () => {
+  const broadcasts = broadcastsFromStatus({
+    state: "live",
+    featured: false,
+    live: [{ channelId: "UCnyra", channelName: "NYRA", track: "Aqueduct · Belmont · Saratoga", title: "Talking Horses", videoId: "NYRAlive001" }],
+  });
+  assert.equal(matchLiveBroadcast("Belmont Park", broadcasts)?.id, "UCnyra");
+  assert.equal(matchLiveBroadcast("Aqueduct", broadcasts)?.id, "UCnyra");
+  assert.equal(matchLiveBroadcast("Del Mar", broadcasts), null);
+});
+
+test("Stayblz TV is free and the TV Pass is hidden from offered plans", () => {
+  assert.equal(TV_PASS_REQUIRED, false);
+  const catalog = [
+    { kind: "plan", family: "tv", features: ["tv.watch"], name: "STAYBLZ TV Pass" },
+    { kind: "plan", family: "stallions", features: ["stallions.list"], name: "Stallion Showcase" },
+    { kind: "product", family: "marketplace", features: [], name: "Featured listing" },
+  ];
+  assert.deepEqual(offeredPlans(catalog).map((item) => item.name), ["Stallion Showcase"]);
+});
+
 test("TV query params pick the named live source", () => {
   const sources = [
     { id: "featured", track: null, name: "Stayblz TV" },
@@ -83,4 +143,9 @@ test("TV query params pick the named live source", () => {
   assert.equal(pickLiveSource(sources, { stream: "LIVEvideo01" })?.id, "UCalamitos");
   assert.equal(pickLiveSource(sources, { track: "Los Alamitos Race Course" })?.id, "UCalamitos");
   assert.equal(pickLiveSource(sources, { track: "Unknown Downs" })?.id, "featured");
+  const nyra = [
+    { id: "featured", track: null, name: "Stayblz TV" },
+    { id: "UCnyra", track: "Aqueduct · Belmont · Saratoga", name: "NYRA", videoId: "NYRAlive001" },
+  ];
+  assert.equal(pickLiveSource(nyra, { track: "Belmont Park" })?.id, "UCnyra");
 });

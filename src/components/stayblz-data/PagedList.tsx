@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Empty, Skeletons } from "../community/ui";
+import { ApiError } from "../../api";
 import type { Page } from "./api";
 import { errorText } from "./detail";
+import { STAYBLZ_DATA_LIST_TIMEOUT_MS } from "./stayblzDataLoad";
 
 /** Loads the first page, then the next one whenever the end of the list scrolls near (with a button as a fallback). */
 export default function PagedList<T, P extends Page<T> = Page<T>>({
@@ -13,6 +15,7 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
   emptyHint = "Try another track or search.",
   onPage,
   className,
+  hideEmpty = false,
 }: {
   load: (offset: number, signal: AbortSignal) => Promise<P>;
   idOf: (item: T) => string;
@@ -23,6 +26,8 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
   /** Every page as it arrives (for anything else the list's answer carries). */
   onPage?: (page: P) => void;
   className?: string;
+  /** Keep the empty box off while another search on the same page already found matches, or is still looking. */
+  hideEmpty?: boolean;
 }) {
   const [items, setItems] = useState<T[] | null>(null);
   const [next, setNext] = useState<number | null>(null);
@@ -44,6 +49,11 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
       setLoading(true);
       const ctrl = new AbortController();
       controller.current = ctrl;
+      let timedOut = false;
+      const timer = window.setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+      }, STAYBLZ_DATA_LIST_TIMEOUT_MS);
       try {
         const page = await loadRef.current(offset, ctrl.signal);
         if (ctrl.signal.aborted) return;
@@ -57,10 +67,12 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
         setTotal(page.total);
         setError("");
       } catch (e) {
-        if (ctrl.signal.aborted) return;
-        setError(errorText(e, `The ${noun} couldn't be loaded.`));
+        if (ctrl.signal.aborted && !timedOut) return;
+        const isTimeout = timedOut || (e instanceof ApiError && e.code === "timeout");
+        setError(isTimeout ? "This is taking too long to load." : errorText(e, `The ${noun} couldn't be loaded.`));
         setItems((prev) => prev ?? []);
       } finally {
+        window.clearTimeout(timer);
         if (controller.current === ctrl) {
           busy.current = false;
           setLoading(false);
@@ -88,9 +100,9 @@ export default function PagedList<T, P extends Page<T> = Page<T>>({
     return () => io.disconnect();
   }, [next, error, fetchPage, items]);
 
-  if (items === null) return <Skeletons kind="card" count={6} />;
+  if (items === null) return hideEmpty ? null : <Skeletons kind="card" count={6} />;
   if (!items.length)
-    return error ? (
+    return hideEmpty ? null : error ? (
       <div className="cm-error" role="alert">
         {error}{" "}
         <button type="button" className="cm-link" onClick={() => void fetchPage(0)}>

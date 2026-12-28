@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useStableApi, useWorkspace } from "../workspace";
-import type { TrackedHorse } from "../types";
+import type { InventoryItem, TrackedHorse } from "../types";
 import HorseEditor from "../components/HorseEditor";
+import { withBarnStatus } from "../barnStatus";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 function statusChip(status: string): string {
   switch (status) {
@@ -31,11 +34,13 @@ export default function HorseTracker() {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    api
-      .get<{ horses: TrackedHorse[] }>("/api/horses", { signal: controller.signal })
-      .then((d) => {
+    Promise.all([
+      api.get<{ horses: TrackedHorse[] }>("/api/horses", { signal: controller.signal }),
+      api.get<{ items: InventoryItem[] }>("/api/inventory", { signal: controller.signal }).catch(() => ({ items: [] as InventoryItem[] })),
+    ])
+      .then(([d, barn]) => {
         if (!Array.isArray(d.horses)) throw Error("Horse tracking response was invalid.");
-        if (!controller.signal.aborted) setHorses(d.horses);
+        if (!controller.signal.aborted) setHorses(withBarnStatus(d.horses, Array.isArray(barn.items) ? barn.items : []));
       })
       .catch((e) => {
         if (!controller.signal.aborted)
@@ -61,7 +66,8 @@ export default function HorseTracker() {
       {error && !loading && <div className="empty" role="alert">{error} <button className="ws-button" onClick={() => setVersion(v => v + 1)}>Retry tracking</button></div>}
       {!loading && !error && !horses.length && (
         <div className="empty">
-          No horses registered yet. Add a horse in Inventory to start tracking.
+          No horses registered yet.{" "}
+          <Link to="/inventory?new=1">Add a horse in Inventory</Link> to start tracking.
         </div>
       )}
       {editing && (
@@ -84,6 +90,7 @@ export default function HorseTracker() {
               </span>
               <div>
                 <div className="n">{h.name}</div>
+                <HorsePedigreeLine horse={h} />
                 <div className="d">
                   {h.breed} · {h.age} yo · {h.location}
                 </div>

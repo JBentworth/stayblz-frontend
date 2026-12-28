@@ -11,6 +11,11 @@
   min-width: 0;
   color: var(--gx-text);
 }
+.gx-shell.is-ux-polish .gd,
+.gx-shell.is-ux-polish .as-page,
+.gx-shell.is-ux-polish .nt-settings {
+  padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 88px);
+}
 .gd h1, .gd h2, .gd h3, .gd p { margin: 0; }
 
 .gd-kicker {

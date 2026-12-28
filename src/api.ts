@@ -1,8 +1,14 @@
-import { netStatus } from "./netStatus";
+import { netStatus, tracksSlowRequest } from "./netStatus";
 import { markPass } from "./passClock";
+import { apiGetCacheKey, clearApiGetCache, releaseApiGet, shareApiGet, shouldCacheGet } from "./apiGetCache";
+import { takePrimedClaimGet } from "./claimGamePrime";
+
+export { clearApiGetCache };
 
 const TOKEN_KEY = "stayblz.token";
 let memoryToken: string | null = null;
+/** Vite fills this in the browser. Node unit tests import this file without Vite, so treat a missing env as local. */
+const viteEnv = import.meta.env as ImportMetaEnv | undefined;
 
 export function getToken(): string | null {
   if (memoryToken) return memoryToken;
@@ -46,9 +52,9 @@ export class ApiError extends Error {
 
 // Production uses the same-origin /api proxy for HttpOnly session cookies.
 // VITE_API_URL only overrides the API host during local development.
-export const API_BASE = import.meta.env.PROD
+export const API_BASE = viteEnv?.PROD
   ? ""
-  : (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
+  : (viteEnv?.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
 
 /** Friendly words for failures. Raw server or browser errors are never shown. What each one means: /status. */
 export const friendly = {
@@ -111,28 +117,74 @@ function timeoutSignal(ms: number, outer?: AbortSignal | null) {
 let refreshPending: Promise<boolean> | null = null;
 /** The server said no to the last renewal (signed out elsewhere, cookie gone): not worth asking again. */
 export let renewRefused = false;
-/**
- * Renews the one-hour sign-in pass from the refresh cookie. One renewal at a time for the whole page;
- * `true` = renewed. Used after a 401 and, ahead of time, by sessionKeeper.ts (so most requests never see a 401).
- */
-export function renewPass(): Promise<boolean> {
-  if (!refreshPending)
-    refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
+/** A restarting API should not hang the signed-in tab on an unbounded refresh. */
+export const RENEW_TIMEOUT_MS = 9_000;
+/** One short wait before the single retry, so a proxy 502 can clear without logging anyone out. */
+export const RENEW_RETRY_MS = 1_300;
+
+type RenewAttempt = "ok" | "refused" | "transient" | "failed";
+
+function transientRenewStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+async function attemptRenew(): Promise<RenewAttempt> {
+  const limit = timeoutSignal(RENEW_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${API_BASE}/api/auth/refresh`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-    })
-      .then((response) => {
-        if (response.ok) markPass();
-        renewRefused = response.status === 401;
-        return response.ok;
-      })
-      .catch(() => false)
-      .finally(() => {
-        refreshPending = null;
-      });
+      signal: limit.signal,
+    });
+    if (response.ok) {
+      markPass();
+      renewRefused = false;
+      return "ok";
+    }
+    renewRefused = response.status === 401;
+    if (response.status === 401) return "refused";
+    return transientRenewStatus(response.status) ? "transient" : "failed";
+  } catch {
+    // Network drop or the bounded timeout: worth one retry. Do not treat this as a real sign-out.
+    return "transient";
+  } finally {
+    limit.done();
+  }
+}
+
+/**
+ * Renews the one-hour sign-in pass from the refresh cookie. One renewal at a time for the whole page;
+ * `true` = renewed. Used after a 401 and, ahead of time, by sessionKeeper.ts (so most requests never see a 401).
+ * A 502/503/504, timeout, or network error retries once. A real 401 is final (`renewRefused`).
+ */
+export function renewPass(): Promise<boolean> {
+  if (!refreshPending)
+    refreshPending = (async () => {
+      const first = await attemptRenew();
+      if (first === "ok") return true;
+      if (first !== "transient") return false;
+      await pause(RENEW_RETRY_MS);
+      return (await attemptRenew()) === "ok";
+    })().finally(() => {
+      refreshPending = null;
+    });
   return refreshPending;
 }
+/** True when a 503 body says `code: "schema_pending"`. Reads a clone so the real body is still readable. */
+async function schemaPendingBody(res: Response): Promise<boolean> {
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return false;
+    const bag = data as Record<string, unknown>;
+    if (bag.code === "schema_pending") return true;
+    const details = bag.details;
+    return !!details && typeof details === "object" && (details as Record<string, unknown>).code === "schema_pending";
+  } catch {
+    return false;
+  }
+}
+
 function pause(ms: number, signal?: AbortSignal | null) {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -158,25 +210,35 @@ async function request<T>(
   quietPass = 0,
 ): Promise<T> {
   const token = getToken();
-  // A long-poll waits on the server on purpose: it must never count as "slow" (the "Still working…" notice).
+  // A long-poll waits on the server on purpose: it must never count as "slow" (the "Still loading…" notice).
   // A background call (alerts, unread) is the same: one blip must not raise the connection notice.
   const { longPoll, timeoutMs, background, ...init } = options;
   options = init;
   const quiet = background === true;
-  const settle = longPoll || quiet ? () => undefined : netStatus.track();
-  const again = async () => {
+  const settle = tracksSlowRequest({ longPoll, background }) ? netStatus.track() : () => undefined;
+  const again = async (failed?: Response) => {
     if (!quiet || quietPass > 0) return null;
+    // A 503 `schema_pending` is a settled answer (the tables are not there yet), not a restarting server.
+    if (failed && (await schemaPendingBody(failed))) return null;
     await pause(700, options.signal);
     return request<T>(path, { ...options, longPoll, timeoutMs, background: true }, renewed, 1);
   };
   // Long-polls are held up to 15 s by the server; everything else should answer well inside the limit.
   const limit = timeoutSignal(timeoutMs ?? REQUEST_TIMEOUT_MS, options.signal);
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    limit.done();
+    settle();
+  };
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...options,
       signal: limit.signal,
       credentials: "include",
+      priority: (options as RequestInit & { priority?: RequestPriority }).priority,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -184,14 +246,16 @@ async function request<T>(
       },
     });
   } catch (error) {
+    finish();
     if (limit.timedOut()) {
+      if (!quiet) netStatus.noteTimeout();
       try {
         const retried = await again();
         if (retried) return retried;
       } catch (retryError) {
         if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
       }
-      if (!quiet) netStatus.unreachable();
+      // A single request hitting its own time limit is not an unreachable server.
       throw new ApiError(0, friendly.timeout, "timeout");
     }
     // Cancelled on purpose: let callers see the abort as before.
@@ -203,77 +267,83 @@ async function request<T>(
     } catch (retryError) {
       if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
     }
-    if (!quiet) netStatus.unreachable();
+    if (!quiet) netStatus.confirmDown();
     throw new ApiError(0, friendly.network, "network");
-  } finally {
-    limit.done();
-    settle();
   }
-  if ([502, 503, 504].includes(res.status)) {
-    try {
-      const retried = await again();
-      if (retried) return retried;
-    } catch (retryError) {
-      if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
-    }
-    if (!quiet) netStatus.unreachable();
-  } else if (!quiet) netStatus.reachable();
-  if (
-    res.status === 401 &&
-    !path.startsWith("/api/auth/") &&
-    !renewed &&
-    !options.signal?.aborted
-  ) {
-    if (await renewPass()) return request<T>(path, { ...options, longPoll, timeoutMs, background }, true);
-  }
-  let data: unknown;
   try {
-    data = await res.json();
-  } catch {
-    // Not our JSON: a proxy page, a sleeping server, or a missing route.
-    throw new ApiError(
-      res.status,
-      res.ok ? friendly.server : wordsFor(res.status, 60),
-      [502, 503, 504].includes(res.status) ? "server_unavailable" : res.status === 429 ? "rate_limited" : undefined,
-      res.status === 503 ? 15 : res.status === 429 ? 60 : 0,
-    );
+    if ([502, 503, 504].includes(res.status)) {
+      try {
+        const retried = await again(res);
+        if (retried) return retried;
+      } catch (retryError) {
+        if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
+      }
+      if (!quiet) netStatus.confirmDown();
+    } else if (!quiet) netStatus.reachable();
+    if (
+      res.status === 401 &&
+      !path.startsWith("/api/auth/") &&
+      !renewed &&
+      !options.signal?.aborted
+    ) {
+      finish();
+      if (await renewPass()) return request<T>(path, { ...options, longPoll, timeoutMs, background }, true);
+    }
+    let data: unknown;
+    try {
+      data = await res.json();
+    } catch {
+      if (limit.timedOut() || options.signal?.aborted) {
+        if (limit.timedOut() && !quiet) netStatus.noteTimeout();
+        throw new ApiError(0, friendly.timeout, "timeout");
+      }
+      // Not our JSON: a proxy page, a sleeping server, or a missing route.
+      throw new ApiError(
+        res.status,
+        res.ok ? friendly.server : wordsFor(res.status, 60),
+        [502, 503, 504].includes(res.status) ? "server_unavailable" : res.status === 429 ? "rate_limited" : undefined,
+        res.status === 503 ? 15 : res.status === 429 ? 60 : 0,
+      );
+    }
+    if (!res.ok) {
+      const details =
+        data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+      const rawRetryHeader = res.headers.get("Retry-After");
+      const retryHeader =
+        rawRetryHeader && !/^\d+$/.test(rawRetryHeader.trim())
+          ? (Date.parse(rawRetryHeader) - Date.now()) / 1000
+          : Number(rawRetryHeader);
+      const retryBody =
+        typeof details.retryAfterSeconds === "number"
+          ? details.retryAfterSeconds
+          : 0;
+      const told = Math.max(0, Number.isFinite(retryHeader) ? retryHeader : 0, Number.isFinite(retryBody) ? retryBody : 0);
+      // "Too many" without a wait from the server: a minute.
+      const retry = Math.min(86400, told || (res.status === 429 ? 60 : 0));
+      const serverWords = typeof details.error === "string" ? details.error.trim() : "";
+      // The API's own words, except its general "too many" line: then say how long to wait.
+      const message =
+        res.status === 429 && (!serverWords || serverWords === "Too many attempts. Please try again later.")
+          ? friendly.busy(Math.ceil(retry))
+          : serverWords || wordsFor(res.status, Math.ceil(retry));
+      throw new ApiError(
+        res.status,
+        message,
+        typeof details.code === "string"
+          ? details.code
+          : res.status === 402
+            ? "feature_unavailable"
+            : res.status === 429
+              ? "rate_limited"
+              : undefined,
+        Math.ceil(retry),
+        details,
+      );
+    }
+    return data as T;
+  } finally {
+    finish();
   }
-  if (!res.ok) {
-    const details =
-      data && typeof data === "object" ? (data as Record<string, unknown>) : {};
-    const rawRetryHeader = res.headers.get("Retry-After");
-    const retryHeader =
-      rawRetryHeader && !/^\d+$/.test(rawRetryHeader.trim())
-        ? (Date.parse(rawRetryHeader) - Date.now()) / 1000
-        : Number(rawRetryHeader);
-    const retryBody =
-      typeof details.retryAfterSeconds === "number"
-        ? details.retryAfterSeconds
-        : 0;
-    const told = Math.max(0, Number.isFinite(retryHeader) ? retryHeader : 0, Number.isFinite(retryBody) ? retryBody : 0);
-    // "Too many" without a wait from the server: a minute.
-    const retry = Math.min(86400, told || (res.status === 429 ? 60 : 0));
-    const serverWords = typeof details.error === "string" ? details.error.trim() : "";
-    // The API's own words, except its general "too many" line: then say how long to wait.
-    const message =
-      res.status === 429 && (!serverWords || serverWords === "Too many attempts. Please try again later.")
-        ? friendly.busy(Math.ceil(retry))
-        : serverWords || wordsFor(res.status, Math.ceil(retry));
-    throw new ApiError(
-      res.status,
-      message,
-      typeof details.code === "string"
-        ? details.code
-        : res.status === 402
-          ? "feature_unavailable"
-          : res.status === 429
-            ? "rate_limited"
-            : undefined,
-      Math.ceil(retry),
-      details,
-    );
-  }
-  return data as T;
 }
 
 /**
@@ -292,14 +362,16 @@ export async function apiRaw(path: string, init: RequestInit = {}, renewed = fal
     });
   } catch (error) {
     if (init.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
-    netStatus.unreachable();
+    if (!path.startsWith("/api/avatars/lookup")) netStatus.confirmDown();
     throw new ApiError(0, friendly.network, "network");
   }
   if (res.status === 401 && !renewed && !init.signal?.aborted) {
     if (await renewPass()) return apiRaw(path, init, true);
   }
-  if ([502, 503, 504].includes(res.status)) netStatus.unreachable();
-  else netStatus.reachable();
+  const quietLookup = path.startsWith("/api/avatars/lookup");
+  if ([502, 503, 504].includes(res.status)) {
+    if (!quietLookup) netStatus.confirmDown();
+  } else if (!quietLookup) netStatus.reachable();
   if (!res.ok) {
     let details: Record<string, unknown> = {};
     try {
@@ -350,7 +422,7 @@ export async function apiUpload<T>(
       };
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText, retryAfter: xhr.getResponseHeader("Retry-After") });
     xhr.onerror = () => {
-      netStatus.unreachable();
+      netStatus.confirmDown();
       reject(new ApiError(0, friendly.network, "network"));
     };
     xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
@@ -359,7 +431,7 @@ export async function apiUpload<T>(
   if (answer.status === 401 && !renewed) {
     if (await renewPass()) return apiUpload<T>(path, body, headers, onProgress, true);
   }
-  if ([502, 503, 504].includes(answer.status)) netStatus.unreachable();
+  if ([502, 503, 504].includes(answer.status)) netStatus.confirmDown();
   else netStatus.reachable();
   let details: Record<string, unknown> = {};
   try {
@@ -379,34 +451,128 @@ export async function apiUpload<T>(
   return details as T;
 }
 
+function abortError() {
+  return new DOMException("Aborted", "AbortError");
+}
+
+function waitForSharedGet<T>(pending: Promise<T>, key: string, signal?: AbortSignal): Promise<T> {
+  if (!signal) {
+    return pending.finally(() => releaseApiGet(key, false));
+  }
+  if (signal.aborted) {
+    releaseApiGet(key, true);
+    return Promise.reject(abortError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const finish = (aborted: boolean) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener("abort", onAbort);
+      releaseApiGet(key, aborted);
+    };
+    const onAbort = () => {
+      finish(true);
+      reject(abortError());
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    pending.then(
+      (value) => {
+        finish(false);
+        resolve(value);
+      },
+      (error) => {
+        finish(false);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function mutate<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } finally {
+    clearApiGetCache();
+  }
+}
+
 export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean },
-  ) => request<T>(path, options),
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache; priority?: RequestPriority },
+  ) => {
+    if (options?.longPoll || options?.cache === "no-store" || options?.cache === "reload" || !shouldCacheGet(path)) {
+      return request<T>(path, options);
+    }
+    const key = apiGetCacheKey(path, options?.headers);
+    // Track at the waiter so a later primary caller still counts if a background widget started the same GET.
+    const shared = shareApiGet(key, path, (signal) => {
+      const primed = takePrimedClaimGet(path);
+      if (!primed) return request<T>(path, { ...options, signal, background: true });
+      return primed.then(
+        (body) => body as T,
+        () => request<T>(path, { ...options, signal, background: true }),
+      );
+    });
+    const foreground = options?.background !== true;
+    const settle = foreground ? netStatus.track() : () => undefined;
+    return waitForSharedGet(shared.promise, key, options?.signal).then(
+      (value) => {
+        settle();
+        if (foreground) netStatus.reachable();
+        return value;
+      },
+      (error) => {
+        settle();
+        if (foreground && error instanceof ApiError && error.code === "timeout") netStatus.noteTimeout();
+        if (
+          foreground &&
+          error instanceof ApiError &&
+          (error.code === "network" || error.code === "server_unavailable")
+        )
+          netStatus.confirmDown();
+        throw error;
+      },
+    );
+  },
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(
     path: string,
     body?: unknown,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number },
-  ) =>
-    request<T>(path, {
-      method: "POST",
-      ...options,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number; background?: boolean },
+  ) => {
+    const run = () =>
+      request<T>(path, {
+        method: "POST",
+        ...options,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    // Session checks are not data writes. Clearing GET cache here dropped the 60s Race Entries board.
+    if (path === "/api/auth/session" || path === "/api/auth/refresh") return run();
+    return mutate(run);
+  },
   patch: <T>(
     path: string,
     body: unknown,
     options?: { headers?: Record<string, string> },
   ) =>
-    request<T>(path, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-      ...options,
-    }),
+    mutate(() =>
+      request<T>(path, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+        ...options,
+      }),
+    ),
   put: <T>(path: string, body: unknown, options?: { headers?: Record<string, string> }) =>
-    request<T>(path, { method: "PUT", body: JSON.stringify(body), ...options }),
-  delete: <T>(path: string, options?: { headers?: Record<string, string> }) => request<T>(path, { method: "DELETE", ...options }),
+    mutate(() => request<T>(path, { method: "PUT", body: JSON.stringify(body), ...options })),
+  delete: <T>(path: string, options?: { headers?: Record<string, string>; body?: unknown }) =>
+    mutate(() =>
+      request<T>(path, {
+        method: "DELETE",
+        headers: options?.headers,
+        body: options?.body === undefined ? undefined : JSON.stringify(options.body),
+      }),
+    ),
 };
