@@ -129,6 +129,10 @@ async function mockBarnView(page: Page, options: { barnView?: boolean; empty?: b
     if (path === `/api/barn-view/cameras/${cameraId}/grants`) {
       return json({ grants: [{ id: "grant-1", email: "vet@example.com", name: "Dr. Lee", granteeRole: "vet", level: "alert" }] });
     }
+    if (path === `/api/barn-view/cameras/${cameraId}/grants/grant-1` && method === "DELETE") {
+      posted.push({ path, body: {} });
+      return json({ ok: true });
+    }
     if (path === "/api/barn-view/bridges/pair" && method === "POST") {
       posted.push({ path, body: route.request().postDataJSON() });
       return json({ pairingCode: "K7QM2X9P", discoveredCameras: [{ id: "found-1", name: "Stall 1 Reolink" }] });
@@ -166,6 +170,8 @@ test("Barn View grid, watch mode, wizard, and camera guide", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "AI Watch Mode" })).toBeVisible();
   await expect(page.getByText("AI Watch assists monitoring and does not replace physical checks or a foaling attendant.")).toHaveCount(1);
   await expect(page.getByText("Dr. Lee · vet@example.com · Vet")).toBeVisible();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect.poll(() => posted.some((item) => item.path === `/api/barn-view/cameras/${cameraId}/grants/grant-1`)).toBe(true);
   await page.getByRole("button", { name: /Sick \/ Colic Watch/ }).click();
   await expect.poll(() => posted.some((item) => item.path.endsWith(`/${cameraId}`) && (item.body as { watchMode?: string; sampleIntervalSec?: number }).watchMode === "sick_colic")).toBe(true);
   await page.getByRole("button", { name: "Acknowledge" }).click();

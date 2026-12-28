@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { COMPATIBLE_CAMERAS, camerasForFilter, WONT_WORK } from "../src/barn-view/catalog.ts";
 import { clampSampleSeconds, watchModeLabel } from "../src/barn-view/copy.ts";
-import { parseCamera, parseCompatibleCameras, parsePlayback, parseWatchMode } from "../src/barn-view/parse.ts";
+import { grantDisplayName } from "../src/barn-view/copy.ts";
+import { parseAccess, parseCamera, parseCompatibleCameras, parsePlayback, parseWatchMode } from "../src/barn-view/parse.ts";
 import { qrMatrix } from "../src/barn-view/qr.ts";
 
 test("compatible camera fallback keeps the verified Amazon picks", () => {
@@ -37,6 +38,9 @@ test("watch modes and playback tokens stay plain and complete", () => {
   assert.equal(camera?.unackedAlertCount, 2);
   assert.equal(camera?.connectionType, "spare_phone");
   assert.equal(parseWatchMode("training"), "training");
+  const grant = parseAccess({ id: "g1", name: "Dr. Lee", email: "vet@example.com", granteeRole: "vet", level: "alert" });
+  assert.equal(grantDisplayName(grant?.name ?? "", grant?.email ?? ""), "Dr. Lee · vet@example.com");
+  assert.equal(grantDisplayName("", "vet@example.com"), "vet@example.com");
   const playback = parsePlayback({ hls_url: "https://example.test/live.m3u8", snapshot_url: "/snap.jpg", expires_at: "2026-12-28T00:00:00Z" });
   assert.equal(playback.hlsUrl.includes("m3u8"), true);
 });

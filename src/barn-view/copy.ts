@@ -61,6 +61,13 @@ export function accessRoleLabel(role: string | null | undefined) {
   return ACCESS_ROLES.find((item) => item.id === role)?.label ?? "Barn helper";
 }
 
+export function grantDisplayName(name: string, email: string) {
+  const cleanName = name.trim();
+  const cleanEmail = email.trim();
+  if (cleanName && cleanEmail && cleanName.toLowerCase() !== cleanEmail.toLowerCase()) return `${cleanName} · ${cleanEmail}`;
+  return cleanName || cleanEmail || "Barn helper";
+}
+
 export function statusLabel(status: string | null | undefined, live?: boolean, snapshotOnly?: boolean) {
   if (status === "alerting") return "Needs a look";
   if (status === "offline") return "Offline";

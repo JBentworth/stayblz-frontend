@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import CameraPlayer from "./CameraPlayer";
 import WatchModeCards from "./WatchModeCards";
 import { barnViewError, useBarnViewApi } from "./api";
-import { ACCESS_LEVELS, ACCESS_ROLES, accessRoleLabel, barnViewPath, watchModeLabel } from "./copy";
+import { ACCESS_LEVELS, ACCESS_ROLES, accessRoleLabel, barnViewPath, grantDisplayName, watchModeLabel } from "./copy";
 import type { BarnCamera, BarnEvent, BarnHorseOption, CameraAccess, WatchMode } from "./types";
 
 export default function CameraDetail({
@@ -146,8 +146,7 @@ export default function CameraDetail({
           {access.map((grant) => (
             <li key={grant.id}>
               <span>
-                {grant.name}
-                {grant.email ? ` · ${grant.email}` : ""} · {accessRoleLabel(grant.granteeRole)}
+                {grantDisplayName(grant.name, grant.email)} · {accessRoleLabel(grant.granteeRole)}
               </span>
               <button type="button" className="bv-btn" onClick={() => void run(grant.id, () => api.revokeAccess(camera.id, grant.id).then(() => undefined))}>
                 Remove

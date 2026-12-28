@@ -162,7 +162,7 @@ export function parseAccess(value: unknown): CameraAccess | null {
   if (!id) return null;
   return {
     id,
-    name: str(pick(row, "name", "displayName", "display_name", "email"), "Barn helper"),
+    name: str(pick(row, "name", "displayName", "display_name"), ""),
     email: str(pick(row, "email"), ""),
     granteeRole: str(pick(row, "granteeRole", "grantee_role", "role"), "trainer"),
     level: str(pick(row, "level", "access"), "view"),
