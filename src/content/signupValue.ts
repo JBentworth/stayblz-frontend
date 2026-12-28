@@ -2,7 +2,7 @@
 export const SIGNUP_VALUE_POINTS = [
   {
     title: "Entries & Results",
-    body: "US and Canadian Thoroughbred and Quarter Horse entries, race cards, and results.",
+    body: "US Thoroughbred and Quarter Horse entries, race cards, and results.",
   },
   {
     title: "Stayblz TV",
