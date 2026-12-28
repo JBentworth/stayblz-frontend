@@ -200,7 +200,6 @@ test("value board screenshots at 390 and 1440", async ({ page }) => {
   await page.goto("/claim-game");
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Party in the Army" }).first()).toBeVisible();
-  await expect(page.getByText("Own black type").first()).toBeVisible();
   await expect(page.getByText("At 3: 3rd Mike Lee S").first()).toBeVisible();
   await expect(page.getByText("Vet's list not checked").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Geldings — no breeding future/ })).toHaveCount(0);
@@ -335,10 +334,9 @@ test("a backend value row shows chips, standouts, geldings, and saves the value 
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Party in the Army" }).first()).toHaveAttribute("href", "/h/ff_party");
   await expect(page.getByRole("link", { name: "Profile" }).first()).toHaveAttribute("href", "/h/ff_party");
-  await expect(page.getByText("Own black type").first()).toBeVisible();
   await expect(page.getByText("At 3: 3rd Mike Lee S (Sar,rB,7fD)").first()).toBeVisible();
-  await expect(page.getByText("Dam black type").first()).toBeVisible();
-  await expect(page.getByText("Dam's record:").first()).toBeVisible();
+  await expect(page.getByText("At 2: 1st Seeking the Ante S.").first()).toBeVisible();
+  await expect(page.locator(".cg-bt-block").first()).toBeVisible();
   await expect(page.getByText("Earned 5.5× tag").first()).toBeVisible();
   await expect(page.getByText("Vet's list not checked").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Geldings — no breeding future/ })).toHaveCount(0);

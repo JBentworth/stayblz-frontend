@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from "react";
+import { onAccountChange } from "../../accountMemory";
 import { api, ApiError } from "../../api";
 
 export const sectionKeys = [
@@ -79,10 +80,16 @@ function validOverview(value: unknown): value is RacingOverview {
   );
 }
 
-export default function useRacingOverview() {
-  const [data, setData] = useState<RacingOverview | null>(null);
+let overviewMemory: RacingOverview | null = null;
+onAccountChange(() => {
+  overviewMemory = null;
+});
+
+export default function useRacingOverview(options?: { background?: boolean }) {
+  const background = options?.background === true;
+  const [data, setData] = useState<RacingOverview | null>(overviewMemory);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(true);
+  const [refreshing, setRefreshing] = useState(!overviewMemory);
   const refreshRef = useRef<() => void>(() => {});
   useEffect(() => {
     let disposed = false;
@@ -127,10 +134,12 @@ export default function useRacingOverview() {
       try {
         const response = await api.get<unknown>("/api/public/racing-overview", {
           signal: requestController.signal,
+          background,
         });
         if (!validOverview(response))
           throw new Error("Racing data could not be loaded.");
         if (disposed) return;
+        overviewMemory = response;
         setData(response);
         setError("");
         failures = 0;
@@ -178,7 +187,7 @@ export default function useRacingOverview() {
       window.removeEventListener("offline", resume);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, []);
+  }, [background]);
   const refresh = useCallback(() => refreshRef.current(), []);
   return { data, error, refreshing, refresh };
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import type { Country, IndexCode, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
-import { fmtTime } from "../../appTime";
+import { fmtDateTime, fmtTime, zoneAbbr } from "../../appTime";
 
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
@@ -23,6 +23,13 @@ export const COUNTRIES: { value: Country; key: string; label: string }[] = [
 export const MAX_SPAN = 7;
 export const MIN_DAYS = -30;
 export const MAX_DAYS = 7;
+/** When /api/features says entriesAhead, Stayblz Data can look this far ahead. */
+export const ENTRIES_AHEAD_DAYS = 28;
+export const ENTRIES_AHEAD_SPAN = 29;
+
+export function meetingWindow(entriesAhead: boolean) {
+  return entriesAhead ? { maxDays: ENTRIES_AHEAD_DAYS, maxSpan: ENTRIES_AHEAD_SPAN } : { maxDays: MAX_DAYS, maxSpan: MAX_SPAN };
+}
 
 export type StatsTarget =
   | { kind: "jockey" | "trainer"; name: string; code?: RaceCode; summary?: PersonRow; older?: boolean }
@@ -38,7 +45,7 @@ export function savedRacingWarns(data: { saved?: boolean; stale?: boolean } | nu
 export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedAt?: string | null } | null | undefined) {
   if (!data?.saved && !data?.stale) return null;
   const when = data.savedAt ? new Date(data.savedAt) : null;
-  const label = when && !Number.isNaN(when.getTime()) ? when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : null;
+  const label = when && !Number.isNaN(when.getTime()) ? `${fmtDateTime(when)} ${zoneAbbr(when)}` : null;
   if (data.saved && !data.stale) {
     return label ? `Showing racing data saved at ${label}.` : "Showing racing data Stayblz already saved.";
   }
@@ -191,6 +198,55 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 
 
 export const rateCols = (r: StatRow) => [n(r.totalStarts), n(r.wins), pct(r.winRate as number | null), pct(r.placeRate as number | null)];
+
+function trackKey(venue: unknown) {
+  return String(venue ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+function trackDisplayName(venue: unknown) {
+  const raw = String(venue ?? "").trim();
+  if (!raw) return "—";
+  if (/[A-Z]/.test(raw) && !/[-_]/.test(raw)) return raw;
+  return raw
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function asCount(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/** Career-by-track rows: display names, and one row per track after case and slug folding. */
+export function mergeCareerTracks(rows: StatRow[] | null | undefined): StatRow[] {
+  const merged = new Map<string, StatRow>();
+  for (const row of rows ?? []) {
+    const key = trackKey(row.venue) || `row-${merged.size}`;
+    const current = merged.get(key);
+    if (!current) {
+      merged.set(key, { ...row, venue: trackDisplayName(row.venue) });
+      continue;
+    }
+    const starts = asCount(current.totalStarts) + asCount(row.totalStarts);
+    const wins = asCount(current.wins) + asCount(row.wins);
+    const places = asCount(current.places) + asCount(row.places);
+    const venue = trackDisplayName(current.venue) === "—" ? trackDisplayName(row.venue) : String(current.venue);
+    const named = /[A-Z]/.test(String(row.venue ?? "")) && !/[-_]/.test(String(row.venue ?? "")) ? String(row.venue) : venue;
+    merged.set(key, {
+      ...current,
+      venue: named,
+      totalStarts: starts,
+      wins,
+      places: places || current.places || row.places,
+      winRate: starts ? wins / starts : null,
+      placeRate: starts && places ? places / starts : (current.placeRate ?? row.placeRate ?? null),
+    });
+  }
+  return [...merged.values()];
+}
 
 const OLDER_CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };
 const olderDay = (iso: string) => dateLabel(iso.slice(0, 10), "short");

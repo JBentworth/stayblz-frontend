@@ -8,6 +8,7 @@
  */
 import { api, apiRaw, apiUpload, ApiError } from "../api";
 import { eventKindFrom, type EventKind } from "./format";
+import { displayHorseName } from "./horseName";
 
 export { ApiError };
 
@@ -28,12 +29,18 @@ export type NominationStatus =
   | "withdrawn"
   | "ineligible";
 
-export type ScheduleHorse = { id: string; name: string };
+export type ScheduleHorse = { id: string; name: string; sire?: string; dam?: string; damSire?: string };
 
 export type HorseOnDeadline = {
   id: string;
   name: string;
   status: "nominated" | "eligible" | "paid";
+  expectedFoal?: boolean;
+  damName?: string;
+  foalYear?: number | null;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 };
 
 export type ScheduleItem = {
@@ -68,6 +75,9 @@ export type ScheduleItem = {
   passed: boolean;
   eligibleHorses: HorseOnDeadline[];
   horseCount: number;
+  /** True when at least one horse on this deadline is already nominated or paid. */
+  pointed: boolean;
+  documentCount: number | null;
 };
 
 export type ProfileFix = { horseId: string; field: string; label: string };
@@ -494,7 +504,11 @@ function deadlineFact(value: unknown): DeadlineFact {
   return {
     id: str(pick(raw, ["id", "deadlineId", "deadline_id"])),
     label: str(pick(raw, ["label", "name"])) || "Payment",
-    dueOn: str(pick(raw, ["dueOn", "due_on", "on", "date"])) || null,
+    dueOn: (() => {
+      const value = str(pick(raw, ["dueOn", "due_on", "on", "date"]));
+      const day = /^(\d{4}-\d{2}-\d{2})/.exec(value);
+      return day ? day[1] : value || null;
+    })(),
     dueNote: str(pick(raw, ["dueNote", "due_note"])),
     basis: str(pick(raw, ["basis", "deadlineBasis", "deadline_basis"])),
     graceDays: num(pick(raw, ["graceDays", "postmarkGraceDays", "postmark_grace_days"])),
@@ -522,7 +536,17 @@ function eligibleHorsesOf(raw: Record<string, unknown>): ScheduleHorse[] {
     const row = bag(item);
     const id = str(row.id) || str(pick(row, ["horseId", "horse_id"]));
     if (!id) continue;
-    horses.push({ id, name: str(row.name) || str(pick(row, ["horseName", "horse_name"])) });
+    horses.push({
+      id,
+      name: displayHorseName(str(row.name) || str(pick(row, ["horseName", "horse_name"])), {
+        damName: str(pick(row, ["damName", "dam_name", "dam"])),
+        foalYear: num(pick(row, ["foalYear", "foal_year"])),
+        expectedFoal: row.expectedFoal === true || row.expected_foal === true,
+      }),
+      sire: str(pick(row, ["sire", "sireName", "sire_name"])),
+      dam: str(pick(row, ["dam", "damName", "dam_name"])),
+      damSire: str(pick(row, ["damSire", "dam_sire", "broodmareSire", "damsire"])),
+    });
   }
   return horses;
 }
@@ -555,10 +579,16 @@ function scheduleItem(value: unknown): ScheduleItem {
   const rawPay = pick(flat, ["paymentStatus", "payment_status", "paidStatus"]);
   const payMissing = rawPay == null || rawPay === "";
   const eligibleHorses = eligibleHorsesOf(raw);
-  const horseName =
+  const horseName = displayHorseName(
     str(pick(flat, ["horseName", "horse_name"])) ||
-    str(horse.name) ||
-    eligibleHorses.map((item) => item.name).filter(Boolean).join(", ");
+      str(horse.name) ||
+      eligibleHorses.map((item) => item.name).filter(Boolean).join(", "),
+    {
+      damName: str(pick(flat, ["damName", "dam_name", "dam"])),
+      foalYear: num(pick(flat, ["foalYear", "foal_year"])),
+      expectedFoal: expected,
+    },
+  );
   return {
     horseId: str(pick(flat, ["horseId", "horse_id"])) || str(horse.id),
     horseName,
@@ -587,6 +617,11 @@ function scheduleItem(value: unknown): ScheduleItem {
     passed: str(raw.status) === "passed" || raw.passed === true,
     eligibleHorses: list(pick(raw, ["eligibleHorses", "eligible_horses"])).map(horseMark).filter((item): item is HorseOnDeadline => !!item),
     horseCount: num(pick(raw, ["count"])) ?? list(pick(raw, ["eligibleHorses", "eligible_horses"])).length,
+    pointed: raw.pointed === true || list(pick(raw, ["eligibleHorses", "eligible_horses"])).some((item) => {
+      const status = str(pick(bag(item), ["status", "nominationStatus", "nomination_status"])).toLowerCase();
+      return status === "nominated" || status === "paid" || status === "late_nominated" || status === "supplemented";
+    }),
+    documentCount: num(pick(raw, ["documentCount", "document_count"])),
   };
 }
 
@@ -595,9 +630,31 @@ function horseMark(value: unknown): HorseOnDeadline | null {
   const id = str(pick(raw, ["id", "horseId", "horse_id"]));
   const name = str(pick(raw, ["name", "horseName", "horse_name"]));
   if (!id) return null;
-  const status = str(pick(raw, ["status"]));
-  const mark = status === "paid" || status === "nominated" || status === "eligible" ? status : "eligible";
-  return { id, name: name || "Horse", status: mark };
+  const status = str(pick(raw, ["status", "nominationStatus", "nomination_status"])).toLowerCase();
+  const paid = status === "paid" || status === "confirmed" || raw.paid === true;
+  const nominated =
+    paid ||
+    status === "nominated" ||
+    status === "late_nominated" ||
+    status === "considering" ||
+    status === "supplemented" ||
+    raw.nominated === true ||
+    raw.pointed === true;
+  const mark = paid ? "paid" : nominated ? "nominated" : "eligible";
+  const foalYear = num(pick(raw, ["foalYear", "foal_year"]));
+  const expectedFoal = raw.expectedFoal === true || raw.expected_foal === true;
+  const damName = str(pick(raw, ["damName", "dam_name", "dam"]));
+  return {
+    id,
+    name: displayHorseName(name, { damName, foalYear, expectedFoal }),
+    status: mark,
+    expectedFoal,
+    damName,
+    foalYear,
+    sire: str(pick(raw, ["sire", "sireName", "sire_name"])),
+    dam: str(pick(raw, ["dam", "damName", "dam_name"])),
+    damSire: str(pick(raw, ["damSire", "dam_sire", "broodmareSire", "damsire"])),
+  };
 }
 
 function breedOf(raw: Record<string, unknown>): string {
@@ -1027,15 +1084,15 @@ function hubDetail(value: unknown): HubTrack | null {
 }
 
 export const nominationsApi = {
-  mySchedule: (window: WindowFilter, signal?: AbortSignal) =>
+  mySchedule: (window: WindowFilter, signal?: AbortSignal, background = false) =>
     api
-      .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000 })
+      .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000, background })
       .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
 
   /** Every future deadline for this member, one request, no window. */
   scheduleBrowse: () =>
     api
-      .get<unknown>("/api/nominations/my-schedule")
+      .get<unknown>("/api/nominations/my-schedule", { timeoutMs: 8_000 })
       .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
 
   /** Whole calendar month. One row per race deadline, including dates that already passed. */

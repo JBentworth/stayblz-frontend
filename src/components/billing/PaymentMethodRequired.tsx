@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ApiError } from "../../api";
-import AddMethodDialog from "./AddMethodDialog";
 import { askPaidFeature, paidFeatureBlock } from "./PaidFeature";
+
+const AddMethodDialog = lazy(() => import("./AddMethodDialog"));
 
 /** The API refused a paid action because no card or US bank account is saved. */
 export function paymentMethodRequired(error: unknown) {
@@ -56,5 +57,9 @@ export default function PaymentMethodRequired() {
     setOpen(false);
     done?.(added);
   };
-  return <AddMethodDialog first={false} onClose={() => finish(false)} onAdded={() => finish(true)} />;
+  return (
+    <Suspense fallback={null}>
+      <AddMethodDialog first={false} onClose={() => finish(false)} onAdded={() => finish(true)} />
+    </Suspense>
+  );
 }

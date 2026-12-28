@@ -1,3 +1,4 @@
+import { fmtDay } from "../../appTime";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../api";
 import { formFav, type HorseRow, type IndexCode, type OlderHorse } from "../stayblz-data/formfavApi";
@@ -7,6 +8,9 @@ import DialogHead from "../ui/DialogHead";
 import { TopLayer } from "../community/HorseShare";
 import { community, horseImageUrl, type PublicHorse } from "../community/api";
 import { LOCKED_BY_RACE_DATA, type AddInput, type ManualInput, type VirtualApi, type VirtualHorse } from "./api";
+import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
+import { sexCode, yearFrom } from "../../horses/publicProfile";
+import { usePublicHorseLookup } from "../../horses/usePublicHorseLookup";
 
 type Mode = "stayblz" | "racing" | "manual";
 
@@ -153,7 +157,7 @@ function StayblzSearch({ busy, onAdd }: { busy: string | null; onAdd: (h: Public
 
 const CODE_LABEL: Record<IndexCode, string> = { gallops: "Gallops", harness: "Harness" };
 const COUNTRY_LABEL: Record<string, string> = { us: "United States", ca: "Canada" };
-const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const shortDay = (iso: string) => fmtDay(iso, { month: "short", day: "numeric" });
 
 /**
  * US and Canada race data (FormFav race cards, about the last 30 days and the next 1–2), the same race horses as
@@ -282,6 +286,31 @@ export function ManualHorseForm({
     location: initial?.location ?? "",
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((v) => ({ ...v, [k]: e.target.value }));
+  const write = (k: keyof typeof f) => (value: string) => setF((v) => ({ ...v, [k]: value }));
+  const adding = !initial;
+  const lookup = usePublicHorseLookup({
+    enabled: adding && !locked,
+    name: f.name,
+    hints: () => ({
+      breed: f.breed,
+      sire: f.sire,
+      dam: f.dam,
+      foalingYear: f.foaledYear ? Number(f.foaledYear) : null,
+      sex: f.sex,
+      color: f.color,
+    }),
+    slots: [
+      { id: "breed", label: "Breed", blank: () => !f.breed.trim(), read: () => f.breed, write: write("breed"), pick: (profile) => profile.fields.breed || "" },
+      { id: "sex", label: "Sex", blank: () => !f.sex, read: () => f.sex, write: write("sex"), pick: (profile) => sexCode(profile.fields.sex || ""), show: (value) => value.charAt(0).toUpperCase() + value.slice(1) },
+      { id: "foaledYear", label: "Foaled", blank: () => !f.foaledYear.trim(), read: () => f.foaledYear, write: write("foaledYear"), pick: (profile) => yearFrom(profile.fields.foalingYear || profile.fields.foalingDate || "") },
+      { id: "color", label: "Colour", blank: () => !f.color.trim(), read: () => f.color, write: write("color"), pick: (profile) => profile.fields.color || "" },
+      { id: "sire", label: "Sire", blank: () => !f.sire.trim(), read: () => f.sire, write: write("sire"), pick: (profile) => profile.fields.sire || "" },
+      { id: "dam", label: "Dam", blank: () => !f.dam.trim(), read: () => f.dam, write: write("dam"), pick: (profile) => profile.fields.dam || "" },
+      { id: "trainer", label: "Trainer", blank: () => !f.trainer.trim(), read: () => f.trainer, write: write("trainer"), pick: (profile) => profile.fields.trainer || "" },
+      { id: "ownerName", label: "Owner", blank: () => !f.ownerName.trim(), read: () => f.ownerName, write: write("ownerName"), pick: (profile) => profile.fields.owner || "" },
+      { id: "location", label: "Location", blank: () => !f.location.trim(), read: () => f.location, write: write("location"), pick: (profile) => profile.fields.location || "" },
+    ],
+  });
   const isLocked = (k: string) => locked && RACE_DATA_FIELDS.includes(k);
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -299,7 +328,16 @@ export function ManualHorseForm({
     <form className="vs-form" onSubmit={submit}>
       {locked && <p className="vs-muted">{LOCKED_BY_RACE_DATA}</p>}
       <div className="vs-grid">
-        {text("name", "Name *", 80, { required: true, "data-autofocus": true })}
+        <label className="vs-field pf-name-block">
+          <span>Name *</span>
+          <div className="pf-name-row">
+            <input value={f.name} onChange={set("name")} onBlur={adding && !locked ? lookup.onBlur : undefined} maxLength={80} required data-autofocus disabled={isLocked("name")} />
+            {adding && !locked ? (
+              <FindHorseButton disabled={lookup.busy || f.name.trim().length < 3} onClick={() => void lookup.run(true)} />
+            ) : null}
+          </div>
+          {adding && !locked ? <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} /> : null}
+        </label>
         {text("breed", "Breed", 60, { placeholder: "Thoroughbred" })}
         <label className="vs-field">
           <span>Sex</span>

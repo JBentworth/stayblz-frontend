@@ -17,6 +17,8 @@ const RANK: Record<AlertLevel, number> = { off: 0, bell: 1, all: 2 };
 /** Extra pointers for some categories. */
 const MORE: Record<string, { to: string; text: string }> = {
   racing: { to: "/my-racing", text: "Choose horses, people and which racing alerts in My racing" },
+  pre_race_followed: { to: "/marketplace?tab=followed", text: "Follow horses members are watching" },
+  pre_race_community: { to: "/marketplace?tab=followed", text: "Follow horses members are watching" },
   security: { to: "/account/security", text: "Open Account security" },
 };
 

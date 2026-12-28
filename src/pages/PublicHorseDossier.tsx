@@ -43,7 +43,7 @@ export function splitCoverage(group: { title: string; rows: { starts: number }[]
 function finishLabel(race: HorseHistoryRace, upcoming: boolean): string {
   if (race.status === "scratched") return "Scratched";
   if (upcoming) return "Entered";
-  if (race.status === "unplaced" || (race.finish == null && race.status !== "finished")) return "Result not on file";
+  if (race.finish == null && race.status !== "finished") return "Result not on file";
   return finishField(race) || "";
 }
 
@@ -328,7 +328,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
   const showTrainer = races.some((race) => race.trainer);
   const showPurse = races.some((race) => race.purse);
   const showClaim = races.some((race) => race.claimingPrice);
-  const showPost = upcoming && races.some((race) => race.postPosition != null || race.program);
+  const showPost = upcoming && races.some((race) => race.postPosition != null);
   const cell = (label: string, value: string) => (
     <td data-label={label} className={value ? undefined : "is-empty"}>{value}</td>
   );
@@ -358,7 +358,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
               {cell("Date", race.date ? dayLabel(race.date) : "")}
               {cell("Track", race.track ? displayTrackName(race.track) : "")}
               {cell("Race", race.raceNumber != null ? `Race ${race.raceNumber}` : "")}
-              {showPost ? cell("Post", race.postPosition != null ? `Post ${race.postPosition}` : race.program ? `Program ${race.program}` : "") : null}
+              {showPost ? cell("Post", race.postPosition != null ? `Post ${race.postPosition}` : "") : null}
               {showType ? cell("Type", race.raceClass || "") : null}
               {cell(upcoming ? "Status" : "Finish", finishLabel(race, upcoming))}
               {showTrip ? cell("Trip", [tripParts(race).distance, tripParts(race).surface].filter(Boolean).join(" ")) : null}

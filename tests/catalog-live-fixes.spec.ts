@@ -148,7 +148,8 @@ test("catalog legend, provenance, landing, menu, and auctions link", async ({ pa
       await expect(page.locator(".sc-ped-scroll")).toBeHidden();
     } else if (width >= 1280) {
       await expect(page.locator(".sc-ped-scroll")).toBeVisible();
-      await expect(page.getByRole("link", { name: "Sale catalogs" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Auctions & Catalogs", exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sale catalogs" })).toHaveCount(0);
     }
     if (width <= 900) {
       await expect(page.locator(".gx-pagebar")).toBeHidden();
@@ -189,7 +190,15 @@ test("catalog legend, provenance, landing, menu, and auctions link", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Open menu" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sale catalogs" })).toBeVisible();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await expect(menu.getByRole("link", { name: "Sale catalogs" })).toHaveCount(0);
+  await menu.getByRole("link", { name: "Auctions & Catalogs", exact: true }).click();
+  await expect(page).toHaveURL(/\/auctions$/);
+  const catalogLink = page.getByRole("link", { name: /Look up a horse's catalog page/ });
+  await expect(catalogLink).toBeVisible();
+  await catalogLink.click();
+  await expect(page).toHaveURL(/\/auction\/catalog\/built/);
+  await expect(page.getByRole("heading", { name: "Sale catalogs" })).toBeVisible();
 });
 
 test("recent catalog pages stay empty when the server has none", async ({ page }) => {

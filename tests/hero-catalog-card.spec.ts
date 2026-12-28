@@ -122,12 +122,13 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
     ["Blenheim Palace", "Perfect Pitch", "Practical Joke"],
     ["Perfect Practice", "Golden Boi", "Jess Mas"],
   )).toEqual(["Perfect Pitch"]);
-  await expect(catalog.getByText("No catalog page matched this horse.")).toBeVisible();
+  await expect(catalog.getByText("No catalog page found yet")).toBeVisible();
   const asked = new URL(catalogUrl);
   expect(asked.searchParams.get("name")).toBe("Perfect Practice");
   expect(asked.searchParams.get("sire")).toBe("Golden Boi");
   expect(asked.searchParams.get("dam")).toBe("Jess Mas");
   expect(asked.searchParams.get("year")).toBe("2019");
+  expect(asked.searchParams.get("breed")).toBe("QH");
   expect(asked.searchParams.get("q")).toBeNull();
   await expect(catalog.getByRole("button", { name: "Blenheim Palace" })).toHaveCount(0);
   await expect(catalog.getByRole("button", { name: "Perfect Pitch" })).toHaveCount(0);
@@ -136,7 +137,7 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   await expect(catalog.getByRole("link", { name: "Fasig-Tipton catalogs" })).toHaveCount(0);
   await expect(catalog.getByText("No results")).toHaveCount(0);
   await expect(catalog.locator("select")).toHaveCount(0);
-  await expect(catalog.getByRole("button", { name: "Wrong horse?" })).toBeVisible();
+  await expect(catalog.getByRole("button", { name: "Search different catalog details" })).toBeVisible();
   await expect(catalog.getByLabel("Sire")).toHaveCount(0);
   const alert = catalog.getByRole("button", { name: "Alert me when found" });
   const alertBox = await alert.boundingBox();
@@ -154,10 +155,10 @@ test("hero has no stray back chip, and catalog search covers an unmatched horse"
   showMatch = true;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
-  await expect(catalog.getByText("Suggested match · Not verified").first()).toBeVisible();
+  await expect(catalog.getByText("Possible catalog match").first()).toBeVisible();
   await expect(catalog.getByText("Heritage Place Yearling")).toBeVisible();
   await expect(catalog.getByText(/Hip 42/)).toBeVisible();
-  await expect(catalog.getByText("Golden Boi × Jess Mas").first()).toBeVisible();
+  await expect(catalog.getByText("Golden Boi x Jess Mas").first()).toBeVisible();
   await expect(catalog.getByText("Los Alamitos Equine Sale")).toBeHidden();
   await catalog.getByText("Other possible pages").click();
   await expect(catalog.getByText("Los Alamitos Equine Sale")).toBeVisible();

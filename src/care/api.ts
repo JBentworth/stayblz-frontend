@@ -275,20 +275,20 @@ export const care = {
   declineInvite: (id: string) => api.post<{ ok: true }>(`/api/provider-invites/${id}/decline`, {}),
   acceptToken: (token: string) => api.post<{ ok: true; horseId?: string; providerType?: ProviderType }>("/api/provider-invites/accept", { token }),
   preview: (token: string) => api.get<{ invite: PublicInvite }>(`/api/public/invites/${token}`),
-  claims: (status: Exclude<ClaimStatus, "unverified">) =>
-    api.get<{ claims: StaffClaim[]; disclaimer?: string }>(`/api/admin/care/claims?status=${status}`),
+  claims: (status: Exclude<ClaimStatus, "unverified">, signal?: AbortSignal) =>
+    api.get<{ claims: StaffClaim[]; disclaimer?: string }>(`/api/admin/care/claims?status=${status}`, { signal }),
   decide: (id: string, decision: "document" | "reject", note: string) =>
     api.post<{ claim: { id: string; status: string; breed: CareBreed }; disclaimer?: string }>(`/api/admin/care/claims/${id}`, {
       decision,
       note,
     }),
-  transfers: (status: TransferStatus) =>
-    api.get<{ transfers: OwnershipTransfer[]; disclaimer?: string }>(`/api/admin/care/transfers?status=${status}`),
+  transfers: (status: TransferStatus, signal?: AbortSignal) =>
+    api.get<{ transfers: OwnershipTransfer[]; disclaimer?: string }>(`/api/admin/care/transfers?status=${status}`, { signal }),
   decideTransfer: (id: string, decision: "approve" | "reject" | "cancel" | "dispute") =>
     api.post<{ transfer?: OwnershipTransfer; ok?: true; status?: string; disclaimer?: string }>(`/api/admin/care/transfers/${id}`, {
       decision,
     }),
-  evidence: () => api.get<{ evidence: RegistryEvidenceRow[]; disclaimer?: string }>("/api/admin/care/evidence"),
+  evidence: (signal?: AbortSignal) => api.get<{ evidence: RegistryEvidenceRow[]; disclaimer?: string }>("/api/admin/care/evidence", { signal }),
 };
 
 export const CLAIM_LABEL: Record<ClaimStatus, string> = {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../auth";
 import { useConfirm } from "../../ui/Confirm";
@@ -6,7 +6,9 @@ import { accountDraftKey, useDraft } from "../../ui/useDraft";
 import { CHARGE_CATEGORIES, categoryLabel, centsToInput, money, parseDollars, percent, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
-import { useStableBilling, type Client, type HorseOwners, type LineDraft } from "./stableBillingApi";
+import PaymentsNotice from "./PaymentsNotice";
+import { paymentsReady, useStableBilling, type Client, type HorseOwners, type LineDraft } from "./stableBillingApi";
+import { invoiceDraftIsEmpty } from "./invoiceDraft";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
@@ -46,10 +48,14 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   const [params] = useSearchParams();
   const clients = useLoad(() => billing.clients().then((r) => r.clients), [billing]);
   const horses = useLoad(() => billing.horses().then((r) => r.horses), [billing]);
+  const overview = useLoad(() => billing.overview(), [billing]);
   const [addingClient, setAddingClient] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [error, setError] = useState("");
   const [needPay, setNeedPay] = useState(false);
+  const [payTouched, setPayTouched] = useState(false);
+  const onlineReady = overview.data ? paymentsReady(overview.data.merchant) : null;
 
   const initial: Form = useMemo(
     () =>
@@ -69,10 +75,23 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   );
   // Only a brand-new invoice is kept as a draft in this browser (a saved draft lives on the server).
   const draftKey = invoice ? null : accountDraftKey(user?.id, `stable-invoice-${billing.stableId}`);
-  const [form, setForm, discard, restored] = useDraft<Form>(draftKey, initial);
+  // SB-086: only what the person entered counts as a draft; automatic payment defaults and row keys do not.
+  const startClientId = initial.clientId;
+  const draftIsEmpty = useCallback((value: Form) => invoiceDraftIsEmpty(value, startClientId), [startClientId]);
+  const [form, setForm, discard, restored] = useDraft<Form>(draftKey, initial, { isEmpty: draftIsEmpty });
   useEffect(() => {
     if (!form.rows.length) setForm((f) => ({ ...f, rows: [blankRow()] }));
   }, [form.rows.length, setForm]);
+  // New invoices follow the barn's payment setup: online methods stay off until clients can actually pay that way.
+  useEffect(() => {
+    if (invoice || restored || payTouched || onlineReady === null) return;
+    const merchant = overview.data?.merchant;
+    setForm((f) => ({
+      ...f,
+      allowCard: onlineReady ? merchant?.accept_card !== false : false,
+      allowBank: onlineReady ? merchant?.accept_bank !== false : false,
+    }));
+  }, [invoice, restored, payTouched, onlineReady, overview.data?.merchant, setForm]);
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   const setRow = (key: string, patch: Partial<Row>) => setForm((f) => ({ ...f, rows: f.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) }));
@@ -109,28 +128,39 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
     });
     if (!Number.isFinite(taxBps) || taxBps < 0 || taxBps > 2500) throw new Error("Tax is 0 to 25%.");
     if (total < 0) throw new Error("The total can't be below zero.");
-    if (!form.allowCard && !form.allowBank) throw new Error("Allow card or bank payments.");
+    if (!form.allowCard && !form.allowBank && onlineReady !== false) throw new Error("Allow card or bank payments.");
     return { clientId: form.clientId, lines, memo: form.memo, dueOn: form.dueOn || null, taxRateBps: taxBps, allowCard: form.allowCard, allowBank: form.allowBank };
   }
 
   async function save(andSend: boolean) {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
     setError("");
     let b;
     try {
       b = body();
     } catch (e) {
+      saving.current = false;
+      setBusy(false);
       return setError(e instanceof Error ? e.message : "Check the invoice.");
     }
     if (andSend) {
       const who = clients.data?.find((c) => c.id === form.clientId);
       const ok = await confirm({
         title: `Send ${money(total)} invoice to ${who?.name ?? "the client"}?`,
-        message: `It gets its invoice number and a pay link.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : " Share the pay link with them yourself."} Sent invoices can't be edited, only cancelled.`,
+        message:
+          onlineReady === false
+            ? `It gets its invoice number. Clients can't pay online until payments are set up; they can still pay cash or cheque.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : ""} Sent invoices can't be edited, only cancelled.`
+            : `It gets its invoice number and a pay link.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : " Share the pay link with them yourself."} Sent invoices can't be edited, only cancelled.`,
         confirmLabel: "Send invoice",
       });
-      if (!ok) return;
+      if (!ok) {
+        saving.current = false;
+        setBusy(false);
+        return;
+      }
     }
-    setBusy(true);
     try {
       let saved = invoice ? (await billing.saveInvoice(invoice.id, b)).invoice : (await billing.createInvoice(b)).invoice;
       if (!invoice) discard();
@@ -140,6 +170,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
     } catch (e) {
       setError(e instanceof Error ? e.message : "The invoice couldn't be saved.");
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -161,10 +192,12 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         )}
       </div>
       {(clients.error || horses.error) && <p className="bl-error" role="alert">{clients.error || horses.error}</p>}
+      <PaymentsNotice merchant={overview.data?.merchant} role={overview.data?.role} known={!!overview.data} />
       <form
         className="bl-form"
         onSubmit={(e) => {
           e.preventDefault();
+          if (saving.current || busy) return;
           void save(false);
         }}
       >
@@ -185,6 +218,16 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 New client
               </button>
             </span>
+            {clients.data && clientList.length === 0 && (
+              <p className="bl-hint">
+                No clients yet.{" "}
+                <button type="button" className="bl-link" onClick={() => setAddingClient(true)} disabled={busy}>
+                  Add a client
+                </button>
+                {" · "}
+                <Link to="/workspace/billing/clients">Open Clients</Link>
+              </p>
+            )}
           </label>
           <label className="bl-field">
             <span className="ld-label">
@@ -235,7 +278,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                     Horse <em>Optional</em>
                   </span>
                   <select value={r.horseId} onChange={(e) => setRow(r.key, { horseId: e.target.value })}>
-                    <option value="">—</option>
+                    <option value="">{horses.data && horseList.length === 0 ? "No horses yet" : "—"}</option>
                     {horseList.map((h) => (
                       <option key={h.id} value={h.id}>
                         {h.name}
@@ -275,6 +318,12 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           <button type="button" className="btn btn-quiet" onClick={() => setForm((f) => ({ ...f, rows: [...f.rows, blankRow()] }))} disabled={form.rows.length >= 100}>
             Add line
           </button>
+          {horses.data && horseList.length === 0 && (
+            <p className="bl-hint">
+              No horses in this stable yet. Horse is optional on a line.{" "}
+              <Link to="/inventory?new=1">Add a horse in Inventory</Link>
+            </p>
+          )}
         </fieldset>
 
         <div className="bl-row3">
@@ -285,14 +334,33 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             <input inputMode="decimal" value={form.taxRate} onChange={(e) => set({ taxRate: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0" disabled={busy} />
           </label>
           <label className="bl-check">
-            <input type="checkbox" checked={form.allowCard} onChange={(e) => set({ allowCard: e.target.checked })} disabled={busy} />
+            <input
+              type="checkbox"
+              checked={form.allowCard}
+              onChange={(e) => {
+                setPayTouched(true);
+                set({ allowCard: e.target.checked });
+              }}
+              disabled={busy}
+            />
             <span>Accept cards</span>
           </label>
           <label className="bl-check">
-            <input type="checkbox" checked={form.allowBank} onChange={(e) => set({ allowBank: e.target.checked })} disabled={busy} />
+            <input
+              type="checkbox"
+              checked={form.allowBank}
+              onChange={(e) => {
+                setPayTouched(true);
+                set({ allowBank: e.target.checked });
+              }}
+              disabled={busy}
+            />
             <span>Accept bank transfer (lowest fee)</span>
           </label>
         </div>
+        {onlineReady === false && (form.allowCard || form.allowBank) && (
+          <p className="bl-hint">You can leave these on so the invoice is ready after setup. Until then the pay link tells the client this barn can't take card or bank payments.</p>
+        )}
         <label className="bl-field">
           <span className="ld-label">
             Note to the client <em>Optional</em>
@@ -321,7 +389,14 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         <SmsPayLink show={needPay} />
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="bl-actions">
-          <Link className="btn btn-quiet" to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}>
+          <Link
+            className="btn btn-quiet"
+            to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}
+            onClick={() => {
+              // Cancel abandons a new invoice, so its browser draft goes too.
+              if (!invoice) discard();
+            }}
+          >
             Cancel
           </Link>
           <button type="submit" className="btn btn-quiet" disabled={busy}>
@@ -336,11 +411,13 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
               className="btn btn-quiet"
               disabled={busy || !clientList.find((c) => c.id === form.clientId)?.phone}
               onClick={() => void (async () => {
+                if (saving.current || busy) return;
                 setNeedPay(false);
                 const who = clientList.find((c) => c.id === form.clientId);
                 const ok = await confirm({ title: `Text this invoice to ${who?.name ?? "the client"}?`, message: "The invoice is sent, then a text goes to their phone with the amount and pay link.", confirmLabel: "Send invoice by text" });
                 if (!ok) return;
                 if (!(await texting.ensure())) return;
+                saving.current = true;
                 setBusy(true);
                 setError("");
                 try {
@@ -361,6 +438,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                   if (smsBlock(e) || (e instanceof ApiError && e.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
                   setError(e instanceof Error ? e.message : "The text could not be sent.");
                 } finally {
+                  saving.current = false;
                   setBusy(false);
                 }
               })()}

@@ -14,15 +14,17 @@ import {
   openUpcoming,
   pastRaces,
   raceHasResult,
+  careerSourceLabel,
   resolveHeaderStats,
   type HorseHistoryEntry,
   type HorseHistoryRace,
 } from "../../share/horseHistory";
 import { horseSharePath, loadHorsePublicProfile, loadRaceCardFacts, type HorsePublicProfile } from "../../share/horseProfile";
 import { mergeFacts } from "../../share/horseCardFacts";
-import { displayDistance, displaySex, formatSales, resolveBreed } from "../../share/horseDisplay";
+import { displayDistance, displaySex, formatSales, registeredPedigreeName, resolveBreed } from "../../share/horseDisplay";
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { Table, clock } from "./formfavUi";
 import { morningLineLabel } from "./runnerSheet";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
@@ -167,6 +169,7 @@ export default function HorseProfileBody({
             careerStats: profile.history?.careerStats ?? null,
             profilePath: "",
             code,
+            description: "",
           },
           history: profile.history,
           claim: profile.claim ? { sire: profile.claim.sire, dam: profile.claim.dam, damSire: profile.claim.damSire, sex: profile.claim.sex, age: profile.claim.age } : null,
@@ -183,9 +186,9 @@ export default function HorseProfileBody({
   const trainer = known(horse?.trainer) || known(facts.trainer) || known(share?.trainer);
   const raceTrack = known(facts.track) || known(upcomingTrack(history));
   const verified = verifiedRoseBowl({ name: horse?.name ?? name, trainer, track: raceTrack, sex: known(share?.sex) || known(facts.sex) });
-  const sire = verified?.sire || known(facts.sire) || known(share?.sire) || known(claim?.sire);
-  const dam = verified?.dam || known(facts.dam) || known(share?.dam) || known(claim?.dam);
-  const damSire = verified?.damSire || known(facts.damSire) || known(share?.damSire) || known(claim?.damSire);
+  const sire = verified?.sire || registeredPedigreeName(known(claim?.sire), known(facts.sire), known(share?.sire));
+  const dam = verified?.dam || registeredPedigreeName(known(claim?.dam), known(facts.dam), known(share?.dam));
+  const damSire = verified?.damSire || registeredPedigreeName(known(claim?.damSire), known(facts.damSire), known(share?.damSire));
   const jockey = known(horse?.jockey) || known(facts.jockey);
   const owner = known(facts.owner);
   const breeder = known(facts.breeder);
@@ -202,6 +205,7 @@ export default function HorseProfileBody({
     },
     history,
     claim?.career ?? null,
+    { preferLoadedHistory: true },
   );
   const past = pastRaces(history);
   const upcoming = openUpcoming(history);
@@ -243,6 +247,7 @@ export default function HorseProfileBody({
       <header className="hp-head">
         <p className="hp-kicker">{breed ? `${breed} · Race data` : "Race data"}</p>
         <h2>{horse?.name ?? name}</h2>
+        <HorsePedigreeLine horse={{ sire, dam, damSire }} wrap />
         {identity ? <p className="hp-facts">{identity}</p> : null}
         {form ? <p className="hp-facts">Form {form}</p> : null}
         {morning && morning !== "—" ? <p className="hp-facts">Morning line {morning}</p> : null}
@@ -268,13 +273,17 @@ export default function HorseProfileBody({
       </header>
 
       {statsKnown ? (
-        <dl className="hp-stats" aria-label="Career figures">
+        <>
+          {history?.careerStats || claim?.career ? <p className="hp-note">Career</p> : null}
+          <dl className="hp-stats" aria-label={history?.careerStats || claim?.career ? "Career figures" : "Race figures"}>
           {stats.starts !== "Not on file" ? <div><dt>Starts</dt><dd>{stats.starts}</dd></div> : null}
           {stats.wins !== "Not on file" ? <div><dt>Wins</dt><dd>{stats.wins}</dd></div> : null}
           {stats.places !== "Not on file" ? <div><dt>Top 3</dt><dd>{stats.places}</dd></div> : null}
           {stats.earnings !== "Not on file" ? <div><dt>Earnings</dt><dd>{stats.earnings}</dd></div> : null}
-        </dl>
+          </dl>
+        </>
       ) : null}
+      {careerSourceLabel(stats.source, past.length, stats.starts) ? <p className="hp-note">{careerSourceLabel(stats.source, past.length, stats.starts)}</p> : null}
       {logLabel(past.length) ? <p className="hp-note">{logLabel(past.length)}</p> : loading && !history ? <p className="hp-note">Checking stored races…</p> : null}
 
       {pedigreeKnown ? (

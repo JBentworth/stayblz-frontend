@@ -184,7 +184,7 @@ function ValueBody({ value, summary, latestStart }: { value: ClaimValueView; sum
           {entry.when ? <p className="ph-kicker">{claimWhen(entry)}</p> : null}
           <dl className="ph-facts">
             {entry.facts.map((item) => (
-              <div className="ph-fact" key={item.label}>
+              <div className={`ph-fact${item.value.length > 34 ? " is-wide" : ""}`} key={item.label}>
                 <dt className="ph-kicker">{item.label}</dt>
                 <dd className={item.unchecked ? "is-unchecked" : "ph-num"}>{item.value}</dd>
               </div>

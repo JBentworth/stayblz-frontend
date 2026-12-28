@@ -1,4 +1,4 @@
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { loadPdfJs } from "../../registry/pdfWorker";
 import { textFromPdfContent } from "./catalogPageText";
 
 type PdfPage = {
@@ -16,8 +16,7 @@ export async function textFromLoadedPage(page: PdfPage): Promise<string> {
 
 /** Fallback when Analyze is tapped before the viewer has finished drawing. */
 export async function extractCatalogPageText(bytes: Uint8Array): Promise<string> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  const pdfjs = await loadPdfJs();
   const task = pdfjs.getDocument({ data: bytes.slice() });
   try {
     const doc = await task.promise;

@@ -79,7 +79,7 @@ export function RacePaperwork({ raceId }: { raceId: string }) {
   );
 }
 
-export function YourCopies({ horseId, raceId }: { horseId: string; raceId: string }) {
+export function YourCopies({ horseId, raceId, horseName }: { horseId: string; raceId: string; horseName?: string }) {
   const [docs, setDocs] = useState<NomDocument[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -132,7 +132,7 @@ export function YourCopies({ horseId, raceId }: { horseId: string; raceId: strin
 
   return (
     <div className="nom-copies">
-      <p className="nom-horse">Your copies</p>
+      <p className="nom-horse">{horseName ? `Your copies · ${horseName}` : "Your copies"}</p>
       <div className="nom-row-actions">
         <button type="button" className="nom-btn nom-btn-quiet" onClick={() => camera.current?.click()} disabled={busy}>
           {busy ? "Saving…" : "Take a photo"}

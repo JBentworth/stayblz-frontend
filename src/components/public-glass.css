@@ -360,6 +360,11 @@
 }
 
 /* ---------- Phones ---------- */
+@media (min-width: 721px) {
+  :root .gx-public .pg-only-sm {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
   :root .gx-public .pg-hide-sm {
     display: none;
@@ -404,7 +409,8 @@
     font-size: 14px;
   }
   :root .gx-public .ld-header-continue {
-    max-width: none;
+    max-width: 100%;
+    min-width: 0;
     white-space: nowrap !important;
   }
 }

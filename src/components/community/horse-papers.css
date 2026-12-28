@@ -75,7 +75,9 @@ button.cm-paper-thumb:focus-visible { outline: 2px solid var(--gx-accent); outli
 .cm-paper-by { font-size: 0.74rem; color: var(--gx-muted); }
 
 /* ---------- Add / change dialog ---------- */
-.modal.cm-paper-dlg { max-width: 560px; background: var(--gx-surface-solid, #14181d); color: var(--gx-text); }
+.modal-overlay:has(> .cm-paper-dlg),
+.modal-overlay:has(> .cm-paper-viewer) { z-index: 230; }
+.modal.cm-paper-dlg { max-width: 560px; background: var(--gx-surface, var(--gx-surface-solid, #14181d)); color: var(--gx-text); -webkit-backdrop-filter: var(--gx-blur, blur(16px)); backdrop-filter: var(--gx-blur, blur(16px)); }
 .cm-paper-form { display: flex; flex-direction: column; gap: 14px; padding: 4px 20px 20px; }
 .cm-paper-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .cm-paper-quick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: -6px; font-size: 0.8rem; color: var(--gx-muted); }

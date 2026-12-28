@@ -1,4 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { useFeatures } from "../../features/flags";
+import { searchUpcomingEntriesPage, type EntryHit } from "../community/quickSearchSources";
+import SearchFollowButton from "../community/SearchFollowButton";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import { Icon } from "../community/ui";
 import { dateLabel, ordinal } from "../racing/format";
 import { DetailShell, useDetail } from "./detail";
@@ -12,6 +17,7 @@ import PagedList from "./PagedList";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
 import type { OlderHorse } from "./formfavApi";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /**
  * Stayblz Data → Horses and Stats: A–Z lists, 20 per scroll, built on our server from FormFav's US/Canada race cards
@@ -28,6 +34,50 @@ export const codeLabel = (c: string) => LIST_CODES.find((x) => x.value === c)?.l
 const shortDay = (iso: string) => dateLabel(iso, "short").replace(/,? \d{4}$/, "");
 type Set_ = (values: Record<string, string>) => void;
 
+const PLACEHOLDER_PERSON = /^(to announced|to be announced|tba|tbd|n\/a|unknown)$/i;
+
+export function personMergeKey(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/[.,]/g, " ")
+    .replace(/\b(jr|junior|sr|senior|ii|iii|iv)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function richerPersonName(a: string, b: string) {
+  if (a.includes(",") && !b.includes(",")) return a;
+  if (b.includes(",") && !a.includes(",")) return b;
+  return a.length >= b.length ? a : b;
+}
+
+function mergePersonRows(rows: PersonRow[]) {
+  const merged = new Map<string, PersonRow>();
+  for (const row of rows) {
+    if (PLACEHOLDER_PERSON.test(row.name.trim())) continue;
+    const key = personMergeKey(row.name) || row.name;
+    const current = merged.get(key);
+    if (!current) {
+      merged.set(key, row);
+      continue;
+    }
+    const rides = current.rides + row.rides;
+    const wins = current.wins + row.wins;
+    merged.set(key, {
+      ...current,
+      name: richerPersonName(current.name, row.name),
+      rides,
+      wins,
+      places: current.places + row.places,
+      winRate: rides ? wins / rides : null,
+      upcoming: current.upcoming + row.upcoming,
+      tracks: Math.max(current.tracks, row.tracks),
+      lastRide: [current.lastRide, row.lastRide].filter(Boolean).sort().at(-1) ?? null,
+    });
+  }
+  return [...merged.values()];
+}
+
 /** Search box text, applied after a short pause in typing. `initial`: from a link (the header search's "?q="). */
 function useSearch(initial = "") {
   const [q, setQ] = useState(initial);
@@ -39,8 +89,22 @@ function useSearch(initial = "") {
   return { q, setQ, query };
 }
 
-function Coverage({ meta, noun, onRefresh }: { meta: ListMeta | null; noun: string; onRefresh: () => void }) {
+function Coverage({
+  meta,
+  noun,
+  onRefresh,
+  entriesOn = false,
+  latestEntryDate = "",
+}: {
+  meta: ListMeta | null;
+  noun: string;
+  onRefresh: () => void;
+  entriesOn?: boolean;
+  latestEntryDate?: string;
+}) {
   if (!meta) return null;
+  const to = latestEntryDate && latestEntryDate > meta.coverage.to ? latestEntryDate : meta.coverage.to;
+  const source = entriesOn ? `${noun} from US and Canada race cards and upcoming entries` : `${noun} from US and Canada race cards`;
   return (
     <p className="sd-ff-coverage" role="note">
       {savedRacingNote(meta) ? (
@@ -53,7 +117,7 @@ function Coverage({ meta, noun, onRefresh }: { meta: ListMeta | null; noun: stri
           </button>
         </>
       ) : (
-        `${noun} from US and Canada race cards, ${shortDay(meta.coverage.from)} – ${shortDay(meta.coverage.to)}. A–Z.`
+        `${source}, ${shortDay(meta.coverage.from)} – ${shortDay(to)}. A–Z.`
       )}
     </p>
   );
@@ -128,6 +192,8 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
     if (!next && params.has("older")) set({ horse: "", hcode: "", older: "" });
   };
   const [race, setRace] = useState<RaceWhere | null>(null);
+  const entriesOn = useFeatures().searchUpcomingEntries1223;
+  const [entryStatus, setEntryStatus] = useState({ hits: 0, loading: false, latestDate: "", settled: false });
 
   return (
     <>
@@ -139,19 +205,29 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
         <Toggles label="Code" options={LIST_CODES} value={codes} onChange={(v) => set({ hcodes: listValue(v, LIST_CODES) })} />
         <Toggles label="Country" options={COUNTRIES} value={countries} onChange={(v) => set({ hcountry: listValue(v, COUNTRIES) })} />
       </div>
-      <Coverage meta={meta} noun="Horses" onRefresh={() => setAttempt((a) => a + 1)} />
+      <Coverage
+        meta={meta}
+        noun="Horses"
+        onRefresh={() => setAttempt((a) => a + 1)}
+        entriesOn={entriesOn}
+        latestEntryDate={entryStatus.latestDate}
+      />
+      <EntryMatches query={query} onStatus={setEntryStatus} />
       <PagedList<HorseRow, ListPage<HorseRow>>
         key={`horses|${codes}|${countries}|${query}|${attempt}`}
         load={(offset, signal) => formFav.horses({ offset, limit: PAGE_SIZE, q: query, codes, countries }, signal)}
         onPage={setMeta}
         idOf={(h) => `${h.code}|${h.name}`}
         noun="horses"
+        hideEmpty={entriesOn && query.trim().length >= 2 && (!entryStatus.settled || entryStatus.loading || entryStatus.hits > 0)}
         empty={meta?.building ? "Gathering horses…" : "No horses match"}
         emptyHint={
           meta?.building
             ? "The list fills in as the last 30 days are read. Try Refresh in a minute."
             : query.length >= 3
-              ? "Not in the last 30 days of US and Canada racing. Older horses are listed below."
+              ? entriesOn
+                ? "No upcoming entry or last-30-day start matched that name. Older horses are listed below."
+                : "Not in the last 30 days of US and Canada racing. Older horses are listed below."
               : "Try another name, code or country. Type 3 letters or more to search older horses too."
         }
         render={(h) => <HorseCard horse={h} onOpen={() => setOpen({ name: h.name, code: h.code })} />}
@@ -159,6 +235,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
       <OlderHorses
         q={query}
         codes={codes}
+        foundElsewhere={entriesOn && entryStatus.hits > 0}
         onOpen={(h) => (h.source === "history" ? setOpen({ name: h.name, code: h.code }) : setOlderOpen(h))}
       />
       {olderOpen && <OlderHorseDialog horse={olderOpen} onClose={() => setOlderOpen(null)} />}
@@ -169,6 +246,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
           card={open.card}
           onClose={() => setOpen(null)}
           onRace={(where) => {
+            formFav.prefetchRace(where);
             setOpen(null);
             setRace(where);
           }}
@@ -193,6 +271,103 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
   );
 }
 
+const ENTRY_PAGE = 20;
+
+type EntryStatus = { hits: number; loading: boolean; latestDate: string; settled: boolean };
+
+function latestRaceDate(rows: EntryHit[], fallback = "") {
+  return rows.reduce((latest, hit) => (hit.raceDate > latest ? hit.raceDate : latest), fallback);
+}
+
+/** Past and upcoming entries for the horses search. Loads more as the list grows. */
+function EntryMatches({ query, onStatus }: { query: string; onStatus: (status: EntryStatus) => void }) {
+  const on = useFeatures().searchUpcomingEntries1223;
+  const navigate = useNavigate();
+  const [hits, setHits] = useState<EntryHit[]>([]);
+  const hitsRef = useRef(hits);
+  hitsRef.current = hits;
+  const [offset, setOffset] = useState(0);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setHits([]);
+    setOffset(0);
+    setMore(false);
+    setFailed(false);
+  }, [query, on]);
+
+  useEffect(() => {
+    if (!on || query.trim().length < 2) {
+      onStatus({ hits: 0, loading: false, latestDate: "", settled: true });
+      return;
+    }
+    const controller = new AbortController();
+    const current = offset === 0 ? [] : hitsRef.current;
+    setLoading(true);
+    setFailed(false);
+    onStatus({ hits: current.length, loading: true, latestDate: latestRaceDate(current), settled: false });
+    void searchUpcomingEntriesPage(query.trim(), controller.signal, { offset, limit: ENTRY_PAGE })
+      .then((page) => {
+        if (controller.signal.aborted) return;
+        const base = offset === 0 ? [] : hitsRef.current;
+        const seen = new Set(base.map((hit) => hit.name.toLowerCase()));
+        const added = page.hits.filter((hit) => !seen.has(hit.name.toLowerCase()));
+        const next = offset === 0 ? page.hits : [...base, ...added];
+        setHits(next);
+        setMore(page.hasMore);
+        setLoading(false);
+        onStatus({ hits: next.length, loading: false, latestDate: latestRaceDate(next, page.latestDate), settled: true });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        setLoading(false);
+        onStatus({ hits: hitsRef.current.length, loading: false, latestDate: latestRaceDate(hitsRef.current), settled: true });
+      });
+    return () => controller.abort();
+  }, [on, query, offset, attempt, onStatus]);
+
+  if (!on || query.trim().length < 2) return null;
+  if (!loading && !failed && hits.length === 0) return null;
+  return (
+    <section className="sd-entry-matches" aria-label="Race entries">
+      {loading && hits.length === 0 ? <StayblzBriefLoader compact compactLabel="Searching race entries…" /> : null}
+      {failed && hits.length === 0 ? (
+        <p className="cm-error" role="alert">
+          Race entries could not be loaded.{" "}
+          <button type="button" className="cm-link" onClick={() => setAttempt((value) => value + 1)}>
+            Try again
+          </button>
+        </p>
+      ) : null}
+      {hits.map((hit) => (
+        <article key={hit.id} className="sd-card gx-glass sd-ff-row sd-entry-row">
+          <button type="button" className="sd-entry-open" onClick={() => navigate(hit.to)}>
+            <span className="sd-entry-kicker">
+              <span className="sd-track">{hit.code === "harness" ? "Harness" : "Thoroughbred"}</span>
+              <span className="sd-pill sd-entry-badge">{hit.badge}</span>
+            </span>
+            <strong className="sd-title">{hit.name}</strong>
+            <HorsePedigreeLine horse={hit} />
+            {hit.subtitle ? <span className="sd-facts">{hit.subtitle}</span> : null}
+            {hit.lastLine ? <span className="sd-facts">{hit.lastLine}</span> : null}
+            {hit.trainer ? <span className="sd-facts">Trainer {hit.trainer}</span> : null}
+          </button>
+          <SearchFollowButton hit={hit} />
+        </article>
+      ))}
+      {more ? (
+        <button type="button" className="sd-entry-more" onClick={() => setOffset((value) => value + ENTRY_PAGE)} disabled={loading}>
+          {loading ? "Loading more…" : "Load more horses"}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
 function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
   const last = horse.lastStart;
   const next = horse.nextEntry;
@@ -202,8 +377,9 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
         {horse.countries.map(regionName).join(" · ")} · {codeLabel(horse.code)}
       </span>
       <strong className="sd-title">{horse.name}</strong>
+      <HorsePedigreeLine horse={horse} />
       <span className="sd-facts">
-        {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"} · {horse.places} top 3
+        Last 30 days: {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"} · {horse.places} top 3
       </span>
       {last && (
         <span className="sd-facts">
@@ -290,9 +466,12 @@ export function PeopleView({ params, set, onStats }: { params: URLSearchParams; 
       <Coverage meta={meta} noun={kind === "jockey" ? "Jockeys and drivers" : "Trainers"} onRefresh={() => setAttempt((a) => a + 1)} />
       <PagedList<PersonRow, ListPage<PersonRow>>
         key={`${kind}|${codes}|${countries}|${query}|${attempt}`}
-        load={(offset, signal) => formFav.people(kind, { offset, limit: PAGE_SIZE, q: query, codes, countries }, signal)}
+        load={async (offset, signal) => {
+          const page = await formFav.people(kind, { offset, limit: PAGE_SIZE, q: query, codes, countries }, signal);
+          return { ...page, records: mergePersonRows(page.records) };
+        }}
         onPage={setMeta}
-        idOf={(p) => p.name}
+        idOf={(p) => personMergeKey(p.name) || p.name}
         noun={noun}
         empty={meta?.building ? `Gathering ${noun}…` : `No ${noun} match`}
         emptyHint={
@@ -317,7 +496,7 @@ function PersonCard({ person, onOpen }: { person: PersonRow; onOpen: () => void 
       <span className="sd-track">{person.kind}</span>
       <strong className="sd-title">{person.name}</strong>
       <span className="sd-facts">
-        {n(person.rides)} {person.kind === "jockey" ? (person.rides === 1 ? "ride" : "rides") : person.rides === 1 ? "runner" : "runners"} · {n(person.wins)}{" "}
+        Last 30 days: {n(person.rides)} {person.kind === "jockey" ? (person.rides === 1 ? "ride" : "rides") : person.rides === 1 ? "runner" : "runners"} · {n(person.wins)}{" "}
         {person.wins === 1 ? "win" : "wins"} · {pct(person.winRate)} win
       </span>
       <span className="sd-facts">

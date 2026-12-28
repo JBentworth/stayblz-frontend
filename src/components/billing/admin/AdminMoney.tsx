@@ -1,3 +1,4 @@
+import { fmtDay } from "../../../appTime";
 import { useState } from "react";
 import { useConfirm } from "../../ui/Confirm";
 import { channelLabel, dateText, methodLabel, money, subStatusLabel } from "../billingApi";
@@ -63,7 +64,7 @@ export function AdminOverview({ summary, onRun }: { summary: Summary; onRun: () 
               <tbody>
                 {[...months].reverse().map((m) => (
                   <tr key={m.month}>
-                    <td>{new Date(`${m.month}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</td>
+                    <td>{fmtDay(`${m.month}-15`, { month: "short", year: "numeric" })}</td>
                     <td className="num">{money(m.sales)}</td>
                     <td className="num">{money(m.feeIncome)}</td>
                     <td className="num">{money(m.refunds)}</td>

@@ -21,7 +21,7 @@ function missing(items: string[]): string {
 
 function finishLabel(race: HorseHistoryRace): string {
   if (race.status === "scratched") return "Scratched";
-  if (race.status === "unplaced" || (race.finish == null && race.status !== "finished")) return "Result not on file";
+  if (race.finish == null && race.status !== "finished") return "Result not on file";
   return finishField(race) || "";
 }
 
@@ -32,7 +32,6 @@ function raceLine(race: HorseHistoryRace, upcoming: boolean): string {
     race.track ? displayTrackName(race.track) : "",
     race.raceNumber != null ? `Race ${race.raceNumber}` : "",
     upcoming && race.postPosition != null ? `Post ${race.postPosition}` : "",
-    upcoming && race.program ? `Program ${race.program}` : "",
     race.raceClass,
     upcoming ? "Entered" : finishLabel(race),
     trip,

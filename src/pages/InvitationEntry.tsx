@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import PublicHeader from "../components/PublicHeader";
 import PublicFooter from "../components/PublicFooter";
+import "../components/my-racing/my-racing.css";
 import "./landing.css";
 export default function InvitationEntry({
   kind,

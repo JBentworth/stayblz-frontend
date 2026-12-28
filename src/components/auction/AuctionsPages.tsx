@@ -1,15 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { zoneDateInput } from "../../appTime";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { LightCatalog } from "./LightCatalog";
+import { Link, useSearchParams } from "react-router-dom";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
-import { MEETINGS_TIMEOUT_MS, runTimed, useTimedLoad } from "../load/useTimedLoad";
+import { useTimedLoad } from "../load/useTimedLoad";
 import { auctionApi } from "./api";
-import { exampleSales } from "./fixtures";
 import { catalogBreed, consignedLabel, saleSpan, textOf, uniqueSales } from "./format";
 import { BreedBadge, ExampleNote } from "./parts";
-import type { AuctionSale, CatalogBreed, SaleHip } from "./types";
+import type { AuctionSale, CatalogBreed } from "./types";
 import "./auction.css";
 
 const TABS: { id: CatalogBreed | "unrecorded"; label: string }[] = [
@@ -32,7 +30,7 @@ function localIso() {
   return zoneDateInput();
 }
 
-function saleWhen(sale: AuctionSale, today = localIso()) {
+export function saleWhen(sale: AuctionSale, today = localIso()) {
   if (sale.when === "upcoming" || sale.when === "live" || sale.when === "past") return sale.when;
   const start = sale.start_date ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
@@ -42,11 +40,11 @@ function saleWhen(sale: AuctionSale, today = localIso()) {
   return "live";
 }
 
-function dateLabel(sale: AuctionSale) {
+export function dateLabel(sale: AuctionSale) {
   return saleSpan(sale.start_date, sale.end_date);
 }
 
-function hasHorses(sale: AuctionSale) {
+export function hasHorses(sale: AuctionSale) {
   return typeof sale.hip_count === "number" && sale.hip_count > 0;
 }
 
@@ -75,7 +73,7 @@ function tabFor(value: string | null, available: Set<string>): CatalogBreed | "u
   return "unrecorded";
 }
 
-function HouseContact({ sale }: { sale: AuctionSale }) {
+export function HouseContact({ sale }: { sale: AuctionSale }) {
   const house = sale.houseContact;
   const website = house?.websiteUrl;
   const phone = house?.phone?.replace(/[^\d+]/g, "");
@@ -257,128 +255,6 @@ export function AuctionsBrowse() {
           )}
         </>
       )}
-    </div>
-  );
-}
-
-/** One sale's hips. The full catalog is cached, then search and filters run in the browser. */
-export function SaleHips() {
-  const { saleId = "" } = useParams();
-  const [params, setParams] = useSearchParams();
-  const q = params.get("q") ?? "";
-  const [sale, setSale] = useState<AuctionSale | null>(null);
-  const [hips, setHips] = useState<SaleHip[]>([]);
-  const [catalogTotal, setCatalogTotal] = useState<number | null>(null);
-  const [catalogComplete, setCatalogComplete] = useState(false);
-  const [example, setExample] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let live = true;
-    setLoading(true);
-    setError("");
-    setHips([]);
-    setCatalogTotal(null);
-    setCatalogComplete(false);
-    runTimed(
-      (signal) =>
-        Promise.all([
-          auctionApi.sales(signal),
-          auctionApi.sale(saleId, signal),
-          auctionApi.saleHipIndex(saleId, signal, (chunk, meta) => {
-            if (!live || signal.aborted) return;
-            setHips(chunk);
-            setCatalogTotal(meta.total);
-            setCatalogComplete(meta.done);
-            if (chunk.length) setLoading(false);
-          }),
-        ]),
-      MEETINGS_TIMEOUT_MS,
-    )
-      .then(([sales, single, list]) => {
-        if (!live) return;
-        const sample = list.example || sales.example ? exampleSales.find((item) => item.id === saleId) ?? null : null;
-        const found = single ?? sales.sales.find((item) => item.id === saleId) ?? sample;
-        setSale(found);
-        setHips(list.hips);
-        setCatalogTotal(list.total);
-        setCatalogComplete(true);
-        setExample(list.example || sales.example);
-        setError(found ? "" : list.error);
-        setLoading(false);
-      })
-      .catch((reason) => {
-        if (!live) return;
-        setError(reason instanceof Error ? reason.message : "Hips could not be loaded.");
-        setLoading(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [saleId, attempt]);
-
-  const title = textOf(sale?.name) || "Sale";
-  const missing = !loading && !error && !sale && hips.length === 0;
-
-  return (
-    <div className="auc-page">
-      <p className="auc-back">
-        <Link to={sale && catalogBreed(sale.breed) ? `/auctions?breed=${catalogBreed(sale.breed)}` : "/auctions"}>All auctions</Link>
-      </p>
-      <header className="page-head">
-        <p className="eyebrow">Sale</p>
-        <h1>{missing ? "Sale not found" : title}</h1>
-        {sale && (
-          <p className="sub">
-            <BreedBadge breed={sale.breed} /> {textOf(sale.house) || "Auction house"}
-          </p>
-        )}
-      </header>
-      {sale && (
-        <article className="auc-sale gx-glass">
-          <p className="auc-dates">{dateLabel(sale) || "Dates not published yet"}</p>
-          {hasHorses(sale) ? <p className="auc-count">{consignedLabel(sale.hip_count)}</p> : saleWhen(sale) === "past" ? null : <p className="auc-count">Consignments TBD</p>}
-          {textOf(sale.location) ? <p>{textOf(sale.location)}</p> : null}
-          {!hasHorses(sale) && !sale.results_url && hips.length === 0 && !q && (
-            <p>No catalog horses or sale results are on file yet. Stayblz checks this auction house once a day.</p>
-          )}
-        </article>
-      )}
-      {example && (
-        <ExampleNote>Example hips for this sample sale. Search filters these rows in the browser.</ExampleNote>
-      )}
-      {missing && <p>That sale isn't in the Stayblz auction list.</p>}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}{" "}
-          <button type="button" className="btn btn-quiet" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
-        </p>
-      )}
-      {loading && hips.length === 0 && <p role="status">Loading hips…</p>}
-      {!missing && (!loading || hips.length > 0) && (
-        <LightCatalog
-          saleId={sale?.id || saleId}
-          saleName={title}
-          hips={hips}
-          catalogUrl={sale?.catalog_url}
-          listedCount={catalogTotal ?? sale?.hip_count}
-          catalogComplete={catalogComplete}
-          initialQuery={q}
-          onQueryChange={(next) => {
-            setParams((current) => {
-              const copy = new URLSearchParams(current);
-              if (next.trim()) copy.set("q", next.trim());
-              else copy.delete("q");
-              copy.delete("page");
-              copy.delete("sex");
-              return copy;
-            }, { replace: true });
-          }}
-        />
-      )}
-      {sale && <HouseContact sale={sale} />}
     </div>
   );
 }

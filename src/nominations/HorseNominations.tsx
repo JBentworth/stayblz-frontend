@@ -6,6 +6,7 @@ import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import RaceYear from "./RaceYear";
 import { assembleRaceYear, isPointed, sortNominations, type RaceYearRow } from "./raceYearUtils";
+import { mergeHorseNominations } from "./nominationsFromSchedule";
 import { DeadlineFacts, LoadState, PayActions } from "./ui";
 import "./nominations.css";
 
@@ -94,7 +95,7 @@ function RaceSteps({
           {!nomination.deadlines.length && <li>No payments are listed for this race yet.</li>}
         </ul>
       )}
-      <YourCopies horseId={horseId} raceId={nomination.raceId} />
+      <YourCopies horseId={horseId} raceId={nomination.raceId} horseName={horseName} />
       {error && (
         <p className="nom-error" role="alert">
           {error}
@@ -118,7 +119,8 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
       .then(async (nominations) => {
         const schedule = await nominationsApi.horseSchedule(horseId).catch(() => []);
         if (!live) return;
-        const withDeadlines = nominations.nominations.map((nomination) => {
+        const merged = mergeHorseNominations(horseId, nominations.nominations, schedule);
+        const withDeadlines = merged.map((nomination) => {
           if (nomination.deadlines.length) return nomination;
           const extra = schedule.filter((item) => item.raceId === nomination.raceId && item.eventKind === "deadline");
           return {

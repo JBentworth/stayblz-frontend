@@ -60,6 +60,7 @@ export default function MyStableInvitations() {
     api
       .get<{ invitations: unknown }>("/api/workspaces/my-invitations", {
         signal: controller.signal,
+        background: true,
       })
       .then((d) => {
         if (controller.signal.aborted) return;

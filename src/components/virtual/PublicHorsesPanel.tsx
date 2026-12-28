@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { HorseViewer } from "../community/HorseShare";
 import {
   SEX_LABELS,
+  ageYearsLabel,
   racingSexLabel,
   STATUS_LABELS,
   community,
@@ -13,7 +14,10 @@ import {
   type PublicHorseFilters,
 } from "../community/api";
 import AddToVirtualButton from "./AddToVirtualButton";
+import OneTapFollowButton from "./OneTapFollowButton";
 import { initials } from "./AddVirtualHorseDialog";
+import { HorseCover, preloadHorseCovers } from "../community/horseCover";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 const EMPTY: Required<Omit<PublicHorseFilters, "raced">> & { raced: boolean } = {
   q: "",
@@ -34,7 +38,15 @@ const validYear = (v: string) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= 
  * with `filters`, by breed, sex, status, foaling year and "has raced". Each row opens the horse viewer and can be
  * tracked in Virtual Stayblz.
  */
-export default function PublicHorsesPanel({ q, filters: withFilters }: { q: string; filters: boolean }) {
+export default function PublicHorsesPanel({
+  q,
+  filters: withFilters,
+  oneTapFollow = false,
+}: {
+  q: string;
+  filters: boolean;
+  oneTapFollow?: boolean;
+}) {
   const [filters, setFilters] = useState<Filters>({ ...EMPTY, q });
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [breeds, setBreeds] = useState<string[]>([]);
@@ -84,6 +96,7 @@ export default function PublicHorsesPanel({ q, filters: withFilters }: { q: stri
       .then((r) => {
         if (g !== generation.current) return;
         setHorses(r.horses);
+        preloadHorseCovers(r.horses.map((horse) => horse.coverImageId));
         setNext(r.next);
       })
       .catch((e) => g === generation.current && !c.signal.aborted && setError(e instanceof Error ? e.message : "Public horses couldn't be loaded."));
@@ -200,25 +213,25 @@ export default function PublicHorsesPanel({ q, filters: withFilters }: { q: stri
             <span role="columnheader">Owner</span>
             <span role="columnheader"><span className="vs-sr">Track</span></span>
           </div>
-          {horses.map((h) => {
+          {horses.map((h, index) => {
             const age = h.foaledYear ? new Date().getFullYear() - h.foaledYear : null;
             return (
               <div className="vs-prow" role="row" key={h.id} data-horse={h.name}>
                 <span role="cell" className="vs-pcell-horse">
                   <button type="button" className="vs-pname" onClick={() => setViewing(h)} aria-label={`Open ${h.name}`}>
                     <span className="vs-thumb" aria-hidden="true">
-                      {h.coverImageId ? <img src={horseImageUrl(h.coverImageId)} alt="" loading="lazy" /> : initials(h.name)}
+                      {h.coverImageId ? <HorseCover src={horseImageUrl(h.coverImageId)} eager={index < 6} /> : initials(h.name)}
                     </span>
                     <span className="vs-result-text">
                       <strong>{h.name}</strong>
-                      <small>{[h.sire, h.dam].filter(Boolean).join(" – ") || "Pedigree not added"}</small>
+                      <HorsePedigreeLine horse={h} />
                       {h.followers !== undefined && <small className="vs-followers">{h.followers} following</small>}
                     </span>
                   </button>
                 </span>
                 <span role="cell" data-label="Breed">{h.breed || "—"}</span>
                 <span role="cell" data-label="Sex · Age">
-                  {[h.sex ? racingSexLabel(h.sex, age) : "", age !== null ? `${age} yrs` : ""].filter(Boolean).join(" · ") || "—"}
+                  {[h.sex ? racingSexLabel(h.sex, age) : "", ageYearsLabel(age)].filter(Boolean).join(" · ") || "—"}
                 </span>
                 <span role="cell" data-label="Status">
                   <span className={`vs-status is-${h.status}`}>{STATUS_LABELS[h.status] ?? h.status}</span>
@@ -230,7 +243,8 @@ export default function PublicHorsesPanel({ q, filters: withFilters }: { q: stri
                   {h.stats.earningsCents != null ? money(h.stats.earningsCents, true) : "Hidden"}
                 </span>
                 <span role="cell" data-label="Owner">{h.owner.name}</span>
-                <span role="cell" className="vs-pcell-track">
+                <span role="cell" className={`vs-pcell-track${oneTapFollow ? " is-follow" : ""}`}>
+                  {oneTapFollow && <OneTapFollowButton target={{ communityHorseId: h.id }} name={h.name} />}
                   <AddToVirtualButton target={{ communityHorseId: h.id }} name={h.name} compact />
                 </span>
               </div>
