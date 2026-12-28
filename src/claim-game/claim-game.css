@@ -2447,6 +2447,7 @@ html[data-theme="dark"] .cg-page,
   display: inline-flex;
   align-items: center;
   width: fit-content;
+  max-width: 100%;
   margin: 2px 0 0;
   padding: 2px 8px;
   border-radius: 999px;
@@ -2454,6 +2455,49 @@ html[data-theme="dark"] .cg-page,
   color: var(--gx-text);
   font-size: 0.75rem;
   font-weight: 750;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cg-commercial-vs.is-up {
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 18%, transparent);
+  color: var(--gx-text);
+}
+.cg-commercial-vs.is-down {
+  background: color-mix(in srgb, var(--gx-danger, #e11d48) 16%, transparent);
+  color: var(--gx-text);
+}
+.cg-commercial-vs.is-flat {
+  background: color-mix(in srgb, var(--gx-muted, #5b6b73) 16%, transparent);
+  color: var(--gx-text);
+}
+.cg-age-runway {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border, rgba(15, 40, 50, 0.12));
+  background: color-mix(in srgb, var(--gx-surface-strong, #fff) 70%, transparent);
+}
+.cg-age-runway-pts {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.5rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gx-accent, #1f6f99) 14%, transparent);
+  color: var(--gx-text, #12202a);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cg-age-runway.is-up .cg-age-runway-pts {
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 18%, transparent);
+}
+.cg-age-runway.is-down .cg-age-runway-pts {
+  background: color-mix(in srgb, var(--gx-danger, #e11d48) 16%, transparent);
 }
 .cg-commercial-basis {
   margin: 0;

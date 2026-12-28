@@ -1,3 +1,9 @@
+# Barn Office QuickBooks and Google Sheets invoice migration
+
+Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.
+
+Rollback SHA: `3e028b7be1b2214de425f33276655d4ddd255657`.
+
 # Stakes Upcoming vs Past lists
 
 Before merge, main was 2c73e813 (Merge pull request #510 from JBentworth/cursor/store-compliance-pages-49c5). After a squash-merge, git revert -m 1 <squash-sha> removes the Upcoming | Past stakes toggle, late-pay badges, Past results blocks, track season-board split, `status=all` race-list reads, and the `stakesUpcomingPast` flag read. Leave the flag off to keep the mixed stakes list. No schema or production data change.
@@ -235,7 +241,7 @@ Parent is the Barn Office extras UI branch (`cursor/barn-billing-ui-fd67`). Afte
 Parent is the QuickBooks import UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes day rates, pass-through bills, late fees, owner statements, owner-side Anna, and spoken replies. These stay hidden unless `/api/features` sends `barnAssistant` true. Extras writes wait for a confirm card. Statement routes stay closed when the flag is off.
 
 ## QuickBooks import
-Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Import waits for Confirm import. Undo appears only after a successful import and asks first.
+Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Import waits for Confirm. Undo appears only after a successful import and asks first. The later Sheets migration card is documented at the top of this file.
 
 ## Anna Barn Office assistant
 Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.

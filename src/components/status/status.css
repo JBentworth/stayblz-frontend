@@ -165,10 +165,10 @@
   }
 }
 
-/* Connection notice: compact pill. Desktop sits under the top header; phones dock above the tab bar. */
+/* Connection notice: compact pill under the top header on every viewport. */
 .net-notice {
   position: fixed;
-  top: calc(86px + env(safe-area-inset-top, 0px));
+  top: calc(var(--gx-gap, 14px) + var(--gx-header-h, 64px) + 10px + env(safe-area-inset-top, 0px));
   left: 50%;
   z-index: 72;
   transform: translateX(-50%);
@@ -191,26 +191,24 @@
   animation: net-in 160ms ease-out;
 }
 @media (max-width: 900px) {
-  /* Dock above the tab bar so a slow/offline pill cannot sit on track-card titles. */
+  /* Sit under the phone header, clear of the tab bar, AI orb, and card titles. */
   .net-notice {
-    top: auto;
-    bottom: calc(var(--gx-tabbar-space, 82px) + 10px + env(safe-area-inset-bottom, 0px));
-    left: 12px;
+    top: calc(8px + var(--gx-header-h, 58px) + 10px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    left: 50%;
     right: auto;
-    transform: none;
-    max-width: min(330px, calc(100vw - 12px - 68px));
-    animation-name: net-in-mobile;
+    transform: translateX(-50%);
+    max-width: min(330px, calc(100vw - 24px));
+    animation-name: net-in;
   }
 }
 body:has([aria-modal="true"]) .net-notice,
 html.kb-open .net-notice {
   display: none;
 }
-@media (min-width: 901px) {
-  html:has(.net-notice) .gx-main,
-  html:has(.net-notice) .gx-public {
-    padding-top: 48px;
-  }
+html:has(.net-notice) .gx-main,
+html:has(.net-notice) .gx-public {
+  padding-top: 48px;
 }
 .net-notice.is-offline,
 .net-notice.is-down {
@@ -454,13 +452,6 @@ html.kb-open .net-notice {
     width: 40px;
     height: 40px;
   }
-  /* Connection pill stays above the update bar when both are on screen. */
-  body:has(.update-notice) .net-notice {
-    bottom: calc(66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px + 52px + 8px);
-  }
-  body:has(.gx-tabbar):has(.update-notice) .net-notice {
-    bottom: calc(66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px + 52px + 8px);
-  }
 }
 @media (max-width: 767px) {
   .update-notice-copy span {
@@ -478,9 +469,6 @@ html.vv-drift .update-notice {
 }
 html.vv-drift body:has(.gx-tabbar) .update-notice {
   bottom: calc(100dvh - var(--vv-bottom, 100dvh) + 66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px);
-}
-html.vv-drift body:has(.update-notice) .net-notice {
-  bottom: calc(100dvh - var(--vv-bottom, 100dvh) + 66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px + 52px + 8px);
 }
 
 @media (prefers-reduced-motion: reduce) {
