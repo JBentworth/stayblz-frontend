@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
-const utahToday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date());
 
 const FACTORS = [
   { key: "earningsStartVsTag", label: "EARNINGS / START VS TAG", displayValue: "1.8× the $5,000 claiming tag", note: "Earned $9,140 per start against this tag.", tier: "strong", score: 16, maxWeight: 20 },
@@ -105,7 +104,7 @@ async function install(page: Page) {
           {
             id: "watch-sale",
             horseName: "Sale String Filly",
-            raceDate: utahToday,
+            raceDate: "2026-12-27",
             salePriceUsd: 45000,
             salesHistoryText: "KEESEP'24 hip 12 $45,000",
             salesHistory: { salesPq: "KEESEP'24 hip 12 $45,000", catalogSales: "OBS April 2yo $25k", maxSalePriceUsd: 45000 },

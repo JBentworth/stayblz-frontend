@@ -183,9 +183,9 @@ test("My Targets match Top 20 black type and hide past races", async ({ page }) 
       {
         id: "watch-skull",
         horseName: "Skull My Love",
-        raceDate: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date()),
+        raceDate: "2026-12-27",
         ownBlackType: false,
-        entry: { id: "skull", horseName: "Skull My Love", raceDate: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date()), ownBlackType: false },
+        entry: { id: "skull", horseName: "Skull My Love", raceDate: "2026-12-27", ownBlackType: false },
       },
       {
         id: "watch-otago",
