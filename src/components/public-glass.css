@@ -249,6 +249,13 @@ html[data-theme="dark"] .gx-public .ld-public-footer-top em {
   :root .gx-public .ld-public-footer-top nav {
     grid-column: 1 / -1;
     justify-self: start;
+    grid-template-columns: repeat(4, max-content);
+    grid-template-rows: auto auto auto;
+  }
+}
+@media (max-width: 560px) {
+  :root .gx-public .ld-public-footer-top nav a {
+    white-space: normal;
   }
 }
 :root .gx-public .ld-public-footer a:hover {
