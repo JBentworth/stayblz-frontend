@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Stayblz</string>
+    <string name="title_activity_main">Stayblz</string>
+    <string name="package_name">com.stayblz.app</string>
+    <string name="custom_url_scheme">com.stayblz.app</string>
+</resources>

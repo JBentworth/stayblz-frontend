@@ -519,7 +519,7 @@ test("ICSI session creation can freeze embryos into inventory", async ({ page })
   const posted = await mockHybrid(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=icsi");
-  await expect(page.getByRole("heading", { name: "ICSI sessions" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "ICSI sessions", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "New ICSI session" }).click();
   const form = page.getByRole("dialog", { name: "New ICSI session" });
   await expect(form.getByRole("radio", { name: "Outsourced (Clinic / Lab)" })).toHaveAttribute("aria-checked", "true");
@@ -706,7 +706,7 @@ test("recording a foaling stores and shows the foaling date", async ({ page }) =
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel("Stallion name")).toBeVisible();
-  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
   await expect(page.getByLabel("Foaling date")).toBeVisible();
   await page.getByLabel("Foaling date").fill("2027-02-02");
   await page.getByRole("button", { name: "Record foaling" }).click();
@@ -869,7 +869,11 @@ test("breeding calendar stays on the mares tab and excludes foaling dates", asyn
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
   await expect(sheet.getByText("Dash stallion")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Open mare" })).toHaveAttribute("href", `/workspace/reproduction/mares/${horseId}`);
+  await sheet.getByRole("button", { name: "View Mare" }).click();
+  const mareSheet = page.getByRole("dialog", { name: "Mare profile" });
+  await expect(mareSheet).toBeVisible();
+  await expect(mareSheet.getByRole("link", { name: "View full mare record" })).toHaveAttribute("href", `/workspace/reproduction/mares/${horseId}`);
+  await mareSheet.getByRole("button", { name: "Close" }).click();
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: "Foaling", exact: true }).click();
@@ -895,7 +899,7 @@ test("foaling calendar highlights live foaling dates and jumps to the next foali
   await page.getByRole("button", { name: /Silver Mare/ }).first().click();
   const sheet = page.getByRole("dialog", { name: "Foaling event" });
   await expect(sheet.getByText("LIVE FOALING DATE Feb 5, 2028")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Open mare" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "View Mare" })).toBeVisible();
 });
 
 test("breeding and foaling calendars use a phone agenda at 390px", async ({ page }) => {
@@ -925,7 +929,7 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   const card = page.locator(".rp-schedule-card").filter({ hasText: "Silver Mare" });
   await expect(card.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
   await expect(card.getByText("Client Mare")).toBeVisible();
-  await expect(card.getByRole("link", { name: "Open mare" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "View Mare" })).toBeVisible();
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
@@ -938,7 +942,7 @@ test("foaling master schedule searches, filters, and shows client mare dates", a
   await page.getByRole("tab", { name: "Master Schedule" }).click();
   const table = page.getByRole("table");
   await expect(table).toBeVisible();
-  await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
+  await expect(table.getByRole("button", { name: "Silver Mare" })).toBeVisible();
   await expect(table.getByText("Client Mare")).toBeVisible();
   await expect(table.getByText("Dash stallion")).toBeVisible();
   await expect(table.getByText("Mar 1, 2027")).toBeVisible();
@@ -951,8 +955,119 @@ test("foaling master schedule searches, filters, and shows client mare dates", a
   await page.getByLabel("Foaling status").selectOption("foaled");
   await expect(page.getByText("No mares match this search.")).toBeVisible();
   await page.getByLabel("Foaling status").selectOption("in_foal");
-  await expect(table.getByRole("link", { name: "Silver Mare" })).toBeVisible();
+  await expect(table.getByRole("button", { name: "Silver Mare" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Breeding Calendar" })).toHaveCount(0);
+});
+
+const TINY_JPEG = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+  "base64",
+);
+
+test("foaling cards and reminders show mare photos, recip badges, and View Mare", async ({ page }) => {
+  await mockBarn(page);
+  const pregnancyId = "99999999-9999-4999-8999-999999999999";
+  await page.route("**/api/inventory", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          id: horseId,
+          horseName: "Remember Mia Rose",
+          sex: "Mare",
+          breed: "Quarter Horse",
+          status: "Breeding",
+          ownership: "stable",
+          photoVersion: "v3",
+          ownerHorseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/inventory-photos/**", (route) =>
+    route.fulfill({ status: 200, contentType: "image/jpeg", body: TINY_JPEG }),
+  );
+  await page.route("**/api/community/horses/**", (route) =>
+    route.fulfill({ json: { horse: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Remember Mia Rose", coverImageId: "cover-mia" } } }),
+  );
+  await page.route("**/api/workspace/reproduction/mares", (route) =>
+    route.fulfill({
+      json: {
+        mares: [{
+          ...mare,
+          horseName: "Remember Mia Rose",
+          ownerHorseId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          reproductiveStatus: "in_foal",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/pregnancies", (route) =>
+    route.fulfill({
+      json: {
+        pregnancies: [{
+          id: pregnancyId,
+          carryingHorseId: horseId,
+          donorHorseId: horseId,
+          stallionId: null,
+          stallionName: "Open Me a Corona",
+          cycleId: null,
+          embryoTransferId: null,
+          conceptionDate: "2026-03-14",
+          expectedFoalingDate: "2027-02-19",
+          foalWatchStartDate: "2027-01-30",
+          status: "in_foal",
+          notes: "",
+          createdAt: "2026-03-14T12:00:00.000Z",
+          updatedAt: "2026-03-14T12:00:00.000Z",
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/reminders", (route) =>
+    route.fulfill({
+      json: {
+        reminders: [{
+          id: "r-mia",
+          memberHorseId: horseId,
+          reminderType: "custom",
+          title: "Remember Mia Rose — 2nd Pre-Foaling Shot [Recip 573 (#22)]",
+          dueAt: "2027-01-07T17:00:00.000Z",
+          status: "pending",
+          notes: "",
+          cycleId: null,
+          pregnancyId,
+          sentAt: null,
+          createdAt: "2026-12-01T12:00:00.000Z",
+        }],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("button", { name: "View Mare" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Recip: 573 (#22)")).toBeVisible();
+  await expect(page.locator(".rp-mare-thumb img")).toBeVisible();
+  let overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "View Mare" }).click();
+  const drawer = page.getByRole("dialog", { name: "Mare profile" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Remember Mia Rose" })).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "My Horse profile" })).toHaveAttribute("href", "/community/horses/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await expect(drawer.getByLabel("Collar #")).toBeVisible();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Reminders" }).click();
+  await expect(page.getByText("Remember Mia Rose — 2nd Pre-Foaling Shot [Recip 573 (#22)]")).toBeVisible();
+  await expect(page.getByText("Recip: 573 (#22)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "View Mare" })).toBeVisible();
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("button", { name: "View Mare" })).toBeVisible({ timeout: 20_000 });
+  overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
 });
 
 const stayblzStallion = { id: "stallion-dash", name: "Dash Ta Fame", farm: "North Farm" };
@@ -1113,7 +1228,90 @@ test("cycle and pregnancy forms save a typed outside stallion name", async ({ pa
   await page.getByRole("button", { name: "Save pregnancy" }).click();
   await expect.poll(() => pregnancies.at(-1)).toMatchObject({ stallionId: "stallion-dash", stallionName: "Dash Ta Fame" });
   await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Details" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View Details" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
 });
 
+
+test.describe("SB-084 ICSI Sessions load states", () => {
+  const pending = { error: "Reproduction records are not on this database yet", code: "schema_pending" };
+
+  for (const viewport of [
+    { width: 1920, height: 1080 },
+    { width: 500, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`503 schema_pending shows an error banner with Retry at ${viewport.width}px, and Retry recovers`, async ({ page }) => {
+      await mockBarn(page);
+      let failing = true;
+      let gets = 0;
+      await page.route("**/api/workspace/reproduction/icsi-sessions", (route) => {
+        if (route.request().method() !== "GET") return route.fulfill({ json: {} });
+        gets += 1;
+        if (failing) return route.fulfill({ status: 503, json: pending });
+        return route.fulfill({ json: { sessions: [] } });
+      });
+      await page.setViewportSize(viewport);
+      await page.goto("/workspace/reproduction?tab=icsi");
+      await expect(page.getByRole("heading", { name: "ICSI sessions", exact: true })).toBeVisible({ timeout: 20_000 });
+      const banner = page.getByTestId("icsi-load-error");
+      await expect(banner).toBeVisible();
+      await expect(banner).toHaveAttribute("role", "alert");
+      await expect(banner.getByRole("heading", { name: "ICSI sessions aren't available yet" })).toBeVisible();
+      await expect(
+        banner.getByText(
+          "ICSI session tracking isn't enabled for your barn yet. Try again shortly, or contact Stayblz support if you need access.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(banner.getByText("Reproduction records are not on this database yet")).toHaveCount(0);
+      await expect(banner).not.toContainText(/migration|workflow|database|schema_pending|GitHub Actions/i);
+      const retry = banner.getByRole("button", { name: "Retry" });
+      await expect(retry).toBeVisible();
+      await expect(page.getByTestId("icsi-empty")).toHaveCount(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(1500);
+      expect(gets).toBe(1);
+
+      failing = false;
+      await retry.click();
+      await expect(page.getByTestId("icsi-empty")).toBeVisible();
+      await expect(banner).toHaveCount(0);
+      expect(gets).toBe(2);
+    });
+
+    test(`empty 200 renders the ICSI empty state at ${viewport.width}px with one request`, async ({ page }) => {
+      await mockBarn(page);
+      let gets = 0;
+      await page.route("**/api/workspace/reproduction/icsi-sessions", (route) => {
+        if (route.request().method() === "GET") gets += 1;
+        return route.fulfill({ json: { sessions: [] } });
+      });
+      await page.setViewportSize(viewport);
+      await page.goto("/workspace/reproduction?tab=icsi");
+      await expect(page.getByRole("heading", { name: "ICSI sessions", exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("icsi-empty")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "No ICSI sessions yet" })).toBeVisible();
+      await expect(page.getByTestId("icsi-load-error")).toHaveCount(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(1500);
+      expect(gets).toBe(1);
+    });
+  }
+
+  test("a non-schema ICSI error shows the banner instead of a blank list", async ({ page }) => {
+    await mockBarn(page);
+    await page.route("**/api/workspace/reproduction/icsi-sessions", (route) =>
+      route.fulfill({ status: 500, json: { error: "ICSI sessions are unavailable right now." } }),
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/workspace/reproduction?tab=icsi");
+    const banner = page.getByTestId("icsi-load-error");
+    await expect(banner).toBeVisible({ timeout: 20_000 });
+    await expect(banner.getByRole("heading", { name: "ICSI sessions couldn't be loaded" })).toBeVisible();
+    await expect(banner.getByText("ICSI sessions are unavailable right now.")).toBeVisible();
+    await expect(banner.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+});

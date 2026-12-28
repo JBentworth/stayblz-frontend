@@ -12,7 +12,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 type Stored<T> = { v: T; at: number };
 
-function read<T>(key: string, fallback: T, maxAgeDays: number): { value: T; restored: boolean } {
+function read<T>(key: string, fallback: T, maxAgeDays: number, isEmpty?: (value: T) => boolean): { value: T; restored: boolean } {
   try {
     const raw = localStorage.getItem(PREFIX + key);
     if (!raw) return { value: fallback, restored: false };
@@ -26,6 +26,18 @@ function read<T>(key: string, fallback: T, maxAgeDays: number): { value: T; rest
       fallback && typeof fallback === "object" && !Array.isArray(fallback) && stored.v && typeof stored.v === "object"
         ? ({ ...fallback, ...stored.v } as T)
         : stored.v;
+    // A stored draft with nothing the person entered (for example defaults the form filled in by itself)
+    // is not "what you typed": drop it instead of restoring it.
+    if (isEmpty) {
+      try {
+        if (isEmpty(value)) {
+          localStorage.removeItem(PREFIX + key);
+          return { value: fallback, restored: false };
+        }
+      } catch {
+        /* Treat a draft the check can't read as a normal restore. */
+      }
+    }
     return { value, restored: true };
   } catch {
     return { value: fallback, restored: false };
@@ -78,13 +90,13 @@ export function useDraft<T>(
   } = {},
 ): [T, Dispatch<SetStateAction<T>>, () => void, boolean] {
   const initialRef = useRef(initial);
-  const [state, setState] = useState(() => (key ? read(key, initial, maxAgeDays) : { value: initial, restored: false }));
+  const [state, setState] = useState(() => (key ? read(key, initial, maxAgeDays, isEmpty) : { value: initial, restored: false }));
   const loadedKey = useRef(key);
   // A different key (another post, another account) loads its own draft.
   useEffect(() => {
     if (loadedKey.current === key) return;
     loadedKey.current = key;
-    setState(key ? read(key, initialRef.current, maxAgeDays) : { value: initialRef.current, restored: false });
+    setState(key ? read(key, initialRef.current, maxAgeDays, isEmpty) : { value: initialRef.current, restored: false });
   }, [key, maxAgeDays]);
   const skipWrite = useRef(true);
   useEffect(() => {

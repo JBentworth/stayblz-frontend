@@ -112,11 +112,6 @@
   color: inherit;
   font: inherit;
 }
-.as-soon {
-  padding: 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--gx-accent) 10%, var(--gx-bg-solid, #fff));
-}
 body:has(.as-prompt) .ai-orb-bubble { display: none; }
 .as-backdrop {
   position: fixed;

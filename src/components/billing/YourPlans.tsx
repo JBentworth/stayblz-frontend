@@ -4,6 +4,7 @@ import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import { useConfirm } from "../ui/Confirm";
 import { billingApi, dateText, methodLabel, money, per, subStatusLabel, type CatalogItem, type Invoice, type Overview, type Subscription } from "./billingApi";
+import { offeredPlans, TV_PASS_REQUIRED } from "../../tv/tvAccess";
 
 const FEATURE_WORDS: Record<string, string> = {
   "tv.watch": "STAYBLZ TV live races",
@@ -51,7 +52,7 @@ export default function YourPlans({
   const [cardFor, setCardFor] = useState<Subscription | null>(null);
   const live = data.subscriptions.filter((s) => s.status !== "canceled");
   const ended = data.subscriptions.filter((s) => s.status === "canceled");
-  const plans = data.catalog.filter((c) => c.kind === "plan");
+  const plans = offeredPlans(data.catalog);
 
   async function run(id: string, fn: () => Promise<unknown>, done: string) {
     setBusy(id);
@@ -232,11 +233,13 @@ export default function YourPlans({
         ) : (
           <p className="bl-muted">Nothing paid yet.</p>
         )}
-        {!data.settings.enforcePaywalls && (
+        {!TV_PASS_REQUIRED ? (
+          <p className="bl-hint">STAYBLZ TV is free for every member.</p>
+        ) : !data.settings.enforcePaywalls ? (
           <p className="bl-hint">
             Right now STAYBLZ TV is open to every member while billing is being tested. A plan only changes what you can watch once paid access is switched on.
           </p>
-        )}
+        ) : null}
       </section>
 
       {cardFor && (

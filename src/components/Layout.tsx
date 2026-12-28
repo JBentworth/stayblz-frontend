@@ -57,6 +57,7 @@ import StayblzAiIcon from "../ai/StayblzAiIcon";
 import AiDrawer from "../ai/AiDrawer";
 import StayblzAiOrb from "../ai/StayblzAiOrb";
 import BackButton from "./ui/BackButton";
+import InviteSheet from "../invite/InviteSheet";
 import { peekListReturn } from "../listReturn";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
@@ -480,6 +481,7 @@ function LayoutFrame() {
   const liveTv = useLiveBroadcasts();
   const [open, setOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("stayblz.sidebar") === "collapsed";
@@ -951,6 +953,33 @@ function LayoutFrame() {
         </form>
 
         <div className="gx-actions">
+          <button
+            type="button"
+            className="mi-invite-btn"
+            onClick={() => setInviteOpen(true)}
+            aria-haspopup="dialog"
+            aria-label="Invite"
+            title="Invite"
+          >
+            <svg
+              className="mi-invite-icon"
+              width={18}
+              height={18}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M19 8v6M22 11h-6" />
+            </svg>
+            <span className="mi-invite-label">Invite</span>
+          </button>
           <HeaderClock />
           <button
             type="button"
@@ -1070,6 +1099,16 @@ function LayoutFrame() {
                 Customize bottom bar
               </button>
               <InstallButton variant="pill" label="Install app" />
+              <button
+                type="button"
+                className="gx-pill"
+                onClick={() => {
+                  closeMenu();
+                  setInviteOpen(true);
+                }}
+              >
+                Invite
+              </button>
               <button type="button" className="gx-pill" onClick={share}>
                 <ShareIcon /> Share
               </button>
@@ -1085,6 +1124,8 @@ function LayoutFrame() {
           </div>
         </Modal>
       )}
+
+      {inviteOpen && <InviteSheet onClose={() => setInviteOpen(false)} />}
 
       <main
         id="workspace-content"

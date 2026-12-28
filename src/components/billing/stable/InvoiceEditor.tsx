@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../auth";
 import { useConfirm } from "../../ui/Confirm";
@@ -8,6 +8,7 @@ import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
 import PaymentsNotice from "./PaymentsNotice";
 import { paymentsReady, useStableBilling, type Client, type HorseOwners, type LineDraft } from "./stableBillingApi";
+import { invoiceDraftIsEmpty } from "./invoiceDraft";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
@@ -74,7 +75,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   );
   // Only a brand-new invoice is kept as a draft in this browser (a saved draft lives on the server).
   const draftKey = invoice ? null : accountDraftKey(user?.id, `stable-invoice-${billing.stableId}`);
-  const [form, setForm, discard, restored] = useDraft<Form>(draftKey, initial);
+  // SB-086: only what the person entered counts as a draft; automatic payment defaults and row keys do not.
+  const startClientId = initial.clientId;
+  const draftIsEmpty = useCallback((value: Form) => invoiceDraftIsEmpty(value, startClientId), [startClientId]);
+  const [form, setForm, discard, restored] = useDraft<Form>(draftKey, initial, { isEmpty: draftIsEmpty });
   useEffect(() => {
     if (!form.rows.length) setForm((f) => ({ ...f, rows: [blankRow()] }));
   }, [form.rows.length, setForm]);
@@ -385,7 +389,14 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         <SmsPayLink show={needPay} />
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="bl-actions">
-          <Link className="btn btn-quiet" to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}>
+          <Link
+            className="btn btn-quiet"
+            to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}
+            onClick={() => {
+              // Cancel abandons a new invoice, so its browser draft goes too.
+              if (!invoice) discard();
+            }}
+          >
             Cancel
           </Link>
           <button type="submit" className="btn btn-quiet" disabled={busy}>

@@ -15,6 +15,8 @@ import {
   isAbortError,
   mergeBoards,
 } from "./api";
+import ChallengeExplainer from "./ChallengeExplainer";
+import ChallengeSubnav from "./ChallengeSubnav";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import { afterShellIdle } from "../shellIdle";
@@ -23,6 +25,8 @@ import { countdownParts, currentQuarterId, fullYearTabLabel, periodLabel, quarte
 import SilkDot from "./SilkDot";
 import { silkFor } from "./silk";
 import { foundingFillPct, foundingSlotsClaimed } from "./wavePricing";
+import { foundingStallionSlots, stallionsAreUncapped } from "./foundingSlots";
+import { poolSplitCopy } from "./poolSplit";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { breedBadgeLabel } from "./breed";
 import {
@@ -214,6 +218,7 @@ function SeasonOpeningCard({ title }: { title: string }) {
     <section className="sq-empty sq-empty-season" aria-label={title}>
       <p className="sq-kicker">Season Opening</p>
       <h2>Season Opening — Be First on the Board</h2>
+      <p>No horses on the board yet.</p>
       <p>
         The Stayblz Racing Challenge board is open. Nominate a horse or enroll a stallion to start the standings. Prize money
         follows the industry split: 80% Owner · 10% Breeder · 10% Stallion Farm.
@@ -230,11 +235,21 @@ function SeasonOpeningCard({ title }: { title: string }) {
   );
 }
 
-function EmptyStandingsCard({ title, body }: { title: string; body: string }) {
+function EmptyStandingsCard({ title, body, actions = false }: { title: string; body: string; actions?: boolean }) {
   return (
     <section className="sq-empty" aria-label={title}>
       <h2>{title}</h2>
       <p>{body}</p>
+      {actions ? (
+        <div className="sq-hero-cta">
+          <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+            Nominate a Horse
+          </Link>
+          <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+            Enroll a Stallion
+          </Link>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -358,7 +373,7 @@ function HorseRows({
 export default function LeaderboardPage() {
   const [params, setParams] = useSearchParams();
   const divisionParam = params.get("division");
-  const division: ChallengeDivisionFilter = isChallengeDivisionFilter(divisionParam) ? divisionParam : "2YO_CG";
+  const division: ChallengeDivisionFilter = isChallengeDivisionFilter(divisionParam) ? divisionParam : "ALL";
   const breed: ChallengeBreedFilter = parseBreedFilter(params.get("breed"));
   const view: ChallengeView = isChallengeView(params.get("view")) ? (params.get("view") as ChallengeView) : "horses";
   const period = parsePeriod(params.get("period"));
@@ -511,7 +526,14 @@ export default function LeaderboardPage() {
       } catch (reason) {
         if (isAbortError(reason, signal)) return;
         setActiveQuarter((current) => current ?? currentQuarterId());
-        setError(reason instanceof Error ? reason.message : "The Stayblz Racing Challenge dashboard could not be loaded.");
+        const timedOut = reason instanceof Error && ((reason as { code?: string }).code === "timeout" || reason.message === "This is taking too long to load.");
+        setError(
+          timedOut
+            ? "This is taking too long to load."
+            : reason instanceof Error
+              ? reason.message
+              : "The Stayblz Racing Challenge dashboard could not be loaded.",
+        );
         if (!signal?.aborted) setLoading(false);
       }
     },
@@ -555,9 +577,13 @@ export default function LeaderboardPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const poolReady = Boolean(yearPool || pool);
+  const poolPending = loading && !poolReady;
+  const poolFailed = !loading && !poolReady;
   const bonusValue = useCountUp(yearPool?.ytdBonusPool ?? pool?.bonusPool ?? 0, 1400);
   const paidValue = useCountUp((yearPool?.ytdPaidBack ?? 0) + (yearPool?.ytdProjectedBack ?? 0), 1200);
-  const closeAt = pool ? quarterCloseDate(pool.quarter) : yearPool ? quarterCloseDate(yearPool.currentQuarter) : null;
+  const closeQuarter = yearPool?.currentQuarter ?? pool?.quarter ?? (poolReady ? activeQuarter : null);
+  const closeAt = closeQuarter ? quarterCloseDate(closeQuarter) : null;
   const clock = closeAt ? countdownParts(closeAt, new Date(now)) : null;
   const board = division === "ALL" ? null : (boards.find((item) => item.division === division) ?? null);
   const nationwideHorses = useMemo(() => rankNationwideHorses(flattenBoards(boards)), [boards]);
@@ -603,8 +629,13 @@ export default function LeaderboardPage() {
     jockey: yearPool?.jockeyPayoutPct ?? 0,
   });
   const slotFilled = slots?.filled ?? yearPool?.activeStallionSlots ?? pool?.activeStallionSlots ?? 0;
-  const foundingClaimed = foundingSlotsClaimed(slotFilled);
-  const foundingMax = slots?.foundingMax ?? 50;
+  const foundingMax = foundingStallionSlots(config, slots);
+  const foundingClaimed = foundingSlotsClaimed(slotFilled, foundingMax);
+  const uncapped = stallionsAreUncapped(config, slots);
+  const splitCopy = poolSplitCopy(
+    config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? pool?.pursePoolSplit,
+    config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? pool?.adminReserveSplit,
+  );
 
   const setParam = (key: string, value: string) => {
     const copy = new URLSearchParams(params);
@@ -629,6 +660,12 @@ export default function LeaderboardPage() {
   const connectionPodium = searching ? [] : connectionRows.slice(0, 3);
   const connectionRest = searching ? connectionRows : connectionRows.slice(3);
   const seasonEmpty = !loading && !error && boards.length === CHALLENGE_DIVISIONS.length && nationwideHorses.length === 0;
+  const divisionBoardPending = view === "horses" && !searching && division !== "ALL" && !board;
+  const nationwideBoardsPending = needsNationwideBoards && boards.length < CHALLENGE_DIVISIONS.length;
+  const horsesBoardEmpty =
+    view === "horses" && !loading && !error && !seasonEmpty && !searching && !divisionBoardPending && !nationwideBoardsPending && visibleHorses.length === 0;
+  const connectionsBoardEmpty =
+    view !== "horses" && !loading && !error && !seasonEmpty && !searching && !nationwideBoardsPending && unfilteredConnections.length === 0;
 
   return (
     <div className="sq-page">
@@ -638,8 +675,8 @@ export default function LeaderboardPage() {
             <p className="sq-kicker">Stayblz Racing Challenge</p>
             <h1>Stayblz Racing Challenge</h1>
             <p className="sq-lede">
-              The nationwide board for owners, breeders, and stallion owners and farms. Prize money follows Stayblz race results
-              through the year.
+              The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horses and Thoroughbreds compete
+              on the same board. Prize money follows Stayblz race results through the year.
             </p>
             <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
             <div className="sq-live-row">
@@ -653,11 +690,7 @@ export default function LeaderboardPage() {
               </button>
             </div>
             {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-            <nav className="sq-subnav" aria-label="Challenge pages">
-              <Link to="/challenge">Leaderboard</Link>
-              <Link to="/challenge/nominate">Nominate</Link>
-              <Link to="/challenge/payouts">Payout ledger</Link>
-            </nav>
+            <ChallengeSubnav />
             <p className="sq-split-callout">80% Owner · 10% Breeder · 10% Stallion Farm</p>
             <div className="sq-hero-cta">
               <Link className="sq-primary" to="/challenge/nominate?role=offspring">
@@ -668,29 +701,41 @@ export default function LeaderboardPage() {
               </Link>
             </div>
             <p className="sq-pool-sub sq-clock-line">
-              Quarter close · {yearPool ? periodLabel(yearPool.currentQuarter) : "—"}
+              Quarter close · {closeQuarter ? periodLabel(closeQuarter) : poolFailed ? "unavailable" : "—"}
               {clock ? ` · ${clock.days}d ${String(clock.hours).padStart(2, "0")}h ${String(clock.minutes).padStart(2, "0")}m` : ""}
-              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : ""}
+              {yearPool ? ` · ${yearPool.daysRemaining} days remaining` : pool?.daysRemaining != null && poolReady ? ` · ${pool.daysRemaining} days remaining` : ""}
             </p>
           </div>
           <div className="sq-spotlight-kpis">
-            <div className="sq-pool-card">
+            <div className="sq-pool-card" aria-busy={poolPending}>
               <p className="sq-pool-label">Bonus Pool</p>
               <p className="sq-pool-value" aria-live="polite">
-                {money(bonusValue)}
+                {poolReady ? money(bonusValue) : "—"}
               </p>
               <p className="sq-pool-sub">
                 {yearPool
                   ? `${money(yearPool.ytdGrossInflows)} gross inflows across ${yearPool.quartersIncluded.length} ${yearPool.quartersIncluded.length === 1 ? "quarter" : "quarters"}`
-                  : <span className="sq-skel sq-skel-line" aria-hidden="true" />}
+                  : pool
+                    ? `${money(pool.grossInflows)} gross inflows this quarter`
+                    : poolPending
+                      ? "Loading pool…"
+                      : "Pool unavailable"}
               </p>
               <p className="sq-pool-sub">
-                {(config?.pursePoolSplit ?? yearPool?.pursePoolSplit ?? 80)}% Bonus Pool · {(config?.adminReserveSplit ?? yearPool?.adminReserveSplit ?? 20)}% Admin Reserve
+                {splitCopy}
               </p>
+              {poolFailed ? (
+                <div className="sq-pool-fallback">
+                  <p className="sq-pool-sub">{error || "The bonus pool could not be loaded."}</p>
+                  <button type="button" className="sq-choice" onClick={() => void load(undefined, false, true)}>
+                    Retry
+                  </button>
+                </div>
+              ) : null}
             </div>
             <div className="sq-count-card">
               <p className="sq-pool-label">Total Industry Payouts</p>
-              <p className="sq-count-value">{money(paidValue)}</p>
+              <p className="sq-count-value">{poolReady ? money(paidValue) : "—"}</p>
               <p className="sq-pool-sub">
                 {yearPool ? `${money(yearPool.ytdPaidBack)} paid · ${money(yearPool.ytdProjectedBack)} projected this quarter` : ""}
               </p>
@@ -701,19 +746,25 @@ export default function LeaderboardPage() {
               <p className="sq-pool-sub">Owners, breeders, and stallion farms on the board</p>
             </div>
             <div className="sq-count-card">
-              <p className="sq-pool-label">Founding 50 Wave</p>
+              <p className="sq-pool-label">Founding {foundingMax} Wave</p>
               <p className="sq-count-value">
                 {foundingClaimed} / {foundingMax}
               </p>
               <p className="sq-pool-sub">
                 {foundingClaimed} / {foundingMax} Founding Slots Claimed
               </p>
-              <div className="sq-gap sq-slot-bar" aria-label={`Founding 50 Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
-                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled)}%` }} />
+              <p className="sq-pool-sub">
+                {uncapped
+                  ? `${slotFilled} stallion${slotFilled === 1 ? "" : "s"} enrolled · enrollment stays open`
+                  : "Founding slots lock the renewal rate"}
+              </p>
+              <div className="sq-gap sq-slot-bar" aria-label={`Founding ${foundingMax} Wave ${foundingClaimed} / ${foundingMax} Founding Slots Claimed`}>
+                <span className="sq-gap-bar" style={{ width: `${foundingFillPct(slotFilled, foundingMax)}%` }} />
               </div>
             </div>
           </div>
         </div>
+        <ChallengeExplainer />
         <div className="sq-industry" aria-label="Prize pool support for industry participants">
           <p className="sq-pool-label">Investment support this year</p>
           <ul>
@@ -858,6 +909,22 @@ export default function LeaderboardPage() {
       ) : null}
 
       {seasonEmpty ? <SeasonOpeningCard title="Season Opening — Be First on the Board" /> : null}
+
+      {horsesBoardEmpty ? (
+        <EmptyStandingsCard
+          title="No horses on the board yet"
+          body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
+          actions
+        />
+      ) : null}
+
+      {connectionsBoardEmpty ? (
+        <EmptyStandingsCard
+          title="No horses on the board yet"
+          body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
+          actions
+        />
+      ) : null}
 
       {view === "horses" && !seasonEmpty && searching && visibleHorses.length === 0 ? (
         <EmptyStandingsCard title="No matching horses" body="No horse, owner, breeder, stallion, or farm matches that search." />

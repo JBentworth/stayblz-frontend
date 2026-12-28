@@ -171,6 +171,20 @@ export function renewPass(): Promise<boolean> {
     });
   return refreshPending;
 }
+/** True when a 503 body says `code: "schema_pending"`. Reads a clone so the real body is still readable. */
+async function schemaPendingBody(res: Response): Promise<boolean> {
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return false;
+    const bag = data as Record<string, unknown>;
+    if (bag.code === "schema_pending") return true;
+    const details = bag.details;
+    return !!details && typeof details === "object" && (details as Record<string, unknown>).code === "schema_pending";
+  } catch {
+    return false;
+  }
+}
+
 function pause(ms: number, signal?: AbortSignal | null) {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -202,8 +216,10 @@ async function request<T>(
   options = init;
   const quiet = background === true;
   const settle = tracksSlowRequest({ longPoll, background }) ? netStatus.track() : () => undefined;
-  const again = async () => {
+  const again = async (failed?: Response) => {
     if (!quiet || quietPass > 0) return null;
+    // A 503 `schema_pending` is a settled answer (the tables are not there yet), not a restarting server.
+    if (failed && (await schemaPendingBody(failed))) return null;
     await pause(700, options.signal);
     return request<T>(path, { ...options, longPoll, timeoutMs, background: true }, renewed, 1);
   };
@@ -257,7 +273,7 @@ async function request<T>(
   try {
     if ([502, 503, 504].includes(res.status)) {
       try {
-        const retried = await again();
+        const retried = await again(res);
         if (retried) return retried;
       } catch (retryError) {
         if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;

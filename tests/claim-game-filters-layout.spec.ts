@@ -233,7 +233,8 @@ test("zero exact matches offers Reset rules", async ({ page }) => {
   await expect(page.locator(".cg-match-count")).toHaveText("0 match your rules");
   await expect(page.getByRole("heading", { name: "0 match your rules" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reset rules" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Show 2 near misses" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Closest picks (outside your Scout Rules)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide 2 near misses" })).toBeVisible();
   await page.locator(".cg-match-count").scrollIntoViewIfNeeded();
   await saveShot(page, "claim-game-filters-zero-390.png");
 });

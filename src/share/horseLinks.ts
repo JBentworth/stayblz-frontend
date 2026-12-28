@@ -21,6 +21,7 @@ import { horseImageUrl, money, racingSexLabel } from "../components/community/ap
 import { SHARE_ORIGIN, type ShareNetwork } from "./links";
 import { earningsLabel, parseCareerStats, parseHorsePhoto, parseStatsWindow, type HorseCareerStats, type HorsePhoto, type StatsWindow } from "./horseHistory";
 import { decodeHorseShareId, horseSharePagePath, isHorseShareId, parseRaceHorseShareId } from "./horseShareId";
+import { parsePedigreeLinks, type PedigreeLinks } from "./pedigreeLinks";
 
 const SAFE_TOKEN = /^[A-Za-z0-9._~-]{1,120}$/;
 export { decodeHorseShareId, horseSharePagePath, isHorseShareId, isRaceDataHorseShareId, parseRaceHorseShareId } from "./horseShareId";
@@ -37,6 +38,8 @@ export type HorseSharePreview = {
   sire: string;
   dam: string;
   damSire?: string;
+  /** Stored-first pedigree links from BE #458, when the response sent them. */
+  pedigreeLinks?: PedigreeLinks | null;
   trainer: string;
   photoUrl: string | null;
   photo: HorsePhoto | null;
@@ -249,6 +252,7 @@ export function previewFromShareId(raw: string): HorseSharePreview | null {
       trainer: text(body?.trainer),
       sire: text(body?.sire),
       dam: text(body?.dam),
+      damSire: text(body?.damSire),
       raceData: true,
       code,
       starts: num(body?.starts),
@@ -414,6 +418,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
     sire: text(horse.sire),
     dam: text(horse.dam),
     damSire: text(horse.damSire ?? horse.dam_sire),
+    pedigreeLinks: parsePedigreeLinks(root),
     trainer: text(horse.trainer),
     photoUrl: photo?.url ?? null,
     photo,
