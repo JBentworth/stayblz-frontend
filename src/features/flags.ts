@@ -90,6 +90,8 @@ export type FeatureFlags = {
   quickbooksImport: boolean;
   /** Reproduction and foaling. On when /api/features sends reproduction true or "on". A missing key stays off. */
   reproduction: boolean;
+  /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
+  stakesUpcomingPast: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -140,6 +142,7 @@ const OFF: FeatureFlags = {
   barnAssistant: false,
   quickbooksImport: false,
   reproduction: false,
+  stakesUpcomingPast: false,
 };
 
 function flagOn(value: unknown) {
@@ -258,6 +261,10 @@ function readFlags(body: unknown): FeatureFlags {
   next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
   next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
   next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
+  next.stakesUpcomingPast =
+    flagOn(source.stakesUpcomingPast) ||
+    flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
+    viteStakesUpcomingPastOn();
   return next;
 }
 
@@ -320,11 +327,25 @@ function viteCommunityHorseProfile1223On() {
   return String(import.meta.env.VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223 ?? "").trim() === "on";
 }
 
+/** Preview switch for Upcoming vs Past stakes. On only when the value is exactly `on`. */
+function viteStakesUpcomingPastOn() {
+  return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
-    writeStoredFeatureBody(body);
-    publish(readFlags(body));
+    let flags = readFlags(body);
+    if (!flags.stakesUpcomingPast) {
+      try {
+        const extra = await api.get<Record<string, unknown>>("/api/feature-flags", { background: true, cache: "reload" });
+        if (readFlags(extra).stakesUpcomingPast) flags = { ...flags, stakesUpcomingPast: true };
+      } catch {
+        /* /api/feature-flags is optional. A missing route leaves the flag off. */
+      }
+    }
+    writeStoredFeatureBody({ ...(body && typeof body === "object" ? body : {}), stakesUpcomingPast: flags.stakesUpcomingPast });
+    publish(flags);
     return cache as FeatureFlags;
   } catch (reason) {
     if (attempt < FEATURE_RETRY_MS.length) {
@@ -348,6 +369,7 @@ function fallbackFlags(): FeatureFlags {
     alertPromptPushFirst1223: viteAlertPromptPushFirst1223On(),
     searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
+    stakesUpcomingPast: viteStakesUpcomingPastOn(),
   };
 }
 
