@@ -170,7 +170,7 @@ test("Barn View grid, watch mode, wizard, and camera guide", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "AI Watch Mode" })).toBeVisible();
   await expect(page.getByText("AI Watch assists monitoring and does not replace physical checks or a foaling attendant.")).toHaveCount(1);
   await expect(page.getByText("Dr. Lee · vet@example.com · Vet")).toBeVisible();
-  await page.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("heading", { name: "Access & sharing" }).locator("..").getByRole("button", { name: "Remove" }).click();
   await expect.poll(() => posted.some((item) => item.path === `/api/barn-view/cameras/${cameraId}/grants/grant-1`)).toBe(true);
   await page.getByRole("button", { name: /Sick \/ Colic Watch/ }).click();
   await expect.poll(() => posted.some((item) => item.path.endsWith(`/${cameraId}`) && (item.body as { watchMode?: string; sampleIntervalSec?: number }).watchMode === "sick_colic")).toBe(true);
