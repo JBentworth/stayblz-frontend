@@ -1,3 +1,9 @@
+# SB-119 / SB-117 / SB-118 public FAQ sticky header and gradient text
+
+Before merge, main was 62af2fc8 (Pin Claim Game browser test clock to the Dec 27 fixture date, #508). After a squash-merge, git revert -m 1 <squash-sha> restores the transparent "questions." heading on /faq, the transparent "Read the race." footer text on public pages, and the see-through sticky header and phone category row on a scrolled /faq. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: 62af2fc84d5c2d3f917bbc9c1b8cff2847342410.
+
 # Claim Game browser tests pinned to their Dec 27 fixture date
 
 Before merge, main was c7566c9f. After a squash-merge, git revert -m 1 <squash-sha> removes the pinned page clock from tests/claim-game-gold-standard.spec.ts and tests/claim-game-rock-solid.spec.ts, so those three tests fail again on any day after Dec 27, 2026. Test-only; no site, schema, flag, or production data change.
