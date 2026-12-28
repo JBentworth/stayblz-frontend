@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+
+const SendHorseSheet = lazy(() => import("../handoff/SendHorseSheet"));
+const OwnerHandoffs = lazy(() => import("../handoff/OwnerHandoffs"));
 import { Link, useParams } from "react-router-dom";
 import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
@@ -85,6 +88,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const [loadingMore, setLoadingMore] = useState(false);
   const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [sendingHorse, setSendingHorse] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -274,6 +278,9 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                     </Link>
                   )}
                   {horse.mine && (
+                    <button type="button" className="cm-btn cm-btn-primary" onClick={() => setSendingHorse(true)}>Send horse</button>
+                  )}
+                  {horse.mine && (
                     <HorseChallengeNominate
                       horseId={horse.id}
                       horseName={horse.name}
@@ -320,6 +327,9 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                 <Link className="cm-btn" to={`/account/horses?edit=${horse.id}${horse.pendingChanges ? "&tab=owners" : ""}`}>
                   <Icon.Edit /> {horse.pendingChanges ? `Edit horse · ${horse.pendingChanges} to approve` : "Edit horse"}
                 </Link>
+              )}
+              {horse.mine && (
+                <button type="button" className="cm-btn cm-btn-primary" onClick={() => setSendingHorse(true)}>Send horse</button>
               )}
               {(horse.mine || barn?.canEdit) && (
                 <HorseChallengeNominate
@@ -556,6 +566,16 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         </aside>
       </div>
 
+      {horse && horse.mine && (
+        <Suspense fallback={null}>
+          <OwnerHandoffs horseId={horse.id} />
+        </Suspense>
+      )}
+      {horse && sendingHorse && (
+        <Suspense fallback={null}>
+          <SendHorseSheet horseId={horse.id} onClose={() => setSendingHorse(false)} />
+        </Suspense>
+      )}
       {viewer !== null && <HorseViewer horseId={horse.id} name={horse.name} initial={[]} startId={viewer} onClose={() => setViewer(null)} />}
       {sharing && (
         <HorseShareSheet

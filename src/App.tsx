@@ -104,6 +104,8 @@ const CarePage = page(() => import("./care/CarePage"));
 const InvitesPage = page(() => import("./care/InvitesPage"));
 const InvitePage = page(() => import("./care/InvitePage"));
 const ClientInvitePage = page(() => import("./pages/ClientInvite"));
+const HandoffClaimPage = page(() => import("./pages/HandoffClaim"));
+const HorsesInMyCarePage = page(() => import("./pages/HorsesInMyCare"));
 const Auctions = page(() => import("./pages/Auctions"));
 const CatalogPage = page(() => import("./components/auction/CatalogPage"));
 const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
@@ -387,6 +389,7 @@ export default function App() {
         <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
+        <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
@@ -456,8 +459,10 @@ export default function App() {
         <Route path="/nominations/races/:raceId" element={<NominationsOn><NominationRace /></NominationsOn>} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />
+        <Route path="/horses-in-my-care" element={<HorsesInMyCarePage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
+        <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
