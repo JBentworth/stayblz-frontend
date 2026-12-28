@@ -60,6 +60,7 @@ async function signedIn(page: Page) {
     if (path === "/api/workspace/billing/bank/accounts") return json({ categories: [], items: [], accounts: [], horses: [], loginRequired: false });
     if (path === "/api/workspace/billing/bank/transactions") return json({ transactions: [] });
     if (path === "/api/workspace/billing/bank/profit") return json({ incomeCents: 0, expenseCents: 0, netCents: 0, months: [], expenses: [], horses: [] });
+    if (path === "/api/workspace/billing/quickbooks/status") return json({ onlineConfigured: true });
     if (path === "/api/workspace/billing/assistant") {
       return json({
         name: "Anna",
@@ -159,9 +160,9 @@ test("QuickBooks card keeps Connect and Upload on a spaced action row", async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
   const card = page.locator(".qb-import");
-  await expect(card.getByRole("heading", { name: "Move over from QuickBooks" })).toBeVisible();
-  const connect = card.getByRole("button", { name: "Connect QuickBooks" });
-  const upload = card.getByText("Upload Desktop export");
+  await expect(card.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
+  const connect = card.getByRole("button", { name: "Connect QuickBooks Online" });
+  const upload = card.getByText("Upload file");
   await expect(connect).toBeVisible();
   await expect(upload).toBeVisible();
   const connectBox = await connect.boundingBox();
