@@ -8,7 +8,7 @@
   border-radius: 18px;
   background: var(--gx-bg-solid, #fff);
 }
-.gx-shell:has(.as-page) .ai-ask {
+body:has(.as-page) .ai-ask {
   width: 48px;
   min-width: 48px;
   height: 48px;

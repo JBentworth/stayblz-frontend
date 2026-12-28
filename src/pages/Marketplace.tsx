@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
@@ -309,6 +310,9 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
   const [actionError, setActionError] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [phoneFilters, setPhoneFilters] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches,
+  );
   const [view, setView] = useState<View>(() => {
     try {
       return localStorage.getItem("stayblz.marketView") === "list" ? "list" : "grid";
@@ -343,6 +347,14 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
     return () => window.clearTimeout(timer);
   }, [location]);
 
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 900px)");
+    const sync = () => setPhoneFilters(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   // The phone filter sheet closes with Escape and stops the page behind it from scrolling.
   useEffect(() => {
     if (!showFilters) return;
@@ -350,10 +362,15 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
     document.addEventListener("keydown", onKey);
     const small = window.matchMedia("(max-width: 900px)").matches;
     const prev = document.body.style.overflow;
-    if (small) document.body.style.overflow = "hidden";
+    const prevHtml = document.documentElement.style.overflow;
+    if (small) {
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    }
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      document.documentElement.style.overflow = prevHtml;
     };
   }, [showFilters]);
 
@@ -786,10 +803,24 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
       )}
 
       <div className="mp-layout">
-        {showFilters && (
-          <button type="button" className="mp-scrim" aria-label="Close filters" tabIndex={-1} onClick={() => setShowFilters(false)} />
-        )}
-        {filterPanel}
+        {phoneFilters
+          ? createPortal(
+              <div className="mp-filter-layer gx-layer">
+                {showFilters && (
+                  <button type="button" className="mp-scrim" aria-label="Close filters" tabIndex={-1} onClick={() => setShowFilters(false)} />
+                )}
+                {filterPanel}
+              </div>,
+              document.body,
+            )
+          : (
+            <>
+              {showFilters && (
+                <button type="button" className="mp-scrim" aria-label="Close filters" tabIndex={-1} onClick={() => setShowFilters(false)} />
+              )}
+              {filterPanel}
+            </>
+          )}
 
         <section className="mp-results" aria-label="Horses for sale" aria-busy={loading}>
           {loading && !listings.length ? (

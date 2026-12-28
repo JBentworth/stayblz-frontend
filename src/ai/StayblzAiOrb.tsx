@@ -216,27 +216,6 @@ export default function StayblzAiOrb() {
   }, [annaStatus, pathname, personaAnna]);
 
   const hide = hiddenPath(pathname, search) || !!ai.drawer;
-  const [dockSlot, setDockSlot] = useState<HTMLElement | null>(null);
-
-  useLayoutEffect(() => {
-    if (!barnOffice || hide) {
-      setDockSlot(null);
-      return;
-    }
-    const media = window.matchMedia("(max-width: 640px)");
-    const sync = () => {
-      const slot = media.matches ? document.querySelector<HTMLElement>("[data-barn-orb-slot]") : null;
-      setDockSlot((current) => (current === slot ? current : slot));
-    };
-    sync();
-    media.addEventListener("change", sync);
-    const observer = new MutationObserver(sync);
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => {
-      media.removeEventListener("change", sync);
-      observer.disconnect();
-    };
-  }, [barnOffice, hide, pathname]);
 
   const mergeReminders = useCallback((server: AssistantReminder[], local: AssistantReminder[]) => {
     const extras = local.filter((item) => keepReminderIds.current.has(item.id) && !server.some((row) => row.id === item.id));
@@ -1252,7 +1231,7 @@ export default function StayblzAiOrb() {
   const launcher = (
     <button
       type="button"
-      className={`ai-ask ai-orb is-compact is-${state}${dockSlot ? " is-docked" : ""}`}
+      className={`ai-ask ai-orb is-compact is-${state}`}
       aria-label="Ask Stayblz AI"
       aria-expanded={open}
       onClick={() => {
@@ -1291,7 +1270,7 @@ export default function StayblzAiOrb() {
 
   return (
     <>
-      {dockSlot ? createPortal(launcher, dockSlot) : launcher}
+      {createPortal(launcher, document.body)}
 
       {open
         ? createPortal(
