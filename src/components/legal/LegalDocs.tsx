@@ -1,6 +1,18 @@
+import type { ReactNode } from "react";
 import { privacy, terms, type LegalSection } from "../../content/legal";
+import { SUPPORT_EMAIL } from "../../content/compliance";
 
 export type LegalKind = "terms" | "privacy" | "all";
+
+function withEmailLinks(text: string): ReactNode {
+  const bits = text.split(SUPPORT_EMAIL);
+  if (bits.length === 1) return text;
+  return bits.flatMap((bit, i) =>
+    i < bits.length - 1
+      ? [bit, <a key={`${SUPPORT_EMAIL}-${i}`} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>]
+      : [bit],
+  );
+}
 
 export const legalDocs = (kind: LegalKind): { key: "terms" | "privacy"; title: string; sections: LegalSection[] }[] =>
   [
@@ -33,7 +45,7 @@ export default function LegalDocs({ kind, idPrefix = "" }: { kind: LegalKind; id
                 <h2 id={`${idPrefix}${section.id}-h`}>{section.heading}</h2>
               )}
               {section.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
+                <p key={paragraph}>{withEmailLinks(paragraph)}</p>
               ))}
             </section>
           ))}

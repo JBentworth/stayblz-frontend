@@ -5,7 +5,8 @@
 export const TERMS_VERSION = "2026-12-03";
 // 25 December 2026: Terms of Service expanded with intellectual-property, anti-copying, anti-bot,
 // internal-use, enforcement, disclaimer, and contact sections. Version bump waits on the backend.
-export const TERMS_UPDATED = "25 December 2026";
+// 28 December 2026: contact email and public account-deletion page added for store listings.
+export const TERMS_UPDATED = "28 December 2026";
 
 export interface LegalSection {
   id: string;
@@ -122,7 +123,7 @@ export const terms: LegalSection[] = [
     paragraphs: [
       "We may investigate suspected breaches of these terms, including copying, knock-off products, bots, scraping, and unauthorised export of internal screens or data.",
       "We may suspend or close accounts, block access, remove content, or take other action if you break these terms, put other members at risk, or threaten the security or integrity of Stayblz. We may do this with or without notice where the law allows.",
-      "You can stop using Stayblz at any time. To close your account, contact us and we'll remove it. Terms that by their nature should survive, including ownership, prohibited copying and automation, disclaimers, and limits of liability, continue after your access ends.",
+      "You can stop using Stayblz at any time. To close your account, email Stayblz LLC at jason@stayblz.com from the address on the account, or follow the steps at https://stayblz-app.com/delete-account, and we'll remove it. Terms that by their nature should survive, including ownership, prohibited copying and automation, disclaimers, and limits of liability, continue after your access ends.",
     ],
   },
   {
@@ -146,8 +147,8 @@ export const terms: LegalSection[] = [
     id: "contact",
     heading: "Contact",
     paragraphs: [
-      "Questions about these Terms of Service or the Privacy Notice: start with Help & FAQ on Stayblz at https://stayblz-app.com/faq, or use the contact options on your Stayblz account.",
-      "Stayblz is the racing ledger at https://stayblz-app.com. These terms are the rules for using that service, on the public website and inside the signed-in app.",
+      "Questions about these Terms of Service or the Privacy Notice: email Stayblz LLC at jason@stayblz.com, start with Help & FAQ on Stayblz at https://stayblz-app.com/faq, or open Support at https://stayblz-app.com/support.",
+      "Stayblz is the racing ledger at https://stayblz-app.com, operated by Stayblz LLC. These terms are the rules for using that service, on the public website and inside the signed-in app.",
     ],
   },
 ];
@@ -193,7 +194,15 @@ export const privacy: LegalSection[] = [
     heading: "Your choices",
     paragraphs: [
       "You can view and edit your profile and settings on your Account page, and turn update emails on or off.",
-      "Contact us to get a copy of your data or to have your account and data removed.",
+      "Contact us at jason@stayblz.com to get a copy of your data or to have your account and data removed. The public steps for deleting a Stayblz account are at https://stayblz-app.com/delete-account.",
+    ],
+  },
+  {
+    id: "privacy-contact",
+    heading: "Contact",
+    paragraphs: [
+      "Questions about this Privacy Notice, your personal data, or a Stayblz account: email Stayblz LLC at jason@stayblz.com, start with Help & FAQ at https://stayblz-app.com/faq, or open Support at https://stayblz-app.com/support.",
+      "Stayblz is the racing ledger at https://stayblz-app.com, operated by Stayblz LLC.",
     ],
   },
 ];
