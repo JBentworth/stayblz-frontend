@@ -13,7 +13,7 @@ import {
   type StayblzTrainerMatch,
   type TrainerCardPayload,
   type TrainerStatBlock,
-} from "./trainerCard";
+} from "./trainerCardRules";
 
 function StatGrid({ label, stats }: { label: string; stats: TrainerStatBlock | null }) {
   if (!stats) return null;

@@ -3,7 +3,7 @@
  * A missing field stays blank. Nothing here invents a runner, a black-type line, or a vet check.
  */
 import { fmtDateTime, fmtDay, fmtDayOrDate, fmtTime } from "../appTime";
-import { parseInlineTrainerMeta, type StayblzTrainerMatch, type TrainerStatBlock } from "./trainerCard";
+import { parseInlineTrainerMeta, type StayblzTrainerMatch, type TrainerStatBlock } from "./trainerCardRules";
 import {
   LEGACY_FACTORS,
   STAYBLZ_FACTORS,

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ClaimEntry } from "./parse";
 import { profileHref } from "./parse";
 import TrainerCard from "./TrainerCard";
-import { claimHorseFromEntry, inlineTrackStat } from "./trainerCard";
+import { claimHorseFromEntry, inlineTrackStat } from "./trainerCardRules";
 
 export default function TrainerLine({
   entry,

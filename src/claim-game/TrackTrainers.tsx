@@ -13,7 +13,7 @@ import {
   type ClaimRequestHorse,
   type TrackTrainerRow,
   type TrackTrainersPayload,
-} from "./trainerCard";
+} from "./trainerCardRules";
 import { startTrainerChat } from "./trainerChat";
 
 const cache = new Map<string, Promise<TrackTrainersPayload | null>>();

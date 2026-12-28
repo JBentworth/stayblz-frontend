@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import TrackTrainers from "./TrackTrainers";
 import TrainerLine from "./TrainerLine";
-import { claimHorseFromEntry } from "./trainerCard";
+import { claimHorseFromEntry } from "./trainerCardRules";
 import { AuctionSales, BlackTypeBlock, UpcomingRace, ValueMeter, claimPill } from "./PickCard";
 import { breedingUpsideBadge, identityMeta, profileHref } from "./parse";
 import {
@@ -13,7 +13,7 @@ import {
   targetSnapshotRows,
   targetWhyPills,
   targetWhySummary,
-} from "./targetCard";
+} from "./targetCardRules";
 import type { PipelineStatus, WatchItem } from "./parse";
 
 const TARGET_STATUSES: { status: PipelineStatus; label: string }[] = [

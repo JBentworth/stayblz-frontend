@@ -11,7 +11,7 @@ import {
   targetRecordLine,
   targetSexAge,
   targetSnapshotRows,
-} from "../src/claim-game/targetCard.ts";
+} from "../src/claim-game/targetCardRules.ts";
 
 const rich = {
   id: "watch-uuid",

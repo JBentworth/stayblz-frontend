@@ -11,7 +11,7 @@ import {
   parseTrainerCard,
   parseTrainerStats,
   trainerStatLine,
-} from "../src/claim-game/trainerCard.ts";
+} from "../src/claim-game/trainerCardRules.ts";
 
 const stats = {
   starts: 3,
