@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { horseFieldHref } from "../components/community/horseField";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type Suggestion, type Suggestions } from "./api";
 import { suggestionReason } from "./format";
+import { inStakeWindow } from "./stakeWindow";
 import { LoadState, OfficialFormLink } from "./ui";
 import "./nominations.css";
 
@@ -123,6 +125,7 @@ function SuggestionGroup({
 
 /** Eligible races, plus an Eligibility unclear group that stays visible. */
 export default function SuggestedRaces({ horseId, horseName }: { horseId: string; horseName: string }) {
+  const splitOn = useFeatures().stakesUpcomingPast;
   const [data, setData] = useState<Suggestions | null>(null);
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState("");
@@ -148,7 +151,9 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
 
   if (hidden) return null;
   const missing = (data?.gaps ?? []).filter((gap) => gap.field === "breed" || gap.field === "sex" || gap.field === "foaledYear" || gap.field === "foalYear");
-  const empty = data && !missing.length && data.eligible.length === 0 && data.unclear.length === 0;
+  const eligible = (data?.eligible ?? []).filter((item) => !splitOn || inStakeWindow(item, "upcoming"));
+  const unclear = (data?.unclear ?? []).filter((item) => !splitOn || inStakeWindow(item, "upcoming"));
+  const empty = data && !missing.length && eligible.length === 0 && unclear.length === 0;
 
   return (
     <section className="nom nom-section cm-card gx-glass" id="suggested-races" aria-labelledby="nom-suggest-title">
@@ -168,28 +173,28 @@ export default function SuggestedRaces({ horseId, horseName }: { horseId: string
       {empty && (
         <p className="nom-lead">No race suggestions yet. Open the calendar and point {horseName} at a race yourself.</p>
       )}
-      {data && !missing.length && data.eligible.length > 0 && (
+      {data && !missing.length && eligible.length > 0 && (
         <SuggestionGroup
           title="Eligible"
-          items={data.eligible}
+          items={eligible}
           keepFixes={false}
           horseId={horseId}
           pointed={pointed}
           onPoint={(id) => setPointed((list) => [...list, id])}
         />
       )}
-      {data && !missing.length && data.unclear.length > 0 && (
+      {data && !missing.length && unclear.length > 0 && (
         <SuggestionGroup
           title="Eligibility unclear"
           note="These stay listed. A missing profile detail is one tap away."
-          items={data.unclear}
+          items={unclear}
           keepFixes
           horseId={horseId}
           pointed={pointed}
           onPoint={(id) => setPointed((list) => [...list, id])}
         />
       )}
-      {data && !missing.length && data.eligible.length === 0 && data.unclear.length > 0 && (
+      {data && !missing.length && eligible.length === 0 && unclear.length > 0 && (
         <p className="nom-lead">Nothing is a clear fit until the missing detail is on the profile.</p>
       )}
     </section>
