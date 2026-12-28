@@ -488,3 +488,8 @@ export function entryScore(entry: ClaimEntry): number | null {
   if (entry.valueScore != null && entry.valueScore >= 0 && entry.valueScore <= 100) return entry.valueScore;
   return null;
 }
+
+/** My Targets shows only flags that are true. Empty `No` / `—` rows stay off the card. */
+export function populatedBlackTypeRows(entry: ClaimEntry): BlackTypeRow[] {
+  return blackTypeRows(entry).filter((row) => row.value === true);
+}

@@ -9,6 +9,7 @@ import { validateRealPersonName } from "../../realPersonName";
 import type { User } from "../../types";
 import ProfileNudge from "../account/ProfileNudge";
 import { community } from "../community/api";
+import { inviteCardJoinUrl } from "../../invite/memberInvite";
 import { dismissChecklist, loadGrowth, markVisit, type ChecklistStep, type GrowthSnapshot, type VisitItem } from "./growthApi";
 import { AlertsSheet, FollowHorseSheet } from "./OnboardingSheets";
 import {
@@ -388,7 +389,7 @@ export function InviteShareCard() {
     return () => controller.abort();
   }, [user?.id]);
 
-  const url = data?.inviteUrl ? (data.inviteUrl.startsWith("http") ? data.inviteUrl : `${window.location.origin}${data.inviteUrl}`) : "";
+  const url = data?.inviteUrl ? inviteCardJoinUrl(data.inviteUrl, window.location.origin) : "";
   const joined = data?.joined;
 
   async function copy() {

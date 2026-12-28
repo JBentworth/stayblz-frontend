@@ -29,7 +29,7 @@ async function mock(page: Page, options: { pushFirst?: boolean; horseName?: stri
   await page.route("**/api/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/me" || path === "/api/auth/refresh" || path === "/api/auth/session") return route.fulfill({ json: { user: member } });
     if (path === "/api/features") return route.fulfill({ json: { alertSettings: true, alertPromptPushFirst1223: !!options.pushFirst } });
     if (path === "/api/notifications/settings") {
       return route.fulfill({
@@ -75,15 +75,19 @@ async function mock(page: Page, options: { pushFirst?: boolean; horseName?: stri
   return opened;
 }
 
-test("alert settings shows category toggles, quiet hours, and a coming-soon phone field", async ({ page }) => {
+test("alert settings shows category toggles, quiet hours, and the SMS opt-in", async ({ page }) => {
   await mock(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/settings/notifications");
-  await expect(page.getByRole("heading", { name: "Alert settings" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Alert settings" })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText("Live racing")).toBeVisible();
   await expect(page.getByText("Your week on Stayblz")).toBeVisible();
-  await expect(page.getByLabel("Mobile number")).toBeDisabled();
-  await expect(page.getByText("Phone verification is coming soon.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Text message" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Mobile number" })).toBeEnabled();
+  await expect(page.getByRole("checkbox", { name: /I agree to receive Stayblz alert texts/ })).not.toBeChecked();
+  await expect(page.getByText(/HELP for help/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Privacy Policy" }).first()).toHaveAttribute("href", "/privacy");
+  await expect(page.getByRole("link", { name: "Terms of Service" }).first()).toHaveAttribute("href", "/terms");
   await expect(page.getByRole("switch", { name: "Live racing" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("switch", { name: "Email" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: "Turn on alerts" })).toBeVisible();

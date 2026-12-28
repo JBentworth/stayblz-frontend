@@ -3,6 +3,7 @@
  * A missing field stays blank. Nothing here invents a runner, a black-type line, or a vet check.
  */
 import { fmtDateTime, fmtDay, fmtDayOrDate, fmtTime } from "../appTime";
+import { parseInlineTrainerMeta, type StayblzTrainerMatch, type TrainerStatBlock } from "./trainerCardRules";
 import {
   LEGACY_FACTORS,
   STAYBLZ_FACTORS,
@@ -186,9 +187,13 @@ export type ClaimEntry = {
   age: number | null;
   /** Short sex word, such as Colt. Blank when the payload did not send a sex. */
   sexLabel: string;
+  /** Combined sex and age, such as `Filly — 4yo`. Blank when the payload omitted it. */
+  sexAgeLabel: string;
   breeding: BreedingKind;
   /** In-app path, including the follow prompt, when the payload sent a Stayblz profile. */
   profilePath: string;
+  /** Equibase horse profile URL from the row or scout brief. Blank when none was sent. */
+  equibaseUrl: string;
   /** Null when the board did not say whether the horse has black type. */
   ownBlackType: boolean | null;
   ownBlackTypeText: string;
@@ -229,6 +234,10 @@ export type ClaimEntry = {
   /** False when the report says the layoff was not checked. */
   layoffChecked: boolean | null;
   trainer: string;
+  /** Stored trainer starts at this track. Null when the payload omitted the field. */
+  trainerTrackStats: TrainerStatBlock | null;
+  trainerStayblzMatched: boolean;
+  trainerStayblz: StayblzTrainerMatch | null;
   jockey: string;
   owner: string;
   morningLine: string;
@@ -1104,8 +1113,10 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     scoutBrief,
     age: facts.age,
     sexLabel: facts.sexLabel,
+    sexAgeLabel: pick(flat, ["sexAgeLabel", "sex_age_label"]),
     breeding: facts.breeding,
     profilePath: facts.profilePath,
+    equibaseUrl: httpUrl(flat.equibaseUrl ?? flat.equibase_url) || scoutBrief?.equibaseUrl || "",
     ownBlackType: facts.ownBlackType,
     ownBlackTypeText: facts.ownBlackTypeText,
     damBlackType: facts.damBlackType,
@@ -1132,6 +1143,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     vetListChecked: facts.vetListChecked,
     layoffChecked: facts.layoffChecked,
     trainer: facts.trainer,
+    ...parseInlineTrainerMeta({ ...obj, ...flat }),
     tierLabel: facts.tierLabel,
     valueEntryId,
     standoutRank: facts.standoutRank,
@@ -1569,6 +1581,9 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         briefId: pick.briefId || item.entry.briefId,
         scoutBrief: pick.scoutBrief ?? item.entry.scoutBrief,
         status: item.entry.status && item.entry.status !== "new" ? item.entry.status : pick.status,
+        trainerTrackStats: item.entry.trainerTrackStats ?? pick.trainerTrackStats,
+        trainerStayblzMatched: item.entry.trainerStayblzMatched || pick.trainerStayblzMatched,
+        trainerStayblz: item.entry.trainerStayblz ?? pick.trainerStayblz,
         ownBlackType: mergeBlackTypeFlag(pick.ownBlackType, item.entry.ownBlackType),
         ownBlackTypeText: pick.ownBlackTypeText || item.entry.ownBlackTypeText,
         damBlackType: mergeBlackTypeFlag(pick.damBlackType, item.entry.damBlackType),
@@ -1893,6 +1908,9 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (!next.photo && extra.photo) next.photo = extra.photo;
   if (!next.whyValue) next.whyValue = extra.whyValue;
   if (!next.profilePath) next.profilePath = extra.profilePath;
+  if (!next.trainerTrackStats && extra.trainerTrackStats) next.trainerTrackStats = extra.trainerTrackStats;
+  if (!next.trainerStayblzMatched && extra.trainerStayblzMatched) next.trainerStayblzMatched = extra.trainerStayblzMatched;
+  if (!next.trainerStayblz && extra.trainerStayblz) next.trainerStayblz = extra.trainerStayblz;
   if (next.age == null) next.age = extra.age;
   if (!next.sex) next.sex = extra.sex;
   if (!next.breeding) next.breeding = extra.breeding;
@@ -2581,8 +2599,10 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     scoutBrief: readBrief(obj.scoutBrief ?? obj.scout_brief ?? obj, ["id", "briefId", "brief_id", "scoutBriefId", "scout_brief_id"]),
     age: null,
     sexLabel: "",
+    sexAgeLabel: "",
     breeding: "",
     profilePath: "",
+    equibaseUrl: "",
     ownBlackType: null,
     ownBlackTypeText: "",
     damBlackType: null,
@@ -2611,6 +2631,9 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     vetListChecked: null,
     layoffChecked: null,
     trainer: "",
+    trainerTrackStats: null,
+    trainerStayblzMatched: false,
+    trainerStayblz: null,
     jockey: "",
     owner: "",
     morningLine: "",
@@ -2685,7 +2708,7 @@ export function parseWatchItem(value: unknown): WatchItem | null {
 
 export function parseWatchlist(value: unknown): WatchItem[] | null {
   const obj = record(value);
-  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.horses ?? obj.entries : null;
+  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.targets ?? obj.horses ?? obj.entries : null;
   if (!Array.isArray(list)) return null;
   return list.flatMap((item) => {
     const row = record(item);

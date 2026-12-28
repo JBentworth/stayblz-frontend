@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   STALLION_PRICING_DISCLAIMER,
   STALLION_PRICING_DISCLAIMER_COMPACT,
-} from "../src/components/stallions/stallionPricingDisclaimer.ts";
+} from "../src/components/stallions/stallionPricingDisclaimerRules.ts";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
 const ID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

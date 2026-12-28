@@ -114,7 +114,7 @@ test("ff_ horse Open Graph tags are website cards a crawler can read", () => {
   expect(html).toContain(`property="og:url" content="${CLEAN}"`);
   expect(html).toContain('name="twitter:card"');
   expect(html).toContain('name="twitter:title" content="Chiringo on Stayblz"');
-  expect(html).not.toContain("horse racing, horses and stables in one place");
+  expect(html).not.toContain("Horse Racing, Horses, and Stables in One Place");
   expect(readFileSync("middleware.ts", "utf8")).toContain('"/h/:id"');
 });
 

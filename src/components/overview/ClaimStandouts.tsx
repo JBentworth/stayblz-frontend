@@ -1,15 +1,22 @@
 import { Link } from "react-router-dom";
+import { useAuth } from "../../auth";
 import { claimApi } from "../../claim-game/api";
 import { type ClaimEntry, type ClaimStatus } from "../../claim-game/parse";
 import { DEFAULT_SCOUT_RULES } from "../../claim-game/scoutRules";
 import { useTimedLoad } from "../load/useTimedLoad";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import {
+  CLAIM_STANDOUTS_TIMEOUT_MS,
+  claimStandoutsLoadKey,
+  showClaimStandoutsLoading,
+} from "./claimStandoutsLoad";
 
 type StandoutsLoad = { status: ClaimStatus | null; rows: ClaimEntry[] };
 
 export default function ClaimStandouts() {
+  const { restoring } = useAuth();
   const load = useTimedLoad<StandoutsLoad>(
-    "overview-claim-standouts",
+    claimStandoutsLoadKey(restoring),
     async (signal) => {
       const statusWait = claimApi.status(signal);
       const picksWait = claimApi.picks(20, DEFAULT_SCOUT_RULES, signal, undefined, { background: true });
@@ -21,9 +28,10 @@ export default function ClaimStandouts() {
       return { status: next, rows: (weekly?.picks ?? []).slice(0, 3) };
     },
     [],
+    CLAIM_STANDOUTS_TIMEOUT_MS,
   );
 
-  if (load.loading && !load.data) {
+  if (showClaimStandoutsLoading(restoring, load.loading, !!load.data, !!load.error)) {
     return (
       <p className="gd-empty" role="status">
         Loading Claim Game…

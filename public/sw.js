@@ -252,6 +252,8 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js") return;
   // The Status page's speed check times these over the real network: never answer them from a saved copy.
   if (url.pathname.startsWith("/speed/")) return;
+  // Challenge explainer video uses Range requests; Cache Storage must not swallow those.
+  if (url.pathname.startsWith("/media/")) return;
   // pdf.js worker: always take the network copy so a deploy cannot leave Step 9 on a stale worker.
   if (url.pathname === "/pdf.worker.min.mjs") {
     event.respondWith(fetch(request, { cache: "no-store" }).catch(() => caches.match(request).then((cached) => cached || Response.error())));

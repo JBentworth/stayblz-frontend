@@ -1,7 +1,7 @@
 import {
   STALLION_PRICING_DISCLAIMER,
   STALLION_PRICING_DISCLAIMER_COMPACT,
-} from "./stallionPricingDisclaimer";
+} from "./stallionPricingDisclaimerRules";
 
 type Variant = "full" | "banner" | "compact";
 

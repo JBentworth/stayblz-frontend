@@ -155,14 +155,14 @@ export default function W9PayoutReadiness({
         <span className={`sq-pill sq-pill-${w9Status.tone}`}>{w9Ready ? "W-9 on file" : w9Status.text}</span>
       </li>
       <li>
-        <span>Stripe payout setup</span>
-        <span className={`sq-pill sq-pill-${checklistTone(stripeReady)}`}>{stripeReady ? "Ready" : "Setup needed"}</span>
+        <span>Challenge payout onboarding</span>
+        <span className={`sq-pill sq-pill-${checklistTone(stripeReady)}`}>{stripeReady ? "Ready" : "Setup pending"}</span>
       </li>
     </ol>
     <section className="sq-panel sq-w9-panel" aria-label="Payout Readiness and W-9 Tax Form">
       <h2>Payout Readiness & W-9 Tax Form</h2>
       <p className="sq-pool-sub">
-        Related parties — owners, breeders, stallion owners and farms, trainers, and jockeys — complete ownership verification, a W-9, and Stripe payout setup before awards can leave hold.
+        Related parties — owners, breeders, stallion owners and farms, trainers, and jockeys — complete ownership verification, a W-9, and Challenge payout onboarding before awards can leave hold. Challenge Stripe stays in test mode, so this setup is separate from Barn Office Connect.
       </p>
       {error ? <p className="sq-error">{error}</p> : null}
       {w9 && w9.status !== "rejected" ? (

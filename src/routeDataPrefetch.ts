@@ -4,6 +4,13 @@
  */
 import { api } from "./api";
 import { cachedUserSnapshot } from "./sessionHint";
+import { lastKnownFeatures } from "./features/flags";
+import { todayISO } from "./components/racing/format";
+import {
+  STAYBLZ_DATA_MEETINGS_TIMEOUT_MS,
+  STAYBLZ_DATA_STATUS_TIMEOUT_MS,
+  buildDefaultMeetingsPrefetchPath,
+} from "./components/stayblz-data/stayblzDataLoad";
 
 const started = new Map<string, number>();
 const PREFETCH_TTL_MS = 4_000;
@@ -128,6 +135,22 @@ export function prefetchRouteData(href: string) {
       if (params.get("tab") === "entries") {
         void api.get("/api/claim-game/board?days=14&limit=15&offset=0&sort=hottest", { priority: "high" }).catch(() => undefined);
       }
+    });
+    return;
+  }
+
+  if (path === "/stayblz-data" || path.startsWith("/stayblz-data/")) {
+    if (!cachedUserSnapshot()) return;
+    const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+    const tab = params.get("tab");
+    const isDefaultMeetings = (!tab || tab === "meeting" || tab === "races" || tab === "formfav") && params.get("ff") !== "stats" && params.get("view") !== "results";
+    if (!isDefaultMeetings) return;
+    if (params.get("from") || params.get("to") || params.get("codes") || params.get("tz") || params.get("country")) return;
+    const entriesAhead = Boolean(lastKnownFeatures()?.entriesAhead);
+    const meetingsPath = buildDefaultMeetingsPrefetchPath(todayISO(), entriesAhead);
+    once(`stayblz-data:${meetingsPath}`, () => {
+      void api.get("/api/stayblz-data/formfav/status", { timeoutMs: STAYBLZ_DATA_STATUS_TIMEOUT_MS, background: true }).catch(() => undefined);
+      void api.get(meetingsPath, { timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, background: true }).catch(() => undefined);
     });
     return;
   }

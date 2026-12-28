@@ -1765,3 +1765,78 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     font-size: 12px;
   }
 }
+
+/* SB-083: on phones the invoice lines table is wider than the card, and the AMOUNT column sat off to the right
+   inside a sideways scroll nobody could see. Each line becomes a small block instead: the description on top,
+   then Horse / Qty / Price / Share / Amount as labelled rows, so Amount is always on screen. Screen only: print keeps the table. */
+@media screen and (max-width: 599px) {
+  .bl-invoice .bl-table-wrap {
+    overflow-x: visible;
+  }
+  .bl-invoice .bl-lines,
+  .bl-invoice .bl-lines tbody,
+  .bl-invoice .bl-lines tr,
+  .bl-invoice .bl-lines td {
+    display: block;
+    width: auto;
+  }
+  .bl-invoice .bl-lines thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .bl-invoice .bl-lines tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--gx-border);
+  }
+  .bl-invoice .bl-lines tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .bl-invoice .bl-lines td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .bl-invoice .bl-lines td:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+  .bl-invoice .bl-lines td[data-label] {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .bl-invoice .bl-lines td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    text-align: left;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gx-muted);
+  }
+  .bl-invoice .bl-lines td[data-label="Amount"] {
+    font-weight: 700;
+    color: var(--gx-text);
+  }
+}
+
+/* SB-083: "Send invoice by text" when the client has no phone number. */
+.bl-invoice-actions .btn.is-no-phone:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.bl-invoice-actions .bl-sms-no-phone {
+  flex-basis: 100%;
+  margin: 0;
+}

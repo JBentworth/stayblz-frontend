@@ -5,7 +5,8 @@ import "../../care/care.css";
 import "./community-horse.css";
 import type { CommunityHorseView } from "./communityHorseModel";
 import AboutTheSire from "./AboutTheSire";
-import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import HorsePedigreeLine, { PedigreeFactValue } from "../../horses/HorsePedigreeLine";
+import type { PedigreeHrefs } from "../../share/pedigreeLinks";
 
 export default function CommunityHorseProfile({
   view,
@@ -13,12 +14,15 @@ export default function CommunityHorseProfile({
   banner,
   loading = false,
   racePending = false,
+  pedigreeLinks,
 }: {
   view: CommunityHorseView | null;
   actions?: ReactNode;
   banner?: ReactNode;
   loading?: boolean;
   racePending?: boolean;
+  /** Public /h pages pass links so Sire, Dam, and Dam's Sire open their own pages. */
+  pedigreeLinks?: PedigreeHrefs | null;
 }) {
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState<string | null>(null);
@@ -79,7 +83,7 @@ export default function CommunityHorseProfile({
           <div className="cm-horse-title">
             <h1>{view.name}</h1>
           </div>
-          <HorsePedigreeLine horse={view} wrap />
+          <HorsePedigreeLine horse={view} links={pedigreeLinks} wrap />
           {view.subtitle ? <p className="cm-horse-sub">{view.subtitle}</p> : null}
           {actions ? <div className="ch-actions">{actions}</div> : null}
           <p className="care-badge is-muted">Unverified</p>
@@ -146,7 +150,20 @@ export default function CommunityHorseProfile({
           <h2>Details</h2>
           <dl className="cm-facts">
             {view.facts.map((fact) => (
-              <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>
+                  {pedigreeLinks && (fact.label === "Sire" || fact.label === "Dam" || fact.label === "Dam Sire") ? (
+                    <PedigreeFactValue
+                      value={fact.value}
+                      href={fact.label === "Sire" ? pedigreeLinks.sire : fact.label === "Dam" ? pedigreeLinks.dam : pedigreeLinks.damSire}
+                      label={fact.label === "Dam Sire" ? "Dam's sire" : fact.label}
+                    />
+                  ) : (
+                    fact.value
+                  )}
+                </dd>
+              </div>
             ))}
           </dl>
         </section>

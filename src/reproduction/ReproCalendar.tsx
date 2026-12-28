@@ -12,6 +12,7 @@ import {
 } from "./calendarEvents";
 import { formatDay, formatDays } from "./dates";
 import ReproSheet from "./ReproSheet";
+import type { RecipIdentity } from "./recipLabel";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -27,10 +28,12 @@ export default function ReproCalendar({
   kind,
   events,
   today,
+  onViewMare,
 }: {
   kind: "breeding" | "foaling";
   events: ReproCalEvent[];
   today: string;
+  onViewMare?: (horseId: string, recip?: RecipIdentity | null) => void;
 }) {
   const breeding = kind === "breeding";
   const [month, setMonth] = useState(() => today.slice(0, 7));
@@ -226,7 +229,11 @@ export default function ReproCalendar({
             ))}
           </div>
           <div className="rp-actions">
-            <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>Open mare</Link>
+            {onViewMare ? (
+              <button type="button" className="rp-btn is-primary" onClick={() => onViewMare(open.mareId)}>View Mare</button>
+            ) : (
+              <Link className="rp-btn is-primary" to={`/workspace/reproduction/mares/${open.mareId}`}>View Mare</Link>
+            )}
           </div>
         </ReproSheet>
       ) : null}
