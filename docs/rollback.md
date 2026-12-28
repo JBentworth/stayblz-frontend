@@ -1,3 +1,9 @@
+# OG helper modules published as Vercel functions
+
+Before merge, main was 251761e60fb1c26f38ff729f4fb6be92fba18bf3. After a squash-merge, git revert <squash-sha> puts `logo.ts`, `jpeg.ts`, `raster.ts`, `renderCard.ts`, and `fonts/Archivo-SemiBold.ttf` back under `api/og/`. Those helper files have no default handler, so Vercel would again treat `/api/og/logo`, `/api/og/jpeg`, `/api/og/raster`, and `/api/og/renderCard` as serverless functions and return HTTP 500 `FUNCTION_INVOCATION_FAILED`. The public share card stays `/api/og/post/:id/:imageId`. No schema, flag, or production data change.
+
+Rollback SHA: 251761e60fb1c26f38ff729f4fb6be92fba18bf3.
+
 # Horse handoff duplicate sends and mobile sheet fixes
 
 Before merge, main was 782e6d78 (Multi-horse handoff V1 UI, #493). After a squash-merge, git revert <squash-sha> removes the Send horse sheet double-tap lock and Idempotency-Key, the check for an already-created handoff after a lost answer, the Phone / Email row width fix, and the horse photo fallback on Horse handoffs. No schema, flag, or production data change.
