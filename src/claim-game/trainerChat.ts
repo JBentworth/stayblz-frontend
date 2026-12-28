@@ -1,7 +1,7 @@
 import { api } from "../api";
 import { createRequestId } from "../requestId";
 import { claimApi, isMissingRoute } from "./api";
-import { parseTrainerCard, type StayblzTrainerMatch, type TrainerCardPayload } from "./trainerCard";
+import { parseTrainerCard, type StayblzTrainerMatch, type TrainerCardPayload } from "./trainerCardRules";
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";

@@ -34,7 +34,7 @@ import ClaimGameGradeCard, { claimGameHasGrades } from "./ClaimGameGradeCard";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
 import TrainerLine from "./TrainerLine";
-import { claimHorseFromEntry } from "./trainerCard";
+import { claimHorseFromEntry } from "./trainerCardRules";
 
 export function claimPill(entry: ClaimEntry): string {
   if (entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel)) {
