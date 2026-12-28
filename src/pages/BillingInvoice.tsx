@@ -12,6 +12,7 @@ import "../components/billing/billing.css";
 export default function BillingInvoice() {
   const { id = "" } = useParams();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [canPayOnline, setCanPayOnline] = useState(true);
   const [error, setError] = useState<{ text: string; missing: boolean } | null>(null);
   const [paying, setPaying] = useState(false);
   const [notice, setNotice] = useState("");
@@ -23,6 +24,7 @@ export default function BillingInvoice() {
       const r = await billingApi.invoice(id);
       if (mine !== generation.current) return;
       setInvoice(r.invoice);
+      setCanPayOnline(r.canPayOnline !== false);
       setError(null);
     } catch (e) {
       if (mine !== generation.current) return;
@@ -73,10 +75,15 @@ export default function BillingInvoice() {
           invoice={invoice}
           actions={
             <>
-              {invoice.status === "open" && invoice.due > 0 && !invoice.inFlight && invoice.issuer === "stable" && (
+              {invoice.status === "open" && invoice.due > 0 && !invoice.inFlight && invoice.issuer === "stable" && canPayOnline && (
                 <button type="button" className="btn btn-primary" onClick={() => setPaying(true)}>
                   Pay now
                 </button>
+              )}
+              {invoice.status === "open" && invoice.due > 0 && !invoice.inFlight && invoice.issuer === "stable" && !canPayOnline && (
+                <span className="bl-muted" role="status">
+                  {invoice.stableName ?? "This stable"} can't take card or bank payments through Stayblz right now. Pay them another way.
+                </span>
               )}
               {invoice.status === "open" && invoice.issuer === "stayblz" && invoice.kind === "subscription" && (
                 <Link className="btn btn-primary" to="/billing">
@@ -90,7 +97,7 @@ export default function BillingInvoice() {
           }
         />
       )}
-      {paying && invoice && (
+      {paying && invoice && canPayOnline && (
         <PayDialog
           invoice={invoice}
           onClose={() => setPaying(false)}

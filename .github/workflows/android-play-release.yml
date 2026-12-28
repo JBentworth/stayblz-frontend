@@ -1,0 +1,197 @@
+name: Android Play release
+
+# Manual release build for the Stayblz Android wrapper (com.stayblz.app).
+# Builds a signed Android App Bundle on a GitHub Ubuntu runner, saves it as an artifact,
+# and (only when upload_to_play is true) uploads it to a Google Play track.
+#
+# Required secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Optional secrets: ANDROID_GOOGLE_SERVICES_JSON_BASE64 (Firebase push), GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 (Play upload)
+# See docs/ANDROID_PLAY_RELEASE.md. Never commit these values.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "versionCode. Leave empty to use the workflow run number."
+        required: false
+        type: string
+        default: ""
+      version_name:
+        description: "versionName"
+        required: false
+        type: string
+        default: "1.0"
+      track:
+        description: "Google Play track (only used when upload_to_play is true)"
+        required: false
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+        default: internal
+      upload_to_play:
+        description: "Upload the signed .aab to Google Play"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION_CODE_INPUT: ${{ inputs.version_code }}
+      VERSION_NAME_INPUT: ${{ inputs.version_name }}
+      UPLOAD_TO_PLAY: ${{ inputs.upload_to_play }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required secrets and inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for s in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!s}" ]; then missing+=("$s"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Android release signing needs the Play upload keystore. Missing secrets: ${missing[*]}"
+            echo "::error::Add them in Settings > Secrets and variables > Actions. See docs/ANDROID_PLAY_RELEASE.md."
+            exit 1
+          fi
+          if [ "$UPLOAD_TO_PLAY" = "true" ] && [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64" ]; then
+            echo "::error::upload_to_play is true but GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 is not set."
+            echo "::error::Add that secret, or run again with upload_to_play = false to only save the signed .aab artifact."
+            exit 1
+          fi
+
+          version_code="${VERSION_CODE_INPUT:-}"
+          if [ -z "$version_code" ]; then version_code="$GITHUB_RUN_NUMBER"; fi
+          if ! [[ "$version_code" =~ ^[1-9][0-9]*$ ]] || [ "$version_code" -gt 2100000000 ]; then
+            echo "::error::version_code must be a whole number from 1 to 2100000000."
+            exit 1
+          fi
+          version_name="${VERSION_NAME_INPUT:-1.0}"
+          if ! [[ "$version_name" =~ ^[0-9A-Za-z._-]+$ ]]; then
+            echo "::error::version_name may only contain letters, digits, dots, dashes, and underscores."
+            exit 1
+          fi
+          echo "STAYBLZ_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+          echo "STAYBLZ_VERSION_NAME=$version_name" >> "$GITHUB_ENV"
+          echo "Building Stayblz $version_name ($version_code)."
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm run android:sync
+
+      - name: Add Firebase config when provided
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            umask 077
+            printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" | tr -d '\n\r ' | base64 --decode > android/app/google-services.json
+            echo "Firebase google-services.json added for this build (push enabled)."
+          else
+            echo "ANDROID_GOOGLE_SERVICES_JSON_BASE64 is not set; building without Firebase push."
+          fi
+
+      - name: Decode upload keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/stayblz-upload.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$ks"
+          echo "ANDROID_KEYSTORE_PATH=$ks" >> "$GITHUB_ENV"
+
+      - name: Build signed app bundle
+        shell: bash
+        working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_STAYBLZ_UPLOAD_STORE_FILE: ${{ env.ANDROID_KEYSTORE_PATH }}
+          ORG_GRADLE_PROJECT_STAYBLZ_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_STAYBLZ_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_STAYBLZ_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon bundleRelease \
+            -PSTAYBLZ_VERSION_CODE="$STAYBLZ_VERSION_CODE" \
+            -PSTAYBLZ_VERSION_NAME="$STAYBLZ_VERSION_NAME"
+
+      - name: Check the bundle is signed
+        shell: bash
+        run: |
+          set -euo pipefail
+          aab="android/app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$aab" ]; then echo "::error::Expected $aab was not produced."; ls -la android/app/build/outputs/bundle/release || true; exit 1; fi
+          if ! jarsigner -verify "$aab" > /dev/null; then
+            echo "::error::The app bundle is not signed. Check the keystore secrets."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/stayblz-artifact"
+          cp "$aab" "$RUNNER_TEMP/stayblz-artifact/stayblz-${STAYBLZ_VERSION_NAME}-${STAYBLZ_VERSION_CODE}.aab"
+          echo "AAB_PATH=$RUNNER_TEMP/stayblz-artifact/stayblz-${STAYBLZ_VERSION_NAME}-${STAYBLZ_VERSION_CODE}.aab" >> "$GITHUB_ENV"
+          ls -la "$RUNNER_TEMP/stayblz-artifact"
+
+      - name: Upload .aab artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stayblz-android-aab-${{ env.STAYBLZ_VERSION_NAME }}-${{ env.STAYBLZ_VERSION_CODE }}
+          path: ${{ env.AAB_PATH }}
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Prepare Google Play service account
+        if: ${{ inputs.upload_to_play }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64" | tr -d '\n\r ' | base64 --decode > "$RUNNER_TEMP/play-service-account.json"
+          echo "PLAY_SA_PATH=$RUNNER_TEMP/play-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Upload to Google Play
+        if: ${{ inputs.upload_to_play }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: ${{ env.PLAY_SA_PATH }}
+          packageName: com.stayblz.app
+          releaseFiles: ${{ env.AAB_PATH }}
+          track: ${{ inputs.track }}
+          status: completed
+
+      - name: Clean up signing files
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/stayblz-upload.keystore" "$RUNNER_TEMP/play-service-account.json" android/app/google-services.json

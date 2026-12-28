@@ -18,9 +18,12 @@ import {
 } from "./options";
 import { getListing, mediaUrl, messageSeller, pictureUrl, posterUrl } from "./media";
 import { createRequestId } from "../../requestId";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { parsePedigreeFromText } from "../../share/marketplaceShare";
 import { PlayIcon } from "./ListingMedia";
 import FeatureListing from "../billing/FeatureListing";
 import MarketDisclaimer from "./MarketDisclaimer";
+import FacebookSharePack from "./FacebookSharePack";
 import "./marketplace-media.css";
 
 const I = {
@@ -57,6 +60,7 @@ export default function ListingDetails({
   });
   const [index, setIndex] = useState(0);
   const [reload, setReload] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     const c = new AbortController();
@@ -90,6 +94,14 @@ export default function ListingDetails({
   return (
     <Modal label={`${l.name}, ${formatPrice(l.price)}`} className="modal-wide mkm-details-modal" onClose={onClose}>
       <DialogHead kicker={labelOf(TYPES, l.type)} title={l.name} onClose={onClose} />
+      <HorsePedigreeLine
+        horse={{
+          sire: l.sire || parsePedigreeFromText(l.description ?? "").sire,
+          dam: l.dam || parsePedigreeFromText(l.description ?? "").dam,
+          damSire: l.damSire,
+        }}
+        wrap
+      />
       <div className="dlg mkm-details">
         <section className="mkm-gallery" aria-label="Photos and videos">
           {current ? (
@@ -147,7 +159,21 @@ export default function ListingDetails({
                     className={`mkm-thumb${i === index ? " is-active" : ""}${p.kind === "video" ? " is-video" : ""}`}
                     onClick={() => setIndex(i)}
                   >
-                    {picture ? <img src={picture} alt="" loading="lazy" /> : <span className="mkm-thumb-blank" />}
+                    {picture ? (
+                      <img
+                        src={picture}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                          const fallback = event.currentTarget.nextElementSibling;
+                          if (fallback instanceof HTMLElement) fallback.hidden = false;
+                        }}
+                      />
+                    ) : null}
+                    <span className="mkm-thumb-fallback" hidden={!!picture}>
+                      {p.kind === "video" ? "Video" : "Photo"}
+                    </span>
                     {p.kind === "video" && (
                       <span className="mkm-thumb-play" aria-hidden="true">
                         <PlayIcon size={12} />
@@ -221,6 +247,9 @@ export default function ListingDetails({
             {l.mine ? "Listed by you" : <>Listed by <b>{l.sellerName}</b></>}
           </p>
           {!l.mine && !state.error && <MessageSeller listing={l} />}
+          <button type="button" className="btn btn-quiet mkm-edit" onClick={() => setShareOpen(true)}>
+            Share to Facebook
+          </button>
           {l.mine && onEdit && (
             <button type="button" className="btn btn-primary mkm-edit" onClick={() => onEdit(l)}>
               Edit listing
@@ -237,6 +266,27 @@ export default function ListingDetails({
           )}
         </section>
       </div>
+      {shareOpen && (
+        <FacebookSharePack
+          listing={{
+            id: l.id,
+            name: l.name,
+            ...parsePedigreeFromText(l.description ?? ""),
+            breed: l.breed,
+            discipline: l.discipline,
+            type: l.type,
+            gender: l.gender,
+            color: l.color,
+            age: l.age,
+            heightIn: l.heightIn,
+            location: l.location,
+            description: l.description,
+            photoUrl: current ? pictureUrl(current) : null,
+            price: l.price,
+          }}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </Modal>
   );
 }

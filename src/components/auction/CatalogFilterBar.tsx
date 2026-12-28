@@ -99,6 +99,7 @@ export function CatalogFilterSheet({
   loading,
   onChange,
   onClose,
+  readable = false,
 }: {
   open: boolean;
   facets: CatalogFacets;
@@ -107,6 +108,7 @@ export function CatalogFilterSheet({
   loading: boolean;
   onChange: (next: CatalogFilterState) => void;
   onClose: () => void;
+  readable?: boolean;
 }) {
   const titleId = useId();
   useEffect(() => {
@@ -126,7 +128,7 @@ export function CatalogFilterSheet({
   if (!open) return null;
   const theme = document.querySelector(".gx-shell")?.getAttribute("data-theme") === "dark" ? "dark" : "light";
   const sheet = (
-    <div className="lc-filter-backdrop gx-layer" data-theme={theme} onMouseDown={onClose}>
+    <div className={readable ? "lc-filter-backdrop gx-layer is-readable" : "lc-filter-backdrop gx-layer"} data-theme={theme} onMouseDown={onClose}>
       <div
         className="lc-filter-sheet gx-glass"
         role="dialog"

@@ -47,6 +47,9 @@ export interface ChatListing {
   /** "stallion" = a Stayblz Stallions breeding request (links to his page; `fee` is the fee line). */
   kind?: "stallion";
   fee?: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 }
 export interface ChatMessage {
   id: string;

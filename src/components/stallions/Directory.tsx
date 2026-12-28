@@ -1,22 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { rememberListReturn, useRestoreListScroll } from "../../listReturn";
 import { stallionsApi } from "./api";
 import BreedSwitch, { OtherBreedLinks } from "./BreedSwitch";
 import { OTHER_BREEDS, countLabel, directoryLead, directoryTitle, rememberDirectory } from "./breeds";
 import { AVAILABILITY, FEE_STEPS, METHODS, REGION_GROUPS, SORTS, labelOf, regionLabel } from "./options";
 import StallionCard from "./StallionCard";
+import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
+import { rememberStallionCards } from "./stallionPreview";
 import { StallionsUnderWork } from "./UnderWork";
 import type { SearchResult, StallionCard as Card } from "./types";
 
 const TEXT_KEYS = ["q", "sire", "ancestor"] as const;
 const FLAG_KEYS = ["privateFee", "video", "inData", "saved"] as const;
 const KEYS = ["region", "feeMin", "feeMax", "availability", "method", ...TEXT_KEYS, ...FLAG_KEYS] as const;
+const DISCIPLINES = [
+  { value: "racing", label: "Racing" },
+  { value: "barrel", label: "Barrel" },
+  { value: "performance", label: "Performance" },
+] as const;
+
+/** Racing is the default Quarter Horse view. Other breeds ignore discipline. */
+function disciplineOf(params: URLSearchParams, breed: string) {
+  if (breed !== "quarter_horse") return "";
+  const value = (params.get("discipline") ?? "").trim();
+  return DISCIPLINES.some((item) => item.value === value) ? value : "racing";
+}
 
 /** Only known filters reach the request. Breed comes from the route, never from a clearable filter. */
 function queryOf(params: URLSearchParams, page: number, breed: string) {
   const out = new URLSearchParams();
   out.set("breed", breed);
+  const discipline = disciplineOf(params, breed);
+  if (discipline) out.set("discipline", discipline);
   for (const k of KEYS) {
     const v = (params.get(k) ?? "").trim();
     if (v) out.set(k, v.slice(0, 60));
@@ -52,6 +69,7 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
   const page = paging.query === baseQuery ? paging.page : 0;
   const facets = useRef<SearchResult["facets"]>();
   const otherBreed = OTHER_BREEDS.some((item) => item.value === breed);
+  useRestoreListScroll(!state.loading && state.list.length > 0);
 
   useEffect(() => {
     rememberDirectory(pathname, search);
@@ -82,6 +100,7 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
         if (data.facets) facets.current = data.facets;
         // If the server ever ignores ?breed=, keep this page to the route's breed.
         const stallions = data.stallions.filter((s) => s.breed === breed);
+        rememberStallionCards(stallions);
         const dropped = data.stallions.length - stallions.length;
         setOffBreed((n) => (page === 0 ? dropped : n + dropped));
         setState((s) => ({ loading: false, error: "", data, list: page === 0 ? stallions : [...s.list, ...stallions.filter((x) => !s.list.some((y) => y.id === x.id))] }));
@@ -189,6 +208,25 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
 
       <BreedSwitch current={breed} search={search} counts={facets.current ? counts : undefined} hideOther={otherBreed} />
       {otherBreed && <OtherBreedLinks current={breed} search={search} counts={facets.current ? counts : undefined} />}
+      {breed === "quarter_horse" && (
+        <div className="st-discipline-tabs" role="tablist" aria-label="Quarter Horse discipline">
+          {DISCIPLINES.map((item) => {
+            const on = disciplineOf(params, breed) === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={`st-discipline-tab${on ? " is-on" : ""}`}
+                onClick={() => set({ discipline: item.value === "racing" ? "" : item.value })}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <StallionsUnderWork />
 
@@ -403,12 +441,22 @@ export default function Directory({ signedIn, breed }: { signedIn: boolean; bree
             <p className="st-count-line" role="status">
               {loading ? "Updating…" : <strong>{countLabel(breed, total)}</strong>}
             </p>
-            <ul className={`st-grid${loading ? " is-loading" : ""}`}>
-              {list.map((s) => (
-                <li key={s.id}>
+            <StallionPricingDisclaimer variant="banner" />
+            <ul
+              className={`st-grid${loading ? " is-loading" : ""}`}
+              onClickCapture={(event) => {
+                const link = (event.target as HTMLElement | null)?.closest("a");
+                if (!link) return;
+                const item = link.closest("li");
+                rememberListReturn(item?.id ?? "");
+              }}
+            >
+              {list.map((s, index) => (
+                <li key={s.id} id={`st-card-${s.id}`}>
                   <StallionCard
                     stallion={s}
                     inBreedList
+                    eagerPhoto={index < 6}
                     compared={compare.ids.includes(s.id)}
                     compareFull={compare.full}
                     onCompare={() => compare.toggle(s.id)}

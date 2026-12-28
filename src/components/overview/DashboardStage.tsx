@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
@@ -8,13 +8,15 @@ import type { OverviewRace } from "../stayblz-data/formfavApi";
 import { clock } from "../stayblz-data/formfavUi";
 import { dateLabel } from "../racing/format";
 import { useFeatures } from "../../features/flags";
-import { shiftIso, useRaceWatch, type WatchHorse } from "./raceWatch";
+import { horseNameMissing, shiftIso, useRaceWatch, type WatchHorse } from "./raceWatch";
+import { StayblzLoading } from "../StartupLoader";
 import { personasFor, personaLabel, overviewLead } from "./dashboardProfile";
-import ClaimStandouts from "./ClaimStandouts";
-import WorkoutPeek from "./WorkoutPeek";
+const ClaimStandouts = lazy(() => import("./ClaimStandouts"));
+const WorkoutPeek = lazy(() => import("./WorkoutPeek"));
 import type { User } from "../../types";
 import { zoneDateInput } from "../../appTime";
 import LiveTvPill from "../tv/LiveTvPill";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import type { LiveBroadcast } from "../../tv/liveBroadcasts";
 
@@ -106,7 +108,8 @@ export default function DashboardStage({
   const watch = useRaceWatch(version);
   const liveTv = useLiveBroadcasts();
   const featuredLive = featured ? liveTv.forTrack(featured.track) : null;
-  const entries = entered(watch.data?.horses ?? []);
+  const polish = flags.uxPolish1222;
+  const entries = entered(watch.data?.horses ?? []).filter((horse) => !polish || !horseNameMissing(horse.name));
   const nextRaces = upcoming.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
   const nextStakes = stakes.filter((race) => raceKey(race) !== (featured ? raceKey(featured) : "")).slice(0, 3);
   const claiming = upcoming.filter((race) => !!raceMoneyView(race).claim).slice(0, 3);
@@ -121,7 +124,7 @@ export default function DashboardStage({
       <header className="gd-stage-head">
         <div>
           <p className="gd-kicker">
-            <span className="gd-pulse" aria-hidden="true" /> {personaLabel(user)}
+            <span className="gd-pulse" aria-hidden="true" /> {personaLabel(user, polish)}
           </p>
           <h1 id="gd-stage-title">
             Overview<span>.</span>
@@ -204,6 +207,7 @@ export default function DashboardStage({
                         }}
                       >
                         <strong>{horse.name}</strong>
+                        <HorsePedigreeLine horse={horse} />
                         <small className="gd-entry-when">
                           {meta.line.join(" · ")}
                           {meta.day ? (
@@ -220,7 +224,7 @@ export default function DashboardStage({
                 })}
               </ul>
             ) : (
-              <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : "No horses are entered yet. Today's race cards are still live below."}</p>
+              polish && watch.loading ? <StayblzLoading label="Checking entries…" /> : <p className="gd-spot-empty">{watch.loading ? "Checking entries…" : featured || upcoming.length ? "No horses are entered yet. Today's race cards are still live below." : "No horses are entered yet."}</p>
             )}
           </article>
         ) : null}
@@ -267,7 +271,9 @@ export default function DashboardStage({
                 ))}
               </ul>
             ) : (
-              <ClaimStandouts />
+              <Suspense fallback={<p className="gd-spot-empty">Loading Claim Game…</p>}>
+                <ClaimStandouts />
+              </Suspense>
             )}
             <Link className="gd-spot-more" to="/claim-game">
               Open Claim Game
@@ -278,7 +284,9 @@ export default function DashboardStage({
         {showWorkouts ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">Workouts</p>
-            <WorkoutPeek />
+            <Suspense fallback={<p className="gd-spot-empty">Loading workouts…</p>}>
+              <WorkoutPeek />
+            </Suspense>
           </article>
         ) : null}
 

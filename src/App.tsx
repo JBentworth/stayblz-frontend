@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-router-dom";
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
 import { useAuth } from "./auth";
-const Layout = lazy(() => import("./components/Layout"));
+const loadLayout = () => import("./components/Layout");
+const Layout = lazy(loadLayout);
 import Login from "./pages/Login";
 import StartupLoader from "./components/StartupLoader";
+import SessionReconnect from "./components/SessionReconnect";
 import PageLoading from "./components/ui/PageLoading";
 import { WorkspaceProvider, StableGate } from "./workspace";
 import PaidFeatureHost from "./components/billing/PaidFeature";
@@ -14,12 +16,17 @@ import { canUse } from "./components/account/roles";
 import StatusPage from "./components/status/StatusPage";
 import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
+import { HorseAlertLink, HorsesAlertLink, MemberAlertLink, MembersAlertLink, StayblzTvLiveLink } from "./alerts/AlertDeepLinks";
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
-import { page, preloadPages } from "./lazyPages";
+import { noteNavigationIntent, page, preloadPages } from "./lazyPages";
+import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
 import { formfavHorseRedirectTo } from "./share/horseLinks";
+import { bindRoutePrefetch, prefetchNavChunks, prefetchPath, registerRoutePrefetch } from "./routePrefetch";
+import { prefetchRouteData } from "./routeDataPrefetch";
+import { holdRouteReady, markRouteReady, whenRouteReady } from "./routeReady";
 
 // Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
 // below is its own small file: the one being opened is fetched first, the rest quietly a moment later
@@ -33,6 +40,10 @@ const MyRacing = page(() => import("./pages/MyRacing"));
 const Profile = page(() => import("./pages/Profile"));
 const MyHorses = page(() => import("./pages/MyHorses"));
 const Marketplace = page(() => import("./pages/Marketplace"));
+const PublicMarketplaceListing = page(() => import("./pages/PublicMarketplaceListing"));
+const MarketplaceShareRedirect = page(() =>
+  import("./pages/PublicMarketplaceListing").then((m) => ({ default: m.MarketplaceShareRedirect })),
+);
 const StableWorkspace = page(() => import("./pages/StableWorkspace"));
 const Stables = page(() => import("./pages/Stables"));
 const Inventory = page(() => import("./pages/Inventory"));
@@ -56,6 +67,7 @@ const PublicHorse = page(() => import("./pages/PublicHorse"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
+const AlertSettingsPage = page(() => import("./alerts/AlertSettingsPage"));
 const Paddock = page(() => import("./pages/Paddock"));
 const GuestPaddock = page(() => import("./pages/Paddock").then((m) => ({ default: m.GuestPaddock })));
 const Stallions = page(() => import("./pages/Stallions"));
@@ -65,6 +77,8 @@ const Billing = page(() => import("./pages/Billing"));
 const BillingInvoice = page(() => import("./pages/BillingInvoice"));
 const PayLink = page(() => import("./pages/PayLink"));
 const StableBilling = page(() => import("./pages/StableBilling"));
+const Reproduction = page(() => import("./pages/Reproduction"));
+const ReproShare = page(() => import("./pages/ReproShare"));
 const PastPerformances = page(() => import("./pages/PastPerformances"));
 const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
@@ -74,6 +88,13 @@ const InvitationEntry = page(() => import("./pages/InvitationEntry"));
 const AuthConfirm = page(() => import("./pages/AuthConfirm"));
 const NotMe = page(() => import("./pages/NotMe"));
 const Welcome = page(() => import("./pages/Welcome"));
+const Join = page(() => import("./pages/Join"));
+const JoinSignedIn = page(() => import("./pages/Join").then((m) => ({ default: m.JoinSignedIn })));
+function JoinStartSignedOut() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/join", search }} replace />;
+}
+const JoinStart = page(() => import("./pages/JoinStart"));
 const Administration = page(() => import("./pages/Administration"));
 const TeamTasks = page(() => import("./pages/TeamTasks"));
 const UpdatesAdmin = page(() => import("./pages/admin/UpdatesAdmin"));
@@ -84,12 +105,16 @@ const CarePage = page(() => import("./care/CarePage"));
 const InvitesPage = page(() => import("./care/InvitesPage"));
 const InvitePage = page(() => import("./care/InvitePage"));
 const ClientInvitePage = page(() => import("./pages/ClientInvite"));
+const HandoffClaimPage = page(() => import("./pages/HandoffClaim"));
+const HorsesInMyCarePage = page(() => import("./pages/HorsesInMyCare"));
 const Auctions = page(() => import("./pages/Auctions"));
 const CatalogPage = page(() => import("./components/auction/CatalogPage"));
 const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
 const CatalogLookupRoute = page(() => import("./components/auction/CatalogLookupPage"));
 const StayblzCatalogRoute = page(() => import("./components/auction/StayblzCatalogView"));
 const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
+const HipAiPaywallAdmin = page(() => import("./pages/admin/HipAiPaywallAdmin"));
+const AccountPayment = page(() => import("./pages/account/AccountPayment"));
 const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
 const NominationRace = page(() => import("./nominations/RaceSheet"));
@@ -100,9 +125,79 @@ const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin
 const NominationTrack = page(() => import("./nominations/TrackPage"));
 const ClaimGame = page(() => import("./claim-game/ClaimGamePage"));
 const StayblzAi = page(() => import("./ai/AiPage"));
+const SupremeQChallenge = page(() => import("./challenge/LeaderboardPage"));
+const SupremeQNominate = page(() => import("./challenge/NominationPage"));
+const SupremeQPayouts = page(() => import("./challenge/PayoutLedgerPage"));
 
-// Signed in the last time this device knew: the dashboard is on its way before the sign-in check answers.
-if (sessionHint() === "in") Dashboard.preload();
+function preloadActiveRoute(pathname: string) {
+  void loadLayout();
+  preloadForPath(pathname);
+  prefetchRouteData(pathname);
+  if (pathname.startsWith("/stayblz-data")) StayblzData.preload();
+  else if (pathname.startsWith("/claim-game")) ClaimGame.preload();
+  else if (pathname === "/" || pathname.startsWith("/dashboard") || pathname === "/login" || pathname === "/signup") Dashboard.preload();
+  else if (pathname.startsWith("/challenge")) SupremeQChallenge.preload();
+  else if (pathname.startsWith("/my-racing")) MyRacing.preload();
+  else if (pathname.startsWith("/tasks")) TeamTasks.preload();
+  else if (pathname.startsWith("/auction/catalog") || pathname === "/sale-catalogs") StayblzCatalogRoute.preload();
+  else prefetchPath(pathname);
+}
+
+registerRoutePrefetch((path) => path === "/stayblz-data" || path.startsWith("/stayblz-data/"), () => StayblzData.preload());
+registerRoutePrefetch((path) => path === "/community" || path.startsWith("/community/"), () => Feeds.preload());
+registerRoutePrefetch((path) => path.startsWith("/messages") || path.startsWith("/team-messages"), () => Messages.preload());
+registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.preload());
+registerRoutePrefetch((path) => path.startsWith("/auctions"), () => Auctions.preload());
+registerRoutePrefetch((path) => path === "/tv" || path.startsWith("/tv/"), () => StayblzTV.preload());
+registerRoutePrefetch((path) => path.startsWith("/paddock"), () => Paddock.preload());
+registerRoutePrefetch((path) => path === "/billing" || path.startsWith("/billing/"), () => {
+  Billing.preload();
+});
+registerRoutePrefetch((path) => path === "/marketplace" || path.startsWith("/marketplace/"), () => {
+  Marketplace.preload();
+});
+registerRoutePrefetch((path) => path.startsWith("/auction/catalog") || path === "/sale-catalogs", () => {
+  StayblzCatalogRoute.preload();
+});
+registerRoutePrefetch((path) => path === "/account/horses" || path.startsWith("/account/horses/") || path === "/my-horses", () => {
+  MyHorses.preload();
+});
+registerRoutePrefetch((path) => path === "/nominations" || path.startsWith("/nominations/"), () => {
+  MySchedule.preload();
+});
+registerRoutePrefetch((path) => path === "/challenge" || path.startsWith("/challenge/"), () => SupremeQChallenge.preload());
+registerRoutePrefetch((path) => path.startsWith("/my-racing"), () => MyRacing.preload());
+registerRoutePrefetch((path) => path.startsWith("/tasks"), () => TeamTasks.preload());
+bindRoutePrefetch();
+
+const firstPath = typeof window === "undefined" ? "" : window.location.pathname;
+// Public stallion, marketplace, and catalog pages start their own files and reads immediately,
+// even while /api/auth/session is still in flight.
+if (
+  firstPath.startsWith("/stallions") ||
+  firstPath === "/marketplace" ||
+  firstPath.startsWith("/auction/catalog") ||
+  firstPath === "/sale-catalogs"
+) {
+  if (firstPath.startsWith("/stallions")) Stallions.preload();
+  if (firstPath === "/marketplace") Marketplace.preload();
+  if (firstPath.startsWith("/auction/catalog") || firstPath === "/sale-catalogs") StayblzCatalogRoute.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+  noteNavigationIntent(2500);
+}
+// Signed in the last time this device knew: the frame and the page being opened download together.
+if (sessionHint() === "in") preloadActiveRoute(firstPath);
+// A hard reload of /claim-game or /stayblz-data starts the page file and reads even before the session hint is read.
+if (firstPath.startsWith("/claim-game")) {
+  void loadLayout();
+  ClaimGame.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+}
+if (firstPath.startsWith("/stayblz-data")) {
+  void loadLayout();
+  StayblzData.preload();
+  prefetchRouteData(firstPath + (typeof window === "undefined" ? "" : window.location.search));
+}
 
 function PPLoginRedirect() {
   const { pathname: oldPathname, search } = useLocation();
@@ -163,13 +258,38 @@ function FormFavHorseRedirect() {
 }
 
 export default function App() {
-  const { user, loading } = useAuth();
+  const { user, loading, restoring, restoreError, preferLogin, retryRestore, chooseDifferentAccount } = useAuth();
   const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    if (pathname.startsWith("/claim-game")) holdRouteReady();
+    else markRouteReady();
+  }, [pathname]);
 
   // Once the first screen is up, fetch the other pages quietly so moving around doesn't wait.
   useEffect(() => {
-    if (!loading && user) preloadPages();
-  }, [loading, user]);
+    if (!loading && user) {
+      preloadActiveRoute(pathname);
+      const warmShell = () => {
+        prefetchNavChunks();
+        preloadPages();
+      };
+      if (pathname.startsWith("/claim-game")) {
+        const stop = whenRouteReady(warmShell, 20_000);
+        return stop;
+      }
+      warmShell();
+    }
+  }, [loading, user, pathname]);
+
+  useEffect(() => {
+    if (pathname.startsWith("/h/")) PublicHorse.preload();
+    if (pathname.startsWith("/stallions") || pathname === "/marketplace" || pathname.startsWith("/auction/catalog")) {
+      prefetchRouteData(pathname + window.location.search);
+      if (pathname.startsWith("/stallions")) Stallions.preload();
+      if (pathname === "/marketplace") Marketplace.preload();
+      if (pathname.startsWith("/auction/catalog")) StayblzCatalogRoute.preload();
+    }
+  }, [pathname]);
 
   // The status page must open even while sign-in is still waiting for a server that doesn't answer.
   if (loading && pathname === "/status")
@@ -178,17 +298,53 @@ export default function App() {
         <ServiceStatus />
       </Suspense>
     );
-  if (loading) {
+  // Shared horse, stallion, marketplace, and catalog pages are public. A first visit, or a
+  // slow session check, should not hide them behind "Opening Stayblz…". /api/auth/session
+  // still revalidates in the background.
+  const publicFirstPaint =
+    pathname.startsWith("/h/") ||
+    pathname.startsWith("/stallions") ||
+    pathname === "/marketplace" ||
+    pathname.startsWith("/auction/catalog") ||
+    pathname === "/sale-catalogs";
+  // Claim Game is signed-in, but a cached session snapshot can open the board
+  // while /api/auth/session is still in flight. Direct /claim-game loads must
+  // not sit on "Opening Stayblz…" for a slow session check.
+  const claimGameFirstPaint = pathname.startsWith("/claim-game") && Boolean(user);
+  if (loading && !publicFirstPaint && !claimGameFirstPaint) {
     return <StartupLoader />;
   }
 
-  if (!user) {
+  // A previously signed-in device whose session check failed for a restart, timeout, or network
+  // error keeps the reconnect screen. A real 401 still opens log in. Public pages stay reachable.
+  const reconnectInsteadOfLogin =
+    !user &&
+    !preferLogin &&
+    Boolean(restoreError) &&
+    sessionHint() === "in" &&
+    pathname !== "/status" &&
+    !publicFirstPaint;
+  if (reconnectInsteadOfLogin) {
+    return (
+      <SessionReconnect
+        retrying={restoring}
+        onRetry={retryRestore}
+        onDifferentAccount={chooseDifferentAccount}
+      />
+    );
+  }
+
+  // Login and sign-up stay on the signed-out routes until the session check finishes, so a stale
+  // cached snapshot cannot bounce /signup to the dashboard and then to log in.
+  if (!user || (restoring && (pathname === "/login" || pathname === "/signup"))) {
     return (
       <Suspense fallback={<PageLoading standalone />}>
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Login />} />
+        <Route path="/join" element={<Join />} />
+        <Route path="/join/start" element={<JoinStartSignedOut />} />
         <Route path="/stables" element={<InvitationEntry kind="stable" />} />
         <Route
           path="/messages"
@@ -197,6 +353,7 @@ export default function App() {
         <Route path="/faq" element={<FAQ />} />
         <Route path="/status" element={<ServiceStatus />} />
         <Route path="/terms" element={<Legal kind="terms" />} />
+        <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/legal" element={<Legal kind="all" />} />
         <Route path="/updates" element={<Updates />} />
@@ -232,8 +389,17 @@ export default function App() {
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
         <Route path="/formfav/horse" element={<FormFavHorseRedirect />} />
+        {/* Marketplace browse is public. Signed-out visitors can read for-sale listings. */}
+        <Route path="/marketplace" element={<Marketplace standalone />} />
+        {/* A Marketplace listing shared outside Stayblz. Signed-out visitors can read it. */}
+        <Route path="/marketplace/:id" element={<PublicMarketplaceListing />} />
+        <Route path="/share/marketplace/:id" element={<MarketplaceShareRedirect />} />
+        <Route path="/my-horses" element={<Navigate to="/account/horses" replace />} />
+        <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
+        <Route path="/handoff/:token" element={<HandoffClaimPage />} />
+        <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
         <Route path="/nominations/*" element={<NominationsSignedOut />} />
@@ -248,33 +414,30 @@ export default function App() {
   if (user.mfaPending) return <MfaChallenge />;
 
   return (
+    <WorkspaceProvider key={user.id}>
+    <PaidFeatureHost />
+    <UpdatesProvider>
+    <NotificationsProvider>
     <Suspense fallback={<PageLoading standalone />}>
     <Routes>
       {/* Already signed in: the home, log in and sign up addresses go straight into Stayblz. */}
       <Route path="/" element={<SignedInHome />} />
       <Route path="/login" element={<SignedInHome />} />
       <Route path="/signup" element={<SignedInHome />} />
+      <Route path="/join" element={<JoinSignedIn />} />
+      <Route path="/join/start" element={<JoinStart />} />
       <Route path="/faq" element={<FAQ />} />
+      <Route path="/repro/share/:token" element={<ReproShare />} />
       <Route path="/status" element={<ServiceStatus />} />
       <Route path="/terms" element={<Legal kind="terms" />} />
+      <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
       <Route path="/legal" element={<Legal kind="all" />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/auth/not-me" element={<NotMe />} />
       <Route path="/formfav/horse" element={<FormFavHorseRedirect />} />
       <Route path="/welcome" element={<Welcome />} />
-      <Route
-        element={
-          <WorkspaceProvider key={user.id}>
-            <PaidFeatureHost />
-            <UpdatesProvider>
-              <NotificationsProvider>
-                <Layout />
-              </NotificationsProvider>
-            </UpdatesProvider>
-          </WorkspaceProvider>
-        }
-      >
+      <Route element={<Layout />}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/pps" element={<PastPerformances />} />
         <Route path="/pps/compare" element={<PastPerformances />} />
@@ -287,10 +450,18 @@ export default function App() {
         <Route path="/account" element={<Profile />} />
         <Route path="/account/security" element={<AccountSecurity />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
+        <Route path="/account/payment" element={<AccountPayment />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
+        <Route path="/settings/notifications" element={<AlertSettingsPage />} />
         <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />
         <Route path="/account/registry-memberships" element={<Navigate to="/account/preferences" replace />} />
+        <Route path="/horses" element={<HorsesAlertLink />} />
+        <Route path="/horses/:id" element={<HorseAlertLink />} />
+        <Route path="/members" element={<MembersAlertLink />} />
+        <Route path="/members/:id" element={<MemberAlertLink />} />
+        <Route path="/stayblz-tv/live/:videoId" element={<StayblzTvLiveLink />} />
         <Route path="/account/horses" element={<MyHorses />} />
+        <Route path="/my-horses" element={<Navigate to="/account/horses" replace />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />
         <Route path="/nominations/calendar" element={<NominationsOn><NominationsCalendar /></NominationsOn>} />
@@ -299,8 +470,10 @@ export default function App() {
         <Route path="/nominations/races/:raceId" element={<NominationsOn><NominationRace /></NominationsOn>} />
         <Route path="/account/horses/:horseId/care" element={<CarePage />} />
         <Route path="/care/invites" element={<InvitesPage />} />
+        <Route path="/horses-in-my-care" element={<HorsesInMyCarePage />} />
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
+        <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
@@ -309,6 +482,8 @@ export default function App() {
         <Route path="/community/posts/:id" element={<CommunityPost />} />
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        <Route path="/marketplace/:id" element={<PublicMarketplaceListing />} />
+        <Route path="/share/marketplace/:id" element={<MarketplaceShareRedirect />} />
         <Route path="/updates" element={<Updates />} />
         <Route path="/updates/:slug" element={<UpdatePost />} />
         {/* Admin tools for posts live inside Updates (one menu entry). The API checks the role again. */}
@@ -382,16 +557,36 @@ export default function App() {
         <Route path="/auctions/*" element={<Auctions />} />
         <Route path="/auction/hips/:id" element={<CatalogPage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
+        <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/auction/catalog/hip/:hipId" element={<CatalogLookupRoute />} />
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />
         <Route path="/claim-game" element={<ClaimGame />} />
+        <Route path="/challenge" element={<SupremeQChallenge />} />
+        <Route path="/challenge/nominate" element={<SupremeQNominate />} />
+        <Route path="/challenge/payouts" element={<SupremeQPayouts />} />
         <Route path="/ai" element={<StayblzAi />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />
         <Route path="/billing/invoices/:id" element={<BillingInvoice />} />
         <Route path="/billing/:section?" element={<Billing />} />
         <Route path="/pay/:token" element={<PayLink />} />
+        <Route
+          path="/workspace/reproduction"
+          element={
+            <StableGate>
+              <Reproduction />
+            </StableGate>
+          }
+        />
+        <Route
+          path="/workspace/reproduction/mares/:horseId"
+          element={
+            <StableGate>
+              <Reproduction />
+            </StableGate>
+          }
+        />
         <Route
           path="/workspace/billing/*"
           element={
@@ -471,6 +666,7 @@ export default function App() {
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
             <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
+            <Route path="/admin/hip-ai-paywall" element={<HipAiPaywallAdmin />} />
             <Route path="/admin/nominations" element={<NominationsOn><NominationsAdmin /></NominationsOn>} />
             <Route path="/admin/nominations/forms/:raceId" element={<PayOn><NominationFormEditor /></PayOn>} />
           </>
@@ -508,5 +704,8 @@ export default function App() {
       </Route>
     </Routes>
     </Suspense>
+    </NotificationsProvider>
+    </UpdatesProvider>
+    </WorkspaceProvider>
   );
 }

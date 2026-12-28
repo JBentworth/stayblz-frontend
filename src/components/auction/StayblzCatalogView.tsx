@@ -523,6 +523,20 @@ export default function StayblzCatalogRoute() {
     };
   }, [ready, failed, on, seeded, name, hipId, params, attempt]);
 
+  if (!seeded && name.length < 2 && !hipId) {
+    if (ready && !failed && !on) {
+      return (
+        <div className="sc-page sc-built-page">
+          <section className="sc-lookup gx-glass">
+            <h1>Sale catalogs</h1>
+            <p>Sale catalogs aren't available on this account yet.</p>
+          </section>
+        </div>
+      );
+    }
+    return <CatalogLanding />;
+  }
+
   if (!ready) {
     return (
       <div className="sc-page sc-built-page">
@@ -537,20 +551,6 @@ export default function StayblzCatalogRoute() {
         <CatalogGiveUp message="Stayblz couldn't check catalog pages. This usually clears when you try again." onRetry={retry} />
       </div>
     );
-  }
-
-  if (!seeded && name.length < 2 && !hipId) {
-    if (!on) {
-      return (
-        <div className="sc-page sc-built-page">
-          <section className="sc-lookup gx-glass">
-            <h1>Sale catalogs</h1>
-            <p>Sale catalogs aren't available on this account yet.</p>
-          </section>
-        </div>
-      );
-    }
-    return <CatalogLanding />;
   }
 
   if (!on) {

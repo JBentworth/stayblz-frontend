@@ -408,6 +408,10 @@
   line-height: 1.5;
   color: var(--gx-muted, var(--ink-soft));
 }
+.nt-sms-card a {
+  color: var(--gx-accent);
+  font-weight: 650;
+}
 .nt-prompt .dlg-text p + p {
   margin-top: 8px;
 }
@@ -729,6 +733,16 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
+}
+.nt-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -6px -8px 0;
+  color: var(--gx-text);
+  border-radius: 12px;
 }
 .nt-text-btn {
   padding: 0;

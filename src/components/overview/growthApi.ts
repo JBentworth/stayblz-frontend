@@ -15,6 +15,7 @@ export type ChecklistStep = {
   label: string;
   href: string;
   done: boolean;
+  hint?: string;
 };
 
 export type GrowthSnapshot = {
@@ -65,11 +66,18 @@ function list(value: unknown, kind: VisitKind): VisitItem[] {
 }
 
 const STEP_DEFAULTS: Record<string, { label: string; href: string }> = {
-  profile: { label: "Finish profile", href: "/welcome" },
-  follow: { label: "Follow a horse", href: "/my-racing" },
-  follow_horse: { label: "Follow a horse", href: "/my-racing" },
+  profile: { label: "Complete your profile", href: "/account" },
+  horse: { label: "Add a horse", href: "/account/horses?edit=new" },
+  add_horse: { label: "Add a horse", href: "/account/horses?edit=new" },
+  follow: { label: "Follow a horse", href: "/stayblz-data" },
+  follow_horse: { label: "Follow a horse", href: "/stayblz-data" },
+  community: { label: "Connect with members", href: "/community?tab=members" },
+  members: { label: "Connect with members", href: "/community?tab=members" },
   alerts: { label: "Turn on alerts", href: "/account/notifications" },
   enable_alerts: { label: "Turn on alerts", href: "/account/notifications" },
+  claim: { label: "Explore Claim Game", href: "/claim-game" },
+  claim_game: { label: "Explore Claim Game", href: "/claim-game" },
+  nominations: { label: "Explore Nominations", href: "/nominations" },
   invite: { label: "Invite / Share", href: "#gd-invite" },
   share_or_invite: { label: "Share a horse or invite someone", href: "" },
 };

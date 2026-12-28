@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { CatalogEntry } from "../auction/CatalogEntry";
+import { HorseCover } from "./horseCover";
 import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
 import { warmFramedCards } from "../../share/warmCard";
@@ -31,9 +32,14 @@ import {
   type Surface,
 } from "./api";
 import { HorseShareBlock } from "./HorseShare";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { formatHorsePedigree } from "../../horses/horsePedigree";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 import { fmtDateTime, fmtDayOrDate } from "../../appTime";
+import ListingDraft, { ListingDraftMeta } from "../../ai/ListingDraft";
+import { listingCueNotes } from "../../ai/listingDraftRules";
+import type { AiResult } from "../../ai/contract";
 
 /* ============================== Icons ============================== */
 const I = {
@@ -174,35 +180,12 @@ export function FollowButton({
   );
 }
 
-function pedigreeText(value: string | null | undefined) {
-  return (value ?? "").trim();
-}
-
 function Pedigree({ horse, canEdit }: { horse: Horse; canEdit: boolean }) {
-  const sire = pedigreeText(horse.sire);
-  const dam = pedigreeText(horse.dam);
-  const damSire = pedigreeText(horse.damSire);
-  if (!sire && !dam && !damSire && !canEdit) return null;
-  const edit = `/account/horses?edit=${horse.id}`;
-  if (!sire && !dam && !damSire) {
-    return (
-      <div className="cm-pedigree">
-        <Link className="cm-pedigree-add" to={edit}>Add pedigree</Link>
-      </div>
-    );
-  }
-  const row = (label: string, value: string) => (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value ? value : canEdit ? <Link to={edit}>Add</Link> : null}</dd>
-    </div>
-  );
+  if (formatHorsePedigree(horse) || !canEdit) return null;
   return (
-    <dl className="cm-pedigree">
-      {(sire || canEdit) && row("Sire", sire)}
-      {(dam || canEdit) && row("Dam", dam)}
-      {(damSire || canEdit) && row("Dam Sire", damSire)}
-    </dl>
+    <div className="cm-pedigree">
+      <Link className="cm-pedigree-add" to={`/account/horses?edit=${horse.id}`}>Add pedigree</Link>
+    </div>
   );
 }
 
@@ -215,6 +198,7 @@ export type HorseCardTrainer = {
   statusLabel?: string;
   acquired?: string;
   valueLabel?: string;
+  linkedLabel?: string;
 };
 
 export function HorseCard({
@@ -226,6 +210,7 @@ export function HorseCard({
   photoUrl,
   profileTo,
   trainer,
+  eagerPhoto = false,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
@@ -236,6 +221,8 @@ export function HorseCard({
   photoUrl?: string | null;
   profileTo?: string;
   trainer?: HorseCardTrainer;
+  /** First cards on a page load their cover immediately; later cards stay lazy. */
+  eagerPhoto?: boolean;
 }) {
   const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
@@ -247,7 +234,7 @@ export function HorseCard({
     <article className="cm-horse gx-glass">
       <Link to={href} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
         {picture ? (
-          <img src={picture} alt="" loading="lazy" />
+          <HorseCover src={picture} eager={eagerPhoto} />
         ) : (
           <span className="cm-horse-placeholder" aria-hidden="true"><Icon.Horse /></span>
         )}
@@ -277,6 +264,7 @@ export function HorseCard({
             </span>
           )}
         </div>
+        <HorsePedigreeLine horse={horse} />
         <p className="cm-horse-meta">{[displayBreed(horse.breed), sex && sex !== "—" ? sex : "", age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
         {trainer && (
           <p className="cm-horse-trainer">
@@ -285,6 +273,7 @@ export function HorseCard({
             {trainer.stable ? <span>{trainer.stable}</span> : null}
             {trainer.acquired ? <span>Acquired {trainer.acquired}</span> : null}
             {trainer.valueLabel ? <span>{trainer.valueLabel}</span> : null}
+            {trainer.linkedLabel ? <span className="cm-tag is-muted">{trainer.linkedLabel}</span> : null}
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
@@ -306,11 +295,11 @@ export function HorseCard({
             )}
           </p>
         )}
-        {!(trainer && !horse.stats.starts && !horse.stats.wins && horse.stats.earningsCents == null) && (
+        {!(trainer && !(horse.stats?.starts) && !(horse.stats?.wins) && horse.stats?.earningsCents == null) && (
           <dl className="cm-horse-stats">
-            <div><dt>Starts</dt><dd>{horse.stats.starts}</dd></div>
-            <div><dt>Wins</dt><dd>{horse.stats.wins}</dd></div>
-            <div><dt>Earnings</dt><dd className={horse.stats.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats.earningsCents, true)}</dd></div>
+            <div><dt>Starts</dt><dd>{horse.stats?.starts ?? 0}</dd></div>
+            <div><dt>Wins</dt><dd>{horse.stats?.wins ?? 0}</dd></div>
+            <div><dt>Earnings</dt><dd className={horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
           </dl>
         )}
       </div>
@@ -565,6 +554,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           {p.horse.coverImageId ? <img src={horseImageUrl(p.horse.coverImageId)} alt="" /> : <span className="cm-horse-chip-icon"><Icon.Horse /></span>}
           <span>
             <strong>{p.horse.name}</strong>
+            <HorsePedigreeLine horse={p.horse} />
             <small>{[displayBreed(p.horse.breed), STATUS_LABELS[p.horse.status]].filter(Boolean).join(" · ")}</small>
           </span>
           <Icon.Arrow />
@@ -673,6 +663,159 @@ function Comments({ postId, onCount }: { postId: string; onCount: (n: number) =>
 
 type Pending = { key: string; file: File; preview: string; id?: string; error?: string };
 
+export type ComposerHorse = {
+  id: string;
+  name: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string | null;
+  breed?: string;
+  sex?: string;
+  foaledYear?: number | null;
+  color?: string;
+  location?: string;
+  description?: string;
+  trainer?: string;
+  status?: string;
+};
+
+function horseDraftFacts(horse: ComposerHorse) {
+  return {
+    sire: horse.sire,
+    dam: horse.dam,
+    damSire: horse.damSire ?? undefined,
+    breed: horse.breed,
+    sex: horse.sex,
+    foaledYear: horse.foaledYear,
+    color: horse.color,
+    location: horse.location,
+    description: horse.description,
+    trainer: horse.trainer,
+    status: horse.status,
+  };
+}
+
+/** Glass horse list for the Feed composer. Portaled so feed cards cannot cover the options. */
+function HorseTagPicker({
+  horses,
+  horseId,
+  onPick,
+}: {
+  horses: ComposerHorse[];
+  horseId: string;
+  onPick: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState<{ top: number; left: number; width: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
+  const tagged = horses.find((horse) => horse.id === horseId) ?? null;
+
+  useLayoutEffect(() => {
+    if (!open || !root.current) {
+      setBox(null);
+      return;
+    }
+    const place = () => {
+      const trigger = root.current?.getBoundingClientRect();
+      if (!trigger) return;
+      const width = Math.min(280, Math.max(180, window.innerWidth - 32));
+      let left = trigger.left;
+      if (left + width > window.innerWidth - 16) left = Math.max(16, window.innerWidth - 16 - width);
+      const estimated = Math.min(280, 56 + horses.length * 44);
+      const below = trigger.bottom + 6;
+      const top = below + estimated > window.innerHeight - 12 && trigger.top > estimated ? trigger.top - estimated - 6 : below;
+      setBox({ top, left, width });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, horses.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (root.current?.contains(target) || menu.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="cm-tool cm-tool-select" ref={root}>
+      <Icon.Horse />
+      <button
+        type="button"
+        className="cm-horse-pick"
+        aria-label="Tag one of your horses"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {tagged?.name || "Tag a horse"}
+      </button>
+      {open && box
+        ? createPortal(
+            <ul
+              ref={menu}
+              className="cm-horse-menu gx-glass is-portal"
+              role="listbox"
+              aria-label="Tag one of your horses"
+              style={{ top: box.top, left: box.left, width: box.width }}
+            >
+              <li>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={!horseId}
+                  onClick={() => {
+                    onPick("");
+                    setOpen(false);
+                  }}
+                >
+                  Tag a horse
+                </button>
+              </li>
+              {horses.map((horse) => (
+                <li key={horse.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={horse.id === horseId}
+                    onClick={() => {
+                      onPick(horse.id);
+                      setOpen(false);
+                    }}
+                  >
+                    <strong>{horse.name}</strong>
+                    <HorsePedigreeLine horse={horse} />
+                  </button>
+                </li>
+              ))}
+            </ul>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
 export function Composer({
   me,
   horses,
@@ -681,19 +824,22 @@ export function Composer({
   onPosted,
 }: {
   me: { id: string; name: string };
-  horses: { id: string; name: string }[];
+  horses: ComposerHorse[];
   isStaff?: boolean;
   presetHorseId?: string;
   onPosted: (post: Post) => void;
 }) {
   const [body, setBody] = useState("");
+  const [typedCue, setTypedCue] = useState("");
   const [horseId, setHorseId] = useState(presetHorseId ?? "");
   const [announcement, setAnnouncement] = useState(false);
   const [photos, setPhotos] = useState<Pending[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [draftResult, setDraftResult] = useState<AiResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const tagged = horses.find((horse) => horse.id === horseId) ?? null;
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.preview)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function addFiles(files: FileList | null) {
@@ -738,8 +884,10 @@ export function Composer({
       });
       photos.forEach((p) => URL.revokeObjectURL(p.preview));
       setBody("");
+      setTypedCue("");
       setPhotos([]);
       setAnnouncement(false);
+      setDraftResult(null);
       if (!presetHorseId) setHorseId("");
       setOpen(false);
       if (r.post) {
@@ -765,7 +913,10 @@ export function Composer({
           placeholder={horses.length ? "Share a horse update…" : "Share an update…"}
           aria-label="Write a post"
           onFocus={() => setOpen(true)}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            setBody(e.target.value);
+            setTypedCue(e.target.value);
+          }}
         />
       </div>
       {photos.length > 0 && (
@@ -780,6 +931,24 @@ export function Composer({
           ))}
         </div>
       )}
+      {tagged ? (
+        <ListingDraft
+          label="Draft update with Stayblz AI"
+          loadingLabel="Drafting update…"
+          kind="syndicate"
+          horse={tagged.name}
+          horseId={tagged.id}
+          facts={{ ...horseDraftFacts(tagged), notes: listingCueNotes(typedCue) }}
+          max={2000}
+          disabled={busy}
+          onDraft={(text) => {
+            setBody(text);
+            setOpen(true);
+          }}
+          onResult={setDraftResult}
+        />
+      ) : null}
+      <ListingDraftMeta result={draftResult} />
       {error && <p className="cm-error" role="alert">{error}</p>}
       {(open || photos.length > 0) && (
         <>
@@ -791,20 +960,25 @@ export function Composer({
             </button>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
             {horses.length > 0 && !presetHorseId && (
-              <label className="cm-tool cm-tool-select">
-                <Icon.Horse />
-                <select value={horseId} onChange={(e) => setHorseId(e.target.value)} aria-label="Tag one of your horses">
-                  <option value="">Tag a horse</option>
-                  {horses.map((h) => (
-                    <option key={h.id} value={h.id}>{h.name}</option>
-                  ))}
-                </select>
-              </label>
+              <HorseTagPicker
+                horses={horses}
+                horseId={horseId}
+                onPick={(id) => {
+                  setHorseId(id);
+                  if (!id) setDraftResult(null);
+                }}
+              />
             )}
             {isStaff && (
-              <label className="cm-tool cm-check">
-                <input type="checkbox" checked={announcement} onChange={(e) => setAnnouncement(e.target.checked)} /> Announcement
-              </label>
+              <button
+                type="button"
+                className="cm-tool cm-check"
+                role="checkbox"
+                aria-checked={announcement}
+                onClick={() => setAnnouncement((on) => !on)}
+              >
+                Announcement
+              </button>
             )}
           </div>
           <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || uploading || (!body.trim() && !ready.length)}>

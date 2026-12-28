@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ApiError } from "../../api";
-import { useStableApi, useWorkspace } from "../../workspace";
+import { api, ApiError } from "../../api";
+import { useWorkspace } from "../../workspace";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import "./paid-feature.css";
 
-export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail";
+export type PaidFeatureKey = "sms" | "bank_link" | "ai_collections" | "postgrid_mail" | "horse_web_lookup" | "barn_assistant";
 
 export interface PaidFeatureOffer {
   featureKey: string;
@@ -31,8 +31,44 @@ export const PAID_FEATURE_TITLES: Record<string, string> = {
   bank_link: "Stayblz Bank & Profit Linking",
   ai_collections: "Stayblz Automated Collections",
   postgrid_mail: "Stayblz Mailed Checks & Notices",
+  horse_web_lookup: "Stayblz Horse Web Lookup",
+  barn_assistant: "Anna, Stayblz Barn Assistant",
   claim_game: "Claim Game",
 };
+
+const CONSENT_PATH = "/api/workspace/billing/feature-consents";
+
+/** Billing methods URL that returns to the page that asked for a card or bank account. */
+export function billingMethodsHref(returnTo: string, featureKey?: string) {
+  const safe = safeReturnTo(returnTo) ?? "/billing";
+  const params = new URLSearchParams({ returnTo: safe });
+  if (featureKey) params.set("feature", featureKey);
+  return `/billing/methods?${params.toString()}`;
+}
+
+async function loadFeatureConsents(stableId: string | null): Promise<ConsentList> {
+  if (stableId) {
+    return api.get<ConsentList>(CONSENT_PATH, { headers: { "X-Stayblz-Stable": stableId } });
+  }
+  const [body, overview] = await Promise.all([
+    api.get<ConsentList>(CONSENT_PATH),
+    api.get<{ methods?: unknown[] }>("/api/billing/overview").catch(() => ({ methods: [] })),
+  ]);
+  return {
+    ...body,
+    hasPaymentMethod: Array.isArray(overview.methods) && overview.methods.length > 0,
+  };
+}
+
+async function saveFeatureConsent(feature: PaidFeatureOffer, stableId: string | null) {
+  const body = {
+    featureKey: feature.featureKey,
+    accepted: true,
+    termsVersion: feature.termsVersion,
+  };
+  if (stableId) return api.post(CONSENT_PATH, body, { headers: { "X-Stayblz-Stable": stableId } });
+  return api.post(CONSENT_PATH, body);
+}
 
 export function safeReturnTo(value: string | null) {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("://") || value.includes("\\")) return null;
@@ -47,7 +83,13 @@ export function approvedOn(iso: string) {
 
 export function PaidFeatureRecord({ feature }: { feature: PaidFeatureOffer | null }) {
   if (!feature?.approved || !feature.acceptedAt) return null;
-  return <p className="pf-record">Approved {approvedOn(feature.acceptedAt)} · {feature.priceSummary}</p>;
+  const who = feature.acceptedByUserId ? " · saved on this account" : "";
+  return (
+    <p className="paidf-record">
+      Approved {approvedOn(feature.acceptedAt)}
+      {who} · {feature.priceSummary}
+    </p>
+  );
 }
 
 interface Ask {
@@ -92,37 +134,59 @@ export function paidFeatureBlock(error: unknown): { feature: PaidFeatureOffer; h
 }
 
 export function usePaidFeature(featureKey: PaidFeatureKey) {
-  const stableApi = useStableApi();
   const { active } = useWorkspace();
   const [list, setList] = useState<ConsentList | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const reload = useCallback(async () => {
-    if (!active?.id) {
+    if (!active?.id && featureKey !== "horse_web_lookup") {
       setList(null);
-      return;
+      setLoadState("error");
+      return null;
     }
     try {
-      const body = await stableApi.get<ConsentList>("/api/workspace/billing/feature-consents");
-      if (Array.isArray(body.features)) setList(body);
+      const body = await loadFeatureConsents(active?.id ?? null);
+      if (Array.isArray(body.features)) {
+        setList(body);
+        setLoadState("ready");
+        return body;
+      }
+      setList(null);
+      setLoadState("error");
+      return null;
     } catch {
       setList(null);
+      setLoadState("error");
+      return null;
     }
-  }, [stableApi, active?.id]);
+  }, [active?.id, featureKey]);
   useEffect(() => {
+    setLoadState("loading");
     void reload();
   }, [reload]);
   const feature = list?.features?.find((item) => item.featureKey === featureKey) ?? null;
   async function ensure() {
-    if (!feature || feature.approved) return true;
-    const ok = await askPaidFeature(feature, list?.hasPaymentMethod === true);
+    // Fail closed: a missing list or a missing feature row is never treated as approved.
+    const current = list && loadState === "ready" ? list : await reload();
+    if (!current) return false;
+    const row = current.features?.find((item) => item.featureKey === featureKey) ?? null;
+    if (!row) return false;
+    if (row.approved) return true;
+    const ok = await askPaidFeature(row, current.hasPaymentMethod === true);
     if (ok) await reload();
     return ok;
   }
-  return { feature, hasPaymentMethod: list?.hasPaymentMethod === true, ensure };
+  return {
+    feature,
+    hasPaymentMethod: list?.hasPaymentMethod === true,
+    ensure,
+    loadState,
+    loadFailed: loadState === "error",
+    retry: reload,
+  };
 }
 
 /** Mount once inside the stable workspace. Opens the price approval before a paid feature runs. */
 export default function PaidFeatureHost() {
-  const stableApi = useStableApi();
   const { active } = useWorkspace();
   const location = useLocation();
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -146,21 +210,22 @@ export default function PaidFeatureHost() {
   }, []);
 
   useEffect(() => {
-    if (!ask || !active?.id) return;
+    if (!ask) return;
+    if (!active?.id && ask.feature.featureKey !== "horse_web_lookup") return;
     let gone = false;
-    stableApi.get<ConsentList>("/api/workspace/billing/feature-consents").then((body) => {
-      if (gone || !Array.isArray(body.features)) return;
-      setHasMethod(body.hasPaymentMethod === true);
+    loadFeatureConsents(active?.id ?? null).then((body) => {
+      if (gone) return;
+      if (body.hasPaymentMethod === true) setHasMethod(true);
     }).catch(() => undefined);
     return () => {
       gone = true;
     };
-  }, [ask, stableApi, active?.id]);
+  }, [ask, active?.id]);
 
   if (!ask) return null;
   const feature = ask.feature;
   const returnTo = `${location.pathname}${location.search}`;
-  const addCard = `/billing/methods?returnTo=${encodeURIComponent(returnTo)}&feature=${encodeURIComponent(feature.featureKey)}`;
+  const addCard = billingMethodsHref(returnTo, feature.featureKey);
 
   function close(ok: boolean) {
     const done = current;
@@ -174,11 +239,7 @@ export default function PaidFeatureHost() {
     setBusy(true);
     setError("");
     try {
-      await stableApi.post("/api/workspace/billing/feature-consents", {
-        featureKey: feature.featureKey,
-        accepted: true,
-        termsVersion: feature.termsVersion,
-      });
+      await saveFeatureConsent(feature, active?.id ?? null);
       close(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The approval couldn't be saved.");
@@ -187,29 +248,29 @@ export default function PaidFeatureHost() {
   }
 
   return (
-    <Modal label={feature.title} onClose={busy ? () => undefined : () => close(false)} className="gx-layer gx-glass pf-dialog">
+    <Modal label={feature.title} onClose={busy ? () => undefined : () => close(false)} className="gx-layer gx-glass paidf-dialog">
       <DialogHead kicker="STAYBLZ BILLING" title={feature.title} onClose={busy ? undefined : () => close(false)} />
       <div className="dlg">
-        <p className="pf-price">{feature.priceSummary}</p>
-        {feature.description ? <p className="pf-copy">{feature.description}</p> : null}
+        <p className="paidf-price">{feature.priceSummary}</p>
+        {feature.description ? <p className="paidf-copy">{feature.description}</p> : null}
         {hasMethod ? (
-          <p className="pf-copy">A card or bank account is already on file.</p>
+          <p className="paidf-copy">A card or bank account is already on file.</p>
         ) : (
           <>
-            <p className="pf-copy">Add a card or US bank account before Stayblz can bill this.</p>
-            <p className="pf-actions">
-              <Link className="pf-go" to={addCard}>Add card or bank account</Link>
+            <p className="paidf-copy">Add a card or US bank account before Stayblz can bill this.</p>
+            <p className="paidf-actions">
+              <Link className="paidf-go" to={addCard}>Add card or bank account</Link>
             </p>
           </>
         )}
-        <button type="button" className="pf-check" role="checkbox" aria-checked={checked} onClick={() => setChecked((on) => !on)}>
-          <span className="pf-box" aria-hidden="true" />
-          <span>I understand this feature costs {feature.priceSummary} and approve Stayblz billing my payment method on file. This approval is saved to my account record.</span>
+        <button type="button" className="paidf-check" role="checkbox" aria-checked={checked} onClick={() => setChecked((on) => !on)}>
+          <span className="paidf-box" aria-hidden="true" />
+          <span className="paidf-check-label">I understand this feature costs {feature.priceSummary} and approve Stayblz billing my payment method on file. This approval is saved to my account record.</span>
         </button>
         {error ? <p className="bl-error" role="alert">{error}</p> : null}
-        <div className="pf-actions">
-          <button type="button" className="pf-quiet" onClick={() => close(false)} disabled={busy}>Not now</button>
-          <button type="button" className="pf-go" onClick={() => void approve()} disabled={busy || !checked || !hasMethod}>
+        <div className="paidf-actions">
+          <button type="button" className="paidf-quiet" onClick={() => close(false)} disabled={busy}>Not now</button>
+          <button type="button" className="paidf-go" onClick={() => void approve()} disabled={busy || !checked || !hasMethod}>
             {busy ? "Saving…" : "Approve & continue"}
           </button>
         </div>

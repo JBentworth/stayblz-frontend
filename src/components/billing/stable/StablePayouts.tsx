@@ -3,20 +3,23 @@ import { Link } from "react-router-dom";
 import { useConfirm } from "../../ui/Confirm";
 import { dateText, money, newKey, unknownOutcome } from "../billingApi";
 import { useLoad } from "../useLoad";
-import { useStableBilling } from "./stableBillingApi";
+import { useStableBilling, type Merchant } from "./stableBillingApi";
+import { payoutsReady } from "./connectReadiness";
 import { testTag, useProcessor } from "../processor/processor";
 
 /** The stable's Stayblz balance and payouts to its bank account (owner only). */
-export default function StablePayouts({ role, hasPayoutBank }: { role: string; hasPayoutBank: boolean }) {
+export default function StablePayouts({ role, hasPayoutBank, merchant }: { role: string; hasPayoutBank: boolean; merchant: Merchant | null }) {
   const billing = useStableBilling();
   const confirm = useConfirm();
   const processor = useProcessor();
   const data = useLoad(() => billing.payouts(), [billing]);
   const [busy, setBusy] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const key = useRef(newKey());
   const b = data.data?.balance;
+  const canPayOut = hasPayoutBank && payoutsReady(merchant);
 
   async function payOut() {
     if (!b) return;
@@ -64,13 +67,37 @@ export default function StablePayouts({ role, hasPayoutBank }: { role: string; h
         <div className="bl-card-head">
           <h2 id="sb-payouts-h">Payouts</h2>
           {role === "owner" ? (
-            hasPayoutBank ? (
+            canPayOut ? (
               <button type="button" className="btn btn-primary" onClick={payOut} disabled={busy || !b || b.available < 100}>
                 {busy ? "Paying out…" : b && b.available >= 100 ? `Pay out ${money(b.available)}` : "Nothing to pay out"}
               </button>
-            ) : (
+            ) : processor.payoutBankInStayblz ? (
               <Link className="btn btn-primary" to="/workspace/billing/settings">
                 Add a payout bank
+              </Link>
+            ) : merchant ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={linking}
+                onClick={() => {
+                  setError("");
+                  setLinking(true);
+                  void billing
+                    .onboarding()
+                    .then(({ url }) => {
+                      if (url && /^https:\/\//.test(url)) return window.location.assign(url);
+                      window.location.assign("/workspace/billing/settings");
+                    })
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "The payment processor couldn't be reached. Try again in a minute."))
+                    .finally(() => setLinking(false));
+                }}
+              >
+                {linking ? "Opening…" : `Finish setup with ${processor.label}`}
+              </button>
+            ) : (
+              <Link className="btn btn-primary" to="/workspace/billing/settings">
+                Set up payments
               </Link>
             )
           ) : (

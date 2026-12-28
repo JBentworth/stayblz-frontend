@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiRaw } from "../../api";
 import { catalogPageNumberFrom } from "./catalogPageText";
+import { StayblzLoading } from "../StartupLoader";
 import { CatalogPdfFullscreen, CatalogPdfReader } from "./CatalogPdfViewer";
 
 export type CatalogFact = { label: string; value: string };
@@ -19,6 +20,7 @@ export function CatalogPdfCard({
   kicker = "Catalog page",
   hideFacts = false,
   hideOriginal = false,
+  fitPage = false,
   onCatalogReady,
 }: {
   hipId?: string;
@@ -27,8 +29,10 @@ export function CatalogPdfCard({
   kicker?: string;
   hideFacts?: boolean;
   hideOriginal?: boolean;
+  fitPage?: boolean;
   onCatalogReady?: (info: CatalogPageReady) => void;
 }) {
+  const [compact, setCompact] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [pageNumber, setPageNumber] = useState("");
   const [loading, setLoading] = useState(Boolean(hipId));
@@ -37,6 +41,14 @@ export function CatalogPdfCard({
   const [expanded, setExpanded] = useState(false);
   const readyRef = useRef(onCatalogReady);
   readyRef.current = onCatalogReady;
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setCompact(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     if (!hipId) {
@@ -83,7 +95,7 @@ export function CatalogPdfCard({
   return (
     <section className="lc-catalog gx-glass" aria-label={kicker}>
       <p className="sl-kicker">{kicker}</p>
-      {hipId && loading ? <div className="lc-pdf-skel" role="status">Loading catalog page…</div> : null}
+      {hipId && loading ? <StayblzLoading label="Loading catalog page…" /> : null}
       {hipId && missing ? <p>Catalog page not on file yet</p> : null}
       {hipId && error ? <p className="lc-house">{error}</p> : null}
       {bytes ? (
@@ -91,6 +103,8 @@ export function CatalogPdfCard({
           <CatalogPdfReader
             bytes={bytes}
             label={kicker}
+            fitPage={fitPage}
+            zoomOpensExpand={fitPage && compact}
             onExpand={() => setExpanded(true)}
             onText={(text) => readyRef.current?.({ text, pageNumber, bytes })}
           />
