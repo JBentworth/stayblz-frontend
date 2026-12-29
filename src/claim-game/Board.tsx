@@ -107,7 +107,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
-  const [dayWindow, setDayWindow] = useState<PickWindow>(() => readPickWindow(params.get("window")) || "today");
+  const [dayWindow, setDayWindow] = useState<PickWindow>(() => readPickWindow(params.get("window")) || "week");
+  const [pickSort, setPickSort] = useState<"rank" | "date" | "name">("rank");
   const [picks, setPicks] = useState<WeeklyPicks | null>(null);
   const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
   const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
@@ -455,7 +456,11 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     optionalClaim === "all"
     || (optionalClaim === "optional" && entry.isOptionalClaiming)
     || (optionalClaim === "straight" && !entry.isOptionalClaiming)
-  ));
+  )).slice().sort((left, right) => {
+    if (pickSort === "date") return (left.raceDate || "").localeCompare(right.raceDate || "") || left.horseName.localeCompare(right.horseName);
+    if (pickSort === "name") return left.horseName.localeCompare(right.horseName);
+    return 0;
+  });
   const nearMisses: RankedPick[] = (board.nearMisses ?? []).filter((entry) => (
     optionalClaim === "all"
     || (optionalClaim === "optional" && entry.isOptionalClaiming)
@@ -546,6 +551,16 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
 
       {tab === "picks" ? (
         <OptionalClaimToggle value={optionalClaim} onChange={(next) => { setOptionalClaim(next); setNearDismissedOnEmpty(false); }} />
+      ) : null}
+      {tab === "picks" ? (
+        <label className="cg-pick-sort">
+          Sort
+          <select value={pickSort} onChange={(event) => setPickSort(event.target.value as "rank" | "date" | "name")}>
+            <option value="rank">Board rank</option>
+            <option value="date">Race date</option>
+            <option value="name">Horse name</option>
+          </select>
+        </label>
       ) : null}
 
       {tab === "picks" ? (

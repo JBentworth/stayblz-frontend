@@ -86,7 +86,7 @@ test("desktop sidebar uses the four grouped sections with Dashboard solo at the 
   await expect(nav.getByText("COMMUNITY", { exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Sale catalogs" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Stayblz AI", exact: true })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Claim Game", exact: true })).toContainText("PRO");
+  await expect(nav.getByRole("link", { name: "Claim Game", exact: true })).not.toContainText("PRO");
   await nav.getByRole("link", { name: "Auctions & Catalogs", exact: true }).click();
   await expect(page).toHaveURL(/\/auctions$/);
   const catalogLink = page.getByRole("link", { name: /Look up a horse's catalog page/ });

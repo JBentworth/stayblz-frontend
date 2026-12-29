@@ -9,6 +9,7 @@ import { isAbortError } from "./cardDisplay";
 import { EntriesToolbar, FiltersDrawer, MinScoreSlider, OptionalClaimToggle } from "./EntryFilters";
 import PickCard from "./PickCard";
 import { watchFor, type ClaimBoard, type ClaimEntry, type WatchItem } from "./parse";
+import { readStoredScoutRules } from "./scoutRules";
 import {
   DEFAULT_RACE_PAGE_SIZE,
   DEFAULT_RACE_SORT,
@@ -34,6 +35,14 @@ import {
 
 type EntryChoice = RaceEntryChoice;
 const EMPTY_CHOICE = EMPTY_RACE_CHOICE;
+
+function initialChoiceFrom(viewParams: URLSearchParams): EntryChoice {
+  const choice = raceChoiceFromSearch(viewParams);
+  if (choice.sexes.length || viewParams.get("sex")) return choice;
+  const rules = readStoredScoutRules();
+  if (rules.sexes.length && !rules.sexes.includes("gelding")) return { ...choice, sexes: ["fm", "ce"] };
+  return choice;
+}
 
 function datesOn(board: ClaimBoard | null): string[] {
   if (!board) return [];
@@ -104,13 +113,13 @@ export default function RaceEntries({
   const page = readPage(viewParams.get("page"));
   const [sort, setSort] = useState<RaceSort>(() => readSort(viewParams.get("sort")));
   const [attempt, setAttempt] = useState(0);
-  const [applied, setApplied] = useState<EntryChoice>(() => raceChoiceFromSearch(viewParams));
-  const [draft, setDraft] = useState<EntryChoice>(() => raceChoiceFromSearch(viewParams));
+  const [applied, setApplied] = useState<EntryChoice>(() => initialChoiceFrom(viewParams));
+  const [draft, setDraft] = useState<EntryChoice>(() => initialChoiceFrom(viewParams));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [knownTracks, setKnownTracks] = useState<string[]>([]);
   const [knownSires, setKnownSires] = useState<string[]>([]);
   const [knownDates, setKnownDates] = useState<string[]>([]);
-  const initialChoice = raceChoiceFromSearch(viewParams);
+  const initialChoice = initialChoiceFrom(viewParams);
   const initialQuery = {
     limit: pageSize,
     offset: (page - 1) * pageSize,

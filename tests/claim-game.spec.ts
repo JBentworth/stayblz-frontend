@@ -312,5 +312,5 @@ test("Claim Game is in the menu on a phone", async ({ page }) => {
   await page.goto("/claim-game");
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByRole("link", { name: "Claim Game", exact: true })).toBeVisible();
-  await expect(page.locator(".cg-nav-pro").first()).toHaveText("PRO");
+  await expect(page.locator(".cg-nav-pro")).toHaveCount(0);
 });
