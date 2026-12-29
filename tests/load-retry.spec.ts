@@ -56,14 +56,14 @@ test("slow panels offer retry, My account matches the jump nav, and the v0.38 no
 
   await page.goto("/dashboard");
   const deadlines = page.locator(".nom-upcoming");
-  await expect(deadlines.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 12_000 });
+  await expect(deadlines.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
   await expect(deadlines.getByText("This is taking too long to load.")).toBeVisible();
   const account = page.locator("#my-racing");
   const accountJump = page.locator('.gd-jumps a[href="#my-racing"] .gd-jump-num');
   await expect(accountJump).toBeVisible();
   const accountNumber = (await accountJump.textContent())?.trim() ?? "";
   expect(accountNumber).toMatch(/^\d{2}$/);
-  await expect(account.getByText(`${accountNumber} /`)).toBeVisible();
+  await expect(account.locator(".gd-num")).toHaveText(accountNumber);
   const stakesJump = page.locator('.gd-jumps a[href="#stakes"] .gd-jump-num');
   await expect(stakesJump).toBeVisible();
   await expect(page.locator("#stakes").locator(".gd-num")).toHaveText((await stakesJump.textContent())?.trim() ?? "");

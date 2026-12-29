@@ -1,8 +1,30 @@
+# Message on shared invoice links
+
+Before this change, the card branch was add224fa. After a squash-merge, git revert <squash-sha> removes the Barn Office setting **Message on shared invoice links**. Pay preview cards stay. Payment logic is unchanged.
+
+Rollback SHA: add224fa18763754ce6f99c4044d2a977d625ab3.
+
+# Pay link cards without an Overdue label
+
+Before this change, the card branch was 77c88d02. After a squash-merge, git revert <squash-sha> restores the red Overdue label on the share card and in the share text, and removes the barn message line. Invoice number, amount due, due date, and Paid stay. Payment logic is unchanged.
+
+Rollback SHA: 77c88d02270afa71ec422dc7c7a84d8678982ad0.
+
+# Personalized invoice pay link cards
+
+Before merge, the pay-link branch was bf361e25. After a squash-merge, git revert <squash-sha> restores the generic `/images/og-pay.png` preview, the barn-only Open Graph title, and the crawler rewrite to `https://api.stayblz-app.com/api/share/pay/:token`. `/api/og/pay/:token` and `/api/og/pay-share/:token` go away. Payment logic is unchanged. Extra preview fields (`invoiceNumber`, `amountDueCents`, `dueOn`, `status`) are optional and unused after the revert.
+
+Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
+
+# Invoice pay link previews and short links
+
+Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
+
 # Barn Office sent-invoice edit
 
-Before merge, main was fbc6b967. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, the draft send confirmation that says sent invoices can't be edited, and pay pages that do not refresh on `409 invoice_changed`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
+Before merge, main was 36a5546f. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, and pay pages that do not refresh on `409 invoice_changed`. Pay-link previews and short links stay. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
 
-Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
 
 # Barn Office invoice import guide
 

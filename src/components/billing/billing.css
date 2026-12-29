@@ -1088,37 +1088,82 @@
 .bl-pay-page {
   width: min(100%, 980px);
   margin: 0 auto;
-  padding: 8px 16px 56px;
+  padding: 12px 16px calc(56px + env(safe-area-inset-bottom, 0px));
   display: grid;
-  gap: 14px;
+  gap: 16px;
   box-sizing: border-box;
+}
+.bl-pay-head h1 {
+  letter-spacing: -0.03em;
 }
 .bl-pay-grid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: start;
 }
 @media (max-width: 860px) {
   .bl-pay-grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+  }
+  .bl-pay-box {
+    order: -1;
   }
 }
 .bl-pay-box {
   display: grid;
   gap: 14px;
-  padding: 18px;
+  padding: 20px 18px 18px;
   border-radius: var(--gx-radius, 20px);
   position: sticky;
   top: 12px;
+}
+.gx-public .bl-pay-page {
+  padding-top: 18px;
 }
 .gx-public .bl-pay-box {
   top: 88px;
   scroll-margin-top: 96px;
 }
+.gx-public .bl-pay-box .btn-primary,
+.landing.gx-public .bl-pay-box .btn-primary {
+  min-height: 48px;
+  font-size: 16px;
+  border-color: transparent;
+  color: var(--gx-accent-ink, #fff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+}
+.landing.gx-public .bl-pay-box .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  filter: brightness(1.06);
+}
+.bl-pay-page .bl-seg button.is-on {
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
+  border-color: color-mix(in srgb, var(--gx-accent, #0d9f74) 45%, var(--gx-accent-2, #3b6cf6));
+  color: var(--gx-accent-text, #0b7d5c);
+}
+.bl-pay-page .bl-totals .is-due dd,
+.bl-pay-page .bl-summary-price strong,
+.bl-pay-page .bl-pos {
+  background-image: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 @media (max-width: 860px) {
+  .bl-pay-page {
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+  }
   .bl-pay-box {
     position: static;
+    padding: 18px 16px 16px;
+  }
+}
+@media (max-width: 420px) {
+  .bl-pay-head h1 {
+    font-size: 26px;
   }
 }
 
@@ -1231,6 +1276,11 @@ details.bl-card summary {
 .bl-line-remove {
   width: auto;
 }
+.bl-line-keep-total {
+  grid-column: 1 / -1;
+  justify-self: start;
+  width: auto;
+}
 @media (max-width: 1320px) {
   .bl-line-row {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1325,6 +1375,13 @@ details.bl-card summary {
   /* The dark theme would also darken the paper's edges. */
   :root:has(.bl-invoice) {
     color-scheme: light !important;
+  }
+  .bl-pay-page .bl-totals .is-due dd,
+  .bl-pay-page .bl-pos {
+    background-image: none;
+    color: #0b1324;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
   }
   :root:has(.bl-invoice) :has(.bl-invoice)::before,
   :root:has(.bl-invoice) :has(.bl-invoice)::after {
