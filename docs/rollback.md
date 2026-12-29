@@ -1,3 +1,9 @@
+# Barn Office invoice detail
+
+Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the previous invoice detail actions, card-first Take a payment dialog, Cheque wording on that dialog, and the Refunds card. No schema or production data change.
+
+Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
 # Drafted invoice line categories
 
 Before merge, main was 9843a0d7. After a squash-merge, git revert <squash-sha> restores drafted invoice lines that all open as Training / day rate. The parser and new-invoice editor only. No schema, flag, or production data change.
