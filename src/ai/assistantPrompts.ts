@@ -28,7 +28,9 @@ export function isWalkthroughAsk(message: string) {
     text.startsWith("how do i use this") ||
     /how (does|do) this page work/.test(text) ||
     text === "walk me through barn office setup" ||
-    text === "walk me through setup"
+    text === "walk me through setup" ||
+    text.startsWith("how do i ") ||
+    text.startsWith("how does ")
   );
 }
 

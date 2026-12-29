@@ -702,11 +702,11 @@ export default function StayblzAiOrb() {
       pageContext: {
         ...pageContextFromDocument(pathname, search),
         barnOffice: personaAnna ? "1" : "0",
-        stableId: extras.choiceStableId || active?.id || "",
+        stableId: extras.choiceStableId || billing.stableId || active?.id || "",
         stableName: active?.name ?? "",
       },
       barnOffice: personaAnna,
-      stableId: extras.choiceStableId || active?.id,
+      stableId: extras.choiceStableId || billing.stableId || active?.id,
       choiceStableId: extras.choiceStableId,
     };
   }
@@ -718,6 +718,13 @@ export default function StayblzAiOrb() {
     let message = text.trim();
     if (!message && attachments?.length) message = live ? "What do you see?" : "Please look at this photo.";
     if (!message) return;
+    if (personaAnna && isWalkthroughAsk(message)) {
+      setOpen(true);
+      setPane("chat");
+      setWalkthroughHelp(pageOverviewForPath(pathname, true));
+      setDraft("");
+      return;
+    }
     if (busy) haltTurn({ keepVoice: voiceModeRef.current });
     if (!voiceMuted()) unlockSpeech();
     listenRef.current?.stop();
@@ -1612,7 +1619,7 @@ export default function StayblzAiOrb() {
                               </button>
                             </p>
                           ) : null}
-                          {welcomeOpen ? (
+                          {welcomeOpen && !personaAnna ? (
                             <section className="ai-orb-welcome" aria-label="What Stayblz AI can do">
                               <div className="ai-orb-welcome-head">
                                 <strong>What Stayblz AI can do</strong>

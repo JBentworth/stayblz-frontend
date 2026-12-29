@@ -467,12 +467,14 @@ test("FormFav race without a result yet says so; track bias opens", async ({ pag
   await dialog.getByRole("button", { name: "Result" }).click();
   await expect(dialog.getByText("No result yet.")).toBeVisible();
   await dialog.getByRole("button", { name: "Track bias" }).click();
-  await expect(page.getByRole("dialog").getByText("Strongest barrier 6", { exact: false })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Strongest PP 6", { exact: false })).toBeVisible();
   await expect(page.getByRole("dialog").getByText("+3.0 pts")).toBeVisible();
   // Distances in yards and furlongs, never metres (user, 2026-12-01).
   await expect(page.getByRole("dialog").getByRole("cell", { name: "5f–6f", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("cell", { name: "Mile (1m–1 1/16m)", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).not.toContainText(/\d{3,}\s*m\b/);
+  await page.getByRole("dialog").getByRole("button", { name: "Back to race" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Track bias" })).toBeVisible();
 });
 
 test("Horses and Stats tabs, and older links", async ({ page }) => {

@@ -516,7 +516,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
               onWithdraw={() => void withdrawClaim()}
             />
           )}
-          <FarmContactList contact={s.farmContact} />
+          <FarmContactList contact={s.farmContact} hideLocation />
           <RosterSources
             source={s.source}
             sourceUrl={s.sourceUrl}
