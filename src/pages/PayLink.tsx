@@ -15,11 +15,14 @@ import PayCheckoutSummary, { checkoutTotalCents, type PayMethodKind } from "../c
 import { canChargeQuotedTotal, feeAcceptance, parseCardFeeOffer, requestPayQuote, type CardFeeOffer, type PayQuote } from "../components/billing/cardFeeQuote";
 import type { CardPayload } from "../components/billing/processor/hosted";
 import { cardPayload } from "../components/billing/TestCardFields";
+import { OWNER_INVITE_LINK, paidOwnerInvite, unpaidOwnerInvite } from "./payOwnerInvite";
 import "./landing.css";
 import "../components/billing/billing.css";
 // Signed-out pay links do not load the app shell, so pull in the glass tokens.
 import "../components/layout-glass.css";
 import "../components/public-glass.css";
+
+const INVOICE_CHANGED_PAY = "This invoice changed. The new total is shown. Check it and pay again.";
 
 /**
  * A stable's pay link (/pay/<token>): anyone with the link can see and pay that one bill, no account needed.
@@ -27,7 +30,7 @@ import "../components/public-glass.css";
  */
 export default function PayLink({ standalone = false }: { standalone?: boolean }) {
   const { token = "" } = useParams();
-  const { user } = useAuth();
+  const { user, loading, restoring } = useAuth();
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -64,6 +67,9 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     return card.kind;
   })();
   const payTotal = invoice ? checkoutTotalCents({ invoiceCents: invoice.due, offer: feeOffer, quote, method: methodKind }) : 0;
+  const paid = !!invoice && (invoice.status === "paid" || result?.status === "succeeded");
+  // Signed-in members already have an account. Wait for the session check so the invite does not flash.
+  const showOwnerInvite = !user && !loading && !restoring && !!invoice;
 
   const load = useCallback(async () => {
     try {
@@ -138,7 +144,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     };
     // quotePayment closes over token and feeOffered.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feeOffered, user, choice, overview, token]);
+  }, [feeOffered, user, choice, overview, token, invoice?.due]);
 
   // Test card fields can quote as soon as the typed card is complete. Hosted fields quote when Stripe says the card is complete.
   useEffect(() => {
@@ -164,7 +170,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feeOffered, user, choice, card, token, processor.provider]);
+  }, [feeOffered, user, choice, card, token, processor.provider, invoice?.due]);
 
   function clearQuote() {
     setQuote(null);
@@ -279,8 +285,14 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     } catch (e) {
       if (e instanceof FieldsError) setField(e.field);
       if (!unknownOutcome(e)) key.current = newKey();
-      setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: reload this page in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
-      if (e instanceof ApiError && e.status === 402) void load();
+      if (e instanceof ApiError && e.code === "invoice_changed") {
+        await load();
+        setError(INVOICE_CHANGED_PAY);
+        return;
+      } else {
+        setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: reload this page in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
+        if (e instanceof ApiError && e.status === 402) void load();
+      }
     } finally {
       setBusy(false);
     }
@@ -316,7 +328,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         <div className="bl-pay-grid">
           <InvoiceView invoice={invoice} actions={<PrintInvoice invoice={invoice} />} />
           <aside className="bl-pay-box gx-glass bl-no-print" aria-label="Payment">
-            {invoice.status === "paid" || result?.status === "succeeded" ? (
+            {paid ? (
               <div className="bl-done" role="status">
                 <span className="bl-done-mark" aria-hidden="true">✓</span>
                 <p>
@@ -324,7 +336,13 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                   <br />
                   {result ? `${money(result.amount)} was paid${testTag(processor)}.` : "This bill is paid."} Keep this page as your receipt, or print it.
                 </p>
-                {user ? <Link className="btn btn-quiet" to="/billing">Go to Billing</Link> : <Link className="btn btn-quiet" to="/signup">Create a free Stayblz account</Link>}
+                {user ? <Link className="btn btn-quiet" to="/billing">Go to Billing</Link> : null}
+                {showOwnerInvite ? (
+                  <p className="bl-pay-invite bl-no-print">
+                    {paidOwnerInvite()}{" "}
+                    <Link to="/signup">{OWNER_INVITE_LINK}</Link>
+                  </p>
+                ) : null}
               </div>
             ) : waiting || (result?.status === "pending" && result.needsAction) ? (
               <div className="bl-done" role="status">
@@ -431,13 +449,19 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
           </aside>
         </div>
       )}
+      {showOwnerInvite && !paid ? (
+        <p className="bl-pay-invite bl-no-print">
+          {unpaidOwnerInvite()}{" "}
+          <Link to="/signup">{OWNER_INVITE_LINK}</Link>
+        </p>
+      ) : null}
     </div>
   );
 
   if (!standalone) return body;
   return (
     <div className="landing gx-layer gx-public">
-      <PublicHeader />
+      <PublicHeader compact />
       <main id="pay-main">{body}</main>
     </div>
   );

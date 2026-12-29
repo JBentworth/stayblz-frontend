@@ -1,8 +1,8 @@
 # Mare profile client share
 
-Before merge, main was 7c36442a. After a squash-merge, git revert -m 1 <squash-sha> restores the mare **Share with client** dialog with report type, title, typed recipient fields, and Create share. The quick owner update, contact on file, and send confirmation go away. No schema, flag, or production data change.
+Before merge, main was b12b1896. After a squash-merge, git revert -m 1 <squash-sha> restores the mare **Share with client** dialog with report type, title, typed recipient fields, and Create share. The quick owner update, contact on file, and send confirmation go away. No schema, flag, or production data change.
 
-Rollback SHA: 7c36442afcd0965aa351c59aeb512b7d17c14e64.
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
 # Barn Office invoice card readiness
 
@@ -42,6 +42,12 @@ Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> r
 
 Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
 
+# Barn Office sent-invoice edit
+
+Before merge, main was 1e4590ea. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, and pay pages that do not refresh on `409 invoice_changed`. Invoice email, the More menu, Barn Office Overview, and the quiet pay-page invite stay. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
+
+Rollback SHA: 1e4590ea3662629eeadf8e3a808ee9af698b2602.
+
 # Barn Office invoice import guide
 
 Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.
@@ -67,6 +73,12 @@ Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
 
+# Quiet owner invite on the public pay page
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet Join free invite. The dashboard My account check stays on `.gd-num`. Payment logic is unchanged. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+
 # SB-124 stacked invoice amounts and due label
 
 Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
@@ -85,6 +97,7 @@ Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-s
 
 
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
 
 # SB-110, SB-111, and SB-122 follow-up
 
@@ -121,6 +134,12 @@ Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
 This pull request holds #519, #520, and #518. Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Anna intro card, invoice header button, setup cards above KPIs, owner-invite client link, separate race stats dialog, AI Race Briefing launch button, barrier labels, and missing glass tokens on a direct login or stallion visit. No schema or production data change.
 
 Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Barn Office Overview, header, and invoice list
+
+Before merge, `main` was `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn billing header, cash-first Overview, and invoice list without search, URL filters, or draft names. QuickBooks import, invoice detail, the new invoice form, and Collections Autopilot stay as they were. No schema, flag, or production data change.
+
+Rollback SHA: `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`.
 
 # Store screenshot glass tokens, stallion location, and card spacing
 
