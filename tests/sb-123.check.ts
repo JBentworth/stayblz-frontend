@@ -18,6 +18,7 @@ test("old Stayblz AI links land on the page where that work happens", () => {
 
 test("launch links no longer send catalog or invoice work to the hub", () => {
   assert.equal(aiHref("note-to-invoice"), "/workspace/billing/invoices/new?from=note");
+  assert.equal(aiHref("race-briefing", { track: "Del Mar", raceNumber: "1", date: "2026-12-18", horse: "Lucky Star" }), "/stayblz-data?track=Del+Mar&race=1&date=2026-12-18&horse=Lucky+Star&briefing=1");
   assert.equal(aiHref("sale-hip", { saleId: "sale-1", hipId: "hip-12" }), "/auctions/sale-1?hip=hip-12");
   assert.match(aiHref("stallion-match", { stallion: "Sample Sire" }), /^\/ai\?tool=stallion-match/);
 });

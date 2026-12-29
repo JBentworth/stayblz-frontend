@@ -423,6 +423,20 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
       });
     }
     if (path === "/api/my-racing/follows") return route.fulfill({ json: { follows: [] } });
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      return route.fulfill({
+        json: {
+          from: "2026-12-20",
+          to: "2026-12-20",
+          partial: false,
+          meetings: [{ date: "2026-12-20", raceCode: "gallops", timezone: "America/Los_Angeles", track: "Los Alamitos", slug: "los-alamitos", country: "us", abandoned: false, races: [{ number: 8, name: "Race 8", distance: "320m", raceClass: "Allowance", abandoned: false, startTime: null, timezone: "America/Los_Angeles", runners: 2 }] }],
+        },
+      });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({ json: { form: { date: "2026-12-20", track: "Los Alamitos", raceNumber: 8, raceName: "Race 8", distance: "320m", raceClass: "Allowance", surface: "Dirt", numberOfRunners: 2, startTime: null, timezone: "America/Los_Angeles", runners: [] }, predictions: null, results: null } });
+    }
     if (path === "/api/ai/race-briefing" && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       runs.push({ path, body });
@@ -433,15 +447,14 @@ test("Virtual Stayblz opens a briefing whose header shows the race number once",
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/my-racing?tab=virtual");
   const card = page.locator(".vs-hub-card").filter({ hasText: "Got You Figured" });
-  await expect(card.getByRole("button", { name: "AI Race Briefing" })).toBeVisible();
-  await card.getByRole("button", { name: "AI Race Briefing" }).click();
-  const dialog = page.getByRole("dialog", { name: "Race Briefing" });
-  await expect(dialog.locator(".ai-brief-context")).toHaveText("Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
-  await expect(dialog.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
+  await expect(card.getByRole("link", { name: "AI Race Briefing" })).toBeVisible();
+  await card.getByRole("link", { name: "AI Race Briefing" }).click();
+  await expect(page).toHaveURL(/\/stayblz-data/);
+  const dialog = page.getByRole("dialog", { name: "Los Alamitos race 8" });
+  await expect(dialog.getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
-  await expect.poll(() => runs.length).toBe(2);
-  expect(runs[0].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20", factsOnly: true });
-  expect(runs[1].body).toMatchObject({ horseName: "Got You Figured", trackName: "Los Alamitos", raceNumber: 8, raceDate: "2026-12-20" });
+  await expect.poll(() => runs.length).toBe(1);
+  expect(runs[0].body).toMatchObject({ horse: "Got You Figured", track: "Los Alamitos", raceNumber: "8", date: "2026-12-20" });
 });
 
 test("a slow briefing keeps a waiting state, then Try again after a timeout sends one more request", async ({ page }) => {

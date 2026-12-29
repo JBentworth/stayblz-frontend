@@ -228,6 +228,20 @@ test("note to invoice shows the line price and saves a draft without sending", a
   expect(posts[0].body).toMatchObject({ memo: "Thank you", lines: [{ description: "Board" }] });
 });
 
+test("the invoices list opens a new invoice with the note draft open", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/invoices", (route) => route.fulfill({ json: { invoices: [] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.goto("/workspace/billing/invoices");
+  await expect(page.getByRole("link", { name: "AI Note-to-Invoice" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Draft from a note" }).click();
+  await expect(page).toHaveURL(/\/workspace\/billing\/invoices\/new\?from=note/);
+  await expect(page.getByRole("heading", { name: "Draft from a note" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /Note-to-Invoice|Stayblz AI/ })).toHaveCount(0);
+});
+
 test("a new invoice keeps the note draft collapsed and does not write the working note into the client memo", async ({ page }) => {
   await install(page, "suite");
   await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));

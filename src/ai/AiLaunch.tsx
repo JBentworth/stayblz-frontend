@@ -1,9 +1,13 @@
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAiOptional } from "./context";
-import { aiHref, cleanPrefill, hasSuite, type AiResult, type ToolId } from "./contract";
-import { prefetchRaceBriefing } from "./ToolPanel";
+import { aiHref, cleanPrefill, type AiResult, type ToolId } from "./contract";
 import StayblzAiIcon from "./StayblzAiIcon";
+
+/** Stallion Match still opens on its deep link. Every other tool now lives on the work page. */
+function staysOnToolPage(tool: ToolId): boolean {
+  return tool === "stallion-match";
+}
 
 export default function AiLaunch({
   tool,
@@ -36,7 +40,7 @@ export default function AiLaunch({
     event.stopPropagation();
   };
   if (ai && ai.live !== true) return null;
-  if (!ai || !signedIn) {
+  if (!staysOnToolPage(tool) || !ai || !signedIn) {
     return (
       <Link
         className={className}
@@ -59,9 +63,7 @@ export default function AiLaunch({
       onPointerDown={stop}
       onClick={(event) => {
         stop(event);
-        const next = cleanPrefill(prefill);
-        if (tool === "race-briefing" && hasSuite(ai.status)) prefetchRaceBriefing(next);
-        ai.openTool(tool, next, onApply);
+        ai.openTool(tool, cleanPrefill(prefill), onApply);
       }}
     >
       {mark}

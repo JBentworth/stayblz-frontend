@@ -72,6 +72,7 @@ export function toolHome(tool: ToolId, prefill: Record<string, string> = {}): st
     const race = next.raceNumber || next.race;
     if (race && /^\d+$/.test(race)) params.set("race", race);
     if (next.date) params.set("date", next.date);
+    if (next.horse) params.set("horse", next.horse);
     params.set("briefing", "1");
     return `/stayblz-data?${params.toString()}`;
   }
