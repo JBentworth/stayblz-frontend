@@ -301,11 +301,11 @@ export default function DashboardStage({
         ) : null}
 
         {aiLive ? (
-          <Link className="gd-spot-card gd-spot-ai" to="/ai">
+          <Link className="gd-spot-card gd-spot-ai" to="/stayblz-data">
             <StayblzAiIcon size={32} />
             <span>
               <strong>Race briefing</strong>
-              <small>Stayblz AI <span className="gd-pill">AI</span></small>
+              <small>Open a race, then Briefing</small>
             </span>
           </Link>
         ) : null}

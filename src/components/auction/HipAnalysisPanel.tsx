@@ -110,7 +110,7 @@ export function HipAnalysisPanel({
       {locked ? (
         <p className="ai-copy">
           Stayblz AI needs an agreement before it can read this hip.{" "}
-          <Link to="/ai">Open Stayblz AI</Link>
+          <Link to="/billing?stayblzAi=1">Open billing</Link>
         </p>
       ) : null}
       {busy && showGemini && !result ? (
