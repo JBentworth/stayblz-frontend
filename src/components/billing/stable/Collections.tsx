@@ -94,7 +94,7 @@ export default function Collections() {
     });
   }
 
-  async function saveSettings(patch: Partial<CollectionSettings>) {
+  async function saveSettings(patch: Partial<CollectionSettings> & { emailConfirm?: true }) {
     const work = settingsQueue.current.then(async () => {
       const current = settingsRef.current ?? data?.settings;
       if (!current) return;
@@ -113,6 +113,16 @@ export default function Collections() {
     });
     settingsQueue.current = work.then(() => undefined, () => undefined);
     await work;
+  }
+
+  async function askAutomaticEmails() {
+    const ok = await confirm({
+      title: "Email clients automatically?",
+      message: "Clients will be emailed automatically on the cadence you choose. Quiet hours still apply. This is a new opt-in: barns that already had Autopilot on do not email until you confirm.",
+      confirmLabel: "Email clients automatically",
+    });
+    if (!ok) return;
+    await saveSettings({ emailOptIn: true, emailConfirm: true });
   }
 
   if (board.error) {
@@ -244,7 +254,7 @@ export default function Collections() {
                 setNotice(
                   sendChannel === "sms"
                     ? sent.deliveryNote || `Text sent to ${selected.clientName}.`
-                    : sent.delivered
+                    : sent.delivered === true
                       ? sent.deliveryNote || `Reminder emailed to ${selected.clientName}.`
                       : sent.deliveryNote || `Reminder saved for ${selected.clientName}.`,
                 );
@@ -356,6 +366,26 @@ export default function Collections() {
         <h3 id="col-auto">Autopilot</h3>
         <PaidFeatureRecord feature={paid.feature} />
         <p>Off until you turn it on. You still review each draft above. Quiet hours are {settings.quietStartHour}:00 to {settings.quietEndHour}:00.</p>
+        {settings.emailOptInReady === true ? (
+          settings.emailOptIn ? (
+            <p>Clients will be emailed automatically on the cadence. Quiet hours still apply.</p>
+          ) : (
+            <p>
+              Autopilot does not email clients until you opt in.{" "}
+              {settings.enabled ? "This barn already had Autopilot on from before automatic emails. " : ""}
+              <button type="button" className="btn btn-quiet" onClick={() => void askAutomaticEmails()}>
+                Email clients automatically
+              </button>
+            </p>
+          )
+        ) : (
+          <p>Autopilot records reminders. It does not email clients.</p>
+        )}
+        {settings.emailOptIn ? (
+          <button type="button" className="btn btn-quiet" onClick={() => void saveSettings({ emailOptIn: false })}>
+            Stop automatic emails
+          </button>
+        ) : null}
         <div className="col-tones" role="group" aria-label="Autopilot">
           <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot on" : "Autopilot off"} onClick={() => void saveSettings({ enabled: !(settingsRef.current ?? settings).enabled })} />
           <Toggle pressed={settings.includeImported} label="Include imported" onClick={() => void saveSettings({ includeImported: !(settingsRef.current ?? settings).includeImported })} />

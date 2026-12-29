@@ -176,6 +176,10 @@ export interface CollectionSettings {
   cadenceDays: number[];
   quietStartHour: number;
   quietEndHour: number;
+  emailOptIn?: boolean;
+  emailOptInBy?: string | null;
+  emailOptInAt?: string | null;
+  emailOptInReady?: boolean;
 }
 export interface CollectionBoard {
   summary: { outstandingCents: number; clients: number; attention: number; sentence: string };
@@ -345,7 +349,7 @@ export function useStableBilling() {
       collectionNote: (body: { clientId: string; body: string }) => post<{ ok: true }>("/collections/note", body),
       collectionTask: (body: { clientId: string; on: string; body: string }) => post<{ ok: true }>("/collections/task", body),
       collectionAsk: (body: { question: string }) => post<{ answer: string }>("/collections/ask", body),
-      collectionSettings: (body: CollectionSettings) => put<{ settings: CollectionSettings & { sms: boolean } }>("/collections/settings", body),
+      collectionSettings: (body: CollectionSettings & { emailConfirm?: true }) => put<{ settings: CollectionSettings & { sms: boolean } }>("/collections/settings", body),
       annaStatus: () => get<AnnaStatus>("/assistant"),
       annaChat: (body: { message: string; threadId?: string | null }) => post<AnnaTurn>("/assistant/chat", body),
       annaConfirm: (id: string) => post<{ ok: true; kind: string; result: unknown }>(`/assistant/actions/${id}/confirm`, {}),
