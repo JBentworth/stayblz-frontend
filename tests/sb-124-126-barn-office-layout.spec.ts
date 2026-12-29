@@ -87,7 +87,9 @@ async function signedIn(page: Page, invoiceRows: Record<string, unknown>[] = inv
     if (path === "/api/workspace/billing/overview") return route.fulfill({ json: overview });
     if (path === "/api/workspace/billing/invoices") return route.fulfill({ json: { invoices: invoiceRows } });
     if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients } });
-    if (path === "/api/workspace/billing/horses") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/workspace/billing/horses") {
+      return route.fulfill({ json: { horses: [{ id: "h1", name: "Sample Horse", owners: [], billedBps: 0 }] } });
+    }
     if (path === "/api/workspace/billing/payments") return route.fulfill({ json: { payments: [] } });
     if (path.includes("/reminders")) return route.fulfill({ json: { items: [] } });
     return route.fulfill({ status: 404, json: { error: "not mocked" } });
@@ -289,5 +291,13 @@ test("Clients row actions stay clear of the assistant orb, including the last ro
     expect(lastBox && orbAfter, `last invite at ${width}`).toBeTruthy();
     expect(overlaps(lastBox!, orbAfter!), `last invite overlaps orb at ${width}`).toBe(false);
     expect(await overflow(page), `clients overflow at ${width}`).toBeLessThanOrEqual(0);
+
+    const owners = page.getByRole("button", { name: "Owners", exact: true });
+    await owners.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const ownersBox = await owners.boundingBox();
+    const orbForOwners = await orb.boundingBox();
+    expect(ownersBox && orbForOwners, `owners at ${width}`).toBeTruthy();
+    expect(overlaps(ownersBox!, orbForOwners!), `owners overlaps orb at ${width}`).toBe(false);
   }
 });

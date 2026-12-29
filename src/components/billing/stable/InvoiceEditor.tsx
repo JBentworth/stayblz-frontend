@@ -13,7 +13,7 @@ import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
-import NoteDraft from "../../../ai/NoteDraft";
+import NoteDraft, { clearNoteDraft } from "../../../ai/NoteDraft";
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -163,7 +163,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
     }
     try {
       let saved = invoice ? (await billing.saveInvoice(invoice.id, b)).invoice : (await billing.createInvoice(b)).invoice;
-      if (!invoice) discard();
+      if (!invoice) {
+        discard();
+        clearNoteDraft(draftKey);
+      }
       if (andSend) saved = (await billing.sendInvoice(saved.id)).invoice;
       if (onSaved) onSaved(saved);
       else navigate(`/workspace/billing/invoices/${saved.id}`, { replace: true });
@@ -185,7 +188,14 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         {restored && !invoice && (
           <p className="bl-hint" role="status">
             We kept what you typed.{" "}
-            <button type="button" className="bl-link" onClick={discard}>
+            <button
+              type="button"
+              className="bl-link"
+              onClick={() => {
+                discard();
+                clearNoteDraft(draftKey);
+              }}
+            >
               Start over
             </button>
           </p>
@@ -240,6 +250,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         {!invoice ? (
           <NoteDraft
             openByDefault={params.get("from") === "note"}
+            memoryKey={draftKey ?? ""}
             onLines={(lines) => {
               setForm((current) => ({
                 ...current,
@@ -392,7 +403,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}
             onClick={() => {
               // Cancel abandons a new invoice, so its browser draft goes too.
-              if (!invoice) discard();
+              if (!invoice) {
+                discard();
+                clearNoteDraft(draftKey);
+              }
             }}
           >
             Cancel
@@ -427,7 +441,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                     return;
                   }
                   let saved = invoice ? (await billing.saveInvoice(invoice.id, b)).invoice : (await billing.createInvoice(b)).invoice;
-                  if (!invoice) discard();
+                  if (!invoice) {
+                    discard();
+                    clearNoteDraft(draftKey);
+                  }
                   if (saved.status === "draft") saved = (await billing.sendInvoice(saved.id)).invoice;
                   await billing.sendInvoiceSms(saved.id);
                   if (onSaved) onSaved(saved);
