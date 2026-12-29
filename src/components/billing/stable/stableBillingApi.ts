@@ -280,12 +280,17 @@ export function useStableBilling() {
       stableId,
       overview: (signal?: AbortSignal) => get<StableOverviewData>("/overview", signal),
       setup: (options?: { signal?: AbortSignal; timeoutMs?: number }) =>
-        get<{ merchant: Merchant | null; suggested: { legalName: string; statementName: string; invoicePrefix: string }; processor?: ProcessorConfig; needsNewSetup?: boolean }>(
-          "/setup",
-          options?.signal,
-          options?.timeoutMs,
-        ),
+        get<{
+          merchant: Merchant | null;
+          suggested: { legalName: string; statementName: string; invoicePrefix: string };
+          processor?: ProcessorConfig;
+          needsNewSetup?: boolean;
+          /** Present only after the preview-message backend is deployed. */
+          payPreviewMessage?: string;
+        }>("/setup", options?.signal, options?.timeoutMs),
       saveSetup: (body: Record<string, unknown>) => put<{ ok: true }>("/setup", body),
+      savePayPreviewMessage: (payPreviewMessage: string) =>
+        patch<{ ok: true; payPreviewMessage: string }>("/setup", { payPreviewMessage }),
       /** The processor's own onboarding page for the owner (null = nothing to do, e.g. the test processor). */
       onboarding: () => post<{ url: string | null }>("/setup/onboarding", {}),
       /** Ask the processor whether payments are switched on now. */
