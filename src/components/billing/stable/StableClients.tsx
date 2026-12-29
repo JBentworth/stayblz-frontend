@@ -11,6 +11,7 @@ import ClientDialog from "./ClientDialog";
 import InviteClientModal from "./InviteClientModal";
 import { inviteWhen, memberChatId, memberProfilePath } from "./clientStayblz";
 import { useStableBilling, type Client, type HorseOwners, type StayblzInvite } from "./stableBillingApi";
+import QuickbooksImportLink from "./QuickbooksImportLink";
 
 /** Clients (owners you bill), what each owes, and who owns what share of each horse. */
 export default function StableClients() {
@@ -73,6 +74,7 @@ export default function StableClients() {
               <button type="button" className="btn bl-glass-btn" onClick={() => setEditing("new")}>
                 Add a client
               </button>
+              {!archived ? <QuickbooksImportLink label="Bring clients and invoices over from QuickBooks or Google Sheets" /> : null}
             </div>
           </div>
         ) : (

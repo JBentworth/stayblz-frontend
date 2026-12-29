@@ -964,3 +964,10 @@
 .mkm-feature-actions .btn {
   width: auto;
 }
+
+/* Readable small accent text + finger-sized switches on touch screens (docs/glass-guide.md). */
+.mp-kicker { color: var(--gx-accent-text); }
+@media (pointer: coarse) {
+  .mp-seg button { height: 40px; }
+  .mp-view button { width: 40px; }
+}

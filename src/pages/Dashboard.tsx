@@ -230,7 +230,10 @@ export default function Dashboard() {
           <tbody>
             {rows.map((r) => (
               <tr key={`${r.code}${r.date}${r.slug}${r.raceNumber}`}>
-                <td>{when(r)}</td>
+                <td className="gd-when">
+                  {shortDay(r.date)}
+                  {clock(r.startTime) && <small className="gd-cell-sub">{clock(r.startTime)}</small>}
+                </td>
                 <th scope="row">{raceName(r)}</th>
                 <td>
                   {r.track ?? r.slug}
@@ -654,13 +657,13 @@ export default function Dashboard() {
               );
             if (id === "my-racing")
               return (
-          <div key={id} className="gd-legacy gx-glass">
+          <Section key={id} id="my-racing" number={number} title="My account" subtitle="Saved horses, notes and messages" link="/my-racing">
             <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading your account…</p>}>
               <Suspense fallback={<p className="gd-empty" role="status">Loading your account…</p>}>
-                <MyRacingPanel number={number} />
+                <MyRacingPanel />
               </Suspense>
             </WhenVisible>
-          </div>
+          </Section>
               );
             if (id === "racing-notes")
               return (

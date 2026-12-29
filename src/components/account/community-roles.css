@@ -22,7 +22,7 @@
   margin: -6px 0 12px !important;
   font-size: 13px;
   line-height: 1.5;
-  opacity: 0.85;
+  color: var(--gx-muted, var(--ink-soft));
 }
 .roles-more {
   border: 1px solid var(--line);

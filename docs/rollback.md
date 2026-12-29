@@ -1,14 +1,21 @@
 # Invoice pay link previews and short links
 
-Before merge, main was 6a376589. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
+Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
 
-Rollback SHA: 6a376589628048293f4428593bbf0e8eab78be34.
+Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+
+# Barn Office invoice import guide
+
+Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.
+
+Rollback SHA: 6a376589.
 
 # Barn Office invoice detail
 
 Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the previous invoice detail actions, card-first Take a payment dialog, Cheque wording on that dialog, and the Refunds card. No schema or production data change.
 
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
 
 # Drafted invoice line categories
 
@@ -37,6 +44,7 @@ Rollback SHA: 31eebe1ea0cc9fac205c751063c798698e576cab.
 # SB-124 and SB-126 Barn office narrow layout
 
 Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the six-column invoices table on phones, the per-cell overdue tint, the repeated header New invoice on the Invoices tab, and client row actions under the floating assistant. CSS, invoice list markup, and the invoices header button only. No schema or production data change.
+
 
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
 
