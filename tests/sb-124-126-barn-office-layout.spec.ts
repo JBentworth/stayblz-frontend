@@ -165,11 +165,11 @@ test("Invoices tab keeps one New invoice and shows every invoice field from 360p
     expect(openTint.cellBgs.every((bg) => bg === "rgba(0, 0, 0, 0)" || bg === "transparent"), `overdue cell stripes at ${width}`).toBe(true);
 
     const draft = page.locator(".bl-invoices tbody tr").filter({ hasText: "Golden Cornel Stables" });
-    await fullyOnScreen(page, draft.getByRole("link", { name: "Draft" }), `Draft at ${width}`);
-    await fullyOnScreen(page, draft.getByText("Golden Cornel Stables"), `draft client at ${width}`);
-    await expect(draft.locator("[data-label='Due']")).toBeHidden();
-    await fullyOnScreen(page, draft.getByText("$775.00"), `draft total at ${width}`);
-    await expect(draft.locator("[data-label='Balance']")).toBeHidden();
+    await fullyOnScreen(page, draft.getByRole("link", { name: /Draft/ }), `Draft at ${width}`);
+    await fullyOnScreen(page, draft.getByText("Golden Cornel Stables").first(), `draft client at ${width}`);
+    await expect(draft.locator("[data-label='Due']")).toContainText("Not sent");
+    await fullyOnScreen(page, draft.getByText("$775.00").first(), `draft total at ${width}`);
+    await expect(draft.locator("[data-label='Balance']")).toContainText("$775.00");
     await fullyOnScreen(page, draft.locator(".bl-pill"), `draft status at ${width}`);
 
     const orb = page.locator(".ai-orb.ai-ask");

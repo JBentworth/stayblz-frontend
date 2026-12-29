@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceModeHint, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
+import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceHasHorse, invoiceIssuedShown, invoiceModeHint, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
@@ -26,6 +26,8 @@ export default function InvoiceView({
   const isTest = isTestInvoice(invoice);
   const lines = invoice.lines ?? [];
   const showShare = lines.some((l) => l.shareBps !== null && l.shareBps !== undefined);
+  const showHorse = invoiceHasHorse(lines);
+  const issuedShown = invoiceIssuedShown(invoice);
   const payments = (invoice.payments ?? []).filter((p) => p.status !== "pending");
   const billToName = invoice.billTo?.name || "—";
   const actionBar = actions ? <div className="bl-invoice-actions">{actions}</div> : null;
@@ -36,15 +38,17 @@ export default function InvoiceView({
           <span className="bl-kicker">{invoice.status === "paid" ? "RECEIPT" : invoice.status === "draft" ? "DRAFT INVOICE" : "INVOICE"}</span>
           <h2 id="bl-invoice-title">{invoice.number ?? "Draft"}</h2>
           <span className={`bl-pill is-${status.tone}`}>{status.text}</span>
-          <span className={`bl-pill ${isTest ? "is-test" : "is-live"}`} title={invoiceModeHint(invoice)}>
-            {invoiceModeLabel(invoice)}
-          </span>
+          {isTest && (
+            <span className="bl-pill is-test" title={invoiceModeHint(invoice)}>
+              Test
+            </span>
+          )}
         </div>
         <dl className="bl-invoice-dates">
-          {invoice.issuedAt && (
+          {issuedShown && (
             <div>
               <dt>Issued</dt>
-              <dd>{dateText(invoice.issuedAt)}</dd>
+              <dd>{dateText(issuedShown)}</dd>
             </div>
           )}
           {invoice.dueOn && invoice.status !== "paid" && (
@@ -96,7 +100,7 @@ export default function InvoiceView({
           <thead>
             <tr>
               <th scope="col">Description</th>
-              <th scope="col">Horse</th>
+              {showHorse && <th scope="col">Horse</th>}
               <th scope="col" className="num">Qty</th>
               <th scope="col" className="num">Price</th>
               {showShare && <th scope="col" className="num">Share</th>}
@@ -114,7 +118,7 @@ export default function InvoiceView({
                     {l.taxable ? " · Taxed" : ""}
                   </small>
                 </td>
-                <td data-label="Horse">{l.horseName || "—"}</td>
+                {showHorse && <td data-label="Horse">{l.horseName || "—"}</td>}
                 <td className="num" data-label="Qty">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                 <td className="num" data-label="Price">{money(l.unit)}</td>
                 {showShare && <td className="num" data-label="Share">{l.shareBps ? percent(l.shareBps) : "100%"}</td>}

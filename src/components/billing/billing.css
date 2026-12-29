@@ -5,6 +5,7 @@
   gap: var(--gx-gap, 14px);
   min-width: 0;
   max-width: 1180px;
+  padding-bottom: calc(var(--gx-tabbar-space, 0px) + 24px);
 }
 .bl-page > * {
   min-width: 0;
@@ -27,6 +28,9 @@
   color: var(--gx-muted);
   font-size: 15px;
   max-width: 60ch;
+}
+@media (max-width: 699px) {
+  .bl-page .bl-head p { display: none; }
 }
 .bl-head-actions {
   display: flex;
@@ -441,6 +445,56 @@
 }
 .bl-table tr.is-flag td {
   background: color-mix(in srgb, var(--gx-danger) 6%, transparent);
+}
+.bl-table tr.is-dup td {
+  background: color-mix(in srgb, #c4a574 12%, transparent);
+}
+.bl-dup { color: #8a5a12; font-weight: 650; }
+.bl-inv-tools {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.bl-card-head .bl-actions { justify-content: flex-start; }
+.bl-inv-tools input,
+.bl-inv-tools select {
+  min-height: 44px;
+  width: 100%;
+  font: inherit;
+}
+.bl-inv-new { display: none; }
+@media (min-width: 700px) {
+  .bl-inv-tools { grid-template-columns: minmax(0, 1fr) 180px auto; align-items: end; }
+  .bl-inv-new { display: inline-flex; }
+}
+@media (max-width: 699px) {
+  .bl-inv-table thead { display: none; }
+  .bl-inv-table, .bl-inv-table tbody, .bl-inv-table tr, .bl-inv-table td { display: block; width: 100%; }
+  .bl-inv-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--gx-border);
+  }
+  .bl-inv-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+  }
+  .bl-inv-table td::before {
+    content: attr(data-label);
+    color: var(--gx-muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .bl-inv-table td[data-label="Invoice"] {
+    display: grid;
+    justify-content: stretch;
+  }
+  .bl-inv-table td[data-label="Invoice"]::before { display: none; }
+  .bl-inv-table td.num { text-align: right; }
 }
 .bl-line-desc {
   display: block;
@@ -1026,6 +1080,26 @@
 .bl-invoice-rare .btn {
   opacity: 0.86;
 }
+.bl-invoice-more {
+  position: relative;
+}
+.bl-invoice-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.bl-invoice-more > summary::-webkit-details-marker {
+  display: none;
+}
+.bl-invoice-more-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+.bl-invoice-actions .bl-send-wait {
+  flex-basis: 100%;
+  margin: 0;
+}
 .bl-page.is-invoice-detail .bl-head h1 {
   font-size: clamp(22px, 4vw, 28px);
 }
@@ -1076,38 +1150,102 @@
 .bl-pay-page {
   width: min(100%, 980px);
   margin: 0 auto;
-  padding: 8px 16px 56px;
+  padding: 12px 16px calc(56px + env(safe-area-inset-bottom, 0px));
   display: grid;
-  gap: 14px;
+  gap: 16px;
   box-sizing: border-box;
+}
+.bl-pay-head h1 {
+  letter-spacing: -0.03em;
 }
 .bl-pay-grid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: start;
 }
 @media (max-width: 860px) {
   .bl-pay-grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+  }
+  .bl-pay-box {
+    order: -1;
   }
 }
 .bl-pay-box {
   display: grid;
   gap: 14px;
-  padding: 18px;
+  padding: 20px 18px 18px;
   border-radius: var(--gx-radius, 20px);
   position: sticky;
   top: 12px;
+}
+.gx-public .bl-pay-page {
+  padding-top: 18px;
 }
 .gx-public .bl-pay-box {
   top: 88px;
   scroll-margin-top: 96px;
 }
+.gx-public .bl-pay-box .btn-primary,
+.landing.gx-public .bl-pay-box .btn-primary {
+  min-height: 48px;
+  font-size: 16px;
+  border-color: transparent;
+  color: var(--gx-accent-ink, #fff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+}
+.landing.gx-public .bl-pay-box .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  filter: brightness(1.06);
+}
+.bl-pay-page .bl-seg button.is-on {
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
+  border-color: color-mix(in srgb, var(--gx-accent, #0d9f74) 45%, var(--gx-accent-2, #3b6cf6));
+  color: var(--gx-accent-text, #0b7d5c);
+}
+.bl-pay-page .bl-totals .is-due dd,
+.bl-pay-page .bl-summary-price strong,
+.bl-pay-page .bl-pos {
+  background-image: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 @media (max-width: 860px) {
+  .bl-pay-page {
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+  }
   .bl-pay-box {
     position: static;
+    padding: 18px 16px 16px;
   }
+}
+@media (max-width: 420px) {
+  .bl-pay-head h1 {
+    font-size: 26px;
+  }
+}
+.bl-pay-invite {
+  margin: 4px auto 0;
+  max-width: 46ch;
+  text-align: center;
+  color: var(--gx-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bl-pay-invite a {
+  color: var(--gx-accent-text, #0b7d5c);
+  padding-block: 10px;
+  margin-block: -10px;
+}
+.bl-pay-invite a:hover {
+  text-decoration: underline;
+}
+.bl-done .bl-pay-invite {
+  margin-top: 2px;
 }
 
 /* Compact buttons on billing pages (the shared .btn is full width); the main Pay button and plan cards stay wide. */
@@ -1313,6 +1451,13 @@ details.bl-card summary {
   /* The dark theme would also darken the paper's edges. */
   :root:has(.bl-invoice) {
     color-scheme: light !important;
+  }
+  .bl-pay-page .bl-totals .is-due dd,
+  .bl-pay-page .bl-pos {
+    background-image: none;
+    color: #0b1324;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
   }
   :root:has(.bl-invoice) :has(.bl-invoice)::before,
   :root:has(.bl-invoice) :has(.bl-invoice)::after {
@@ -1930,15 +2075,31 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     min-height: 44px;
   }
   .bl-page.is-invoice-detail .bl-invoice-actions .btn,
-  .bl-page.is-invoice-detail .bl-invoice-rare .btn {
-    width: 100%;
+  .bl-page.is-invoice-detail .bl-invoice-rare .btn,
+  .bl-page.is-invoice-detail .bl-invoice-more > summary {
+    width: auto;
+    flex: 1 1 calc(50% - 8px);
     justify-content: center;
   }
+  .bl-page.is-invoice-detail .bl-invoice-more {
+    flex: 1 1 calc(50% - 8px);
+  }
+  .bl-page.is-invoice-detail .bl-invoice-more-menu .btn {
+    width: 100%;
+  }
+  .bl-page.is-invoice-detail .bl-invoice-actions .btn-primary {
+    flex-basis: 100%;
+    width: 100%;
+  }
   .bl-page.is-invoice-detail .bl-invoice {
-    padding-bottom: 88px;
+    padding-bottom: 72px;
   }
   .bl-page.is-invoice-detail .bl-invoice-actions {
-    padding-right: 52px;
+    padding-right: 44px;
+    gap: 6px;
+  }
+  .bl-page.is-invoice-detail .bl-invoice-head {
+    gap: 8px;
   }
   .bl-page .section-nav {
     display: grid;
@@ -2180,7 +2341,14 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   opacity: 0.5;
   cursor: not-allowed;
 }
-.bl-invoice-actions .bl-sms-no-phone {
+.bl-invoice-actions .bl-sms-no-phone,
+.bl-invoice-actions .bl-email-missing {
   flex-basis: 100%;
   margin: 0;
+}
+.bl-send-pick {
+  flex-direction: column-reverse;
+}
+.bl-send-pick .btn {
+  width: 100%;
 }

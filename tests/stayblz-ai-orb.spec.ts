@@ -413,6 +413,7 @@ test("mobile drawer subtitle stays on one or two lines, and Barn Office can scro
   await closeSheet(page);
 
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   const hint = page.getByText("Leave the lay-up rate blank");
   await expect(hint).toBeVisible();
   await hint.evaluate((node) => node.scrollIntoView({ block: "end" }));
@@ -518,6 +519,7 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   const heading = page.getByRole("heading", { name: "Day rates, bills, and late fees" });
   const copy = page.getByText("No day rate is saved yet");
   await expect(heading).toBeVisible();
