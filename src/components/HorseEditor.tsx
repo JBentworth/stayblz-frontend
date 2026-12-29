@@ -10,6 +10,7 @@ import { ageFromYear, sexCode } from "../horses/publicProfile";
 import { usePublicHorseLookup } from "../horses/usePublicHorseLookup";
 import { SEX_LABELS, type HorseSex } from "./community/api";
 import { useBarnClients } from "../reproduction/BarnClientPicker";
+import { withInventoryNumbers } from "../inventory/horseEditorPayload";
 
 type ClientMode = "name" | "member" | "billing";
 type Members = { status: "idle" | "loading" | "ready" | "error"; list: Teammate[]; error: string };
@@ -140,11 +141,7 @@ export default function HorseEditor({
       return;
     }
     // A stable's own horse never keeps a client; a typed name is never linked to anyone.
-    let body: Record<string, unknown> = {
-      ...values,
-      age: values.age === "" || values.age == null ? 0 : Number(values.age),
-      saddlecloth: values.saddlecloth === "" || values.saddlecloth == null ? 0 : Number(values.saddlecloth),
-    };
+    let body: Record<string, unknown> = withInventoryNumbers({ ...values });
     if (!tracking) {
       if (values.ownership !== "client") body = { ...body, clientName: "", clientUserId: null, billingClientId: null };
       else if (clientMode === "billing") {
@@ -153,7 +150,7 @@ export default function HorseEditor({
           setClientError("Choose a Barn Office client, or type the client's name.");
           return;
         }
-        body = { ...values, billingClientId: values.billingClientId, clientName: picked?.name ?? values.clientName, clientUserId: null };
+        body = { ...body, billingClientId: values.billingClientId, clientName: picked?.name ?? values.clientName, clientUserId: null };
       } else if (clientMode === "member") {
         const picked = members.list.find((m) => m.id === values.clientUserId);
         if (!values.clientUserId) {
@@ -161,8 +158,8 @@ export default function HorseEditor({
           memberSelect.current?.focus();
           return;
         }
-        body = { ...values, clientName: picked?.displayName ?? values.clientName, billingClientId: null };
-      } else body = { ...values, clientUserId: null, billingClientId: null };
+        body = { ...body, clientName: picked?.displayName ?? values.clientName, billingClientId: null };
+      } else body = { ...body, clientUserId: null, billingClientId: null };
     }
     setBusy(true);
     try {
