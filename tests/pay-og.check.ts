@@ -53,6 +53,26 @@ test("pay tokens accept the short form and the legacy 64-character form", () => 
   assert.equal(`https://stayblz-app.com/pay/${SHORT}`.length < `https://stayblz-app.com/pay/${LEGACY}`.length, true);
 });
 
+test("every pay-token check accepts 22-character base64url tokens and 64-character hex tokens", () => {
+  const files = [
+    "src/share/payOg.ts",
+    "src/authDestination.ts",
+    "vercel.json",
+    "middleware.ts",
+    "api/og/pay/[token].ts",
+    "api/og/pay-share/[token].ts",
+  ];
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    assert.match(source, /\[A-Za-z0-9_-\]\{22\}|isPayToken/, file);
+    if (file !== "middleware.ts" && file !== "api/og/pay/[token].ts" && file !== "api/og/pay-share/[token].ts") {
+      assert.match(source, /\[0-9a-f\]\{64\}/, file);
+    }
+  }
+  assert.match(readFileSync("src/share/payOg.ts", "utf8"), /\[0-9a-f\]\{64\}/);
+  assert.match(readFileSync("src/share/payOg.ts", "utf8"), /\[A-Za-z0-9_-\]\{22\}/);
+});
+
 test("the pay preview title names the barn and keeps the client and lines out", () => {
   assert.equal(payShareTitle("Bishop Racing LLC"), "Invoice from Bishop Racing LLC");
   const preview = parsePayPreview({
@@ -104,6 +124,30 @@ test("missing optional preview fields degrade to the barn name only", () => {
   assert.equal(meta.description, "View this invoice on Stayblz.");
   assert.equal(meta.image, `https://stayblz-app.com/api/og/pay/${SHORT}`);
   assert.equal(preview.message, PAY_PREVIEW_MESSAGE_DEFAULT);
+});
+
+test("the preview parser matches the backend card contract", () => {
+  const preview = parsePayPreview({
+    barnName: "Supreme Q Racing",
+    invoiceNumber: "SQR-0003",
+    amountDueCents: 116000,
+    dueOn: "2026-06-01",
+    status: "open",
+    message: "",
+    billTo: { name: "Saul Mendoza" },
+    lines: [{ description: "Board" }],
+  });
+  assert.deepEqual(preview, {
+    barnName: "Supreme Q Racing",
+    invoiceNumber: "SQR-0003",
+    amountDueCents: 116000,
+    dueOn: "2026-06-01",
+    status: "open",
+    message: null,
+  });
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing", dueOn: null, status: "paid", message: "Thank you for your business." }).dueOn, null);
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing", status: "void" }).status, "void");
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing", status: "cancelled" }).status, "cancelled");
 });
 
 test("preview message defaults, hides on empty, and clips at 80 characters", () => {

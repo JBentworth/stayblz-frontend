@@ -28,7 +28,7 @@ const EMPTY: PayPreview = {
   message: PAY_PREVIEW_MESSAGE_DEFAULT,
 };
 
-const STATUSES = new Set(["draft", "open", "overdue", "paid", "void", "cancelled", "canceled"]);
+const STATUSES = new Set(["open", "paid", "void", "cancelled"]);
 
 function cleanText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
@@ -59,7 +59,7 @@ function cleanDueOn(value: unknown): string | null {
 function cleanStatus(value: unknown): string | null {
   const text = cleanText(value, 24);
   if (!text) return null;
-  const status = text.toLowerCase();
+  const status = text.toLowerCase() === "canceled" ? "cancelled" : text.toLowerCase();
   return STATUSES.has(status) ? status : null;
 }
 

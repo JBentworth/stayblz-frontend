@@ -1,3 +1,9 @@
+# Message on shared invoice links
+
+Before this change, the card branch was add224fa. After a squash-merge, git revert <squash-sha> removes the Barn Office setting **Message on shared invoice links**. Pay preview cards stay. Payment logic is unchanged.
+
+Rollback SHA: add224fa18763754ce6f99c4044d2a977d625ab3.
+
 # Pay link cards without an Overdue label
 
 Before this change, the card branch was 77c88d02. After a squash-merge, git revert <squash-sha> restores the red Overdue label on the share card and in the share text, and removes the barn message line. Invoice number, amount due, due date, and Paid stay. Payment logic is unchanged.
