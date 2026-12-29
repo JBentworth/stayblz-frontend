@@ -364,6 +364,20 @@ export function useStableBilling() {
             headers?: unknown[];
             mapping?: Record<string, unknown>;
           };
+          reconciliation?: {
+            fileTotalCents?: number | null;
+            importTotalCents?: number;
+            skippedTotalCents?: number;
+            matches?: boolean | null;
+          };
+          previewInvoices?: {
+            clientName?: string;
+            invoiceNumber?: string;
+            issueDate?: string | null;
+            dueDate?: string | null;
+            openBalanceCents?: number;
+            status?: string;
+          }[];
         }>("/quickbooks/preview", body),
       quickbooksImport: (batchId: string) =>
         post<{ ok: true; alreadyImported: boolean; skipped?: string[]; conflicts?: string[] }>("/quickbooks/import", { batchId, confirm: true }),
