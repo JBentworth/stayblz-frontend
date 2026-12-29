@@ -116,6 +116,8 @@ function Stake({ stake, userId, splitOn }: { stake: HubSeasonStake; userId: stri
       {late ? <p className="nom-late-pay">{late}</p> : null}
       {stake.notice ? <p className="nom-meta">{stake.notice}</p> : null}
       {estimate ? <p className="nom-meta">{estimate}</p> : null}
+      {stake.trialsText ? <p className="nom-meta">{stake.trialsText}</p> : null}
+      {stake.finalsText ? <p className="nom-meta">{stake.finalsText}</p> : null}
       {stake.deadlines.length ? (
         <ul className="nom-quiet-list">
           {stake.deadlines.map((deadline) => (

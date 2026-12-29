@@ -156,6 +156,71 @@ const WYOMING = {
   ],
 };
 
+const LOUISIANA = {
+  id: "louisiana-downs",
+  name: "Louisiana Downs",
+  city: "Bossier City",
+  state: "LA",
+  surfaces: null,
+  photo: null,
+  nextRaceDays: [],
+  website: "https://www.ladowns.com/",
+  racingOffice: null,
+  horsemen: null,
+  conditionBook: null,
+  stallApplication: null,
+  stakes: null,
+  association: null,
+  bookkeeper: null,
+  phone: null,
+  sources: null,
+  upcomingStakes: [],
+  lastVerified: "2026-12-17",
+  contacts: [],
+  defaultSeason: 2027,
+  seasons: [
+    {
+      year: 2027,
+      closed: false,
+      stakes: [
+        {
+          id: "e9f5b9e2-e2ad-37e4-500c-c274802fe2f8",
+          name: "Mardi Gras Futurity",
+          placeholder: false,
+          sourceRaceId: "e9f5b9e2-e2ad-37e4-500c-c274802fe2f8",
+          formUrl: "https://www.lqhba.com/images/Forms/2027_MGF_NOM_FORM.pdf",
+          payable: false,
+          closedLabel: "Nominations closed",
+          notice: "",
+          estimate: null,
+          trialsText: "Trials: March 6-7, 2027",
+          finalsText: "Finals: March 27, 2027",
+          deadlines: [
+            { id: "mgf-1", label: "November 16, 2026: $500", dueOn: "2026-11-16", amountCents: 50000 },
+            { id: "mgf-2", label: "December 15, 2026: $500", dueOn: "2026-12-15", amountCents: 50000 },
+          ],
+          horses: [],
+        },
+        {
+          id: "9ef5ba01-28f0-2247-4550-e9a5bf650e58",
+          name: "Mardi Gras Derby",
+          placeholder: false,
+          sourceRaceId: "9ef5ba01-28f0-2247-4550-e9a5bf650e58",
+          formUrl: "https://www.lqhba.com/images/Forms/2027_MGD_NOM_FORM.pdf",
+          payable: true,
+          closedLabel: "",
+          notice: "",
+          estimate: null,
+          trialsText: "Trials: March 4, 2027",
+          finalsText: "Finals: March 26, 2027",
+          deadlines: [{ id: "mgd-2", label: "January 4, 2027: $300", dueOn: "2027-01-04", amountCents: 30000 }],
+          horses: [],
+        },
+      ],
+    },
+  ],
+};
+
 function card(track: typeof CHURCHILL) {
   return {
     id: track.id,
@@ -200,6 +265,7 @@ async function install(page: import("@playwright/test").Page, hub: "on" | "off" 
     }
     if (path === "/api/nominations/tracks/churchill-downs") return json({ track: CHURCHILL });
     if (path === "/api/nominations/tracks/wyoming-downs") return json({ track: WYOMING });
+    if (path === "/api/nominations/tracks/louisiana-downs") return json({ track: LOUISIANA });
     if (path === `/api/community/people/${USER}/horses`) return json({ horses: [{ id: "horse-1", name: "Fast Colt" }], restricted: false });
     if (path.includes("/season-reminder")) return json({ reminder: { id: "rem-1" } });
     if (path === "/api/nominations/tracks/ruidoso-downs") {
@@ -355,4 +421,24 @@ test("Wyoming Downs shows the 2027 season first and the closed 2026 season on th
   await page.getByRole("button", { name: "Add reminder" }).first().click();
   await page.getByRole("button", { name: "14 days" }).click();
   await expect(page.getByText("Reminder saved")).toBeVisible();
+});
+
+test("Louisiana Downs 2027 Mardi Gras Futurity shows announced trial and final dates after nominations close", async ({ page }) => {
+  await install(page, "on");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nominations/tracks/louisiana-downs");
+  await expect(page.getByRole("heading", { name: "Louisiana Downs", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2027" })).toHaveAttribute("aria-pressed", "true");
+  const futurity = page.locator(".nom-season-stake").filter({ hasText: "Mardi Gras Futurity" });
+  await expect(futurity.getByRole("link", { name: "Mardi Gras Futurity" })).toHaveAttribute("href", "/nominations/races/e9f5b9e2-e2ad-37e4-500c-c274802fe2f8");
+  await expect(futurity.getByText("Nominations closed")).toBeVisible();
+  await expect(futurity.getByText("Trials: March 6-7, 2027")).toBeVisible();
+  await expect(futurity.getByText("Finals: March 27, 2027")).toBeVisible();
+  await expect(futurity.getByText("2027 dates not announced yet")).toHaveCount(0);
+  await expect(futurity.getByText("Est. purse")).toHaveCount(0);
+  const derby = page.locator(".nom-season-stake").filter({ hasText: "Mardi Gras Derby" });
+  await expect(derby.getByText("Trials: March 4, 2027")).toBeVisible();
+  await expect(derby.getByText("Finals: March 26, 2027")).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
 });
