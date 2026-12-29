@@ -1,8 +1,8 @@
 # Signed-in account deletion
 
-Before merge, `main` was `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the in-app Delete account flow, the `accountDeletion` flag read, and the flag-on wording on `/delete-account`, `/privacy`, and `/terms`. Leave the flag off to keep the current email-request pages. Companion backend is stayblz-backend PR #481. No schema or production data change in this frontend.
+Before merge, `main` was `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the in-app Delete account flow, the `accountDeletion` flag read, and the flag-on wording on `/delete-account`, `/privacy`, and `/terms`. Leave the flag off to keep the current email-request pages. Companion backend is stayblz-backend PR #481. No schema or production data change in this frontend.
 
-Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`.
+Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 

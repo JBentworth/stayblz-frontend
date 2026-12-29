@@ -319,6 +319,8 @@ export type HubSeasonStake = {
   closedLabel: string;
   notice: string;
   estimate: { cents: number; basisYear: number; estimated: boolean } | null;
+  trialsText: string;
+  finalsText: string;
   deadlines: { id: string; label: string; dueOn: string | null; amountCents: number | null }[];
   horses: HubSeasonHorse[];
   raceOn: string | null;
@@ -1132,6 +1134,8 @@ function hubSeason(value: unknown): HubSeason | null {
       closedLabel: str(row.closedLabel),
       notice: str(row.notice),
       estimate: cents != null && basisYear != null ? { cents, basisYear, estimated: estimate.estimated !== false } : null,
+      trialsText: str(pick(row, ["trialsText", "trials_text"])),
+      finalsText: str(pick(row, ["finalsText", "finals_text"])),
       deadlines: list(row.deadlines).map((deadline) => {
         const fact = bag(deadline);
         return { id: str(fact.id), label: str(fact.label), dueOn: str(fact.dueOn) || null, amountCents: num(fact.amountCents) };
