@@ -194,6 +194,7 @@ function MeetingsView({
   const navigate = useNavigate();
   const { restoring } = useAuth();
   const features = useFeatureGate();
+  const [briefOnOpen, setBriefOnOpen] = useState(false);
   const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
   useEffect(() => {
     if (features.ready || features.settled || restoring) return;
@@ -226,6 +227,7 @@ function MeetingsView({
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const urlMeetingKey = params.get("meeting");
   const urlRace = params.get("race");
+  const urlBriefing = params.get("briefing") === "1";
   const [autoMeetingKey, setAutoMeetingKey] = useState<string | null>(null);
   const openMeetingKey = urlMeetingKey || autoMeetingKey;
   const listScrollRef = useRef<number | null>(null);
@@ -263,11 +265,12 @@ function MeetingsView({
     setAutoMeetingKey(null);
     if (urlMeetingKey) set({ meeting: "", race: "" }, { replace: true });
   };
-  const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true) => {
+  const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true, briefing = false) => {
     const where = raceWhere(meeting, r);
     if (!where) return;
     formFav.prefetchRace(where);
     setHorse(null);
+    setBriefOnOpen(briefing);
     setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
     setRace(where);
     if (pushHistory) {
@@ -278,10 +281,12 @@ function MeetingsView({
   const closeRace = () => {
     if (pushedRaceRef.current) {
       pushedRaceRef.current = false;
+      setBriefOnOpen(false);
       navigate(-1);
       return;
     }
     setRace(null);
+    setBriefOnOpen(false);
     if (params.get("race") || params.get("track")) {
       set({ race: "", track: "", date: "" }, { replace: true });
     }
@@ -303,7 +308,8 @@ function MeetingsView({
     const meeting = data.meetings.find((item) => {
       const slug = (item.slug ?? "").toLowerCase();
       const name = (item.track ?? "").toLowerCase();
-      return slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
+      const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
+      return trackMatch && (!linkDate || item.date === linkDate);
     });
     if (!meeting) return;
     if (linkDate && meeting.date !== linkDate) return;
@@ -311,6 +317,15 @@ function MeetingsView({
     const chosen = meeting.races.find((item) => item.number === raceNumber);
     if (chosen) openRace(meeting, chosen, false);
   }, [data, linkTrack, linkRace, linkDate]);
+  useEffect(() => {
+    if (!urlBriefing) return;
+    if (race) {
+      setBriefOnOpen(true);
+      set({ briefing: "" }, { replace: true });
+      return;
+    }
+    if (!linkTrack) set({ briefing: "" }, { replace: true });
+  }, [linkTrack, race, urlBriefing]);
   const error = meetings.error;
 
   const countryMeetings = useMemo(
@@ -574,8 +589,11 @@ function MeetingsView({
         <RaceDialog
           where={race}
           cardRaces={raceCard}
+          startBriefing={briefOnOpen}
+          briefingHorse={(params.get("horse") ?? "").trim()}
           onClose={closeRace}
           onRaceChange={(next) => {
+            setBriefOnOpen(false);
             setRace(next);
             if (params.get("race")) set({ race: String(next.race) }, { replace: true });
           }}

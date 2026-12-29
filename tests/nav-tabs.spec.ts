@@ -51,23 +51,23 @@ test("a member can pick four tabs, keep them after reload, and reset", async ({ 
   await sheet.getByRole("button", { name: "Messages", exact: true }).click();
   await sheet.getByRole("button", { name: "Entries & Results", exact: true }).click();
   await sheet.getByRole("button", { name: "Claim Game", exact: true }).click();
-  await sheet.getByRole("button", { name: "Stayblz AI", exact: true }).click();
+  await sheet.getByRole("button", { name: "My horses", exact: true }).click();
   await sheet.getByRole("button", { name: "Move Claim Game up" }).click();
   await expect(sheet.getByRole("button", { name: "Save" })).toBeEnabled();
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toHaveCount(0);
   const bar = page.getByRole("navigation", { name: "Quick navigation" });
-  await expect(bar.getByRole("link")).toHaveText(["Overview", "Claim", "Entries", "AI"]);
+  await expect(bar.getByRole("link")).toHaveText(["Overview", "Claim", "Entries", "Horses"]);
   await expect(bar.getByRole("button", { name: "Menu" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("stayblz.bottom_tabs.member"))).toBe(
-    JSON.stringify(["dashboard", "claim", "entries", "ai"]),
+    JSON.stringify(["dashboard", "claim", "entries", "horses"]),
   );
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link")).toHaveText([
     "Overview",
     "Claim",
     "Entries",
-    "AI",
+    "Horses",
   ]);
   await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("button", { name: "Customize bottom bar" }).click();
