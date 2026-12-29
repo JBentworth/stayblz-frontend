@@ -8,6 +8,8 @@ import PrintInvoice from "../PrintInvoice";
 import { dateText, money, type Invoice, type Payment } from "../billingApi";
 import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
+import SentInvoiceEditor from "./SentInvoiceEditor";
+import { canEditSentInvoice, draftSendEditSentence, quietEditBlockedReason } from "./invoiceEdit";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import PaymentsNotice from "./PaymentsNotice";
 import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } from "./stableBillingApi";
@@ -19,6 +21,7 @@ import { invoiceMailError, invoiceRecipient, mailDelivered } from "./invoiceEmai
 
 const EVENT_WORDS: Record<string, string> = {
   "invoice.sent": "Sent",
+  "invoice.edited": "Edited",
   "invoice.emailed": "Emailed",
   "invoice.reminded": "Reminder emailed",
   "invoice.receipt_resent": "Receipt emailed",
@@ -122,6 +125,19 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
           inv.setData(null);
           void inv.reload();
           setNotice(saved.status === "draft" ? "Draft saved." : `${saved.number} was sent.`);
+        }}
+      />
+    );
+  if (editing && invoice.status === "open" && canEditSentInvoice(invoice))
+    return (
+      <SentInvoiceEditor
+        invoice={invoice}
+        onCancel={() => setEditing(false)}
+        onSaved={(saved) => {
+          setEditing(false);
+          inv.setData(saved);
+          void inv.reload();
+          setNotice(`${saved.number ?? "Invoice"} was updated.`);
         }}
       />
     );
@@ -261,11 +277,12 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
               <>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={async () => {
                   const address = mailTo;
+                  const editLater = draftSendEditSentence(invoice.canEdit);
                   const ok = await confirm({
                     title: `Send ${money(invoice.total)} invoice to ${invoice.billTo?.name}?`,
                     message: address
-                      ? `It gets its number and a pay link, and Stayblz emails ${address}. Sent invoices can't be edited, only cancelled.`
-                      : "It gets its number and a pay link. If this client has an email, Stayblz emails the invoice. Sent invoices can't be edited, only cancelled.",
+                      ? `It gets its number and a pay link, and Stayblz emails ${address}.${editLater}`
+                      : `It gets its number and a pay link. If this client has an email, Stayblz emails the invoice.${editLater}`,
                     confirmLabel: "Send invoice",
                   });
                   if (!ok) return;
@@ -377,6 +394,12 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
                     Copy pay link
                   </button>
                 )}
+                {canEditSentInvoice(invoice) && (
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setEditing(true)}>
+                    Edit
+                  </button>
+                )}
+                {quietEditBlockedReason(invoice) && <p className="bl-hint bl-edit-blocked">{quietEditBlockedReason(invoice)}</p>}
                 <details className="bl-invoice-more">
                   <summary className="btn btn-quiet">More</summary>
                   <div className="bl-invoice-more-menu" role="menu">
@@ -509,6 +532,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
             setNotice(m);
             void inv.reload();
           }}
+          onInvoiceChanged={() => void inv.reload()}
         />
       )}
       {refunding && (
