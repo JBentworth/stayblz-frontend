@@ -6,7 +6,12 @@ import { formFav, type IndexCode, type Overview, type OverviewRace } from "../co
 import { virtualApi, type AddInput } from "../components/virtual/api";
 import { noteFollow } from "../alerts/alertContract";
 import { fetchInvitePreview, storedJoinRef } from "../invite/memberInvite";
+import { useAuth } from "../auth";
+import { isRacingFanRole, loadStoredPersona } from "../onboarding/racingFan";
+import { paperTicketCoachOpen } from "../paper-tickets/access";
+import { useFeatures } from "../features/flags";
 import "../invite/invite.css";
+import "../onboarding/racing-fan.css";
 
 const personal = virtualApi(api, "/api/my-racing/virtual");
 const MAX_PICKS = 3;
@@ -75,6 +80,9 @@ async function todaysHorses(signal: AbortSignal): Promise<{ picks: Pick[]; track
  * Pick up to 3 horses to follow (the inviter's horses and today's runners), or skip. Always skippable.
  */
 export default function JoinStart() {
+  const { user } = useAuth();
+  const flags = useFeatures();
+  const [racingFan, setRacingFan] = useState(isRacingFanRole(user?.profile?.racingRole));
   const [picks, setPicks] = useState<Pick[] | null>(null);
   const [tracks, setTracks] = useState<string[]>([]);
   const [inviterName, setInviterName] = useState("");
@@ -84,6 +92,9 @@ export default function JoinStart() {
 
   useEffect(() => {
     const controller = new AbortController();
+    void loadStoredPersona(controller.signal).then((stored) => {
+      if (!controller.signal.aborted && (stored?.persona === "racing_fan" || isRacingFanRole(stored?.racingRole))) setRacingFan(true);
+    });
     (async () => {
       const ref = storedJoinRef();
       const [preview, today] = await Promise.all([
@@ -138,9 +149,11 @@ export default function JoinStart() {
     <AuthLayout className="mi-join-page">
       <section className="au-solo is-wide gx-glass mi-start" aria-labelledby="join-start-title" data-testid="join-start">
         <p className="mi-kicker">Welcome to Stayblz</p>
-        <h1 id="join-start-title">Pick 1–3 horses to follow</h1>
+        <h1 id="join-start-title">{racingFan ? "You're here as a Racing Fan" : "Pick 1–3 horses to follow"}</h1>
         <p className="au-lede">
-          {inviterName ? `${inviterName}'s horses and ` : ""}Today's runners. Follow a few and your feed and alerts start working right away.
+          {racingFan
+            ? "No barn and no horse setup. Watch races and open Racing Challenge."
+            : `${inviterName ? `${inviterName}'s horses and ` : ""}Today's runners. Follow a few and your feed and alerts start working right away.`}
         </p>
         {tracks.length > 0 && (
           <p className="mi-tracks" data-testid="join-tracks">
@@ -148,7 +161,14 @@ export default function JoinStart() {
           </p>
         )}
 
-        {picks === null ? (
+        {racingFan ? (
+          <div className="rf-next" data-testid="racing-fan-join-next">
+            <Link className="rf-primary" to="/stayblz-data">Watch races</Link>
+            <Link className="rf-glass" to="/challenge">Racing Challenge</Link>
+            {paperTicketCoachOpen(flags) ? <Link className="rf-glass" to="/paper-tickets">Ticket coach</Link> : null}
+            <Link className="rf-glass" to="/tv">Watch Stayblz TV</Link>
+          </div>
+        ) : picks === null ? (
           <p role="status">Loading horses…</p>
         ) : picks.length === 0 ? (
           <p>No horses to suggest right now. You can follow horses any time from Stayblz Data.</p>
@@ -174,7 +194,7 @@ export default function JoinStart() {
             })}
           </ul>
         )}
-        <p className="mi-note" role="status">{note || (count ? `Following ${count} ${count === 1 ? "horse" : "horses"}.` : "")}</p>
+        {!racingFan && <p className="mi-note" role="status">{note || (count ? `Following ${count} ${count === 1 ? "horse" : "horses"}.` : "")}</p>}
 
         <div className="mi-next" aria-label="What's next">
           <Link className="mi-primary" to="/tv">Watch Stayblz TV (Free)</Link>

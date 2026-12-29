@@ -129,6 +129,7 @@ const StayblzAi = page(() => import("./ai/AiPage"));
 const SupremeQChallenge = page(() => import("./challenge/LeaderboardPage"));
 const SupremeQNominate = page(() => import("./challenge/NominationPage"));
 const SupremeQPayouts = page(() => import("./challenge/PayoutLedgerPage"));
+const PaperTickets = page(() => import("./paper-tickets/PaperTicketPage"));
 
 function preloadActiveRoute(pathname: string) {
   void loadLayout();
@@ -138,6 +139,7 @@ function preloadActiveRoute(pathname: string) {
   else if (pathname.startsWith("/claim-game")) ClaimGame.preload();
   else if (pathname === "/" || pathname.startsWith("/dashboard") || pathname === "/login" || pathname === "/signup") Dashboard.preload();
   else if (pathname.startsWith("/challenge")) SupremeQChallenge.preload();
+  else if (pathname.startsWith("/paper-tickets")) PaperTickets.preload();
   else if (pathname.startsWith("/my-racing")) MyRacing.preload();
   else if (pathname.startsWith("/tasks")) TeamTasks.preload();
   else if (pathname.startsWith("/auction/catalog") || pathname === "/sale-catalogs") StayblzCatalogRoute.preload();
@@ -572,6 +574,7 @@ export default function App() {
         <Route path="/challenge" element={<SupremeQChallenge />} />
         <Route path="/challenge/nominate" element={<SupremeQNominate />} />
         <Route path="/challenge/payouts" element={<SupremeQPayouts />} />
+        <Route path="/paper-tickets" element={<PaperTickets />} />
         <Route path="/ai" element={<StayblzAi />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />

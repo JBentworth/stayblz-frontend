@@ -92,6 +92,8 @@ export type FeatureFlags = {
   reproduction: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
+  /** Paper-ticket coaching. On only when /api/features sends paperTicketCoach true. A missing key stays off. */
+  paperTicketCoach: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -143,6 +145,7 @@ const OFF: FeatureFlags = {
   quickbooksImport: false,
   reproduction: false,
   stakesUpcomingPast: false,
+  paperTicketCoach: false,
 };
 
 function flagOn(value: unknown) {

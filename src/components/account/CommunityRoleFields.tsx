@@ -10,13 +10,23 @@ interface Props {
   /** "landing" matches the dark sign-up panel; "app" matches the workspace pages. */
   variant: "landing" | "app";
   disabled?: boolean;
+  /** Racing Fan stays off the picker unless the backend can store that role. */
+  showRacingFan?: boolean;
+}
+
+function visibleGroups(showRacingFan: boolean, primary: string) {
+  return roleGroups.map((group) => ({
+    ...group,
+    roles: group.roles.filter((role) => role.value !== "racing_fan" || showRacingFan || primary === "racing_fan"),
+  }));
 }
 
 /** Main role (required) plus up to three other roles, grouped the way racing is organised. */
-export default function CommunityRoleFields({ primary, extras, onPrimary, onExtras, variant, disabled }: Props) {
+export default function CommunityRoleFields({ primary, extras, onPrimary, onExtras, variant, disabled, showRacingFan = false }: Props) {
   const hintId = useId();
   const hint = allRoles.find((role) => role.value === primary)?.hint;
   const full = extras.length >= MAX_EXTRA_ROLES;
+  const groups = visibleGroups(showRacingFan, primary);
 
   function choosePrimary(value: string) {
     onPrimary(value);
@@ -39,7 +49,7 @@ export default function CommunityRoleFields({ primary, extras, onPrimary, onExtr
           disabled={disabled}
         >
           <option value="">Select your role</option>
-          {roleGroups.map((group) => (
+          {groups.map((group) => (
             <optgroup key={group.label} label={group.label}>
               {group.roles.map((role) => (
                 <option key={role.value} value={role.value}>
@@ -61,7 +71,7 @@ export default function CommunityRoleFields({ primary, extras, onPrimary, onExtr
         </summary>
         <fieldset disabled={disabled}>
           <legend className="roles-sr">Other roles in racing</legend>
-          {roleGroups.map((group) => (
+          {groups.map((group) => (
             <div key={group.label} className="roles-group">
               <span className="roles-group-label">{group.label}</span>
               {group.roles.map((role) => {

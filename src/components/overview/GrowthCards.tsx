@@ -23,6 +23,7 @@ import {
 } from "./onboarding";
 import { raceWatch, type WatchHorse } from "./raceWatch";
 import { afterShellIdle } from "../../shellIdle";
+import { isRacingFanRole } from "../../onboarding/racingFan";
 import "./growth.css";
 
 const FALLBACK: ChecklistStep[] = [
@@ -32,6 +33,12 @@ const FALLBACK: ChecklistStep[] = [
   { key: "community", label: "Connect with members", hint: "Find people in Community", href: "/community?tab=members", done: false },
   { key: "alerts", label: "Turn on alerts", hint: "Entries, chat, and results", href: "/account/notifications", done: false },
   { key: "claim", label: "Explore Claim Game", hint: "Weekly value picks", href: "/claim-game", done: false },
+];
+
+const FAN_FALLBACK: ChecklistStep[] = [
+  { key: "profile", label: "Finish your profile", hint: "Name, photo, role, and location", href: "/account", done: false },
+  { key: "enable_alerts", label: "Turn on alerts", hint: "Entries, chat, and results", href: "/account/notifications", done: false },
+  { key: "share_or_invite", label: "Share a race or invite someone", hint: "No barn and no horse setup", href: "/dashboard", done: false },
 ];
 
 function profileAnchored(user: User | null): boolean {
@@ -181,7 +188,13 @@ export function GettingStarted() {
   const workflow = flags.nominationsCalendar
     ? { key: "nominations", label: "Explore Nominations", hint: "Upcoming stakes and fees", href: "/nominations" }
     : { key: "claim", label: "Explore Claim Game", hint: "Weekly value picks", href: "/claim-game" };
-  const catalog = FALLBACK.map((step) => (step.key === "claim" ? { ...step, ...workflow } : step));
+  const racingFan = isRacingFanRole(user?.profile?.racingRole);
+  const apiSteps = growth.data?.steps ?? null;
+  const catalog = racingFan
+    ? apiSteps && !apiSteps.some((step) => step.key === "follow" || step.key === "follow_horse" || step.key === "horse")
+      ? apiSteps
+      : FAN_FALLBACK
+    : FALLBACK.map((step) => (step.key === "claim" ? { ...step, ...workflow } : step));
   const horses = anchors.horses;
   const follows = anchors.follows;
   const steps = catalog.map((step) => {

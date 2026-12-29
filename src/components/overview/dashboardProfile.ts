@@ -69,6 +69,7 @@ export function overviewLead(user: User | null): string {
   if (personas[0] === "bloodstock") return "Claim Game standouts, sale horses, and the next stakes on the board.";
   if (personas[0] === "admin") return "Race cards, barn activity, and the tools members use today.";
   if (personas[0] === "new") return "Start with today's race cards, then add a horse when you are ready.";
+  if (user?.profile?.racingRole === "racing_fan") return "Watch today's races and follow Racing Challenge.";
   return "Today's race cards, horses you follow, and the next race worth a look.";
 }
 

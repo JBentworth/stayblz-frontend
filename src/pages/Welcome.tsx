@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { api } from "../api";
@@ -10,8 +10,13 @@ import InstallGuide, { AppGlyph } from "../install/InstallGuide";
 import { useInstall } from "../install/installState";
 import { NotificationsProvider, useNotifications } from "../notifications/NotificationsContext";
 import NotificationSetup from "../notifications/NotificationSetup";
+import PersonaChoice from "../onboarding/PersonaChoice";
+import { isRacingFanRole, personaSchemaPending, racingFanStoreReady, savePersona, type OnboardingPersona } from "../onboarding/racingFan";
+import { paperTicketCoachOpen } from "../paper-tickets/access";
+import { useFeatures } from "../features/flags";
 import type { User } from "../types";
 import "../install/install.css";
+import "../onboarding/racing-fan.css";
 
 /** Sign-up asks only for a name; country and racing role come here, after the email is verified. */
 export const profileComplete = (user: User) => !!user.profile?.country && !!user.profile?.racingRole;
@@ -41,10 +46,31 @@ function WelcomeSteps() {
   const [racingRole, setRacingRole] = useState(profile?.racingRole ?? "");
   const [communityRoles, setCommunityRoles] = useState<string[]>(profile?.communityRoles ?? []);
   const [organisation, setOrganisation] = useState(profile?.organisation ?? "");
+  const [personaId, setPersonaId] = useState(isRacingFanRole(profile?.racingRole) ? "racing_fan" : "");
+  const [fanReady, setFanReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
   const first = firstName.trim() || profile?.firstName?.trim();
+  const racingFan = fanReady && (personaId === "racing_fan" || isRacingFanRole(racingRole));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void racingFanStoreReady(controller.signal).then((ready) => {
+      if (!controller.signal.aborted) setFanReady(ready);
+    });
+    return () => controller.abort();
+  }, []);
+
+  function choosePersona(persona: OnboardingPersona) {
+    setPersonaId(persona.id);
+    if (persona.id === "racing_fan") {
+      setRacingRole("racing_fan");
+      setOrganisation("");
+    } else if (persona.racingRole) {
+      setRacingRole(persona.racingRole);
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -55,18 +81,34 @@ function WelcomeSteps() {
       setError("");
       return;
     }
+    if (fanReady && !personaId) {
+      setError("Choose how you take part in racing.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNameError("");
     try {
+      if (fanReady && personaId) {
+        try {
+          await savePersona(personaId);
+        } catch (reason) {
+          if (personaSchemaPending(reason) && personaId === "racing_fan") {
+            setError("Racing Fan isn't available yet. Choose another role to continue.");
+            setBusy(false);
+            return;
+          }
+          if (!personaSchemaPending(reason)) throw reason;
+        }
+      }
       const result = await api.patch<{ user: User }>("/api/auth/profile", {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         country,
         city: city.trim(),
-        racingRole,
+        racingRole: racingFan ? "racing_fan" : racingRole,
         communityRoles,
-        organisation: organisation.trim(),
+        organisation: racingFan ? "" : organisation.trim(),
         bio: profile?.bio ?? "",
       });
       acceptUser(result.user);
@@ -156,13 +198,20 @@ function WelcomeSteps() {
                   <input name="city" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} />
                 </label>
               </div>
-              <CommunityRoleFields variant="app" primary={racingRole} extras={communityRoles} onPrimary={setRacingRole} onExtras={setCommunityRoles} disabled={busy} />
-              <label className="au-field">
-                <span>
-                  Stable, farm or organisation <span className="au-optional">(optional)</span>
-                </span>
-                <input name="organisation" autoComplete="organization" value={organisation} onChange={(e) => setOrganisation(e.target.value)} maxLength={100} />
-              </label>
+              {fanReady ? <PersonaChoice value={personaId} onChange={choosePersona} disabled={busy} /> : null}
+              {racingFan ? (
+                <p className="au-lede">Racing Fan needs no barn and no horse setup. Next you can watch races and open Racing Challenge.</p>
+              ) : !fanReady || personaId ? (
+                <CommunityRoleFields variant="app" primary={racingRole} extras={communityRoles} onPrimary={setRacingRole} onExtras={setCommunityRoles} disabled={busy} showRacingFan={fanReady} />
+              ) : null}
+              {!racingFan && (
+                <label className="au-field">
+                  <span>
+                    Stable, farm or organisation <span className="au-optional">(optional)</span>
+                  </span>
+                  <input name="organisation" autoComplete="organization" value={organisation} onChange={(e) => setOrganisation(e.target.value)} maxLength={100} />
+                </label>
+              )}
               <button className="au-submit" type="submit" disabled={busy}>
                 {busy ? "Saving…" : "Save and continue"}
               </button>
@@ -181,6 +230,10 @@ function WelcomeSteps() {
 
 /** Step 2: the app and notifications on this device. Each card says when it's done. */
 function DeviceStep({ onDone }: { onDone: () => void }) {
+  const { user } = useAuth();
+  const flags = useFeatures();
+  const coachOpen = paperTicketCoachOpen(flags);
+  const racingFan = isRacingFanRole(user?.profile?.racingRole);
   const { installed, platform } = useInstall();
   const n = useNotifications();
   const [installOpen, setInstallOpen] = useState(false);
@@ -215,6 +268,13 @@ function DeviceStep({ onDone }: { onDone: () => void }) {
           </span>
         </button>
       </div>
+      {racingFan && (
+        <div className="rf-next" data-testid="racing-fan-next">
+          <Link className="rf-primary" to="/stayblz-data">Watch races</Link>
+          <Link className="rf-glass" to="/challenge">Racing Challenge</Link>
+          {coachOpen ? <Link className="rf-glass" to="/paper-tickets">Ticket coach</Link> : null}
+        </div>
+      )}
       <div className="au-actions">
         <button type="button" className="au-submit" onClick={onDone}>
           Go to Stayblz
