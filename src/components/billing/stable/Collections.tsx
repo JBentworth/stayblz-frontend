@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError } from "../../../api";
 import { runPaidAction } from "../PaymentMethodRequired";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
@@ -64,6 +64,9 @@ export default function Collections() {
   const texting = usePaidFeature("sms");
   const data = board.data;
   const selected = data?.chase.find((row) => row.clientId === clientId) ?? null;
+  const settingsRef = useRef<CollectionSettings | null>(null);
+  const settingsQueue = useRef(Promise.resolve());
+  if (data?.settings) settingsRef.current = data.settings;
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -88,17 +91,25 @@ export default function Collections() {
     });
   }
 
-  async function saveSettings(next: CollectionSettings) {
-    await run("settings", async () => {
-      const turningOn = next.enabled && !data?.settings.enabled;
-      if (turningOn) {
-        if (!(await paid.ensure())) return;
-        await runPaidAction(() => billing.collectionSettings(next));
-      } else {
-        await billing.collectionSettings(next);
-      }
-      await board.reload();
+  async function saveSettings(patch: Partial<CollectionSettings>) {
+    const work = settingsQueue.current.then(async () => {
+      const current = settingsRef.current ?? data?.settings;
+      if (!current) return;
+      const next = { ...current, ...patch };
+      await run("settings", async () => {
+        const turningOn = next.enabled && !current.enabled;
+        if (turningOn) {
+          if (!(await paid.ensure())) return;
+          await runPaidAction(() => billing.collectionSettings(next));
+        } else {
+          await billing.collectionSettings(next);
+        }
+        settingsRef.current = next;
+        await board.reload();
+      });
     });
+    settingsQueue.current = work.then(() => undefined, () => undefined);
+    await work;
   }
 
   if (board.error) {
@@ -202,8 +213,14 @@ export default function Collections() {
               setNeedPay(false);
               try {
                 if (flags.sms && channel === "sms" && !(await texting.ensure())) return;
-                await billing.collectionSend({ clientId: selected.clientId, body: draft, channel: flags.sms ? channel : "email" });
-                setNotice(channel === "sms" && flags.sms ? `Text saved for ${selected.clientName}.` : `Reminder saved for ${selected.clientName}.`);
+                const sent = await billing.collectionSend({ clientId: selected.clientId, body: draft, channel: flags.sms ? channel : "email" });
+                setNotice(
+                  channel === "sms" && flags.sms
+                    ? `Text sent to ${selected.clientName}.`
+                    : sent.delivered
+                      ? `Reminder emailed to ${selected.clientName}.`
+                      : sent.deliveryNote || `Reminder saved for ${selected.clientName}.`,
+                );
                 await board.reload();
               } catch (caught) {
                 if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
@@ -258,6 +275,21 @@ export default function Collections() {
             <label className="col-field">Amount<input inputMode="decimal" value={promiseAmount} onChange={(event) => setPromiseAmount(event.target.value)} placeholder="250.00" /></label>
             <label className="col-field">Note<textarea value={note} onChange={(event) => setNote(event.target.value)} rows={2} /></label>
             <button type="submit" className="btn btn-quiet">Save promise</button>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              disabled={!note.trim() || busy === "note"}
+              onClick={() => {
+                if (!note.trim()) return;
+                void run("note", async () => {
+                  await billing.collectionNote({ clientId: selected.clientId, body: note });
+                  setNotice("Note saved.");
+                  await board.reload();
+                });
+              }}
+            >
+              Save note
+            </button>
           </form>
           <form
             className="col-form"
@@ -298,9 +330,9 @@ export default function Collections() {
         <PaidFeatureRecord feature={paid.feature} />
         <p>Off until you turn it on. You still review each draft above. Quiet hours are {settings.quietStartHour}:00 to {settings.quietEndHour}:00.</p>
         <div className="col-tones" role="group" aria-label="Autopilot">
-          <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot on" : "Autopilot off"} onClick={() => void saveSettings({ ...settings, enabled: !settings.enabled })} />
-          <Toggle pressed={settings.includeImported} label="Include imported" onClick={() => void saveSettings({ ...settings, includeImported: !settings.includeImported })} />
-          <Toggle pressed={settings.includeHeld} label="Include held" onClick={() => void saveSettings({ ...settings, includeHeld: !settings.includeHeld })} />
+          <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot on" : "Autopilot off"} onClick={() => void saveSettings({ enabled: !(settingsRef.current ?? settings).enabled })} />
+          <Toggle pressed={settings.includeImported} label="Include imported" onClick={() => void saveSettings({ includeImported: !(settingsRef.current ?? settings).includeImported })} />
+          <Toggle pressed={settings.includeHeld} label="Include held" onClick={() => void saveSettings({ includeHeld: !(settingsRef.current ?? settings).includeHeld })} />
         </div>
         <div className="col-tones" role="group" aria-label="Cadence">
           {CADENCE.map((item) => (
@@ -309,10 +341,11 @@ export default function Collections() {
               pressed={settings.cadenceDays.includes(item.day)}
               label={item.label}
               onClick={() => {
-                const cadenceDays = settings.cadenceDays.includes(item.day)
-                  ? settings.cadenceDays.filter((day) => day !== item.day)
-                  : [...settings.cadenceDays, item.day].sort((a, b) => a - b);
-                void saveSettings({ ...settings, cadenceDays });
+                const current = settingsRef.current ?? settings;
+                const cadenceDays = current.cadenceDays.includes(item.day)
+                  ? current.cadenceDays.filter((day) => day !== item.day)
+                  : [...current.cadenceDays, item.day].sort((a, b) => a - b);
+                void saveSettings({ cadenceDays });
               }}
             />
           ))}

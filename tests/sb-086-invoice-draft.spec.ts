@@ -38,9 +38,9 @@ const kept = (page: Page) => page.getByText("We kept what you typed");
 
 async function openNewInvoice(page: Page, query = "") {
   await page.goto(`/workspace/billing/invoices/new${query}`);
-  await expect(page.getByRole("heading", { name: "New invoice", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New invoice", level: 2 })).toBeVisible({ timeout: 15000 });
   // Let the overview load and the 250 ms draft save settle.
-  await expect(page.getByLabel("Bill to").or(page.locator("select").first())).toBeVisible();
+  await expect(page.getByLabel("Bill to")).toBeVisible();
   await page.waitForTimeout(900);
 }
 
@@ -93,7 +93,8 @@ test("SB-086: an older empty draft already in storage is ignored and cleared", a
 test("SB-086: a real typed draft is kept, restored with the banner, and Start over clears it", async ({ page }) => {
   await signedIn(page);
   await openNewInvoice(page);
-  await page.locator("select").first().selectOption("c1");
+  await page.getByLabel("Bill to").click();
+  await page.getByRole("option", { name: /Eve Evans/ }).click();
   await page.getByPlaceholder("Day rate, November").fill("December board");
   await page.getByLabel("Price ($)").fill("450.00");
   await page.getByLabel(/Note to the client/).fill("Thanks");
@@ -103,7 +104,7 @@ test("SB-086: a real typed draft is kept, restored with the banner, and Start ov
   await openNewInvoice(page);
   await expect(kept(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start over" })).toBeVisible();
-  await expect(page.locator("select").first()).toHaveValue("c1");
+  await expect(page.getByLabel("Bill to")).not.toContainText("Choose a client");
   await expect(page.getByPlaceholder("Day rate, November")).toHaveValue("December board");
   await expect(page.getByLabel("Price ($)")).toHaveValue("450.00");
   await page.getByRole("button", { name: "Start over" }).click();

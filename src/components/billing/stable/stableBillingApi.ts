@@ -327,7 +327,7 @@ export function useStableBilling() {
       exportCsv: (kind: "payments" | "invoices") => downloadCsv(`${BASE}/export.csv?kind=${kind}`, `stayblz-${kind}.csv`, headers),
       collections: (clientId = "") => get<CollectionBoard>(`/collections${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
       collectionDraft: (body: { clientId: string; tone: string }) => post<CollectionDraft>("/collections/draft", body),
-      collectionSend: (body: { clientId: string; body: string; channel?: "email" | "sms" }) => post<{ sent: boolean; channel: string; sms: boolean }>("/collections/send", body),
+      collectionSend: (body: { clientId: string; body: string; channel?: "email" | "sms" }) => post<{ sent: boolean; channel: string; sms: boolean; delivered?: boolean; deliveryNote?: string }>("/collections/send", body),
       smsUsage: () => get<SmsUsage>("/sms/usage"),
       clientSms: (id: string) => get<ClientSms>(`/clients/${id}/sms`),
       sendClientSms: (id: string, body: string) => post<{ id: string; billedCents: number }>(`/clients/${id}/sms`, { body }),

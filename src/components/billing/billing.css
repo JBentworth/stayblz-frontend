@@ -578,6 +578,110 @@
   width: auto;
   flex: none;
 }
+.bl-field .st-glass-select,
+.bl-input-with .st-glass-select {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  position: relative;
+  font-weight: 650;
+}
+.bl-field .st-glass-select > span,
+.bl-input-with .st-glass-select > span {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--gx-text-2);
+}
+.bl-field .st-glass-select-btn,
+.bl-input-with .st-glass-select-btn {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field-strong);
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-field .st-glass-select-btn:disabled,
+.bl-input-with .st-glass-select-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.bl-glass-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: var(--gx-text-2);
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-glass-check:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.bl-glass-check-box {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 6px;
+  border: 1px solid var(--gx-border-strong);
+  flex: none;
+  background: var(--gx-field-strong);
+}
+.bl-glass-check[aria-checked="true"] .bl-glass-check-box {
+  background: var(--gx-accent-soft);
+  box-shadow: inset 0 0 0 6px var(--gx-accent);
+}
+.bl-line-tax.bl-glass-check,
+.bl-line-row > .bl-glass-check {
+  align-self: center;
+  padding-top: 8px;
+}
+.bl-glass-menu.gx-layer {
+  position: fixed;
+  z-index: 70;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-solid, #fff);
+  color: var(--gx-text);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--gx-shadow-lg, 0 12px 30px rgba(15, 23, 42, 0.12));
+}
+.bl-glass-menu button {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-glass-menu button[aria-selected="true"],
+.bl-glass-menu button:hover {
+  background: var(--gx-accent-soft);
+}
 .bl-brand {
   position: absolute;
   right: 12px;
