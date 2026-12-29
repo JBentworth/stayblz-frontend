@@ -77,7 +77,7 @@ const overview = {
   recentPayments: [],
 };
 
-async function signedIn(page: Page) {
+async function signedIn(page: Page, invoiceRows: Record<string, unknown>[] = invoices) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
@@ -85,7 +85,7 @@ async function signedIn(page: Page) {
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: stable, name: "Supreme Q Racing", role: "owner" }] } });
     if (path === "/api/features") return route.fulfill({ json: { barnAssistant: true, aiCollections: true } });
     if (path === "/api/workspace/billing/overview") return route.fulfill({ json: overview });
-    if (path === "/api/workspace/billing/invoices") return route.fulfill({ json: { invoices } });
+    if (path === "/api/workspace/billing/invoices") return route.fulfill({ json: { invoices: invoiceRows } });
     if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients } });
     if (path === "/api/workspace/billing/horses") return route.fulfill({ json: { horses: [] } });
     if (path === "/api/workspace/billing/payments") return route.fulfill({ json: { payments: [] } });
@@ -142,6 +142,8 @@ test("Invoices tab keeps one New invoice and shows every invoice field from 360p
     await fullyOnScreen(page, open.getByRole("link", { name: "SQR-0004" }), `SQR-0004 at ${width}`);
     await fullyOnScreen(page, open.getByText("Saul Mendoza"), `Saul Mendoza at ${width}`);
     await fullyOnScreen(page, open.getByText("May 4, 2026"), `open due at ${width}`);
+    await expect(open.locator("[data-label='Due']")).toContainText("May 4, 2026");
+    expect(await open.locator("[data-label='Due']").evaluate((el) => getComputedStyle(el, "::before").content), `due label at ${width}`).toMatch(/Due/);
     await fullyOnScreen(page, open.getByText("$680.00").first(), `open total at ${width}`);
     await fullyOnScreen(page, open.locator("[data-label='Balance']"), `open balance at ${width}`);
     const clientBox = await open.locator("[data-label='Client']").boundingBox();
@@ -150,7 +152,7 @@ test("Invoices tab keeps one New invoice and shows every invoice field from 360p
     const balanceBox = await open.locator("[data-label='Balance']").boundingBox();
     expect(clientBox && dueBox && totalBox && balanceBox, `open field boxes at ${width}`).toBeTruthy();
     expect(Math.abs(clientBox!.y - dueBox!.y), `client and due share a line at ${width}`).toBeLessThan(4);
-    expect(Math.abs(totalBox!.y - balanceBox!.y), `total and balance share a line at ${width}`).toBeLessThan(4);
+    expect(overlaps(totalBox!, balanceBox!), `total and balance overlap at ${width}`).toBe(false);
     await fullyOnScreen(page, open.locator(".bl-pill"), `open status at ${width}`);
     const openTint = await open.evaluate((row) => {
       const rowBg = getComputedStyle(row).backgroundColor;
@@ -180,6 +182,64 @@ test("Invoices tab keeps one New invoice and shows every invoice field from 360p
         expect(overlaps(box!, orbBox!), `invoice field overlaps orb at ${width}`).toBe(false);
       }
     }
+  }
+});
+
+test("Large invoice amounts never overlap total and balance at 360 and 390", async ({ page }) => {
+  await signedIn(page, [
+    {
+      id: "i-12500",
+      number: "SQR-0100",
+      issuer: "stable",
+      kind: "stable",
+      status: "open",
+      stableId: stable,
+      billTo: { name: "Saul Mendoza" },
+      total: 1250000,
+      paid: 0,
+      refunded: 0,
+      due: 1250000,
+      dueOn: "2026-06-01",
+      issuedAt: "2026-12-26T12:00:00Z",
+      createdAt: "2026-12-26T12:00:00Z",
+      inFlight: false,
+    },
+    {
+      id: "i-125000",
+      number: "SQR-0101",
+      issuer: "stable",
+      kind: "stable",
+      status: "open",
+      stableId: stable,
+      billTo: { name: "Golden Cornel Stables" },
+      total: 12500000,
+      paid: 0,
+      refunded: 0,
+      due: 12500000,
+      dueOn: "2026-06-01",
+      issuedAt: "2026-12-26T12:00:00Z",
+      createdAt: "2026-12-26T12:00:00Z",
+      inFlight: false,
+    },
+  ]);
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/workspace/billing/invoices");
+    await expect(page.getByRole("link", { name: "SQR-0100" })).toBeVisible();
+    for (const [number, amount] of [["SQR-0100", "$12,500.00"], ["SQR-0101", "$125,000.00"]] as const) {
+      const row = page.locator(".bl-invoices tbody tr").filter({ hasText: number });
+      const total = row.locator("[data-label='Total']");
+      const balance = row.locator("[data-label='Balance']");
+      await fullyOnScreen(page, total, `${number} total at ${width}`);
+      await fullyOnScreen(page, balance, `${number} balance at ${width}`);
+      await expect(total).toContainText(amount);
+      await expect(balance).toContainText(amount);
+      const totalBox = await total.boundingBox();
+      const balanceBox = await balance.boundingBox();
+      expect(totalBox && balanceBox, `${number} amount boxes at ${width}`).toBeTruthy();
+      expect(overlaps(totalBox!, balanceBox!), `${number} total overlaps balance at ${width}`).toBe(false);
+    }
+    expect(await overflow(page), `large amount overflow at ${width}`).toBeLessThanOrEqual(0);
   }
 });
 
