@@ -1,8 +1,9 @@
 /**
- * Social apps read the first HTML for /p/:id, /h/:id, workout clips, and pay
- * links, and do not run the app. This replaces the preview tags in index.html
- * and leaves every other route, and the inline theme script, alone. The service
- * worker does not cache these responses as the offline shell (public/sw.js).
+ * Social apps read the first HTML for /p/:id, /h/:id, workout clips, pay
+ * links, and reproduction share links, and do not run the app. This replaces
+ * the preview tags in index.html and leaves every other route, and the inline
+ * theme script, alone. The service worker does not cache these responses as
+ * the offline shell (public/sw.js).
  */
 import { buildShareMeta, injectShareMeta, parsePublicPost, withFramedImage } from "./src/share/ogDocument.js";
 import { POST_ID } from "./src/share/links.js";
@@ -17,9 +18,22 @@ import {
 } from "./src/share/horseOg.js";
 import { buildPayShareMeta, injectPayShareMeta, isPayToken } from "./src/share/payOg.js";
 import { parsePayPreview, type PayPreview } from "./src/share/payPreview.js";
+import { buildReproShareMeta, injectReproShareMeta, isReproShareToken } from "./src/share/reproOg.js";
+import { parseReproPreview, type ReproPreview } from "./src/share/reproPreview.js";
 
 export const config = {
-  matcher: ["/p/:id", "/p/:id/", "/h/:id", "/h/:id/", "/tv/workouts/:id", "/tv/workouts/:id/", "/pay/:token", "/pay/:token/"],
+  matcher: [
+    "/p/:id",
+    "/p/:id/",
+    "/h/:id",
+    "/h/:id/",
+    "/tv/workouts/:id",
+    "/tv/workouts/:id/",
+    "/pay/:token",
+    "/pay/:token/",
+    "/repro/share/:token",
+    "/repro/share/:token/",
+  ],
 };
 
 const API = "https://api.stayblz-app.com";
@@ -115,6 +129,26 @@ function payHtmlResponse(html: string, hit: boolean): Response {
   });
 }
 
+async function loadReproPreview(token: string): Promise<ReproPreview | null> {
+  if (!isReproShareToken(token)) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    // Preview only. GET /api/reproduction/share/:token increments view_count.
+    const response = await fetch(`${API}/api/reproduction/share/${encodeURIComponent(token)}/preview`, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const preview = parseReproPreview(await response.json());
+    return preview.barnName || preview.reportType ? preview : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function loadHorseShare(id: string): Promise<unknown | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
@@ -159,6 +193,33 @@ export default async function middleware(request: Request): Promise<Response> {
     return fetch(new URL("/index.html", request.url));
   }
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/repro/share/")) {
+    let token = "";
+    try {
+      token = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[3] ?? "");
+    } catch {
+      token = url.pathname.replace(/\/+$/, "").split("/")[3] ?? "";
+    }
+    try {
+      const shell = await loadShell(request);
+      if (!shell) {
+        return new Response("Stayblz", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" },
+        });
+      }
+      const preview = await loadReproPreview(token);
+      const meta = buildReproShareMeta(token, preview);
+      return payHtmlResponse(injectReproShareMeta(shell, meta), !!(preview?.barnName || preview?.reportType));
+    } catch {
+      const shell = await loadShell(request);
+      if (shell) return payHtmlResponse(injectReproShareMeta(shell, buildReproShareMeta(token, null)), false);
+      return new Response("Stayblz", {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" },
+      });
+    }
+  }
   if (url.pathname.startsWith("/pay/")) {
     let token = "";
     try {

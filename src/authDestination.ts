@@ -27,6 +27,7 @@ export const allowedDestination = (value: unknown): value is string => {
   if (/^\/invite\/client\/[A-Za-z0-9._~-]{8,120}$/.test(path)) return true;
   if (/^\/handoff\/[0-9a-f]{64}$/.test(path)) return true;
   if (/^\/pay\/(?:[0-9a-f]{64}|[A-Za-z0-9_-]{22})$/.test(path)) return true;
+  if (/^\/repro\/share\/[A-Za-z0-9_-]{24,80}$/.test(path)) return true;
   return isPPDestination(path);
 };
 

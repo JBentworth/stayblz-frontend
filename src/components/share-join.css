@@ -1,0 +1,33 @@
+.sj-invite {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 4px 4px 0;
+  color: var(--gx-muted, #5b6b80);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.sj-invite p {
+  margin: 0;
+  flex: 1 1 220px;
+}
+.sj-invite-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--gx-accent-text, #0b7d5c);
+  font-weight: 700;
+  text-decoration: none;
+}
+.sj-invite-link:hover {
+  text-decoration: underline;
+}
+.sj-invite-link:focus-visible {
+  outline: 2px solid var(--gx-accent, #0d9f74);
+  outline-offset: 2px;
+}

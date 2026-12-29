@@ -516,7 +516,7 @@
 }
 .rp-share {
   min-height: 100dvh;
-  padding: 16px 16px 32px;
+  padding: 16px 16px calc(32px + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 16px;
   align-content: start;
@@ -602,10 +602,32 @@
 .rp-share-card {
   width: min(720px, 100%);
   margin: 0 auto;
-  padding: 20px;
-  border-radius: 22px;
+  padding: clamp(16px, 2.4vw, 24px);
+  border-radius: var(--gx-radius, 20px);
   display: grid;
   gap: 14px;
+}
+.rp-share-card h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--gx-text);
+  line-height: 1.2;
+}
+.rp-share-card .rp-kicker {
+  color: var(--gx-accent-text);
+}
+.rp-share-error {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.rp-share-error p { margin: 0; }
+@media (max-width: 560px) {
+  .rp-share { padding-inline: 12px; }
+  .rp-share-bar { padding: 10px 12px; }
+  .rp-share-brand span { letter-spacing: 0.04em; }
 }
 .rp-share-section {
   padding: 14px 0 0;

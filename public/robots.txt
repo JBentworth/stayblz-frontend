@@ -9,6 +9,8 @@ Disallow: /auth/
 Disallow: /welcome
 # Pay links stay noindex. Preview crawlers still need to read the Open Graph tags.
 Allow: /pay/
+# Reproduction share links stay noindex. Preview crawlers still need to read the Open Graph tags.
+Allow: /repro/share/
 Disallow: /messages
 Disallow: /team-messages
 Disallow: /paddock

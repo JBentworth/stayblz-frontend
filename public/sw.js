@@ -266,7 +266,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request, { cache: "no-store" })
         .then((response) => {
-          if (response.ok && !url.pathname.startsWith("/p/") && !url.pathname.startsWith("/h/") && !url.pathname.startsWith("/pay/")) {
+          if (response.ok && !url.pathname.startsWith("/p/") && !url.pathname.startsWith("/h/") && !url.pathname.startsWith("/pay/") && !url.pathname.startsWith("/repro/share/")) {
             const copy = response.clone();
             caches.open(VERSION).then((cache) => cache.put("/", copy));
           }
