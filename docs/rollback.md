@@ -1,3 +1,27 @@
+# Message on shared invoice links
+
+Before this change, the card branch was add224fa. After a squash-merge, git revert <squash-sha> removes the Barn Office setting **Message on shared invoice links**. Pay preview cards stay. Payment logic is unchanged.
+
+Rollback SHA: add224fa18763754ce6f99c4044d2a977d625ab3.
+
+# Pay link cards without an Overdue label
+
+Before this change, the card branch was 77c88d02. After a squash-merge, git revert <squash-sha> restores the red Overdue label on the share card and in the share text, and removes the barn message line. Invoice number, amount due, due date, and Paid stay. Payment logic is unchanged.
+
+Rollback SHA: 77c88d02270afa71ec422dc7c7a84d8678982ad0.
+
+# Personalized invoice pay link cards
+
+Before merge, the pay-link branch was bf361e25. After a squash-merge, git revert <squash-sha> restores the generic `/images/og-pay.png` preview, the barn-only Open Graph title, and the crawler rewrite to `https://api.stayblz-app.com/api/share/pay/:token`. `/api/og/pay/:token` and `/api/og/pay-share/:token` go away. Payment logic is unchanged. Extra preview fields (`invoiceNumber`, `amountDueCents`, `dueOn`, `status`) are optional and unused after the revert.
+
+Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
+
+# Invoice pay link previews and short links
+
+Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
+
+Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+
 # Barn Office invoice import guide
 
 Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.

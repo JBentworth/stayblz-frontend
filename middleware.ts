@@ -1,8 +1,8 @@
 /**
- * Social apps read the first HTML for /p/:id, /h/:id, and workout clips, and do not
- * run the app. This replaces the preview tags in index.html and leaves every other
- * route, and the inline theme script, alone. The service worker does not cache
- * these responses as the offline shell (public/sw.js).
+ * Social apps read the first HTML for /p/:id, /h/:id, workout clips, and pay
+ * links, and do not run the app. This replaces the preview tags in index.html
+ * and leaves every other route, and the inline theme script, alone. The service
+ * worker does not cache these responses as the offline shell (public/sw.js).
  */
 import { buildShareMeta, injectShareMeta, parsePublicPost, withFramedImage } from "./src/share/ogDocument.js";
 import { POST_ID } from "./src/share/links.js";
@@ -15,9 +15,11 @@ import {
   parseHorseShareForOg,
   previewHorseFromShareId,
 } from "./src/share/horseOg.js";
+import { buildPayShareMeta, injectPayShareMeta, isPayToken } from "./src/share/payOg.js";
+import { parsePayPreview, type PayPreview } from "./src/share/payPreview.js";
 
 export const config = {
-  matcher: ["/p/:id", "/p/:id/", "/h/:id", "/h/:id/", "/tv/workouts/:id", "/tv/workouts/:id/"],
+  matcher: ["/p/:id", "/p/:id/", "/h/:id", "/h/:id/", "/tv/workouts/:id", "/tv/workouts/:id/", "/pay/:token", "/pay/:token/"],
 };
 
 const API = "https://api.stayblz-app.com";
@@ -82,6 +84,37 @@ async function loadWorkout(id: string) {
   }
 }
 
+async function loadPayPreview(token: string): Promise<PayPreview | null> {
+  if (!isPayToken(token)) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(`${API}/api/pay/${encodeURIComponent(token)}/preview`, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const preview = parsePayPreview(await response.json());
+    return preview.barnName ? preview : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function payHtmlResponse(html: string, hit: boolean): Response {
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store",
+      "x-robots-tag": "noindex, nofollow",
+      "x-stayblz-share-meta": hit ? "hit" : "miss",
+    },
+  });
+}
+
 async function loadHorseShare(id: string): Promise<unknown | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
@@ -126,6 +159,25 @@ export default async function middleware(request: Request): Promise<Response> {
     return fetch(new URL("/index.html", request.url));
   }
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/pay/")) {
+    let token = "";
+    try {
+      token = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+    } catch {
+      token = url.pathname.replace(/\/+$/, "").split("/")[2] ?? "";
+    }
+    try {
+      const shell = await loadShell(request);
+      if (!shell) return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
+      const preview = await loadPayPreview(token);
+      const meta = buildPayShareMeta(token, preview);
+      return payHtmlResponse(injectPayShareMeta(shell, meta), !!preview?.barnName);
+    } catch {
+      const shell = await loadShell(request);
+      if (shell) return payHtmlResponse(injectPayShareMeta(shell, buildPayShareMeta(token, null)), false);
+      return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
+    }
+  }
   if (url.pathname.startsWith("/h/")) {
     let horseId = "";
     try {
