@@ -15,7 +15,7 @@ import PayCheckoutSummary, { checkoutTotalCents, type PayMethodKind } from "../c
 import { canChargeQuotedTotal, feeAcceptance, parseCardFeeOffer, requestPayQuote, type CardFeeOffer, type PayQuote } from "../components/billing/cardFeeQuote";
 import type { CardPayload } from "../components/billing/processor/hosted";
 import { cardPayload } from "../components/billing/TestCardFields";
-import { paidOwnerInvite, payBarnName, payHorseNames, unpaidOwnerInvite } from "./payOwnerInvite";
+import { paidOwnerInvite, unpaidOwnerInvite } from "./payOwnerInvite";
 import "./landing.css";
 import "../components/billing/billing.css";
 // Signed-out pay links do not load the app shell, so pull in the glass tokens.
@@ -65,8 +65,6 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     return card.kind;
   })();
   const payTotal = invoice ? checkoutTotalCents({ invoiceCents: invoice.due, offer: feeOffer, quote, method: methodKind }) : 0;
-  const barn = invoice ? payBarnName(invoice) : "";
-  const horses = invoice ? payHorseNames(invoice) : [];
   const paid = !!invoice && (invoice.status === "paid" || result?.status === "succeeded");
   // Signed-in members already have an account. Wait for the session check so the invite does not flash.
   const showOwnerInvite = !user && !loading && !restoring && !!invoice;
@@ -333,10 +331,8 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                 {user ? <Link className="btn btn-quiet" to="/billing">Go to Billing</Link> : null}
                 {showOwnerInvite ? (
                   <p className="bl-pay-invite bl-no-print">
-                    {paidOwnerInvite(barn, horses)}{" "}
-                    <Link to="/signup" state={{ destination: `/pay/${token}`, intent: "keep receipts with this barn" }}>
-                      Create a free account
-                    </Link>
+                    {paidOwnerInvite()}{" "}
+                    <Link to="/signup">Create a free account</Link>
                   </p>
                 ) : null}
               </div>
@@ -447,10 +443,8 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       )}
       {showOwnerInvite && !paid ? (
         <p className="bl-pay-invite bl-no-print">
-          {unpaidOwnerInvite(barn)}{" "}
-          <Link to="/signup" state={{ destination: `/pay/${token}`, intent: "keep receipts with this barn" }}>
-            Create a free account
-          </Link>
+          {unpaidOwnerInvite()}{" "}
+          <Link to="/signup">Create a free account</Link>
         </p>
       ) : null}
     </div>

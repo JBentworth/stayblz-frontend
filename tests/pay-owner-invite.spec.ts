@@ -37,7 +37,7 @@ const invoice = (over: Record<string, unknown> = {}) => ({
   periodEnd: null,
   inFlight: false,
   createdAt: "2026-12-10T12:00:00Z",
-  lines: [{ id: "l1", category: "training", description: "Day rate", quantity: 1, unit: 1000, shareBps: 10000, taxable: false, amount: 1000, horseId: "h1", horseName: "Thunder", serviceOn: "2026-12-01", chargeId: null }],
+  lines: [{ id: "l1", category: "training", description: "Day rate", quantity: 1, unit: 1000, shareBps: 10000, taxable: false, amount: 1000, horseId: null, horseName: null, serviceOn: "2026-12-01", chargeId: null }],
   payments: [],
   ...over,
 });
@@ -111,13 +111,13 @@ async function fillCard(page: Page) {
   await box.getByLabel("Name on the card").fill("Joe Jones");
 }
 
-test("an unpaid guest sees a quiet barn line, not a competing signup button", async ({ page }) => {
+test("an unpaid guest sees a quiet account line, not a competing signup button", async ({ page }) => {
   await mockPay(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/pay/${TOKEN}`);
   await expect(page.getByRole("heading", { name: "Bishop Racing LLC" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Pay \$10\.00/ })).toBeVisible();
-  await expect(page.getByText("Keep receipts from Bishop Racing LLC in one place.")).toBeVisible();
+  await expect(page.getByText("A free Stayblz account is optional.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Create a free account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign up" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Updates" })).toHaveCount(0);
@@ -131,14 +131,15 @@ test("an unpaid guest sees a quiet barn line, not a competing signup button", as
   expect(inviteTop).toBeGreaterThan(payBottom);
 });
 
-test("paying shows a receipt prompt about this barn and this horse", async ({ page }) => {
+test("paying shows a quiet account line even when the bill has no horse", async ({ page }) => {
   await mockPay(page);
   await page.goto(`/pay/${TOKEN}`);
   await fillCard(page);
   await page.getByRole("button", { name: /Pay \$10\.00/ }).click();
   await expect(page.getByText("Paid. Thank you.")).toBeVisible();
-  await expect(page.getByText("Keep this receipt with Bishop Racing LLC, and follow Thunder's updates from this barn.")).toBeVisible();
-  await expect(page.getByText("Keep receipts from Bishop Racing LLC in one place.")).toHaveCount(0);
+  await expect(page.getByText("You can create a free Stayblz account if you want one.")).toBeVisible();
+  await expect(page.getByText("A free Stayblz account is optional.")).toHaveCount(0);
+  await expect(page.getByText(/receipts from|updates from this barn|Thunder/i)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Create a free account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Create a free Stayblz account" })).toHaveCount(0);
 });
@@ -149,14 +150,41 @@ test("the signup link keeps the pay token off the address", async ({ page }) => 
   await page.getByRole("link", { name: "Create a free account" }).click();
   await expect(page).toHaveURL(/\/signup\/?$/);
   expect(page.url()).not.toContain(TOKEN);
+  expect(page.url()).not.toContain("returnTo");
   await expect(page.getByRole("heading", { name: /Create|Sign up|account/i }).first()).toBeVisible();
+});
+
+test("a new account from the pay invite lands on Finish your profile", async ({ page }) => {
+  const fresh = {
+    id: "member-new",
+    username: "mia@example.test",
+    displayName: "Mia Archer",
+    role: "member",
+    email: "mia@example.test",
+    emailVerified: true,
+    profile: { firstName: "Mia", lastName: "Archer", country: "", racingRole: "" },
+  };
+  await mockPay(page);
+  await page.route("**/api/auth/signup", (route) => route.fulfill({ json: { requiresVerification: false, user: fresh } }));
+  await page.goto(`/pay/${TOKEN}`);
+  await page.getByRole("link", { name: "Create a free account" }).click();
+  await page.getByLabel("First name", { exact: true }).fill("Mia");
+  await page.getByLabel("Last name", { exact: true }).fill("Archer");
+  await page.getByLabel("Email address", { exact: true }).fill("mia@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
+  await page.getByLabel("Confirm password", { exact: true }).fill("TestOnlyPassword123");
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole("heading", { name: "Finish your profile, Mia" })).toBeVisible();
+  expect(page.url()).not.toContain(TOKEN);
 });
 
 test("a signed-in member does not see the owner invite", async ({ page }) => {
   await mockPay(page, { signedIn: true });
   await page.goto(`/pay/${TOKEN}`);
   await expect(page.getByRole("heading", { name: "Bishop Racing LLC" })).toBeVisible();
-  await expect(page.getByText("Keep receipts from Bishop Racing LLC in one place.")).toHaveCount(0);
+  await expect(page.getByText("A free Stayblz account is optional.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Create a free account" })).toHaveCount(0);
 });
 
@@ -165,7 +193,7 @@ test("a signed-in paid receipt keeps Billing and hides the invite", async ({ pag
   await page.goto(`/pay/${TOKEN}`);
   await expect(page.getByText("Paid. Thank you.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to Billing" })).toBeVisible();
-  await expect(page.getByText(/Keep this receipt with Bishop Racing LLC/)).toHaveCount(0);
+  await expect(page.getByText("You can create a free Stayblz account if you want one.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Create a free account" })).toHaveCount(0);
 });
 
@@ -174,7 +202,7 @@ test("phone and desktop screenshots of the unpaid bill and the paid receipt", as
   await mockPay(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/pay/${TOKEN}`);
-  await expect(page.getByText("Keep receipts from Bishop Racing LLC in one place.")).toBeVisible();
+  await expect(page.getByText("A free Stayblz account is optional.")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/pay-invite-unpaid-phone.png`, fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: `${SHOTS}/pay-invite-unpaid-desktop.png`, fullPage: true });

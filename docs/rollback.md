@@ -1,6 +1,6 @@
 # Quiet owner invite on the public pay page
 
-Before merge, the pay-link preview branch was bf361e25. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet barn invite. Payment logic is unchanged. No schema, flag, or production data change.
+Before merge, the pay-link preview branch was bf361e25. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet free-account invite. Payment logic is unchanged. No schema, flag, or production data change.
 
 Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
 
