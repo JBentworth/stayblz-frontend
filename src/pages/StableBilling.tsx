@@ -51,9 +51,9 @@ function ClientRoute() {
   return <ClientDetail key={id} id={id} />;
 }
 
-function InvoiceRoute({ fees, merchant, role }: { fees?: Parameters<typeof StableInvoiceDetail>[0]["fees"]; merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; role?: string }) {
+function InvoiceRoute({ fees, merchant, merchantKnown, role }: { fees?: Parameters<typeof StableInvoiceDetail>[0]["fees"]; merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; merchantKnown?: boolean; role?: string }) {
   const { id = "" } = useParams();
-  return <StableInvoiceDetail key={id} id={id} fees={fees} merchant={merchant} role={role} />;
+  return <StableInvoiceDetail key={id} id={id} fees={fees} merchant={merchant} merchantKnown={merchantKnown} role={role} />;
 }
 
 function StatementsRoute() {
@@ -226,7 +226,7 @@ export default function StableBilling() {
         <Route path="import" element={<ImportRoute />} />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
-        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} merchant={data?.merchant} role={data?.role ?? active?.role} />} />
+        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} merchant={data?.merchant} merchantKnown={data != null} role={data?.role ?? active?.role} />} />
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />

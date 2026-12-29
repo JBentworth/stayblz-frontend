@@ -372,7 +372,7 @@ test("charge-a-card dialog 409 invoice_changed reloads the invoice and quote", a
   });
   await page.goto(`/workspace/billing/invoices/${ID}`);
   await page.getByRole("button", { name: "Charge a card" }).click();
-  const dialog = page.getByRole("dialog", { name: "Take a payment" });
+  const dialog = page.getByRole("dialog", { name: "Charge a card" });
   await dialog.getByRole("radio", { name: "Card by phone" }).click();
   await dialog.getByLabel("Card number").fill("4242 4242 4242 4242");
   await dialog.getByLabel("Expiry").fill("12/34");

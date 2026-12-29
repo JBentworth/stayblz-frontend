@@ -1,3 +1,17 @@
+# Barn Office invoice card readiness
+
+The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
+
+# Barn Office invoice detail cleanups
+
+The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.
+
+# Barn Office invoice email
+
+Before merge, main was 805d7259814ba836d623201f1a80612522e847f2. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Email invoice, Email reminder, or Resend receipt, and restores Collections send without a confirm step or `confirm: true`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #489.
+
+Rollback SHA: 805d7259814ba836d623201f1a80612522e847f2.
+
 # Message on shared invoice links
 
 Before this change, the card branch was add224fa. After a squash-merge, git revert <squash-sha> removes the Barn Office setting **Message on shared invoice links**. Pay preview cards stay. Payment logic is unchanged.
@@ -22,9 +36,9 @@ Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> r
 
 # Barn Office sent-invoice edit
 
-Before merge, main was 36a5546f. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, and pay pages that do not refresh on `409 invoice_changed`. Pay-link previews and short links stay. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
+Before merge, main was f67fd1c7. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, and pay pages that do not refresh on `409 invoice_changed`. Invoice email, the More menu, and pay-link previews stay. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
 
-Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+Rollback SHA: f67fd1c7f83a13187d49d7a98d789194d50293e7.
 
 # Barn Office invoice import guide
 

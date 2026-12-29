@@ -26,6 +26,7 @@ export function TakePaymentDialog({
   invoice,
   fees,
   startAs = "offline",
+  cardsOn = true,
   onClose,
   onDone,
   onInvoiceChanged,
@@ -34,6 +35,8 @@ export function TakePaymentDialog({
   fees: Record<string, Rate> | undefined;
   /** Check and cash come first. Card is used when the trainer taps Charge a card. */
   startAs?: "keyed" | "offline";
+  /** False until this barn finishes payments setup. Card choices stay off then. */
+  cardsOn?: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
   onInvoiceChanged?: () => void;
@@ -41,7 +44,9 @@ export function TakePaymentDialog({
   const billing = useStableBilling();
   const confirm = useConfirm();
   const [live, setLive] = useState(invoice);
-  const [how, setHow] = useState<"keyed" | "reader" | "offline">(startAs === "keyed" && invoice.allowCard ? "keyed" : "offline");
+  const cardOk = cardsOn && live.allowCard;
+  const [how, setHow] = useState<"keyed" | "reader" | "offline">(startAs === "keyed" && cardsOn && invoice.allowCard ? "keyed" : "offline");
+  const dialogTitle = how === "offline" ? "Record check or cash" : "Charge a card";
   const [card, setCard] = useState(emptyCard("card"));
   const [field, setField] = useState<string>();
   const [kind, setKind] = useState("check");
@@ -185,8 +190,8 @@ export function TakePaymentDialog({
   }
 
   return (
-    <Modal label="Take a payment" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
-      <DialogHead kicker={live.number ?? "INVOICE"} title={`Take a payment · ${money(live.due)} due`} onClose={busy ? undefined : onClose} />
+    <Modal label={dialogTitle} onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
+      <DialogHead kicker={live.number ?? "INVOICE"} title={`${dialogTitle} · ${money(live.due)} due`} onClose={busy ? undefined : onClose} />
       <form
         className="dlg bl-checkout"
         onSubmit={(e) => {
@@ -195,7 +200,10 @@ export function TakePaymentDialog({
         }}
       >
         <div className="bl-seg" role="radiogroup" aria-label="How">
-          {live.allowCard && (
+          <button type="button" role="radio" aria-checked={how === "offline"} className={how === "offline" ? "is-on" : ""} onClick={() => setHow("offline")}>
+            Cash or check
+          </button>
+          {cardOk && (
             <>
               <button type="button" role="radio" aria-checked={how === "keyed"} className={how === "keyed" ? "is-on" : ""} onClick={() => setHow("keyed")}>
                 Card by phone
@@ -207,9 +215,6 @@ export function TakePaymentDialog({
               )}
             </>
           )}
-          <button type="button" role="radio" aria-checked={how === "offline"} className={how === "offline" ? "is-on" : ""} onClick={() => setHow("offline")}>
-            Cash or check
-          </button>
         </div>
         {how !== "offline" && <TestModeNotice compact />}
         {how === "keyed" && <CardFields ref={fields} purpose="pay" value={card} onChange={setCard} allowBank={false} errorField={field} disabled={busy} />}
