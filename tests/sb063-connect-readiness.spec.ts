@@ -207,7 +207,8 @@ test("Save draft stays disabled while the invoice create request is in flight", 
     },
   });
   await page.goto("/workspace/billing/invoices/new");
-  await page.getByLabel("Bill to").selectOption("c1");
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Eve Evans" }).click();
   await page.getByLabel("Description").fill("Day rate");
   await page.getByLabel("Price ($)").fill("10.00");
   const save = page.getByRole("button", { name: "Save draft" });

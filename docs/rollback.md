@@ -1,3 +1,9 @@
+# Barn Office new invoice and client page
+
+Before merge, main was b9196479. After a squash-merge, git revert <squash-sha> restores the unsearchable new-invoice pickers, the payment-setup layout jump, the hidden usual due date, and the client page that put texting above the balance and hid horses that were only billed. Invoice editor, client page, and related tests only. No schema, flag, or production data change.
+
+Rollback SHA: b91964792961d2cdcc021ee1cb69370de228394e.
+
 # Drafted invoice line categories
 
 Before merge, main was 9843a0d7. After a squash-merge, git revert <squash-sha> restores drafted invoice lines that all open as Training / day rate. The parser and new-invoice editor only. No schema, flag, or production data change.

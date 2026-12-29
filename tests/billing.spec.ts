@@ -341,7 +341,8 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
     },
   });
   await page.goto("/workspace/billing/invoices/new");
-  await page.getByLabel("Bill to").selectOption("c1");
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Eve Evans" }).click();
   await page.getByLabel("Description").fill("Day rate, December");
   await page.getByLabel("Qty").fill("31");
   await page.getByLabel("Price ($)").fill("95.50");
