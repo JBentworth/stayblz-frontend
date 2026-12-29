@@ -1114,9 +1114,30 @@
   top: 88px;
   scroll-margin-top: 96px;
 }
-.gx-public .bl-pay-box .btn-primary {
+.gx-public .bl-pay-box .btn-primary,
+.landing.gx-public .bl-pay-box .btn-primary {
   min-height: 48px;
   font-size: 16px;
+  border-color: transparent;
+  color: var(--gx-accent-ink, #fff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+}
+.landing.gx-public .bl-pay-box .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  filter: brightness(1.06);
+}
+.bl-pay-page .bl-seg button.is-on {
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
+  border-color: color-mix(in srgb, var(--gx-accent, #0d9f74) 45%, var(--gx-accent-2, #3b6cf6));
+  color: var(--gx-accent-text, #0b7d5c);
+}
+.bl-pay-page .bl-totals .is-due dd,
+.bl-pay-page .bl-summary-price strong,
+.bl-pay-page .bl-pos {
+  background-image: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 @media (max-width: 860px) {
   .bl-pay-page {
@@ -1337,6 +1358,13 @@ details.bl-card summary {
   /* The dark theme would also darken the paper's edges. */
   :root:has(.bl-invoice) {
     color-scheme: light !important;
+  }
+  .bl-pay-page .bl-totals .is-due dd,
+  .bl-pay-page .bl-pos {
+    background-image: none;
+    color: #0b1324;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
   }
   :root:has(.bl-invoice) :has(.bl-invoice)::before,
   :root:has(.bl-invoice) :has(.bl-invoice)::after {

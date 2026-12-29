@@ -65,7 +65,23 @@ test("a short pay link opens the bill and keeps the glass pay page on a phone", 
   await page.goto(`/pay/${SHORT}`);
   await expect(page.getByRole("heading", { name: "Bishop Racing LLC" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Payment" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Pay \$10\.00/ })).toBeVisible();
+  const pay = page.getByRole("button", { name: /Pay \$10\.00/ });
+  await expect(pay).toBeVisible();
+  const payLook = await pay.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { image: style.backgroundImage, color: style.backgroundColor };
+  });
+  expect(payLook.image).toMatch(/linear-gradient/);
+  const card = page.getByRole("radio", { name: "Card" });
+  await expect(card).toHaveAttribute("aria-checked", "true");
+  const cardFill = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(cardFill).not.toBe("rgb(13, 159, 116)");
+  expect(cardFill).not.toBe("rgb(10, 127, 94)");
+  const dueLook = await page.locator(".bl-pay-page .bl-summary-price strong, .bl-pay-page .is-due dd").first().evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { image: style.backgroundImage, color: style.color };
+  });
+  expect(dueLook.image).toMatch(/linear-gradient/);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
   await expect(page).toHaveTitle(/Invoice from Bishop Racing LLC/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
