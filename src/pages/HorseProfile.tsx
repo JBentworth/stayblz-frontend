@@ -75,6 +75,8 @@ export type BarnContext = {
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile({ profileId, barn }: { profileId?: string; barn?: BarnContext } = {}) {
   const { id: routeId = "" } = useParams();
+  const [profileParams] = useSearchParams();
+  const publicView = profileParams.get("view") === "public";
   const id = profileId || routeId;
   const flags = useFeatures();
   const { user } = useAuth();
@@ -202,8 +204,6 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     ["In foal to", horse.inFoalTo || ""],
     ["Cover date", horse.coverDate || ""],
   ].filter(([, v]) => v) as [string, string][];
-  const [profileParams] = useSearchParams();
-  const publicView = profileParams.get("view") === "public";
   const showOwnerTools = !publicView && ownerActions && (horse.mine || (flags.ownershipStates && horse.careAccess === "provider"));
   const listedBy = (
     <>

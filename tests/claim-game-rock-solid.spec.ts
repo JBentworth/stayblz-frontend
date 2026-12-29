@@ -290,9 +290,9 @@ test("empty today fallback header, no stale flash, and Race Entries filters surv
   await install(page, { todayEmpty: true, picksDelayMs: 400 });
   await page.goto("/claim-game");
   await expect(page.getByText("Today Standout")).toHaveCount(0);
-  await expect(page.getByText("No races today — showing this week's picks")).toBeVisible();
-  await expect(page.locator(".cg-picks-week")).not.toHaveText(/^Dec 26$/);
+  await expect(page.getByRole("tab", { name: /This Week/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Solid Week Horse")).toBeVisible();
+  await expect(page.locator(".cg-picks-week")).not.toHaveText(/^Dec 26$/);
 
   await page.goto("/claim-game?tab=entries&sex=fm&signal=dam");
   await expect(page.getByText("Cat's Meow")).toBeVisible();

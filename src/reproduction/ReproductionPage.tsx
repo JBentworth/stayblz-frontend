@@ -257,7 +257,7 @@ export default function ReproductionPage() {
       {error ? <p role="alert">{error}</p> : null}
       {!schema && enrolledMares.length === 0 ? (
         <section className="rp-card gx-glass" aria-labelledby="rp-empty-mares">
-          <h2 id="rp-empty-mares">Enroll a mare to start</h2>
+          <h2 id="rp-empty-mares">Start with a mare</h2>
           <p className="rp-muted">Breeding checks, foaling dates, and client updates stay closed until a mare is enrolled.</p>
           <button type="button" className="rp-btn is-primary" onClick={() => setParams({ tab: "mares" })}>Enroll mare</button>
         </section>
