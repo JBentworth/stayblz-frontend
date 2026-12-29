@@ -42,7 +42,10 @@ test("client horse saves send numeric age and saddlecloth for Barn Office and te
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
   await dialog.getByLabel("Horse name", { exact: true }).fill("Daisy");
   await dialog.getByLabel("Whose horse").selectOption("client");
-  await dialog.getByRole("radio", { name: "Barn Office client" }).check();
+  await expect(dialog.getByText("No public records found yet")).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: "Barn Office client" })).toBeVisible();
+  await dialog.getByRole("group", { name: "Client" }).getByText("Barn Office client").click();
+  await expect(dialog.getByRole("radio", { name: "Barn Office client" })).toBeChecked();
   await dialog.getByRole("combobox", { name: "Barn Office client" }).selectOption(CLIENT);
   await expect(dialog.getByLabel("Age", { exact: true })).toHaveValue("");
   await expect(dialog.getByLabel("Saddlecloth", { exact: true })).toHaveValue("");
