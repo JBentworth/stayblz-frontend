@@ -26,15 +26,15 @@ const merchant = {
 };
 
 const split = {
-  invoiceAmount: 1000,
-  cardFeePaid: 30,
-  processingFee: 60,
-  stayblzFee: 10,
+  invoiceAmount: 100000,
+  cardFeePaid: 3000,
+  processingFee: 3017,
+  stayblzFee: 1000,
   combinedFee: null,
-  barnKeeps: 960,
+  barnKeeps: 98983,
   refunded: 0,
   disputed: 0,
-  remaining: 960,
+  remaining: 98983,
   splitKnown: true,
 };
 
@@ -43,14 +43,14 @@ const payment = {
   invoiceId: "22222222-2222-4222-8222-222222222222",
   invoiceNumber: "SQR-0005",
   client: "Ann Client",
-  amount: 1030,
-  fee: 70,
-  net: 960,
-  feeCents: 70,
-  netCents: 960,
-  cardFee: 30,
-  platformFee: 10,
-  invoiceAmount: 1000,
+  amount: 103000,
+  fee: 4017,
+  net: 98983,
+  feeCents: 4017,
+  netCents: 98983,
+  cardFee: 3000,
+  platformFee: 1000,
+  invoiceAmount: 100000,
   refunded: 0,
   status: "succeeded",
   channel: "card",
@@ -76,8 +76,8 @@ function overview() {
     stableName: "Supreme Q Racing",
     settings: { mode: "live", payoutDelayDays: 2, fees: { card: { bps: 299, fixed: 0, cap: 0 }, bank: { bps: 100, fixed: 0, cap: 0 }, keyed: { bps: 350, fixed: 0, cap: 0 }, reader: { bps: 250, fixed: 0, cap: 0 } } },
     merchant,
-    balance: { available: 0, pending: 960, gross: 1030, fees: 70, refunds: 0, paidOut: 0 },
-    invoices: { drafts: 0, open: 0, openTotal: 0, overdue: 0, overdueTotal: 0, paid30: 1030 },
+    balance: { available: 0, pending: 98983, gross: 103000, fees: 4017, refunds: 0, paidOut: 0 },
+    invoices: { drafts: 0, open: 0, openTotal: 0, overdue: 0, overdueTotal: 0, paid30: 103000 },
     charges: { unbilled: 0, unbilledTotal: 0 },
     clients: 1,
     recentPayments: [],
@@ -103,7 +103,7 @@ async function signedIn(
     }
     if (path === "/api/workspace/billing/payouts" && req.method() === "POST") {
       if (extra?.payoutPost) return route.fulfill({ status: extra.payoutPost.status, json: extra.payoutPost.json });
-      return route.fulfill({ json: { payout: { status: "paid", amount_cents: 960, arrives_on: "2027-01-04" } } });
+      return route.fulfill({ json: { payout: { status: "paid", amount_cents: 98983, arrives_on: "2027-01-04" } } });
     }
     if (path === "/api/workspace/billing/payouts") return route.fulfill({ json: payouts });
     if (path === "/api/workspace/billing/payments") return route.fulfill({ json: { payments: extra?.payments ?? [] } });
@@ -120,8 +120,8 @@ async function signedIn(
             stableName: "Supreme Q Racing",
             from: { name: "Supreme Q Racing", email: "", phone: "" },
             billTo: { name: "Ann Client" },
-            total: 1000,
-            paid: 1000,
+            total: 100000,
+            paid: 100000,
             due: 0,
             refunded: 0,
             payments: [{ ...payment, payoutStatus: "pending", availableOn: "2027-01-02", breakdown: split }],
@@ -145,8 +145,8 @@ async function signedIn(
             stableName: "Supreme Q Racing",
             from: { name: "Supreme Q Racing", email: "", phone: "" },
             billTo: { name: "Ann Client" },
-            total: 1000,
-            paid: 1000,
+            total: 100000,
+            paid: 100000,
             due: 0,
             refunded: 0,
             payments: [{ ...payment, breakdown: split, payoutStatus: "pending" }],
@@ -171,9 +171,9 @@ async function shot(page: Page, name: string) {
 const waitingPage = {
   balance: {
     available: 0,
-    pending: 960,
-    gross: 1030,
-    fees: 70,
+    pending: 98983,
+    gross: 103000,
+    fees: 4017,
     refunds: 0,
     disputes: 0,
     paidOut: 0,
@@ -187,7 +187,7 @@ const waitingPage = {
   payouts: [
     {
       id: "33333333-3333-4333-8333-333333333333",
-      amount: 960,
+      amount: 98983,
       status: "failed",
       destination: { bankName: "JPMORGAN CHASE BANK, NA", last4: "0202" },
       arrivesOn: null,
@@ -197,7 +197,7 @@ const waitingPage = {
       coveredKnown: false,
       payments: [],
       breakdown: null,
-      netDeposit: 960,
+      netDeposit: 98983,
     },
   ],
 };
@@ -207,24 +207,31 @@ test("first payout waiting shows the expected date, fee split, and hides offline
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing/payouts");
   await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
+  await expect(page.getByText("Payouts go to Chase •••• 0202")).toBeVisible();
   await expect(page.locator(".bl-stat").filter({ hasText: "Available" }).getByText("$0.00")).toBeVisible();
-  await expect(page.locator(".bl-stat").filter({ hasText: "On its way" }).getByText("$9.60")).toBeVisible();
+  await expect(page.locator(".bl-stat").filter({ hasText: "On its way" }).getByText("$989.83")).toBeVisible();
   await expect(page.getByText("Expected Jan 2, 2027", { exact: true })).toBeVisible();
   await expect(page.getByText(/first payout usually takes about 7 days/i)).toBeVisible();
   await expect(page.getByText(/This wait happens once/i)).toBeVisible();
-  await expect(page.locator(".bl-payout-break").first()).toContainText("Invoice payments");
-  await expect(page.locator(".bl-payout-break").first()).toContainText("Card fee paid by client");
-  await expect(page.locator(".bl-payout-break").first()).toContainText("Processing fee");
-  await expect(page.locator(".bl-payout-break").first()).toContainText("Stayblz fee");
-  await expect(page.locator(".bl-payout-break").first()).toContainText("The barn gets");
-  await expect(page.getByText("$10.30 received")).toHaveCount(0);
+  await expect(page.getByText("$1,000.00").first()).toBeVisible();
+  await expect(page.getByText("You get $989.83")).toBeVisible();
   await expect(page.getByText("SQR-0005")).toBeVisible();
   await expect(page.getByText("SQR-0004")).toHaveCount(0);
   await expect(page.getByText("The bank refused the payout")).toHaveCount(0);
+  await expect(page.getByText(/Stripe balance/)).toHaveCount(0);
   await expect(page.locator(".bl-ok")).toHaveCount(0);
-  await expect(page.locator(".bl-payout-fail")).toContainText("Didn't go through");
-  await expect(page.getByRole("button", { name: "Nothing to pay out" })).toBeDisabled();
+  await expect(page.locator(".bl-payout-fail")).toContainText("This money isn't available to pay out yet");
+  await expect(page.getByRole("button", { name: "Nothing to pay out" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Pay out/ })).toHaveCount(0);
+  await expect(page.locator("summary", { hasText: "All-time totals" })).toBeVisible();
   await shot(page, "barn-payouts-first-wait-1280");
+  await page.locator("summary", { hasText: "All-time totals" }).click();
+  await expect(page.locator(".bl-payout-alltime .bl-payout-break")).toContainText("Invoice payments");
+  await expect(page.locator(".bl-payout-alltime .bl-payout-break")).toContainText("+$30.00");
+  await expect(page.locator(".bl-payout-alltime .bl-payout-break")).toContainText("Processing fee");
+  await expect(page.locator(".bl-payout-alltime .bl-payout-break")).toContainText("Stayblz fee");
+  await expect(page.locator(".bl-payout-alltime .bl-payout-break")).toContainText("You get");
+  await expect(page.getByText("$10.30 received")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "barn-payouts-first-wait-390");
   await page.getByText(/first payout usually takes about 7 days/i).evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -235,12 +242,12 @@ test("first payout waiting shows the expected date, fee split, and hides offline
 test("a covered payout opens to the payments and net that reach the bank", async ({ page }) => {
   await signedIn(page, {
     ...waitingPage,
-    balance: { ...waitingPage.balance, available: 0, pending: 0, paidOut: 960, firstPayoutWaiting: false, availableOn: null },
+    balance: { ...waitingPage.balance, available: 0, pending: 0, paidOut: 98983, firstPayoutWaiting: false, availableOn: null },
     payments: [{ ...payment, payoutStatus: "paid_out", availableOn: null }],
     payouts: [
       {
         id: "33333333-3333-4333-8333-333333333333",
-        amount: 960,
+        amount: 98983,
         status: "paid",
         destination: { bankName: "JPMORGAN CHASE BANK, NA", last4: "0202" },
         arrivesOn: "2027-01-04",
@@ -248,9 +255,9 @@ test("a covered payout opens to the payments and net that reach the bank", async
         createdAt: "2027-01-02T22:25:00.000Z",
         test: false,
         coveredKnown: true,
-        netDeposit: 960,
+        netDeposit: 98983,
         breakdown: split,
-        payments: [{ paymentId: payment.id, invoiceNumber: "SQR-0005", amount: 960, breakdown: split }],
+        payments: [{ paymentId: payment.id, invoiceNumber: "SQR-0005", amount: 98983, breakdown: split }],
       },
     ],
   });
@@ -259,7 +266,9 @@ test("a covered payout opens to the payments and net that reach the bank", async
   await expect(page.getByText(/Card payments usually take about 2 business days/)).toBeVisible();
   await page.getByRole("button", { name: /JPMORGAN CHASE BANK/ }).click();
   await expect(page.getByRole("heading", { name: "Payments in this deposit" })).toBeVisible();
-  await expect(page.getByText("Net to the bank")).toBeVisible();
+  await expect(page.locator(".bl-payout-covered .bl-payout-break")).toHaveCount(1);
+  await expect(page.locator(".bl-payout-covered")).toContainText("Ann Client");
+  await expect(page.locator(".bl-payout-covered")).toContainText("You get");
   await expect(page.getByText("SQR-0005").first()).toBeVisible();
   await shot(page, "barn-payouts-expanded-deposit-1280");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -272,7 +281,7 @@ test("an older payouts payload still loads, and a missing date is not invented",
   await signedIn(
     page,
     {
-      balance: { available: 960, pending: 0, gross: 1030, fees: 70, refunds: 0, paidOut: 0 },
+      balance: { available: 98983, pending: 0, gross: 103000, fees: 4017, refunds: 0, paidOut: 0 },
       payouts: [],
     },
     {
@@ -283,18 +292,24 @@ test("an older payouts payload still loads, and a missing date is not invented",
     },
   );
   await page.goto("/workspace/billing/payouts");
-  await expect(page.locator(".bl-stat").filter({ hasText: "Available" }).getByText("$9.60")).toBeVisible();
+  await expect(page.locator(".bl-stat").filter({ hasText: "Available" }).locator("strong")).toHaveText("$989.83");
   await expect(page.getByText("Expected")).toHaveCount(0);
   await expect(page.getByText(/Card payments usually take about 2 business days/)).toBeVisible();
-  await expect(page.locator(".bl-payout-break").first()).toContainText("Fees");
+  await page.locator("summary", { hasText: "All-time totals" }).click();
+  await expect(page.locator(".bl-payout-alltime .bl-payout-break")).toContainText("Fees");
   await expect(page.getByText("SQR-0005")).toBeVisible();
   await expect(page.getByText("SQR-0004")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pay out $9.60" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Pay out $989.83" })).toBeEnabled();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await shot(page, "barn-payouts-pay-out-1280");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".bl-payout-available").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: `${artifacts}/barn-payouts-pay-out-390.png` });
 });
 
 test("when Stripe cannot be read, Available is not shown as $0 and retry is offered", async ({ page }) => {
   await signedIn(page, {
-    balance: { available: 0, pending: 960, gross: 1030, fees: 70, refunds: 0, paidOut: 0, processorBalanceKnown: false, availableOn: null, firstPayoutWaiting: null },
+    balance: { available: 0, pending: 98983, gross: 103000, fees: 4017, refunds: 0, paidOut: 0, processorBalanceKnown: false, availableOn: null, firstPayoutWaiting: null },
     payments: [{ ...payment, availableOn: null }],
     payouts: [],
   });
@@ -308,10 +323,10 @@ test("when Stripe cannot be read, Available is not shown as $0 and retry is offe
 test("a ledger fallback still shows Available and Pay out when Stripe was not read", async ({ page }) => {
   await signedIn(page, {
     balance: {
-      available: 960,
+      available: 98983,
       pending: 0,
-      gross: 1030,
-      fees: 70,
+      gross: 103000,
+      fees: 4017,
       refunds: 0,
       paidOut: 0,
       processorBalanceKnown: false,
@@ -323,9 +338,9 @@ test("a ledger fallback still shows Available and Pay out when Stripe was not re
     payouts: [],
   });
   await page.goto("/workspace/billing/payouts");
-  await expect(page.locator(".bl-stat").filter({ hasText: "Available" }).getByText("$9.60")).toBeVisible();
+  await expect(page.locator(".bl-stat").filter({ hasText: "Available" }).locator("strong")).toHaveText("$989.83");
   await expect(page.getByText("Couldn't check right now")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pay out $9.60" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Pay out $989.83" })).toBeEnabled();
   await expect(page.getByText("Dec 26, 2026")).toBeVisible();
 });
 
@@ -334,13 +349,13 @@ test("payout_balance_unavailable stays a plain retry, and a failed payout is not
     page,
     {
       ...waitingPage,
-      balance: { ...waitingPage.balance, available: 960, pending: 0, firstPayoutWaiting: false, availableOn: null },
+      balance: { ...waitingPage.balance, available: 98983, pending: 0, firstPayoutWaiting: false, availableOn: null },
       payouts: [],
     },
     { payoutPost: { status: 503, json: { code: "payout_balance_unavailable", error: "We couldn't check the barn's Stripe balance. Try again in a minute. Nothing was paid out." } } },
   );
   await page.goto("/workspace/billing/payouts");
-  await page.getByRole("button", { name: "Pay out $9.60" }).click();
+  await page.getByRole("button", { name: "Pay out $989.83" }).click();
   await page.getByRole("button", { name: "Pay out", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("couldn't check");
   await expect(page.locator(".bl-ok")).toHaveCount(0);
@@ -350,10 +365,13 @@ test("a paid invoice shows the compact barn breakdown, and the pay page does not
   await signedIn(page, waitingPage);
   await page.goto(`/workspace/billing/invoices/${payment.invoiceId}`);
   await expect(page.locator(".bl-invoice")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".bl-invoice")).toContainText("$10.00");
+  await expect(page.locator(".bl-invoice")).toContainText("$1,000.00");
   await expect(page.locator(".bl-payout-break")).toContainText("Processing fee");
-  await expect(page.locator(".bl-payout-break")).toContainText("The barn gets");
+  await expect(page.locator(".bl-payout-break")).toContainText("You get");
   await expect(page.getByText("On its way · expected Jan 2, 2027")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".bl-payout-break")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
 
   await page.route("**/api/pay/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -369,8 +387,8 @@ test("a paid invoice shows the compact barn breakdown, and the pay page does not
           stableName: "Supreme Q Racing",
           from: { name: "Supreme Q Racing", email: "", phone: "" },
           billTo: { name: "Ann Client" },
-          total: 1000,
-          paid: 1000,
+          total: 100000,
+          paid: 100000,
           due: 0,
           refunded: 0,
           payments: [{ ...payment, breakdown: split, payoutStatus: "pending" }],
@@ -385,6 +403,7 @@ test("a paid invoice shows the compact barn breakdown, and the pay page does not
   await expect(page.locator(".bl-invoice")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Paid. Thank you.")).toBeVisible();
   await expect(page.locator(".bl-payout-break")).toHaveCount(0);
+  await expect(page.getByText("You get")).toHaveCount(0);
   await expect(page.getByText("The barn gets")).toHaveCount(0);
   await expect(page.getByText("Stayblz fee")).toHaveCount(0);
   await expect(page.getByText("On its way")).toHaveCount(0);

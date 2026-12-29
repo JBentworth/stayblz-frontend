@@ -1,5 +1,6 @@
 import type { ProcessorConfig } from "../processor/processor";
 import type { Merchant } from "./stableBillingApi";
+import { shortBankName } from "./payouts";
 
 export type ConnectReadinessKind = "ready" | "pending" | "not_connected";
 
@@ -50,12 +51,14 @@ export function connectReadiness(
   const payoutsEnabled = merchant.payouts_enabled !== false;
   const ready = !options.needsNewSetup && merchant.status === "active" && chargesEnabled && payoutsEnabled;
   if (ready) {
-    const bank = merchant.payout?.last4 ? ` Payouts go to ${merchant.payout.bankName ?? "the connected bank"} •••• ${merchant.payout.last4}.` : "";
+    const bank = merchant.payout?.last4
+      ? `Payouts go to ${shortBankName(merchant.payout.bankName)} •••• ${merchant.payout.last4}`
+      : "Payouts are ready.";
     return {
       kind: "ready",
       badge: "Connected & payouts enabled",
       title: CARD_TITLE,
-      detail: `${name} is connected for this barn. Card and bank payments are on, and payouts to the barn bank are enabled.${bank}`,
+      detail: bank,
       action: null,
       requirements: [],
       chargesEnabled: true,

@@ -209,7 +209,7 @@ export default function InvoiceView({
                   <small className="bl-no-print">{paymentStatusLabel(p.payoutStatus, p.availableOn)}</small>
                 ) : null}
                 {barnSplit ? (
-                  <div className="bl-no-print">
+                  <div className="bl-no-print bl-barn-fee-break">
                     <PayoutBreakdown breakdown={barnSplit} compact />
                   </div>
                 ) : null}

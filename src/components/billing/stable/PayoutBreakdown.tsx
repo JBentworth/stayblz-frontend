@@ -19,7 +19,7 @@ export default function PayoutBreakdown({
       {lines.map((line) => (
         <div key={line.key} className={line.tone === "total" ? "is-total" : undefined}>
           <dt>{line.label}</dt>
-          <dd>{money(line.amount)}</dd>
+          <dd>{line.key === "card" ? `+${money(line.amount)}` : money(line.amount)}</dd>
         </div>
       ))}
     </dl>

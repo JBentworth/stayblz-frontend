@@ -1448,6 +1448,8 @@ details.bl-card summary {
     :is(.gx-sidebar, .gx-header, .gx-tabbar, .gx-pagebar, .gx-footer, .gx-ambient, .gx-grid, .section-nav, .pg-header),
   :is(.bl-page, .bl-pay-page):has(.bl-invoice) > :not(.bl-invoice, :has(.bl-invoice)),
   .bl-no-print,
+  .bl-barn-fee-break,
+  .bl-payout-break,
   .bl-invoice-actions {
     display: none !important;
   }

@@ -120,7 +120,7 @@ test("overview and payouts show Connected and payouts enabled", async ({ page })
   await page.getByText("Setup checklist").click();
   await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
-  await expect(page.getByText(/payouts to the barn bank are enabled/i)).toBeVisible();
+  await expect(page.getByText("Payouts go to Barn Bank •••• 6789")).toBeVisible();
   await shot(page, "sb063-overview-connected-1280");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "sb063-overview-connected-390");

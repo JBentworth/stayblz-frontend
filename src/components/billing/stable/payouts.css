@@ -1,8 +1,35 @@
+.bl-payout-hero {
+  display: grid;
+  gap: 10px;
+}
+.bl-payout-available .btn {
+  margin-top: 10px;
+  width: 100%;
+}
+.bl-payout-hero-action {
+  display: flex;
+  justify-content: flex-start;
+}
 .bl-payout-timing {
   margin: 0;
   color: var(--gx-text-2);
   font-size: 14px;
   line-height: 1.45;
+}
+.bl-payout-alltime {
+  display: grid;
+  gap: 10px;
+}
+.bl-payout-alltime > summary {
+  cursor: pointer;
+  font-weight: 750;
+  color: var(--gx-text);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.bl-payout-alltime[open] > summary {
+  margin-bottom: 4px;
 }
 .bl-payout-unknown {
   display: grid;
@@ -72,6 +99,55 @@
 .bl-payout-toggle .bl-list-main {
   min-width: 0;
 }
+.bl-payout-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex: none;
+}
+.bl-payout-lead {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+.bl-payout-lead small {
+  color: var(--gx-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.bl-payout-chevron {
+  display: inline-flex;
+  width: 1.1rem;
+  justify-content: center;
+  color: var(--gx-muted);
+  font-size: 14px;
+  line-height: 1;
+  transform: rotate(-90deg);
+  transition: transform 160ms var(--gx-ease, ease);
+}
+.bl-payout-chevron.is-open {
+  transform: rotate(0deg);
+}
+.bl-payout-covered-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.bl-payout-covered-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--gx-text-2);
+}
+.bl-payout-covered-list strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--gx-text);
+}
 .bl-payout-fail {
   color: var(--gx-danger);
 }
@@ -91,11 +167,24 @@
 .bl-payout-more {
   justify-self: start;
 }
+@media (min-width: 901px) {
+  .bl-payout-break,
+  .bl-payout-covered,
+  .bl-payout-row {
+    max-width: calc(100% - 72px);
+  }
+}
 @media (max-width: 420px) {
   .bl-payout-toggle {
     flex-wrap: wrap;
   }
-  .bl-payout-toggle .bl-amount {
+  .bl-payout-side {
     margin-left: auto;
+  }
+}
+@media print {
+  .bl-payout-break,
+  .bl-payout-alltime {
+    display: none !important;
   }
 }

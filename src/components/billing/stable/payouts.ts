@@ -169,7 +169,7 @@ export function breakdownLines(breakdown: FeeBreakdown, opts: { barnGets?: numbe
   if (breakdown.refunded > 0) lines.push({ key: "refunded", label: "Refunds", amount: -breakdown.refunded, tone: "out" });
   if (breakdown.disputed > 0) lines.push({ key: "disputed", label: "Disputes", amount: -breakdown.disputed, tone: "out" });
   const barnGets = opts.barnGets ?? (breakdown.refunded > 0 || breakdown.disputed > 0 ? breakdown.remaining : breakdown.barnKeeps);
-  lines.push({ key: "barn", label: opts.barnGetsLabel ?? "The barn gets", amount: barnGets, tone: "total" });
+  lines.push({ key: "barn", label: opts.barnGetsLabel ?? "You get", amount: barnGets, tone: "total" });
   return lines;
 }
 
@@ -186,14 +186,22 @@ export function paymentStatusLabel(status: PayoutMoneyStatus | undefined, availa
   return "Paid";
 }
 
+export function friendlyPayoutFailure(message: string | null | undefined): string {
+  const reason = (message ?? "").trim().replace(/[.]+$/, "");
+  if (!reason) return "";
+  if (/stripe balance|isn't enough available|not enough available|insufficient/i.test(reason)) {
+    return "This money isn't available to pay out yet";
+  }
+  return reason;
+}
+
 export function payoutStatusLabel(payout: Pick<PayoutRow, "status" | "arrivesOn" | "failureMessage">): string {
   if (payout.status === "paid") {
     const when = calendarDateText(payout.arrivesOn);
     return when ? `Paid out · arrives about ${when}` : "Paid out";
   }
   if (payout.status === "failed") {
-    const reason = payout.failureMessage?.trim() ?? "";
-    const detail = reason.replace(/[.]+$/, "");
+    const detail = friendlyPayoutFailure(payout.failureMessage);
     return detail ? `Didn't go through: ${detail}. The money is back in the balance.` : "Didn't go through. The money is back in the balance.";
   }
   return "In progress";
@@ -243,9 +251,35 @@ export function payoutErrorMessage(error: unknown): string {
 }
 
 export function payoutFailedNotice(payout: { status?: string; failureMessage?: string | null; failure_message?: string | null }): string {
-  const reason = (payout.failureMessage ?? payout.failure_message ?? "").trim();
-  const detail = reason.replace(/[.]+$/, "");
+  const detail = friendlyPayoutFailure(payout.failureMessage ?? payout.failure_message);
   return detail ? `This payout didn't go through: ${detail}. The money is back in your balance.` : "This payout didn't go through. The money is back in your balance.";
+}
+
+export function shortBankName(name: string | null | undefined): string {
+  const raw = (name ?? "").trim();
+  if (!raw) return "the connected bank";
+  if (/chase/i.test(raw)) return "Chase";
+  if (/wells\s*fargo/i.test(raw)) return "Wells Fargo";
+  if (/bank of america|bofa/i.test(raw)) return "Bank of America";
+  if (/citi/i.test(raw)) return "Citi";
+  if (/capital one/i.test(raw)) return "Capital One";
+  if (/us bank|u\.s\. bank/i.test(raw)) return "U.S. Bank";
+  if (/pnc/i.test(raw)) return "PNC";
+  return raw.replace(/\s*,?\s*(N\.?A\.?|NATIONAL ASSOCIATION)\s*$/i, "").trim() || raw;
+}
+
+export function paymentLeadAmount(payment: Pick<PayoutPayment, "amount" | "invoiceAmount" | "cardFee" | "breakdown">): number {
+  if (payment.breakdown?.invoiceAmount != null) return payment.breakdown.invoiceAmount;
+  if (payment.invoiceAmount != null) return payment.invoiceAmount;
+  const card = Math.max(0, Number(payment.cardFee) || 0);
+  return Math.max(0, payment.amount - card);
+}
+
+export function paymentYouGet(payment: Pick<PayoutPayment, "amount" | "fee" | "net" | "breakdown">): number | null {
+  if (payment.breakdown?.barnKeeps != null) return payment.breakdown.remaining ?? payment.breakdown.barnKeeps;
+  if (payment.net != null) return payment.net;
+  if (payment.fee != null) return payment.amount - payment.fee;
+  return null;
 }
 
 export function formatBreakdownAmount(cents: number): string {

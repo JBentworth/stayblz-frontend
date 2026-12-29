@@ -11,7 +11,9 @@ import {
   paymentStatusLabel,
   payoutErrorMessage,
   payoutFailedNotice,
+  payoutStatusLabel,
   processorUnknown,
+  shortBankName,
   timingNote,
 } from "../src/components/billing/stable/payouts.ts";
 
@@ -38,7 +40,7 @@ test("YYYY-MM-DD stays that calendar date", () => {
 
 test("a known split lists invoice, client card fee, processing, Stayblz, and what the barn gets", () => {
   const labels = breakdownLines(split).map((line) => line.label);
-  assert.deepEqual(labels, ["Invoice payments", "Card fee paid by client", "Processing fee", "Stayblz fee", "The barn gets"]);
+  assert.deepEqual(labels, ["Invoice payments", "Card fee paid by client", "Processing fee", "Stayblz fee", "You get"]);
   assert.equal(breakdownLines(split).at(-1)?.amount, 960);
 });
 
@@ -46,7 +48,7 @@ test("an unknown split uses one combined fee line and does not invent processing
   const lines = breakdownLines({ ...split, splitKnown: false, processingFee: null, stayblzFee: null, combinedFee: 70 });
   assert.deepEqual(
     lines.map((line) => line.label),
-    ["Invoice payments", "Card fee paid by client", "Fees", "The barn gets"],
+    ["Invoice payments", "Card fee paid by client", "Fees", "You get"],
   );
 });
 
@@ -116,4 +118,13 @@ test("new payout error codes stay plain", () => {
   assert.match(payoutErrorMessage(new ApiError(409, "This request was already used for something else. Refresh and try again.", "idempotency_conflict")), /already used/);
   assert.equal(payoutFailedNotice({ status: "failed", failureMessage: "The account is closed." }), "This payout didn't go through: The account is closed. The money is back in your balance.");
   assert.equal(payoutFailedNotice({ status: "failed" }), "This payout didn't go through. The money is back in your balance.");
+  assert.match(
+    payoutStatusLabel({ status: "failed", arrivesOn: null, failureMessage: "There isn't enough available in the stable's Stripe balance yet." }),
+    /This money isn't available to pay out yet/,
+  );
+  assert.doesNotMatch(
+    payoutStatusLabel({ status: "failed", arrivesOn: null, failureMessage: "There isn't enough available in the stable's Stripe balance yet." }),
+    /Stripe balance/,
+  );
+  assert.equal(shortBankName("JPMORGAN CHASE BANK, NA"), "Chase");
 });
