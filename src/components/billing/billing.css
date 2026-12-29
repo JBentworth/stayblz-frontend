@@ -1921,6 +1921,8 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     gap: 2px 12px;
     padding: 8px 0;
     border-bottom: 1px solid var(--gx-border);
+    container-type: inline-size;
+    container-name: invoice-row;
   }
   .bl-invoices tbody tr:last-child {
     border-bottom: 0;
@@ -1959,6 +1961,15 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     justify-self: end;
     text-align: right;
   }
+  .bl-invoices td[data-label="Due"]::before {
+    content: "Due ";
+    margin-right: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gx-muted);
+  }
   .bl-invoices td[data-label="Total"] {
     grid-column: 1;
     grid-row: 3;
@@ -1968,6 +1979,17 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     grid-row: 3;
     justify-self: end;
     text-align: right;
+  }
+  @container invoice-row (max-width: 22.5rem) {
+    .bl-invoices td[data-label="Total"],
+    .bl-invoices td[data-label="Balance"] {
+      grid-column: 1 / -1;
+      justify-self: start;
+      text-align: left;
+    }
+    .bl-invoices td[data-label="Balance"] {
+      grid-row: 4;
+    }
   }
   .bl-invoices td.is-empty {
     display: none;
@@ -1999,6 +2021,9 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 @media (max-width: 900px) {
   body:has(.ai-orb) .bl-page .bl-client-row {
     padding-right: 72px;
+  }
+  .bl-page .bl-client-row .bl-actions .btn {
+    padding: 0 10px;
   }
   body:has(.ai-orb) .bl-page .bl-list:has(.bl-client-row) {
     padding-bottom: 72px;

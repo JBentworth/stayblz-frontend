@@ -1,3 +1,9 @@
+# SB-124 stacked invoice amounts and due label
+
+Before merge, main was 31eebe1e. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
+
+Rollback SHA: 31eebe1ea0cc9fac205c751063c798698e576cab.
+
 # SB-124 and SB-126 Barn office narrow layout
 
 Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the six-column invoices table on phones, the per-cell overdue tint, the repeated header New invoice on the Invoices tab, and client row actions under the floating assistant. CSS, invoice list markup, and the invoices header button only. No schema or production data change.
