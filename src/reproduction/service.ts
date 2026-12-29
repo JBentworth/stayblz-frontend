@@ -1,6 +1,6 @@
 import type { IcsiSession, IcsiStatus, ServiceMode } from "./types";
 
-export type BarnClient = { id: string; name: string; archived?: boolean };
+export type BarnClient = { id: string; name: string; email?: string; phone?: string; archived?: boolean };
 
 const ICSI_STATUSES: IcsiStatus[] = [
   "scheduled",
@@ -126,7 +126,13 @@ export function barnClientsFrom(body: unknown): BarnClient[] {
   for (const row of rows) {
     const item = asRecord(row);
     if (!item || typeof item.id !== "string" || item.archived === true) continue;
-    clients.push({ id: item.id, name: textOrNull(item.name) ?? "Client", archived: false });
+    clients.push({
+      id: item.id,
+      name: textOrNull(item.name) ?? "Client",
+      email: textOrNull(item.email) ?? "",
+      phone: textOrNull(item.phone) ?? "",
+      archived: false,
+    });
   }
   return clients;
 }

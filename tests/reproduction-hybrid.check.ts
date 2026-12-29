@@ -77,7 +77,7 @@ test("Barn Office client lists drop archived rows", () => {
         { id: "c2", name: "Old Client", archived: true },
       ],
     }),
-    [{ id: "c1", name: "Riley Client", archived: false }],
+    [{ id: "c1", name: "Riley Client", email: "", phone: "", archived: false }],
   );
   assert.deepEqual(barnClientsFrom({}), []);
 });

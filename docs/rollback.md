@@ -1,3 +1,9 @@
+# Mare profile client share
+
+Before merge, main was 7c36442a. After a squash-merge, git revert -m 1 <squash-sha> restores the mare **Share with client** dialog with report type, title, typed recipient fields, and Create share. The quick owner update, contact on file, and send confirmation go away. No schema, flag, or production data change.
+
+Rollback SHA: 7c36442afcd0965aa351c59aeb512b7d17c14e64.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
