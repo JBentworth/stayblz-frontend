@@ -42,7 +42,7 @@ export default function StayblzAiPlan() {
         <section className="ai-card gx-glass" aria-labelledby="ai-plan-app">
           <p className="ai-micro">Stayblz AI</p>
           <h2 id="ai-plan-app">Stayblz AI</h2>
-          <p className="ai-copy">Stayblz AI unlock stays on the website. This app does not show a purchase screen.</p>
+          <p className="ai-copy">This isn't available in the app.</p>
         </section>
       );
     }

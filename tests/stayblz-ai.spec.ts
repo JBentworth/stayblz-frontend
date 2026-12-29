@@ -264,7 +264,8 @@ test("the native app does not show the Stayblz AI purchase screen", async ({ pag
   });
   await page.goto("/billing?stayblzAi=1");
   await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
-  await expect(page.getByText("This app does not show a purchase screen.")).toBeVisible();
+  await expect(page.getByText("This isn't available in the app.")).toBeVisible();
+  await expect(page.getByText(/website/i)).toHaveCount(0);
 });
 
 test("stallion match shows the ranked card and open stallion", async ({ page }) => {

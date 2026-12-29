@@ -1,12 +1,13 @@
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAiOptional } from "./context";
-import { aiHref, cleanPrefill, type AiResult, type ToolId } from "./contract";
+import { aiHref, cleanPrefill, hasSuite, type AiResult, type ToolId } from "./contract";
+import { prefetchRaceBriefing } from "./ToolPanel";
 import StayblzAiIcon from "./StayblzAiIcon";
 
-/** Stallion Match still opens on its deep link. Every other tool now lives on the work page. */
-function staysOnToolPage(tool: ToolId): boolean {
-  return tool === "stallion-match";
+/** Barn Copilot and Note-to-Invoice now live on the work page. Other launchers still open in place. */
+function reroutesToWorkPage(tool: ToolId): boolean {
+  return tool === "note-to-invoice" || tool === "barn-copilot";
 }
 
 export default function AiLaunch({
@@ -40,7 +41,7 @@ export default function AiLaunch({
     event.stopPropagation();
   };
   if (ai && ai.live !== true) return null;
-  if (!staysOnToolPage(tool) || !ai || !signedIn) {
+  if (reroutesToWorkPage(tool) || !ai || !signedIn) {
     return (
       <Link
         className={className}
@@ -63,7 +64,9 @@ export default function AiLaunch({
       onPointerDown={stop}
       onClick={(event) => {
         stop(event);
-        ai.openTool(tool, cleanPrefill(prefill), onApply);
+        const next = cleanPrefill(prefill);
+        if (tool === "race-briefing" && hasSuite(ai.status)) prefetchRaceBriefing(next);
+        ai.openTool(tool, next, onApply);
       }}
     >
       {mark}

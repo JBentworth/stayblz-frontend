@@ -32,8 +32,7 @@ import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { RaceMoneyPills } from "./RaceMoneyPills";
-import { useAiOptional } from "../../ai/context";
-import StayblzAiIcon from "../../ai/StayblzAiIcon";
+import AiLaunch from "../../ai/AiLaunch";
 import { usDistance } from "./usDistance";
 import LiveTvPill from "../tv/LiveTvPill";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
@@ -554,7 +553,6 @@ function MeetingsView({
               details={raceCards}
               onBack={closeMeetingPanel}
               onRace={(r) => openRace(openMeeting, r)}
-              onBrief={(r) => openRace(openMeeting, r, true, true)}
               onPrefetch={(r) => prefetchRace(openMeeting, r)}
             />
           ) : (
@@ -711,7 +709,6 @@ function MeetingRacePanel({
   details,
   onBack,
   onRace,
-  onBrief,
   onPrefetch,
 }: {
   meeting: Meeting;
@@ -719,7 +716,6 @@ function MeetingRacePanel({
   details: Map<string, RaceDetail>;
   onBack: () => void;
   onRace: (r: MeetingRace) => void;
-  onBrief: (r: MeetingRace) => void;
   onPrefetch: (r: MeetingRace) => void;
 }) {
   const races = filterMeetingRaces(meeting, query, details);
@@ -733,7 +729,7 @@ function MeetingRacePanel({
         <MeetingHead meeting={meeting} open />
         <ul className="sd-ff-races" id={listId}>
           {races.map((r) => (
-            <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onBrief={onBrief} onPrefetch={onPrefetch} />
+            <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onPrefetch={onPrefetch} />
           ))}
         </ul>
       </div>
@@ -745,16 +741,13 @@ function RaceRow({
   meeting,
   race,
   onRace,
-  onBrief,
   onPrefetch,
 }: {
   meeting: Meeting;
   race: MeetingRace;
   onRace: (r: MeetingRace) => void;
-  onBrief: (r: MeetingRace) => void;
   onPrefetch: (r: MeetingRace) => void;
 }) {
-  const ai = useAiOptional();
   const surface = textField(race, ["surface", "trackSurface", "track_surface"]);
   const meta = raceRowMeta(race, { clock: clock(race.startTime), distance: usDistance(race.distance), surface });
   const raceNumber = race.number;
@@ -788,16 +781,23 @@ function RaceRow({
           {race.abandoned && <span className="sd-pill is-off">Abandoned</span>}
         </button>
         <div className="sd-ff-race-actions">
-          {ai?.live === true && meeting.track && raceNumber != null && raceNumber >= 1 ? (
-            <button
-              type="button"
-              className="ai-launch is-brief is-row"
-              aria-label={`AI Briefing for Race ${raceNumber}`}
-              onClick={() => onBrief(race)}
-            >
-              <StayblzAiIcon size={22} />
-              <span className="ai-row-label">AI</span>
-            </button>
+          {meeting.track && raceNumber != null && raceNumber >= 1 ? (
+            <AiLaunch
+              row
+              tool="race-briefing"
+              label={`AI Briefing for Race ${raceNumber}`}
+              prefill={{
+                race: race.name ?? "",
+                raceNumber: String(raceNumber),
+                track: meeting.track,
+                date: meeting.date,
+                distance: race.distance ?? "",
+                raceClass: race.raceClass ?? "",
+                surface: surface ?? "",
+                runners: race.runners != null ? String(race.runners) : "",
+                source: "entries-results",
+              }}
+            />
           ) : null}
           <button
             type="button"

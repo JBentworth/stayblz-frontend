@@ -167,17 +167,6 @@ async function mockApp(page: Page) {
     if (path === "/api/ai/status") return route.fulfill({ json: { available: true, complimentary: true, hasConsent: true, consented: true } });
     if (path === "/api/claim-game/status") return route.fulfill({ json: { available: false } });
     if (path === "/api/features") return route.fulfill({ json: {} });
-    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
-    if (path === "/api/stayblz-data/formfav/meetings") {
-      return route.fulfill({
-        json: {
-          from: TODAY,
-          to: TODAY,
-          partial: false,
-          meetings: [{ date: TODAY, raceCode: "gallops", timezone: "America/Los_Angeles", track: "Del Mar", slug: "del-mar", country: "us", abandoned: false, races: [{ number: 1, name: "Del Mar Allowance", distance: "1207m", raceClass: "Allowance", abandoned: false, startTime: POST, timezone: "America/Los_Angeles", runners: 3 }] }],
-        },
-      });
-    }
     if (path === "/api/stayblz-data/formfav/race") {
       raceCalls.push(url.search);
       return route.fulfill({ json: raceDetail });
@@ -256,7 +245,7 @@ test("entry notification lands on the Entered next dossier", async ({ page }) =>
   expect(raceCalls.some((q) => q.includes("track=del-mar") && q.includes("race=1") && q.includes("country=us"))).toBeTruthy();
 
   const raceBtn = card.getByRole("button", { name: "Full Race Card" });
-  const briefBtn = card.getByRole("link", { name: "AI Race Briefing" });
+  const briefBtn = card.getByRole("button", { name: "AI Race Briefing" });
   await expect(raceBtn).toBeVisible();
   await expect(briefBtn).toBeVisible();
   expect((await raceBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -267,8 +256,7 @@ test("entry notification lands on the Entered next dossier", async ({ page }) =>
   await page.getByRole("button", { name: "Close" }).click();
 
   await briefBtn.click();
-  await expect(page).toHaveURL(/\/stayblz-data/);
-  await expect(page.getByRole("dialog", { name: /Del Mar race 1/i }).getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("dialog", { name: "Race Briefing" })).toBeVisible();
 });
 
 test("a horse with no upcoming entry keeps the detail view without an empty card", async ({ page }) => {
