@@ -7,7 +7,8 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /auth/
 Disallow: /welcome
-Disallow: /pay/
+# Pay links stay noindex. Preview crawlers still need to read the Open Graph tags.
+Allow: /pay/
 Disallow: /messages
 Disallow: /team-messages
 Disallow: /paddock

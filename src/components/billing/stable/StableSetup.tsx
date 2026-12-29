@@ -79,6 +79,10 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
   const [bankField, setBankField] = useState<string>();
   const [errorField, setErrorField] = useState("");
   const [notice, setNotice] = useState("");
+  const [previewMessage, setPreviewMessage] = useState("");
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const [previewNotice, setPreviewNotice] = useState("");
   const [linking, setLinking] = useState(false);
   const bankFields = useRef<FieldsHandle>(null);
   const processor = useProcessor();
@@ -132,11 +136,42 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
     setChangeBank(!m?.payout?.last4);
   }, [setup.data, form]);
 
+  useEffect(() => {
+    if (typeof setup.data?.payPreviewMessage === "string") setPreviewMessage(setup.data.payPreviewMessage);
+  }, [setup.data?.payPreviewMessage]);
+
   if (setup.error && !setup.data) return <p className="bl-error" role="alert">{setup.error}</p>;
   if (!setup.data || !form) return <p className="bl-muted" role="status">Loading…</p>;
   const merchant = setup.data.merchant;
   const needsNewSetup = setup.data.needsNewSetup === true;
+  const canEditPreviewMessage = role === "owner" || role === "manager";
+  const showPreviewMessage = !!merchant && typeof setup.data.payPreviewMessage === "string";
   const set = (patch: Partial<NonNullable<typeof form>>) => setForm((f) => (f ? { ...f, ...patch } : f));
+
+  async function savePreviewMessage() {
+    setPreviewError("");
+    setPreviewNotice("");
+    const next = previewMessage.replace(/[\r\n]/g, "").slice(0, 80);
+    setPreviewMessage(next);
+    setPreviewBusy(true);
+    try {
+      const saved = await billing.savePayPreviewMessage(next);
+      setPreviewMessage(saved.payPreviewMessage);
+      setPreviewNotice(saved.payPreviewMessage ? "Saved." : "Saved. Shared invoice links will hide the message.");
+    } catch (err) {
+      if (err instanceof ApiError && (err.code === "schema_pending" || err.status === 503)) {
+        setPreviewError("Invoice preview messages are not available yet.");
+      } else if (err instanceof ApiError && (err.code === "payments_not_set_up" || err.status === 409)) {
+        setPreviewError("Save the payment settings first.");
+      } else if (err instanceof ApiError && (err.code === "invalid_input" || err.status === 400)) {
+        setPreviewError(err.message || "That message can't be saved.");
+      } else {
+        setPreviewError(err instanceof Error ? err.message : "The message couldn't be saved.");
+      }
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
 
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-setup-h">
@@ -361,6 +396,30 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             <textarea value={form.defaultMemo} maxLength={1000} onChange={(e) => set({ defaultMemo: e.target.value })} placeholder="Payment is due within 15 days. Thank you for your business." />
           </label>
         </fieldset>
+        {showPreviewMessage && (
+          <fieldset className="bl-form" disabled={!canEditPreviewMessage || previewBusy}>
+            <legend className="bl-label">Shared invoice links</legend>
+            <label className="bl-field">
+              <span>Message on shared invoice links</span>
+              <input
+                value={previewMessage}
+                maxLength={80}
+                onChange={(e) => setPreviewMessage(e.target.value.replace(/[\r\n]/g, "").slice(0, 80))}
+                placeholder="Thank you for your business."
+              />
+              <small className="bl-muted">{previewMessage.length}/80 · Leave empty to hide the message.</small>
+            </label>
+            {previewError && <p className="bl-error" role="alert">{previewError}</p>}
+            {previewNotice && <p className="bl-ok" role="status">{previewNotice}</p>}
+            {canEditPreviewMessage && (
+              <div className="bl-actions">
+                <button type="button" className="btn btn-quiet" onClick={() => void savePreviewMessage()} disabled={previewBusy}>
+                  {previewBusy ? "Saving…" : "Save message"}
+                </button>
+              </div>
+            )}
+          </fieldset>
+        )}
         <fieldset className="bl-form" disabled={!owner || busy}>
           <legend className="bl-label">Payout bank account</legend>
           {merchant?.payout?.last4 && !changeBank ? (
