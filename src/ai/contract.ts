@@ -221,7 +221,7 @@ export function parseUsage(value: unknown): AiUsage | null {
   const remaining = num(obj.remaining ?? obj.remainingRuns ?? obj.creditsRemaining);
   const overage = num(obj.overage ?? obj.overageRuns);
   const cycle = text(obj.cycle ?? obj.cycleLabel ?? obj.period);
-  const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown ?? obj.perFeature ?? obj.featureUsage;
+  const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown ?? obj.perFeature ?? obj.featureUsage ?? (obj !== root ? root.byFeature : undefined);
   const features: AiFeatureUse[] = [];
   const pushFeature = (id: string, given: string, runs: number | null) => {
     const label = given && given !== id ? humanizeAiLabel(given) : humanizeAiLabel(id);
