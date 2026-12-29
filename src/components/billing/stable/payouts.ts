@@ -1,6 +1,6 @@
 import { ApiError } from "../../../api";
 import { fmtDay } from "../../../appTime";
-import { dateText, money, type Payment } from "../billingApi";
+import { dateText, type Payment } from "../billingApi";
 import type { Payout } from "./stableBillingApi";
 
 /** Calendar dates from the API stay YYYY-MM-DD. Anything else is ignored so a date is never invented. */
@@ -161,12 +161,10 @@ export function breakdownFromBalance(balance: PayoutBalance): FeeBreakdown | nul
 export function breakdownLines(breakdown: FeeBreakdown, opts: { barnGets?: number; barnGetsLabel?: string } = {}): BreakdownLine[] {
   const lines: BreakdownLine[] = [{ key: "invoice", label: "Invoice payments", amount: breakdown.invoiceAmount, tone: "in" }];
   if (breakdown.cardFeePaid > 0) lines.push({ key: "card", label: "Card fee paid by client", amount: breakdown.cardFeePaid, tone: "in" });
-  if (breakdown.splitKnown) {
-    if ((breakdown.processingFee ?? 0) !== 0) lines.push({ key: "processing", label: "Processing fee", amount: -(breakdown.processingFee ?? 0), tone: "out" });
-    if ((breakdown.stayblzFee ?? 0) !== 0) lines.push({ key: "stayblz", label: "Stayblz fee", amount: -(breakdown.stayblzFee ?? 0), tone: "out" });
-  } else if ((breakdown.combinedFee ?? 0) !== 0) {
-    lines.push({ key: "combined", label: "Fees", amount: -(breakdown.combinedFee ?? 0), tone: "out" });
-  }
+  const processing = breakdown.splitKnown
+    ? Math.max(0, breakdown.processingFee ?? 0) + Math.max(0, breakdown.stayblzFee ?? 0)
+    : Math.max(0, breakdown.combinedFee ?? 0);
+  if (processing !== 0) lines.push({ key: "processing", label: "Processing fee", amount: -processing, tone: "out" });
   if (breakdown.refunded > 0) lines.push({ key: "refunded", label: "Refunds", amount: -breakdown.refunded, tone: "out" });
   if (breakdown.disputed > 0) lines.push({ key: "disputed", label: "Disputes", amount: -breakdown.disputed, tone: "out" });
   const barnGets = opts.barnGets ?? (breakdown.refunded > 0 || breakdown.disputed > 0 ? breakdown.remaining : breakdown.barnKeeps);
@@ -289,13 +287,3 @@ export function paymentLeadAmount(payment: Pick<PayoutPayment, "amount" | "invoi
   return Math.max(0, payment.amount - card);
 }
 
-export function paymentYouGet(payment: Pick<PayoutPayment, "amount" | "fee" | "net" | "breakdown">): number | null {
-  if (payment.breakdown?.barnKeeps != null) return payment.breakdown.remaining ?? payment.breakdown.barnKeeps;
-  if (payment.net != null) return payment.net;
-  if (payment.fee != null) return payment.amount - payment.fee;
-  return null;
-}
-
-export function formatBreakdownAmount(cents: number): string {
-  return money(cents);
-}

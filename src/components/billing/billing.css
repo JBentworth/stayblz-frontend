@@ -1057,6 +1057,9 @@
 .bl-invoice-payout a {
   color: var(--gx-accent-text);
 }
+.bl-print-only {
+  display: none;
+}
 .bl-pay-status.is-failed {
   color: var(--gx-danger);
 }
@@ -1455,6 +1458,9 @@ details.bl-card summary {
   .bl-payout-break,
   .bl-invoice-actions {
     display: none !important;
+  }
+  .bl-invoice .bl-print-only {
+    display: revert !important;
   }
   /* Everything around the invoice becomes a plain block: the app's full-height grids print as blank pages. */
   :root:has(.bl-invoice),

@@ -20,13 +20,47 @@
   display: grid;
   gap: 10px;
 }
-.bl-payout-alltime > summary {
+.bl-payout-alltime > summary,
+.bl-payout-fees > summary {
   cursor: pointer;
   font-weight: 750;
   color: var(--gx-text);
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+}
+.bl-payout-alltime > summary::-webkit-details-marker,
+.bl-payout-fees > summary::-webkit-details-marker {
+  display: none;
+}
+.bl-payout-fees > summary {
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--gx-text-2);
+  min-height: 36px;
+}
+.bl-payout-alltime[open] > summary .bl-payout-chevron,
+.bl-payout-fees[open] > summary .bl-payout-chevron {
+  transform: rotate(0deg);
+}
+.bl-payout-deposit {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--gx-text-2);
+}
+.bl-payout-deposit strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--gx-text);
+}
+.bl-payout-fees {
+  display: grid;
+  gap: 8px;
 }
 .bl-payout-alltime[open] > summary {
   margin-bottom: 4px;

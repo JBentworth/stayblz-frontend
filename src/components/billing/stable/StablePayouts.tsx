@@ -14,7 +14,6 @@ import {
   onlinePayments,
   paymentLeadAmount,
   paymentStatusLabel,
-  paymentYouGet,
   payoutErrorMessage,
   payoutFailedNotice,
   payoutStatusLabel,
@@ -240,8 +239,11 @@ export default function StablePayouts({ role, hasPayoutBank, merchant }: { role:
       ) : null}
       {balanceBreak ? (
         <details className="bl-card gx-glass bl-payout-alltime">
-          <summary id="sb-payout-break-h">All-time totals</summary>
-          <p className="bl-muted">These are all-time totals. Each invoice stays paid in full. Card fees a client pays are added on top, and processing and Stayblz fees come out before you are paid.</p>
+          <summary id="sb-payout-break-h">
+            All-time totals
+            <Chevron open={false} />
+          </summary>
+          <p className="bl-muted">These are all-time totals. Each invoice stays paid in full. Card fees a client pays are added on top, and the processing fee comes out before you are paid.</p>
           <PayoutBreakdown breakdown={balanceBreak} />
         </details>
       ) : null}
@@ -314,7 +316,18 @@ function PayoutItem({
                 );
               })}
             </ul>
-            {breakdown ? <PayoutBreakdown breakdown={breakdown} barnGets={net} barnGetsLabel="You get" /> : <p className="bl-muted">You get {money(net)}</p>}
+            <p className="bl-payout-deposit">
+              Deposit <strong>{money(net)}</strong>
+            </p>
+            {breakdown ? (
+              <details className="bl-payout-fees">
+                <summary>
+                  Fee details
+                  <Chevron open={false} />
+                </summary>
+                <PayoutBreakdown breakdown={breakdown} barnGets={net} barnGetsLabel="You get" />
+              </details>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -326,7 +339,6 @@ function PaymentItem({ payment, open, onToggle }: { payment: PayoutPayment; open
   const breakdown = breakdownFromPayment(payment);
   const title = [payment.invoiceNumber, payment.client].filter(Boolean).join(" · ") || "Online payment";
   const lead = paymentLeadAmount(payment);
-  const youGet = paymentYouGet(payment);
   return (
     <li>
       <div className="bl-payout-row">
@@ -339,10 +351,7 @@ function PaymentItem({ payment, open, onToggle }: { payment: PayoutPayment; open
             <small>{paymentStatusLabel(payment.payoutStatus, payment.availableOn)}</small>
           </span>
           <span className="bl-payout-side">
-            <span className="bl-payout-lead">
-              <span className="bl-amount">{money(lead)}</span>
-              {youGet != null ? <small>You get {money(youGet)}</small> : null}
-            </span>
+            <span className="bl-amount">{money(lead)}</span>
             <Chevron open={open} />
           </span>
         </button>

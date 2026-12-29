@@ -5,7 +5,7 @@ import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import { cardPayload } from "../TestCardFields";
 import { testTag, useProcessor } from "../processor/processor";
 import TestModeNotice from "../TestModeNotice";
-import { centsToInput, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
+import { centsToInput, clientCardFee, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
 import CardFeeLines from "../CardFeeLines";
 import { feeAcceptance, feeQuoteActive, requestPayQuote, type PayQuote } from "../cardFeeQuote";
 import { useStableBilling, type Rate } from "./stableBillingApi";
@@ -300,6 +300,7 @@ export function RefundDialog({
   onDone: (message: string) => void;
 }) {
   const left = payment.amount - payment.refunded;
+  const chargedFee = payment.channel === "offline" ? null : clientCardFee(payment);
   const [amount, setAmount] = useState(centsToInput(left));
   const [reason, setReason] = useState("requested_by_customer");
   const [note, setNote] = useState("");
@@ -359,7 +360,9 @@ export function RefundDialog({
         <p className="bl-hint">
           {payment.channel === "offline"
             ? "This only records that you gave money back outside Stayblz."
-            : "The money goes back to the client's card or bank in a few days. It comes out of your balance; Stayblz's fee isn't returned. This can't be undone."}
+            : chargedFee
+              ? `The client was charged ${money(payment.amount)}, including a ${money(chargedFee.fee)} card fee on the ${money(chargedFee.invoiceAmount)} invoice. Refunds go back to the card or bank. It comes out of your balance; Stayblz's fee isn't returned. This can't be undone.`
+              : "The money goes back to the client's card or bank in a few days. It comes out of your balance; Stayblz's fee isn't returned. This can't be undone."}
         </p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="dlg-actions">

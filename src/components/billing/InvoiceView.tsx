@@ -181,7 +181,9 @@ export default function InvoiceView({
           <ul>
             {payments.map((p) => {
               const fee = p.status === "succeeded" ? clientCardFee(p) : null;
-              const payoutLine = showFees && p.status === "succeeded" && p.channel !== "offline" ? invoicePayoutStatusLabel(p.payoutStatus, p.availableOn) : "";
+              const barnOnline = showFees && p.channel !== "offline";
+              const barnInvoiceAmount = barnOnline && fee ? fee.invoiceAmount : p.amount;
+              const payoutLine = barnOnline && p.status === "succeeded" ? invoicePayoutStatusLabel(p.payoutStatus, p.availableOn) : "";
               return (
               <li key={p.id}>
                 <span>
@@ -192,15 +194,16 @@ export default function InvoiceView({
                   {p.status === "succeeded" ? "Paid" : p.status === "processing" ? "Clearing" : "Failed"}
                   {p.status === "failed" && p.failureMessage ? `: ${p.failureMessage}` : ""}
                 </span>
-                <strong>{money(p.amount)}</strong>
+                <strong className={barnOnline && fee ? "bl-no-print" : undefined}>{money(barnInvoiceAmount)}</strong>
+                {barnOnline && fee ? <strong className="bl-print-only">{money(p.amount)}</strong> : null}
                 {fee && !showFees && (
                   <small>
                     Invoice {money(fee.invoiceAmount)} · Card processing fee {money(fee.fee)} · Total {money(fee.total)}
                   </small>
                 )}
                 {fee && showFees && (
-                  <small>
-                    Includes {money(fee.fee)} card fee · client paid {money(fee.total)}
+                  <small className="bl-print-only">
+                    Invoice {money(fee.invoiceAmount)} · Card processing fee {money(fee.fee)} · Total {money(fee.total)}
                   </small>
                 )}
                 {showFees && p.status === "succeeded" && p.channel !== "offline" ? (

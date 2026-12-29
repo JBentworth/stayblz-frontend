@@ -39,18 +39,27 @@ test("YYYY-MM-DD stays that calendar date", () => {
   assert.equal(calendarDateText(null), "");
 });
 
-test("a known split lists invoice, client card fee, processing, Stayblz, and what the barn gets", () => {
-  const labels = breakdownLines(split).map((line) => line.label);
-  assert.deepEqual(labels, ["Invoice payments", "Card fee paid by client", "Processing fee", "Stayblz fee", "You get"]);
-  assert.equal(breakdownLines(split).at(-1)?.amount, 960);
+test("a known split lists invoice, client card fee, one processing fee, and what the barn gets", () => {
+  const lines = breakdownLines(split);
+  assert.deepEqual(
+    lines.map((line) => line.label),
+    ["Invoice payments", "Card fee paid by client", "Processing fee", "You get"],
+  );
+  assert.equal(lines.find((line) => line.key === "processing")?.amount, -70);
+  assert.equal(lines.at(-1)?.amount, 960);
+  assert.equal(
+    lines.some((line) => line.label === "Stayblz fee"),
+    false,
+  );
 });
 
-test("an unknown split uses one combined fee line and does not invent processing vs Stayblz", () => {
+test("an unknown split uses one processing fee line and does not invent a Stayblz split", () => {
   const lines = breakdownLines({ ...split, splitKnown: false, processingFee: null, stayblzFee: null, combinedFee: 70 });
   assert.deepEqual(
     lines.map((line) => line.label),
-    ["Invoice payments", "Card fee paid by client", "Fees", "You get"],
+    ["Invoice payments", "Card fee paid by client", "Processing fee", "You get"],
   );
+  assert.equal(lines.find((line) => line.key === "processing")?.amount, -70);
 });
 
 test("refunds and disputes appear only when they are nonzero", () => {
