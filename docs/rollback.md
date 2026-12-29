@@ -1,8 +1,8 @@
 # Store screenshot glass tokens, stallion location, and card spacing
 
-Before merge, `main` was `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores missing glass tokens on a direct visit to login, signup, join, and public stallion pages, the stray farm-contact location under the stallion breeding button, and the tighter directory card spacing. CSS and two imports, plus one Playwright spec. No schema, flag, or production data change.
+Before merge, `main` was `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`. After a squash-merge, `git revert -m 1 <squash-sha>` restores missing glass tokens on a direct visit to login, signup, join, and public stallion pages, the stray farm-contact location under the stallion breeding button, and the tighter directory card spacing. CSS and two imports, plus one Playwright spec. No schema, flag, or production data change.
 
-Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`.
+Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 
