@@ -314,6 +314,7 @@ const GROUPS = [
       { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon /> },
       { to: "/challenge", label: "Racing Challenge", icon: <ChallengeIcon /> },
+      { to: "/ai", label: "Stayblz AI", icon: <StayblzAiIcon /> },
     ],
   },
   {
