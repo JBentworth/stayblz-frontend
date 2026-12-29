@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeatureGate, useFeatures } from "../features/flags";
+import StakeWindowToggle from "./StakeWindowToggle";
+import { readStakeWindow, rowWindow, type StakeWindow } from "./stakeWindow";
 import { ApiError, nominationsApi, type ScheduleItem } from "./api";
 import { dayLabel, horseLabel, inWindow, isPaid, moneyCents, todayIso } from "./format";
 import { displayHorseName } from "./horseName";
@@ -407,11 +409,13 @@ function Shop({ fits, ready }: { fits: Record<string, number>; ready: boolean })
 }
 
 function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded: (rows: ScheduleItem[]) => void }) {
+  const splitOn = useFeatures().stakesUpcomingPast;
   const [params, setParams] = useSearchParams();
   const [rows, setRows] = useState<ScheduleItem[] | null>(initial);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const chips = new Set((params.get("chip") ?? "").split(",").filter(Boolean));
+  const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
 
   useEffect(() => {
     let live = true;
@@ -445,12 +449,28 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
 
   const cards = useMemo(() => {
     return horseCards(rows ?? [])
-      .map((card) => ({ ...card, races: card.races.filter((race) => matchesChip(race, chips)) }))
-      .filter((card) => card.races.length || (!chips.size && card.eligible > 0));
-  }, [rows, params]);
+      .map((card) => ({
+        ...card,
+        races: card.races.filter((race) => matchesChip(race, chips) && (!splitOn || rowWindow(race) === windowView)),
+      }))
+      .filter((card) => card.races.length || (!chips.size && card.eligible > 0 && (!splitOn || windowView === "upcoming")));
+  }, [rows, params, splitOn, windowView]);
 
   return (
     <div className="nom-panel">
+      {splitOn ? (
+        <StakeWindowToggle
+          value={windowView}
+          onChange={(next) =>
+            setParams((current) => {
+              const value = new URLSearchParams(current);
+              if (next === "past") value.set("when", "past");
+              else value.delete("when");
+              return value;
+            }, { replace: true })
+          }
+        />
+      ) : null}
       <div className="nom-chips" role="group" aria-label="Nomination filters">
         {CHIPS.map((chip) => (
           <button key={chip.id} type="button" className="nom-chip" aria-pressed={chips.has(chip.id)} onClick={() => toggle(chip.id)}>
@@ -543,6 +563,9 @@ function RaceLine({ race, horseName }: { race: RaceRow; horseName: string }) {
 }
 
 function CalendarPanel() {
+  const splitOn = useFeatures().stakesUpcomingPast;
+  const [params, setParams] = useSearchParams();
+  const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
   const [month, setMonth] = useState(() => todayIso().slice(0, 7));
   const [rows, setRows] = useState<ScheduleItem[] | null>(null);
   const [error, setError] = useState("");
@@ -563,7 +586,8 @@ function CalendarPanel() {
     };
   }, [month, attempt]);
 
-  const marks: CalItem[] = (rows ?? []).map((item) => ({
+  const visible = (rows ?? []).filter((item) => !splitOn || rowWindow(item) === windowView);
+  const marks: CalItem[] = visible.map((item) => ({
     key: `${item.raceId}-${item.deadlineId}-${item.dueOn}`,
     dueOn: item.dueOn as string,
     title: item.raceName,
@@ -576,6 +600,19 @@ function CalendarPanel() {
 
   return (
     <div className="nom-panel">
+      {splitOn ? (
+        <StakeWindowToggle
+          value={windowView}
+          onChange={(next) =>
+            setParams((current) => {
+              const value = new URLSearchParams(current);
+              if (next === "past") value.set("when", "past");
+              else value.delete("when");
+              return value;
+            }, { replace: true })
+          }
+        />
+      ) : null}
       <NomSkeletonGate loading={rows === null && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {rows ? (
         <MonthBoard
