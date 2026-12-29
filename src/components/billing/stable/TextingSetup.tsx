@@ -18,9 +18,11 @@ export default function TextingSetup() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const price = texting.feature?.priceSummary ?? "Stayblz Texting — $0.05 per text segment";
+  const campaignReady = number.data?.campaignApproved === true;
+  const pending = !!number.data?.from && number.data.sendingReady !== true;
 
   async function turnOn() {
-    if (busy || !checked) return;
+    if (busy || !checked || !campaignReady) return;
     setBusy(true);
     setError("");
     try {
@@ -30,9 +32,9 @@ export default function TextingSetup() {
       }
       const saved = await billing.provisionSmsNumber();
       setNote(
-        saved.campaignStatus === "failed"
-          ? `Texting is on from ${saved.from}. The number could not be added to the 10DLC campaign yet: ${saved.campaignError ?? "try again later"}.`
-          : `Texting is on from ${saved.from}.`,
+        saved.sendingReady
+          ? `Texting is on from ${saved.from}.`
+          : `Number ${saved.from} is assigned. Carrier approval is still pending, so texts will not send yet.`,
       );
       await number.reload();
     } catch (reason) {
@@ -45,10 +47,16 @@ export default function TextingSetup() {
   return (
     <section className="bl-card gx-glass txt-setup" aria-labelledby="txt-setup-h">
       <h2 id="txt-setup-h">Barn texting</h2>
-      <p className="bl-muted">Each barn sends from its own number. Stayblz reuses a number it already owns before buying one. There is no monthly texting fee.</p>
+      <p className="bl-muted">Each barn sends from its own number. The Stayblz account-alert number is never given to a barn. There is no monthly texting fee.</p>
       <p className="txt-price">{price}</p>
+      {number.data && !campaignReady && (
+        <p className="bl-error" role="status">Pending carrier approval. Barn numbers are not assigned until the barn texting campaign is approved.</p>
+      )}
       {number.data?.from ? (
-        <p role="status">This barn texts from {number.data.from}.</p>
+        <p role="status">
+          This barn texts from {number.data.from}.
+          {pending ? " Pending carrier approval. Texts will not send until the number is active on the campaign." : ""}
+        </p>
       ) : (
         <>
           {!texting.hasPaymentMethod && (
@@ -60,13 +68,14 @@ export default function TextingSetup() {
             <span className="txt-box" aria-hidden="true" />
             <span>I approve {price}. Stayblz bills each text segment to the payment method on file.</span>
           </button>
-          <button type="button" className="txt-go" disabled={busy || !checked || !texting.hasPaymentMethod} onClick={() => void turnOn()}>
+          <button type="button" className="txt-go" disabled={busy || !checked || !texting.hasPaymentMethod || !campaignReady} onClick={() => void turnOn()}>
             {busy ? "Setting up…" : "Turn on texting"}
           </button>
         </>
       )}
       {note && <p role="status">{note}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
+      <p><Link to="/barn-texting">Client text opt-in for carrier review</Link></p>
       <p><Link to={back}>Back to the invoice</Link></p>
     </section>
   );

@@ -4,7 +4,7 @@ import { useLoad } from "../../components/billing/useLoad";
 import GlassSelect from "../../components/stallions/GlassSelect";
 import "../../components/billing/stable/texting-setup.css";
 
-type Owned = { from: string; stableId: string | null; assigned: boolean };
+type Owned = { from: string; stableId: string | null; assigned: boolean; reserved?: boolean };
 type StableRow = { id: string; name: string };
 
 /** Stayblz staff assign an owned Telnyx number to one barn. */
@@ -32,11 +32,11 @@ export default function SmsAdmin() {
     }
   }
 
-  const free = (numbers.data?.numbers ?? []).filter((row) => !row.assigned);
+  const free = (numbers.data?.numbers ?? []).filter((row) => !row.assigned && !row.reserved);
   return (
     <section className="bl-card gx-glass txt-setup" aria-labelledby="sms-admin-h">
       <h1 id="sms-admin-h">Barn texting numbers</h1>
-      <p className="bl-muted">Assign a number already on the Stayblz messaging profile. A barn keeps one number.</p>
+      <p className="bl-muted">Assign a number already on the Stayblz messaging profile. The account-alert number stays reserved. Assignment waits for an approved barn texting campaign.</p>
       {numbers.error && <p className="bl-error" role="alert">{numbers.error}</p>}
       <GlassSelect
         label="Barn"
@@ -57,7 +57,7 @@ export default function SmsAdmin() {
       {error && <p className="bl-error" role="alert">{error}</p>}
       <ul className="bl-list">
         {(numbers.data?.numbers ?? []).map((row) => (
-          <li key={row.from}>{row.from}{row.assigned ? " · assigned" : " · available"}</li>
+          <li key={row.from}>{row.from}{row.reserved ? " · reserved for Stayblz alerts" : row.assigned ? " · assigned" : " · available"}</li>
         ))}
       </ul>
     </section>

@@ -15,7 +15,7 @@ async function mock(page: Page, { from = null as string | null, smsStatus = 409 
     if (path === "/api/workspace/billing/overview") return json({ role: "owner", stableName: "Supreme Q Racing", merchant: { status: "active", charges_enabled: true, accept_card: true, accept_bank: true }, settings: {} });
     if (path === "/api/workspace/billing/clients") return json({ clients: [{ id: CLIENT, name: "Savannah Canales", email: "savannah@example.test", phone: "5055550100" }] });
     if (path === "/api/workspace/billing/horses") return json({ horses: [] });
-    if (path === "/api/workspace/billing/sms/usage" || path === "/api/workspace/billing/sms/number") return json({ sms: true, from, priceCentsPerSegment: 5, month: { messages: 0, segments: 0, billedCents: 0 } });
+    if (path === "/api/workspace/billing/sms/usage" || path === "/api/workspace/billing/sms/number") return json({ sms: true, from, priceCentsPerSegment: 5, campaignApproved: false, campaignStatus: "not_configured", sendingReady: false, month: { messages: 0, segments: 0, billedCents: 0 } });
     if (path === "/api/workspace/billing/feature-consents" && req.method() === "GET") {
       return json({
         hasPaymentMethod: true,
@@ -48,15 +48,15 @@ test("Send invoice by text opens setup and does not ask for a card when the barn
   await expect(page.getByLabel("Description")).toHaveValue("Half a hay bill");
 });
 
-test("a barn owner can turn on texting after approving the segment price", async ({ page }) => {
+test("a barn owner sees pending carrier approval before a barn campaign is approved", async ({ page }) => {
   await mock(page, { from: null });
   await page.goto("/workspace/billing/texting");
   await expect(page.locator(".txt-price")).toHaveText("Stayblz Texting — $0.05 per text segment");
+  await expect(page.getByText("Pending carrier approval")).toBeVisible();
+  await page.screenshot({ path: "/opt/cursor/artifacts/barn-texting-setup.png", fullPage: true });
   const turnOn = page.getByRole("button", { name: "Turn on texting" });
-  await expect(turnOn).toBeDisabled();
   await page.getByRole("checkbox").click();
-  await turnOn.click();
-  await expect(page.getByText("Texting is on from +16072289032.")).toBeVisible();
+  await expect(turnOn).toBeDisabled();
 });
 
 test("admin texting page assigns an owned number", async ({ page }) => {
@@ -66,16 +66,16 @@ test("admin texting page assigns an owned number", async ({ page }) => {
     if (path === "/api/auth/me" || path === "/api/auth/session") return json({ user: { id: "a", username: "a", displayName: "Admin", role: "admin", email: "a@example.test" }, passSeconds: 3600 });
     if (path === "/api/features") return json({ sms: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] });
-    if (path === "/api/admin/sms/numbers") return json({ numbers: [{ from: "+16072289032", stableId: null, assigned: false }] });
+    if (path === "/api/admin/sms/numbers") return json({ numbers: [{ from: "+16072289032", stableId: null, assigned: false, reserved: true }, { from: "+15055550888", stableId: null, assigned: false }] });
     if (path === "/api/admin/stables") return json({ stables: [{ id: STABLE, name: "Supreme Q Racing" }] });
-    if (path === `/api/admin/sms/stables/${STABLE}` && route.request().method() === "PUT") return json({ from: "+16072289032" });
+    if (path === `/api/admin/sms/stables/${STABLE}` && route.request().method() === "PUT") return json({ from: "+15055550888" });
     return json({});
   });
   await page.goto("/admin/sms");
   await page.getByRole("button", { name: "Choose a barn" }).click();
   await page.getByRole("option", { name: "Supreme Q Racing" }).click();
   await page.getByRole("button", { name: "Choose an unassigned number" }).click();
-  await page.getByRole("option", { name: "+16072289032" }).click();
+  await page.getByRole("option", { name: "+15055550888" }).click();
   await page.getByRole("button", { name: "Assign number" }).click();
-  await expect(page.getByText("Assigned +16072289032.")).toBeVisible();
+  await expect(page.getByText("Assigned +15055550888.")).toBeVisible();
 });

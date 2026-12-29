@@ -84,6 +84,7 @@ const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
 const ServiceStatus = page(() => import("./pages/ServiceStatus"));
 const Legal = page(() => import("./pages/Legal"));
+const BarnTextingOptIn = page(() => import("./pages/BarnTextingOptIn"));
 const Compliance = page(() => import("./pages/Compliance"));
 const InvitationEntry = page(() => import("./pages/InvitationEntry"));
 const AuthConfirm = page(() => import("./pages/AuthConfirm"));
@@ -358,6 +359,8 @@ export default function App() {
         <Route path="/terms" element={<Legal kind="terms" />} />
         <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
+        <Route path="/barn-texting" element={<BarnTextingOptIn />} />
+        <Route path="/barn-texting/:token" element={<BarnTextingOptIn />} />
         <Route path="/legal" element={<Legal kind="all" />} />
         <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
         <Route path="/account-deletion" element={<Navigate to="/delete-account" replace />} />
@@ -438,6 +441,8 @@ export default function App() {
       <Route path="/terms" element={<Legal kind="terms" />} />
       <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
+      <Route path="/barn-texting" element={<BarnTextingOptIn />} />
+      <Route path="/barn-texting/:token" element={<BarnTextingOptIn />} />
       <Route path="/legal" element={<Legal kind="all" />} />
       <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
       <Route path="/account-deletion" element={<Navigate to="/delete-account" replace />} />
