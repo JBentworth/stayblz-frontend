@@ -22,6 +22,8 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "/billing": () => import("./pages/Billing"),
   "/updates": () => import("./pages/Updates"),
   "/faq": () => import("./pages/FAQ"),
+  "/support": () => import("./pages/Compliance"),
+  "/delete-account": () => import("./pages/Compliance"),
   "/settings/notifications": () => import("./alerts/AlertSettingsPage"),
   "/tasks": () => import("./pages/TeamTasks"),
   "/admin/racing": () => import("./pages/admin/RacingAdmin"),

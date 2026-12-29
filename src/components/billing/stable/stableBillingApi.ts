@@ -341,9 +341,32 @@ export function useStableBilling() {
       annaChat: (body: { message: string; threadId?: string | null }) => post<AnnaTurn>("/assistant/chat", body),
       annaConfirm: (id: string) => post<{ ok: true; kind: string; result: unknown }>(`/assistant/actions/${id}/confirm`, {}),
       annaCancel: (id: string) => post<{ ok: true }>(`/assistant/actions/${id}/cancel`, {}),
+      quickbooksStatus: () => get<{ onlineConfigured?: boolean; connected?: boolean }>("/quickbooks/status"),
+      quickbooksTemplate: () => downloadCsv(`${BASE}/quickbooks/template.csv`, "stayblz-invoice-template.csv", headers),
       quickbooksConnect: () => post<{ url: string }>("/quickbooks/connect", {}),
-      quickbooksPreview: (body: { source: "qbo" | "desktop"; filename?: string; body?: string; bodyBase64?: string }) => post<{ batchId: string; summary: string }>("/quickbooks/preview", body),
-      quickbooksImport: (batchId: string) => post<{ ok: true; alreadyImported: boolean }>("/quickbooks/import", { batchId, confirm: true }),
+      quickbooksPreview: (body: {
+        source: "qbo" | "desktop";
+        filename?: string;
+        body?: string;
+        bodyBase64?: string;
+        text?: string;
+        mapping?: Record<string, string>;
+      }) =>
+        post<{
+          batchId: string;
+          summary: string;
+          preview?: {
+            clients?: unknown[];
+            horses?: unknown[];
+            invoices?: { number?: string; balanceCents?: number; totalCents?: number; status?: string }[];
+            duplicates?: unknown[];
+            skipped?: unknown[];
+            headers?: unknown[];
+            mapping?: Record<string, unknown>;
+          };
+        }>("/quickbooks/preview", body),
+      quickbooksImport: (batchId: string) =>
+        post<{ ok: true; alreadyImported: boolean; skipped?: string[]; conflicts?: string[] }>("/quickbooks/import", { batchId, confirm: true }),
       quickbooksUndo: (batchId: string) => post<{ ok: true }>("/quickbooks/undo", { batchId, confirm: true }),
       dayRates: () =>
         get<{

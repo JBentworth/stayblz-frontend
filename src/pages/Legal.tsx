@@ -74,7 +74,8 @@ export default function Legal({ kind }: { kind: LegalKind }) {
           <div className="legal-body">
             <LegalDocs kind={kind} />
             <p className="legal-note">
-              Questions about these pages? Start with <Link to="/faq">Help & FAQ</Link>.
+              Questions about these pages? Email <a href="mailto:jason@stayblz.com">jason@stayblz.com</a>, open{" "}
+              <Link to="/support">Support</Link>, or start with <Link to="/faq">Help & FAQ</Link>.
             </p>
           </div>
         </div>

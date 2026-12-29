@@ -1719,6 +1719,61 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 .qb-import .anna-card {
   margin-top: 4px;
 }
+.qb-import .qb-online-note {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-field) 70%, transparent);
+}
+.qb-paste {
+  gap: 8px;
+}
+.qb-paste .btn {
+  justify-self: start;
+}
+.qb-preview-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.qb-preview-stats div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-field) 55%, transparent);
+}
+.qb-preview-stats dt {
+  margin: 0 0 4px;
+  color: var(--gx-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.qb-preview-stats dd {
+  margin: 0;
+  color: var(--gx-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+.qb-skipped,
+.qb-clashes,
+.qb-mapping {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.qb-skipped ul,
+.qb-clashes ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.qb-mapping-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
 .owner-statement h3 {
   margin: 4px 0 0;
   font-size: 15px;
@@ -1742,7 +1797,8 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   }
   .barn-extras-rates .btn,
   .barn-extras .bl-actions .btn,
-  .qb-import .bl-actions .btn {
+  .qb-import .bl-actions .btn,
+  .qb-paste .btn {
     width: 100%;
     justify-content: center;
   }

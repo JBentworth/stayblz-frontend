@@ -157,7 +157,7 @@ export function ValueMeter({ entry, shownClaimLabel }: { entry: ClaimEntry; show
         <div className={`cg-commercial${commercial.pending ? " is-pending" : ""}`}>
           <p className="cg-micro">Est. commercial value</p>
           <p className="cg-commercial-label">{commercial.label}</p>
-          {commercial.vsClaim ? <p className="cg-commercial-vs">{commercial.vsClaim}</p> : null}
+          {commercial.vsClaim ? <p className={`cg-commercial-vs${commercial.vsClaimTone ? ` is-${commercial.vsClaimTone}` : ""}`}>{commercial.vsClaim}</p> : null}
           {commercial.basis ? <p className="cg-commercial-basis">{commercial.basis}</p> : null}
         </div>
       ) : null}
