@@ -4,7 +4,7 @@ import { ApiError } from "../../../api";
 import { useConfirm } from "../../ui/Confirm";
 import InvoiceView from "../InvoiceView";
 import PrintInvoice from "../PrintInvoice";
-import { dateText, methodLabel, money, offlineLabel, type Invoice, type Payment } from "../billingApi";
+import { dateText, money, type Invoice, type Payment } from "../billingApi";
 import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
@@ -13,7 +13,7 @@ import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } fr
 import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock, smsNeedsNumber } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
-import { fmtDateTime } from "../../../appTime";
+import { fmtDateTime, zoneDateInput } from "../../../appTime";
 
 const EVENT_WORDS: Record<string, string> = {
   "invoice.sent": "Sent",
@@ -35,8 +35,9 @@ const DISPUTE_WORDS: Record<string, string> = {
 };
 const NO_PHONE_NOTE = "This client has no phone number, so a text cannot be sent.";
 const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
+const overdue = (invoice: Invoice) => invoice.status === "open" && !!invoice.dueOn && invoice.dueOn < zoneDateInput();
 
-/** One invoice for the stable: send it, share its pay link, take payments, refund, cancel. */
+/** One invoice for the stable: get paid, send or remind, share the pay link, refund, cancel. */
 export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; role?: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
@@ -46,14 +47,14 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const location = useLocation();
   const inv = useLoad(() => billing.invoice(id).then((r) => r.invoice), [billing, id]);
   const [editing, setEditing] = useState(false);
-  const [taking, setTaking] = useState(false);
+  const [taking, setTaking] = useState<"offline" | "keyed" | null>(null);
   const [refunding, setRefunding] = useState<Payment | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [needPay, setNeedPay] = useState(false);
-  // SB-083: the phone a text would go to. The server texts the client's current phone, or else the phone saved on the invoice.
-  const smsClientId = flags.sms && inv.data?.status === "open" && !(inv.data.billTo?.phone ?? "").trim() ? inv.data.clientId ?? null : null;
+  // The server texts the client's current phone, or else the phone saved on the invoice.
+  const smsClientId = flags.sms && inv.data?.status === "open" ? inv.data.clientId ?? null : null;
   const [clientPhone, setClientPhone] = useState<{ id: string; phone: string } | null>(null);
   useEffect(() => {
     if (!smsClientId) return;
@@ -119,14 +120,46 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const link = payLink(invoice.payToken);
   const succeeded = (invoice.payments ?? []).filter((p) => p.status === "succeeded" && p.amount > p.refunded);
   const phoneChecked = !smsClientId || clientPhone?.id === smsClientId;
-  const hasPhone = !!(invoice.billTo?.phone ?? "").trim() || (!!smsClientId && clientPhone?.id === smsClientId && !!clientPhone.phone);
+  const invoicePhone = (invoice.billTo?.phone ?? "").trim();
+  const currentPhone = smsClientId && clientPhone?.id === smsClientId ? clientPhone.phone : "";
+  const textPhone = currentPhone || invoicePhone;
+  const hasPhone = !!textPhone;
   const noPhone = phoneChecked && !hasPhone;
+  const who = invoice.billTo?.name || "the client";
+  const clientHref = invoice.clientId ? `/workspace/billing/clients/${invoice.clientId}` : null;
+  const textLabel = overdue(invoice) ? "Send reminder by text" : "Send invoice by text";
+
+  async function sendText() {
+    if (noPhone || !phoneChecked) return;
+    const ok = await confirm({
+      title: overdue(invoice) ? `Send a reminder to ${who}?` : `Text this invoice to ${who}?`,
+      message: `This sends a paid text to ${textPhone} with the amount and pay link.`,
+      confirmLabel: overdue(invoice) ? "Send reminder" : "Send text",
+    });
+    if (!ok) return;
+    if (!(await texting.ensure())) return;
+    const sending = await billing.smsNumber().catch(() => null);
+    if (sending && sending.from === null) {
+      navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent(`/workspace/billing/invoices/${invoice.id}`)}`);
+      return;
+    }
+    await act(async () => {
+      setNeedPay(false);
+      try {
+        await billing.sendInvoiceSms(invoice.id);
+      } catch (e) {
+        if (smsNeedsNumber(e)) {
+          navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent(`/workspace/billing/invoices/${invoice.id}`)}`);
+          return;
+        }
+        if (smsBlock(e)) setNeedPay(true);
+        throw e;
+      }
+    }, "Text sent with the amount and pay link.");
+  }
 
   return (
     <>
-      {flags.sms && <SmsNotice />}
-      {flags.sms && <PaidFeatureRecord feature={texting.feature} />}
-      <SmsPayLink show={needPay} />
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
       {!error && typeof (location.state as { smsError?: string } | null)?.smsError === "string" && (
@@ -136,13 +169,44 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
       <InvoiceView
         invoice={invoice}
         showFees
+        actionsFirst
+        billToHref={clientHref}
+        paymentAction={(p) => {
+          const canRefund = succeeded.some((row) => row.id === p.id) && !disputeOpen(p);
+          return (
+            <>
+              {p.dispute && (
+                <span className={`bl-pill bl-no-print ${p.dispute.status === "won" ? "is-ok" : "is-danger"}`}>
+                  {DISPUTE_WORDS[p.dispute.status] ?? "Disputed"}
+                  {p.dispute.respondBy && (p.dispute.status === "needs_response" || p.dispute.status === "under_review") ? ` · reply by ${dateText(p.dispute.respondBy)}` : ""}
+                </span>
+              )}
+              {canRefund && (
+                <button type="button" className="btn btn-quiet bl-no-print" onClick={() => setRefunding(p)}>
+                  Refund
+                </button>
+              )}
+            </>
+          );
+        }}
         actions={
           <>
             {invoice.status === "draft" && (
               <>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={async () => {
-                  const ok = await confirm({ title: `Send ${money(invoice.total)} invoice to ${invoice.billTo?.name}?`, message: "It gets its number and a pay link. Sent invoices can't be edited, only cancelled.", confirmLabel: "Send invoice" });
-                  if (ok) await act(() => billing.sendInvoice(invoice.id), "Sent. Share the pay link with your client.");
+                  const ok = await confirm({ title: `Send ${money(invoice.total)} invoice to ${invoice.billTo?.name}?`, message: "It gets its number and a pay link. If this client has an email, Stayblz emails the invoice. Sent invoices can't be edited, only cancelled.", confirmLabel: "Send invoice" });
+                  if (!ok) return;
+                  setBusy(true);
+                  setError("");
+                  try {
+                    const sent = await billing.sendInvoice(invoice.id);
+                    setNotice(sent.deliveryNote || "Sent. Share the pay link with your client.");
+                    await inv.reload();
+                  } catch (e) {
+                    setError(e instanceof ApiError || e instanceof Error ? e.message : "That didn't work.");
+                  } finally {
+                    setBusy(false);
+                  }
                 }}>
                   Send
                 </button>
@@ -168,8 +232,13 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
             {invoice.status === "open" && (
               <>
                 {!invoice.inFlight && (
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setTaking(true)}>
-                    Take a payment
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setTaking("offline")}>
+                    Record check or cash
+                  </button>
+                )}
+                {!invoice.inFlight && invoice.allowCard && (
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setTaking("keyed")}>
+                    Charge a card
                   </button>
                 )}
                 {flags.sms && (
@@ -179,24 +248,9 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     disabled={busy || !phoneChecked || noPhone}
                     title={noPhone ? NO_PHONE_NOTE : undefined}
                     aria-describedby={noPhone ? "sb-sms-no-phone" : undefined}
-                    onClick={() => void (async () => {
-                      if (noPhone || !phoneChecked) return;
-                    if (!(await texting.ensure())) return;
-                    await act(async () => {
-                      setNeedPay(false);
-                      try {
-                        await billing.sendInvoiceSms(invoice.id);
-                      } catch (e) {
-                        if (smsNeedsNumber(e)) {
-                          navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent(`/workspace/billing/invoices/${invoice.id}`)}`);
-                          return;
-                        }
-                        if (smsBlock(e)) setNeedPay(true);
-                        throw e;
-                      }
-                    }, "Text sent with the amount and pay link.");
-                  })()}>
-                    Send invoice by text
+                    onClick={() => void sendText()}
+                  >
+                    {textLabel}
                   </button>
                 )}
                 {flags.sms && invoice.status === "open" && noPhone && (
@@ -209,69 +263,44 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     Copy pay link
                   </button>
                 )}
-                <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
-                  const ok = await confirm({ title: "Make a new pay link?", message: "The old link stops working. Use this if a link was sent to the wrong person.", confirmLabel: "New link" });
-                  if (ok) await act(() => billing.newLink(invoice.id), "New pay link made. The old one no longer works.");
-                }}>
-                  New link
-                </button>
-                {invoice.paid === 0 && !invoice.inFlight && (
+                <div className="bl-invoice-rare">
                   <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
-                    const ok = await confirm({ title: `Cancel ${invoice.number}?`, message: "The pay link stops working and its charges can be billed again. The number isn't reused.", confirmLabel: "Cancel invoice", tone: "danger" });
-                    if (ok) await act(() => billing.voidInvoice(invoice.id), `${invoice.number} was cancelled.`);
+                    const ok = await confirm({ title: "Make a new pay link?", message: "The old link stops working. Use this if a link was sent to the wrong person.", confirmLabel: "New link" });
+                    if (ok) await act(() => billing.newLink(invoice.id), "New pay link made. The old one no longer works.");
                   }}>
-                    Cancel invoice
+                    Replace pay link
                   </button>
-                )}
+                  {invoice.paid === 0 && !invoice.inFlight && (
+                    <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
+                      const ok = await confirm({ title: `Cancel ${invoice.number}?`, message: "The pay link stops working and its charges can be billed again. The number isn't reused.", confirmLabel: "Cancel invoice", tone: "danger" });
+                      if (ok) await act(() => billing.voidInvoice(invoice.id), `${invoice.number} was cancelled.`);
+                    }}>
+                      Cancel invoice
+                    </button>
+                  )}
+                </div>
               </>
             )}
             <PrintInvoice invoice={invoice} />
           </>
         }
       />
+      {flags.sms && invoice.status === "open" && <SmsNotice />}
+      {flags.sms && invoice.status === "open" && <PaidFeatureRecord feature={texting.feature} />}
+      <SmsPayLink show={needPay} />
       {link && invoice.status === "open" && (
         <section className="bl-card gx-glass bl-no-print" aria-labelledby="sb-link-h">
           <h2 id="sb-link-h">Pay link</h2>
           <p className="bl-muted">
             {paymentsReady(merchant)
               ? "Anyone with this link can see and pay this bill, without a Stayblz account."
-              : "Anyone with this link can see this bill. Card and bank payment stay off until this barn finishes payments setup; the client can still pay cash or cheque."}
+              : "Anyone with this link can see this bill. Card and bank payment stay off until this barn finishes payments setup; the client can still pay cash or check."}
           </p>
           <label className="bl-field">
             <span className="sr-only">Pay link</span>
             <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
           </label>
           {invoice.autoCollect && <p className="bl-hint">Autopay is on for this client: we'll charge their saved card on {dateText(invoice.nextAttemptAt ?? invoice.dueOn)}.</p>}
-        </section>
-      )}
-      {succeeded.length > 0 && (
-        <section className="bl-card gx-glass bl-no-print" aria-labelledby="sb-refund-h">
-          <h2 id="sb-refund-h">Refunds</h2>
-          <ul className="bl-list">
-            {succeeded.map((p) => (
-              <li key={p.id}>
-                <span className="bl-list-main">
-                  <strong>{p.channel === "offline" ? offlineLabel[p.offlineKind ?? ""] ?? "Recorded" : methodLabel(p.method)}</strong>
-                  <small>
-                    {dateText(p.createdAt)} · {money(p.amount)}
-                    {p.refunded ? ` · ${money(p.refunded)} refunded` : ""}
-                  </small>
-                  {p.dispute && (
-                    <span className={`bl-pill ${p.dispute.status === "won" ? "is-ok" : "is-danger"}`}>
-                      {DISPUTE_WORDS[p.dispute.status] ?? "Disputed"}
-                      {p.dispute.respondBy && (p.dispute.status === "needs_response" || p.dispute.status === "under_review") ? ` · reply by ${dateText(p.dispute.respondBy)}` : ""}
-                    </span>
-                  )}
-                </span>
-                {/* A chargeback already takes the money back: a refund too would pay the client twice. */}
-                {!disputeOpen(p) && (
-                  <button type="button" className="btn btn-quiet" onClick={() => setRefunding(p)}>
-                    Refund
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
         </section>
       )}
       {(invoice.events?.length ?? 0) > 0 && (
@@ -293,9 +322,10 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
         <TakePaymentDialog
           invoice={invoice}
           fees={fees}
-          onClose={() => setTaking(false)}
+          startAs={taking}
+          onClose={() => setTaking(null)}
           onDone={(m) => {
-            setTaking(false);
+            setTaking(null);
             setNotice(m);
             void inv.reload();
           }}

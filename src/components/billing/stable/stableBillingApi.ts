@@ -316,7 +316,7 @@ export function useStableBilling() {
       invoice: (id: string, signal?: AbortSignal) => get<{ invoice: Invoice }>(`/invoices/${id}`, signal),
       createInvoice: (body: Record<string, unknown>) => post<{ invoice: Invoice }>("/invoices", body),
       saveInvoice: (id: string, body: Record<string, unknown>) => put<{ invoice: Invoice }>(`/invoices/${id}`, body),
-      sendInvoice: (id: string) => post<{ invoice: Invoice }>(`/invoices/${id}/send`),
+      sendInvoice: (id: string) => post<{ invoice: Invoice; delivered?: boolean; deliveryNote?: string }>(`/invoices/${id}/send`),
       voidInvoice: (id: string) => post<{ invoice?: Invoice; deleted?: boolean }>(`/invoices/${id}/void`),
       newLink: (id: string) => post<{ payToken: string }>(`/invoices/${id}/link`),
       takePayment: (id: string, body: Record<string, unknown>) => post<{ payment: Payment; invoice: Invoice; paid: boolean }>(`/invoices/${id}/payments`, body),
@@ -366,6 +366,20 @@ export function useStableBilling() {
             headers?: unknown[];
             mapping?: Record<string, unknown>;
           };
+          reconciliation?: {
+            fileTotalCents?: number | null;
+            importTotalCents?: number;
+            skippedTotalCents?: number;
+            matches?: boolean | null;
+          };
+          previewInvoices?: {
+            clientName?: string;
+            invoiceNumber?: string;
+            issueDate?: string | null;
+            dueDate?: string | null;
+            openBalanceCents?: number;
+            status?: string;
+          }[];
         }>("/quickbooks/preview", body),
       quickbooksImport: (batchId: string) =>
         post<{ ok: true; alreadyImported: boolean; skipped?: string[]; conflicts?: string[] }>("/quickbooks/import", { batchId, confirm: true }),

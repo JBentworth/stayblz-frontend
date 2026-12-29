@@ -105,7 +105,7 @@
   color: var(--mx-muted);
 }
 .sched-status.is-ready {
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   font-weight: 650;
 }
 .sched-fields {
@@ -169,7 +169,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   font: inherit;
   font-size: 13.5px;
   font-weight: 650;
@@ -270,7 +270,7 @@
 }
 .sched-history li.is-sent .sched-chip {
   background: var(--mx-accent-soft);
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
 }
 .sched-history li.is-missed .sched-chip {
   background: color-mix(in srgb, var(--gx-warn, #d97706) 16%, transparent);

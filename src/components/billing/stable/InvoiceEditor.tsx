@@ -257,7 +257,13 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 ...current,
                 rows: [
                   ...current.rows.filter((row) => row.description.trim() || row.price.trim()),
-                  ...lines.map((line) => ({ ...blankRow(), description: line.description, quantity: line.quantity || "1", price: line.price })),
+                  ...lines.map((line) => ({
+                    ...blankRow(),
+                    category: line.category,
+                    description: line.description,
+                    quantity: line.quantity || "1",
+                    price: line.price,
+                  })),
                 ],
               }));
             }}
@@ -430,8 +436,8 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 const ok = await confirm({ title: `Text this invoice to ${who?.name ?? "the client"}?`, message: "The invoice is sent, then a text goes to their phone with the amount and pay link.", confirmLabel: "Send invoice by text" });
                 if (!ok) return;
                 if (!(await texting.ensure())) return;
-                const sending = await billing.smsNumber().catch(() => ({ from: null as string | null }));
-                if (!sending.from) {
+                const sending = await billing.smsNumber().catch(() => null);
+                if (sending && sending.from === null) {
                   navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent("/workspace/billing/invoices/new")}`);
                   return;
                 }

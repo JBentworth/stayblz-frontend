@@ -181,6 +181,14 @@
   border-color: color-mix(in srgb, var(--gx-accent-2) 55%, var(--gx-border));
   background: color-mix(in srgb, var(--gx-accent-2) 16%, transparent);
 }
+/* Phones: the count stays on one line, and finished steps drop their hint so the
+   list doesn't fill the whole first screen before Overview starts. */
+.gd-start-head h2 { flex-wrap: wrap; row-gap: 2px; }
+.gd-start-head h2 b { white-space: nowrap; }
+@media (max-width: 767px) {
+  .gd-start-grid :is(a, button).is-done .gd-step-copy small { display: none; }
+  .gd-start-grid :is(a, button).is-done { font-weight: 650; }
+}
 @media (min-width: 768px) {
   .gd-start-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

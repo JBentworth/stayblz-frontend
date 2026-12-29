@@ -241,3 +241,9 @@
 .pd-checkin li.is-bad .pd-checkin-text {
   color: var(--gx-danger);
 }
+
+/* Small teal words on the pages around a call (home, before you go in, you left, dialogs): the
+   accent's text shade, so they stay readable on frosted white. The call room keeps its own colours. */
+:is(.pd-home, .pd-green, .pd-left, .pd-guest-page, .pd-modal) :is(.pd-link, .pd-link-btn, .pd-kicker, .pd-start-kicker) {
+  color: var(--gx-accent-text);
+}

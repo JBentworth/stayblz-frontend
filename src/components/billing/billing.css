@@ -1011,6 +1011,27 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.bl-invoice-client {
+  color: var(--gx-text);
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bl-invoice-rare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+.bl-invoice-rare .btn {
+  opacity: 0.86;
+}
+.bl-page.is-invoice-detail .bl-head h1 {
+  font-size: clamp(22px, 4vw, 28px);
+}
+.bl-invoice-payments li .btn {
+  margin-left: auto;
+}
 .bl-print-note {
   flex-basis: 100%;
 }
@@ -1719,10 +1740,100 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 .qb-import .anna-card {
   margin-top: 4px;
 }
-.qb-import .qb-online-note {
-  padding: 10px 12px;
+.qb-import-entry {
+  display: grid;
+  gap: 10px;
+}
+.qb-import-entry h2,
+.qb-import h2,
+.qb-import h3,
+.qb-recon h3,
+.qb-invoice-list h3 {
+  margin: 0;
+  color: var(--gx-text);
+}
+.qb-import h3,
+.qb-recon h3,
+.qb-invoice-list h3 {
+  font-size: 16px;
+}
+.qb-steps,
+.qb-guide,
+.qb-upload,
+.qb-recon,
+.qb-invoice-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.qb-step-label {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.qb-source-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+}
+.qb-source-grid .btn {
+  min-height: 44px;
+  justify-content: center;
+  white-space: normal;
+  text-align: center;
+}
+.qb-guide-list,
+.qb-guide-list ol {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+}
+.qb-money-warning {
+  margin: 0;
+  padding: 12px 14px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--gx-field) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gx-danger, #b42318) 45%, var(--gx-border));
+  background: color-mix(in srgb, var(--gx-danger, #b42318) 12%, transparent);
+  color: var(--gx-text);
+  font-weight: 650;
+}
+.qb-recon.is-mismatch {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gx-danger, #b42318) 40%, var(--gx-border));
+}
+.qb-recon.is-match {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent) 35%, var(--gx-border));
+}
+.qb-invoice-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.qb-invoice-list li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-field) 55%, transparent);
+}
+.qb-invoice-list strong,
+.qb-invoice-list span {
+  overflow-wrap: anywhere;
+}
+.qb-invoice-list span {
+  color: var(--gx-muted);
+  font-size: 14px;
 }
 .qb-paste {
   gap: 8px;
@@ -1798,12 +1909,37 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   .barn-extras-rates .btn,
   .barn-extras .bl-actions .btn,
   .qb-import .bl-actions .btn,
-  .qb-paste .btn {
+  .qb-paste .btn,
+  .qb-import-entry .btn,
+  .qb-source-grid .btn {
     width: 100%;
     justify-content: center;
   }
 }
 @media (max-width: 640px) {
+  .bl-page.is-invoice-detail {
+    gap: 10px;
+  }
+  .bl-page.is-invoice-detail .bl-head {
+    align-items: center;
+  }
+  .bl-page.is-invoice-detail .section-nav {
+    margin-bottom: 0;
+  }
+  .bl-invoice-actions .btn {
+    min-height: 44px;
+  }
+  .bl-page.is-invoice-detail .bl-invoice-actions .btn,
+  .bl-page.is-invoice-detail .bl-invoice-rare .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .bl-page.is-invoice-detail .bl-invoice {
+    padding-bottom: 88px;
+  }
+  .bl-page.is-invoice-detail .bl-invoice-actions {
+    padding-right: 52px;
+  }
   .bl-page .section-nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
