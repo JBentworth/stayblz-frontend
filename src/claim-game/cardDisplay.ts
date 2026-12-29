@@ -306,9 +306,17 @@ function looksLikeRawRiskDump(line: string): boolean {
   return /\|/.test(line) || /^risks:/i.test(line.trim()) || line.length > 80;
 }
 
+export function signedClaimPercent(pct: number): string {
+  const rounded = Math.round(pct);
+  if (rounded > 0) return `+${rounded}%`;
+  if (rounded < 0) return `−${Math.abs(rounded)}%`;
+  return "0%";
+}
+
 export function commercialValueView(entry: ClaimEntry): {
   label: string;
   vsClaim: string;
+  vsClaimTone: "up" | "down" | "flat" | "";
   basis: string;
   pending: boolean;
 } | null {
@@ -316,25 +324,23 @@ export function commercialValueView(entry: ClaimEntry): {
   const saleOnFile = hasSaleHistory(entry.saleComps, entry.salePriceUsd);
   if (!estimate) {
     if (saleOnFile) return null;
-    return entry.commercialValuePresent ? { label: "Comps pending", vsClaim: "", basis: "", pending: true } : null;
+    return entry.commercialValuePresent ? { label: "Comps pending", vsClaim: "", vsClaimTone: "", basis: "", pending: true } : null;
   }
-  let vsClaim = "";
+  let pct: number | null = null;
   if (estimate.vsClaimPercent != null) {
-    const pct = Math.round(estimate.vsClaimPercent);
-    vsClaim = `${pct > 0 ? "+" : ""}${pct}% vs. claim`;
+    pct = Math.round(estimate.vsClaimPercent);
   } else if (entry.claimingPrice != null && entry.claimingPrice > 0) {
     const mid = estimate.lowUsd != null && estimate.highUsd != null
       ? (estimate.lowUsd + estimate.highUsd) / 2
       : estimate.lowUsd ?? estimate.highUsd;
-    if (mid != null) {
-      const pct = Math.round(((mid - entry.claimingPrice) / entry.claimingPrice) * 100);
-      vsClaim = `${pct > 0 ? "+" : ""}${pct}% vs. ${compactMoney(entry.claimingPrice)} claim`;
-    }
+    if (mid != null) pct = Math.round(((mid - entry.claimingPrice) / entry.claimingPrice) * 100);
   }
-  if (vsClaim && entry.claimingPrice != null && estimate.vsClaimPercent != null) {
-    vsClaim = `${estimate.vsClaimPercent > 0 ? "+" : ""}${Math.round(estimate.vsClaimPercent)}% vs. ${compactMoney(entry.claimingPrice)} claim`;
-  }
-  return { label: estimate.label, vsClaim, basis: conciseCommercialBasis(estimate.basis), pending: false };
+  const claimBit = entry.claimingPrice != null && entry.claimingPrice > 0
+    ? `${compactMoney(entry.claimingPrice)} claim`
+    : "claim";
+  const vsClaim = pct == null ? "" : `${signedClaimPercent(pct)} vs. ${claimBit}`;
+  const vsClaimTone = pct == null ? "" : pct > 0 ? "up" : pct < 0 ? "down" : "flat";
+  return { label: estimate.label, vsClaim, vsClaimTone, basis: conciseCommercialBasis(estimate.basis), pending: false };
 }
 
 /** Keep one short commercial-value line instead of a dense paragraph. */

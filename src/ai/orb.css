@@ -1203,18 +1203,6 @@ html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
   .ai-orb-bubble {
     bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 22px);
   }
-  html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .corner-notes {
-    bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 20px + env(safe-area-inset-bottom, 0px));
-    align-items: flex-start;
-    right: auto;
-    max-width: calc(100vw - 16px);
-  }
-  html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .net-notice {
-    max-width: min(100%, calc(100vw - 12px - 56px - 22px));
-  }
-  html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .ai-orb-bubble {
-    bottom: calc(var(--gx-tabbar-space, 86px) + 10px + 56px + 20px + 40px + 10px + env(safe-area-inset-bottom, 0px));
-  }
   html:has(.update-notice) .ai-orb.ai-ask:not(.is-docked) {
     bottom: calc(var(--gx-tabbar-space, 86px) + 8px + 52px + 8px);
   }
