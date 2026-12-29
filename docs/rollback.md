@@ -1,8 +1,8 @@
 # SB-105 one Notifications page
 
-Before merge, main was 00ee637c. After a squash-merge, git revert -m 1 <squash-sha> restores the separate `/settings/notifications` Alert settings page, the My racing Alert settings tab, the SMS form that stayed visible on a 404, and the Turn on notifications banner on those settings screens. The `/formfav/horse` redirect from #211 stays. No schema, flag, or production data change.
+Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the separate `/settings/notifications` Alert settings page, the My racing Alert settings tab, the SMS form that stayed visible on a 404, and the Turn on notifications banner on those settings screens. Registry memberships stay on `/account/preferences`. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema, flag, or production data change.
 
-Rollback SHA: 00ee637ccf8dd98f5ef772a1dfcf3262adddfaba.
+Rollback SHA: a2c0523ed0bee17bff7a97c6c61e602cd7ceec62.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 
