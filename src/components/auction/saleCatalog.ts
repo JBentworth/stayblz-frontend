@@ -1213,23 +1213,49 @@ export async function searchCatalogQuery(fields: CatalogQuery, signal?: AbortSig
   }
 }
 
+/** How long a profile keeps asking while catalog search is still indexing. */
+export const CATALOG_SEARCH_DEADLINE_MS = 12_000;
+
+/** Extra quiet polls after a pending lookup times out, so a late match can still appear. */
+export const CATALOG_SEARCH_QUIET_MS = 20_000;
+
+/**
+ * Status after one catalog-search answer.
+ * Pending that outlasts the deadline becomes a miss, so the page can settle.
+ * A repeated error still becomes error, which callers can hide or retry.
+ */
+export function catalogFollowStatus(found: CatalogResolve, pastDeadline: boolean): CatalogResolve {
+  if (found === "pending") return pastDeadline ? "miss" : "pending";
+  if (found === "error") return pastDeadline ? "error" : "pending";
+  return found;
+}
+
 /** Asks again while the catalog search is still resolving. Stops on ready, miss, or the time limit. */
 export async function followCatalogSearch(
   fields: CatalogQuery,
   signal: AbortSignal | undefined,
   onUpdate: (found: CatalogSearchAnswer) => void,
-  deadlineMs = 12_000,
+  deadlineMs = CATALOG_SEARCH_DEADLINE_MS,
 ): Promise<CatalogSearchAnswer> {
   const deadline = Date.now() + deadlineMs;
   for (;;) {
     const found = await searchCatalogQuery(fields, signal);
-    const stalled = found.resolveStatus === "pending" || found.resolveStatus === "error";
-    const status: CatalogResolve = stalled ? (Date.now() >= deadline ? "error" : "pending") : found.resolveStatus;
+    const status = catalogFollowStatus(found.resolveStatus, Date.now() >= deadline);
     const next = { ...found, resolveStatus: status };
     onUpdate(next);
     if (next.resolveStatus !== "pending") return next;
     await waitFor(1500, signal);
   }
+}
+
+/** Keep asking after the visible wait, without treating a late pending as a failure. */
+export async function followCatalogSearchQuietly(
+  fields: CatalogQuery,
+  signal: AbortSignal | undefined,
+  onUpdate: (found: CatalogSearchAnswer) => void,
+  deadlineMs = CATALOG_SEARCH_QUIET_MS,
+): Promise<CatalogSearchAnswer> {
+  return followCatalogSearch(fields, signal, onUpdate, deadlineMs);
 }
 
 export type CatalogMatchStatus = "suggested" | "confirmed" | "dismissed";

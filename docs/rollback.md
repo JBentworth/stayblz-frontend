@@ -1,3 +1,9 @@
+# SB-130 community horse profile display
+
+Before merge, main was 1e4590ea3662629eeadf8e3a808ee9af698b2602. After a squash-merge, git revert <squash-sha> restores 0 starts, 0-0-0, and $0 on unlinked horses with no races, and restores the sale catalog card that can sit on Checking sale catalogs… with Try again after a pending lookup times out. No schema, flag, or production data change. The catalog search API can still leave resolveStatus pending while indexing.
+
+Rollback SHA: 1e4590ea3662629eeadf8e3a808ee9af698b2602.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.

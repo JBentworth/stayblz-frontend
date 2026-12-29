@@ -22,7 +22,12 @@ import {
 } from "../components/community/api";
 import AddToVirtualButton from "../components/virtual/AddToVirtualButton";
 import RaceDataLink from "../components/community/RaceDataLink";
-import { isEarningsNote } from "../components/community/earningsNote";
+import {
+  NO_RACE_RECORD_LINKED,
+  communityHeroStats,
+  communityRaceRecordKnown,
+  recordedRaceRows,
+} from "../components/community/horseRaceRecord";
 import { CLAIM_LABEL, OWNERSHIP_DISCLAIMER, badgeClass, claimStatusFromHorse, papersOnFile } from "../care/api";
 import { useFeatures } from "../features/flags";
 import SectionBoundary from "../components/status/SectionBoundary";
@@ -163,21 +168,11 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   // Owners are listed for everyone; shares stay private to the owners (not shown here).
   const coOwners = (horse.owners ?? []).filter((o) => !o.lead && (o.status ?? "accepted") === "accepted");
   const images = Array.isArray(horse.images) ? horse.images : [];
-  const records = (Array.isArray(horse.records) ? horse.records : []).filter(
-    (race) => !race.earningsSummary && !isEarningsNote(race.raceName),
-  );
+  const records = recordedRaceRows(horse.records);
   // Starts come from the races on the page. Earnings are the horse total, so an earnings note cannot change either figure.
-  const stats = records.reduce(
-    (sum, race) => {
-      if (race.finish === 1) sum.wins += 1;
-      else if (race.finish === 2) sum.places += 1;
-      else if (race.finish === 3) sum.shows += 1;
-      if (race.raceDate > (sum.lastRace ?? "")) sum.lastRace = race.raceDate;
-      return sum;
-    },
-    { starts: records.length, wins: 0, places: 0, shows: 0, lastRace: null as string | null },
-  );
-  const earningsCents = horse.stats?.earningsCents ?? null;
+  const raceRecordKnown = communityRaceRecordKnown(horse, records);
+  const stats = communityHeroStats(horse, records);
+  const earningsCents = raceRecordKnown ? (horse.stats?.earningsCents ?? null) : null;
   const urls = images.map((i) => horseImageUrl(i.id));
   const current = images[active];
   const photoUrl = current ? urls[active] : "";
@@ -186,7 +181,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const winRate = stats.starts ? Math.round((stats.wins / stats.starts) * 100) : 0;
   const itm = stats.starts ? Math.round(((stats.wins + stats.places + stats.shows) / stats.starts) * 100) : 0;
   const trainer = !!(barn && flags.stableInventoryCards);
-  const quietStats = trainer && stats.starts === 0 && earningsCents == null;
+  const quietStats = trainer && !raceRecordKnown;
   const showHistory = !trainer || records.length > 0;
   const showPosts = !trainer || horse.mine || (posts !== null && posts.length > 0);
   const ownerActions = !barn?.client || horse.mine;
@@ -362,7 +357,12 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             </SectionBoundary>
           </div>
         )}
-        {!quietStats && (
+        {!quietStats && !raceRecordKnown && (
+          <div className="cm-horse-hero-metrics">
+            <p className="cm-muted">{NO_RACE_RECORD_LINKED}</p>
+          </div>
+        )}
+        {!quietStats && raceRecordKnown && (
           <div className="cm-horse-hero-metrics">
             <dl className="cm-big-stats">
               <div><dt>Starts</dt><dd>{stats.starts}</dd></div>
@@ -592,8 +592,8 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             trainer: horse.trainer,
             coverImageId: horse.coverImageId,
             communityHorseId: horse.id,
-            starts: stats.starts,
-            wins: stats.wins,
+            starts: raceRecordKnown ? stats.starts : null,
+            wins: raceRecordKnown ? stats.wins : null,
             earningsCents,
           })}
           onClose={() => setSharing(false)}

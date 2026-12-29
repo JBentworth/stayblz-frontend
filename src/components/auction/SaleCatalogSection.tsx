@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../api";
 import { fmtDayOrDate } from "../../appTime";
@@ -18,6 +18,7 @@ import {
   dismissCatalogHip,
   dollars,
   followCatalogSearch,
+  followCatalogSearchQuietly,
   loadHorseCatalog,
   unlinkCatalogHip,
   type CatalogQuery,
@@ -210,12 +211,10 @@ function CatalogAutoFind({
   const [alerted, setAlerted] = useState("");
   const [alertError, setAlertError] = useState("");
   const [checking, setChecking] = useState(false);
-  const [trouble, setTrouble] = useState(false);
   const [statusById, setStatusById] = useState<Record<string, CatalogSuggestion["status"]>>({});
   const [showHidden, setShowHidden] = useState(false);
   const [actionError, setActionError] = useState("");
   const [acting, setActing] = useState("");
-  const searchAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const next: Record<string, CatalogSuggestion["status"]> = {};
@@ -232,22 +231,40 @@ function CatalogAutoFind({
     }
     setBusy(true);
     setChecking(true);
-    setTrouble(false);
     setAlerted("");
+    const query = { ...next, year, breed: catalogSearchBreed(breed) };
+    const settle = (found: { results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: string }) => {
+      if (signal?.aborted) return;
+      if (found.resolveStatus === "pending") {
+        setChecking(true);
+        return;
+      }
+      setChecking(false);
+      if (found.resolveStatus === "error") {
+        setHits([]);
+        setSuggestions([]);
+        return;
+      }
+      setHits(found.results);
+      setSuggestions(found.suggestions);
+    };
     try {
-      await followCatalogSearch({ ...next, year, breed: catalogSearchBreed(breed) }, signal, (found) => {
-        if (signal?.aborted) return;
-        const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
-        setChecking(waiting);
-        setTrouble(found.resolveStatus === "error");
-        if (waiting) return;
-        setHits(found.results);
-        setSuggestions(found.suggestions);
-      });
+      const found = await followCatalogSearch(query, signal, settle);
+      if (signal?.aborted) return;
+      if (found.results.length === 0 && found.resolveStatus !== "off") {
+        void followCatalogSearchQuietly(query, signal, (later) => {
+          if (signal?.aborted) return;
+          if (later.resolveStatus === "pending" || later.resolveStatus === "error") return;
+          if (later.results.length === 0) return;
+          setHits(later.results);
+          setSuggestions(later.suggestions);
+        }).catch(() => undefined);
+      }
     } catch {
       if (signal?.aborted) return;
-      setChecking(true);
-      setTrouble(true);
+      setChecking(false);
+      setHits([]);
+      setSuggestions([]);
     } finally {
       if (!signal?.aborted) setBusy(false);
     }
@@ -255,7 +272,6 @@ function CatalogAutoFind({
 
   useEffect(() => {
     const controller = new AbortController();
-    searchAbort.current = controller;
     void search({ name, sire, dam }, controller.signal);
     return () => controller.abort();
     // Looks up this horse as soon as the profile shows the card.
@@ -306,13 +322,7 @@ function CatalogAutoFind({
   const closeNames = manual ? closeCatalogNames(suggestions, [draftName, draftSire, draftDam]) : [];
   return (
     <div className="sc-auto">
-      {(checking || trouble || (busy && hits === null)) && <p role="status">Checking sale catalogs…</p>}
-      {trouble && <button type="button" className="sc-tap" onClick={() => {
-        searchAbort.current?.abort();
-        const next = new AbortController();
-        searchAbort.current = next;
-        void search({ name: manual ? draftName : name, sire: manual ? draftSire : sire, dam: manual ? draftDam : dam }, next.signal);
-      }}>Try again</button>}
+      {(checking || (busy && hits === null)) && <p role="status">Checking sale catalogs…</p>}
       {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
       {best && (
         <div className="sc-find-list-wrap">
@@ -357,7 +367,7 @@ function CatalogAutoFind({
           )}
         </div>
       )}
-      {hits && !best && !busy && !checking && !trouble && (
+      {hits && !best && !busy && !checking && (
         <div className="sc-find-empty">
           <p>No catalog page found yet</p>
           <p>Stayblz hasn't matched a sale catalog page for this horse. Open a sale company's catalogs, or ask to be told when a page shows up.</p>
