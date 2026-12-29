@@ -13,7 +13,7 @@ import {
   payDisplayAmount,
   payStatusLabel,
   type PayPreview,
-} from "../../src/share/payPreview.js";
+} from "../../../src/share/payPreview.js";
 
 export const PAY_CARD_WIDTH = 1200;
 export const PAY_CARD_HEIGHT = 630;
@@ -41,10 +41,6 @@ let fontsPromise: Promise<Fonts> | null = null;
 let crestPromise: Promise<string | null> | null = null;
 
 async function readBytes(url: URL): Promise<Uint8Array> {
-  if (url.protocol === "file:") {
-    const { readFile } = await import("node:fs/promises");
-    return new Uint8Array(await readFile(url));
-  }
   const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!file.ok) throw new Error(`asset ${file.status}`);
   return new Uint8Array(await file.arrayBuffer());
@@ -73,7 +69,7 @@ function fonts(): Promise<Fonts> {
 }
 
 function crestSrc(): Promise<string | null> {
-  crestPromise ??= readBytes(new URL("../../public/icons/apple-touch-icon.png", import.meta.url))
+  crestPromise ??= readBytes(new URL("../../../public/icons/apple-touch-icon.png", import.meta.url))
     .catch(() => readBytes(new URL("https://stayblz-app.com/icons/apple-touch-icon.png")))
     .then((bytes) => {
       let binary = "";
