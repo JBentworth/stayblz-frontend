@@ -1,3 +1,9 @@
+# SB-105 one Notifications page
+
+Before merge, main was 1a73586b. After a squash-merge, git revert -m 1 <squash-sha> restores the separate `/settings/notifications` Alert settings page, the My racing Alert settings tab, the SMS form that stayed visible on a 404, and the Turn on notifications banner on those settings screens. No schema, flag, or production data change.
+
+Rollback SHA: 1a73586b6f4ee3ff4ddaf6e99037ac961f88ae53.
+
 # Barn Office QuickBooks and Google Sheets invoice migration
 
 Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.

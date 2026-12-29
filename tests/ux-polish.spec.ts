@@ -70,16 +70,16 @@ test("polish shows the stored entry name and keeps the AI pill off the last rows
   }
 });
 
-test("polish adds a direct Alert settings link and a bell gear", async ({ page }) => {
+test("polish adds a direct Notifications link and a bell gear", async ({ page }) => {
   await mock(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Open menu" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Alert settings" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Notifications" })).toBeVisible();
   await page.getByRole("button", { name: "Close menu" }).click();
   await page.getByRole("button", { name: /Notifications/ }).click();
-  await page.getByRole("dialog", { name: "Notifications" }).getByRole("link", { name: "Alert settings" }).click();
-  await expect(page.getByRole("heading", { name: "Alert settings" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Notifications" }).getByRole("link", { name: "Notifications" }).click();
+  await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
 });
 
 test("an empty entry name is hidden when polish is on", async ({ page }) => {

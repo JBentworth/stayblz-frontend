@@ -701,7 +701,7 @@ export default function Dashboard() {
                 ["/messages", "Messages", "Private conversations"],
                 ["/my-racing", "Virtual Stayblz", "Horses, families & people"],
                 ["/my-racing?tab=notes", "My notes", "Notes only you can see"],
-                ["/my-racing?tab=alerts", "Alert settings", "Choose which updates you want"],
+                ["/account/notifications", "Notifications", "Choose which updates you want"],
               ].map(([to, label, sub], i) => (
                 <Link key={to} to={to}>
                   <span className="gd-link-num">0{i + 1}</span>
@@ -781,8 +781,7 @@ export default function Dashboard() {
             <p>
               You can use follows, notes, and personal messages without joining
               a stable. Choose{" "}
-              <Link to="/account/notifications">bell and Web Push alerts</Link> in{" "}
-              <Link to="/my-racing?tab=alerts">Alert settings</Link>.
+              <Link to="/account/notifications">Notifications</Link> for bell, push, and racing alerts.
             </p>
           </section>
         </aside>

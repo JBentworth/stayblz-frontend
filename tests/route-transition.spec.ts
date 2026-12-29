@@ -100,7 +100,8 @@ test("alert settings starts its own reads without waiting for a slow features re
   await expect.poll(() => seen.some((row) => row.path === "/api/alerts/prefs")).toBeTruthy();
   const prefsAt = seen.find((row) => row.path === "/api/alerts/prefs")!.at - opened;
   expect(prefsAt).toBeLessThan(1500);
-  await expect(page.getByRole("heading", { name: "Alert settings" })).toBeVisible({ timeout: 5000 });
+  await expect(page).toHaveURL(/\/account\/notifications/);
+  await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible({ timeout: 5000 });
 });
 
 test("publish racing clears Loading on a repeat visit", async ({ page }) => {
