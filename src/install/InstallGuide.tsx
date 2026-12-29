@@ -191,6 +191,7 @@ export function InstallButton({ variant = "chip", label = "Get the app" }: { var
       {variant === "icon" ? (
         <button type="button" className="gx-icon-btn ig-icon" onClick={click} aria-label="Install the Stayblz app" title="Install the Stayblz app">
           <AppGlyph />
+          <span className="ig-icon-label">App</span>
         </button>
       ) : (
         <button type="button" className={variant === "pill" ? "gx-pill" : "ig-chip"} onClick={click}>
