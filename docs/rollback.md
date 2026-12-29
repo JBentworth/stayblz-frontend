@@ -60,6 +60,12 @@ Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
 
+# Quiet owner invite on the public pay page
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet Join free invite. The dashboard My account check stays on `.gd-num`. Payment logic is unchanged. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+
 # SB-124 stacked invoice amounts and due label
 
 Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
