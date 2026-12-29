@@ -19,7 +19,7 @@ test("the phone bar starts with Overview, Feeds, Market, Chat, and Menu", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   const bar = page.getByRole("navigation", { name: "Quick navigation" });
-  await expect(bar.getByRole("link")).toHaveText(["Overview", "Feeds", "Market", "Chat"]);
+  await expect(bar.getByRole("link")).toHaveText(["Overview", "Community", "Market", "Chat"]);
   await expect(bar.getByRole("button", { name: "Menu" })).toBeVisible();
   const tabs = bar.locator(".gx-tab");
   await expect(tabs).toHaveCount(5);
@@ -46,7 +46,7 @@ test("a member can pick four tabs, keep them after reload, and reset", async ({ 
   await expect(sheet.getByText("4 of 4")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Administration" })).toHaveCount(0);
   await expect(sheet.getByRole("button", { name: "Publish racing" })).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Feeds", exact: true }).click();
+  await sheet.getByRole("button", { name: "Community", exact: true }).click();
   await sheet.getByRole("button", { name: "Marketplace", exact: true }).click();
   await sheet.getByRole("button", { name: "Stayblz Chat", exact: true }).click();
   await sheet.getByRole("button", { name: "Entries & Results", exact: true }).click();
@@ -74,7 +74,7 @@ test("a member can pick four tabs, keep them after reload, and reset", async ({ 
   await page.getByRole("dialog", { name: "Customize bottom bar" }).getByRole("button", { name: "Reset to default" }).click();
   await expect(page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link")).toHaveText([
     "Overview",
-    "Feeds",
+    "Community",
     "Market",
     "Chat",
   ]);
@@ -240,14 +240,14 @@ test("Members sits under Feeds and opens the directory from the sidebar", async 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
-  const feeds = nav.getByRole("link", { name: "Feeds", exact: true });
+  const feeds = nav.getByRole("link", { name: "Community", exact: true });
   const members = nav.getByRole("link", { name: "Members", exact: true });
   await expect(members).toBeVisible();
   await expect(members).toHaveAttribute("href", "/community?tab=members");
   const community = await nav.locator("a:visible").evaluateAll((all) =>
-    all.map((a) => a.getAttribute("aria-label") || a.textContent?.trim()).filter((name) => name === "Feeds" || name === "Members" || name === "Stayblz Chat"),
+    all.map((a) => a.getAttribute("aria-label") || a.textContent?.trim()).filter((name) => name === "Community" || name === "Members" || name === "Stayblz Chat"),
   );
-  expect(community).toEqual(["Feeds", "Stayblz Chat", "Members"]);
+  expect(community).toEqual(["Community", "Stayblz Chat", "Members"]);
   await members.click();
   await expect(page).toHaveURL(/\/community\?tab=members$/);
   await expect(page.getByRole("heading", { name: "Members." })).toBeVisible();
@@ -259,7 +259,7 @@ test("Members sits under Feeds and opens the directory from the sidebar", async 
   await noSideScroll(page);
   await page.getByRole("navigation", { name: "Community sections" }).getByRole("button", { name: "Feed" }).click();
   await expect(page).toHaveURL(/\/community$/);
-  await expect(page.getByRole("heading", { name: "Feeds." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Community." })).toBeVisible();
   await expect(feeds).toHaveAttribute("aria-current", "page");
   await expect(members).not.toHaveAttribute("aria-current", "page");
   await feeds.click();
@@ -280,7 +280,7 @@ test("the phone menu Members link opens the directory", async ({ page }) => {
   await page.getByRole("button", { name: "Open menu" }).click();
   const openMenu = page.getByRole("dialog", { name: "Navigation" });
   await expect(openMenu.getByRole("link", { name: "Members", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(openMenu.getByRole("link", { name: "Feeds", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await expect(openMenu.getByRole("link", { name: "Community", exact: true })).not.toHaveAttribute("aria-current", "page");
   await noSideScroll(page);
 });
 

@@ -122,7 +122,8 @@ export default function Feeds() {
       <header className="cm-hero gx-glass">
         <div className="cm-hero-main">
           <span className="cm-kicker"><span className="cm-pulse" aria-hidden="true" /> Stayblz community</span>
-          <h1>{tab === "members" ? "Members" : "Feeds"}<span>.</span></h1>
+          <h1>{tab === "members" ? "Members" : "Community"}<span>.</span></h1>
+          {tab !== "members" ? <p className="cm-lede">Open a horse card for the public horse page. Owners can still edit from My horses.</p> : null}
           <p>Horse updates, race results and news from owners across Stayblz. Follow people to keep up with their stable.</p>
         </div>
         <nav className="cm-seg cm-hero-tabs" aria-label="Community sections">

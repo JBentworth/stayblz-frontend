@@ -37,7 +37,7 @@ export const TAB_DESTINATIONS: TabDestination[] = [
   { id: "ai", to: "/ai", label: "AI", name: "Stayblz AI" },
   { id: "horses", to: "/account/horses", label: "Horses", name: "My horses" },
   { id: "nominations", to: "/nominations", label: "Stakes", name: "Nominations", nominations: true },
-  { id: "feeds", to: "/community", label: "Feeds", name: "Feeds" },
+  { id: "feeds", to: "/community", label: "Community", name: "Community" },
   { id: "market", to: "/marketplace", label: "Market", name: "Marketplace" },
   { id: "auctions", to: "/auctions", label: "Sales", name: "Auctions & Catalogs" },
   { id: "chat", to: "/messages", label: "Chat", name: "Stayblz Chat" },

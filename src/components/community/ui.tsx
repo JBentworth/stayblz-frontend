@@ -11,6 +11,7 @@ import "../../care/care.css";
 import { useConfirm } from "../ui/Confirm";
 import { isEarningsNote } from "./earningsNote";
 import { displayBreed } from "../../displayBreed";
+import { formfavShareId } from "../../share/horseLinks";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
@@ -228,7 +229,10 @@ export function HorseCard({
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
   const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
   const canEdit = !!showOwnerTools && !!onEdit;
-  const href = profileTo || `/community/horses/${horse.id}`;
+  const publicHref = horse.raceData?.name && horse.raceData.code
+    ? `/h/${formfavShareId({ code: horse.raceData.code, name: horse.raceData.name })}`
+    : `/community/horses/${horse.id}?view=public`;
+  const href = profileTo || publicHref;
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
   return (
     <article className="cm-horse gx-glass">
@@ -550,7 +554,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           <p className="cm-muted">This horse isn't available.</p>
         )
       ) : p.horse && (
-        <Link to={`/community/horses/${p.horse.id}`} className="cm-horse-chip">
+        <Link to={`/community/horses/${p.horse.id}?view=public`} className="cm-horse-chip">
           {p.horse.coverImageId ? <img src={horseImageUrl(p.horse.coverImageId)} alt="" /> : <span className="cm-horse-chip-icon"><Icon.Horse /></span>}
           <span>
             <strong>{p.horse.name}</strong>

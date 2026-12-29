@@ -496,7 +496,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Marketplace",
     "Auctions & Catalogs",
     "COMMUNITY",
-    "Feeds",
+    "Community",
     "Stayblz Chat",
     "Stayblz Paddock",
     "Members",
@@ -522,9 +522,9 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   await expect(side.getByRole("link", { name: "Barn office" })).toBeVisible();
   await expect(side.getByRole("link", { name: "Barn home" })).toBeVisible();
   await side.screenshot({ path: "test-results/nav-order-desktop.png" });
-  await side.getByRole("link", { name: "Feeds", exact: true }).click();
+  await side.getByRole("link", { name: "Community", exact: true }).click();
   await expect(page).toHaveURL(/\/community$/);
-  await expect(page.getByRole("heading", { name: "Feeds." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Community." })).toBeVisible();
 
   await page.route("**/api/workspaces", (route) =>
     route.fulfill({
