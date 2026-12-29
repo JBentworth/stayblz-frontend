@@ -12,6 +12,7 @@ import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import { aiApi } from "../../ai/api";
 import type { AiResult } from "../../ai/contract";
+import { RaceBriefDisclosure, RaceBriefView } from "../../ai/ResultActions";
 import { RunnerCards } from "./runnerSheet";
 import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
@@ -142,10 +143,13 @@ export function RaceDialog({
   onHorse,
   cardRaces,
   onRaceChange,
+  startBriefing = false,
 }: {
   where: RaceWhere;
   onClose: () => void;
   onStats: (t: StatsTarget) => void;
+  /** Open on the Briefing tab. Used by old `/ai?tool=race-briefing` links. */
+  startBriefing?: boolean;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
   /**
@@ -169,7 +173,7 @@ export function RaceDialog({
   }, [openedKey]);
   const card = useCardRaceNumbers(current, cardRaces);
   const nav = raceNavState(card, current.race);
-  const [view, setView] = useState<RaceView>("form");
+  const [view, setView] = useState<RaceView>(startBriefing ? "briefing" : "form");
   const barRef = useRef<HTMLDivElement>(null!);
   const goTo = (race: number | null) => {
     if (race == null || race === current.race) return;
@@ -234,6 +238,7 @@ export function RaceDialog({
         onHorse={onHorse}
         view={view}
         setView={setView}
+        startBriefing={startBriefing}
         toolbar={toolbar}
         barRef={barRef}
       />
@@ -246,6 +251,7 @@ function RaceDialogBody({
   onHorse,
   view,
   setView,
+  startBriefing = false,
   toolbar,
   barRef,
 }: {
@@ -255,6 +261,7 @@ function RaceDialogBody({
   onHorse?: (horse: HorseOpen) => void;
   view: RaceView;
   setView: (view: RaceView) => void;
+  startBriefing?: boolean;
   toolbar: React.ReactNode;
   barRef: React.RefObject<HTMLDivElement>;
 }) {
@@ -270,6 +277,10 @@ function RaceDialogBody({
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
   const hidePrize = form != null && prizeAmount !== null && readRaceMoney(form).purse === prizeAmount;
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
+  useEffect(() => {
+    if (!startBriefing) return;
+    setView("briefing");
+  }, [setView, startBriefing]);
   const runnerPrice = (row: { number: number | null; name: string | null }) =>
     form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
   const openHorse = (name: string) => {
@@ -433,13 +444,15 @@ function RaceDialogBody({
               {brief && (
                 <>
                   <h3>{brief.title || "AI Race Briefing"}</h3>
-                  {brief.summary && <p>{brief.summary}</p>}
+                  {brief.summary && !brief.briefing?.structured ? <p>{brief.summary}</p> : null}
+                  <RaceBriefView result={brief} />
                   {brief.sections.map((section) => (
                     <section key={section.label}>
                       <h4>{section.label}</h4>
                       <p>{section.body}</p>
                     </section>
                   ))}
+                  <RaceBriefDisclosure result={brief} />
                 </>
               )}
             </div>

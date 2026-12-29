@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { aiApi } from "./api";
-import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, HUB_TOOLS, isMissingRoute, paymentRequired, toolById, type AiStatus } from "./contract";
+import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, isMissingRoute, paymentRequired, type AiStatus } from "./contract";
+import { AI_METHODS } from "./homes";
 
 export default function Paywall({
   status,
@@ -42,20 +43,25 @@ export default function Paywall({
     <>
       <section className="ai-card gx-glass" aria-labelledby="ai-value-title">
         <p className="ai-micro">What you get</p>
-        <h2 id="ai-value-title">Four barn tools, one plan</h2>
+        <h2 id="ai-value-title">Drafts where you already work</h2>
         <ul className="ai-points">
-          {HUB_TOOLS.map((id) => {
-            const tool = toolById(id);
-            if (!tool) return null;
-            return (
-              <li key={tool.id}>
-                <strong>{tool.label}</strong>
-                <span>{tool.summary}</span>
-              </li>
-            );
-          })}
+          <li>
+            <strong>Race briefing</strong>
+            <span>A short briefing on the race page. It does not pick a winner.</span>
+          </li>
+          <li>
+            <strong>Hip analysis</strong>
+            <span>A catalog read on the hip. Paid hip prices show before anything is spent.</span>
+          </li>
+          <li>
+            <strong>Invoice draft</strong>
+            <span>Turn a barn note into lines on a new invoice. You review every line before a bill is saved or sent.</span>
+          </li>
+          <li>
+            <strong>Ask Stayblz AI</strong>
+            <span>The assistant answers from barn records already on Stayblz.</span>
+          </li>
         </ul>
-        <p className="ai-copy">Race Briefing stays on the race page.</p>
       </section>
       <section className="ai-card gx-glass" aria-labelledby="ai-price-title">
         <p className="ai-micro">Stayblz AI</p>
@@ -70,7 +76,7 @@ export default function Paywall({
           <p className="ai-micro">Payment method</p>
           <h2 id="ai-pay-title">Add a card or US bank account</h2>
           <p className="ai-copy">Stayblz AI bills through Stayblz. A card or US bank account has to be on file before it unlocks. Nothing is charged on this screen.</p>
-          <Link className="ai-go" to="/billing/methods?returnTo=/ai">Add a card or bank account</Link>
+          <Link className="ai-go" to={AI_METHODS}>Add a card or bank account</Link>
         </section>
       ) : (
         <section className="ai-card gx-glass" aria-labelledby="ai-consent-title">

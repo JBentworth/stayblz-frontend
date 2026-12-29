@@ -49,7 +49,6 @@ const expected = [
   "Stayblz TV",
   "Claim Game",
   "Racing Challenge",
-  "Stayblz AI",
   "MY BARN",
   "Horses",
   "Barn office",
@@ -86,7 +85,7 @@ test("desktop sidebar uses the four grouped sections with Dashboard solo at the 
   await expect(nav.getByText("BREEDING & SALES", { exact: true })).toBeVisible();
   await expect(nav.getByText("COMMUNITY", { exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Sale catalogs" })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Stayblz AI", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Stayblz AI", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Claim Game", exact: true })).not.toContainText("PRO");
   await nav.getByRole("link", { name: "Auctions & Catalogs", exact: true }).click();
   await expect(page).toHaveURL(/\/auctions$/);
@@ -100,7 +99,7 @@ test("desktop sidebar uses the four grouped sections with Dashboard solo at the 
     "page",
   );
   await page.goto("/ai");
-  await expect(page.getByRole("heading", { name: "Stayblz AI", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/billing/);
 });
 
 test("phone drawer uses the same grouped sections and closes after a tap", async ({ page }) => {
@@ -112,7 +111,7 @@ test("phone drawer uses the same grouped sections and closes after a tap", async
   await expect(menu).toBeVisible();
   await expect.poll(() => labelsIn(menu.getByRole("navigation", { name: "Main" }))).toEqual(expected);
   await expect(menu.getByRole("link", { name: "Sale catalogs" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Stayblz AI", exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Stayblz AI", exact: true })).toHaveCount(0);
   await menu.getByRole("link", { name: "Nominations", exact: true }).click();
   await expect(menu).toHaveCount(0);
   await expect(page).toHaveURL(/\/nominations$/);

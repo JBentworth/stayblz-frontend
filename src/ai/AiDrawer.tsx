@@ -5,6 +5,7 @@ import ExplainPanel from "./explain";
 import ToolPanel from "./ToolPanel";
 import { useAi } from "./context";
 import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, hasSuite, toolById } from "./contract";
+import { AI_UNLOCK } from "./homes";
 import "./ai.css";
 
 export default function AiDrawer() {
@@ -27,7 +28,7 @@ export default function AiDrawer() {
 
   if (!drawer) return null;
   const entitled = hasSuite(ai.status);
-  const onPage = pathname === "/ai";
+  const onPage = pathname === "/ai" || pathname.startsWith("/billing");
   const tool = drawer.kind === "tool" ? drawer.tool : "barn-copilot";
   const prefill = drawer.kind === "tool" ? drawer.prefill : {};
   const onApply = drawer.kind === "tool" ? drawer.onApply : undefined;
@@ -62,7 +63,7 @@ export default function AiDrawer() {
             {onPage ? (
               <p className="ai-copy">Use the agreement on this page to start.</p>
             ) : (
-              <Link className="ai-go" to="/ai" onClick={ai.closeDrawer}>Unlock Stayblz AI</Link>
+              <Link className="ai-go" to={AI_UNLOCK} onClick={ai.closeDrawer}>Unlock Stayblz AI</Link>
             )}
           </section>
         ) : drawer.kind === "explain" ? (

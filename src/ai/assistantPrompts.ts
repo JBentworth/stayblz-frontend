@@ -17,7 +17,10 @@ export function promptsForPath(pathname: string, barnOffice: boolean): string[] 
   if (pathname.startsWith("/marketplace")) return ["How do I list a horse?", "What should a listing include?"];
   if (pathname.startsWith("/billing")) return ["What do I owe?", "How do I pay a barn invoice?"];
   if (pathname.startsWith("/community") || pathname.startsWith("/messages")) return ["How do I message a member?", "Where are my feeds?"];
-  if (pathname.startsWith("/ai")) return ["What can Stayblz AI do on this page?", "Open Barn Copilot"];
+  if (pathname.startsWith("/ai")) return ["Pick a mare and compare stallion matches", "How do I use this page?"];
+  if (pathname.startsWith("/dashboard") || pathname === "/") {
+    return ["Which horses in this barn are entered today?", "Summarize barn invoices", "Which nomination payments are due?"];
+  }
   return ["What needs my attention today?", "Remind me to bill an owner", "How do I collect an overdue payment?"];
 }
 
@@ -54,7 +57,7 @@ export function pageOverviewForPath(pathname: string, barnOffice: boolean) {
   if (pathname.startsWith("/marketplace")) return "This is Marketplace. Browse listings, open a horse, or list a horse from your barn.";
   if (pathname.startsWith("/billing")) return "This is Billing. Review what you owe, saved payment methods, and invoices from your barns.";
   if (pathname.startsWith("/community") || pathname.startsWith("/messages") || pathname.startsWith("/feeds")) return "This is Community. Read feeds, open a post, or message a member from here.";
-  if (pathname.startsWith("/ai")) return "This is Stayblz AI. Open a tool such as Barn Copilot or Race Briefing, then review the draft before you use it.";
+  if (pathname.startsWith("/ai")) return "This is Stallion Match. Pick a mare, compare ranked stallions, and review the notes before you use them.";
   if (pathname.startsWith("/dashboard") || pathname === "/") return "This is your dashboard. Check your horses, race activity, and jump to Barn Office, Inventory, or Stayblz Data from here.";
   return "This page is part of Stayblz. Use the menu to move around, or ask again once Stayblz AI can reach the server.";
 }

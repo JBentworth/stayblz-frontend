@@ -1,3 +1,9 @@
+# SB-123 Stayblz AI tools in context
+
+Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the Stayblz AI sidebar item, dashboard hub links, `/ai` tool hub, Scout hip opening `/ai?tool=sale-hip`, and the always-on usage meter. Stallion Match, race briefing, hip analysis paywalls, and suite access stay as they were before this change if the revert lands. No schema, flag, or production data change.
+
+Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
 # SB-110, SB-111, and SB-122 follow-up
 
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.

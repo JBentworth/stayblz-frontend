@@ -96,10 +96,9 @@ function pendingAmounts(pending: AssistantPendingAction) {
   return rows;
 }
 
-function hiddenPath(pathname: string, search: string) {
+function hiddenPath(pathname: string) {
   if (/^\/(messages|team-messages)\/[^/]+$/.test(pathname)) return true;
   if (/^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname)) return true;
-  if (pathname === "/ai" && new URLSearchParams(search).get("tool") === "race-briefing") return true;
   return false;
 }
 
@@ -215,7 +214,7 @@ export default function StayblzAiOrb() {
     return promptsForPath(pathname, personaAnna);
   }, [annaStatus, pathname, personaAnna]);
 
-  const hide = hiddenPath(pathname, search) || !!ai.drawer;
+  const hide = hiddenPath(pathname) || !!ai.drawer;
 
   const mergeReminders = useCallback((server: AssistantReminder[], local: AssistantReminder[]) => {
     const extras = local.filter((item) => keepReminderIds.current.has(item.id) && !server.some((row) => row.id === item.id));
@@ -281,15 +280,16 @@ export default function StayblzAiOrb() {
   }, []);
 
   useEffect(() => {
-    if (!barnOffice) return;
     const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
     const hashAnna = window.location.hash === "#anna";
-    if (params.get("anna") !== "1" && !hashAnna) return;
+    const asked = params.get("ask") === "1" || (barnOffice && (params.get("anna") === "1" || hashAnna));
+    if (!asked) return;
     setShowPricing(false);
     setOpen(true);
     setPane("chat");
     if (!welcomeSeen()) setWelcomeOpen(true);
     params.delete("anna");
+    params.delete("ask");
     const nextSearch = params.toString();
     navigate(
       { pathname, search: nextSearch ? `?${nextSearch}` : "", hash: hashAnna ? "" : window.location.hash },

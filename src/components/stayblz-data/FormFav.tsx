@@ -33,6 +33,7 @@ import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { RaceMoneyPills } from "./RaceMoneyPills";
 import AiLaunch from "../../ai/AiLaunch";
+import { useAiOptional } from "../../ai/context";
 import { usDistance } from "./usDistance";
 import LiveTvPill from "../tv/LiveTvPill";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
@@ -194,6 +195,8 @@ function MeetingsView({
   const navigate = useNavigate();
   const { restoring } = useAuth();
   const features = useFeatureGate();
+  const ai = useAiOptional();
+  const openedBrief = useRef("");
   const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
   useEffect(() => {
     if (features.ready || features.settled || restoring) return;
@@ -226,6 +229,7 @@ function MeetingsView({
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
   const urlMeetingKey = params.get("meeting");
   const urlRace = params.get("race");
+  const urlBriefing = params.get("briefing") === "1";
   const [autoMeetingKey, setAutoMeetingKey] = useState<string | null>(null);
   const openMeetingKey = urlMeetingKey || autoMeetingKey;
   const listScrollRef = useRef<number | null>(null);
@@ -303,7 +307,8 @@ function MeetingsView({
     const meeting = data.meetings.find((item) => {
       const slug = (item.slug ?? "").toLowerCase();
       const name = (item.track ?? "").toLowerCase();
-      return slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
+      const trackMatch = slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
+      return trackMatch && (!linkDate || item.date === linkDate);
     });
     if (!meeting) return;
     if (linkDate && meeting.date !== linkDate) return;
@@ -311,6 +316,25 @@ function MeetingsView({
     const chosen = meeting.races.find((item) => item.number === raceNumber);
     if (chosen) openRace(meeting, chosen, false);
   }, [data, linkTrack, linkRace, linkDate]);
+  useEffect(() => {
+    if (!urlBriefing || !race || !ai) return;
+    const key = `${race.track}|${race.date}|${race.race}`;
+    if (openedBrief.current === key) return;
+    openedBrief.current = key;
+    const meeting = data?.meetings.find((item) => item.slug === race.track && item.date === race.date);
+    const row = meeting?.races.find((item) => item.number === race.race);
+    ai.openTool("race-briefing", {
+      horse: (params.get("horse") ?? "").trim(),
+      race: row?.name ?? "",
+      raceNumber: String(race.race),
+      track: meeting?.track ?? race.track,
+      date: race.date,
+      distance: row?.distance ?? "",
+      raceClass: row?.raceClass ?? "",
+      runners: row?.runners != null ? String(row.runners) : "",
+      source: "entries-results",
+    });
+  }, [ai, data, race, urlBriefing]);
   const error = meetings.error;
 
   const countryMeetings = useMemo(

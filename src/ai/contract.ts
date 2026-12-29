@@ -5,7 +5,7 @@ import { parseStructuredBriefing, type StructuredRaceBriefing } from "./raceBrie
 export const AI_PRICE = "$19/month";
 export const AI_INCLUDED_RUNS = 100;
 export const AI_OVERAGE = "$0.25";
-export const AI_BILLING = "/billing/methods?returnTo=/ai";
+export const AI_BILLING = "/billing/methods?returnTo=/billing";
 
 export const TOOLS = [
   {
@@ -221,18 +221,27 @@ export function parseUsage(value: unknown): AiUsage | null {
   const remaining = num(obj.remaining ?? obj.remainingRuns ?? obj.creditsRemaining);
   const overage = num(obj.overage ?? obj.overageRuns);
   const cycle = text(obj.cycle ?? obj.cycleLabel ?? obj.period);
-  const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown;
+  const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown ?? obj.perFeature ?? obj.featureUsage;
   const features: AiFeatureUse[] = [];
+  const pushFeature = (id: string, given: string, runs: number | null) => {
+    const label = given && given !== id ? humanizeAiLabel(given) : humanizeAiLabel(id);
+    if (!label || runs == null) return;
+    features.push({ id: id || label, label, runs });
+  };
   if (Array.isArray(rawFeatures)) {
     for (const row of rawFeatures) {
       const item = record(row);
       if (!item) continue;
-      const runs = num(item.runs ?? item.count ?? item.used ?? item.creditsUsed);
-      const id = text(item.feature ?? item.id ?? item.tool ?? item.key);
-      const given = text(item.label);
-      const label = given && given !== id ? humanizeAiLabel(given) : humanizeAiLabel(id);
-      if (!label || runs == null) continue;
-      features.push({ id: id || label, label, runs });
+      pushFeature(text(item.feature ?? item.id ?? item.tool ?? item.key), text(item.label), num(item.runs ?? item.count ?? item.used ?? item.creditsUsed));
+    }
+  } else {
+    const bag = record(rawFeatures);
+    if (bag) {
+      for (const [key, value] of Object.entries(bag)) {
+        const item = record(value);
+        if (item) pushFeature(text(item.feature ?? item.id ?? item.tool ?? item.key) || key, text(item.label), num(item.runs ?? item.count ?? item.used ?? item.creditsUsed ?? value));
+        else pushFeature(key, "", num(value));
+      }
     }
   }
   if (used == null && included == null && remaining == null && overage == null && !cycle && !features.length) return null;
@@ -264,14 +273,14 @@ export function parseStatus(value: unknown): AiStatus | null {
 
 function usageFromStatus(body: Record<string, unknown>): AiUsage | null {
   if (body.usage) return parseUsage(body.usage);
-  if (body.used == null && body.runsUsed == null && body.creditsUsed == null && body.byFeature == null) return null;
+  if (body.used == null && body.runsUsed == null && body.creditsUsed == null && body.byFeature == null && body.features == null && body.breakdown == null) return null;
   return parseUsage({
     used: body.used ?? body.runsUsed ?? body.creditsUsed,
     included: body.included ?? body.includedRuns ?? body.includedCredits,
     remaining: body.remaining ?? body.remainingRuns ?? body.creditsRemaining,
     overage: body.overage ?? body.overageRuns,
     cycle: body.cycle ?? body.cycleLabel,
-    byFeature: body.byFeature,
+    byFeature: body.byFeature ?? body.features ?? body.breakdown ?? body.perFeature ?? body.featureUsage,
   });
 }
 
@@ -506,10 +515,33 @@ export function cleanPrefill(prefill: Record<string, string> | undefined): Recor
 }
 
 export function aiHref(tool: ToolId, prefill: Record<string, string> = {}): string {
-  const params = new URLSearchParams({ tool });
-  for (const [key, value] of Object.entries(cleanPrefill(prefill))) {
-    if (key === "source" || key === "note") continue;
-    params.set(key, value.slice(0, 180));
+  const next = cleanPrefill(prefill);
+  if (tool === "stallion-match") {
+    const params = new URLSearchParams({ tool });
+    for (const [key, value] of Object.entries(next)) {
+      if (key === "source" || key === "note") continue;
+      params.set(key, value.slice(0, 180));
+    }
+    return `/ai?${params.toString()}`;
   }
-  return `/ai?${params.toString()}`;
+  if (tool === "note-to-invoice") return "/workspace/billing/invoices/new?from=note";
+  if (tool === "barn-copilot") return "/dashboard?ask=1";
+  if (tool === "listing") return "/marketplace";
+  if (tool === "sale-hip") {
+    const saleId = next.saleId?.trim();
+    const hipId = next.hipId?.trim();
+    if (saleId && hipId) return `/auctions/${encodeURIComponent(saleId)}?hip=${encodeURIComponent(hipId)}`;
+    if (saleId) return `/auctions/${encodeURIComponent(saleId)}`;
+    return "/auctions";
+  }
+  if (tool === "race-briefing") {
+    const params = new URLSearchParams();
+    if (next.track) params.set("track", next.track);
+    const race = next.raceNumber || next.race;
+    if (race && /^\d+$/.test(race)) params.set("race", race);
+    if (next.date) params.set("date", next.date);
+    params.set("briefing", "1");
+    return `/stayblz-data?${params.toString()}`;
+  }
+  return "/billing?stayblzAi=1";
 }

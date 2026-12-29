@@ -120,7 +120,8 @@ export function AiProvider({ children }: { children: ReactNode }) {
   }, [tick]);
 
   useEffect(() => {
-    if (!hasSuite(status) || status?.usage) return;
+    if (!hasSuite(status)) return;
+    if (status?.usage && status.usage.features.length) return;
     let gone = false;
     setUsageState("loading");
     aiApi
@@ -128,7 +129,17 @@ export function AiProvider({ children }: { children: ReactNode }) {
       .then((next) => {
         if (gone) return;
         if (next && next !== "missing") {
-          setUsage(next);
+          setUsage((current) => ({
+            used: next.used ?? current?.used ?? status?.usage?.used ?? null,
+            included: next.included ?? current?.included ?? status?.usage?.included ?? null,
+            remaining: next.remaining ?? current?.remaining ?? status?.usage?.remaining ?? null,
+            overage: next.overage ?? current?.overage ?? status?.usage?.overage ?? null,
+            cycle: next.cycle || current?.cycle || status?.usage?.cycle || "",
+            features: next.features.length ? next.features : current?.features ?? status?.usage?.features ?? [],
+          }));
+          setUsageState("ready");
+        } else if (status?.usage) {
+          setUsage(status.usage);
           setUsageState("ready");
         } else {
           setUsage(null);
