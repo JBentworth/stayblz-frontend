@@ -1,3 +1,9 @@
+# SB-123 note draft retry, race briefing body, and narrow Ask Anna
+
+Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-sha> restores the previous **Draft from a note** failure handling, the Briefing tab request that sent `track`, `date`, and a string `raceNumber`, and the sticky **Ask Anna** button on narrow Barn Office pages. No schema, flag, or production data change.
+
+Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
+
 # SB-124 stacked invoice amounts and due label
 
 Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.

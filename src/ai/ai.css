@@ -329,6 +329,15 @@
   cursor: pointer;
 }
 .ai-go:disabled { opacity: 0.45; cursor: not-allowed; }
+.ai-draft-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.ai-draft-go .ai-go { width: auto; }
+.ai-draft-go .ai-alert { flex: 1 1 12rem; min-width: 0; }
 .ai-consent {
   display: flex;
   align-items: flex-start;

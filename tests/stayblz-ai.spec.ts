@@ -217,7 +217,13 @@ test("note to invoice shows the line price and saves a draft without sending", a
   await page.getByLabel(/Note to the client/).fill("Thank you");
   await page.getByRole("textbox", { name: "Working note" }).fill("Board for one day");
   await expect(page.getByLabel(/Note to the client/)).toHaveValue("Thank you");
+  const draftPosts: unknown[] = [];
+  await page.route("**/api/ai/note-to-invoice", (route) => {
+    draftPosts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { lines: [{ description: "Board", quantity: 1, unitPriceCents: 9500 }], notChecked: ["horsesOnFile"], usage: runUsage } });
+  });
   await page.getByRole("button", { name: "Add lines" }).click();
+  await expect.poll(() => draftPosts).toEqual([{ note: "Board for one day", source: "barn-office" }]);
   await expect(page.locator("input[value='Board']")).toBeVisible();
   await expect(page.locator("input[value='95.00']")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("");
@@ -240,6 +246,66 @@ test("the invoices list opens a new invoice with the note draft open", async ({ 
   await expect(page).toHaveURL(/\/workspace\/billing\/invoices\/new\?from=note/);
   await expect(page.getByRole("heading", { name: "Draft from a note" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: /Note-to-Invoice|Stayblz AI/ })).toHaveCount(0);
+});
+
+test("a failed note draft keeps the working note, shows an inline error, and leaves existing lines alone", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  let attempts = 0;
+  await page.route("**/api/ai/note-to-invoice", (route) => {
+    attempts += 1;
+    if (attempts === 1) {
+      return route.fulfill({ status: 503, json: { code: "ai_unavailable", message: "Stayblz AI couldn't finish that. Try again." } });
+    }
+    return route.fulfill({ json: { lines: [{ description: "Board", quantity: 1, unitPriceCents: 9500 }], usage: runUsage } });
+  });
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await page.getByPlaceholder("Day rate, November").fill("Already typed");
+  await page.getByRole("textbox", { name: "Working note" }).fill("Board for two days");
+  await page.getByRole("button", { name: "Add lines" }).click();
+  const alert = page.locator(".ai-draft-go").getByRole("alert");
+  await expect(alert).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+  await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
+  await expect(page.getByPlaceholder("Day rate, November")).toHaveValue("Already typed");
+  await expect(page.getByText("The Stayblz AI model key isn't configured yet. Nothing was generated.")).toHaveCount(0);
+  const button = page.getByRole("button", { name: "Add lines" });
+  await expect(button).toBeEnabled();
+  const buttonBox = await button.boundingBox();
+  const alertBox = await alert.boundingBox();
+  expect(buttonBox && alertBox && Math.abs(alertBox.y - buttonBox.y) < 48).toBeTruthy();
+  await button.click();
+  await expect(page.locator("input[value='Board']")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Description" }).first()).toHaveValue("Already typed");
+  await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("");
+  await expect(alert).toHaveCount(0);
+});
+
+test("a workspace name change while the invoice loads does not reset the form", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem("stayblz.stables.admin", JSON.stringify([{ id: "stable-1", name: "LG Racing / Supreme Q Racing", role: "owner" }]));
+    localStorage.setItem("stayblz.stable.admin", "stable-1");
+  });
+  await install(page, "suite");
+  await page.route("**/api/workspaces", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.fulfill({ json: { stables: [{ id: "stable-1", name: "Supreme Q Racing", role: "owner" }] } });
+  });
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await expect(page.getByRole("button", { name: "Current context, LG Racing / Supreme Q Racing" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Working note" }).fill("Keep this note");
+  await page.getByLabel(/Note to the client/).fill("Keep this memo");
+  await page.getByLabel("Bill to").selectOption("client-1");
+  await expect(page.getByRole("button", { name: "Current context, Supreme Q Racing" })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Keep this note");
+  await expect(page.getByLabel(/Note to the client/)).toHaveValue("Keep this memo");
+  await expect(page.getByLabel("Bill to")).toHaveValue("client-1");
 });
 
 test("a new invoice keeps the note draft collapsed and does not write the working note into the client memo", async ({ page }) => {
