@@ -63,7 +63,7 @@ test("slow panels offer retry, My account matches the jump nav, and the v0.38 no
   await expect(accountJump).toBeVisible();
   const accountNumber = (await accountJump.textContent())?.trim() ?? "";
   expect(accountNumber).toMatch(/^\d{2}$/);
-  await expect(account.getByText(`${accountNumber} /`)).toBeVisible();
+  await expect(account.locator(".gd-num")).toHaveText(accountNumber);
   const stakesJump = page.locator('.gd-jumps a[href="#stakes"] .gd-jump-num');
   await expect(stakesJump).toBeVisible();
   await expect(page.locator("#stakes").locator(".gd-num")).toHaveText((await stakesJump.textContent())?.trim() ?? "");
