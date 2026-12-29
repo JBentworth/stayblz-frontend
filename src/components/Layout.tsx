@@ -15,7 +15,7 @@ import Modal from "./Modal";
 import { parseStatus as parseClaimStatus } from "../claim-game/parse";
 import { useWorkspace } from "../workspace";
 import ContextSwitcher from "./ContextSwitcher";
-import { contextChoices, defaultContextId, readSavedContext, resolveContext, writeSavedContext } from "../nav/appContext";
+import { alignedContextId, contextChoices, defaultContextId, readSavedContext, resolveContext, writeSavedContext } from "../nav/appContext";
 import "./team.css";
 import "./workspace.css";
 import "./my-racing/my-racing.css";
@@ -426,18 +426,18 @@ function LayoutFrame() {
   const search = location.search;
   const choices = contextChoices(stables);
   const casual = stables.length === 0;
-  const [contextId, setContextId] = useState(() => defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? "")));
+  const [contextId, setContextId] = useState(() =>
+    alignedContextId(readSavedContext(user?.id ?? ""), stable?.id ?? null, stables) ||
+    defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? "")),
+  );
   const currentContext = resolveContext(choices, contextId, stables);
   const barnContext = currentContext.kind !== "personal" && !!stable;
   useEffect(() => {
-    const next = defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? ""));
-    setContextId((current) => {
-      const saved = readSavedContext(user?.id ?? "");
-      if (saved && choices.some((choice) => choice.id === saved)) return saved;
-      if (current !== "personal" && choices.some((choice) => choice.id === current)) return current;
-      return next;
-    });
-  }, [choices, stables, user?.id, user?.profile?.racingRole]);
+    const saved = readSavedContext(user?.id ?? "");
+    const next = alignedContextId(saved, stable?.id ?? null, stables);
+    setContextId(next);
+    if (next && next !== saved) writeSavedContext(user?.id ?? "", next);
+  }, [stable?.id, stables, user?.id]);
   function chooseContext(id: string) {
     setContextId(id);
     writeSavedContext(user?.id ?? "", id);
