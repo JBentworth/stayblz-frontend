@@ -62,6 +62,22 @@ test("the context switcher opens barn nav and old inventory URLs still work", as
   await expect(page.getByRole("button", { name: "Link from your 1 horse" })).toBeVisible();
 });
 
+test("the phone menu switcher opens above the drawer", async ({ page }) => {
+  await mock(page, [
+    { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Supreme Q Racing", role: "owner" },
+    { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Oak Partnership", role: "member" },
+  ]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: /Current context/ }).click();
+  const menu = page.getByRole("listbox", { name: "Personal, business, and partnerships" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("option", { name: "Personal" })).toBeVisible();
+  await menu.getByRole("option", { name: "Personal" }).click();
+  await expect(page.getByRole("button", { name: /Current context, Personal/ })).toBeVisible();
+});
+
 test("billing pages name Barn billing and My bills and plans", async ({ page }) => {
   await mock(page, [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Supreme Q Racing", role: "owner" }]);
   await page.goto("/billing");

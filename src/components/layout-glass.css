@@ -926,6 +926,7 @@ html[data-theme="dark"] .gx-layer,
 }
 .gx-stable-menu button[aria-selected="true"] { background: var(--gx-accent-soft); }
 .gx-stable-menu button:hover { background: var(--gx-hover); }
+.gx-stable-menu.gx-context-menu { z-index: 160; }
 .is-collapsed .gx-sidebar .gx-stable-switch { padding: 2px 0 6px; display: flex; justify-content: center; }
 .is-collapsed .gx-sidebar .gx-stable-full,
 .is-collapsed .gx-sidebar .gx-stable-kicker,
