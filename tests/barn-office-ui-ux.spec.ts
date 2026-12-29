@@ -135,6 +135,7 @@ test("day rates card uses billing fields and treats the barn rate as the default
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/workspace/billing");
+    await page.getByText("Setup checklist").click();
     const card = page.locator(".barn-extras");
     await expect(card.getByRole("heading", { name: "Day rates, bills, and late fees" })).toBeVisible();
     await expect(page.getByLabel("Default day rate ($)")).toHaveValue("95");
@@ -159,6 +160,7 @@ test("QuickBooks card keeps Connect and Upload on a spaced action row", async ({
   await signedIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   const card = page.locator(".qb-import");
   await expect(card.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
   const connect = card.getByRole("button", { name: "Connect QuickBooks Online" });
@@ -196,6 +198,7 @@ test("Barn Office tabs, statements, and Ask Anna stay usable at 390 and 1280", a
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   await page.getByRole("link", { name: "Owner statements" }).click();
   await expect(page.getByRole("heading", { name: "Owner statements", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Golden Gate" })).toBeVisible();

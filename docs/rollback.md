@@ -1,3 +1,9 @@
+# Barn Office Overview, header, and invoice list
+
+Before merge, `main` was `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn billing header, cash-first Overview, and invoice list without search, URL filters, or draft names. QuickBooks import, invoice detail, the new invoice form, and Collections Autopilot stay as they were. No schema, flag, or production data change.
+
+Rollback SHA: `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`.
+
 # SB-110, SB-111, and SB-122 follow-up
 
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.

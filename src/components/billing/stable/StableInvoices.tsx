@@ -1,31 +1,58 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { dateText, invoiceStatusLabel, money, type Invoice } from "../billingApi";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
 import AiLaunch from "../../../ai/AiLaunch";
-
-const FILTERS = [
-  { id: "", label: "All" },
-  { id: "draft", label: "Drafts" },
-  { id: "open", label: "Due" },
-  { id: "overdue", label: "Overdue" },
-  { id: "paid", label: "Paid" },
-  { id: "void", label: "Cancelled" },
-];
+import {
+  INVOICE_FILTERS,
+  INVOICE_SORTS,
+  duplicateDraftIds,
+  emptyInvoiceCopy,
+  invoiceBalanceText,
+  invoiceDueText,
+  invoiceTitle,
+  matchesInvoiceSearch,
+  parseInvoiceFilter,
+  parseInvoiceSort,
+  sortInvoices,
+  type InvoiceFilterId,
+  type InvoiceSortId,
+} from "./invoiceList";
 
 export default function StableInvoices() {
   const billing = useStableBilling();
   const flags = useFeatures();
-  const [filter, setFilter] = useState("");
-  const [collections, setCollections] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const collections = flags.aiCollections && params.get("collections") === "1";
+  const filter = parseInvoiceFilter(params.get("status"));
+  const query = params.get("q") ?? "";
+  const sort = parseInvoiceSort(params.get("sort"), filter);
   const [invoices, setInvoices] = useState<Invoice[] | null>(null);
+  const [counts, setCounts] = useState<Partial<Record<InvoiceFilterId | "all", number>>>({});
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const generation = useRef(0);
+
+  const setListParams = (next: { status?: InvoiceFilterId; q?: string; sort?: InvoiceSortId; collections?: boolean }) => {
+    const copy = new URLSearchParams(params);
+    const status = next.status ?? filter;
+    const q = next.q ?? query;
+    const nextSort = next.sort ?? sort;
+    const showCollections = next.collections ?? collections;
+    if (status) copy.set("status", status);
+    else copy.delete("status");
+    if (q.trim()) copy.set("q", q);
+    else copy.delete("q");
+    if (nextSort && nextSort !== parseInvoiceSort(null, status)) copy.set("sort", nextSort);
+    else copy.delete("sort");
+    if (showCollections) copy.set("collections", "1");
+    else copy.delete("collections");
+    setParams(copy, { replace: true });
+  };
 
   const load = useCallback(
     async (before?: string) => {
@@ -56,32 +83,86 @@ export default function StableInvoices() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let gone = false;
+    Promise.all([
+      billing.overview().then((body) => body.invoices),
+      billing.invoices().then((page) => page),
+      billing.invoices("paid").then((page) => page),
+      billing.invoices("void").then((page) => page),
+    ])
+      .then(([summary, all, paid, cancelled]) => {
+        if (gone) return;
+        setCounts({
+          "": all.hasMore ? all.invoices.length : all.invoices.length,
+          draft: summary?.drafts ?? all.invoices.filter((row) => row.status === "draft").length,
+          open: summary?.open ?? all.invoices.filter((row) => row.status === "open").length,
+          overdue: summary?.overdue ?? 0,
+          paid: paid.hasMore ? paid.invoices.length : paid.invoices.length,
+          void: cancelled.hasMore ? cancelled.invoices.length : cancelled.invoices.length,
+        });
+      })
+      .catch(() => {
+        if (!gone) setCounts({});
+      });
+    return () => {
+      gone = true;
+    };
+  }, [billing]);
+
+  const visible = useMemo(() => {
+    const rows = (invoices ?? []).filter((row) => matchesInvoiceSearch(row, query));
+    return sortInvoices(rows, sort);
+  }, [invoices, query, sort]);
+  const duplicates = useMemo(() => duplicateDraftIds(invoices ?? []), [invoices]);
+  const empty = emptyInvoiceCopy(filter, query);
+
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-inv-h">
-      <div className="bl-card-head">
-        <h2 id="sb-inv-h">Invoices</h2>
-        <div className="bl-actions">
-          <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
-            Export (CSV)
-          </button>
-          <AiLaunch tool="note-to-invoice" label="AI Note-to-Invoice" prefill={{ source: "barn-office" }} />
-          <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
-            New invoice
-          </Link>
-        </div>
+      <div className="bl-inv-tools">
+        <label className="bl-field">
+          <span className="sr-only">Search invoices</span>
+          <input
+            type="search"
+            value={query}
+            placeholder="Search client or invoice number"
+            onChange={(event) => setListParams({ q: event.target.value })}
+          />
+        </label>
+        <label className="bl-field">
+          <span className="sr-only">Sort invoices</span>
+          <select value={sort} onChange={(event) => setListParams({ sort: event.target.value as InvoiceSortId })}>
+            {INVOICE_SORTS.map((choice) => (
+              <option key={choice.id} value={choice.id}>{choice.label}</option>
+            ))}
+          </select>
+        </label>
+        <Link className="btn btn-primary bl-inv-new" to="/workspace/billing/invoices/new">
+          New invoice
+        </Link>
       </div>
       <div className="bl-chips" role="group" aria-label="Show">
-        {FILTERS.map((f) => (
-          <button key={f.id} type="button" aria-pressed={!collections && filter === f.id} onClick={() => { setCollections(false); setFilter(f.id); }}>
-            {f.label}
-          </button>
-        ))}
+        {INVOICE_FILTERS.map((f) => {
+          const count = counts[f.id];
+          return (
+            <button
+              key={f.id || "all"}
+              type="button"
+              aria-pressed={!collections && filter === f.id}
+              onClick={() => setListParams({ status: f.id, collections: false })}
+            >
+              {f.label}{typeof count === "number" ? ` (${count})` : ""}
+            </button>
+          );
+        })}
         {flags.aiCollections && (
-          <button type="button" aria-pressed={collections} onClick={() => setCollections(true)}>
+          <button type="button" aria-pressed={collections} onClick={() => setListParams({ collections: true })}>
             Collections
           </button>
         )}
       </div>
+      <h2 id="sb-inv-h" className="sr-only">Invoices</h2>
       {collections && flags.aiCollections ? <Collections /> : null}
       {!collections && error && (
         <p className="bl-error" role="alert">
@@ -92,15 +173,22 @@ export default function StableInvoices() {
         </p>
       )}
       {!collections && !invoices && !error && <p className="bl-muted" role="status">Loading invoices…</p>}
-      {!collections && invoices && invoices.length === 0 && (
+      {!collections && invoices && visible.length === 0 && (
         <div className="bl-empty">
-          <strong>{filter ? "No invoices here" : "No invoices yet"}</strong>
-          Make a <Link to="/workspace/billing/invoices/new">new invoice</Link>, or add charges first.
+          <strong>{empty.title}</strong>
+          {empty.detail}{" "}
+          {!filter && !query.trim() ? (
+            <Link className="btn btn-primary" to="/workspace/billing/invoices/new">New invoice</Link>
+          ) : (
+            <button type="button" className="bl-link" onClick={() => setListParams({ status: "", q: "", collections: false })}>
+              Show all invoices
+            </button>
+          )}
         </div>
       )}
-      {!collections && invoices && invoices.length > 0 && (
+      {!collections && visible.length > 0 && (
         <div className="bl-table-wrap">
-          <table className="bl-table">
+          <table className="bl-table bl-inv-table">
             <caption className="sr-only">Invoices</caption>
             <thead>
               <tr>
@@ -113,20 +201,25 @@ export default function StableInvoices() {
               </tr>
             </thead>
             <tbody>
-              {invoices.map((i) => {
+              {visible.map((i) => {
                 const s = invoiceStatusLabel(i);
+                const duplicate = duplicates.has(i.id);
                 return (
-                  <tr key={i.id} className={s.text === "Overdue" ? "is-flag" : undefined}>
-                    <td>
-                      <Link to={`/workspace/billing/invoices/${i.id}`}>{i.number ?? "Draft"}</Link>
-                      <small>{dateText(i.issuedAt ?? i.createdAt)}</small>
+                  <tr key={i.id} className={s.text === "Overdue" ? "is-flag" : duplicate ? "is-dup" : undefined}>
+                    <td data-label="Invoice">
+                      <Link to={`/workspace/billing/invoices/${i.id}`}>{invoiceTitle(i)}</Link>
+                      <small>
+                        {i.status === "draft" ? "Not sent · " : ""}
+                        {dateText(i.issuedAt ?? i.createdAt)}
+                      </small>
+                      {duplicate ? <small className="bl-dup">Looks like a duplicate draft</small> : null}
                     </td>
-                    <td>{i.billTo?.name}</td>
-                    <td>{i.status === "open" ? dateText(i.dueOn) : ""}</td>
-                    <td className="num">{money(i.total)}</td>
-                    <td className="num">{i.status === "open" ? money(i.due) : ""}</td>
-                    <td>
-                      <span className={`bl-pill is-${s.tone}`}>{s.text}</span>
+                    <td data-label="Client">{i.billTo?.name || "Client"}</td>
+                    <td data-label="Due">{invoiceDueText(i, dateText(i.dueOn))}</td>
+                    <td className="num" data-label="Total">{money(i.total)}</td>
+                    <td className="num" data-label="Balance">{invoiceBalanceText(i, money(i.due), money(i.total))}</td>
+                    <td data-label="Status">
+                      <span className={`bl-pill is-${s.tone}`}>{i.status === "draft" ? "Not sent" : s.text}</span>
                     </td>
                   </tr>
                 );
@@ -142,6 +235,25 @@ export default function StableInvoices() {
           </button>
         </div>
       )}
+      {!collections && query.trim() && more ? (
+        <p className="bl-muted">Search looks through invoices loaded so far. Show older invoices to search more.</p>
+      ) : null}
+      <div className="bl-actions">
+        <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
+          New invoice
+        </Link>
+        <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
+          Export (CSV)
+        </button>
+        <AiLaunch tool="note-to-invoice" label="AI Note-to-Invoice" prefill={{ source: "barn-office" }} />
+      </div>
+      {flags.barnAssistant ? (
+        <div className="anna-help">
+          <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
+            Ask Anna
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }
