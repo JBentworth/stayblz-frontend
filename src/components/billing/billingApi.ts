@@ -234,7 +234,7 @@ export const channelLabel: Record<Channel, string> = {
   reader: "Card reader",
   offline: "Recorded",
 };
-export const offlineLabel: Record<string, string> = { cash: "Cash", check: "Cheque", bank_transfer: "Bank transfer (outside Stayblz)", other: "Other" };
+export const offlineLabel: Record<string, string> = { cash: "Cash", check: "Check", bank_transfer: "Bank transfer (outside Stayblz)", other: "Other" };
 export const categoryLabel: Record<string, string> = {
   training: "Training / day rate",
   board: "Board",
@@ -271,6 +271,9 @@ export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlig
 /** Test unless this invoice's own livemode or test flag says it is real. A missing flag stays test. */
 export const isTestInvoice = (i: Pick<Invoice, "test" | "livemode">) => (typeof i.livemode === "boolean" ? !i.livemode : i.test !== false);
 export const invoiceModeLabel = (i: Pick<Invoice, "test" | "livemode">) => (isTestInvoice(i) ? "Test" : "Live");
+/** Hover text for the Test / Live pill, so a trainer can tell test money from a real payment. */
+export const invoiceModeHint = (i: Pick<Invoice, "test" | "livemode">) =>
+  isTestInvoice(i) ? "Test money. No real payment." : "Real payment, not a test.";
 /** The small print on a test invoice or receipt (isTestInvoice), on the page and in the PDF. Real ones have none. */
 export const testNote = (i: Pick<Invoice, "status">) => `Test mode: this ${i.status === "paid" ? "receipt" : "invoice"} is from Stayblz's billing test. No real money moved.`;
 export const subStatusLabel = (s: Subscription) => {

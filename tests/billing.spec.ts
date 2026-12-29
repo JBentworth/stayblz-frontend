@@ -353,7 +353,7 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
   await expect(page).toHaveURL(new RegExp(`/workspace/billing/invoices/${invoice().id}$`));
   expect(sent).toBe(true);
   expect(saved).toMatchObject({ clientId: "c1", lines: [{ category: "training", description: "Day rate, December", quantity: 31, unitCents: 9550 }] });
-  await expect(page.getByRole("button", { name: "Take a payment" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record check or cash" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Pay link" })).toHaveValue(/\/pay\/c{64}$/);
 });
 
