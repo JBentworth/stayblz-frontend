@@ -5,6 +5,7 @@ import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
 import AiLaunch from "../../../ai/AiLaunch";
+import QuickbooksImportLink from "./QuickbooksImportLink";
 
 const FILTERS = [
   { id: "", label: "All" },
@@ -96,6 +97,11 @@ export default function StableInvoices() {
         <div className="bl-empty">
           <strong>{filter ? "No invoices here" : "No invoices yet"}</strong>
           Make a <Link to="/workspace/billing/invoices/new">new invoice</Link>, or add charges first.
+          {!filter ? (
+            <div className="bl-actions">
+              <QuickbooksImportLink />
+            </div>
+          ) : null}
         </div>
       )}
       {!collections && invoices && invoices.length > 0 && (

@@ -20,7 +20,7 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
 }
 
 .pf-layout {
@@ -62,7 +62,7 @@
   width: 40px;
   height: 40px;
   border-radius: 13px;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   background: var(--gx-accent-soft);
   border: 1px solid color-mix(in srgb, var(--gx-accent) 25%, transparent);
 }
@@ -79,7 +79,7 @@
   text-transform: uppercase;
   color: var(--gx-muted);
 }
-.pf-label em { font-style: normal; color: var(--gx-accent); }
+.pf-label em { font-style: normal; color: var(--gx-accent-text); }
 .pf-label small { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.08em; color: var(--gx-muted); opacity: 0.75; text-transform: none; }
 .pf-field input,
 .pf-field select,
@@ -152,7 +152,7 @@
   line-height: 1.5;
 }
 .pf-alert svg { flex: none; margin-top: 2px; color: var(--pf-tone); }
-.pf-alert a { color: var(--gx-accent); font-weight: 650; }
+.pf-alert a { color: var(--gx-accent-text); font-weight: 650; }
 .pf-alert-ok { --pf-tone: var(--gx-accent); align-items: center; }
 .pf-alert-error { --pf-tone: var(--gx-danger); }
 .pf-alert-lock { --pf-tone: var(--gx-warn); }
@@ -269,7 +269,7 @@
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   background: var(--gx-accent-soft);
   border: 1px solid color-mix(in srgb, var(--gx-accent) 30%, transparent);
 }
@@ -300,7 +300,7 @@
 
 .pf-progress-head { display: flex; align-items: baseline; justify-content: space-between; }
 .pf-progress-head h2 { font-size: 1rem; font-weight: 750; }
-.pf-progress-head strong { font-family: var(--gx-mono); font-size: 1.4rem; font-weight: 600; color: var(--gx-accent); }
+.pf-progress-head strong { font-family: var(--gx-mono); font-size: 1.4rem; font-weight: 600; color: var(--gx-accent-text); }
 .pf-meter { display: block; height: 8px; border-radius: 999px; background: var(--gx-hover); overflow: hidden; }
 .pf-meter > span {
   display: block;
@@ -340,13 +340,18 @@
   .pf-side { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf-preview { grid-row: span 2; }
 }
+/* Phones and tablets: the Stayblz AI orb sits in the bottom-right corner just
+   above the tab bar, so the save bar stops short of it instead of running under it. */
+@media (max-width: 1100px) {
+  .pf-savebar { margin-right: 62px; }
+}
 @media (max-width: 640px) {
   .pf-grid { grid-template-columns: minmax(0, 1fr); }
   .pf-side { grid-template-columns: minmax(0, 1fr); }
   .pf-preview { grid-row: auto; }
   .pf-savebar { padding: 8px 8px 8px 12px; gap: 8px; }
   .pf-save-state { font-size: 0.76rem; gap: 8px; line-height: 1.25; }
-  .pf-save-actions .pf-btn { height: 38px; padding: 0 12px; font-size: 0.82rem; }
+  .pf-save-actions .pf-btn { height: 44px; padding: 0 14px; font-size: 0.86rem; }
   .pf-avatar { width: 54px; height: 54px; border-radius: 16px; font-size: 1.1rem; }
 }
 

@@ -350,10 +350,10 @@ test("Confirm posts the pending Anna action and clears the card", async ({ page 
 test("QuickBooks import shows a review card before anything is written", async ({ page }) => {
   await openBarn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist", { exact: true }).click();
+  await page.goto("/workspace/billing/import");
   await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Connect QuickBooks Online" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect QuickBooks Online" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Google Sheets or Excel" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "customers.csv",
     mimeType: "text/csv",
@@ -376,13 +376,16 @@ test("quickbooksImport false hides the QuickBooks card", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
   await page.getByText("Setup checklist", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Move invoices over" })).toHaveCount(0);
   await expect(page.locator(".qb-import")).toHaveCount(0);
+  await page.goto("/workspace/billing/import");
+  await expect(page).toHaveURL(/\/workspace\/billing$/);
 });
 
 test("QuickBooks Cancel leaves import uncalled, Confirm import reveals Undo, Undo asks first", async ({ page }) => {
   const seen = await openBarn(page);
-  await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist", { exact: true }).click();
+  await page.goto("/workspace/billing/import");
+  await page.getByRole("button", { name: "Google Sheets or Excel" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "customers.csv",
     mimeType: "text/csv",
