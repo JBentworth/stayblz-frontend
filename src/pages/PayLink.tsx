@@ -17,6 +17,9 @@ import type { CardPayload } from "../components/billing/processor/hosted";
 import { cardPayload } from "../components/billing/TestCardFields";
 import "./landing.css";
 import "../components/billing/billing.css";
+// Signed-out pay links do not load the app shell, so pull in the glass tokens.
+import "../components/layout-glass.css";
+import "../components/public-glass.css";
 
 /**
  * A stable's pay link (/pay/<token>): anyone with the link can see and pay that one bill, no account needed.
@@ -87,6 +90,20 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    const barn = invoice?.from?.name ?? invoice?.stableName;
+    document.title = barn ? `Invoice from ${barn}` : "Pay a bill · Stayblz";
+    let robots = document.querySelector('meta[name="robots"]');
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.setAttribute("name", "robots");
+      document.head.appendChild(robots);
+    }
+    robots.setAttribute("content", "noindex, nofollow");
+    return () => {
+      document.title = "Stayblz";
+    };
+  }, [invoice]);
   useEffect(() => {
     if (!user || !invoice) return;
     billingApi
@@ -271,7 +288,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
 
   const body = (
     <div className="bl-pay-page">
-      <header className="bl-head">
+      <header className="bl-head bl-pay-head">
         <div>
           <span className="bl-kicker">PAY A BILL</span>
           <h1>{invoice ? `${invoice.from?.name ?? invoice.stableName ?? "Your stable"}` : "Pay a bill"}</h1>
