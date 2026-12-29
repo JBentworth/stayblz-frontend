@@ -14,6 +14,8 @@
   --mx-field-strong: var(--gx-field-strong, #fff);
   --mx-hover: var(--gx-hover, rgba(15, 23, 42, 0.05));
   --mx-accent: var(--gx-accent, #0d9f74);
+  /* The accent as small text: one step deeper on the light theme (docs/glass-guide.md). */
+  --mx-accent-text: var(--gx-accent-text, #0b7d5c);
   --mx-accent-2: var(--gx-accent-2, #3b6cf6);
   --mx-accent-soft: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
   --mx-danger: var(--gx-danger, #e11d48);
@@ -140,7 +142,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s var(--mx-ease), box-shadow 0.15s ease;
 }
 .mx-round:hover {
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   box-shadow: 0 0 0 3px var(--mx-accent-soft);
 }
 .mx-round:active {
@@ -283,7 +285,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
 .mx-seg button[aria-selected="true"] {
   background: var(--mx-accent-soft);
   border-color: color-mix(in srgb, var(--mx-accent) 45%, transparent);
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
 }
 .mx-filters .mx-filter-add {
   width: 32px;
@@ -518,7 +520,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   width: 64px;
   height: 64px;
   border-radius: 22px;
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   background: var(--mx-accent-soft);
 }
 .mx-empty-title {
@@ -612,7 +614,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
 .mx-banner > svg {
   flex: none;
   margin-top: 2px;
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
 }
 .mx-banner p {
   flex: 1;
@@ -643,7 +645,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   font: inherit;
   font-weight: 700;
   text-decoration: underline;
@@ -672,7 +674,7 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--mx-accent-soft);
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   font-size: 12px;
   font-weight: 700;
   vertical-align: middle;
@@ -896,4 +898,31 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   0% { opacity: 0; transform: scale(0.4); }
   70% { transform: scale(1.12); }
   100% { opacity: 1; transform: scale(1); }
+}
+
+/* Touch screens: the list's buttons, switch, search and chips are finger-sized (44px; chips 40px in their
+   swipe row). docs/glass-guide.md "Phones". */
+@media (pointer: coarse) {
+  .mx .mx-round,
+  .mx .mx-head-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .mx .mx-switch button,
+  .mx .mx-search {
+    min-height: 44px;
+  }
+  .mx .mx-filters button {
+    min-height: 40px;
+  }
+  .mx .mx-filters .mx-filter-add {
+    width: 40px;
+  }
+  .mx .mx-item-more {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .mx .mx-pill {
+    min-height: 40px;
+  }
 }
