@@ -9,6 +9,7 @@ import { centsToInput, methodLabel, money, newKey, offlineLabel, parseDollars, p
 import CardFeeLines from "../CardFeeLines";
 import { feeAcceptance, feeQuoteActive, requestPayQuote, type PayQuote } from "../cardFeeQuote";
 import { useStableBilling, type Rate } from "./stableBillingApi";
+import { useConfirm } from "../../ui/Confirm";
 
 const feeOf = (r: Rate | undefined, amount: number) => {
   if (!r) return 0;
@@ -18,9 +19,23 @@ const feeOf = (r: Rate | undefined, amount: number) => {
 };
 
 /** Take a payment for an invoice: a card read out over the phone, the card reader, or money received another way. */
-export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice: Invoice; fees: Record<string, Rate> | undefined; onClose: () => void; onDone: (message: string) => void }) {
+export function TakePaymentDialog({
+  invoice,
+  fees,
+  startAs = "offline",
+  onClose,
+  onDone,
+}: {
+  invoice: Invoice;
+  fees: Record<string, Rate> | undefined;
+  /** Check and cash come first. Card is used when the trainer taps Charge a card. */
+  startAs?: "keyed" | "offline";
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
   const billing = useStableBilling();
-  const [how, setHow] = useState<"keyed" | "reader" | "offline">(invoice.allowCard ? "keyed" : "offline");
+  const confirm = useConfirm();
+  const [how, setHow] = useState<"keyed" | "reader" | "offline">(startAs === "keyed" && invoice.allowCard ? "keyed" : "offline");
   const [card, setCard] = useState(emptyCard("card"));
   const [field, setField] = useState<string>();
   const [kind, setKind] = useState("check");
@@ -106,6 +121,17 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
       }
       Object.assign(body, feeAcceptance(shownQuote.current));
     }
+    const who = invoice.billTo?.name || "the client";
+    const recorded = how === "offline" ? parseDollars(amount) : null;
+    const ok = await confirm({
+      title: how === "offline" ? `Record ${money(recorded ?? 0)} from ${who}?` : `Charge ${money(chargeTotal)} to this card?`,
+      message:
+        how === "offline"
+          ? `This records a ${offlineLabel[kind] ?? "payment"} you already received. No card is charged.`
+          : `${who} is charged ${money(chargeTotal)}. This moves money.`,
+      confirmLabel: how === "offline" ? "Record payment" : `Charge ${money(chargeTotal)}`,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const r = await billing.takePayment(invoice.id, body);
@@ -144,7 +170,7 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
             </>
           )}
           <button type="button" role="radio" aria-checked={how === "offline"} className={how === "offline" ? "is-on" : ""} onClick={() => setHow("offline")}>
-            Cash or cheque
+            Cash or check
           </button>
         </div>
         {how !== "offline" && <TestModeNotice compact />}
@@ -181,7 +207,7 @@ export function TakePaymentDialog({ invoice, fees, onClose, onDone }: { invoice:
             </div>
             <label className="bl-field">
               <span className="ld-label">
-                Reference <em>Optional, e.g. cheque number</em>
+                Reference <em>Optional, e.g. check number</em>
               </span>
               <input value={reference} maxLength={80} onChange={(e) => setReference(e.target.value)} />
             </label>
