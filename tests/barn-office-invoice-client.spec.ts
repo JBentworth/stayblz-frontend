@@ -129,7 +129,7 @@ test("new invoice searches clients and horses, notes an open balance, and keeps 
   await page.getByRole("option", { name: /Saul Mendoza/ }).click();
   await expect(page.getByText("Saul Mendoza still owes $1,840.00.")).toBeVisible();
   await page.getByRole("combobox", { name: "Horse", exact: true }).click();
-  const options = page.locator(".bl-picker-list [role=option]");
+  const options = page.locator(".bl-search-picker-list [role=option]");
   await expect(options.nth(1)).toHaveText("Night Train");
   await expect(page.getByText("This client's horses")).toBeVisible();
   await page.getByRole("option", { name: "Night Train" }).click();

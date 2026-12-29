@@ -64,7 +64,7 @@ export default function SearchPicker({
   const shown = open ? query : selected?.label ?? "";
 
   return (
-    <div className="bl-picker" ref={root}>
+    <div className="bl-search-picker" ref={root}>
       <input
         role="combobox"
         aria-label={label}
@@ -102,16 +102,16 @@ export default function SearchPicker({
         }}
       />
       {open && (
-        <ul className="bl-picker-list" role="listbox" id={listId}>
+        <ul className="bl-search-picker-list" role="listbox" id={listId}>
           {filtered.length === 0 ? (
-            <li className="bl-picker-empty">{emptyLabel}</li>
+            <li className="bl-search-picker-empty">{emptyLabel}</li>
           ) : (
             filtered.map((option, index) => {
               const prev = filtered[index - 1];
               const showGroup = !!option.group && option.group !== prev?.group;
               return (
                 <li key={option.id || "empty"}>
-                  {showGroup ? <div className="bl-picker-group">{option.group}</div> : null}
+                  {showGroup ? <div className="bl-search-picker-group">{option.group}</div> : null}
                   <button
                     type="button"
                     role="option"

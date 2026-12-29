@@ -1,16 +1,34 @@
 import type { ReactNode } from "react";
-import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
+import { Link } from "react-router-dom";
+import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceModeHint, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
  *  only: what Stayblz keeps is never printed or in the PDF, because the stable may pass those on to its client. */
-export default function InvoiceView({ invoice, actions, showFees = false }: { invoice: Invoice; actions?: ReactNode; showFees?: boolean }) {
+export default function InvoiceView({
+  invoice,
+  actions,
+  showFees = false,
+  actionsFirst = false,
+  billToHref,
+  paymentAction,
+}: {
+  invoice: Invoice;
+  actions?: ReactNode;
+  showFees?: boolean;
+  /** Barn Office puts get-paid actions under the invoice number, before the lines. */
+  actionsFirst?: boolean;
+  /** When set, the client's name opens their Barn Office page. */
+  billToHref?: string | null;
+  paymentAction?: (payment: Payment) => ReactNode;
+}) {
   const status = invoiceStatusLabel(invoice);
   const isTest = isTestInvoice(invoice);
   const lines = invoice.lines ?? [];
   const showShare = lines.some((l) => l.shareBps !== null && l.shareBps !== undefined);
-  const showHorse = lines.some((l) => l.horseName);
   const payments = (invoice.payments ?? []).filter((p) => p.status !== "pending");
+  const billToName = invoice.billTo?.name || "—";
+  const actionBar = actions ? <div className="bl-invoice-actions">{actions}</div> : null;
   return (
     <article className="bl-invoice gx-glass" aria-labelledby="bl-invoice-title">
       <header className="bl-invoice-head">
@@ -18,7 +36,9 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
           <span className="bl-kicker">{invoice.status === "paid" ? "RECEIPT" : invoice.status === "draft" ? "DRAFT INVOICE" : "INVOICE"}</span>
           <h2 id="bl-invoice-title">{invoice.number ?? "Draft"}</h2>
           <span className={`bl-pill is-${status.tone}`}>{status.text}</span>
-          <span className={`bl-pill ${isTest ? "is-test" : "is-live"}`}>{invoiceModeLabel(invoice)}</span>
+          <span className={`bl-pill ${isTest ? "is-test" : "is-live"}`} title={invoiceModeHint(invoice)}>
+            {invoiceModeLabel(invoice)}
+          </span>
         </div>
         <dl className="bl-invoice-dates">
           {invoice.issuedAt && (
@@ -47,6 +67,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
           )}
         </dl>
       </header>
+      {actionsFirst && actionBar}
       <div className="bl-invoice-parties">
         <div>
           <span className="bl-label">From</span>
@@ -56,7 +77,13 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
         </div>
         <div>
           <span className="bl-label">Bill to</span>
-          <strong>{invoice.billTo?.name || "—"}</strong>
+          {billToHref ? (
+            <Link className="bl-invoice-client" to={billToHref}>
+              {billToName}
+            </Link>
+          ) : (
+            <strong>{billToName}</strong>
+          )}
           {invoice.billTo?.company && <span>{invoice.billTo.company}</span>}
           {invoice.billTo?.email && <span>{invoice.billTo.email}</span>}
           {invoice.billTo?.line1 && <span>{invoice.billTo.line1}</span>}
@@ -69,7 +96,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
           <thead>
             <tr>
               <th scope="col">Description</th>
-              {showHorse && <th scope="col">Horse</th>}
+              <th scope="col">Horse</th>
               <th scope="col" className="num">Qty</th>
               <th scope="col" className="num">Price</th>
               {showShare && <th scope="col" className="num">Share</th>}
@@ -87,7 +114,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                     {l.taxable ? " · Taxed" : ""}
                   </small>
                 </td>
-                {showHorse && <td data-label="Horse">{l.horseName}</td>}
+                <td data-label="Horse">{l.horseName || "—"}</td>
                 <td className="num" data-label="Qty">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                 <td className="num" data-label="Price">{money(l.unit)}</td>
                 {showShare && <td className="num" data-label="Share">{l.shareBps ? percent(l.shareBps) : "100%"}</td>}
@@ -160,20 +187,26 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                   {p.status === "failed" && p.failureMessage ? `: ${p.failureMessage}` : ""}
                 </span>
                 <strong>{money(p.amount)}</strong>
-                {fee && (
+                {fee && !showFees && (
                   <small>
                     Invoice {money(fee.invoiceAmount)} · Card processing fee {money(fee.fee)} · Total {money(fee.total)}
                   </small>
                 )}
+                {fee && showFees && (
+                  <small>
+                    Includes {money(fee.fee)} card fee · client paid {money(fee.total)}
+                  </small>
+                )}
                 {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
+                {paymentAction?.(p)}
               </li>
               );
             })}
           </ul>
         </section>
       )}
-      {actions && <div className="bl-invoice-actions">{actions}</div>}
+      {!actionsFirst && actionBar}
       {isTest && <p className="bl-fineprint">{testNote(invoice)}</p>}
     </article>
   );
