@@ -1,3 +1,9 @@
+# Wave 2 race modal: SB-092, SB-095, SB-096
+
+Before merge, the parent wave 1 branch was bd415603. After a squash-merge, git revert -m 1 <squash-sha> restores race stats as a separate dialog, the AI Race Briefing launch button, and barrier labels on track bias. Dashboard race URLs go back to having no track/race/date query. No schema or production data change.
+
+Rollback SHA: bd4156034b4ae72e32f28b0da60751657daa8271.
+
 # Wave 1 fold: SB-099, SB-105, SB-107
 
 This pull request holds the dashboard Invite card, the one Notifications page, and the unified context switcher. Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Invite card, notification pages, Stable workspace menu, Inventory label, and dashboard Latest information card. Old `/inventory`, `/workspace`, `/tracker`, `/workspace/virtual`, `/settings/notifications`, and `/account/registry-memberships` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
