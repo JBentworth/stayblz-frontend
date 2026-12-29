@@ -185,6 +185,35 @@ async function schemaPendingBody(res: Response): Promise<boolean> {
   }
 }
 
+const AI_UNAVAILABLE_CODES = new Set([
+  "ai_unavailable",
+  "stayblz_ai_unavailable",
+  "ai_not_configured",
+  "model_unconfigured",
+  "model_key_missing",
+]);
+
+/** A Stayblz AI 503 is a settled workflow answer, not a restarting server. */
+async function aiUnavailableBody(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return false;
+    const bag = data as Record<string, unknown>;
+    const code = String(bag.code ?? "").toLowerCase();
+    if (AI_UNAVAILABLE_CODES.has(code)) return true;
+    const details = bag.details;
+    const nested = details && typeof details === "object" ? String((details as Record<string, unknown>).code ?? "").toLowerCase() : "";
+    return AI_UNAVAILABLE_CODES.has(nested);
+  } catch {
+    return false;
+  }
+}
+
+async function settledUnavailable(res: Response): Promise<boolean> {
+  return (await schemaPendingBody(res)) || (await aiUnavailableBody(res));
+}
+
 function pause(ms: number, signal?: AbortSignal | null) {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -218,8 +247,8 @@ async function request<T>(
   const settle = tracksSlowRequest({ longPoll, background }) ? netStatus.track() : () => undefined;
   const again = async (failed?: Response) => {
     if (!quiet || quietPass > 0) return null;
-    // A 503 `schema_pending` is a settled answer (the tables are not there yet), not a restarting server.
-    if (failed && (await schemaPendingBody(failed))) return null;
+    // A 503 `schema_pending` or Stayblz AI unavailable is a settled answer, not a restarting server.
+    if (failed && (await settledUnavailable(failed))) return null;
     await pause(700, options.signal);
     return request<T>(path, { ...options, longPoll, timeoutMs, background: true }, renewed, 1);
   };
@@ -278,7 +307,7 @@ async function request<T>(
       } catch (retryError) {
         if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
       }
-      if (!quiet) netStatus.confirmDown();
+      if (!quiet && !(await settledUnavailable(res))) netStatus.confirmDown();
     } else if (!quiet) netStatus.reachable();
     if (
       res.status === 401 &&
