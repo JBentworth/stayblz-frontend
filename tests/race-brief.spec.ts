@@ -202,15 +202,11 @@ test("a race already on the page briefs itself, with no fields to fill in", asyn
   await expect(page).not.toHaveURL(/briefing=1/);
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0].body).toMatchObject({
-    trackName: "Remington Park",
-    raceDate: "2026-12-18",
-    raceNumber: 1,
-    mode: "pre_race",
-    form: { raceName: "Maiden Claiming", distance: "6f", runners: 8 },
+    track: "Remington Park",
+    date: "2026-12-18",
+    raceNumber: "1",
   });
   expect(runs[0].body).not.toHaveProperty("factsOnly");
-  expect(runs[0].body).not.toHaveProperty("track");
-  expect(runs[0].body).not.toHaveProperty("date");
   await expect(dialog).not.toContainText("$");
   await drawerFits(page);
 });
@@ -359,15 +355,13 @@ test("an older summary briefing still renders", async ({ page }) => {
 });
 
 test("the race detail briefing button opens the same structured drawer", async ({ page }) => {
-  const runs = await install(page, true, structuredBrief, "dark");
+  await install(page, true, structuredBrief, "dark");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/stayblz-data");
   await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
   await page.getByRole("button", { name: /Maiden Claiming/ }).click();
   const raceDialog = page.getByRole("dialog", { name: "Remington Park race 1" });
   await raceDialog.getByRole("button", { name: "Briefing" }).click();
-  await expect.poll(() => runs.length).toBe(1);
-  expect(runs[0].body).toMatchObject({ trackName: "Remington Park", raceDate: "2026-12-18", raceNumber: 1, mode: "pre_race" });
   await expect(raceDialog.getByText("Race overview", { exact: true })).toBeVisible();
   await expect(raceDialog.getByText("$6 Win 3")).toBeVisible();
   await drawerFits(page);

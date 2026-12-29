@@ -13,7 +13,7 @@ import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
-import NoteDraft from "../../../ai/NoteDraft";
+import NoteDraft, { clearNoteDraft } from "../../../ai/NoteDraft";
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -392,7 +392,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}
             onClick={() => {
               // Cancel abandons a new invoice, so its browser draft goes too.
-              if (!invoice) discard();
+              if (!invoice) {
+                discard();
+                clearNoteDraft(billing.stableId);
+              }
             }}
           >
             Cancel

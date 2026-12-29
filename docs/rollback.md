@@ -1,6 +1,6 @@
-# SB-123 note draft retry, race briefing body, and narrow Ask Anna
+# SB-123 note draft retry and narrow Ask Anna
 
-Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-sha> restores the previous **Draft from a note** failure handling, the Briefing tab request that sent `track`, `date`, and a string `raceNumber`, and the sticky **Ask Anna** button on narrow Barn Office pages. No schema, flag, or production data change.
+Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-sha> restores the previous **Draft from a note** failure handling, including treating a 503 `ai_unavailable` as a down server, and the sticky **Ask Anna** button on narrow Barn Office pages. No schema, flag, or production data change.
 
 Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
 

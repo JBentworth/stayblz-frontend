@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ApiError } from "../api";
+import { ApiError, friendly } from "../api";
+import { useWorkspace } from "../workspace";
 import { aiApi } from "./api";
 import { useAiOptional } from "./context";
 import {
@@ -12,21 +13,32 @@ import {
   type AiLine,
 } from "./contract";
 import { AI_METHODS, AI_UNLOCK } from "./homes";
+import { clearNoteDraft, readNoteDraft, writeNoteDraft } from "./noteDraftMemory";
 import UsageMeter from "./UsageMeter";
 import { usageNearLimit } from "./usageNearLimit";
 import "./ai.css";
 
 const DRAFT_FAILED = "Stayblz AI couldn't finish that. Try again.";
+const AI_CODES = new Set(["ai_unavailable", "stayblz_ai_unavailable", "ai_not_configured", "model_unconfigured", "model_key_missing"]);
+
+function serverText(reason: ApiError): string {
+  const message = typeof reason.details.message === "string" ? reason.details.message.trim() : "";
+  const error = typeof reason.details.error === "string" ? reason.details.error.trim() : "";
+  return message || error;
+}
 
 function draftFailure(reason: unknown): { pay: boolean; text: string } {
   if (paymentRequired(reason)) {
     return { pay: true, text: "Add a card or bank account before Stayblz AI can draft this. The invoice stays as you left it." };
   }
   if (reason instanceof ApiError) {
-    const message = typeof reason.details.message === "string" ? reason.details.message.trim() : "";
-    const error = typeof reason.details.error === "string" ? reason.details.error.trim() : "";
-    if (message) return { pay: false, text: message };
-    if (error) return { pay: false, text: error };
+    const code = String(reason.code ?? reason.details.code ?? "").toLowerCase();
+    const text = serverText(reason);
+    if (AI_CODES.has(code) && text) return { pay: false, text };
+    if (reason.status >= 400 && reason.status < 500 && text) return { pay: false, text };
+    if (reason.status === 503 || reason.status === 502 || reason.status === 504) return { pay: false, text: friendly.starting };
+    if (reason.status >= 500) return { pay: false, text: friendly.server };
+    if (reason.message.trim()) return { pay: false, text: reason.message };
   }
   if (isMissingRoute(reason)) return { pay: false, text: MISSING_WORKFLOW_COPY };
   if (reason instanceof Error && reason.message.trim()) return { pay: false, text: reason.message };
@@ -42,28 +54,32 @@ export default function NoteDraft({
   onLines: (lines: AiLine[]) => void;
 }) {
   const ai = useAiOptional();
+  const { active } = useWorkspace();
+  const workspaceId = active?.id ?? "";
+  const saved = readNoteDraft(workspaceId);
   const seenLive = useRef(false);
-  const [open, setOpen] = useState(openByDefault);
-  const [note, setNote] = useState("");
+  const [open, setOpen] = useState(saved?.open ?? openByDefault);
+  const [note, setNote] = useState(saved?.note ?? "");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState("");
-  const [payLink, setPayLink] = useState(false);
+  const [error, setError] = useState(saved?.error ?? "");
+  const [payLink, setPayLink] = useState(saved?.payLink ?? false);
   const entitled = hasSuite(ai?.status ?? null);
   if (ai?.live === true) seenLive.current = true;
+
+  useEffect(() => {
+    writeNoteDraft(workspaceId, { note, error, payLink, open });
+  }, [workspaceId, note, error, payLink, open]);
 
   async function draft() {
     const text = note.trim();
     if (!text || busy || !entitled) return;
     if (ai?.status?.configured === false) {
       setPayLink(false);
-      setPending("");
       setError(UNCONFIGURED_COPY);
       return;
     }
     setBusy(true);
     setError("");
-    setPending("");
     setPayLink(false);
     try {
       const next = await aiApi.run("note-to-invoice", { note: text, source: "barn-office" });
@@ -73,6 +89,8 @@ export default function NoteDraft({
       } else {
         onLines(next.lines);
         setNote("");
+        setError("");
+        clearNoteDraft(workspaceId);
       }
     } catch (reason) {
       const failed = draftFailure(reason);
@@ -127,7 +145,8 @@ export default function NoteDraft({
           Unlock Stayblz AI to draft this. Nothing was generated. <Link to={AI_UNLOCK}>Open billing</Link>
         </p>
       )}
-      {pending ? <p className="ai-status" role="status">{pending}</p> : null}
     </section>
   );
 }
+
+export { clearNoteDraft };

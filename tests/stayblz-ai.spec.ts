@@ -258,7 +258,7 @@ test("a failed note draft keeps the working note, shows an inline error, and lea
   await page.route("**/api/ai/note-to-invoice", (route) => {
     attempts += 1;
     if (attempts === 1) {
-      return route.fulfill({ status: 503, json: { code: "ai_unavailable", message: "Stayblz AI couldn't finish that. Try again." } });
+      return route.fulfill({ status: 503, json: { code: "ai_unavailable", error: "Stayblz AI couldn't finish that. Try again." } });
     }
     return route.fulfill({ json: { lines: [{ description: "Board", quantity: 1, unitPriceCents: 9500 }], usage: runUsage } });
   });
@@ -281,6 +281,56 @@ test("a failed note draft keeps the working note, shows an inline error, and lea
   await expect(page.getByRole("textbox", { name: "Description" }).first()).toHaveValue("Already typed");
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("");
   await expect(alert).toHaveCount(0);
+});
+
+test("a 503 ai_unavailable does not mark Stayblz unreachable or drop the note after a remount", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/health", (route) => route.fulfill({ status: 503, json: { ok: false } }));
+  await page.route("**/api/workspaces", (route) =>
+    route.fulfill({
+      json: {
+        stables: [
+          { id: "stable-1", name: "Sample Barn", role: "owner" },
+          { id: "stable-2", name: "Other Barn", role: "owner" },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  await page.route("**/api/ai/note-to-invoice", (route) =>
+    route.fulfill({ status: 503, json: { code: "ai_unavailable", error: "Stayblz AI couldn't finish that. Try again." } }),
+  );
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await page.getByRole("textbox", { name: "Working note" }).fill("Board for two days");
+  await page.getByRole("button", { name: "Add lines" }).click();
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+  await page.waitForTimeout(5000);
+  await expect(page.getByText("Can't reach Stayblz")).toHaveCount(0);
+  await page.getByRole("button", { name: /Current context, Sample Barn/ }).click();
+  await page.getByRole("option", { name: "Other Barn" }).click();
+  await expect(page.getByRole("button", { name: /Current context, Other Barn/ })).toBeVisible();
+  await page.getByRole("button", { name: /Current context, Other Barn/ }).click();
+  await page.getByRole("option", { name: "Sample Barn" }).click();
+  await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+});
+
+test("a generic 503 does not show the raw server error on the note draft", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  await page.route("**/api/health", (route) => route.fulfill({ json: { ok: true } }));
+  await page.route("**/api/ai/note-to-invoice", (route) => route.fulfill({ status: 503, json: { error: "database exploded" } }));
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await page.getByRole("textbox", { name: "Working note" }).fill("Board for two days");
+  await page.getByRole("button", { name: "Add lines" }).click();
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/isn't answering right now/);
+  await expect(page.getByText("database exploded")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
 });
 
 test("a workspace name change while the invoice loads does not reset the form", async ({ page }) => {

@@ -2031,6 +2031,12 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   body:has(.ai-orb) .bl-page .bl-invoices tbody tr {
     padding-right: 72px;
   }
+  body:has(.ai-orb) .bl-page section[aria-labelledby="sb-owners-h"] .bl-list > li {
+    padding-right: 72px;
+  }
+  body:has(.ai-orb) .bl-page section[aria-labelledby="sb-owners-h"] .bl-list {
+    padding-bottom: 72px;
+  }
 }
 
 /* SB-083: "Send invoice by text" when the client has no phone number. */

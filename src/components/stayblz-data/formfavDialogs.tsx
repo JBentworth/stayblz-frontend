@@ -14,7 +14,6 @@ import { aiApi } from "../../ai/api";
 import { useAiOptional } from "../../ai/context";
 import { briefingHasVisibleContent, hasSuite, type AiResult } from "../../ai/contract";
 import { AI_UNLOCK } from "../../ai/homes";
-import { raceBriefingBody, raceContext } from "../../ai/raceBrief";
 import { RaceBriefDisclosure, RaceBriefView } from "../../ai/ResultActions";
 import { RunnerCards } from "./runnerSheet";
 import { raceConditions } from "./meetingSearch";
@@ -297,22 +296,18 @@ function RaceDialogBody({
     }
     setBriefBusy(true);
     setBriefError("");
-    const context = raceContext({
-      horse: briefingHorse,
+    const body = {
+      ...(briefingHorse ? { horse: briefingHorse } : {}),
       race: form.raceName ?? "",
       raceNumber: String(where.race),
-      track: form.track ?? "",
+      track: form.track ?? where.track,
       date: where.date,
       distance: form.distance ?? "",
       raceClass: form.raceClass ?? "",
       surface: raceSurface(form) ?? "",
       runners: form.numberOfRunners != null ? String(form.numberOfRunners) : "",
-    });
-    if (!context) {
-      setBriefError("This race is missing the track, date, or race number Stayblz AI needs.");
-      return;
-    }
-    const body = raceBriefingBody(context);
+      source: "entries-results",
+    };
     const key = JSON.stringify(body);
     const pending = briefLoads.get(key) ?? aiApi.run("race-briefing", body);
     briefLoads.set(key, pending);
