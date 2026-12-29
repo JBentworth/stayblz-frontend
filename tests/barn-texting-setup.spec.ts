@@ -1,0 +1,81 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const STABLE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CLIENT = "c1111111-1111-4111-8111-111111111111";
+
+async function mock(page: Page, { from = null as string | null, smsStatus = 409 as number } = {}) {
+  const created: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/api/auth/me" || path === "/api/auth/session") return json({ user: { id: "m", username: "m", displayName: "Owner", role: "member", email: "m@example.test" }, passSeconds: 3600 });
+    if (path === "/api/features") return json({ sms: true });
+    if (path === "/api/workspaces") return json({ stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] });
+    if (path === "/api/workspace/billing/overview") return json({ role: "owner", stableName: "Supreme Q Racing", merchant: { status: "active", charges_enabled: true, accept_card: true, accept_bank: true }, settings: {} });
+    if (path === "/api/workspace/billing/clients") return json({ clients: [{ id: CLIENT, name: "Savannah Canales", email: "savannah@example.test", phone: "5055550100" }] });
+    if (path === "/api/workspace/billing/horses") return json({ horses: [] });
+    if (path === "/api/workspace/billing/sms/usage" || path === "/api/workspace/billing/sms/number") return json({ sms: true, from, priceCentsPerSegment: 5, month: { messages: 0, segments: 0, billedCents: 0 } });
+    if (path === "/api/workspace/billing/feature-consents" && req.method() === "GET") {
+      return json({
+        hasPaymentMethod: true,
+        features: [{ featureKey: "sms", title: "Stayblz Texting", description: "Text from the barn.", priceSummary: "Stayblz Texting — $0.05 per text segment", priceCents: 5, billingUnit: "per_segment", termsVersion: "2026-12-17", approved: true, acceptedAt: "2026-12-26T12:00:00Z", acceptedByUserId: "m" }],
+      });
+    }
+    if (path === "/api/workspace/billing/sms/number/provision" && req.method() === "POST") return json({ from: "+16072289032", reused: true, purchased: false, campaignStatus: "assigned" }, 201);
+    if (path === "/api/workspace/billing/invoices" && req.method() === "POST") {
+      created.push("create");
+      return json({ invoice: { id: "inv-1", status: "draft" } }, 201);
+    }
+    if (path.endsWith("/sms") && req.method() === "POST") return json({ error: "No dedicated texting number is assigned to this barn yet.", code: "SMS_NUMBER_REQUIRED" }, smsStatus);
+    return json({});
+  });
+  return created;
+}
+
+test("Send invoice by text opens setup and does not ask for a card when the barn has no number", async ({ page }) => {
+  const created = await mock(page, { from: null });
+  await page.goto("/workspace/billing/invoices/new");
+  await page.getByLabel("Bill to").selectOption(CLIENT);
+  await page.getByLabel("Description").fill("Half a hay bill");
+  await page.getByLabel("Price ($)").fill("40.00");
+  await page.getByRole("button", { name: "Send invoice by text" }).click();
+  await page.getByRole("button", { name: "Send invoice by text" }).last().click();
+  await expect(page.getByRole("heading", { name: "Barn texting" })).toBeVisible();
+  await expect(page.getByText("Add a card or bank account on file before sending a text.")).toHaveCount(0);
+  expect(created).toEqual([]);
+  await page.getByRole("link", { name: "Back to the invoice" }).click();
+  await expect(page.getByLabel("Description")).toHaveValue("Half a hay bill");
+});
+
+test("a barn owner can turn on texting after approving the segment price", async ({ page }) => {
+  await mock(page, { from: null });
+  await page.goto("/workspace/billing/texting");
+  await expect(page.locator(".txt-price")).toHaveText("Stayblz Texting — $0.05 per text segment");
+  const turnOn = page.getByRole("button", { name: "Turn on texting" });
+  await expect(turnOn).toBeDisabled();
+  await page.getByRole("checkbox").click();
+  await turnOn.click();
+  await expect(page.getByText("Texting is on from +16072289032.")).toBeVisible();
+});
+
+test("admin texting page assigns an owned number", async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/api/auth/me" || path === "/api/auth/session") return json({ user: { id: "a", username: "a", displayName: "Admin", role: "admin", email: "a@example.test" }, passSeconds: 3600 });
+    if (path === "/api/features") return json({ sms: true });
+    if (path === "/api/workspaces") return json({ stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] });
+    if (path === "/api/admin/sms/numbers") return json({ numbers: [{ from: "+16072289032", stableId: null, assigned: false }] });
+    if (path === "/api/admin/stables") return json({ stables: [{ id: STABLE, name: "Supreme Q Racing" }] });
+    if (path === `/api/admin/sms/stables/${STABLE}` && route.request().method() === "PUT") return json({ from: "+16072289032" });
+    return json({});
+  });
+  await page.goto("/admin/sms");
+  await page.getByRole("button", { name: "Choose a barn" }).click();
+  await page.getByRole("option", { name: "Supreme Q Racing" }).click();
+  await page.getByRole("button", { name: "Choose an unassigned number" }).click();
+  await page.getByRole("option", { name: "+16072289032" }).click();
+  await page.getByRole("button", { name: "Assign number" }).click();
+  await expect(page.getByText("Assigned +16072289032.")).toBeVisible();
+});

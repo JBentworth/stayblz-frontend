@@ -7,7 +7,7 @@ import ClientDialog from "./ClientDialog";
 import { useStableBilling } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
-import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import SmsNotice, { SmsPayLink, smsBlock, smsNeedsNumber } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 
 /**
@@ -121,6 +121,10 @@ export default function ClientDetail({ id }: { id: string }) {
                   void texts.reload();
                 })
                 .catch((caught) => {
+                  if (smsNeedsNumber(caught)) {
+                    navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent(`/workspace/billing/clients/${id}`)}`);
+                    return;
+                  }
                   if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
                   setError(caught instanceof Error ? caught.message : "The text could not be sent.");
                 })

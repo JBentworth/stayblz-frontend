@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ApiError } from "../../../api";
 import { runPaidAction } from "../PaymentMethodRequired";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
@@ -6,7 +7,7 @@ import { money } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling, type CollectionChase, type CollectionSettings } from "./stableBillingApi";
-import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import SmsNotice, { SmsPayLink, smsBlock, smsNeedsNumber } from "./SmsNotice";
 
 const BUCKETS = [
   { id: "current", label: "Current" },
@@ -41,6 +42,7 @@ function Toggle({ pressed, label, onClick }: { pressed: boolean; label: string; 
 }
 
 export default function Collections() {
+  const navigate = useNavigate();
   const billing = useStableBilling();
   const flags = useFeatures();
   const board = useLoad(() => billing.collections(), [billing]);
@@ -206,6 +208,10 @@ export default function Collections() {
                 setNotice(channel === "sms" && flags.sms ? `Text saved for ${selected.clientName}.` : `Reminder saved for ${selected.clientName}.`);
                 await board.reload();
               } catch (caught) {
+                if (smsNeedsNumber(caught)) {
+                  navigate("/workspace/billing/texting?returnTo=" + encodeURIComponent("/workspace/billing"));
+                  return;
+                }
                 if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
                 throw caught;
               }

@@ -11,7 +11,7 @@ import { paymentsReady, useStableBilling, type Client, type HorseOwners, type Li
 import { invoiceDraftIsEmpty } from "./invoiceDraft";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
-import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import SmsNotice, { SmsPayLink, smsBlock, smsNeedsNumber } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
 import NoteDraft, { clearNoteDraft } from "../../../ai/NoteDraft";
 
@@ -54,6 +54,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   const saving = useRef(false);
   const [error, setError] = useState("");
   const [needPay, setNeedPay] = useState(false);
+  const heldInvoice = useRef<string | null>(invoice?.id ?? null);
   const [payTouched, setPayTouched] = useState(false);
   const onlineReady = overview.data ? paymentsReady(overview.data.merchant) : null;
 
@@ -429,6 +430,11 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 const ok = await confirm({ title: `Text this invoice to ${who?.name ?? "the client"}?`, message: "The invoice is sent, then a text goes to their phone with the amount and pay link.", confirmLabel: "Send invoice by text" });
                 if (!ok) return;
                 if (!(await texting.ensure())) return;
+                const sending = await billing.smsNumber().catch(() => ({ from: null as string | null }));
+                if (!sending.from) {
+                  navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent("/workspace/billing/invoices/new")}`);
+                  return;
+                }
                 saving.current = true;
                 setBusy(true);
                 setError("");
@@ -440,7 +446,9 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                     setError(e instanceof Error ? e.message : "Check the invoice.");
                     return;
                   }
-                  let saved = invoice ? (await billing.saveInvoice(invoice.id, b)).invoice : (await billing.createInvoice(b)).invoice;
+                  const existingId = heldInvoice.current ?? invoice?.id ?? null;
+                  let saved = existingId ? (await billing.saveInvoice(existingId, b).catch(async () => billing.invoice(existingId))).invoice : (await billing.createInvoice(b)).invoice;
+                  heldInvoice.current = saved.id;
                   if (!invoice) {
                     discard();
                     clearNoteDraft(draftKey);
@@ -450,8 +458,13 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                   if (onSaved) onSaved(saved);
                   else navigate(`/workspace/billing/invoices/${saved.id}`, { replace: true });
                 } catch (e) {
+                  if (smsNeedsNumber(e)) {
+                    navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent(heldInvoice.current ? `/workspace/billing/invoices/${heldInvoice.current}` : "/workspace/billing/invoices/new")}`);
+                    return;
+                  }
                   if (smsBlock(e) || (e instanceof ApiError && e.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
                   setError(e instanceof Error ? e.message : "The text could not be sent.");
+                  if (heldInvoice.current) navigate(`/workspace/billing/invoices/${heldInvoice.current}`, { replace: true, state: { smsError: e instanceof Error ? e.message : "The text could not be sent." } });
                 } finally {
                   saving.current = false;
                   setBusy(false);

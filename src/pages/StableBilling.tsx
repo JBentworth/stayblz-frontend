@@ -18,6 +18,7 @@ import StableSetup from "../components/billing/stable/StableSetup";
 import BankProfit from "../components/billing/stable/BankProfit";
 import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
+import TextingSetup from "../components/billing/stable/TextingSetup";
 import HorseStatement from "./HorseStatement";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
@@ -31,6 +32,7 @@ const SECTIONS = [
   { to: "/workspace/billing/charges", label: "Charges", highlight: "charges" },
   { to: "/workspace/billing/payouts", label: "Payouts", highlight: "payouts" },
   { to: "/workspace/billing/settings", label: "Settings", highlight: "settings" },
+  { to: "/workspace/billing/texting", label: "Texting", highlight: "texting" },
 ];
 
 function BooksSkeleton() {
@@ -71,6 +73,7 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/charges")) return "Charges";
   if (pathname.startsWith("/workspace/billing/payouts")) return "Payouts";
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
+  if (pathname.startsWith("/workspace/billing/texting")) return "Texting";
   if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
   if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
   return "Barn billing";
@@ -88,7 +91,10 @@ export default function StableBilling() {
   const billing = useStableBilling();
   const flags = useFeatures();
   const bankOn = flags.bankLink;
-  const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Bank & profitability" }] : SECTIONS;
+  const sections = [
+    ...SECTIONS.filter((section) => section.to !== "/workspace/billing/texting" || flags.sms),
+    ...(bankOn ? [{ to: "/workspace/billing/bank", label: "Bank & profitability" }] : []),
+  ];
   const allowed = active?.role === "owner" || active?.role === "manager";
   const overviewKey = billingOverviewVisitKey(billing.stableId);
   const overview = useLoad(
@@ -188,6 +194,7 @@ export default function StableBilling() {
           }
         />
         <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
+        <Route path="texting" element={<TextingSetup />} />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}

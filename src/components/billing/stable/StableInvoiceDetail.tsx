@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../../../api";
 import { useConfirm } from "../../ui/Confirm";
 import InvoiceView from "../InvoiceView";
@@ -11,7 +11,7 @@ import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import PaymentsNotice from "./PaymentsNotice";
 import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
-import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import SmsNotice, { SmsPayLink, smsBlock, smsNeedsNumber } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { fmtDateTime } from "../../../appTime";
 
@@ -43,6 +43,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const texting = usePaidFeature("sms");
   const confirm = useConfirm();
   const navigate = useNavigate();
+  const location = useLocation();
   const inv = useLoad(() => billing.invoice(id).then((r) => r.invoice), [billing, id]);
   const [editing, setEditing] = useState(false);
   const [taking, setTaking] = useState(false);
@@ -128,6 +129,9 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
       <SmsPayLink show={needPay} />
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
+      {!error && typeof (location.state as { smsError?: string } | null)?.smsError === "string" && (
+        <p className="bl-error" role="alert">{(location.state as { smsError: string }).smsError}</p>
+      )}
       {(invoice.status === "draft" || invoice.status === "open") && <PaymentsNotice merchant={merchant} role={role} known={merchant !== undefined} />}
       <InvoiceView
         invoice={invoice}
@@ -183,6 +187,10 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                       try {
                         await billing.sendInvoiceSms(invoice.id);
                       } catch (e) {
+                        if (smsNeedsNumber(e)) {
+                          navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent(`/workspace/billing/invoices/${invoice.id}`)}`);
+                          return;
+                        }
                         if (smsBlock(e)) setNeedPay(true);
                         throw e;
                       }

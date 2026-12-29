@@ -102,6 +102,7 @@ const UpdatesAdmin = page(() => import("./pages/admin/UpdatesAdmin"));
 const RacingAdmin = page(() => import("./pages/admin/RacingAdmin"));
 const RaceDayEditor = page(() => import("./pages/admin/RaceDayEditor"));
 const BillingAdmin = page(() => import("./pages/admin/BillingAdmin"));
+const SmsAdmin = page(() => import("./pages/admin/SmsAdmin"));
 const CarePage = page(() => import("./care/CarePage"));
 const InvitesPage = page(() => import("./care/InvitesPage"));
 const InvitePage = page(() => import("./care/InvitePage"));
@@ -675,6 +676,7 @@ export default function App() {
             <Route path="/admin/racing" element={<RacingAdmin />} />
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
+            <Route path="/admin/sms" element={<SmsAdmin />} />
             <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
             <Route path="/admin/hip-ai-paywall" element={<HipAiPaywallAdmin />} />
             <Route path="/admin/ai-usage" element={<AiUsageAdmin />} />

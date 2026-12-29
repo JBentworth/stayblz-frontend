@@ -6,7 +6,11 @@ import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 
 export function smsBlock(error: unknown) {
-  return error instanceof ApiError && (error.code === "PAYMENT_METHOD_REQUIRED" || error.code === "SMS_NUMBER_REQUIRED");
+  return error instanceof ApiError && error.code === "PAYMENT_METHOD_REQUIRED";
+}
+
+export function smsNeedsNumber(error: unknown) {
+  return error instanceof ApiError && error.code === "SMS_NUMBER_REQUIRED";
 }
 
 /** Stayblz messaging usage. Hidden unless the sms flag is on. */
@@ -15,7 +19,13 @@ export default function SmsNotice() {
   const billing = useStableBilling();
   const usage = useLoad(() => (flags.sms ? billing.smsUsage() : Promise.resolve(null)), [billing, flags.sms]);
   if (!flags.sms) return null;
-  if (usage.data && !usage.data.from) return null;
+  if (usage.data && !usage.data.from) {
+    return (
+      <p className="bl-hint sms-note">
+        This barn has no texting number yet. <Link to="/workspace/billing/texting">Turn on texting</Link>
+      </p>
+    );
+  }
   const price = ((usage.data?.priceCentsPerSegment ?? 5) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   const month = usage.data?.month;
   return (

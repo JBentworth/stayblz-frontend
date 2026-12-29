@@ -329,6 +329,8 @@ export function useStableBilling() {
       collectionDraft: (body: { clientId: string; tone: string }) => post<CollectionDraft>("/collections/draft", body),
       collectionSend: (body: { clientId: string; body: string; channel?: "email" | "sms" }) => post<{ sent: boolean; channel: string; sms: boolean }>("/collections/send", body),
       smsUsage: () => get<SmsUsage>("/sms/usage"),
+      smsNumber: () => get<{ from: string | null; priceCentsPerSegment: number }>("/sms/number"),
+      provisionSmsNumber: () => post<{ from: string; reused: boolean; purchased: boolean; campaignStatus: string | null; campaignError?: string }>("/sms/number/provision", {}),
       clientSms: (id: string) => get<ClientSms>(`/clients/${id}/sms`),
       sendClientSms: (id: string, body: string) => post<{ id: string; billedCents: number }>(`/clients/${id}/sms`, { body }),
       sendInvoiceSms: (id: string) => post<{ id: string; segments: number; billedCents: number; from: string }>(`/invoices/${id}/sms`, {}),
