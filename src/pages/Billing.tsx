@@ -76,8 +76,8 @@ export default function Billing() {
       <header className="bl-head">
         <div>
           <span className="bl-kicker">ACCOUNT</span>
-          <h1>Billing</h1>
-          <p>Your plans, bills from your stable, cards and receipts.</p>
+          <h1>My bills & plans</h1>
+          <p>Your Stayblz plans, bills from a barn, cards and receipts. Barn invoices you send live in <Link to="/workspace/billing">Barn billing</Link>.</p>
         </div>
         {canUse(user, "admin") && (
           <div className="bl-head-actions">

@@ -211,7 +211,7 @@ export default function QuickbooksImport() {
 
   return (
     <section className="bl-card gx-glass qb-import" aria-labelledby="qb-import-h">
-      <h2 id="qb-import-h">Move over from QuickBooks or Google Sheets</h2>
+      <h2 id="quickbooks">Move over from QuickBooks or Google Sheets</h2>
       <p className="bl-muted">
         Upload a QuickBooks Desktop export, a CSV or Excel file, or paste rows from Google Sheets. Stayblz never asks for your
         QuickBooks password. Imported invoices stay in Barn Office until you approve a send.

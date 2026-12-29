@@ -81,7 +81,7 @@ test("Billing is in the Support menu; the old Subscription address opens Plans w
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Billing", exact: true }).click();
   await expect(page).toHaveURL(/\/billing$/);
-  await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My bills & plans", level: 1 })).toBeVisible();
   await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your plans" })).toBeVisible();
   await expect(page.getByText("STAYBLZ TV is free for every member.")).toBeVisible();
@@ -280,11 +280,17 @@ test("Barn office: members are told it's for owners and managers; a manager sees
   });
   await page.goto("/workspace/billing");
   await expect(page.getByText(/is for its owner and managers/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Billing sections" })).toHaveCount(0);
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Barn office" })).toHaveCount(0);
   role = "manager";
+  await page.evaluate(() => {
+    sessionStorage.clear();
+    localStorage.removeItem("stayblz.stables.m");
+  });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Billing sections" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("heading", { name: "Barn billing", level: 1 })).toBeVisible();
   // Clients is the second tab, right after Overview (user, 2026-12-01).
   await expect(page.getByRole("navigation", { name: "Billing sections" }).getByRole("link")).toHaveText([
     "Overview",
@@ -403,7 +409,7 @@ test("phone 320px dark: Billing fits, sections scroll inside, and the menu has B
   await signedIn(page, { theme: "dark", handle: (p, r) => (p === "/api/billing/overview" ? (r.fulfill({ json: overview({ methods: [CARD] }) }), true) : false) });
   for (const path of ["/billing", "/billing/plans", "/billing/methods"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My bills & plans", level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
   await page.getByRole("button", { name: "Open menu" }).click();
