@@ -234,6 +234,35 @@ test("note to invoice shows the line price and saves a draft without sending", a
   expect(posts[0].body).toMatchObject({ memo: "Thank you", lines: [{ description: "Board" }] });
 });
 
+test("drafted invoice lines keep the backend category instead of Training / day rate", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  await page.route("**/api/ai/note-to-invoice", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { description: "Board", quantity: 1, unitPriceCents: 9500, category: "board" },
+          { description: "Grooming", quantity: 1, unitPriceCents: 2000, category: "grooming" },
+          { description: "Refund", quantity: 1, unitPriceCents: -2500, category: "credit" },
+        ],
+        usage: runUsage,
+      },
+    }),
+  );
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await page.getByRole("textbox", { name: "Working note" }).fill("Board, grooming, and a refund");
+  await page.getByRole("button", { name: "Add lines" }).click();
+  const types = page.getByLabel("Type");
+  await expect(types).toHaveCount(3);
+  await expect(types.nth(0)).toHaveValue("board");
+  await expect(types.nth(1)).toHaveValue("other");
+  await expect(types.nth(2)).toHaveValue("credit");
+  await expect(page.locator(".bl-line-row").nth(2).getByLabel("Credit ($)")).toHaveValue("25.00");
+});
+
 test("the invoices list opens a new invoice with the note draft open", async ({ page }) => {
   await install(page, "suite");
   await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
