@@ -1023,6 +1023,18 @@
   gap: 8px;
   flex-basis: 100%;
 }
+.bl-edit-blocked {
+  flex-basis: 100%;
+  margin: 0;
+}
+.bl-locked-client {
+  margin: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--gx-text);
+}
 .bl-invoice-rare .btn {
   opacity: 0.86;
 }

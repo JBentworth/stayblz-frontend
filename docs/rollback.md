@@ -1,3 +1,9 @@
+# Barn Office sent-invoice edit
+
+Before merge, main was fbc6b967. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, the draft send confirmation that says sent invoices can't be edited, and pay pages that do not refresh on `409 invoice_changed`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
+
+Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+
 # Barn Office invoice import guide
 
 Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.

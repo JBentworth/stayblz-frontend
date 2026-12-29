@@ -18,6 +18,8 @@ import { cardPayload } from "../components/billing/TestCardFields";
 import "./landing.css";
 import "../components/billing/billing.css";
 
+const INVOICE_CHANGED_PAY = "This invoice changed. The new total is shown. Check it and pay again.";
+
 /**
  * A stable's pay link (/pay/<token>): anyone with the link can see and pay that one bill, no account needed.
  * Signed in, saved cards can be used too. Inside the app when signed in, a public page otherwise.
@@ -121,7 +123,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     };
     // quotePayment closes over token and feeOffered.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feeOffered, user, choice, overview, token]);
+  }, [feeOffered, user, choice, overview, token, invoice?.due]);
 
   // Test card fields can quote as soon as the typed card is complete. Hosted fields quote when Stripe says the card is complete.
   useEffect(() => {
@@ -147,7 +149,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feeOffered, user, choice, card, token, processor.provider]);
+  }, [feeOffered, user, choice, card, token, processor.provider, invoice?.due]);
 
   function clearQuote() {
     setQuote(null);
@@ -262,8 +264,14 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     } catch (e) {
       if (e instanceof FieldsError) setField(e.field);
       if (!unknownOutcome(e)) key.current = newKey();
-      setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: reload this page in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
-      if (e instanceof ApiError && e.status === 402) void load();
+      if (e instanceof ApiError && e.code === "invoice_changed") {
+        await load();
+        setError(INVOICE_CHANGED_PAY);
+        return;
+      } else {
+        setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: reload this page in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
+        if (e instanceof ApiError && e.status === 402) void load();
+      }
     } finally {
       setBusy(false);
     }

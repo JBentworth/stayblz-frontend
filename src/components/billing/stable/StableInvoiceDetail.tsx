@@ -7,6 +7,8 @@ import PrintInvoice from "../PrintInvoice";
 import { dateText, money, type Invoice, type Payment } from "../billingApi";
 import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
+import SentInvoiceEditor from "./SentInvoiceEditor";
+import { canEditSentInvoice, draftSendEditSentence, quietEditBlockedReason } from "./invoiceEdit";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import PaymentsNotice from "./PaymentsNotice";
 import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } from "./stableBillingApi";
@@ -17,6 +19,7 @@ import { fmtDateTime, zoneDateInput } from "../../../appTime";
 
 const EVENT_WORDS: Record<string, string> = {
   "invoice.sent": "Sent",
+  "invoice.edited": "Edited",
   "invoice.voided": "Cancelled",
   "payment.succeeded": "Payment received",
   "payment.failed": "Payment failed",
@@ -102,6 +105,19 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
         }}
       />
     );
+  if (editing && invoice.status === "open" && canEditSentInvoice(invoice))
+    return (
+      <SentInvoiceEditor
+        invoice={invoice}
+        onCancel={() => setEditing(false)}
+        onSaved={(saved) => {
+          setEditing(false);
+          inv.setData(saved);
+          void inv.reload();
+          setNotice(`${saved.number ?? "Invoice"} was updated.`);
+        }}
+      />
+    );
 
   async function act(fn: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -181,7 +197,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
             {invoice.status === "draft" && (
               <>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={async () => {
-                  const ok = await confirm({ title: `Send ${money(invoice.total)} invoice to ${invoice.billTo?.name}?`, message: "It gets its number and a pay link. If this client has an email, Stayblz emails the invoice. Sent invoices can't be edited, only cancelled.", confirmLabel: "Send invoice" });
+                  const ok = await confirm({ title: `Send ${money(invoice.total)} invoice to ${invoice.billTo?.name}?`, message: `It gets its number and a pay link. If this client has an email, Stayblz emails the invoice.${draftSendEditSentence(invoice.canEdit)}`, confirmLabel: "Send invoice" });
                   if (!ok) return;
                   setBusy(true);
                   setError("");
@@ -250,6 +266,12 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     Copy pay link
                   </button>
                 )}
+                {canEditSentInvoice(invoice) && (
+                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setEditing(true)}>
+                    Edit
+                  </button>
+                )}
+                {quietEditBlockedReason(invoice) && <p className="bl-hint bl-edit-blocked">{quietEditBlockedReason(invoice)}</p>}
                 <div className="bl-invoice-rare">
                   <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
                     const ok = await confirm({ title: "Make a new pay link?", message: "The old link stops working. Use this if a link was sent to the wrong person.", confirmLabel: "New link" });
@@ -316,6 +338,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
             setNotice(m);
             void inv.reload();
           }}
+          onInvoiceChanged={() => void inv.reload()}
         />
       )}
       {refunding && (
