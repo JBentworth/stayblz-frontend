@@ -51,15 +51,8 @@ html[data-theme="dark"] .faq-intro h1 em {
   }
 }
 
-/* SB-119: the sticky public header is a floating bar with background: none, and its glass fill (.gx-glass) and the
-   category row's fill both need the missing --gx-* tokens, so on /faq and the legal pages scrolled text showed
-   through the header, the gap under it, and the phone category row. Paint the sticky header with the page colour. */
-:root .gx-public:has(.faq-index) .ld-header.pg-header {
-  background: var(--gx-bg, #eef2f9);
-}
-html[data-theme="dark"] .gx-public:has(.faq-index) .ld-header.pg-header {
-  background: var(--gx-bg, #08170f);
-}
+/* SB-119 painted the sticky header only on /faq and legal pages. SB-121 moved that solid page fill
+   onto every public header in public-glass.css. The phone category row still needs its own fill. */
 .faq-intro p {
   margin: 0;
   max-width: 60ch;
