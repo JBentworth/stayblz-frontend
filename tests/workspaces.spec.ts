@@ -104,7 +104,7 @@ test("regular users create a stable, manage horses, and lose write controls in m
   await expect(page.getByLabel("Active stable")).toHaveValue(stableId);
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Inventory", exact: true })
+    .getByRole("link", { name: "Horses", exact: true })
     .click();
   await page.getByRole("button", { name: "Add horse", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add a horse" });

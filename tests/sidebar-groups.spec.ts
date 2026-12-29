@@ -34,14 +34,15 @@ async function mockSignedIn(page: Page, opts: { nominations?: boolean; catalog?:
 const labelsIn = (root: ReturnType<Page["locator"]>) =>
   root.evaluate((nav) =>
     [...nav.children].map((el) => {
-      if (el.classList.contains("gx-workspace")) return "Stable workspace";
+      if (el.classList.contains("gx-context")) return "Context";
       const label = el.querySelector(":scope > .gx-label");
       return (label?.textContent || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
     }),
   );
 
 const expected = [
-  "Stable workspace",
+  "Context",
+  "Barn home",
   "Dashboard",
   "RACING",
   "Entries & Results",
@@ -49,8 +50,10 @@ const expected = [
   "Claim Game",
   "Racing Challenge",
   "MY BARN",
-  "My horses",
+  "Horses",
   "Barn office",
+  "Chat",
+  "Barn team",
   "Nominations",
   "Virtual Stayblz & notes",
   "BREEDING & SALES",
@@ -120,6 +123,6 @@ test("Barn office stays hidden in My barn for a stable member", async ({ page })
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByText("MY BARN", { exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Barn office" })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "My horses", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Horses", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Nominations", exact: true })).toBeVisible();
 });

@@ -5,7 +5,6 @@ import { money } from "../billing/billingApi";
 import type { Invoice } from "../billing/billingApi";
 import type { StableOverviewData } from "../billing/stable/stableBillingApi";
 import { useStableBilling } from "../billing/stable/stableBillingApi";
-import StableSwitcher from "../StableSwitcher";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi, type ScheduleItem } from "../../nominations/api";
 import { useWorkspace } from "../../workspace";
@@ -47,7 +46,7 @@ function hasTrainer(horse: BarnHorse) {
 
 /** The barn's live counts and the work that needs a person. Numbers come only from the APIs. */
 export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
-  const { active, stables, select } = useWorkspace();
+  const { active } = useWorkspace();
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
@@ -172,14 +171,6 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
             <span className="ws-role">{roleLabel(active.role)}</span>
           </div>
         </div>
-        {stables.length > 1 && (
-          <StableSwitcher
-            stables={stables}
-            activeId={active.id}
-            onSelect={select}
-            ariaLabel={`Barn on this page, ${active.name}`}
-          />
-        )}
       </header>
 
       <BarnOfficeCard />
@@ -187,7 +178,7 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
       <nav className="ws-actions" aria-label="Quick actions">
         {staff && <Link className="ws-action is-primary" to="/workspace/billing">Barn office</Link>}
         {staff && <Link className="ws-action" to="/workspace/billing/invoices/new">New invoice</Link>}
-        {staff && <Link className="ws-action" to="/workspace/billing/invoices">Record payment</Link>}
+        {staff && <Link className="ws-action" to="/workspace/billing/invoices?record=1">Record payment</Link>}
         {staff && <Link className="ws-action" to="/workspace/billing/clients">Clients</Link>}
         {staff ? <Link className="ws-action" to="/inventory?new=1">Add horse</Link> : <Link className="ws-action is-primary" to="/inventory">Horses</Link>}
         {flags.nominationsCalendar && <Link className="ws-action" to="/nominations">Nominations</Link>}

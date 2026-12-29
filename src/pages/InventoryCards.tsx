@@ -90,10 +90,12 @@ function moneyLabel(cents: number) {
 export default function InventoryCards({
   listVersion = 0,
   linkNotice = "",
+  myHorseCount = null,
   onLinkHorses,
 }: {
   listVersion?: number;
   linkNotice?: string;
+  myHorseCount?: number | null;
   onLinkHorses?: () => void;
 }) {
   const api = useStableApi();
@@ -172,8 +174,8 @@ export default function InventoryCards({
     <div className="cm sg-inventory-cards">
       <header className="page-head">
         <div className="eyebrow">Horse records</div>
-        <h1>Inventory</h1>
-        <p className="sub">Every horse in this stable, in the same cards as My horses.</p>
+        <h1>Horses</h1>
+        <p className="sub">Barn horses for this stable, in the same cards as My horses.</p>
       </header>
       <div className="sg-inventory-tools">
         <input
@@ -190,7 +192,7 @@ export default function InventoryCards({
             </button>
             {onLinkHorses && (
               <button type="button" className="cm-btn inventory-link" onClick={onLinkHorses}>
-                Link from My horses
+                {myHorseCount && myHorseCount > 0 ? `Link from your ${myHorseCount} horse${myHorseCount === 1 ? "" : "s"}` : "Link from My horses"}
               </button>
             )}
           </div>
@@ -227,7 +229,14 @@ export default function InventoryCards({
               </button>
             </>
           ) : (
-            <p>No horses registered yet.</p>
+            <>
+              <p>{myHorseCount && myHorseCount > 0 ? `No barn horses yet. Link from your ${myHorseCount} horse${myHorseCount === 1 ? "" : "s"}.` : "No horses registered yet."}</p>
+              {onLinkHorses && myHorseCount && myHorseCount > 0 ? (
+                <button type="button" className="cm-btn cm-btn-primary inventory-link" onClick={onLinkHorses}>
+                  Link from your {myHorseCount} horse{myHorseCount === 1 ? "" : "s"}
+                </button>
+              ) : null}
+            </>
           )}
         </div>
       ) : null}

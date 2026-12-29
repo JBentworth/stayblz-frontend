@@ -53,6 +53,7 @@ export default function Inventory() {
   const [linking, setLinking] = useState(false);
   const [linkNotice, setLinkNotice] = useState("");
   const [listVersion, setListVersion] = useState(0);
+  const [myHorseCount, setMyHorseCount] = useState<number | null>(null);
   useEffect(() => {
     if (params.get("new") !== "1" || !canManage) return;
     setAdding(true);
@@ -79,6 +80,16 @@ export default function Inventory() {
         rememberVisit(key, data.items);
       })
       .catch(() => undefined);
+    api
+      .get<unknown>("/api/inventory/my-horses", { signal: controller.signal, timeoutMs: 8000 })
+      .then((body) => {
+        if (controller.signal.aborted) return;
+        const rows = body && typeof body === "object" && Array.isArray((body as { horses?: unknown[] }).horses) ? (body as { horses: unknown[] }).horses : [];
+        setMyHorseCount(rows.length);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMyHorseCount(null);
+      });
     return () => controller.abort();
   }, [api, stable?.id, listVersion]);
   return (
@@ -86,9 +97,9 @@ export default function Inventory() {
       {!ready ? (
         <InventorySkeleton />
       ) : flags.stableInventoryCards ? (
-        <InventoryCards listVersion={listVersion} linkNotice={linkNotice} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
+        <InventoryCards listVersion={listVersion} linkNotice={linkNotice} myHorseCount={myHorseCount} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
       ) : (
-        <InventoryTable listVersion={listVersion} linkNotice={linkNotice} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
+        <InventoryTable listVersion={listVersion} linkNotice={linkNotice} myHorseCount={myHorseCount} onLinkHorses={canManage ? () => setLinking(true) : undefined} />
       )}
       {linking && (
         <LinkMyHorsesPicker
@@ -133,10 +144,12 @@ function InventorySkeleton() {
 function InventoryTable({
   listVersion = 0,
   linkNotice = "",
+  myHorseCount = null,
   onLinkHorses,
 }: {
   listVersion?: number;
   linkNotice?: string;
+  myHorseCount?: number | null;
   onLinkHorses?: () => void;
 }) {
   const api = useStableApi();
@@ -262,28 +275,27 @@ function InventoryTable({
     <div className="sg-page sg-inventory">
       <header className="page-head">
         <div className="eyebrow">Horse records</div>
-        <h1>Inventory</h1>
+        <h1>Horses</h1>
         <p className="sub">
-          Every horse registered to your operation — select a horse for full
-          details
+          Barn horses for this stable. Personal horses stay on My horses until you share them here.
         </p>
       </header>
 
-      {canManage && (
-        <div className="sg-inventory-actions">
-          <button
-            className="ws-button inventory-add"
-            onClick={() => setEditing("new")}
-          >
-            Add horse
-          </button>
-          {onLinkHorses && (
-            <button type="button" className="ws-button inventory-link" onClick={onLinkHorses}>
-              Link from My horses
-            </button>
-          )}
-        </div>
-      )}
+              {canManage && (
+                <div className="sg-inventory-actions">
+                  <button
+                    className="ws-button inventory-add"
+                    onClick={() => setEditing("new")}
+                  >
+                    Add horse
+                  </button>
+                  {onLinkHorses && (
+                    <button type="button" className="ws-button inventory-link" onClick={onLinkHorses}>
+                      {myHorseCount && myHorseCount > 0 ? `Link from your ${myHorseCount} horse${myHorseCount === 1 ? "" : "s"}` : "Link from My horses"}
+                    </button>
+                  )}
+                </div>
+              )}
       {linkNotice ? <p className="inv-link-notice" role="status">{linkNotice}</p> : null}
       {editing && (
         <HorseEditor
@@ -402,7 +414,9 @@ function InventoryTable({
                       {query.trim() || whose !== "all"
                         ? "No horses match your search"
                         : !items.length
-                          ? "No horses registered yet."
+                          ? myHorseCount && myHorseCount > 0
+                            ? `No barn horses yet. Link from your ${myHorseCount} horse${myHorseCount === 1 ? "" : "s"}.`
+                            : "No horses registered yet."
                           : "No horses in this view."}
                     </div>
                   </td>

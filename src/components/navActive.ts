@@ -7,6 +7,7 @@ const SECTIONS: Record<string, string[]> = {
   "/stayblz-data": ["/stayblz-data", "/entries", "/results", "/racing/days", "/racing/races"],
   "/nominations": ["/nominations"],
   "/account/horses": ["/account/horses", "/community/horses/"],
+  "/inventory": ["/inventory"],
   "/my-racing": ["/my-racing", "/following"],
   "/auctions": ["/auctions", "/auction/hips", "/auction/catalog", "/sale-catalogs"],
   "/community": ["/community", "/p/"],

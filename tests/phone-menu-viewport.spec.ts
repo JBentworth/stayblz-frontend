@@ -91,7 +91,7 @@ async function assertFullMenu(page: Page, width: number, height: number, label: 
 async function assertBelowBarnReachable(page: Page) {
   const menu = page.getByRole("dialog", { name: "Navigation" });
   await expect(menu.getByText("MY BARN", { exact: true })).toBeVisible();
-  await expect(menu.getByRole("link", { name: "My horses" })).toBeAttached();
+  await expect(menu.getByRole("link", { name: "Horses" })).toBeAttached();
   await menu.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect(menu.getByRole("link", { name: "Marketplace" })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Log out" })).toBeInViewport();
