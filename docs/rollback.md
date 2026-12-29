@@ -35,7 +35,6 @@ Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
 Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
 
 Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
-
 # Barn Office invoice import guide
 
 Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.
@@ -61,6 +60,12 @@ Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
 
+# Quiet owner invite on the public pay page
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet Join free invite. The dashboard My account check stays on `.gd-num`. Payment logic is unchanged. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+
 # SB-124 stacked invoice amounts and due label
 
 Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
@@ -79,6 +84,7 @@ Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-s
 
 
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
 
 # SB-110, SB-111, and SB-122 follow-up
 
@@ -115,6 +121,12 @@ Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
 This pull request holds #519, #520, and #518. Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Anna intro card, invoice header button, setup cards above KPIs, owner-invite client link, separate race stats dialog, AI Race Briefing launch button, barrier labels, and missing glass tokens on a direct login or stallion visit. No schema or production data change.
 
 Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Barn Office Overview, header, and invoice list
+
+Before merge, `main` was `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn billing header, cash-first Overview, and invoice list without search, URL filters, or draft names. QuickBooks import, invoice detail, the new invoice form, and Collections Autopilot stay as they were. No schema, flag, or production data change.
+
+Rollback SHA: `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`.
 
 # Store screenshot glass tokens, stallion location, and card spacing
 
@@ -299,9 +311,9 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 Added 2026-12-21. `/h/:id` shows the wide horse profile only when `GET /api/features` sends `horseProfile: true`. The API sets that only when `FEATURE_HORSE_PROFILE` is exactly `on`. A missing key keeps the current narrow preview. The same wide page is used for every `/h/:id` horse. Header stats follow stored finished starts. A scratch stays in race history as Scratched and is not counted as a start. A past entry with no stored finish says Result not on file and is not a start. Race history merges the same date, folded track, and race number. On a phone, a race field with no value is left out. At 1280 and 1440 the Replay column stays fully visible. Surface, track condition, and distance are separate groups, and each group says how many starts have that stored value. Claiming value is a short labeled summary, and a claiming record is labeled with the date that snapshot was saved. A race row shows a play button only when a stored single-race replay or chapter clip exists. Empty sales, workout, photo, and replay sections stay hidden. There is no schema in this app. To take the wide page down, turn `FEATURE_HORSE_PROFILE` off on the API or revert this pull request.
 
-If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay. Wave 2 barn office, race modal, store screenshots, and the public header from main stay. Wave 3 Claim Game, Stayblz AI, reproduction, Community, Messages, and the signed-out marketplace fix from main stay. SB-124 and SB-126 Barn office invoice and client layout from main stay. SB-123 Stayblz AI tools in context from main stay. SB-124 stacked invoice amounts from main stay. SB-123 note-draft retry and narrow Ask Anna from main stay. Drafted invoice line categories from main stay. Barn Office invoice detail phone layout from main stays. v0.45 phone and glass accents from main stay. Barn Office invoice import from main stays at `/workspace/billing/import`.
+If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay. Wave 2 barn office, race modal, store screenshots, and the public header from main stay. Wave 3 Claim Game, Stayblz AI, reproduction, Community, Messages, and the signed-out marketplace fix from main stay. SB-124 and SB-126 Barn office invoice and client layout from main stay. SB-123 Stayblz AI tools in context from main stay. SB-124 stacked invoice amounts from main stay. SB-123 note-draft retry and narrow Ask Anna from main stay. Drafted invoice line categories from main stay. Barn Office invoice detail phone layout from main stays. v0.45 phone and glass accents from main stay. Barn Office invoice import from main stays at `/workspace/billing/import`. Invoice pay links, invoice email, Barn Office Overview, and the quiet pay-page invite from main stay.
 
-Rollback SHA: `fbc6b9675d814b4251c3755daa526f00f3e9a4b7`.
+Rollback SHA: `1e4590ea3662629eeadf8e3a808ee9af698b2602`.
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 

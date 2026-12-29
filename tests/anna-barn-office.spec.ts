@@ -272,7 +272,7 @@ test("flags missing or false hide Ask Anna and the Anna panel", async ({ page })
   await openBarn(page, { features: {} });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask Anna", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ask Anna how" })).toHaveCount(0);
   await expect(page.locator(".anna-panel")).toHaveCount(0);
@@ -280,7 +280,7 @@ test("flags missing or false hide Ask Anna and the Anna panel", async ({ page })
 
   await openBarn(page, { features: { barnAssistant: false, FEATURE_BARN_ASSISTANT: "off" } });
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask Anna", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ask Anna how" })).toHaveCount(0);
   await expect(page.locator(".anna-panel")).toHaveCount(0);
@@ -373,8 +373,7 @@ test("QuickBooks import shows a review card before anything is written", async (
 test("quickbooksImport false hides the QuickBooks card", async ({ page }) => {
   await openBarn(page, { features: { barnAssistant: true, quickbooksImport: false } });
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
-  await page.getByText("Setup checklist", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Move invoices over" })).toHaveCount(0);
   await expect(page.locator(".qb-import")).toHaveCount(0);
@@ -454,7 +453,7 @@ test("setup flow, owner statement, and owner Anna render on desktop and phone", 
 test("barnAssistant false hides extras, owner Anna, and statements", async ({ page }) => {
   await openBarn(page, { features: { barnAssistant: false, quickbooksImport: true } });
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Day rates, bills, and late fees" })).toHaveCount(0);
   await page.goto("/workspace/billing/statements/h1111111-1111-4111-8111-111111111111");
   await expect(page).toHaveURL(/\/workspace\/billing$/);
@@ -466,7 +465,7 @@ test("barnAssistant false hides extras, owner Anna, and statements", async ({ pa
 test("extras writes show a confirm card, Cancel writes nothing, Confirm posts confirm true", async ({ page }) => {
   const seen = await openBarn(page);
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist", { exact: true }).click();
+  await page.getByText("Setup checklist").click();
   await expect(page.getByRole("heading", { name: "Day rates, bills, and late fees" })).toBeVisible();
 
   await expect(page.getByLabel("Default day rate ($)")).toHaveValue("95");

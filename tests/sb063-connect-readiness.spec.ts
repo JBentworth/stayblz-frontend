@@ -117,6 +117,7 @@ test("overview and payouts show Connected and payouts enabled", async ({ page })
   await signedIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   await expect(page.getByRole("heading", { name: "Stripe Connect & Payout Readiness" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await expect(page.getByText(/payouts to the barn bank are enabled/i)).toBeVisible();
@@ -134,6 +135,7 @@ test("overview and payouts show Connected and payouts enabled", async ({ page })
 test("overview and payouts show pending verification with Finish onboarding", async ({ page }) => {
   await signedIn(page, { merchant: merchant(supreme, { status: "pending", charges_enabled: false, payouts_enabled: false, payout: {}, requirements: ["Add a bank account"] }) });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   await expect(page.getByText("Setup incomplete or pending verification")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeVisible();
   await expect(page.getByText("Add a bank account")).toBeVisible();
@@ -153,6 +155,7 @@ test("overview and payouts show Not connected with Connect Stripe", async ({ pag
   await signedIn(page, { merchant: null });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   await expect(page.getByText("Not connected", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Connect Stripe" })).toHaveAttribute("href", "/workspace/billing/settings");
   await shot(page, "sb063-overview-disconnected-1280");
@@ -166,12 +169,14 @@ test("overview and payouts show Not connected with Connect Stripe", async ({ pag
 test("a failed setup status read falls back or stays honest", async ({ page }) => {
   await signedIn(page, { setupStatus: 503, merchant: merchant(supreme) });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await expect(page.getByText(/billing overview for this barn/)).toBeVisible();
 
   await signedIn(page, { setupStatus: 503, merchant: null });
   await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ status: 503, json: { error: "Books unavailable." } }));
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   const card = page.locator(".bl-connect");
   await expect(card.getByText("Status unavailable")).toBeVisible();
   await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -186,8 +191,9 @@ test("switching barns does not reuse the other barn's Connect status", async ({ 
     ],
   });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
-  await page.getByRole("button", { name: "Current stable, Supreme Q Racing" }).click();
+  await page.getByRole("button", { name: "Current context, Supreme Q Racing" }).click();
   await page.getByRole("option", { name: "LG Racing" }).click();
   await expect(page.getByText("Setup incomplete or pending verification")).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toHaveCount(0);
