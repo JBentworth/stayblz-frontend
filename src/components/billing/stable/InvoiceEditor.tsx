@@ -15,6 +15,7 @@ import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
 import NoteDraft, { clearNoteDraft } from "../../../ai/NoteDraft";
+import { draftSendConfirmMessage } from "./invoiceEdit";
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -153,10 +154,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
       const who = clients.data?.find((c) => c.id === form.clientId);
       const ok = await confirm({
         title: `Send ${money(total)} invoice to ${who?.name ?? "the client"}?`,
-        message:
-          onlineReady === false
-            ? `It gets its invoice number. Clients can't pay online until payments are set up; they can still pay cash or cheque.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : ""} Sent invoices can't be edited, only cancelled.`
-            : `It gets its invoice number and a pay link.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : " Share the pay link with them yourself."} Sent invoices can't be edited, only cancelled.`,
+        message: draftSendConfirmMessage({ onlineReady, email: who?.email, canEdit: invoice?.canEdit }),
         confirmLabel: "Send invoice",
       });
       if (!ok) {
