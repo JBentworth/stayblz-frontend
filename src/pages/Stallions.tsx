@@ -9,6 +9,8 @@ import { OTHER_BREEDS } from "../components/stallions/breeds";
 import Directory from "../components/stallions/Directory";
 import PageLoading from "../components/ui/PageLoading";
 import "./landing.css";
+// Signed-out stallion pages do not load the app shell, so pull in the glass tokens (--gx-*).
+import "../components/layout-glass.css";
 import "../components/stallions/stallions.css";
 
 const BreedingAgentsPage = lazy(() =>

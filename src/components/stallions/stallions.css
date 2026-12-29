@@ -670,15 +670,15 @@
   gap: 6px;
 }
 .st-card-body {
-  padding: 12px 14px 6px;
+  padding: 14px 14px 8px;
   display: grid;
-  gap: 4px;
+  gap: 8px;
   flex: 1;
 }
 .st-card-title {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: 14px;
   align-items: baseline;
 }
 .st-card-title h3 {

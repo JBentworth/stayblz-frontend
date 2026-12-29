@@ -1,3 +1,9 @@
+# Store screenshot glass tokens, stallion location, and card spacing
+
+Before merge, `main` was `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`. After a squash-merge, `git revert -m 1 <squash-sha>` restores missing glass tokens on a direct visit to login, signup, join, and public stallion pages, the stray farm-contact location under the stallion breeding button, and the tighter directory card spacing. CSS and two imports, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
+
 # Wave 2 race modal: SB-092, SB-095, SB-096
 
 Before merge, the parent wave 1 branch was bd415603. After a squash-merge, git revert -m 1 <squash-sha> restores race stats as a separate dialog, the AI Race Briefing launch button, and barrier labels on track bias. Dashboard race URLs go back to having no track/race/date query. No schema or production data change.
