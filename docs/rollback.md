@@ -1,8 +1,8 @@
 # AI Foaling Camera Watch
 
-Before merge, `main` was `1a73586b6f4ee3ff4ddaf6e99037ac961f88ae53`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Reproduction **Foaling Watch** tab, the barn-wide foaling alert banner, and the stall-camera routes under `/workspace/reproduction?tab=cameras`. If camera tables are missing, Foaling Watch says the watch is not ready yet and the other Reproduction tabs stay usable. Companion backend is stayblz-backend PR #450 and migration `202612310011_repro_foaling_cameras.sql`. Barn View from PR #507 is a separate year-round camera hub.
+Before merge, `main` was `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Reproduction **Foaling Watch** tab, the barn-wide foaling alert banner, and the stall-camera routes under `/workspace/reproduction?tab=cameras`. If camera tables are missing, Foaling Watch says the watch is not ready yet and the other Reproduction tabs stay usable. Companion backend is stayblz-backend PR #450 and migration `202612310011_repro_foaling_cameras.sql`. Barn View from PR #507 is a separate year-round camera hub.
 
-Rollback SHA: `1a73586b6f4ee3ff4ddaf6e99037ac961f88ae53`.
+Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 
