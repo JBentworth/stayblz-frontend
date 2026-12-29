@@ -26,8 +26,8 @@ export default function PaymentsNotice({
       <strong>Clients can't pay online yet</strong>
       <p className="bl-muted">
         {started
-          ? `${processor.label} still needs the owner to finish setup before clients can pay by card or bank. You can still send invoices and record cash or cheques.`
-          : "This barn hasn't set up payments yet. You can still send invoices and record cash or cheques. Clients won't be able to pay by card or bank until payments are set up."}
+          ? `${processor.label} still needs the owner to finish setup before clients can pay by card or bank. You can still send invoices and record cash or checks.`
+          : "This barn hasn't set up payments yet. You can still send invoices and record cash or checks. Clients won't be able to pay by card or bank until payments are set up."}
       </p>
       {owner && showAction ? (
         <div className="bl-actions">

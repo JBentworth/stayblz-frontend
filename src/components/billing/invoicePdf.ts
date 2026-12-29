@@ -190,12 +190,11 @@ async function parties(sheet: Sheet, invoice: Invoice) {
 
 async function lineTable(sheet: Sheet, invoice: Invoice) {
   const lines = invoice.lines ?? [];
-  const showHorse = lines.some((l) => l.horseName);
   const showShare = lines.some((l) => l.shareBps !== null && l.shareBps !== undefined);
   const rows = lines.map((l) => ({
     description: l.description,
     about: [categoryLabel[l.category] ?? l.category, l.serviceOn ? dateText(l.serviceOn) : "", l.taxable ? "Taxed" : ""].filter(Boolean).join(" · "),
-    horse: l.horseName,
+    horse: l.horseName || "—",
     numbers: [
       Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 }),
       money(l.unit),
@@ -213,11 +212,11 @@ async function lineTable(sheet: Sheet, invoice: Invoice) {
     numbers.unshift({ title: titles[i], x: edge, width, right: true });
     edge -= width;
   }
-  const horse: Column | null = showHorse ? { title: "HORSE", x: edge - 104, width: 100 } : null;
-  const description: Column = { title: "DESCRIPTION", x: PAGE.margin, width: (horse ? horse.x - 10 : edge) - PAGE.margin };
+  const horse: Column = { title: "HORSE", x: edge - 104, width: 100 };
+  const description: Column = { title: "DESCRIPTION", x: PAGE.margin, width: horse.x - 10 - PAGE.margin };
 
   const head = async () => {
-    for (const column of [description, ...(horse ? [horse] : []), ...numbers]) await sheet.put(column.title, column.x, 0, { ...small, right: column.right });
+    for (const column of [description, horse, ...numbers]) await sheet.put(column.title, column.x, 0, { ...small, right: column.right });
     sheet.y -= 8;
     sheet.rule(PAGE.margin, SOFT);
   };
@@ -226,7 +225,7 @@ async function lineTable(sheet: Sheet, invoice: Invoice) {
   for (const row of rows) {
     const words = sheet.wrap(row.description, description.width, { bold: true });
     const about = sheet.wrap(row.about, description.width, { size: 8.5 });
-    const horseLines = horse ? sheet.wrap(row.horse, horse.width) : [];
+    const horseLines = sheet.wrap(row.horse, horse.width);
     const height = Math.max(words.length * 13 + about.length * 11, horseLines.length * 13) + 14;
     if (sheet.ensure(height)) {
       sheet.y -= 8;
@@ -234,7 +233,7 @@ async function lineTable(sheet: Sheet, invoice: Invoice) {
     }
     for (const [i, line] of words.entries()) await sheet.put(line, description.x, 16 + i * 13, { bold: true });
     for (const [i, line] of about.entries()) await sheet.put(line, description.x, 16 + words.length * 13 + i * 11 - 1, { size: 8.5, color: SOFT });
-    if (horse) for (const [i, line] of horseLines.entries()) await sheet.put(line, horse.x, 16 + i * 13);
+    for (const [i, line] of horseLines.entries()) await sheet.put(line, horse.x, 16 + i * 13);
     for (const [i, column] of numbers.entries()) await sheet.put(row.numbers[i], column.x, 16, { right: true });
     sheet.y -= height;
     sheet.rule();

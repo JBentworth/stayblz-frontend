@@ -121,27 +121,36 @@ export default function StableBilling() {
     );
 
   const data = overview.data;
+  const invoiceDetail = /^\/workspace\/billing\/invoices\/(?!new$).+/.test(pathname);
   return (
-    <div className="bl-page">
+    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}`}>
       <header className="bl-head">
         <div>
           <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BILLING</span>
           <h1>{barnOfficeTitle(pathname)}</h1>
-          <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>
+          {!invoiceDetail && <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>}
         </div>
         <div className="bl-head-actions">
-          <Link className="btn btn-quiet" to="/workspace/billing/charges">
-            Add charges
-          </Link>
-          {!pathname.startsWith("/workspace/billing/invoices/new") && (
-            <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
-              New invoice
+          {invoiceDetail ? (
+            <Link className="btn btn-quiet" to="/workspace/billing/invoices">
+              All invoices
             </Link>
+          ) : (
+            <>
+              <Link className="btn btn-quiet" to="/workspace/billing/charges">
+                Add charges
+              </Link>
+              {!pathname.startsWith("/workspace/billing/invoices/new") && (
+                <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
+                  New invoice
+                </Link>
+              )}
+            </>
           )}
         </div>
       </header>
       <SectionNav label="Billing sections" links={sections} />
-      {flags.barnAssistant ? (
+      {flags.barnAssistant && !invoiceDetail ? (
         <div className="anna-help">
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna
