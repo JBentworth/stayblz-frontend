@@ -1,3 +1,9 @@
+# Signed-in account deletion
+
+Before merge, `main` was `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the in-app Delete account flow, the `accountDeletion` flag read, and the flag-on wording on `/delete-account`, `/privacy`, and `/terms`. Leave the flag off to keep the current email-request pages. Companion backend is stayblz-backend PR #481. No schema or production data change in this frontend.
+
+Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`.
+
 # Barn Office QuickBooks and Google Sheets invoice migration
 
 Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.
