@@ -663,8 +663,8 @@ test("GFM Markdown tables stay readable in the desktop assistant drawer", async 
   await assertAssistantTableFits(page, 1280, 800);
 });
 
-test("GFM Markdown tables stay readable when the assistant opens from /ai", async ({ page }) => {
-  await assertAssistantTableFits(page, 390, 844, "/ai");
+test("GFM Markdown tables stay readable when the assistant opens from billing", async ({ page }) => {
+  await assertAssistantTableFits(page, 390, 844, "/billing");
 });
 
 test("streamed replies never flash json fence tokens", async ({ page }) => {

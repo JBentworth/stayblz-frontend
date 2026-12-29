@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { aiHref } from "../../ai/contract";
 import { useAuth } from "../../auth";
 import { useFeatures } from "../../features/flags";
 import { useAiOptional } from "../../ai/context";
@@ -91,6 +90,7 @@ export function LightCatalog({
   catalogComplete = true,
   catalogHydrating = false,
   initialQuery = "",
+  initialHipId = "",
   onQueryChange,
   onNeedCatalog,
 }: {
@@ -102,6 +102,7 @@ export function LightCatalog({
   catalogComplete?: boolean;
   catalogHydrating?: boolean;
   initialQuery?: string;
+  initialHipId?: string;
   onQueryChange?: (query: string) => void;
   onNeedCatalog?: (need: number | "all") => void;
 }) {
@@ -122,6 +123,8 @@ export function LightCatalog({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState<CatalogSort>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
+  const [focusAnalyze, setFocusAnalyze] = useState(false);
+  const openedQueryHip = useRef("");
   const [openMedia, setOpenMedia] = useState<HipMedia[]>([]);
   const [openDetail, setOpenDetail] = useState<HipDetail | null>(null);
   const [catalogPage, setCatalogPage] = useState<CatalogPageReady>({ text: "", pageNumber: "", bytes: null });
@@ -195,6 +198,7 @@ export function LightCatalog({
       setAnalysisPending("");
       setAnalysisLocked(false);
       setAnalysis(null);
+      setFocusAnalyze(false);
       return;
     }
     setOpenMedia(open.media ?? []);
@@ -305,6 +309,23 @@ export function LightCatalog({
     setPageSize(next);
     writeCatalogPageSize(next);
   }
+
+  useEffect(() => {
+    const wanted = initialHipId.trim();
+    if (!wanted || openedQueryHip.current === wanted) return;
+    const hip = hips.find((row) => row.id === wanted);
+    if (!hip) return;
+    openedQueryHip.current = wanted;
+    setOpen(hip);
+    setFocusAnalyze(true);
+  }, [hips, initialHipId]);
+
+  useEffect(() => {
+    if (!open || !focusAnalyze) return;
+    const node = catalogRef.current?.querySelector(".lc-hip-analyze") ?? document.querySelector(".lc-hip-analyze");
+    node?.scrollIntoView({ block: "center" });
+    setFocusAnalyze(false);
+  }, [focusAnalyze, open]);
 
   const coveringSire = (open ? coveringSireOf(open) : "") || textOf(openDetail?.in_foal_to);
   const originalPdf = textOf(open?.catalog_url) || textOf(openDetail?.source_url);
@@ -557,24 +578,6 @@ export function LightCatalog({
                         label={`Hip ${textOf(hip.hip) || "—"}`}
                       />
                       <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
-                      <button
-                        type="button"
-                        className="lc-open"
-                        onClick={() => navigate(aiHref("sale-hip", {
-                          saleId,
-                          hipId: hip.id,
-                          hip: textOf(hip.hip),
-                          horse: textOf(hip.horse_name),
-                          sire: textOf(hip.sire),
-                          dam: textOf(hip.dam),
-                          sale: textOf(saleName),
-                          consignor: textOf(hip.consignor),
-                          year: hip.foaling_year ? String(hip.foaling_year) : "",
-                          sex: textOf(hip.sex),
-                        }))}
-                      >
-                        Scout hip
-                      </button>
                     </span>
                   </li>
                 );

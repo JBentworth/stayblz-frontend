@@ -5,6 +5,11 @@ import { aiHref, cleanPrefill, hasSuite, type AiResult, type ToolId } from "./co
 import { prefetchRaceBriefing } from "./ToolPanel";
 import StayblzAiIcon from "./StayblzAiIcon";
 
+/** Barn Copilot and Note-to-Invoice now live on the work page. Other launchers still open in place. */
+function reroutesToWorkPage(tool: ToolId): boolean {
+  return tool === "note-to-invoice" || tool === "barn-copilot";
+}
+
 export default function AiLaunch({
   tool,
   label,
@@ -36,7 +41,7 @@ export default function AiLaunch({
     event.stopPropagation();
   };
   if (ai && ai.live !== true) return null;
-  if (!ai || !signedIn) {
+  if (reroutesToWorkPage(tool) || !ai || !signedIn) {
     return (
       <Link
         className={className}

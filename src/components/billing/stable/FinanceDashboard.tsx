@@ -119,7 +119,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
           <p>Start with the person you bill. After that you can make an invoice and send it.</p>
           <div className="fd-actions">
             <Link className="btn btn-primary" to="/workspace/billing/clients">Add a client</Link>
-            {flags.quickbooksImport ? <Link className="btn btn-quiet" to="/workspace/billing#quickbooks">Move over from QuickBooks</Link> : null}
+            {flags.quickbooksImport ? <Link className="btn btn-quiet" to="/workspace/billing/import">Move invoices over</Link> : null}
           </div>
         </section>
         <PaymentsNotice merchant={data.merchant} role={data.role} />

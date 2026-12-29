@@ -89,8 +89,8 @@ test("empty barn overview offers one first step and hides zero payout stats", as
   await expect(page.getByRole("link", { name: "Add a client" })).toHaveAttribute("href", "/workspace/billing/clients");
   await expect(page.getByText("Ready to pay out")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Bank & cash" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Move over from QuickBooks" })).toHaveAttribute("href", "/workspace/billing#quickbooks");
-  await page.getByRole("link", { name: "Move over from QuickBooks" }).click();
+  await expect(page.getByRole("link", { name: "Move invoices over" }).first()).toHaveAttribute("href", "/workspace/billing/import");
+  await page.getByRole("link", { name: "Move invoices over" }).first().click();
   await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
 });
 

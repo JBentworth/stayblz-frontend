@@ -5,13 +5,12 @@ import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
 import AiLaunch from "../../../ai/AiLaunch";
+import QuickbooksImportLink from "./QuickbooksImportLink";
 import {
   INVOICE_FILTERS,
   INVOICE_SORTS,
   duplicateDraftIds,
   emptyInvoiceCopy,
-  invoiceBalanceText,
-  invoiceDueText,
   invoiceTitle,
   matchesInvoiceSearch,
   parseInvoiceFilter,
@@ -138,7 +137,7 @@ export default function StableInvoices() {
             ))}
           </select>
         </label>
-        <Link className="btn btn-primary bl-inv-new" to="/workspace/billing/invoices/new">
+        <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
           New invoice
         </Link>
       </div>
@@ -184,11 +183,16 @@ export default function StableInvoices() {
               Show all invoices
             </button>
           )}
+          {!filter && !query.trim() ? (
+            <div className="bl-actions">
+              <QuickbooksImportLink />
+            </div>
+          ) : null}
         </div>
       )}
       {!collections && visible.length > 0 && (
-        <div className="bl-table-wrap">
-          <table className="bl-table bl-inv-table">
+        <div className="bl-table-wrap bl-invoices-wrap">
+          <table className="bl-table bl-invoices">
             <caption className="sr-only">Invoices</caption>
             <thead>
               <tr>
@@ -204,6 +208,8 @@ export default function StableInvoices() {
               {visible.map((i) => {
                 const s = invoiceStatusLabel(i);
                 const duplicate = duplicates.has(i.id);
+                const due = i.status === "open" ? dateText(i.dueOn) : i.status === "draft" ? "Not sent" : "";
+                const balance = i.status === "open" ? money(i.due) : i.status === "draft" ? money(i.total) : "";
                 return (
                   <tr key={i.id} className={s.text === "Overdue" ? "is-flag" : duplicate ? "is-dup" : undefined}>
                     <td data-label="Invoice">
@@ -215,9 +221,9 @@ export default function StableInvoices() {
                       {duplicate ? <small className="bl-dup">Looks like a duplicate draft</small> : null}
                     </td>
                     <td data-label="Client">{i.billTo?.name || "Client"}</td>
-                    <td data-label="Due">{invoiceDueText(i, dateText(i.dueOn))}</td>
+                    <td data-label="Due" className={due ? undefined : "is-empty"}>{due}</td>
                     <td className="num" data-label="Total">{money(i.total)}</td>
-                    <td className="num" data-label="Balance">{invoiceBalanceText(i, money(i.due), money(i.total))}</td>
+                    <td className={balance ? "num" : "num is-empty"} data-label="Balance">{balance}</td>
                     <td data-label="Status">
                       <span className={`bl-pill is-${s.tone}`}>{i.status === "draft" ? "Not sent" : s.text}</span>
                     </td>
@@ -239,13 +245,10 @@ export default function StableInvoices() {
         <p className="bl-muted">Search looks through invoices loaded so far. Show older invoices to search more.</p>
       ) : null}
       <div className="bl-actions">
-        <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
-          New invoice
-        </Link>
         <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
           Export (CSV)
         </button>
-        <AiLaunch tool="note-to-invoice" label="AI Note-to-Invoice" prefill={{ source: "barn-office" }} />
+        <AiLaunch tool="note-to-invoice" label="Draft from a note" prefill={{ source: "barn-office" }} />
       </div>
       {flags.barnAssistant ? (
         <div className="anna-help">

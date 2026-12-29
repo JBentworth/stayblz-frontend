@@ -16,6 +16,7 @@ import OwnerAnna from "../components/billing/OwnerAnna";
 import ConsentHistory, { loadBillingConsents } from "../components/billing/ConsentHistory";
 import { useFeatures } from "../features/flags";
 import { prefetchRouteData } from "../routeDataPrefetch";
+import StayblzAiPlan from "../ai/StayblzAiPlan";
 
 const CheckoutDialog = lazy(() => import("../components/billing/CheckoutDialog"));
 const PayDialog = lazy(() => import("../components/billing/PayDialog"));
@@ -90,6 +91,7 @@ export default function Billing() {
       <SectionNav label="Billing sections" links={SECTIONS} />
       <TestModeNotice />
       {flags.barnAssistant ? <OwnerAnna /> : null}
+      {section === "" || section === "plans" ? <StayblzAiPlan /> : null}
       {notice && (
         <p className="bl-ok" role="status">
           {notice}
