@@ -158,7 +158,7 @@ export default function IcsiSessions({
             <h2>ICSI sessions</h2>
             <p className="rp-muted">Track outsourced aspirations through the lab, then freeze embryos into inventory.</p>
           </div>
-          <button type="button" className="rp-btn is-primary" onClick={() => openForm()}>
+          <button type="button" className="rp-btn is-primary" onClick={() => openForm()} disabled={schemaPending}>
             New ICSI session
           </button>
         </div>

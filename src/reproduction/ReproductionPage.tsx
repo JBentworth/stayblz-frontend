@@ -255,6 +255,23 @@ export default function ReproductionPage() {
       </nav>
       {schema ? <SchemaNotice /> : null}
       {error ? <p role="alert">{error}</p> : null}
+      {!schema && enrolledMares.length === 0 ? (
+        <section className="rp-card gx-glass" aria-labelledby="rp-empty-mares">
+          <h2 id="rp-empty-mares">Enroll a mare to start</h2>
+          <p className="rp-muted">Breeding checks, foaling dates, and client updates stay closed until a mare is enrolled.</p>
+          <button type="button" className="rp-btn is-primary" onClick={() => setParams({ tab: "mares" })}>Enroll mare</button>
+        </section>
+      ) : null}
+      {!schema && tab === "overview" && enrolledMares.length > 0 ? (
+        <section className="rp-card gx-glass" aria-labelledby="rp-combined-cal">
+          <h2 id="rp-combined-cal">Breeding and foaling</h2>
+          <ul className="rp-list">
+            {[...breedingEvents, ...foalingEvents].slice(0, 8).map((event) => (
+              <li key={event.id}>{event.day} · {event.title}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {!schema && tab === "overview" ? (
         <OverviewView
           overview={overview}
@@ -1086,6 +1103,12 @@ function FoalingView({
       <BoardToggle view={boardView} calendarLabel="Foaling Calendar" onView={onBoardView} />
       {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} onViewMare={onViewMare} /> : (
       <>
+      {mares.length === 0 ? (
+        <section className="rp-card gx-glass">
+          <h2>Enroll a mare first</h2>
+          <p className="rp-muted">A pregnancy needs an enrolled mare.</p>
+        </section>
+      ) : (
       <section className="rp-card gx-glass">
         <h2>Open a pregnancy</h2>
         <div className="rp-fields">
@@ -1123,6 +1146,7 @@ function FoalingView({
           Save pregnancy
         </button>
       </section>
+      )}
       <ul className="rp-list">
         {active.map((preg) => {
           const progress = gestationProgress(preg.conceptionDate, preg.expectedFoalingDate);
