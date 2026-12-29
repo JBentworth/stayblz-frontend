@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import TvPlayer from "../components/tv/TvPlayer";
@@ -40,6 +41,7 @@ import { AlertBell, AlertHost } from "../tv/tvAlerts";
 import SaddleTowel from "../components/SaddleTowel";
 import { pickLiveSource } from "../tv/liveBroadcasts";
 import TodayCard from "../components/tv/TodayCard";
+import { upNextHeading } from "../tv/upNextHeading";
 import type { RaceWhere } from "../components/stayblz-data/formfavApi";
 
 const WorkoutShelf = lazy(() => import("../components/tv/WorkoutRows").then((m) => ({ default: m.WorkoutShelf })));
@@ -403,7 +405,10 @@ export default function StayblzTV() {
   const upcoming = status?.state === "upcoming" && !!status.startsAt;
   const preview = !live && status?.state !== "upcoming" && status?.latest && isVideoId(status.latest.videoId) ? status.latest : null;
   const badge = live ? "Live" : status?.state === "upcoming" ? "Coming up" : preview ? null : status ? "Off air" : null;
-  const now = useClock(upcoming);
+  /** Start of the broadcast in the "Up next" card: the next scheduled track, else the featured next start. */
+  const nextStart = status?.upcoming?.startsAt || (status?.state === "upcoming" ? status.startsAt : null) || null;
+  const now = useClock(upcoming || !!nextStart);
+  const nextHeading = upNextHeading(nextStart, now);
 
   /* ---------- Replays, search & filters (kept in the address) ---------- */
   const replays: Replay[] = [];
@@ -1144,7 +1149,7 @@ export default function StayblzTV() {
           <header className="tvg-section-head">
             <div>
               <p className="tvg-label">Up next</p>
-              <h2 id="tvg-soon-title">Starting soon</h2>
+              <h2 id="tvg-soon-title">{nextHeading}</h2>
             </div>
           </header>
           <article className="tvg-card tvg-soon-card">
@@ -1629,8 +1634,8 @@ function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: st
     };
   }, [onClose]);
   const finishers = [...r.runners].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99));
-  return (
-    <div className="tvg-dialog-wrap">
+  return createPortal(
+    <div className="tvg-dialog-wrap gx-layer">
       <button type="button" className="tvg-scrim" aria-label="Close replay" tabIndex={-1} onClick={onClose} />
       <div className="tvg-dialog gx-glass" role="dialog" aria-modal="true" aria-labelledby="tvg-dialog-title">
         <header className="tvg-dialog-head">
@@ -1701,6 +1706,7 @@ function ReplayDialog({ replay: r, query, onClose }: { replay: Replay; query: st
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

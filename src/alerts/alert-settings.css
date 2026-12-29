@@ -8,7 +8,7 @@
   border-radius: 18px;
   background: var(--gx-bg-solid, #fff);
 }
-.gx-shell:has(.as-page) .ai-ask {
+body:has(.as-page) .ai-ask {
   width: 48px;
   min-width: 48px;
   height: 48px;
@@ -111,11 +111,6 @@
   background: var(--gx-field, var(--gx-bg-solid, #fff));
   color: inherit;
   font: inherit;
-}
-.as-soon {
-  padding: 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--gx-accent) 10%, var(--gx-bg-solid, #fff));
 }
 body:has(.as-prompt) .ai-orb-bubble { display: none; }
 .as-backdrop {

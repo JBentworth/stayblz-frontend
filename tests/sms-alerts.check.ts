@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  DEFAULT_CONSENT_TEXT,
   emptySmsAlerts,
   formatPhoneDisplay,
   normalizePhoneE164,
@@ -48,4 +49,12 @@ test("STOP keeps the number and turns alerts off", () => {
 test("empty settings stay opted out", () => {
   assert.equal(emptySmsAlerts().alertsOptedIn, false);
   assert.equal(parseSmsAlerts({ phone: null, alertsOptedIn: true }).alertsOptedIn, false);
+});
+
+test("default consent text includes the 10DLC disclosures", () => {
+  assert.match(DEFAULT_CONSENT_TEXT, /Message frequency varies/);
+  assert.match(DEFAULT_CONSENT_TEXT, /Message and data rates may apply/);
+  assert.match(DEFAULT_CONSENT_TEXT, /Reply STOP to opt out/);
+  assert.match(DEFAULT_CONSENT_TEXT, /HELP for help/);
+  assert.equal(emptySmsAlerts().consentText, DEFAULT_CONSENT_TEXT);
 });

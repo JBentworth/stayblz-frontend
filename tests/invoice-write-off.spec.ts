@@ -159,6 +159,40 @@ test("a written-off invoice shows the badge, date, and reason", async ({ page })
   await expect(page.getByText("Not collected")).toHaveCount(0);
 });
 
+test("a missing write-off route leaves the invoice open and says write-off is not available", async ({ page }) => {
+  await signedIn(page, (path, _url, method) => {
+    if (path === `/api/workspace/billing/invoices/${ID}` && method === "GET") return { json: { invoice: invoice() } };
+    if (path === `/api/workspace/billing/invoices/${ID}/write-off` && method === "POST") {
+      return { status: 404, json: { error: "Route not found.", code: "route_not_found" } };
+    }
+    return undefined;
+  });
+  await page.goto(`/workspace/billing/invoices/${ID}`);
+  await page.getByRole("button", { name: "Write off" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Write off" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Write-off isn't available on this server yet. The invoice was not changed.");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".bl-invoice .bl-pill").filter({ hasText: "Due" })).toBeVisible();
+  await expect(page.locator("#workspace-content").getByRole("button", { name: "Write off" })).toBeVisible();
+});
+
+test("an unapplied write-off migration leaves the invoice open and says write-off is not ready", async ({ page }) => {
+  await signedIn(page, (path, _url, method) => {
+    if (path === `/api/workspace/billing/invoices/${ID}` && method === "GET") return { json: { invoice: invoice() } };
+    if (path === `/api/workspace/billing/invoices/${ID}/write-off` && method === "POST") {
+      return { status: 503, json: { error: "Write-off is waiting for database setup.", code: "schema_pending" } };
+    }
+    return undefined;
+  });
+  await page.goto(`/workspace/billing/invoices/${ID}`);
+  await page.getByRole("button", { name: "Write off" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Write off" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Write-off isn't ready yet. The invoice was not changed.");
+  await expect(page.locator(".bl-invoice .bl-pill").filter({ hasText: "Due" })).toBeVisible();
+});
+
 test("the invoices list has a Written off filter that asks for uncollectible invoices", async ({ page }) => {
   const asked: string[] = [];
   await signedIn(page, (path, url) => {

@@ -184,9 +184,13 @@ html[data-theme="dark"] .gx-layer,
 .gx-shell *::after,
 .gx-drawer *,
 .gx-drawer *::before,
-.gx-drawer *::after { box-sizing: border-box; }
+.gx-drawer *::after,
+.gx-tabbar *,
+.gx-tabbar *::before,
+.gx-tabbar *::after { box-sizing: border-box; }
 
-.gx-shell *:focus-visible {
+.gx-shell *:focus-visible,
+.gx-tabbar *:focus-visible {
   outline: 2px solid var(--gx-accent);
   outline-offset: 2px;
 }
@@ -1198,45 +1202,92 @@ html[data-theme="dark"] .gx-layer,
 .gx-pill-danger { color: var(--gx-danger); }
 .gx-pill:disabled { opacity: 0.6; cursor: progress; }
 
-/* Phone and tablet: Menu opens as a panel in the visible screen.
+/* Phone and tablet: Menu opens as a panel that covers the whole screen.
    The shared dialog sheet slides in with translateY. On an iPhone that shift stays
-   on, so the panel sits below the screen and only the Stayblz header peeks in. */
+   on, so the panel sits below the screen and only the Stayblz header peeks in.
+   Size from --vvh only while the keyboard is up or iOS left the page offset:
+   a measured visual-viewport height otherwise stops short of the bottom on iPhone
+   (Home Screen apps, and Safari when visualViewport.height is wrong), which cut
+   the drawer and scrim off around MY BARN and left the page and AI orb showing. */
 @media (max-width: 900px) {
   .modal-overlay:has(> .modal-drawer) {
+    position: fixed;
+    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    height: -webkit-fill-available;
+    height: 100dvh;
+    min-height: 100%;
+    min-height: -webkit-fill-available;
+    min-height: 100dvh;
     place-items: stretch;
     padding: 0;
+    z-index: 140;
+  }
+  html:is(.kb-open, .vv-drift) .modal-overlay:has(> .modal-drawer) {
+    inset: auto 0;
     top: var(--vv-offset, 0px);
-    right: 0;
     bottom: auto;
-    left: 0;
     height: var(--vvh, 100dvh);
+    min-height: 0;
   }
   .modal.modal-drawer {
     width: min(400px, 100%);
     max-width: none;
     height: 100%;
+    min-height: 100%;
     max-height: 100%;
     margin: 0;
     align-self: stretch;
     justify-self: start;
-    border-radius: 0 22px 22px 0;
-    border-bottom: 1px solid var(--line);
+    border-radius: 0 22px 0 0;
+    border-bottom: 0;
     padding: 0;
+    overflow-x: hidden;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     transform: none !important;
     animation: none !important;
     background: var(--surface, #fff);
   }
   .modal.modal-drawer::before { display: none; }
-  /* The tab bar sits on top of a see-through sheet. Hide it while Menu is open. */
+  .modal.modal-drawer .gx-drawer {
+    min-height: 100%;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  /* The tab bar and Stayblz AI orb sit on top of a see-through sheet. Hide them while Menu is open. */
   body:has(.modal-drawer) .gx-tabbar,
-  body:has(.modal-drawer) .gx-shell.has-tabbar::after {
+  body:has(.modal-drawer) .gx-tabbar-safe,
+  body:has(.modal-drawer) .gx-shell.has-tabbar::after,
+  body:has(.modal-drawer) .ai-orb,
+  body:has(.modal-drawer) .ai-ask,
+  body:has(.modal-drawer) .ai-orb-bubble {
     display: none;
+  }
+  html:has(.modal-drawer),
+  body:has(.modal-drawer) {
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 }
 
 /* ---------- Mobile tab bar ---------- */
+/* Tokens and --gx-tabbar-* live on html so the bar can sit on <body>, outside
+   .gx-shell. iPhone Safari can treat the grid shell as the containing block
+   for position:fixed, which makes the bar float mid-screen while the page scrolls. */
+html {
+  --gx-tabbar-h: 66px;
+  --gx-tabbar-bottom: 0px;
+  --gx-tabbar-space: 0px;
+}
 .gx-tabbar { display: none; }
+.gx-tabbar-safe { display: none; }
 
 /* ---------- Responsive ---------- */
 .gx-mobile-only { display: none !important; }
@@ -1257,14 +1308,15 @@ html[data-theme="dark"] .gx-layer,
     padding: 0;
     row-gap: 0;
   }
+  html:has(.gx-tabbar),
   .gx-shell.has-tabbar {
     /* Sit the bar on the home-indicator inset. Extra margin on top of that inset left a tall empty band. */
     --gx-tabbar-bottom: max(8px, env(safe-area-inset-bottom, 0px));
     --gx-tabbar-space: calc(var(--gx-tabbar-h) + var(--gx-tabbar-bottom) + 8px);
   }
-  /* Paint the strip under the bar in the app colour. */
-  .gx-shell.has-tabbar::after {
-    content: "";
+  /* Paint the strip under the bar in the app colour. Portalled with the tab bar. */
+  .gx-tabbar-safe {
+    display: block;
     position: fixed;
     left: 0;
     right: 0;
@@ -1430,7 +1482,9 @@ html[data-theme="dark"] .gx-layer,
 
   /* The keyboard is up (src/viewport.ts): the tab bar steps aside so it never rides on the keyboard or covers the
      field you're typing in, and the page stops reserving room for it. */
-  html.kb-open .gx-tabbar { display: none; }
+  html.kb-open .gx-tabbar,
+  html.kb-open .gx-tabbar-safe { display: none; }
+  html.kb-open,
   html.kb-open .gx-shell.has-tabbar { --gx-tabbar-space: 0px; }
   /* iOS left the page out of line after the keyboard closed: pin the bar and header to what's really on screen
      instead of the (offset) layout viewport, so they can't float in the middle of the page. */
@@ -1478,7 +1532,7 @@ html[data-theme="dark"] .gx-layer,
 
 /* Print: drop the chrome */
 @media print {
-  .gx-ambient, .gx-header, .gx-sidebar, .gx-tabbar, .gx-footer, .gx-progress { display: none !important; }
+  .gx-ambient, .gx-header, .gx-sidebar, .gx-tabbar, .gx-tabbar-safe, .gx-footer, .gx-progress { display: none !important; }
   .gx-shell { display: block; padding: 0; background: #fff; }
 }
 

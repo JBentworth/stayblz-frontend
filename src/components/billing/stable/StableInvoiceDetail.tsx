@@ -39,6 +39,29 @@ const DISPUTE_WORDS: Record<string, string> = {
 const NO_PHONE_NOTE = "This client has no phone number, so a text cannot be sent.";
 const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
 
+/** Missing write-off route or unapplied migration: keep the invoice unchanged and say so in plain words. */
+function writeOffUnavailable(error: unknown) {
+  if (!(error instanceof ApiError)) return false;
+  return (
+    error.status === 404 ||
+    error.status === 501 ||
+    error.code === "route_not_found" ||
+    error.status === 503 ||
+    error.code === "schema_pending" ||
+    error.code === "write_off_unavailable"
+  );
+}
+
+function writeOffErrorMessage(error: unknown) {
+  if (writeOffUnavailable(error)) {
+    const pending = error instanceof ApiError && (error.status === 503 || error.code === "schema_pending" || error.code === "write_off_unavailable");
+    return pending
+      ? "Write-off isn't ready yet. The invoice was not changed."
+      : "Write-off isn't available on this server yet. The invoice was not changed.";
+  }
+  return error instanceof Error ? error.message : "That didn't work.";
+}
+
 /** Confirm writing off an open balance as bad debt. The reason is optional and stays on the barn's books. */
 function WriteOffDialog({
   invoice,
@@ -64,7 +87,7 @@ function WriteOffDialog({
           try {
             await onConfirm(reason);
           } catch (err) {
-            setError(err instanceof Error ? err.message : "That didn't work.");
+            setError(writeOffErrorMessage(err));
             setBusy(false);
           }
         }}

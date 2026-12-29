@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import StayblzCrest from "./StayblzCrest";
+import { Runner } from "../design/Runner";
 
 /**
- * The crest, ring, and progress line from the first-load screen, sized for a page that is already open.
+ * Something inside an open page is still loading: the runner beside the words, in place. It used to borrow the
+ * first-load screen's full-window cover, so a small wait (Alert settings, a catalog card) blanked the whole page.
  */
 export function StayblzLoading({ label }: { label: string }) {
   return (
-    <div className="sb-startup is-inline gx-glass" role="status" aria-live="polite" aria-label={label}>
+    <div className="sb-startup is-inline" role="status" aria-live="polite" aria-label={label}>
       <div className="sb-startup-content">
         <div className="sb-startup-mark">
-          <StayblzCrest />
+          <Runner />
         </div>
-        <div className="sb-startup-line" aria-hidden="true" />
         <p className="sb-startup-message">{label}</p>
       </div>
     </div>

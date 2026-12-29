@@ -26,7 +26,7 @@ import type {
   WalkthroughFindings,
   WatchLog,
 } from "./types";
-import { foalingClientsFrom } from "./foalingBilling";
+import { foalingClientsFrom } from "./foalingBillingRules";
 import { icsiSessionsFrom, normalizeIcsiSession } from "./service";
 
 const BASE = "/api/workspace/reproduction";

@@ -1,5 +1,10 @@
 import { api } from "../../api";
 import type { RacePurseFields } from "./raceMoney";
+import {
+  STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+  STAYBLZ_DATA_MEETINGS_TIMEOUT_MS,
+  STAYBLZ_DATA_STATUS_TIMEOUT_MS,
+} from "./stayblzDataLoad";
 
 /** Stayblz Data → FormFav: form, results, predictions and stats served by /api/stayblz-data/formfav (signed in). */
 
@@ -419,7 +424,7 @@ function loadRaceDetail(where: RaceWhere): Promise<RaceDetail> {
   const pending = raceLoads.get(key);
   if (pending) return pending;
   const load = api
-    .get<RaceDetail>(racePath(where))
+    .get<RaceDetail>(racePath(where), { timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS })
     .then((detail) => {
       raceDetails.set(key, detail);
       return detail;
@@ -442,11 +447,16 @@ function withSignal<T>(load: Promise<T>, signal?: AbortSignal): Promise<T> {
 }
 
 export const formFav = {
-  status: (fresh = false) => api.get<{ enabled: boolean }>(`${base}/status`, fresh ? { cache: "reload" } : undefined),
-  meetings: (q: MeetingsQuery, signal?: AbortSignal) =>
+  status: (fresh = false, signal?: AbortSignal) =>
+    api.get<{ enabled: boolean }>(`${base}/status`, {
+      ...(fresh ? { cache: "reload" as const } : {}),
+      signal,
+      timeoutMs: STAYBLZ_DATA_STATUS_TIMEOUT_MS,
+    }),
+  meetings: (q: MeetingsQuery, signal?: AbortSignal, fresh = false) =>
     api.get<Meetings>(
       `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: q.countries.join(",") })}`,
-      { signal },
+      { signal, timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, ...(fresh ? { cache: "reload" as const } : {}) },
     ),
   race: (w: RaceWhere, signal?: AbortSignal) => {
     if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
@@ -454,20 +464,41 @@ export const formFav = {
   },
   prefetchRace: prefetchRaceDetail,
   searchRunners: (q: string, code: RaceCode, signal?: AbortSignal) =>
-    api.get<SearchResults<RunnerHit>>(`${base}/search?${qs({ kind: "runner", q, race_code: code })}`, { signal }),
-  person: (kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean) =>
-    api.get<PersonStats>(`${base}/${kind}/${encodeURIComponent(name)}?${qs({ race_code: code, older: older ? 1 : undefined })}`),
+    api.get<SearchResults<RunnerHit>>(`${base}/search?${qs({ kind: "runner", q, race_code: code })}`, {
+      signal,
+      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+    }),
+  person: (kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean, signal?: AbortSignal) =>
+    api.get<PersonStats>(`${base}/${kind}/${encodeURIComponent(name)}?${qs({ race_code: code, older: older ? 1 : undefined })}`, {
+      signal,
+      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+    }),
   olderHorses: (q: string, codes: IndexCode[], signal?: AbortSignal) =>
-    api.get<{ query: string; records: OlderHorse[] }>(`${base}/older?${qs({ kind: "horse", q, codes: codes.join(",") })}`, { signal }),
+    api.get<{ query: string; records: OlderHorse[] }>(`${base}/older?${qs({ kind: "horse", q, codes: codes.join(",") })}`, {
+      signal,
+      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+    }),
   olderPeople: (kind: "jockey" | "trainer", q: string, signal?: AbortSignal) =>
-    api.get<{ query: string; records: OlderPerson[] }>(`${base}/older?${qs({ kind, q })}`, { signal }),
-  horses: (p: ListParams, signal?: AbortSignal) => api.get<ListPage<HorseRow>>(`${base}/horses?${listQs(p)}`, { signal }),
-  horse: (name: string, code: IndexCode, signal?: AbortSignal) => api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`, { signal }),
+    api.get<{ query: string; records: OlderPerson[] }>(`${base}/older?${qs({ kind, q })}`, {
+      signal,
+      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+    }),
+  horses: (p: ListParams, signal?: AbortSignal) =>
+    api.get<ListPage<HorseRow>>(`${base}/horses?${listQs(p)}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }),
+  horse: (name: string, code: IndexCode, signal?: AbortSignal) =>
+    api.get<HorseDetail>(`${base}/horse?${qs({ name, code })}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }),
   people: (kind: "jockey" | "trainer", p: ListParams, signal?: AbortSignal) =>
-    api.get<ListPage<PersonRow>>(`${base}/people?${qs({ kind })}&${listQs(p)}`, { signal }),
+    api.get<ListPage<PersonRow>>(`${base}/people?${qs({ kind })}&${listQs(p)}`, {
+      signal,
+      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+    }),
   overview: (q: { track?: string }, signal?: AbortSignal, fresh = false) =>
     api.get<Overview>(`${base}/overview?${qs({ track: q.track })}`, { signal, timeoutMs: 30_000, cache: fresh ? "reload" : undefined }),
-  runner: (id: number) => api.get<RunnerStats>(`${base}/runner/${id}`),
-  trackBias: (slug: string, code?: RaceCode, country?: string) =>
-    api.get<TrackBias>(`${base}/track-bias/${encodeURIComponent(slug)}?${qs({ race_code: code, country })}`),
+  runner: (id: number, signal?: AbortSignal) =>
+    api.get<RunnerStats>(`${base}/runner/${id}`, { signal, timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS }),
+  trackBias: (slug: string, code?: RaceCode, country?: string, signal?: AbortSignal) =>
+    api.get<TrackBias>(`${base}/track-bias/${encodeURIComponent(slug)}?${qs({ race_code: code, country })}`, {
+      signal,
+      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+    }),
 };

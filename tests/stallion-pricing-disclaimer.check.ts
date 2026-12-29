@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   STALLION_PRICING_DISCLAIMER,
   STALLION_PRICING_DISCLAIMER_COMPACT,
-} from "../src/components/stallions/stallionPricingDisclaimer.ts";
+} from "../src/components/stallions/stallionPricingDisclaimerRules.ts";
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 

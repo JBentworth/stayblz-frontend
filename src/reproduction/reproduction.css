@@ -813,6 +813,125 @@
 @media (min-width: 1100px) {
   .rp-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+.rp-mare-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.rp-mare-card-body {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.rp-mare-card-body h3,
+.rp-mare-name {
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+}
+.rp-mare-card-side,
+.rp-mare-card > .rp-actions,
+.rp-mare-card > .rp-btn {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rp-mare-thumb-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.rp-mare-thumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px dashed var(--gx-border-strong, rgba(15, 23, 42, 0.2));
+  background: color-mix(in srgb, var(--gx-accent, #0d9f74) 10%, var(--gx-surface-solid, #fff));
+  color: var(--gx-accent, #0d9f74);
+  cursor: pointer;
+}
+.rp-mare-thumb.has-photo {
+  border-style: solid;
+  background: #0b1220;
+}
+.rp-mare-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rp-mare-thumb-cam {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.16));
+  background: var(--gx-surface-solid, #fff);
+  color: var(--gx-text);
+  cursor: pointer;
+}
+.rp-pill.is-recip {
+  background: color-mix(in srgb, #3b6cf6 16%, transparent);
+}
+.rp-mare-drawer,
+.rp-recip-panel {
+  display: grid;
+  gap: 12px;
+}
+.rp-mare-drawer-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.rp-mare-drawer-hero > div { min-width: 0; }
+.rp-recip-panel {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+}
+.rp-recip-panel h3 { margin: 0; }
+@media (min-width: 760px) {
+  .rp-mare-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .rp-mare-card-side,
+  .rp-mare-card > .rp-actions,
+  .rp-mare-card > .rp-btn {
+    grid-column: auto;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 560px) {
+  .rp-mare-thumb-cam {
+    width: 32px;
+    height: 32px;
+  }
+  .rp-mare-card > .rp-actions .rp-btn {
+    flex: 1 1 calc(50% - 8px);
+  }
+}
 
 .fb-page {
   display: grid;
@@ -1078,4 +1197,23 @@
   .fb-charges-head { grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: end; }
   .fb-charge { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .fb-toast { left: auto; right: 24px; width: min(420px, calc(100vw - 48px)); bottom: 24px; }
+}
+
+.rp-icsi-error,
+.rp-icsi-empty {
+  margin: 0 0 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.rp-icsi-error h3,
+.rp-icsi-empty h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.rp-icsi-error p,
+.rp-icsi-empty p {
+  margin: 0 0 10px;
+}
+.rp-icsi-error .rp-btn {
+  min-height: 44px;
 }

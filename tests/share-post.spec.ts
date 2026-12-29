@@ -285,7 +285,7 @@ test("share links, attribution, and preview tags", () => {
   expect(out).toContain(`content="${meta.title}"`);
   expect(out).toContain('name="twitter:card" content="summary_large_image"');
   expect(out).toContain(`property="og:url" content="${meta.url}"`);
-  expect(out).not.toContain("horse racing, horses and stables in one place");
+  expect(out).not.toContain("Horse Racing, Horses, and Stables in One Place");
   expect([...out.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])).toEqual(before);
   const hash = "sha256-" + createHash("sha256").update(before[0]).digest("base64");
   const csp = JSON.parse(readFileSync("vercel.json", "utf8")).headers[0].headers.find(

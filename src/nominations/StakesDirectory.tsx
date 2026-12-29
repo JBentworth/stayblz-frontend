@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import GlassSelect from "../components/stallions/GlassSelect";
 import { community } from "../components/community/api";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type NomFilters, type RaceSummary } from "./api";
 import { LoadState, NomEmpty } from "./ui";
 import ReminderSheet from "./ReminderSheet";
 import StakeDream, { dreamFromSummary, heroOverlay } from "./StakeDream";
+import StakeWindowToggle from "./StakeWindowToggle";
+import { inStakeWindow, latePayOffer, readStakeWindow, type StakeWindow } from "./stakeWindow";
 import { TrackHero } from "./TrackVisual";
 
 export type BreedChoice = "quarter_horse" | "thoroughbred";
@@ -61,7 +64,7 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
 
 const RACE_PAGE = 100;
 
-type RaceFilter = { breed: BreedChoice; q: string; state: string; track: string };
+type RaceFilter = { breed: BreedChoice; q: string; state: string; track: string; status?: "all" | "upcoming" | "past" };
 
 function mergeRaces(current: RaceSummary[], next: RaceSummary[]): RaceSummary[] {
   const seen = new Set(current.map((race) => race.id).filter(Boolean));
@@ -77,6 +80,7 @@ async function loadRacePage(filter: RaceFilter, offset: number): Promise<{ races
     track: filter.track || undefined,
     limit: RACE_PAGE,
     offset,
+    status: filter.status,
   });
   return {
     races: page.races.filter((race) => belongs(race, filter.breed)),
@@ -97,8 +101,25 @@ async function loadFirstPage(filter: RaceFilter): Promise<{ races: RaceSummary[]
   };
 }
 
+async function loadEveryPage(filter: RaceFilter): Promise<{ races: RaceSummary[]; total: number | null; rawCount: number }> {
+  let offset = 0;
+  let races: RaceSummary[] = [];
+  let total: number | null = null;
+  let rawCount = 0;
+  for (let guard = 0; guard < 40; guard += 1) {
+    const page = offset === 0 ? await loadFirstPage(filter) : await loadRacePage(filter, offset);
+    races = mergeRaces(races, page.races);
+    total = page.total;
+    rawCount += page.rawCount;
+    if (page.rawCount < RACE_PAGE || (total != null && rawCount >= total) || page.rawCount === 0) break;
+    offset += page.rawCount;
+  }
+  return { races, total, rawCount };
+}
+
 /** Stakes by breed, then state, then track. One list never mixes Quarter Horse and Thoroughbred. */
 export default function StakesDirectory({ fits = {} }: { fits?: Record<string, number> }) {
+  const splitOn = useFeatures().stakesUpcomingPast;
   const [params, setParams] = useSearchParams();
   const urlBreed = params.get("breed");
   const qParam = params.get("q") ?? "";
@@ -106,6 +127,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const track = params.get("track") ?? "";
   const horse = params.get("horse") ?? "";
   const onlyFits = params.get("fits") === "1" || Boolean(horse);
+  const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
   const [breed, setBreed] = useState<BreedChoice | null>(() => {
     if (isBreed(urlBreed)) return urlBreed;
     try {
@@ -204,8 +226,8 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     setRaces(null);
     setRaceTotal(null);
     setPageSize(0);
-    const filter: RaceFilter = { breed, q: qParam.trim(), state, track };
-    loadFirstPage(filter)
+    const filter: RaceFilter = { breed, q: qParam.trim(), state, track, status: splitOn ? "all" : undefined };
+    (splitOn ? loadEveryPage(filter) : loadFirstPage(filter))
       .then((next) => {
         if (!live) return;
         setRaces(next.races);
@@ -221,15 +243,15 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return () => {
       live = false;
     };
-  }, [breed, qParam, state, track, attempt]);
+  }, [breed, qParam, state, track, attempt, splitOn]);
 
-  const hasMore = races !== null && pageSize >= RACE_PAGE && (raceTotal == null || pageSize < raceTotal);
+  const hasMore = !splitOn && races !== null && pageSize >= RACE_PAGE && (raceTotal == null || pageSize < raceTotal);
 
   async function loadMore() {
     if (!breed || loadingMore || !races) return;
     setLoadingMore(true);
     try {
-      const next = await loadRacePage({ breed, q: qParam.trim(), state, track }, pageSize);
+      const next = await loadRacePage({ breed, q: qParam.trim(), state, track, status: splitOn ? "all" : undefined }, pageSize);
       setRaces((current) => mergeRaces(current ?? [], next.races));
       setRaceTotal(next.total);
       setPageSize((current) => current + next.rawCount);
@@ -252,36 +274,42 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   }
 
   const breedName = breed === "thoroughbred" ? "Thoroughbred" : "Quarter Horse";
+  const windowed = useMemo(() => {
+    const rows = races ?? [];
+    if (!splitOn) return rows;
+    return rows.filter((race) => inStakeWindow(race, windowView));
+  }, [races, splitOn, windowView]);
+
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const race of races ?? []) {
+    for (const race of windowed) {
       if (!race.state) continue;
       counts.set(race.state, (counts.get(race.state) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => (STATE_NAMES[a[0]] || a[0]).localeCompare(STATE_NAMES[b[0]] || b[0]));
-  }, [races]);
+  }, [windowed]);
 
   const shown = useMemo(() => {
-    const rows = (races ?? []).filter((race) => {
+    const rows = windowed.filter((race) => {
       if (state && race.state !== state) return false;
       if (track && race.trackSlug !== track && race.trackId !== track) return false;
       if (onlyFits && race.payable !== false && !fits[race.id]) return false;
       return true;
     });
     return rows.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
-  }, [races, state, track, onlyFits, fits]);
+  }, [windowed, state, track, onlyFits, fits]);
 
   const tracks = useMemo(() => {
     const previewFor = (slug: string) => {
       const preview: string[] = [];
-      for (const race of races ?? []) {
+      for (const race of windowed) {
         if ((race.trackSlug || race.trackId) !== slug) continue;
         if (preview.length >= 3) break;
         preview.push(race.year != null && !race.name.includes(String(race.year)) ? `${race.name} ${race.year}` : race.name);
       }
       return preview;
     };
-    if (listedTracks.length) {
+    if (!splitOn && listedTracks.length) {
       return listedTracks
         .filter((item) => !state || item.state === state)
         .map((item) => ({
@@ -294,7 +322,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
         .filter((item) => item.slug)
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     }
-    const pool = (races ?? []).filter((race) => !state || race.state === state);
+    const pool = windowed.filter((race) => !state || race.state === state);
     const map = new Map<string, { slug: string; name: string; state: string; count: number; preview: string[] }>();
     const ordered = [...pool].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
     for (const race of ordered) {
@@ -306,7 +334,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       map.set(slug, current);
     }
     return [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [listedTracks, races, state]);
+  }, [listedTracks, windowed, state, splitOn]);
 
   const yearGroups = useMemo(() => {
     const map = new Map<string, RaceSummary[]>();
@@ -319,15 +347,15 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
 
   const open = tracks.find((item) => item.slug === track) ?? null;
   const featured = useMemo(() => {
-    const ranked = [...(races ?? [])].filter((race) => (!state || race.state === state) && (!onlyFits || fits[race.id]));
-    const open = ranked.filter((race) => race.payable !== false && !race.closedLabel);
+    const ranked = [...windowed].filter((race) => (!state || race.state === state) && (!onlyFits || fits[race.id]));
+    const open = ranked.filter((race) => (race.payable !== false && !race.closedLabel) || (splitOn && latePayOffer(race)));
     const pool = open.length ? open : ranked;
     const withPurse = pool.filter((race) => (race.purseAddedCents ?? 0) > 0 || (race.purseEstimatedCents ?? 0) > 0);
     const source = withPurse.length ? withPurse : pool;
     return source
       .sort((a, b) => (b.purseAddedCents ?? b.purseEstimatedCents ?? 0) - (a.purseAddedCents ?? a.purseEstimatedCents ?? 0) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999"))
       .slice(0, 6);
-  }, [races, state, onlyFits, fits]);
+  }, [windowed, state, onlyFits, fits, splitOn]);
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof tracks>();
@@ -341,7 +369,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
 
   const filtered = Boolean(qParam.trim() || state || track || onlyFits);
   const emptyTitle = open ? `No ${breedName} stakes at ${open.name}` : `No ${breedName} stakes match this search`;
-  const chipStates = listedStates.length
+  const chipStates = !splitOn && listedStates.length
     ? listedStates.map((item) => [item.state, item.count] as const)
     : stateCounts;
 
@@ -350,6 +378,12 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       <header className="nom-head">
         <h1 id="nom-stakes-title">Find a stake</h1>
       </header>
+      {splitOn ? (
+        <StakeWindowToggle
+          value={windowView}
+          onChange={(next) => setParams((current) => write(current, { when: next === "past" ? "past" : "" }), { replace: true })}
+        />
+      ) : null}
       <div className="nom-breed" role="group" aria-label="Breed">
         <button type="button" className="nom-chip" aria-pressed={breed === "quarter_horse"} onClick={() => chooseBreed("quarter_horse")}>
           Quarter Horse
@@ -397,7 +431,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           </button>
         ))}
       </div>
-      {filtered && races ? <p className="nom-countline">{shown.length === 1 ? "1 race" : `${shown.length} races`}</p> : null}
+      {(filtered || splitOn) && races ? <p className="nom-countline">{shown.length === 1 ? "1 race" : `${shown.length} races`}</p> : null}
       {filtersOpen ? (
         <div className="nom-filter-sheet gx-glass" role="dialog" aria-label="Filters">
           <GlassSelect
@@ -426,7 +460,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
                     seed={race.id}
                     credits={false}
                     mark={false}
-                    overlay={{ purse: heroOverlay(dreamFromSummary(race)).purse, purseLabel: heroOverlay(dreamFromSummary(race)).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race)).due }}
+                    overlay={{ purse: heroOverlay(dreamFromSummary(race), splitOn).purse, purseLabel: heroOverlay(dreamFromSummary(race), splitOn).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race), splitOn).due }}
                     priority={featured[0]?.id === race.id}
                   />
                 </Link>
@@ -448,7 +482,11 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
         >
           {filtered
             ? `Nothing published matches this ${breedName} search. Clear the filters to see every ${breedName} stake, or switch breed.`
-            : `No ${breedName} stakes are published yet. Clear the filters or switch breed.`}
+            : splitOn && windowView === "past"
+              ? `No past ${breedName} stakes match this list.`
+              : splitOn
+                ? `No upcoming ${breedName} stakes are open right now. Switch to Past to see races that already ran.`
+                : `No ${breedName} stakes are published yet. Clear the filters or switch breed.`}
         </NomEmpty>
       ) : null}
       {open && (
@@ -472,7 +510,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
                         name={race.trackName || open.name}
                         state={race.state}
                         seed={race.id}
-                        overlay={{ purse: heroOverlay(dreamFromSummary(race)).purse, purseLabel: heroOverlay(dreamFromSummary(race)).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race)).due }}
+                        overlay={{ purse: heroOverlay(dreamFromSummary(race), splitOn).purse, purseLabel: heroOverlay(dreamFromSummary(race), splitOn).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race), splitOn).due }}
                       />
                     </Link>
                     {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}

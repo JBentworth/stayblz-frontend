@@ -311,6 +311,17 @@ export function writeStoredScoutRules(rules: ScoutRules): void {
   }
 }
 
+export function normalizeScoutRuleId(raw: string | null | undefined): ScoutRuleId | null {
+  const value = (raw ?? "").trim();
+  if (!value) return null;
+  if (value === "sex" || value === "allowedSexes" || value === "allowed_sexes") return "sex";
+  if (value === "blackType" || value === "black_type") return "blackType";
+  if (value === "maxStarts" || value === "max_starts") return "maxStarts";
+  if (value === "maxClaimTag" || value === "maxClaimPrice" || value === "max_claim_price" || value === "max_claim_tag") return "maxClaimTag";
+  if (value === "maxAge" || value === "max_age") return "maxAge";
+  return null;
+}
+
 export function ruleLabel(id: ScoutRuleId, rules: ScoutRules): string {
   if (id === "sex") {
     if (!rules.sexes.includes("gelding") && rules.sexes.includes("horse_colt") && rules.sexes.includes("mare_filly")) return "No geldings";
@@ -598,6 +609,8 @@ export function enrichPicksFromApi(
     .slice(0, limit)
     .map((pick) => asNearMiss(pick, rules));
   const restrictive = mostRestrictiveRule(sourcePool.length ? sourcePool : picks, rules);
+  const restrictiveId = restrictive?.id ?? normalizeScoutRuleId(meta.mostRestrictiveRule);
+  const restrictiveLabel = meta.mostRestrictiveLabel || restrictive?.label || (restrictiveId ? ruleLabel(restrictiveId, rules) : "");
   const summary = meta.rulesSummary?.length ? meta.rulesSummary : rulesSummaryChips(rules);
   const exactCount = rankedExact.length;
   return {
@@ -606,8 +619,8 @@ export function enrichPicksFromApi(
     exactCount,
     closestCount: rankedNear.length,
     rulesSummary: summary,
-    mostRestrictiveRule: restrictive?.id ?? null,
-    mostRestrictiveLabel: meta.mostRestrictiveLabel || restrictive?.label || "",
+    mostRestrictiveRule: restrictiveId,
+    mostRestrictiveLabel: restrictiveLabel,
     hint: matchCountLabel(rankedExact.length),
   };
 }

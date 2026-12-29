@@ -40,7 +40,9 @@ function readSort(raw: string | null): RaceSort {
 }
 
 export function readRaceChoice(params: URLSearchParams): RaceChoice {
-  return raceChoiceFromSearch(params);
+  const choice = raceChoiceFromSearch(params);
+  // Older callers read one `sex` token. A comma list stays readable there too.
+  return { ...choice, sex: choice.sexes.join(",") };
 }
 
 export function readRaceEntriesView(params: URLSearchParams): RaceEntriesView {
