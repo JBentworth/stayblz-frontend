@@ -187,8 +187,7 @@ test("empty today falls back to this week's picks and names the week range", asy
   await install(page, { todayEmpty: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
-  await expect(page.getByRole("tab", { name: "Today (0)" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("No races today — showing this week's picks")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "This Week (5)" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Dec 25 – Dec 31")).toBeVisible();
   await expect(page.getByText("Solid Week Horse")).toBeVisible();
   await expect(page.locator(".cg-picks-week")).not.toHaveText(/^Dec 25$/);

@@ -1,3 +1,9 @@
+# Wave 3 audit: SB-106, SB-108 to SB-113
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Claim Game default window and PRO badge, Stayblz TV card rules, sidebar without Stayblz AI, Reproduction create forms, Feeds and Stayblz Chat names, and the extra `/api/feature-flags` request. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
 # SB-121 public header scroll bleed
 
 Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the transparent sticky public header on pages that do not use `.faq-index`, so scrolled text can show through again on signed-out `/messages` and the other public pages that share that header. CSS only, plus one Playwright spec. No schema, flag, or production data change.

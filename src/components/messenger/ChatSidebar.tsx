@@ -147,7 +147,9 @@ export default function ChatSidebar({
   const tabs: { key: Filter; label: string; count?: number }[] = [
     { key: "all", label: "All" },
     { key: "unread", label: "Unread", count: unread },
+    ...folders.map((f) => ({ key: `folder:${f.id}` as Filter, label: f.name })),
     ...(mode === "personal" ? [{ key: "requests" as Filter, label: "Requests", count: requests }] : []),
+    ...(archived || filter === "archived" ? [{ key: "archived" as Filter, label: "Archived" }] : []),
   ];
 
   return (

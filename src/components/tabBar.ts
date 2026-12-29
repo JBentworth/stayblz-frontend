@@ -40,7 +40,7 @@ export const TAB_DESTINATIONS: TabDestination[] = [
   { id: "feeds", to: "/community", label: "Community", name: "Community" },
   { id: "market", to: "/marketplace", label: "Market", name: "Marketplace" },
   { id: "auctions", to: "/auctions", label: "Sales", name: "Auctions & Catalogs" },
-  { id: "chat", to: "/messages", label: "Chat", name: "Stayblz Chat" },
+  { id: "chat", to: "/messages", label: "Chat", name: "Messages" },
   { id: "paddock", to: "/paddock", label: "Paddock", name: "Stayblz Paddock" },
   { id: "billing", to: "/billing", label: "Billing", name: "Billing" },
   { id: "tv", to: "/tv", label: "TV", name: "Stayblz TV" },

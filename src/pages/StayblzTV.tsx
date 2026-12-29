@@ -1146,7 +1146,7 @@ export default function StayblzTV() {
         </section>
       )}
 
-      {tab === "live" && !live && !!(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+      {tab === "live" && !!(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
         <section className="tvg-replays gx-glass" aria-labelledby="tvg-soon-title">
           <header className="tvg-section-head">
             <div>

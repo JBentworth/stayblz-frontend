@@ -14,7 +14,7 @@ async function mockMember(page: Page, user: Record<string, unknown> = { id: "mem
   });
 }
 
-test("the phone bar starts with Overview, Feeds, Market, Chat, and Menu", async ({ page }) => {
+test("the phone bar starts with Overview, Community, Market, Chat, and Menu", async ({ page }) => {
   await mockMember(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
