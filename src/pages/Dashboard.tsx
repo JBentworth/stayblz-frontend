@@ -760,7 +760,7 @@ export default function Dashboard() {
             <p>
               You can use follows, notes, and personal messages without joining
               a stable. Choose{" "}
-              <Link to="/account/notifications">Notifications</Link>.
+              <Link to="/account/notifications">Notifications</Link> for bell, push, and racing alerts.
             </p>
           </section>
         </aside>

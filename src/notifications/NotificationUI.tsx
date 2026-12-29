@@ -158,7 +158,8 @@ export function NotificationPrompt() {
   // Opened from the note: "Not now" in the guide also quiets the note for a week.
   const [fromNote, setFromNote] = useState(false);
   const inCall = /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
-  const quiet = inCall || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname);
+  const onAlertSettings = pathname === "/account/notifications" || pathname === "/settings/notifications" || pathname === "/notifications";
+  const quiet = inCall || onAlertSettings || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname);
   useEffect(() => {
     if (!shouldPrompt || quiet || setupOpen) return;
     const t = window.setTimeout(() => setReady(true), 3500);

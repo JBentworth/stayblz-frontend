@@ -70,6 +70,7 @@ const expected = [
   "Billing",
   "Updates",
   "Help & FAQ",
+  "Notifications",
 ];
 
 test("desktop sidebar uses the four grouped sections with Dashboard solo at the top", async ({ page }) => {

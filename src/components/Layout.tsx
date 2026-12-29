@@ -460,7 +460,7 @@ function LayoutFrame() {
       const at = items.findIndex((item) => item.to === "/account/horses" || item.to === "/inventory");
       items.splice(at + 1, 0, ...extras);
     }
-    if (group.label === "Account" && featureFlags.uxPolish1222 && featureFlags.alertSettings) {
+    if (group.label === "Account") {
       items = [...items, { to: "/account/notifications", label: "Notifications", icon: <AlertsIcon /> }];
     }
     return { ...group, items };

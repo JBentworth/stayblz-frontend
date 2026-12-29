@@ -504,6 +504,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Billing",
     "Updates",
     "Help & FAQ",
+    "Notifications",
   ];
   const sharedWithBarnOffice = [
     ...shared.slice(0, shared.indexOf("Horses") + 1),
