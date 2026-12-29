@@ -46,7 +46,7 @@ type MailKind = "email" | "remind" | "receipt";
 type SendPick = "invoice" | "reminder";
 
 /** One invoice for the stable: get paid, send or remind, share the pay link, refund, cancel. */
-export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; role?: string }) {
+export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown = merchant !== undefined, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; merchantKnown?: boolean; role?: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
@@ -165,7 +165,9 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const textLabel = pastDue ? "Send reminder by text" : "Send invoice by text";
   const missingEmail =
     !!mail && mail.emailOnFile === false && (invoice.status === "open" || invoice.status === "paid");
-  const cardsOn = paymentsReady(merchant);
+  // Hide card charging only after overview has loaded and the barn is definitely not ready.
+  // A direct invoice load can paint before merchant arrives; paymentsReady(undefined) is false and is not proof.
+  const cardsOn = !merchantKnown || paymentsReady(merchant);
   const sendWait =
     invoice.status === "open" && ((canText && !phoneChecked) || ((canEmailInvoice || canRemindEmail) && !emailChecked))
       ? "Checking how this client can be reached…"
@@ -229,7 +231,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
     <>
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
-      {(invoice.status === "draft" || invoice.status === "open") && <PaymentsNotice merchant={merchant} role={role} known={merchant !== undefined} />}
+      {(invoice.status === "draft" || invoice.status === "open") && <PaymentsNotice merchant={merchant} role={role} known={merchantKnown} />}
       <InvoiceView
         invoice={invoice}
         showFees
@@ -424,9 +426,11 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
         <section className="bl-card gx-glass bl-no-print" aria-labelledby="sb-link-h">
           <h2 id="sb-link-h">Pay link</h2>
           <p className="bl-muted">
-            {paymentsReady(merchant)
-              ? "Anyone with this link can see and pay this bill, without a Stayblz account."
-              : "Anyone with this link can see this bill. Card and bank payment stay off until this barn finishes payments setup; the client can still pay cash or check."}
+            {!merchantKnown
+              ? "Anyone with this link can see this bill. Card and bank payment depend on this barn's payments setup."
+              : paymentsReady(merchant)
+                ? "Anyone with this link can see and pay this bill, without a Stayblz account."
+                : "Anyone with this link can see this bill. Card and bank payment stay off until this barn finishes payments setup; the client can still pay cash or check."}
           </p>
           <label className="bl-field">
             <span className="sr-only">Pay link</span>

@@ -1,3 +1,7 @@
+# Barn Office invoice card readiness
+
+The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
+
 # Barn Office invoice detail cleanups
 
 The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.

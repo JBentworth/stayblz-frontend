@@ -61,10 +61,10 @@ const overview = {
   recentPayments: [],
 };
 
-async function open(page: Page, { inv = invoice(), sms = true, merchant = overview.merchant }: { inv?: Record<string, unknown>; sms?: boolean; merchant?: typeof overview.merchant | null } = {}) {
+async function open(page: Page, { inv = invoice(), sms = true, merchant = overview.merchant, overviewHold }: { inv?: Record<string, unknown>; sms?: boolean; merchant?: typeof overview.merchant | null; overviewHold?: Promise<void> } = {}) {
   const texts: unknown[] = [];
   const payments: unknown[] = [];
-  await page.route("**/api/**", (route) => {
+  await page.route("**/api/**", async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (path === "/api/features") return route.fulfill({ json: { sms } });
@@ -78,7 +78,10 @@ async function open(page: Page, { inv = invoice(), sms = true, merchant = overvi
       return route.fulfill({ json: { payment: { id: "p1", amount: 68000, status: "succeeded" }, invoice: invoice({ status: "paid", paid: 68000, due: 0 }), paid: true } });
     }
     if (path === `/api/workspace/billing/invoices/${ID}`) return route.fulfill({ json: { invoice: inv } });
-    if (path === "/api/workspace/billing/overview") return route.fulfill({ json: { ...overview, merchant } });
+    if (path === "/api/workspace/billing/overview") {
+      if (overviewHold) await overviewHold;
+      return route.fulfill({ json: { ...overview, merchant } });
+    }
     if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Jason Berry", role: "member", email: "jason@example.test" } } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] } });
     if (path === "/api/workspace/billing/feature-consents") {
@@ -177,6 +180,19 @@ test("Charge a card stays off until payments setup is ready, matching the pay li
   const dialog = page.getByRole("dialog", { name: "Record check or cash" });
   await expect(dialog.getByRole("radio", { name: "Cash or check" })).toBeVisible();
   await expect(dialog.getByRole("radio", { name: "Card by phone" })).toHaveCount(0);
+});
+
+test("a direct invoice load keeps Charge a card while overview merchant is still unknown", async ({ page }) => {
+  let release = () => {};
+  const overviewHold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await open(page, { overviewHold });
+  await expect(page.getByRole("button", { name: "Charge a card" })).toBeVisible();
+  await expect(page.getByText("Card and bank payment stay off until this barn finishes payments setup")).toHaveCount(0);
+  release();
+  await expect(page.getByText("Anyone with this link can see and pay this bill")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Charge a card" })).toBeVisible();
 });
 
 test("a carried-over invoice with a due date before the issued day shows the due date only", async ({ page }) => {
