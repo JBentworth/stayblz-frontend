@@ -1,8 +1,14 @@
 # Invoice pay link previews and short links
 
-Before merge, main was b9196479. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
+Before merge, main was 6a376589. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
 
-Rollback SHA: b9196479.
+Rollback SHA: 6a376589628048293f4428593bbf0e8eab78be34.
+
+# Barn Office invoice detail
+
+Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the previous invoice detail actions, card-first Take a payment dialog, Cheque wording on that dialog, and the Refunds card. No schema or production data change.
+
+Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
 
 # Drafted invoice line categories
 
