@@ -133,9 +133,11 @@ export default function StableBilling() {
           <Link className="btn btn-quiet" to="/workspace/billing/charges">
             Add charges
           </Link>
-          <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
-            New invoice
-          </Link>
+          {!pathname.startsWith("/workspace/billing/invoices/new") && (
+            <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
+              New invoice
+            </Link>
+          )}
         </div>
       </header>
       <SectionNav label="Billing sections" links={sections} />
@@ -160,10 +162,13 @@ export default function StableBilling() {
           index
           element={
             <>
-              <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
-              {flags.quickbooksImport ? <QuickbooksImport /> : null}
-              {flags.barnAssistant ? <BarnBillingExtras /> : null}
               {data ? <FinanceDashboard data={data} /> : !overview.error ? <BooksSkeleton /> : null}
+              <details className="bl-card gx-glass">
+                <summary>Setup checklist</summary>
+                <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
+                {flags.quickbooksImport ? <QuickbooksImport /> : null}
+                {flags.barnAssistant ? <BarnBillingExtras /> : null}
+              </details>
             </>
           }
         />
