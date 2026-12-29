@@ -43,6 +43,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-29: Merged main `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba` into the tune-in preview. Saved `/formfav/horse` notification links from main still open the horse page, and a tune-in link still highlights the followed horse.
 - 2026-12-28: Merged main `1a73586b6f4ee3ff4ddaf6e99037ac961f88ae53` into the tune-in preview. The Android Play release workflow from main stays, and a tune-in link still highlights the followed horse.
 - 2026-12-28: Merged main `97eaed4643aaeae9369cdc30b818f6719fcbceba` into the tune-in preview. Claim Game valuation v2 grades, records, and the header-safe loading pill from main stay, and a tune-in link still highlights the followed horse. Checks: `npx tsc -b`, `npm run build`, `npm run test:unit` (636), Playwright `tests/tune-in.spec.ts` (3) and `tests/claim-game-valuation-v2.spec.ts` (2).
 - 2026-12-28: Merged main `ba21bb994a7ee6903d0afbbc7bed7e62a296946f` into the tune-in preview. The QuickBooks and Google Sheets invoice migration from main stays, and a tune-in link still highlights the followed horse.
