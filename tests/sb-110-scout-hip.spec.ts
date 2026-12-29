@@ -8,7 +8,7 @@ const member = {
   role: "member",
 };
 
-test("Scout hip opens Sale Hip Scout without analysis or unlock", async ({ page }) => {
+test("a catalog hip opens from the row and from the hip deep link", async ({ page }) => {
   const spent: string[] = [];
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -27,10 +27,13 @@ test("Scout hip opens Sale Hip Scout without analysis or unlock", async ({ page 
     return route.fulfill({ json: {} });
   });
   await page.goto(`/auctions/${SALE}`);
-  await page.getByRole("button", { name: "Scout hip" }).click();
-  await expect(page).toHaveURL(/\/ai\?/);
-  await expect(page).toHaveURL(/tool=sale-hip/);
-  await expect(page).toHaveURL(/hipId=hip-12/);
-  await expect(page).toHaveURL(/saleId=sale-scout/);
+  await expect(page.getByRole("button", { name: "Scout hip" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Catalog Horse/ }).click();
+  await expect(page.getByRole("heading", { name: "Catalog Horse" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Analyze Hip with AI" })).toBeVisible();
+  await expect(page).not.toHaveURL(/\/ai/);
+  expect(spent).toEqual([]);
+  await page.goto(`/auctions/${SALE}?hip=hip-12`);
+  await expect(page.getByRole("heading", { name: "Catalog Horse" })).toBeVisible();
   expect(spent).toEqual([]);
 });

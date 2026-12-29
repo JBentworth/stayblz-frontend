@@ -1,3 +1,9 @@
+# SB-123 Stayblz AI tools in context
+
+Before merge, main was 31eebe1e. After a squash-merge, git revert -m 1 <squash-sha> restores the Stayblz AI sidebar item, dashboard hub links, `/ai` tool hub, Scout hip opening `/ai?tool=sale-hip`, the always-on usage meter, and removes `/admin/ai-usage`. The review fixes keep the invoice working note off the client memo, send bare `/ai` to `/dashboard`, show the Stayblz AI paywall on billing only for unlock links, and open old race-briefing links on the race Briefing tab. In-place race, hip, and listing launchers stay in place. The #527 narrow invoice and client layout stays. Stallion Match, hip analysis paywalls, and suite access stay as they were before this change if the revert lands. No schema, flag, or production data change. Companion backend is stayblz-backend PR #483.
+
+Rollback SHA: 31eebe1ea0cc9fac205c751063c798698e576cab.
+
 # SB-124 and SB-126 Barn office narrow layout
 
 Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the six-column invoices table on phones, the per-cell overdue tint, the repeated header New invoice on the Invoices tab, and client row actions under the floating assistant. CSS, invoice list markup, and the invoices header button only. No schema or production data change.

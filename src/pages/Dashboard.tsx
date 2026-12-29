@@ -13,7 +13,6 @@ import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/o
 import TrackMenu from "../components/overview/TrackMenu";
 import { sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
 import BreedingPeek from "../components/overview/BreedingPeek";
-import StayblzAiIcon from "../ai/StayblzAiIcon";
 import { useAiOptional } from "../ai/context";
 import DashboardStage from "../components/overview/DashboardStage";
 import { useFeatureGate } from "../features/flags";
@@ -111,7 +110,7 @@ export default function Dashboard() {
   const order = useMemo(() => sectionOrder(user), [user]);
   const visible = order.filter((id) => {
     if (id === "nominations") return !settled || flags.nominationsCalendar;
-    if (id === "ai-tools") return ai?.live === true || ai?.live === null;
+    if (id === "ai-tools") return false;
     return true;
   });
   const [version, setVersion] = useState(0);
@@ -508,22 +507,6 @@ export default function Dashboard() {
                   <BreedingPeek />
                 </Section>
               );
-            if (id === "ai-tools")
-              return (
-                <Section key={id} id="ai-tools" number={number} title="Stayblz AI" subtitle="Race briefings and barn tools" link={ai?.live === true ? "/ai" : undefined}>
-                  {ai?.live === true ? (
-                    <Link className="gd-focus-link" to="/ai">
-                      <StayblzAiIcon size={34} />
-                      <span>
-                        <strong>Open Stayblz AI</strong>
-                        <small>Drafts stay marked Not checked</small>
-                      </span>
-                    </Link>
-                  ) : (
-                    <p className="gd-empty">Checking Stayblz AI…</p>
-                  )}
-                </Section>
-              );
             if (id === "racing-desk")
               return (
           <Section
@@ -752,22 +735,6 @@ export default function Dashboard() {
               <Link to="/stables">Stables and team access <Arrow /></Link>
             </div>
           </section>
-
-          {ai?.live ? (
-            <section className="gd-card gx-glass" aria-labelledby="gd-ai-rail">
-              <div className="gd-card-head">
-                <h2 id="gd-ai-rail">Stayblz AI</h2>
-                <span className="gd-pill">AI</span>
-              </div>
-              <Link className="gd-focus-link" to="/ai">
-                <StayblzAiIcon size={28} />
-                <span>
-                  <strong>Open Stayblz AI</strong>
-                  <small>Race briefings and barn tools</small>
-                </span>
-              </Link>
-            </section>
-          ) : null}
 
           <section className="gd-card gd-availability gx-glass" aria-labelledby="gd-data">
             <div className="gd-card-head">

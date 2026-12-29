@@ -64,7 +64,7 @@ export default function StableInvoices() {
           <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
             Export (CSV)
           </button>
-          <AiLaunch tool="note-to-invoice" label="AI Note-to-Invoice" prefill={{ source: "barn-office" }} />
+          <AiLaunch tool="note-to-invoice" label="Draft from a note" prefill={{ source: "barn-office" }} />
           <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
             New invoice
           </Link>
