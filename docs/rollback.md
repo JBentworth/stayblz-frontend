@@ -1,3 +1,9 @@
+# SB-124 and SB-126 Barn office narrow layout
+
+Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the six-column invoices table on phones, the repeated header New invoice on the Invoices tab, and client row actions under the floating assistant. CSS, invoice list markup, and the invoices header button only. No schema or production data change.
+
+Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
 # SB-110, SB-111, and SB-122 follow-up
 
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.
