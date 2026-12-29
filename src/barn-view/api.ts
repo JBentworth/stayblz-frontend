@@ -21,7 +21,7 @@ export function barnViewHeaders(stableId?: string) {
 
 export function barnViewError(error: unknown, fallback = "Barn View could not load. Try again.") {
   if (error instanceof ApiError) {
-    if (error.status === 404 || error.code === "schema_pending") {
+    if (error.status === 404 || error.status === 503 || error.code === "schema_pending" || error.code === "route_not_found") {
       return "Barn View is not switched on for this barn yet.";
     }
     return error.message || fallback;
