@@ -27,7 +27,7 @@ import {
   type FoalingCharge,
   type FoalingPreset,
   type FoalingStay,
-} from "./foalingBilling";
+} from "./foalingBillingRules";
 import { isMareSex, showDay } from "./format";
 import ReproSheet from "./ReproSheet";
 import SchemaNotice from "./SchemaNotice";

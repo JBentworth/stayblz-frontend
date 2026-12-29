@@ -1,10 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Empty, Icon, Skeletons } from "../community/ui";
+import { restoreWindowScroll } from "./scrollRestore";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Empty, Icon } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
+import { useAuth } from "../../auth";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
+import {
+  STAYBLZ_DATA_FEATURE_WAIT_MS,
+  STAYBLZ_DATA_SLOW_RETRY_MS,
+  meetingsLoadKey,
+  showMeetingsLoading,
+} from "./stayblzDataLoad";
 import { cachedRaceDetail, formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
 import { useFeatureGate } from "../../features/flags";
 import {
@@ -50,6 +58,7 @@ import {
 export type View = "meetings" | "horses" | "stats";
 
 export default function FormFav({ view }: { view: View }) {
+  const { restoring } = useAuth();
   const [params, setParams] = useSearchParams();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [statusError, setStatusError] = useState("");
@@ -57,24 +66,30 @@ export default function FormFav({ view }: { view: View }) {
   const [stats, setStats] = useState<StatsTarget | null>(null);
 
   useEffect(() => {
+    if (restoring) return;
     let live = true;
+    const controller = new AbortController();
     setStatusError("");
     formFav
-      .status()
+      .status(attempt > 0, controller.signal)
       .then((s) => live && setEnabled(s.enabled))
-      .catch((e) => live && setStatusError(errorText(e, "Stayblz Racing Data couldn't be reached.")));
+      .catch((e) => {
+        if (!live || controller.signal.aborted) return;
+        setStatusError(errorText(e, "Stayblz Racing Data couldn't be reached."));
+      });
     return () => {
       live = false;
+      controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, restoring]);
 
-  const set = (values: Record<string, string>) => {
+  const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(values)) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: options?.replace ?? true });
   };
 
   return (
@@ -172,10 +187,19 @@ function MeetingsView({
   onStats,
 }: {
   params: URLSearchParams;
-  set: (values: Record<string, string>) => void;
+  set: (values: Record<string, string>, options?: { replace?: boolean }) => void;
   onStats: (t: StatsTarget) => void;
 }) {
+  const navigate = useNavigate();
+  const { restoring } = useAuth();
   const features = useFeatureGate();
+  const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
+  useEffect(() => {
+    if (features.ready || features.settled || restoring) return;
+    const timer = window.setTimeout(() => setFeaturesFallbackReady(true), STAYBLZ_DATA_FEATURE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [features.ready, features.settled, restoring]);
+  const featuresUsable = features.ready || features.settled;
   const { maxDays, maxSpan } = meetingWindow(features.flags.entriesAhead);
   const today = todayISO();
   const min = shiftDate(today, MIN_DAYS);
@@ -196,8 +220,18 @@ function MeetingsView({
   const [filter, setFilter] = useState("");
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
+  // SB-089: race numbers on the card the open race came from, for prev/next inside the race dialog.
+  const [raceCard, setRaceCard] = useState<number[] | undefined>(undefined);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
-  const [openMeetingKey, setOpenMeetingKey] = useState<string | null>(null);
+  const urlMeetingKey = params.get("meeting");
+  const urlRace = params.get("race");
+  const [autoMeetingKey, setAutoMeetingKey] = useState<string | null>(null);
+  const openMeetingKey = urlMeetingKey || autoMeetingKey;
+  const listScrollRef = useRef<number | null>(null);
+  const wasMeetingOpenRef = useRef(false);
+  const pushedMeetingRef = useRef(false);
+  const pushedRaceRef = useRef(false);
+  const prevUrlRaceRef = useRef<string | null>(urlRace);
   const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
     if (!meeting.slug || r.number === null) return null;
     return {
@@ -213,18 +247,50 @@ function MeetingsView({
     const where = raceWhere(meeting, r);
     if (where) formFav.prefetchRace(where);
   };
-  const openRace = (meeting: Meeting, r: MeetingRace) => {
+  const openMeetingPanel = (meeting: Meeting) => {
+    listScrollRef.current = window.scrollY;
+    pushedMeetingRef.current = true;
+    setAutoMeetingKey(null);
+    set({ meeting: meetingPanelKey(meeting), race: "" }, { replace: false });
+  };
+  const closeMeetingPanel = () => {
+    if (pushedMeetingRef.current) {
+      pushedMeetingRef.current = false;
+      navigate(-1);
+      return;
+    }
+    setAutoMeetingKey(null);
+    if (urlMeetingKey) set({ meeting: "", race: "" }, { replace: true });
+  };
+  const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true) => {
     const where = raceWhere(meeting, r);
     if (!where) return;
     formFav.prefetchRace(where);
     setHorse(null);
+    setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
     setRace(where);
+    if (pushHistory) {
+      pushedRaceRef.current = true;
+      set({ race: String(where.race) }, { replace: false });
+    }
+  };
+  const closeRace = () => {
+    if (pushedRaceRef.current) {
+      pushedRaceRef.current = false;
+      navigate(-1);
+      return;
+    }
+    setRace(null);
+    if (params.get("race") || params.get("track")) {
+      set({ race: "", track: "", date: "" }, { replace: true });
+    }
   };
   const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
+  const loadKey = meetingsLoadKey(query, restoring, featuresUsable, featuresFallbackReady);
   const meetings = useTimedLoad(
-    features.settled ? `meetings:${query}` : "",
-    (signal) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal),
-    [query, features.settled],
+    loadKey,
+    (signal, meta) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal, meta.retry),
+    [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
   const data = meetings.data;
@@ -238,7 +304,7 @@ function MeetingsView({
     if (linkDate && meeting.date !== linkDate) return;
     const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : meeting.races.find((item) => item.number != null)?.number;
     const chosen = meeting.races.find((item) => item.number === raceNumber);
-    if (chosen) openRace(meeting, chosen);
+    if (chosen) openRace(meeting, chosen, false);
   }, [data, linkTrack, linkRace, linkDate]);
   const error = meetings.error;
 
@@ -277,16 +343,50 @@ function MeetingsView({
   const groups = useMemo(() => groupByDate(shown), [shown]);
   const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? null;
   useEffect(() => {
-    if (openMeetingKey && !openMeeting) setOpenMeetingKey(null);
-  }, [openMeeting, openMeetingKey]);
+    if (!data) return;
+    if (urlMeetingKey && !openMeeting) {
+      pushedMeetingRef.current = false;
+      set({ meeting: "", race: "" }, { replace: true });
+    } else if (autoMeetingKey && !openMeeting) {
+      setAutoMeetingKey(null);
+    }
+  }, [data, openMeeting, urlMeetingKey, autoMeetingKey]);
   useEffect(() => {
-    if (!filter.trim()) return;
-    if (shown.length === 1) setOpenMeetingKey(meetingPanelKey(shown[0]));
-    else if (openMeetingKey && !shown.some((meeting) => meetingPanelKey(meeting) === openMeetingKey)) setOpenMeetingKey(null);
-  }, [filter, shown, openMeetingKey]);
+    if (!filter.trim()) {
+      if (autoMeetingKey) setAutoMeetingKey(null);
+      return;
+    }
+    if (!urlMeetingKey && shown.length === 1) setAutoMeetingKey(meetingPanelKey(shown[0]));
+    else if (autoMeetingKey && !shown.some((meeting) => meetingPanelKey(meeting) === autoMeetingKey)) setAutoMeetingKey(null);
+  }, [filter, shown, urlMeetingKey, autoMeetingKey]);
   useEffect(() => {
-    if (openMeetingKey) window.scrollTo(0, 0);
+    if (openMeetingKey && !wasMeetingOpenRef.current) {
+      wasMeetingOpenRef.current = true;
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!openMeetingKey && wasMeetingOpenRef.current) {
+      wasMeetingOpenRef.current = false;
+      pushedMeetingRef.current = false;
+      const saved = listScrollRef.current;
+      if (saved != null) {
+        listScrollRef.current = null;
+        return restoreWindowScroll(saved);
+      }
+    }
   }, [openMeetingKey]);
+  useEffect(() => {
+    const prev = prevUrlRaceRef.current;
+    prevUrlRaceRef.current = urlRace;
+    if (prev && !urlRace) {
+      pushedRaceRef.current = false;
+      setRace(null);
+    } else if (!prev && urlRace && openMeeting && !race) {
+      const num = Number(urlRace);
+      const chosen = Number.isInteger(num) ? openMeeting.races.find((item) => item.number === num) : null;
+      if (chosen) openRace(openMeeting, chosen, false);
+    }
+  }, [urlRace, openMeeting, race]);
 
   const showAll = () => set({ from: "", to: "" });
   const setFrom = (value: string) => {
@@ -313,7 +413,16 @@ function MeetingsView({
         ? `${dateLabel(groups[0].date)} · ${shown.length} ${meetingWord(shown.length)}`
         : `${dateLabel(groups[0].date, "short")} – ${dateLabel(groups[groups.length - 1].date, "short")} · ${shown.length} meetings`;
 
-  if (!features.ready || !features.settled) return <Skeletons kind="card" count={6} />;
+  const isLoadingMeetings = showMeetingsLoading(
+    restoring,
+    featuresUsable,
+    featuresFallbackReady,
+    meetings.loading,
+    !!data,
+    !!error,
+  );
+  const loadErrorMessage =
+    restoring || (!featuresUsable && !featuresFallbackReady) ? "" : error;
 
   return (
     <>
@@ -372,7 +481,15 @@ function MeetingsView({
         </label>
       </div>
 
-      <LoadNotice loading={meetings.loading && !data} error={error || (!meetings.loading && !data ? "Meetings couldn't be loaded." : "")} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
+      <LoadNotice
+        loading={isLoadingMeetings}
+        error={loadErrorMessage}
+        hasData={!!data}
+        loadingText="Loading meetings…"
+        slowAfterMs={STAYBLZ_DATA_SLOW_RETRY_MS}
+        slowText="Still loading meetings…"
+        onRetry={meetings.retry}
+      />
       {!data ? null : (
         <>
           {savedRacingNote(data) && (
@@ -414,7 +531,7 @@ function MeetingsView({
               meeting={openMeeting}
               query={filter}
               details={raceCards}
-              onBack={() => setOpenMeetingKey(null)}
+              onBack={closeMeetingPanel}
               onRace={(r) => openRace(openMeeting, r)}
               onPrefetch={(r) => prefetchRace(openMeeting, r)}
             />
@@ -436,7 +553,7 @@ function MeetingsView({
                     <div className="cm-grid sd-grid sd-ff-grid">
                       {group.items.map((m) => (
                         <div key={meetingPanelKey(m)}>
-                          <MeetingCard meeting={m} onOpen={() => setOpenMeetingKey(meetingPanelKey(m))} />
+                          <MeetingCard meeting={m} onOpen={() => openMeetingPanel(m)} />
                         </div>
                       ))}
                     </div>
@@ -451,13 +568,22 @@ function MeetingsView({
       {race && (
         <RaceDialog
           where={race}
-          onClose={() => setRace(null)}
+          cardRaces={raceCard}
+          onClose={closeRace}
+          onRaceChange={(next) => {
+            setRace(next);
+            if (params.get("race")) set({ race: String(next.race) }, { replace: true });
+          }}
           onStats={(t) => {
+            pushedRaceRef.current = false;
             setRace(null);
+            if (params.get("race")) set({ race: "" }, { replace: true });
             onStats(t);
           }}
           onHorse={(h) => {
+            pushedRaceRef.current = false;
             setRace(null);
+            if (params.get("race")) set({ race: "" }, { replace: true });
             setHorse(h);
           }}
         />
@@ -470,6 +596,7 @@ function MeetingsView({
           onClose={() => setHorse(null)}
           onRace={(where) => {
             setHorse(null);
+            setRaceCard(undefined);
             setRace(where);
           }}
           extra={<AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code } }} name={horse.name} />}

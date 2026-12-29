@@ -907,7 +907,21 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-form-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
 
 /* ---------- Editor sheet ---------- */
-.cm-sheet-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; }
+.cm-sheet-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  width: 100%;
+  height: 100%;
+  height: -webkit-fill-available;
+  height: 100dvh;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+}
 .cm-scrim { position: absolute; inset: 0; padding: 0; border: 0; background: var(--gx-bg-solid); animation: cm-fade-in 0.2s ease both; }
 @keyframes cm-fade-in { from { opacity: 0; } }
 .cm-sheet { position: relative; display: flex; flex-direction: column; width: min(820px, 100%); max-height: calc(100dvh - 40px); border-radius: 22px; background: var(--gx-surface-strong); overflow: hidden; color: var(--gx-text); animation: cm-rise 0.3s var(--gx-ease) both; }

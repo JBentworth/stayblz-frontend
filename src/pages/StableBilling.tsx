@@ -19,7 +19,6 @@ import BankProfit from "../components/billing/stable/BankProfit";
 import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
-import AskAnnaHow from "../components/billing/stable/AskAnnaHow";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
@@ -142,11 +141,9 @@ export default function StableBilling() {
       <SectionNav label="Billing sections" links={sections} />
       {flags.barnAssistant ? (
         <div className="anna-help">
-          <AskAnnaHow question="How do I use this Barn Office page?" />
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna
           </button>
-          <span className="anna-orb-slot" data-barn-orb-slot="" />
         </div>
       ) : null}
       <TestModeNotice />

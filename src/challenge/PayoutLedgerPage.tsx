@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import ChallengeSubnav from "./ChallengeSubnav";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
-import { fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
+import { fetchChallengeConfig, fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
+import { foundingStallionSlots, stallionsAreUncapped } from "./foundingSlots";
+import { poolSplitCopy } from "./poolSplit";
 import AdminFeeControls from "./AdminFeeControls";
 import AdminVerificationReview from "./AdminVerificationReview";
 import AdminW9Review from "./AdminW9Review";
@@ -10,10 +12,10 @@ import MyStallionSlots from "./MyStallionSlots";
 import { challengeUsesMock } from "./config";
 import { moneyExact, ordinal } from "./format";
 import OwnershipVerifyPanel from "./OwnershipVerifyPanel";
-import { ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL, statusWords } from "./ownershipUi";
+import { connectStatusLabel, ownershipPill, payoutStatusLabel, STAKEHOLDER_ROLE_LABEL } from "./ownershipUi";
 import W9PayoutReadiness from "./W9PayoutReadiness";
 import { w9Pill } from "./w9Ui";
-import type { MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
+import type { ChallengeConfig, MyStallionSlot, NominationCatalog, OwnershipStatus, PayoutLedger, StakeholderRole } from "./types";
 import { DIVISION_LABELS } from "./types";
 import "./challenge.css";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -30,6 +32,7 @@ export default function PayoutLedgerPage() {
   const mockMode = challengeUsesMock();
   const [ledger, setLedger] = useState<PayoutLedger | null>(null);
   const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
+  const [config, setConfig] = useState<ChallengeConfig | null>(null);
   const [mySlots, setMySlots] = useState<MyStallionSlot[]>([]);
   const [error, setError] = useState("");
   const [showTrainer, setShowTrainer] = useState(false);
@@ -44,12 +47,18 @@ export default function PayoutLedgerPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([fetchPayoutLedger(undefined, controller.signal), fetchNominationCatalog(controller.signal), fetchMySlots(controller.signal)])
-      .then(([nextLedger, nextCatalog, nextSlots]) => {
+    Promise.all([
+      fetchPayoutLedger(undefined, controller.signal),
+      fetchNominationCatalog(controller.signal),
+      fetchMySlots(controller.signal),
+      fetchChallengeConfig(controller.signal),
+    ])
+      .then(([nextLedger, nextCatalog, nextSlots, nextConfig]) => {
         if (controller.signal.aborted) return;
         setLedger(nextLedger);
         setCatalog(nextCatalog);
         setMySlots(nextSlots.slots);
+        setConfig(nextConfig);
       })
       .catch((reason) => {
         if (isAbortError(reason, controller.signal)) return;
@@ -92,14 +101,14 @@ export default function PayoutLedgerPage() {
         <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>Payout ledger</h1>
         <p className="sq-lede">
-          Stakeholder amounts for this quarter, with ownership verification, W-9, and Connect status. Awards stay held until the related party is verified.
+          Stakeholder amounts for this quarter, with ownership verification, W-9, and Challenge Connect status. Awards stay held until the related party is verified. Challenge payout onboarding stays in Stripe test mode until it is approved.
+          {" "}
+          {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}. Quarter Horses and Thoroughbreds share this ledger.
+          Founding {foundingStallionSlots(config)} slots lock the renewal rate
+          {stallionsAreUncapped(config) ? "; stallion enrollment stays open past that wave" : ""}.
         </p>
         {mockMode ? <p className="sq-mock-pill">Mock live data</p> : null}
-        <nav className="sq-subnav" aria-label="Challenge pages">
-          <Link to="/challenge">Leaderboard</Link>
-          <Link to="/challenge/nominate">Nominate</Link>
-          <Link to="/challenge/payouts">Payout ledger</Link>
-        </nav>
+        <ChallengeSubnav />
         <div className="sq-choice-row">
           <button type="button" className={`sq-choice${showTrainer ? " is-on" : ""}`} onClick={() => setShowTrainer((value) => !value)}>
             {showTrainer ? "Hide Trainer" : "Show Trainer"}
@@ -143,7 +152,7 @@ export default function PayoutLedgerPage() {
                     <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
                     <span className={`sq-pill sq-pill-${w9Pill(card.w9Status).tone}`}>{w9Pill(card.w9Status).text}</span>
                     <span className={`sq-pill sq-pill-${card.connectStatus === "ready" ? "ok" : "warn"}`}>
-                      Connect {statusWords(card.connectStatus)}
+                      {connectStatusLabel(card.connectStatus)}
                     </span>
                   </div>
                 </article>
@@ -177,7 +186,7 @@ export default function PayoutLedgerPage() {
                             <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
                             <span className={`sq-pill sq-pill-${w9Pill(item.w9Status).tone}`}>{w9Pill(item.w9Status).text}</span>
                             <span className={`sq-pill sq-pill-${item.connectStatus === "ready" ? "ok" : "warn"}`}>
-                              Connect {statusWords(item.connectStatus)}
+                              {connectStatusLabel(item.connectStatus)}
                             </span>
                           </div>
                           <p className="sq-pool-sub">

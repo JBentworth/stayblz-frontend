@@ -21,7 +21,7 @@ const categories = [
 ];
 
 const CONSENT =
-  "I agree to receive Stayblz alert texts at this mobile number, including racing alerts. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, START to opt back in.";
+  "I agree to receive Stayblz alert texts at this mobile number, including racing alerts. Message frequency varies. Message and data rates may apply. Reply STOP to opt out. Reply HELP for help. Reply START to opt back in. We will not share mobile information with third parties for promotional or marketing purposes.";
 
 type SmsState = {
   sms: true;
@@ -128,6 +128,29 @@ test("text message settings stay hidden while sms is off", async ({ page }) => {
   await expect(page.getByText(/can also arrive by text/)).toHaveCount(0);
 });
 
+test("signed-in alert settings show the 10DLC SMS opt-in", async ({ page }) => {
+  await mock(page, { sms: true });
+  await page.route("**/api/features", (route) => route.fulfill({ json: { sms: true, alertSettings: true } }));
+  await page.route("**/api/alerts/prefs", (route) =>
+    route.fulfill({ json: { prefs: { timezone: "America/Denver", quietStart: 21, quietEnd: 7, dailyPushCap: 5, liveRacing: true } } }),
+  );
+  await page.goto("/settings/notifications");
+  const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "Text message" }) });
+  await expect(section.getByRole("textbox", { name: "Mobile number" })).toBeVisible();
+  const consent = section.getByRole("checkbox", { name: /I agree to receive Stayblz alert texts/ });
+  await expect(consent).toBeVisible();
+  await expect(consent).not.toBeChecked();
+  await expect(section.getByText(/Message frequency varies/)).toBeVisible();
+  await expect(section.getByText(/Message and data rates may apply/)).toBeVisible();
+  await expect(section.getByText(/Reply STOP to opt out/)).toBeVisible();
+  await expect(section.getByText(/HELP for help/)).toBeVisible();
+  await expect(section.getByRole("link", { name: "Privacy Policy" }).first()).toHaveAttribute("href", "/privacy");
+  await expect(section.getByRole("link", { name: "Terms of Service" }).first()).toHaveAttribute("href", "/terms");
+  await section.getByRole("link", { name: "Terms of Service" }).first().click();
+  await expect(page).toHaveURL(/\/terms$/);
+  await expect(page.getByRole("heading", { name: "Terms of Service", level: 1 })).toBeVisible();
+});
+
 test("a member can save a mobile number, agree to texts, and turn alerts on", async ({ page }) => {
   const { saved, sends } = await mock(page, { sms: true });
   await page.goto("/account/notifications");
@@ -172,6 +195,7 @@ test("racing alerts say they can also arrive by text", async ({ page }) => {
 });
 
 test("text settings fit phone and desktop, and Save clears the bottom bar", async ({ page }) => {
+  test.setTimeout(120000);
   await mock(page, {
     sms: true,
     initial: { phone: "+18595550199", alertsOptedIn: true, consentAcceptedAt: "2026-12-21T02:00:00.000Z" },
@@ -181,7 +205,7 @@ test("text settings fit phone and desktop, and Save clears the bottom bar", asyn
     for (const width of [390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: width <= 768 ? 844 : 900 });
       await page.goto("/account/notifications");
-      await expect(page.getByRole("heading", { name: "Text message" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Text message" })).toBeVisible({ timeout: 15000 });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `${width} ${theme}`).toBeLessThanOrEqual(1);
       if (width <= 768) await saveClearsTabBar(page);

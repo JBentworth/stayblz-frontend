@@ -3,6 +3,7 @@
  * A missing field stays blank. Nothing here invents a runner, a black-type line, or a vet check.
  */
 import { fmtDateTime, fmtDay, fmtDayOrDate, fmtTime } from "../appTime";
+import { parseInlineTrainerMeta, type StayblzTrainerMatch, type TrainerStatBlock } from "./trainerCardRules";
 import {
   LEGACY_FACTORS,
   STAYBLZ_FACTORS,
@@ -22,6 +23,8 @@ import {
   parseCategoryGrades,
   parseLetterGrade,
   parseMissingCategories,
+  readAgeAndRunway,
+  type AgeAndRunway,
   type ClaimCategoryGradeInput,
   type ClaimCategoryId,
 } from "../lib/claimGameGrades";
@@ -186,12 +189,18 @@ export type ClaimEntry = {
   age: number | null;
   /** Short sex word, such as Colt. Blank when the payload did not send a sex. */
   sexLabel: string;
+  /** Combined sex and age, such as `Filly — 4yo`. Blank when the payload omitted it. */
+  sexAgeLabel: string;
   breeding: BreedingKind;
   /** In-app path, including the follow prompt, when the payload sent a Stayblz profile. */
   profilePath: string;
-  ownBlackType: boolean;
+  /** Equibase horse profile URL from the row or scout brief. Blank when none was sent. */
+  equibaseUrl: string;
+  /** Null when the board did not say whether the horse has black type. */
+  ownBlackType: boolean | null;
   ownBlackTypeText: string;
-  damBlackType: boolean;
+  /** Null when the board did not say whether the dam has black type. */
+  damBlackType: boolean | null;
   damBlackTypeText: string;
   /** Null when the board did not say whether the horse is a stakes winner. */
   ownStakesWinner: boolean | null;
@@ -207,6 +216,8 @@ export type ClaimEntry = {
   recordLine: string;
   /** Career starts when the payload sent them, or when the record line names a start count. */
   careerStarts: number | null;
+  /** Backend Age & runway Stayblz Score adjustment. Null when the payload omitted it. */
+  ageAndRunway: AgeAndRunway | null;
   salePriceUsd: number | null;
   saleRatio: number | null;
   saleNote: string;
@@ -227,6 +238,10 @@ export type ClaimEntry = {
   /** False when the report says the layoff was not checked. */
   layoffChecked: boolean | null;
   trainer: string;
+  /** Stored trainer starts at this track. Null when the payload omitted the field. */
+  trainerTrackStats: TrainerStatBlock | null;
+  trainerStayblzMatched: boolean;
+  trainerStayblz: StayblzTrainerMatch | null;
   jockey: string;
   owner: string;
   morningLine: string;
@@ -711,7 +726,52 @@ function startsFromRecord(line: string): number | null {
   if (!text) return null;
   const labeled = /^(\d+)\s*sts?\b/i.exec(text) || /\b(\d+)\s*starts?\b/i.exec(text);
   if (labeled) return Number(labeled[1]);
+  const dashed = /^(\d+)\s*[-–]\s*(\d+)\s*[-–]\s*(\d+)(?:\s*[-–]\s*(\d+))?/.exec(text);
+  if (dashed) return Number(dashed[1]);
   return null;
+}
+
+function recordLineFromValue(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return str(value);
+  const obj = record(value);
+  if (!obj) return "";
+  const text = pick(obj, ["record", "recordLine", "record_line", "recordText", "record_text", "line", "text", "label", "summary", "display"]);
+  if (text) return text;
+  const starts = num(obj.starts ?? obj.careerStarts ?? obj.career_starts);
+  const wins = num(obj.wins ?? obj.win);
+  const places = num(obj.places ?? obj.seconds ?? obj.place);
+  const shows = num(obj.shows ?? obj.thirds ?? obj.show);
+  if (starts != null && wins != null && places != null && shows != null) return `${starts} sts: ${wins}-${places}-${shows}`;
+  if (starts != null && wins != null && places != null) return `${starts}-${wins}-${places}${shows != null ? `-${shows}` : ""}`;
+  return "";
+}
+
+function startsFromRecordValue(value: unknown): number | null {
+  const obj = record(value);
+  if (!obj) return startsFromRecord(typeof value === "string" ? value : "");
+  return num(obj.starts ?? obj.careerStarts ?? obj.career_starts) ?? startsFromRecord(recordLineFromValue(obj));
+}
+
+function firstRecordLine(sources: Array<Record<string, unknown> | null>): string {
+  for (const source of sources) {
+    if (!source) continue;
+    const fromRecord = recordLineFromValue(source.record);
+    if (fromRecord) return fromRecord;
+    const named = pick(source, ["recordLine", "record_line", "recordText", "record_text"]);
+    if (named) return named;
+  }
+  return "";
+}
+
+function firstCareerStarts(sources: Array<Record<string, unknown> | null>, recordLine: string): number | null {
+  for (const source of sources) {
+    if (!source) continue;
+    const sent = num(source.careerStarts ?? source.career_starts ?? source.starts);
+    if (sent != null) return sent;
+    const fromRecord = startsFromRecordValue(source.record);
+    if (fromRecord != null) return fromRecord;
+  }
+  return startsFromRecord(recordLine);
 }
 
 function ageOf(value: unknown): number | null {
@@ -755,7 +815,7 @@ function ratioOf(amount: number | null, price: number | null, explicit: number |
 }
 
 type Evidence = {
-  confirmed: boolean;
+  confirmed: boolean | null;
   text: string;
 };
 
@@ -766,17 +826,23 @@ function evidenceDenied(value: unknown): boolean {
   return explicitBool(obj.confirmed ?? obj.ownBlackType ?? obj.damBlackTypeConfirmed ?? obj.dam_black_type_confirmed) === false;
 }
 
+function mergeBlackTypeFlag(left: boolean | null, right: boolean | null): boolean | null {
+  if (left === true || right === true) return true;
+  if (left === false || right === false) return false;
+  return null;
+}
+
 function evidenceOf(value: unknown, confirmedKeys: string[], textKeys: string[]): Evidence {
   const obj = record(value);
   if (!obj) {
-    const confirmed = explicitBool(value);
-    return { confirmed: confirmed === true, text: "" };
+    if (value === undefined || value === null) return { confirmed: null, text: "" };
+    return { confirmed: explicitBool(value), text: "" };
   }
   const confirmed = explicitBool(obj.confirmed ?? obj[confirmedKeys[0]] ?? obj[confirmedKeys[1]]);
   const text = pick(obj, textKeys);
   if (confirmed === false) return { confirmed: false, text: "" };
   if (confirmed === true) return { confirmed: true, text };
-  return { confirmed: Boolean(text), text };
+  return { confirmed: text ? true : null, text };
 }
 
 function checkedFromList(obj: Record<string, unknown>, keys: string[], token: string): boolean {
@@ -813,6 +879,7 @@ type ValueFields = Pick<
   | "earningsRatio"
   | "recordLine"
   | "careerStarts"
+  | "ageAndRunway"
   | "salePriceUsd"
   | "saleRatio"
   | "saleNote"
@@ -913,8 +980,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     ["damBlackTypeText", "dam_black_type_text", "text", "note"],
   );
   const ownText = pick(nested ?? {}, ["ownBlackTypeText", "own_black_type_text"]) || pick(obj, ["ownBlackTypeText", "own_black_type_text"]);
-  if (own.confirmed && !own.text) own.text = ownText;
-  if (!own.confirmed && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
+  if (own.confirmed === true && !own.text) own.text = ownText;
+  if (own.confirmed !== true && ownText && ownFlag !== null && !evidenceDenied(ownFlag)) {
     own.confirmed = true;
     own.text = ownText;
   }
@@ -922,8 +989,8 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const damText =
     pick(obj, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]) ||
     pick(nested ?? {}, ["firstDamText", "first_dam_text", "damBlackTypeText", "dam_black_type_text", "firstDamBlackTypeText", "first_dam_black_type_text"]);
-  if (damEvidence.confirmed && !damEvidence.text) damEvidence.text = damText;
-  if (!damEvidence.confirmed && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
+  if (damEvidence.confirmed === true && !damEvidence.text) damEvidence.text = damText;
+  if (damEvidence.confirmed !== true && damText && damFlag !== null && damSource !== null && !evidenceDenied(damSource !== undefined ? damSource : damFlag)) {
     damEvidence.confirmed = true;
     damEvidence.text = damText;
   }
@@ -954,10 +1021,12 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
   const sentLabel = (nested ? pick(nested, ["sexLine", "sex_line", "sexLabel", "sex_label"]) : "") || pick(obj, ["sexLabel", "sex_label", "sexLine", "sex_line"]);
   const riskFlags = Array.isArray(nested?.riskFlags) ? nested.riskFlags : Array.isArray(nested?.risk_flags) ? nested.risk_flags : [];
   const mainTrackFlag = riskFlags.some((item) => /main[\s-]*track/i.test(str(item)));
-  const recordLine = (nested && typeof nested.record === "string" ? str(nested.record) : "") || pick(obj, ["recordLine", "record_line", "recordText", "record_text"]) || (typeof obj.record === "string" ? str(obj.record) : "") || (earningsRecord ? pick(earningsRecord, ["record", "recordText", "record_text"]) : "");
-  const careerStarts =
-    num(nested?.careerStarts ?? nested?.career_starts ?? nested?.starts ?? obj.careerStarts ?? obj.career_starts ?? obj.starts ?? earningsRecord?.starts ?? earningsRecord?.career_starts) ??
-    startsFromRecord(recordLine);
+  const pickCard = record(obj.pickCard) ?? record(obj.pick_card) ?? record(source.pickCard) ?? record(source.pick_card);
+  const horseRecord = horse;
+  const recordSources = [obj, source, nested, pickCard, horseRecord, earningsRecord];
+  const recordLine = firstRecordLine(recordSources);
+  const careerStarts = firstCareerStarts(recordSources, recordLine);
+  const ageAndRunway = readAgeAndRunway(recordSources);
   const code = formfavCode((nested ? pick(nested, ["formfavCode", "formfav_code"]) : "") || (stay ? pick(stay, ["formfavCode", "formfav_code"]) : ""));
   return {
     sex: sexText,
@@ -1011,6 +1080,7 @@ function readValue(source: Record<string, unknown>, price: number | null, sex: s
     earningsRatio,
     recordLine,
     careerStarts,
+    ageAndRunway,
     salePriceUsd,
     saleRatio,
     saleNote: salePriceUsd == null ? pick(salesRecord ?? {}, ["salesPq", "sales_pq", "catalogSales", "catalog_sales"]) || pick(obj, ["saleNote", "sale_note", "salesPq", "sales_pq"]) : "",
@@ -1096,8 +1166,10 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     scoutBrief,
     age: facts.age,
     sexLabel: facts.sexLabel,
+    sexAgeLabel: pick(flat, ["sexAgeLabel", "sex_age_label"]),
     breeding: facts.breeding,
     profilePath: facts.profilePath,
+    equibaseUrl: httpUrl(flat.equibaseUrl ?? flat.equibase_url) || scoutBrief?.equibaseUrl || "",
     ownBlackType: facts.ownBlackType,
     ownBlackTypeText: facts.ownBlackTypeText,
     damBlackType: facts.damBlackType,
@@ -1109,7 +1181,8 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     earningsUsd: facts.earningsUsd,
     earningsRatio: facts.earningsRatio,
     recordLine: facts.recordLine || recordLineFromCard,
-    careerStarts: facts.careerStarts,
+    careerStarts: facts.careerStarts ?? startsFromRecord(facts.recordLine || recordLineFromCard),
+    ageAndRunway: facts.ageAndRunway,
     salePriceUsd: facts.salePriceUsd ?? salePriceFromComps,
     saleRatio: facts.saleRatio,
     saleNote: facts.saleNote,
@@ -1124,6 +1197,7 @@ export function parseEntry(value: unknown): ClaimEntry | null {
     vetListChecked: facts.vetListChecked,
     layoffChecked: facts.layoffChecked,
     trainer: facts.trainer,
+    ...parseInlineTrainerMeta({ ...obj, ...flat }),
     tierLabel: facts.tierLabel,
     valueEntryId,
     standoutRank: facts.standoutRank,
@@ -1405,7 +1479,7 @@ function pickCardExtras(
     saleComps,
     compCount: sentCompCount ?? (saleComps.length ? saleComps.length : null),
     salePriceFromComps,
-    recordLineFromCard: sources.map((source) => pick(source, ["recordText", "record_text", "recordLine", "record_line"])).find(Boolean) ?? "",
+    recordLineFromCard: firstRecordLine(sources),
   };
 }
 
@@ -1561,9 +1635,12 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         briefId: pick.briefId || item.entry.briefId,
         scoutBrief: pick.scoutBrief ?? item.entry.scoutBrief,
         status: item.entry.status && item.entry.status !== "new" ? item.entry.status : pick.status,
-        ownBlackType: pick.ownBlackType || item.entry.ownBlackType,
+        trainerTrackStats: item.entry.trainerTrackStats ?? pick.trainerTrackStats,
+        trainerStayblzMatched: item.entry.trainerStayblzMatched || pick.trainerStayblzMatched,
+        trainerStayblz: item.entry.trainerStayblz ?? pick.trainerStayblz,
+        ownBlackType: mergeBlackTypeFlag(pick.ownBlackType, item.entry.ownBlackType),
         ownBlackTypeText: pick.ownBlackTypeText || item.entry.ownBlackTypeText,
-        damBlackType: pick.damBlackType || item.entry.damBlackType,
+        damBlackType: mergeBlackTypeFlag(pick.damBlackType, item.entry.damBlackType),
         damBlackTypeText: pick.damBlackTypeText || item.entry.damBlackTypeText,
         stakesWins: pick.stakesWins ?? item.entry.stakesWins,
         stakesPlaced: pick.stakesPlaced ?? item.entry.stakesPlaced,
@@ -1578,6 +1655,9 @@ export function attachWatchPicks(items: WatchItem[], picks: ClaimEntry[]): Watch
         overallGrade: pick.overallGrade || item.entry.overallGrade,
         categoryGrades: pick.categoryGrades.length ? pick.categoryGrades : item.entry.categoryGrades,
         missingCategories: pick.missingCategories.length ? pick.missingCategories : item.entry.missingCategories,
+        recordLine: pick.recordLine || item.entry.recordLine,
+        careerStarts: pick.careerStarts ?? item.entry.careerStarts,
+        ageAndRunway: pick.ageAndRunway ?? item.entry.ageAndRunway,
       },
     };
   });
@@ -1821,11 +1901,11 @@ function sameClaim(entry: ClaimEntry, other: ClaimEntry): boolean {
 
 function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   const next = { ...target, standout: true };
-  if (!next.ownBlackType && extra.ownBlackType) {
+  if (next.ownBlackType !== true && extra.ownBlackType === true) {
     next.ownBlackType = true;
     next.ownBlackTypeText = extra.ownBlackTypeText;
   }
-  if (!next.damBlackType && extra.damBlackType) {
+  if (next.damBlackType !== true && extra.damBlackType === true) {
     next.damBlackType = true;
     next.damBlackTypeText = extra.damBlackTypeText;
   }
@@ -1836,6 +1916,8 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (next.earningsUsd == null) next.earningsUsd = extra.earningsUsd;
   if (next.earningsRatio == null) next.earningsRatio = extra.earningsRatio;
   if (!next.recordLine) next.recordLine = extra.recordLine;
+  if (next.careerStarts == null) next.careerStarts = extra.careerStarts;
+  if (!next.ageAndRunway && extra.ageAndRunway) next.ageAndRunway = extra.ageAndRunway;
   if (next.salePriceUsd == null) next.salePriceUsd = extra.salePriceUsd;
   if (next.saleRatio == null) next.saleRatio = extra.saleRatio;
   if (!next.saleNote) next.saleNote = extra.saleNote;
@@ -1885,6 +1967,9 @@ function copyValue(target: ClaimEntry, extra: ClaimEntry): ClaimEntry {
   if (!next.photo && extra.photo) next.photo = extra.photo;
   if (!next.whyValue) next.whyValue = extra.whyValue;
   if (!next.profilePath) next.profilePath = extra.profilePath;
+  if (!next.trainerTrackStats && extra.trainerTrackStats) next.trainerTrackStats = extra.trainerTrackStats;
+  if (!next.trainerStayblzMatched && extra.trainerStayblzMatched) next.trainerStayblzMatched = extra.trainerStayblzMatched;
+  if (!next.trainerStayblz && extra.trainerStayblz) next.trainerStayblz = extra.trainerStayblz;
   if (next.age == null) next.age = extra.age;
   if (!next.sex) next.sex = extra.sex;
   if (!next.breeding) next.breeding = extra.breeding;
@@ -2573,11 +2658,13 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     scoutBrief: readBrief(obj.scoutBrief ?? obj.scout_brief ?? obj, ["id", "briefId", "brief_id", "scoutBriefId", "scout_brief_id"]),
     age: null,
     sexLabel: "",
+    sexAgeLabel: "",
     breeding: "",
     profilePath: "",
-    ownBlackType: false,
+    equibaseUrl: "",
+    ownBlackType: null,
     ownBlackTypeText: "",
-    damBlackType: false,
+    damBlackType: null,
     damBlackTypeText: "",
     ownStakesWinner: null,
     ownStakesPlaced: null,
@@ -2587,6 +2674,7 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     earningsRatio: null,
     recordLine: "",
     careerStarts: null,
+    ageAndRunway: null,
     salePriceUsd: null,
     saleRatio: null,
     saleNote: "",
@@ -2603,6 +2691,9 @@ function watchEntry(obj: Record<string, unknown>, horseName: string): ClaimEntry
     vetListChecked: null,
     layoffChecked: null,
     trainer: "",
+    trainerTrackStats: null,
+    trainerStayblzMatched: false,
+    trainerStayblz: null,
     jockey: "",
     owner: "",
     morningLine: "",
@@ -2677,7 +2768,7 @@ export function parseWatchItem(value: unknown): WatchItem | null {
 
 export function parseWatchlist(value: unknown): WatchItem[] | null {
   const obj = record(value);
-  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.horses ?? obj.entries : null;
+  const list = Array.isArray(value) ? value : obj ? obj.watchlist ?? obj.items ?? obj.targets ?? obj.horses ?? obj.entries : null;
   if (!Array.isArray(list)) return null;
   return list.flatMap((item) => {
     const row = record(item);

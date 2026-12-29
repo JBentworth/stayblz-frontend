@@ -103,6 +103,9 @@
 .tvg-today-horse { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tvg-today-horse small { color: var(--gx-muted); overflow-wrap: anywhere; }
 .tvg-today-name {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -152,7 +155,7 @@
   .tvg .tvg-today-actions {
     padding-right: 0;
   }
-  .gx-shell:has(.tvg) .ai-ask {
+  body:has(.tvg) .ai-ask {
     width: 48px;
     min-width: 48px;
     height: 48px;
@@ -160,6 +163,6 @@
     gap: 0;
     font-size: 0;
     right: max(10px, env(safe-area-inset-right));
-    bottom: calc(var(--gx-tabbar-space, 0px) + 8px);
+    bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
   }
 }

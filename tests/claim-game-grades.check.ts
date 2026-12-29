@@ -144,3 +144,24 @@ test("card identity, timezones, commercial basis, and risk dumps stay clean", ()
   assert.equal(watch.includes("Also-eligible"), true);
   assert.equal(watch.some((line) => line.includes("|")), false);
 });
+
+test("Race Record ITM uses the labeled start count in 'N sts: W-P-S' records", () => {
+  const detailFor = (recordText: string) => {
+    const entry = parseEntry({ id: `itm-${recordText}`, horseName: "Record Horse", claimingPrice: 10000, recordText, stayblzScore: 60 });
+    assert.ok(entry);
+    return claimGameGradeView(entry!)?.categories.find((row) => row.id === "raceRecord")?.detail ?? "";
+  };
+  // 3 wins + 5 places + 5 shows = 13 of 20 starts.
+  assert.equal(detailFor("20 sts: 3-5-5"), "20 sts: 3-5-5 · 65% ITM");
+  // 3 + 5 + 3 = 11 of 11 starts.
+  assert.equal(detailFor("11 sts: 3-5-3"), "11 sts: 3-5-3 · 100% ITM");
+  assert.equal(detailFor("23 starts: 4-3-5"), "23 starts: 4-3-5 · 52.2% ITM");
+  // Four-part unlabeled records stay starts-wins-places-shows: 4 + 3 + 2 = 9 of 18.
+  assert.equal(detailFor("18-4-3-2"), "18-4-3-2 · 50% ITM");
+  // An unlabeled wins-places-shows triple has no start count, so no ITM is shown rather than an impossible one.
+  assert.doesNotMatch(detailFor("3-5-5"), /ITM/);
+  for (const record of ["20 sts: 3-5-5", "11 sts: 3-5-3", "23 starts: 4-3-5", "18-4-3-2", "3-5-5"]) {
+    const itm = /(\d+(?:\.\d+)?)% ITM/.exec(detailFor(record));
+    if (itm) assert.ok(Number(itm[1]) <= 100, `${record} showed ${itm[1]}% ITM`);
+  }
+});

@@ -33,6 +33,8 @@ import { whyPillsFor, scoutProse } from "./picks";
 import ClaimGameGradeCard, { claimGameHasGrades } from "./ClaimGameGradeCard";
 import { requirementBadges, type RequirementBadge, type RequirementIcon } from "./raceEntryRules";
 import TrackTrainers from "./TrackTrainers";
+import TrainerLine from "./TrainerLine";
+import { claimHorseFromEntry } from "./trainerCardRules";
 
 export function claimPill(entry: ClaimEntry): string {
   if (entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel)) {
@@ -155,7 +157,7 @@ export function ValueMeter({ entry, shownClaimLabel }: { entry: ClaimEntry; show
         <div className={`cg-commercial${commercial.pending ? " is-pending" : ""}`}>
           <p className="cg-micro">Est. commercial value</p>
           <p className="cg-commercial-label">{commercial.label}</p>
-          {commercial.vsClaim ? <p className="cg-commercial-vs">{commercial.vsClaim}</p> : null}
+          {commercial.vsClaim ? <p className={`cg-commercial-vs${commercial.vsClaimTone ? ` is-${commercial.vsClaimTone}` : ""}`}>{commercial.vsClaim}</p> : null}
           {commercial.basis ? <p className="cg-commercial-basis">{commercial.basis}</p> : null}
         </div>
       ) : null}
@@ -295,7 +297,7 @@ function PickPhoto({ photo, name }: { photo: ClaimPickPhoto; name: string }) {
   );
 }
 
-export function UpcomingRace({ entry }: { entry: ClaimEntry }) {
+export function UpcomingRace({ entry, hideTrainer = false }: { entry: ClaimEntry; hideTrainer?: boolean }) {
   const day = entry.raceDate ? fmtDayOrDate(entry.raceDate) : "";
   const purse = entry.purseLabel || (entry.purseUsd != null ? money(entry.purseUsd) : "");
   const raceBits = uniqueRaceLabels(entry.raceType, entry.conditions).filter((label) => !raceMetaLooksLikeStakes(label) && !/claim for \$/i.test(label));
@@ -304,7 +306,7 @@ export function UpcomingRace({ entry }: { entry: ClaimEntry }) {
     [day, formatPostTime(entry)].filter(Boolean).join(" · "),
     [[entry.distance, entry.surface].filter(Boolean).join(" "), ...raceBits].filter(Boolean).join(" · "),
     purse ? `Purse ${purse}` : "",
-    [entry.trainer ? `Trainer ${entry.trainer}` : "", entry.jockey ? `Jockey ${entry.jockey}` : "", entry.owner ? `Owner ${entry.owner}` : ""].filter(Boolean).join(" · "),
+    [!hideTrainer && entry.trainer ? `Trainer ${entry.trainer}` : "", entry.jockey ? `Jockey ${entry.jockey}` : "", entry.owner ? `Owner ${entry.owner}` : ""].filter(Boolean).join(" · "),
     [entry.morningLine ? `ML ${entry.morningLine}` : "", entry.programNumber ? `Program ${entry.programNumber}` : "", entry.postPosition && entry.postPosition !== entry.programNumber ? `Post ${entry.postPosition}` : ""].filter(Boolean).join(" · "),
     entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel) ? "" : entry.claimBoxNote || "Drop claim ~15 min before post",
   ].filter(Boolean);
@@ -357,6 +359,8 @@ export default function PickCard({
   ].filter(Boolean);
   const feeLine = studFeeLine(entry);
   const watching = Boolean(watch);
+  const [directoryTick, setDirectoryTick] = useState(0);
+  const horse = claimHorseFromEntry({ ...entry, profilePath: profileHref(entry) });
   const pill = claimPill(entry);
   const openRace = entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel);
   const pillParts = claimPillParts(pill);
@@ -397,9 +401,10 @@ export default function PickCard({
       <ValueMeter entry={entry} shownClaimLabel={pill} />
       <AuctionSales entry={entry} />
       <BlackTypeBlock entry={entry} />
-      <UpcomingRace entry={entry} />
+      <UpcomingRace entry={entry} hideTrainer={Boolean(entry.trainer.trim())} />
       {showRequirements ? <RequirementRow entry={entry} /> : null}
-      {entry.track ? <TrackTrainers track={entry.track} /> : null}
+      <TrainerLine entry={entry} onNeedTrainer={entry.track ? () => setDirectoryTick((tick) => tick + 1) : undefined} />
+      {entry.track ? <TrackTrainers track={entry.track} horse={horse} openTick={directoryTick} /> : null}
       <section className="cg-why" aria-label={`${openRace ? "Why watch" : "Why claim"} ${entry.horseName}`}>
         <p className="cg-micro">{openRace ? "Why watch this horse" : "Why claim this horse"}</p>
         <div className="cg-callouts">

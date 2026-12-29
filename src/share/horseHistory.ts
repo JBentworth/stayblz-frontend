@@ -3,6 +3,7 @@
  * GET /api/public/racing-horses/history?code=&name=
  * Missing routes and network failures stay empty so /h/ff_… still renders.
  */
+import { parsePedigreeLinks, type PedigreeLinks } from "./pedigreeLinks";
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
 
@@ -103,6 +104,8 @@ export type HorseHistory = {
   sire: string;
   dam: string;
   damSire: string;
+  /** Stored-first pedigree links from BE #458, when the response sent them. */
+  pedigreeLinks?: PedigreeLinks | null;
   trainer: string;
   color: string;
   foaled: string;
@@ -594,6 +597,7 @@ export function parseHorseHistory(body: unknown): HorseHistory | null {
     sire: text(pick(horse, ["sire"])) || text(pick(root, ["sire"])),
     dam: text(pick(horse, ["dam"])) || text(pick(root, ["dam"])),
     damSire: text(pick(horse, ["damSire", "dam_sire"])) || text(pick(root, ["damSire", "dam_sire"])),
+    pedigreeLinks: parsePedigreeLinks(root),
     trainer: text(pick(horse, ["trainer"])) || text(pick(root, ["trainer"])),
     color: text(pick(horse, ["color"])) || text(pick(root, ["color"])) || text(pick(rec(root.profile) ?? {}, ["color"])),
     foaled: text(pick(rec(root.profile) ?? {}, ["foaled"])),

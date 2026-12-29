@@ -524,8 +524,9 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   await expect(copy).toBeVisible();
   const orb = page.getByRole("button", { name: "Ask Stayblz AI" });
   await expect(orb).toBeVisible();
-  await expect(orb).toHaveClass(/is-docked/);
-  await expect(page.locator(".anna-help .ai-orb")).toHaveCount(1);
+  await expect(orb).not.toHaveClass(/is-docked/);
+  await expect(page.locator(".anna-help .ai-orb")).toHaveCount(0);
+  await expect(page.locator("[data-barn-orb-slot]")).toHaveCount(0);
   await expectQuietOrb(page);
   const orbBox = await orb.boundingBox();
   const headingBox = await heading.boundingBox();
@@ -1058,7 +1059,10 @@ test("adding a reminder shows it immediately even if the list GET is still empty
   await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
   release?.();
   await expect(page.getByText("Call the farrier tomorrow at noon")).toBeVisible();
-  await expect(page.getByText("Sat, Dec 26 · 12:00 PM MT")).toBeVisible();
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const dueLabel = `${tomorrow.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/Denver" })} · 12:00 PM MT`;
+  await expect(page.getByText(dueLabel)).toBeVisible();
   await expect(page.getByText("No due reminders right now.")).toHaveCount(0);
 });
 

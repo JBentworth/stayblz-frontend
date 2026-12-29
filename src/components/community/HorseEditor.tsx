@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useConfirm } from "../ui/Confirm";
 import {
   SEX_LABELS,
@@ -230,8 +231,8 @@ export default function HorseEditor({
   ];
   const cover = horse?.coverImageId ? horseImageUrl(horse.coverImageId) : null;
 
-  return (
-    <div className="cm-sheet-wrap">
+  return createPortal(
+    <div className="cm-sheet-wrap gx-layer">
       <button type="button" className="cm-scrim" tabIndex={-1} aria-label="Close" onClick={() => void requestClose()} />
       <section className="cm-sheet cm-editor gx-glass" role="dialog" aria-modal="true" aria-labelledby="cm-editor-title">
         <span className="cm-sheet-grip" aria-hidden="true" />
@@ -326,7 +327,8 @@ export default function HorseEditor({
           )}
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

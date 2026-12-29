@@ -10,7 +10,7 @@ import {
   unbilledBoardTotal,
   unbilledPillLabel,
   foalingMoney,
-} from "../src/reproduction/foalingBilling.ts";
+} from "../src/reproduction/foalingBillingRules.ts";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
 

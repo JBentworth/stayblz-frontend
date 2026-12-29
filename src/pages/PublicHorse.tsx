@@ -24,6 +24,7 @@ import {
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import { resolvePedigreeHrefs } from "../share/pedigreeLinks";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
 import { careerRaceCount, careerSourceLabel, currentTrainerName, logLabel, parseClaimCareerFromBody, parseHorseHistory, pastRaces, enteredRaces, resolveHeaderStats, type ClaimCareerRecord, type HorseHistory } from "../share/horseHistory";
 import { loadRaceCardFacts } from "../share/horseProfile";
@@ -108,6 +109,7 @@ export default function PublicHorse() {
         ...parsed,
         sire: parsed.sire || local?.sire || "",
         dam: parsed.dam || local?.dam || "",
+        damSire: parsed.damSire || local?.damSire || "",
         breed: parsed.breed || local?.breed || "",
       });
       setStayblzScore(publicStayblzScore(body, { sex: parsed.sex }));
@@ -348,6 +350,13 @@ export default function PublicHorse() {
           loading={false}
           racePending={raceDataId && (historyLoading || cardLookup !== "done" || (profileRefreshing && view.races.length === 0))}
           banner={raceFollow ? <RaceFollowBanner /> : null}
+          pedigreeLinks={resolvePedigreeHrefs({
+            code: horse.code,
+            sire: view.sire,
+            dam: view.dam,
+            damSire: view.damSire,
+            links: [history?.pedigreeLinks, horse.pedigreeLinks],
+          })}
           actions={
             <>
               {raceFollow ? <RaceHeroFollowButton /> : null}
@@ -493,7 +502,14 @@ function HorseCard({
 }) {
   const sire = horse.sire || history?.sire || claimPedigree.sire || cardPedigree.sire || "";
   const dam = horse.dam || history?.dam || claimPedigree.dam || cardPedigree.dam || "";
-  const damSire = history?.damSire || claimPedigree.damSire || cardPedigree.damSire || "";
+  const damSire = history?.damSire || horse.damSire || claimPedigree.damSire || cardPedigree.damSire || "";
+  const pedigreeHrefs = resolvePedigreeHrefs({
+    code: horse.code,
+    sire,
+    dam,
+    damSire,
+    links: [history?.pedigreeLinks, horse.pedigreeLinks],
+  });
   const race = enteredRaces(history)[0] ?? pastRaces(history)[0];
   const breed = resolveBreed({
     code: horse.code,
@@ -519,7 +535,7 @@ function HorseCard({
         <div className="ph-id">
           <span className={`ph-kicker${horse.raceData ? " is-race" : ""}`}>{horse.raceData ? "Race data" : "Horse"}</span>
           <h1>{horse.name}</h1>
-          <HorsePedigreeLine horse={{ sire, dam, damSire }} wrap />
+          <HorsePedigreeLine horse={{ sire, dam, damSire }} links={pedigreeHrefs} wrap />
           {historyPage && sex ? <p className="ph-sex-near">{sex}</p> : null}
           {facts && <p>{facts}</p>}
           {(currentTrainerName(horse.trainer, history) || horse.trainer) && <p>Trainer {currentTrainerName(horse.trainer, history) || horse.trainer}</p>}

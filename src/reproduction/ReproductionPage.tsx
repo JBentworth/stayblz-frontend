@@ -7,6 +7,7 @@ import { zoneDateInput } from "../appTime";
 import { useReproApi } from "./api";
 import { breedingCalendarEvents, foalingCalendarEvents, foalingMasterSchedule, type FoalingScheduleRow, type ReproCalEvent } from "./calendarEvents";
 import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
+import { ApiError } from "../api";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
 import FoalingBilling from "./FoalingBilling";
@@ -15,6 +16,11 @@ import { camerasTabFromSearch } from "./cameras";
 import FoalingCalendar from "./FoalingCalendar";
 import ReproCalendar from "./ReproCalendar";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import MareProfileDrawer, { type MareDrawerTarget } from "./MareProfileDrawer";
+import { MarePhotosProvider, useMarePhotos } from "./MarePhotos";
+import MareThumb from "./MareThumb";
+import { displayMareId, recipForPregnancy, recipForReminder } from "./recipLabel";
+import { recipSubjectId } from "./marePhotoStore";
 import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
 import { enrollableMares } from "./enrollMares";
 import {
@@ -105,6 +111,9 @@ export default function ReproductionPage() {
   const [checks, setChecks] = useState<Check[]>([]);
   const [frozen, setFrozen] = useState<FrozenEmbryo[]>([]);
   const [icsi, setIcsi] = useState<IcsiSession[]>([]);
+  const [icsiError, setIcsiError] = useState("");
+  const [icsiSchemaPending, setIcsiSchemaPending] = useState(false);
+  const [icsiLoading, setIcsiLoading] = useState(true);
   const clients = useBarnClients(stableId);
   const [walkOpen, setWalkOpen] = useState(false);
   const [enrollNotice, setEnrollNotice] = useState("");
@@ -118,6 +127,8 @@ export default function ReproductionPage() {
     for (const horse of barn.items ?? []) map.set(horse.id, horse.horseName);
     return map;
   }, [mares, recips, barn.items]);
+  const [drawer, setDrawer] = useState<MareDrawerTarget | null>(null);
+  const openMare = (horseId: string, recip?: MareDrawerTarget["recip"]) => setDrawer({ horseId, recip });
   const today = zoneDateInput();
   const breedingEvents = useMemo(
     () => breedingCalendarEvents({ mares, recips, cycles, checks, reminders, embryoTransfers: ets }),
@@ -141,6 +152,7 @@ export default function ReproductionPage() {
   const load = () => {
     if (!stableId || !flags.reproduction) return;
     setError("");
+    setIcsiLoading(true);
     Promise.all([
       api.overview(),
       api.mares(),
@@ -151,7 +163,10 @@ export default function ReproductionPage() {
       api.cycles().catch(() => ({ cycles: [] as Cycle[] })),
       api.checks().catch(() => ({ checks: [] as Check[] })),
       api.frozenEmbryos().catch(() => ({ items: [] as FrozenEmbryo[] })),
-      api.icsiSessions().catch(() => ({ sessions: [] as IcsiSession[] })),
+      api.icsiSessions().then(
+        (body) => ({ body, error: null as unknown }),
+        (reason: unknown) => ({ body: { sessions: [] as IcsiSession[] }, error: reason }),
+      ),
     ])
       .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, cycleBody, checkBody, frozenBody, icsiBody]) => {
         setSchema(false);
@@ -164,9 +179,24 @@ export default function ReproductionPage() {
         setCycles(cycleBody.cycles ?? []);
         setChecks(checkBody.checks ?? []);
         setFrozen(frozenBody.items ?? []);
-        setIcsi(icsiBody.sessions ?? []);
+        setIcsi(icsiBody.body.sessions ?? []);
+        if (icsiBody.error) {
+          // Keep the API's own words for schema_pending ("Reproduction records are not on this database yet").
+          const apiWords = icsiBody.error instanceof ApiError ? icsiBody.error.message : "";
+          setIcsiError(
+            isSchemaPending(icsiBody.error) && apiWords
+              ? apiWords
+              : reproError(icsiBody.error, "ICSI sessions couldn't be loaded just now."),
+          );
+          setIcsiSchemaPending(isSchemaPending(icsiBody.error));
+        } else {
+          setIcsiError("");
+          setIcsiSchemaPending(false);
+        }
+        setIcsiLoading(false);
       })
       .catch((reason) => {
+        setIcsiLoading(false);
         if (isSchemaPending(reason)) setSchema(true);
         else setError(reproError(reason));
       });
@@ -201,6 +231,14 @@ export default function ReproductionPage() {
   }
 
   return (
+    <MarePhotosProvider
+      stableId={stableId}
+      mares={mares}
+      recips={recips}
+      barn={barn.items ?? []}
+      apiPatchMare={(horseId, body) => api.patchMare(horseId, body)}
+      onBarnReload={() => barn.reload()}
+    >
     <div className="rp-page">
       <header className="rp-head gx-glass">
         <div>
@@ -269,6 +307,7 @@ export default function ReproductionPage() {
           breedingEvents={breedingEvents}
           today={today}
           onBoardView={setBoardView}
+          onViewMare={openMare}
           onDismissNotice={() => setEnrollNotice("")}
           onReloadBarn={() => barn.reload()}
           onEnroll={async (body) => {
@@ -284,7 +323,7 @@ export default function ReproductionPage() {
             <button type="button" className={`rp-tab${etView === "transfers" ? " is-on" : ""}`} onClick={() => setParams({ tab: "et-recips", view: "transfers" })}>Transfers</button>
             <button type="button" className={`rp-tab${etView === "recips" ? " is-on" : ""}`} onClick={() => setParams({ tab: "et-recips", view: "recips" })}>Recip pool</button>
           </div>
-          {etView === "recips" ? <RecipView recips={recips} names={names} ets={ets} /> : (
+          {etView === "recips" ? <RecipView recips={recips} names={names} ets={ets} onViewMare={openMare} /> : (
             <EtView
               ets={ets}
               mares={mares}
@@ -306,6 +345,10 @@ export default function ReproductionPage() {
       {!schema && tab === "icsi" ? (
         <IcsiSessions
           sessions={icsi}
+          loadError={icsiError}
+          schemaPending={icsiSchemaPending}
+          loading={icsiLoading}
+          onRetry={() => load()}
           mares={mares}
           clients={clients}
           onSave={async (body, id) => {
@@ -344,6 +387,11 @@ export default function ReproductionPage() {
         <RemindersView
           reminders={reminders}
           mares={mares}
+          recips={recips}
+          pregnancies={pregnancies}
+          ets={ets}
+          names={names}
+          onViewMare={openMare}
           onCreate={async (body) => {
             await api.createReminder(body);
             load();
@@ -382,6 +430,9 @@ export default function ReproductionPage() {
           pregnancies={pregnancies}
           names={names}
           mares={mares}
+          recips={recips}
+          reminders={reminders}
+          ets={ets}
           selectedId={params.get("pregnancy")}
           api={api}
           staff={active?.role === "owner" || active?.role === "manager"}
@@ -390,6 +441,7 @@ export default function ReproductionPage() {
           foalingSchedule={foalingSchedule}
           today={today}
           onBoardView={setBoardView}
+          onViewMare={openMare}
           onReload={load}
         />
       ) : null}
@@ -403,7 +455,15 @@ export default function ReproductionPage() {
           }}
         />
       ) : null}
+      {drawer ? (
+        <MareProfileDrawer
+          target={drawer}
+          mare={mares.find((item) => item.memberHorseId === drawer.horseId) ?? recips.find((item) => item.memberHorseId === drawer.horseId) ?? null}
+          onClose={() => setDrawer(null)}
+        />
+      ) : null}
     </div>
+    </MarePhotosProvider>
   );
 }
 
@@ -490,6 +550,7 @@ function MaresView({
   breedingEvents,
   today,
   onBoardView,
+  onViewMare,
   onDismissNotice,
   onReloadBarn,
   onEnroll,
@@ -504,10 +565,12 @@ function MaresView({
   breedingEvents: ReproCalEvent[];
   today: string;
   onBoardView: (view: "list" | "calendar") => void;
+  onViewMare: (horseId: string) => void;
   onDismissNotice: () => void;
   onReloadBarn: () => void;
   onEnroll: (body: Record<string, unknown>) => Promise<void>;
 }) {
+  const photos = useMarePhotos();
   const [ownership, setOwnership] = useState("all");
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
@@ -536,7 +599,7 @@ function MaresView({
   return (
     <>
       <BoardToggle view={boardView} calendarLabel="Breeding Calendar" onView={onBoardView} />
-      {boardView === "calendar" ? <ReproCalendar kind="breeding" events={breedingEvents} today={today} /> : (
+      {boardView === "calendar" ? <ReproCalendar kind="breeding" events={breedingEvents} today={today} onViewMare={onViewMare} /> : (
       <>
       {notice ? (
         <section className="rp-alert rp-enroll-notice" role="status">
@@ -682,8 +745,15 @@ function MaresView({
           const facts = mareCardSummary(mare, { pregnancies, cycles });
           return (
           <li key={mare.id}>
-            <Link className="rp-row" to={`/workspace/reproduction/mares/${mare.memberHorseId}`}>
-              <div>
+            <div className="rp-row rp-mare-card">
+              <MareThumb
+                name={mare.horseName}
+                src={photos.photoFor(mare.memberHorseId, mare)}
+                camera
+                onOpen={() => onViewMare(mare.memberHorseId)}
+                onUpload={(file) => void photos.uploadMarePhoto(mare, file)}
+              />
+              <Link className="rp-mare-card-body" to={`/workspace/reproduction/mares/${mare.memberHorseId}`}>
                 <h3>{mare.horseName}</h3>
                 <HorsePedigreeLine horse={mare} />
                 <p className="rp-muted">{mare.ownership === "client" ? mare.clientName || "Client" : "Stable"} · {ROLE_LABEL[mare.role]}</p>
@@ -695,9 +765,12 @@ function MaresView({
                   </div>
                 ) : null}
                 <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
+              </Link>
+              <div className="rp-mare-card-side">
+                <span className="rp-pill">{STATUS_LABEL[mare.reproductiveStatus as ReproStatus]}</span>
+                <button type="button" className="rp-btn" onClick={() => onViewMare(mare.memberHorseId)}>View Mare</button>
               </div>
-              <span className="rp-pill">{STATUS_LABEL[mare.reproductiveStatus as ReproStatus]}</span>
-            </Link>
+            </div>
           </li>
           );
         })}
@@ -708,7 +781,8 @@ function MaresView({
   );
 }
 
-function RecipView({ recips, names, ets }: { recips: Mare[]; names: Map<string, string>; ets: EmbryoTransfer[] }) {
+function RecipView({ recips, names, ets, onViewMare }: { recips: Mare[]; names: Map<string, string>; ets: EmbryoTransfer[]; onViewMare: (horseId: string) => void }) {
+  const photos = useMarePhotos();
   const groups: RecipStatus[] = ["available", "synced", "assigned", "pregnant"];
   return (
     <div className="rp-grid">
@@ -719,16 +793,23 @@ function RecipView({ recips, names, ets }: { recips: Mare[]; names: Map<string, 
             {recips.filter((mare) => mare.recipStatus === status).map((mare) => {
               const pairing = ets.find((et) => et.recipHorseId === mare.memberHorseId);
               return (
-                <li key={mare.id} className="rp-row">
-                  <div>
-                    <strong>{mare.horseName}</strong>
+                <li key={mare.id} className="rp-row rp-mare-card">
+                  <MareThumb
+                    name={mare.horseName}
+                    src={photos.photoFor(mare.memberHorseId, mare)}
+                    camera
+                    onOpen={() => onViewMare(mare.memberHorseId)}
+                    onUpload={(file) => void photos.uploadMarePhoto(mare, file)}
+                  />
+                  <div className="rp-mare-card-body">
+                    <button type="button" className="rp-mare-name" onClick={() => onViewMare(mare.memberHorseId)}>{mare.horseName}</button>
                     <p className="rp-muted">
                       Sync {showDay(mare.recipSyncDate)}
                       {pairing ? ` · Donor ${names.get(pairing.donorHorseId) ?? "mare"}` : ""}
                     </p>
                     <ServicePills serviceMode={mare.serviceMode} providerName={mare.providerName} locationName={mare.locationName} />
                   </div>
-                  <Link className="rp-btn" to={`/workspace/reproduction/mares/${mare.memberHorseId}`}>View Mare</Link>
+                  <button type="button" className="rp-btn" onClick={() => onViewMare(mare.memberHorseId)}>View Mare</button>
                 </li>
               );
             })}
@@ -877,16 +958,27 @@ function EtView({
 function RemindersView({
   reminders,
   mares,
+  recips,
+  pregnancies,
+  ets,
+  names,
+  onViewMare,
   onCreate,
   onComplete,
   onDismiss,
 }: {
   reminders: Reminder[];
   mares: Mare[];
+  recips: Mare[];
+  pregnancies: Pregnancy[];
+  ets: EmbryoTransfer[];
+  names: Map<string, string>;
+  onViewMare: (horseId: string, recip?: MareDrawerTarget["recip"]) => void;
   onCreate: (body: Record<string, unknown>) => Promise<void>;
   onComplete: (id: string) => Promise<void>;
   onDismiss: (id: string) => Promise<void>;
 }) {
+  const photos = useMarePhotos();
   const [status, setStatus] = useState<ReminderStatus | "all">("pending");
   const [horseId, setHorseId] = useState("");
   const [title, setTitle] = useState("");
@@ -923,20 +1015,46 @@ function RemindersView({
         </select>
       </div>
       <ul className="rp-list">
-        {shown.map((item) => (
-          <li key={item.id} className="rp-row">
-            <div>
-              <strong>{item.title}</strong>
+        {shown.map((item) => {
+          const mare = mares.find((row) => row.memberHorseId === item.memberHorseId) ?? recips.find((row) => row.memberHorseId === item.memberHorseId) ?? null;
+          const recipGuess = recipForReminder(item, { mares, recips, pregnancies, ets, names });
+          const recip = recipGuess
+            ? recipForReminder(item, {
+                mares,
+                recips,
+                pregnancies,
+                ets,
+                names,
+                collar: photos.collarFor(recipSubjectId(recipGuess.horseId, recipGuess.label)),
+              })
+            : null;
+          const mareName = mare?.horseName ?? names.get(item.memberHorseId) ?? "Mare";
+          return (
+          <li key={item.id} className="rp-row rp-mare-card">
+            <MareThumb
+              name={mareName}
+              src={photos.photoFor(item.memberHorseId, mare)}
+              camera
+              onOpen={() => onViewMare(item.memberHorseId, recip)}
+              onUpload={(file) => mare && void photos.uploadMarePhoto(mare, file)}
+            />
+            <div className="rp-mare-card-body">
+              <button type="button" className="rp-mare-name" onClick={() => onViewMare(item.memberHorseId, recip)}>{item.title}</button>
               <p className="rp-muted">{showWhen(item.dueAt)} · {REMINDER_LABEL[item.reminderType]} · {REMINDER_STATUS_LABEL[item.status]}</p>
+              {recip ? <span className="rp-pill is-recip">{recip.badge}</span> : null}
             </div>
-            {item.status === "pending" || item.status === "sent" ? (
-              <div className="rp-actions">
-                <button type="button" className="rp-btn" onClick={() => void onComplete(item.id)}>Complete</button>
-                <button type="button" className="rp-btn" onClick={() => void onDismiss(item.id)}>Dismiss</button>
-              </div>
-            ) : null}
+            <div className="rp-actions">
+              <button type="button" className="rp-btn" onClick={() => onViewMare(item.memberHorseId, recip)}>View Mare</button>
+              {item.status === "pending" || item.status === "sent" ? (
+                <>
+                  <button type="button" className="rp-btn" onClick={() => void onComplete(item.id)}>Complete</button>
+                  <button type="button" className="rp-btn" onClick={() => void onDismiss(item.id)}>Dismiss</button>
+                </>
+              ) : null}
+            </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </>
   );
@@ -946,6 +1064,9 @@ function FoalingView({
   pregnancies,
   names,
   mares,
+  recips,
+  reminders,
+  ets,
   selectedId,
   api,
   staff,
@@ -954,11 +1075,15 @@ function FoalingView({
   foalingSchedule,
   today,
   onBoardView,
+  onViewMare,
   onReload,
 }: {
   pregnancies: Pregnancy[];
   names: Map<string, string>;
   mares: Mare[];
+  recips: Mare[];
+  reminders: Reminder[];
+  ets: EmbryoTransfer[];
   selectedId: string | null;
   api: ReturnType<typeof useReproApi>;
   staff: boolean;
@@ -967,8 +1092,10 @@ function FoalingView({
   foalingSchedule: FoalingScheduleRow[];
   today: string;
   onBoardView: (view: "list" | "calendar") => void;
+  onViewMare: (horseId: string, recip?: MareDrawerTarget["recip"]) => void;
   onReload: () => void;
 }) {
+  const photos = useMarePhotos();
   const [openId, setOpenId] = useState(selectedId ?? "");
   const [detail, setDetail] = useState<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null } | null>(null);
   const [carryingHorseId, setCarryingHorseId] = useState("");
@@ -988,7 +1115,7 @@ function FoalingView({
   return (
     <>
       <BoardToggle view={boardView} calendarLabel="Foaling Calendar" onView={onBoardView} />
-      {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} /> : (
+      {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} onViewMare={onViewMare} /> : (
       <>
       <section className="rp-card gx-glass">
         <h2>Open a pregnancy</h2>
@@ -1030,18 +1157,36 @@ function FoalingView({
       <ul className="rp-list">
         {active.map((preg) => {
           const progress = gestationProgress(preg.conceptionDate, preg.expectedFoalingDate);
-          const mare = mares.find((item) => item.memberHorseId === preg.carryingHorseId);
+          const mareId = displayMareId(preg);
+          const mare = mares.find((item) => item.memberHorseId === mareId) ?? mares.find((item) => item.memberHorseId === preg.carryingHorseId) ?? recips.find((item) => item.memberHorseId === preg.carryingHorseId);
+          const recip = recipForPregnancy(preg, {
+            mares,
+            recips,
+            ets,
+            reminders,
+            names,
+            collar: photos.collarFor(recipSubjectId(preg.carryingHorseId !== mareId ? preg.carryingHorseId : null, preg.notes)),
+          });
           const foaledAt = preg.foaledAt || mare?.foaledAt || "";
           const breedDates = preg.breedDates?.length ? preg.breedDates : mare?.breedDates ?? [];
+          const mareName = names.get(mareId) ?? mare?.horseName ?? "Mare";
           return (
             <li key={preg.id} className="rp-card gx-glass">
-              <div className="rp-row">
-                <div>
-                  <h3>{names.get(preg.carryingHorseId) ?? "Mare"}</h3>
+              <div className="rp-row rp-mare-card">
+                <MareThumb
+                  name={mareName}
+                  src={photos.photoFor(mareId, mare)}
+                  camera
+                  onOpen={() => onViewMare(mareId, recip)}
+                  onUpload={(file) => mare && void photos.uploadMarePhoto(mare, file)}
+                />
+                <div className="rp-mare-card-body">
+                  <button type="button" className="rp-mare-name" onClick={() => onViewMare(mareId, recip)}>{mareName}</button>
                   <p className="rp-muted">
-                    {preg.donorHorseId ? `Genetic dam ${names.get(preg.donorHorseId) ?? "donor"} · ` : ""}
+                    {preg.donorHorseId && preg.donorHorseId !== preg.carryingHorseId ? `Genetic dam ${names.get(preg.donorHorseId) ?? "donor"} · ` : ""}
                     {actualStallionName(preg.stallionName) ? `In foal to ${actualStallionName(preg.stallionName)}` : "Stallion not set yet"} · {PREGNANCY_STATE_LABEL[preg.status]}
                   </p>
+                  {recip ? <span className="rp-pill is-recip">{recip.badge}</span> : null}
                   {breedDates.length ? <p className="rp-muted">Bred {breedDates.map((day) => formatDay(day) || showDay(day)).join(", ")}</p> : null}
                   {preg.status === "foaled" && foaledAt ? (
                     <p>Foaled {formatDay(foaledAt) || showDay(foaledAt)}</p>
@@ -1050,7 +1195,10 @@ function FoalingView({
                   )}
                   {preg.status !== "foaled" ? <div className="rp-progress" aria-hidden="true"><span style={{ width: `${progress.pct}%` }} /></div> : null}
                 </div>
-                <button type="button" className="rp-btn" onClick={() => setOpenId(preg.id)}>Details</button>
+                <div className="rp-actions">
+                  <button type="button" className="rp-btn" onClick={() => onViewMare(mareId, recip)}>View Mare</button>
+                  <button type="button" className="rp-btn" onClick={() => setOpenId(preg.id)}>View Details</button>
+                </div>
               </div>
             </li>
           );

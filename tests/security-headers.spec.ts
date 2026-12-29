@@ -125,7 +125,7 @@ test("the API is reached only through the same-origin /api proxy", () => {
   // The framed share card is a function on this project. It is not proxied.
   expect(rewrite?.source).toBe("/api/((?!og/).*)");
   const spa = config().rewrites.find((r: { destination?: string }) => r.destination === "/index.html");
-  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|pdf\\.worker\\.min\\.mjs).*)");
+  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|media/|pdf\\.worker\\.min\\.mjs).*)");
 });
 
 function sourceFiles(dir: string): string[] {

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type HorseNomination, type NominationStatus, type ScheduleItem } from "./api";
 import { isPaid, nominationLabel, todayIso } from "./format";
+import StakeWindowToggle from "./StakeWindowToggle";
+import { readStakeWindow, stakeWindow, type StakeWindow } from "./stakeWindow";
 import { YourCopies } from "./Documents";
 import DeadlineReminders from "./DeadlineReminders";
 import RaceYear from "./RaceYear";
@@ -107,6 +110,9 @@ function RaceSteps({
 
 /** Nominations for one horse. Hidden when the viewer has no tie to that horse (404). */
 export default function HorseNominations({ horseId, horseName }: { horseId: string; horseName: string }) {
+  const splitOn = useFeatures().stakesUpcomingPast;
+  const [params, setParams] = useSearchParams();
+  const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
   const [data, setData] = useState<{ canEdit: boolean; nominations: HorseNomination[]; schedule: ScheduleItem[] } | null>(null);
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState("");
@@ -166,7 +172,22 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
 
   const pointed = data?.nominations.filter((item) => isPointed(item.status)) ?? [];
   const rows: RaceYearRow[] = data ? assembleRaceYear(data.schedule, data.nominations) : [];
-  const cards = data ? sortNominations(pointed, todayIso()) : [];
+  const cards = (data ? sortNominations(pointed, todayIso()) : []).filter((nomination) => {
+    if (!splitOn) return true;
+    const schedule = (data?.schedule ?? []).filter((item) => item.raceId === nomination.raceId);
+    const closed = schedule.find((item) => item.closedLabel)?.closedLabel ?? "";
+    return (
+      stakeWindow({
+        closedLabel: closed,
+        deadlines: nomination.deadlines.map((deadline) => ({
+          dueOn: deadline.dueOn,
+          label: deadline.label,
+          paymentKind: deadline.paymentKind,
+          amountCents: deadline.amountCents,
+        })),
+      }) === windowView
+    );
+  });
 
   function markPaid(deadlineId: string) {
     setData((current) =>
@@ -186,6 +207,19 @@ export default function HorseNominations({ horseId, horseName }: { horseId: stri
   return (
     <section className="nom nom-section cm-card gx-glass" id="nominations" aria-labelledby="nom-horse-title">
       <h2 id="nom-horse-title">Nominations</h2>
+      {splitOn ? (
+        <StakeWindowToggle
+          value={windowView}
+          onChange={(next) =>
+            setParams((current) => {
+              const value = new URLSearchParams(current);
+              if (next === "past") value.set("when", "past");
+              else value.delete("when");
+              return value;
+            }, { replace: true })
+          }
+        />
+      ) : null}
       <LoadState loading={!data && !error} error={error} onRetry={() => setAttempt((n) => n + 1)} />
       {data && pointed.length > 0 && <RaceYear horseId={horseId} rows={rows} canEdit={data.canEdit} onPaid={markPaid} />}
       {data && !pointed.length && (

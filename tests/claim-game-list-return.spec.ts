@@ -124,7 +124,7 @@ async function applyJasonFilters(page: Page) {
   await page.getByRole("button", { name: "Filters" }).click();
   const filters = page.getByRole("dialog", { name: "Filters" });
   await filters.getByRole("radio", { name: "Claiming only" }).click();
-  await filters.getByRole("radio", { name: "Fillies & Mares" }).click();
+  await filters.getByRole("button", { name: "Fillies & Mares" }).click();
   await filters.getByRole("button", { name: "Own black type" }).click();
   await filters.getByRole("button", { name: "1st-dam black type" }).click();
   await expect(filters.getByRole("button", { name: /Show \d+ horses?/ })).toBeVisible();

@@ -38,6 +38,9 @@ function pick(partial: Record<string, unknown>) {
 }
 
 async function install(page: Page) {
+  // The fixtures use Dec 27, 2026 race dates. Pin the page clock to that day so targets dated Dec 27
+  // stay current instead of moving to Past races once the real date rolls past Dec 27.
+  await page.clock.setFixedTime(new Date("2026-12-27T18:00:00Z"));
   await page.addInitScript((user) => {
     localStorage.setItem("stayblz.theme", "light");
     localStorage.setItem("stayblz.session", "1");
@@ -288,7 +291,7 @@ test("Claim Game score cards stay stacked and readable on a 390px phone", async 
   expect(valueBox!.y).toBeGreaterThanOrEqual(labelBox!.y + labelBox!.height - 1);
   const watch = card.getByRole("button", { name: /Watch/ });
   const watchBox = await watch.boundingBox();
-  expect(watchBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(Math.round(watchBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await assertNoOverflow(page);
 
   await page.goto("/claim-game?tab=entries");

@@ -22,6 +22,7 @@ import { useFeatures } from "../features/flags";
 import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import OwnerHandoffs from "../handoff/OwnerHandoffs";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -232,6 +233,8 @@ export default function MyHorses() {
       {error && <p className="cm-error" role="alert">{error}</p>}
 
       <HorseInvites onAccepted={() => void load()} />
+
+      <OwnerHandoffs />
 
       {flags.ownershipStates && caring.length > 0 && (
         <section className="cm-card gx-glass care-caring" aria-labelledby="care-caring-title">
