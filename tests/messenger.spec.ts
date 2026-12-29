@@ -9,19 +9,19 @@ async function more(page: Page, text: string, item: string) {
   await page.getByRole("menu", { name: "Message options" }).getByRole("menuitem", { name: item }).click();
 }
 
-test("Stayblz Chat: no free-plan notice, unread badge, settings and file limits", async ({ page }) => {
+test("Messages: no free-plan notice, unread badge, settings and file limits", async ({ page }) => {
   const server = await fakeServer(page, { personal: 2, requests: 1, team: 0 });
   await page.goto("/messages");
-  await expect(page.getByRole("heading", { name: "Stayblz Chat", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
   await expect(page.locator(".gx-version")).toHaveText(/^v\d+\.\d+/);
-  await expect(page.getByRole("link", { name: "Stayblz Chat (3 unread)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Messages (3 unread)" })).toBeVisible();
   // Chat opens without any "free plan" card or warning.
   await page.waitForTimeout(500);
   await expect(page.getByText(/free plan/i)).toHaveCount(0);
   await expect(page.locator(".brief-notice", { hasText: /free plan/i })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Chat settings" }).click();
-  const settings = page.getByRole("dialog", { name: "Stayblz Chat settings" });
+  const settings = page.getByRole("dialog", { name: "Messages settings" });
   await expect(settings.getByText(/1\.1 MB of 50 MB used/)).toBeVisible();
   await settings.getByRole("switch", { name: /Show when I'm active/ }).click();
   await expect.poll(() => server.posts.find((p) => p.path === "/api/messages/people/profile")?.body).toEqual({ showActive: false });

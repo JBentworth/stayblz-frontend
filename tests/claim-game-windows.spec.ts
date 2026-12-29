@@ -164,7 +164,12 @@ test("Today, Tomorrow, and This Week switch picks and send window=", async ({ pa
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/claim-game");
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Today (1)" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "This Week (5)" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Solid Week Horse")).toBeVisible();
+  await expect(page.getByLabel("Sort")).toBeVisible();
+  expect(api.pickQueries.some((query) => query.includes("window=week"))).toBe(true);
+
+  await page.getByRole("tab", { name: "Today (1)" }).click();
   await expect(page.getByText("Today Standout")).toBeVisible();
   expect(api.pickQueries.some((query) => query.includes("window=today"))).toBe(true);
 
@@ -183,8 +188,7 @@ test("empty today falls back to this week's picks and names the week range", asy
   await install(page, { todayEmpty: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/claim-game");
-  await expect(page.getByRole("tab", { name: "Today (0)" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("No races today — showing this week's picks")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "This Week (5)" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Dec 25 – Dec 31")).toBeVisible();
   await expect(page.getByText("Solid Week Horse")).toBeVisible();
   await expect(page.locator(".cg-picks-week")).not.toHaveText(/^Dec 25$/);
@@ -293,6 +297,6 @@ test("older picks payloads without window fields still render", async ({ page })
   await expect(page.getByText("Legacy Horse")).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Pick day" })).toHaveCount(0);
   await expect(page.locator(".ss-card")).toHaveCount(0);
-  expect(api.pickQueries.some((query) => query.includes("window=today"))).toBe(true);
+  expect(api.pickQueries.some((query) => query.includes("window=week"))).toBe(true);
   await noOverflow(page, 390);
 });

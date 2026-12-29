@@ -1,3 +1,21 @@
+# SB-110, SB-111, and SB-122 follow-up
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
+# SB-122 signed-out marketplace
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the marketplace race where a signed-out 401 can hide the public listings, and the public header button border and logo spark on `/marketplace`. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
+# Wave 3 audit: SB-106, SB-108 to SB-113
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Claim Game race lines, pick cache, Race Entries scout default, Stayblz TV card rules, sidebar without Stayblz AI, Reproduction empty overview, Feeds and Stayblz Chat names, and the extra `/api/feature-flags` request. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
 # SB-121 public header scroll bleed
 
 Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the transparent sticky public header on pages that do not use `.faq-index`, so scrolled text can show through again on signed-out `/messages` and the other public pages that share that header. CSS only, plus one Playwright spec. No schema, flag, or production data change.
@@ -193,9 +211,9 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 Added 2026-12-21. `/h/:id` shows the wide horse profile only when `GET /api/features` sends `horseProfile: true`. The API sets that only when `FEATURE_HORSE_PROFILE` is exactly `on`. A missing key keeps the current narrow preview. The same wide page is used for every `/h/:id` horse. Header stats follow stored finished starts. A scratch stays in race history as Scratched and is not counted as a start. A past entry with no stored finish says Result not on file and is not a start. Race history merges the same date, folded track, and race number. On a phone, a race field with no value is left out. At 1280 and 1440 the Replay column stays fully visible. Surface, track condition, and distance are separate groups, and each group says how many starts have that stored value. Claiming value is a short labeled summary, and a claiming record is labeled with the date that snapshot was saved. A race row shows a play button only when a stored single-race replay or chapter clip exists. Empty sales, workout, photo, and replay sections stay hidden. There is no schema in this app. To take the wide page down, turn `FEATURE_HORSE_PROFILE` off on the API or revert this pull request.
 
-If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay. Wave 2 barn office, race modal, store screenshots, and the public header from main stay.
+If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay. Wave 2 barn office, race modal, store screenshots, and the public header from main stay. Wave 3 Claim Game, Stayblz AI, reproduction, Community, Messages, and the signed-out marketplace fix from main stay.
 
-Rollback SHA: `c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27`.
+Rollback SHA: `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`.
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 
