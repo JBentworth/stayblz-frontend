@@ -111,12 +111,21 @@ test("new invoice keeps Bill to still while payment setup loads, then shows the 
   await expect(bill).toBeVisible();
   await expect(page.getByText("Checking payment setup…")).toBeVisible();
   await expect(page.getByLabel("Accept cards")).toHaveCount(0);
-  const before = await bill.boundingBox();
+  const offset = () =>
+    bill.evaluate((el) => el.getBoundingClientRect().top - (el.closest(".bl-card")?.getBoundingClientRect().top ?? 0));
+  const before = await offset();
   await expect(page.getByText("Clients can't pay online yet")).toBeVisible();
   await expect(page.getByLabel("Accept cards")).not.toBeChecked();
-  const after = await bill.boundingBox();
-  expect(before && after && Math.abs(before.y - after.y)).toBeLessThan(2);
+  const after = await offset();
+  expect(Math.abs(before - after)).toBeLessThan(2);
   await expect(page.getByText(/Leave blank to use your usual terms: due /)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New invoice", level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "New invoice", level: 2 })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "All invoices" })).toBeVisible();
+  await expect(page.getByText("Bill owners, get paid by card or bank")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More options" })).toBeVisible();
+  await expect(page.getByLabel(/Note to the client/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save and send" })).toHaveClass(/btn-primary/);
 });
 
 test("new invoice searches clients and horses, notes an open balance, and keeps Type readable", async ({ page }) => {
@@ -159,11 +168,15 @@ test("client page puts the balance first, lists billed horses, and keeps Archive
   await expect(page.getByText("Red Canyon")).toBeVisible();
   await expect(page.getByText("Not an owner of any horse here")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Inventory" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New invoice" })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "All clients" })).toBeVisible();
+  await expect(page.getByText("Bill owners, get paid by card or bank")).toHaveCount(0);
   const edit = page.getByRole("button", { name: "Edit" });
   const archive = page.getByRole("button", { name: "Archive" });
   const editBox = await edit.boundingBox();
   const archiveBox = await archive.boundingBox();
-  expect(editBox && archiveBox && archiveBox.y > editBox.y + 20).toBeTruthy();
+  const owesBox2 = await owes.boundingBox();
+  expect(editBox && archiveBox && owesBox2 && archiveBox.y > owesBox2.y + 80).toBeTruthy();
   await page.getByRole("textbox", { name: "Message" }).fill("Invoice is ready");
   await page.getByRole("button", { name: "Send text" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("Send this text to Saul Mendoza?");
@@ -179,4 +192,17 @@ test("new invoice and client page fit 390px without sideways overflow", async ({
     await expect(page.locator("h1")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
+});
+
+test("at 390px the new invoice form and client balance sit near the top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page);
+  await page.goto("/workspace/billing/invoices/new");
+  await expect(page.getByRole("combobox", { name: "Bill to" })).toBeVisible();
+  const billTop = await page.getByRole("combobox", { name: "Bill to" }).evaluate((el) => el.getBoundingClientRect().top);
+  expect(billTop).toBeLessThan(420);
+  await page.goto(`/workspace/billing/clients/${clientId}`);
+  await expect(page.getByText("Still owes")).toBeVisible();
+  const owesTop = await page.getByText("Still owes").evaluate((el) => el.getBoundingClientRect().top);
+  expect(owesTop).toBeLessThan(520);
 });

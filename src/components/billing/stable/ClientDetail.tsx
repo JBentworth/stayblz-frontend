@@ -103,29 +103,6 @@ export default function ClientDetail({ id }: { id: string }) {
           {[client.company, client.email, client.phone].filter(Boolean).join(" · ") || "No contact details yet."}
         </p>
         {client.notes && <p className="bl-memo">{client.notes}</p>}
-        <div className="bl-client-archive">
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={async () => {
-              const ok = await confirm({
-                title: client.archived ? `Bring back ${client.name}?` : `Archive ${client.name}?`,
-                message: client.archived ? undefined : "They'll be hidden from lists and new bills. Their invoices and history stay.",
-                confirmLabel: client.archived ? "Bring back" : "Archive",
-              });
-              if (!ok) return;
-              try {
-                await billing.archiveClient(client.id, !client.archived);
-                if (client.archived) void page.reload();
-                else navigate("/workspace/billing/clients");
-              } catch (e) {
-                setError(e instanceof Error ? e.message : "That didn't work.");
-              }
-            }}
-          >
-            {client.archived ? "Bring back" : "Archive"}
-          </button>
-        </div>
       </section>
       <section className="bl-stats" aria-label="Account">
         <div className={`bl-stat${totals.overdue ? " is-warn" : ""}`}>
@@ -299,6 +276,29 @@ export default function ClientDetail({ id }: { id: string }) {
           )}
         </section>
       )}
+      <p className="bl-client-archive">
+        <button
+          type="button"
+          className="bl-link"
+          onClick={async () => {
+            const ok = await confirm({
+              title: client.archived ? `Bring back ${client.name}?` : `Archive ${client.name}?`,
+              message: client.archived ? undefined : "They'll be hidden from lists and new bills. Their invoices and history stay.",
+              confirmLabel: client.archived ? "Bring back" : "Archive",
+            });
+            if (!ok) return;
+            try {
+              await billing.archiveClient(client.id, !client.archived);
+              if (client.archived) void page.reload();
+              else navigate("/workspace/billing/clients");
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "That didn't work.");
+            }
+          }}
+        >
+          {client.archived ? "Bring back" : "Archive"}
+        </button>
+      </p>
       {editing && (
         <ClientDialog
           client={client}

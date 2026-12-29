@@ -1026,7 +1026,8 @@
 .bl-invoice-rare .btn {
   opacity: 0.86;
 }
-.bl-page.is-invoice-detail .bl-head h1 {
+.bl-page.is-invoice-detail .bl-head h1,
+.bl-page.is-compact-head .bl-head h1 {
   font-size: clamp(22px, 4vw, 28px);
 }
 .bl-invoice-payments li .btn {
@@ -1825,13 +1826,16 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   }
 }
 @media (max-width: 640px) {
-  .bl-page.is-invoice-detail {
+  .bl-page.is-invoice-detail,
+  .bl-page.is-compact-head {
     gap: 10px;
   }
-  .bl-page.is-invoice-detail .bl-head {
+  .bl-page.is-invoice-detail .bl-head,
+  .bl-page.is-compact-head .bl-head {
     align-items: center;
   }
-  .bl-page.is-invoice-detail .section-nav {
+  .bl-page.is-invoice-detail .section-nav,
+  .bl-page.is-compact-head .section-nav {
     margin-bottom: 0;
   }
   .bl-invoice-actions .btn {
@@ -2166,8 +2170,22 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 .bl-pay-notice {
   min-height: 42px;
 }
-.bl-pay-notice {
-  min-height: 4.5rem;
+.bl-pay-notice.is-quiet {
+  min-height: 0;
+}
+.bl-more-toggle {
+  justify-self: start;
+  width: auto;
+}
+.bl-invoice-save .btn-primary {
+  min-width: 9.5rem;
+}
+.bl-client-archive {
+  margin: 4px 0 0;
+}
+.bl-client-archive .bl-link {
+  color: var(--gx-muted);
+  font-weight: 550;
 }
 .bl-line-row .bl-field select {
   min-width: 0;
@@ -2177,4 +2195,5 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 }
 .bl-field .bl-hint {
   font-weight: 500;
+  min-height: 2.6em;
 }

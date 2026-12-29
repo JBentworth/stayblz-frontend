@@ -122,25 +122,32 @@ export default function StableBilling() {
 
   const data = overview.data;
   const invoiceDetail = /^\/workspace\/billing\/invoices\/(?!new$).+/.test(pathname);
+  const newInvoice = pathname.startsWith("/workspace/billing/invoices/new");
+  const clientDetail = /^\/workspace\/billing\/clients\/.+/.test(pathname);
+  const compactHead = invoiceDetail || newInvoice || clientDetail;
   return (
-    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}`}>
+    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}${compactHead ? " is-compact-head" : ""}`}>
       <header className="bl-head">
         <div>
           <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BILLING</span>
           <h1>{barnOfficeTitle(pathname)}</h1>
-          {!invoiceDetail && <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>}
+          {!compactHead && <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>}
         </div>
         <div className="bl-head-actions">
-          {invoiceDetail ? (
+          {invoiceDetail || newInvoice ? (
             <Link className="btn btn-quiet" to="/workspace/billing/invoices">
               All invoices
+            </Link>
+          ) : clientDetail ? (
+            <Link className="btn btn-quiet" to="/workspace/billing/clients">
+              All clients
             </Link>
           ) : (
             <>
               <Link className="btn btn-quiet" to="/workspace/billing/charges">
                 Add charges
               </Link>
-              {!pathname.startsWith("/workspace/billing/invoices/new") && pathname !== "/workspace/billing/invoices" && (
+              {pathname !== "/workspace/billing/invoices" && (
                 <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
                   New invoice
                 </Link>
@@ -150,7 +157,7 @@ export default function StableBilling() {
         </div>
       </header>
       <SectionNav label="Billing sections" links={sections} />
-      {flags.barnAssistant && !invoiceDetail ? (
+      {flags.barnAssistant && !compactHead ? (
         <div className="anna-help">
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna

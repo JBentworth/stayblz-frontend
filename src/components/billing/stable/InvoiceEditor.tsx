@@ -6,7 +6,6 @@ import { accountDraftKey, useDraft } from "../../ui/useDraft";
 import { CHARGE_CATEGORIES, categoryLabel, centsToInput, money, parseDollars, percent, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
-import PaymentsNotice from "./PaymentsNotice";
 import SearchPicker from "./SearchPicker";
 import { paymentsReady, useStableBilling, type Client, type HorseOwners, type LineDraft } from "./stableBillingApi";
 import { invoiceDraftIsEmpty } from "./invoiceDraft";
@@ -54,6 +53,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   const [clientHorses, setClientHorses] = useState<{ horseId: string; name: string }[]>([]);
   const [clientOwed, setClientOwed] = useState<number | null>(null);
   const [addingClient, setAddingClient] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [error, setError] = useState("");
@@ -190,6 +190,8 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   const pickerHorses = horsesForPicker(horseList, form.clientId, clientHorses);
   const owedNote = selectedClient ? clientOwesNote(selectedClient.name, clientOwed ?? selectedClient.owed) : "";
   const termsDays = overview.data?.merchant?.terms_days;
+  const moreInUse = !!form.taxRate.trim() || !!form.memo.trim() || form.rows.some((row) => row.taxable);
+  const showMore = moreOpen || moreInUse;
 
   useEffect(() => {
     if (!form.clientId) {
@@ -223,9 +225,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
   }, [billing, form.clientId, clients.data]);
 
   return (
-    <section className="bl-card gx-glass" aria-labelledby="sb-edit-h">
+    <section className="bl-card gx-glass" aria-labelledby={invoice ? "sb-edit-h" : undefined}>
+      {(invoice || (restored && !invoice)) && (
       <div className="bl-card-head">
-        <h2 id="sb-edit-h">{invoice ? "Edit draft invoice" : "New invoice"}</h2>
+        {invoice ? <h2 id="sb-edit-h">Edit draft invoice</h2> : null}
         {restored && !invoice && (
           <p className="bl-hint" role="status">
             We kept what you typed.{" "}
@@ -242,6 +245,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           </p>
         )}
       </div>
+      )}
       {(clients.error || horses.error) && <p className="bl-error" role="alert">{clients.error || horses.error}</p>}
       <form
         className="bl-form"
@@ -354,10 +358,12 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                   <strong>{money(p.amount)}</strong>
                   {r.shareBps && <small>{percent(r.shareBps)} share</small>}
                 </div>
-                <label className="bl-check bl-line-tax">
-                  <input type="checkbox" checked={r.taxable} onChange={(e) => setRow(r.key, { taxable: e.target.checked })} />
-                  <span>Taxed</span>
-                </label>
+                {showMore ? (
+                  <label className="bl-check bl-line-tax">
+                    <input type="checkbox" checked={r.taxable} onChange={(e) => setRow(r.key, { taxable: e.target.checked })} />
+                    <span>Taxed</span>
+                  </label>
+                ) : null}
                 <button
                   type="button"
                   className="btn btn-quiet bl-line-remove"
@@ -382,12 +388,14 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         </fieldset>
 
         <div className="bl-row3">
-          <label className="bl-field">
-            <span className="ld-label">
-              Sales tax % <em>Only on lines marked Taxed</em>
-            </span>
-            <input inputMode="decimal" value={form.taxRate} onChange={(e) => set({ taxRate: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0" disabled={busy} />
-          </label>
+          {showMore ? (
+            <label className="bl-field">
+              <span className="ld-label">
+                Sales tax % <em>Only on lines marked Taxed</em>
+              </span>
+              <input inputMode="decimal" value={form.taxRate} onChange={(e) => set({ taxRate: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0" disabled={busy} />
+            </label>
+          ) : null}
           {overviewKnown ? (
             <>
               <label className="bl-check">
@@ -419,18 +427,34 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             <p className="bl-hint bl-pay-wait">Checking how clients can pay…</p>
           )}
         </div>
-        <div className="bl-pay-notice">
-          {overview.data ? <PaymentsNotice merchant={overview.data.merchant} role={overview.data.role} known /> : <p className="bl-hint">{overview.error ? "Payment setup could not be checked." : "Checking payment setup…"}</p>}
+        <div className="bl-pay-notice is-quiet">
+          {overview.data ? (
+            paymentsReady(overview.data.merchant) ? null : (
+              <p className="bl-hint">
+                Clients can't pay online yet. You can still send this invoice and record cash or checks.{" "}
+                {overview.data.role !== "manager" ? <Link to="/workspace/billing/settings">Set up payments</Link> : "Ask the stable's owner to set up payments."}
+              </p>
+            )
+          ) : (
+            <p className="bl-hint">{overview.error ? "Payment setup could not be checked." : "Checking payment setup…"}</p>
+          )}
         </div>
         {onlineReady === false && (form.allowCard || form.allowBank) && (
           <p className="bl-hint">You can leave these on so the invoice is ready after setup. Until then the pay link tells the client this barn can't take card or bank payments.</p>
         )}
-        <label className="bl-field">
-          <span className="ld-label">
-            Note to the client <em>Optional</em>
-          </span>
-          <textarea value={form.memo} maxLength={1000} onChange={(e) => set({ memo: e.target.value })} placeholder="Thank you! Questions about this bill? Message us in Stayblz Chat." disabled={busy} />
-        </label>
+        {!moreInUse ? (
+          <button type="button" className="btn btn-quiet bl-more-toggle" aria-expanded={showMore} onClick={() => setMoreOpen((open) => !open)}>
+            {showMore ? "Hide more options" : "More options"}
+          </button>
+        ) : null}
+        {showMore ? (
+          <label className="bl-field">
+            <span className="ld-label">
+              Note to the client <em>Optional</em>
+            </span>
+            <textarea value={form.memo} maxLength={1000} onChange={(e) => set({ memo: e.target.value })} placeholder="Thank you! Questions about this bill? Message us in Stayblz Chat." disabled={busy} />
+          </label>
+        ) : null}
 
         <dl className="bl-totals">
           <div>
@@ -452,7 +476,13 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         {flags.sms && !clientList.find((c) => c.id === form.clientId)?.phone && form.clientId && <p>This client has no phone number, so a text cannot be sent.</p>}
         <SmsPayLink show={needPay} />
         {error && <p className="bl-error" role="alert">{error}</p>}
-        <div className="bl-actions">
+        <div className="bl-actions bl-invoice-save">
+          <button type="button" className="btn btn-primary" disabled={busy || (!invoice && !overviewKnown)} onClick={() => void save(true)}>
+            Save and send
+          </button>
+          <button type="submit" className="btn" disabled={busy || (!invoice && !overviewKnown)}>
+            {busy ? "Saving…" : "Save draft"}
+          </button>
           <Link
             className="btn btn-quiet"
             to={invoice ? `/workspace/billing/invoices/${invoice.id}` : "/workspace/billing/invoices"}
@@ -466,12 +496,6 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           >
             Cancel
           </Link>
-          <button type="submit" className="btn btn-quiet" disabled={busy || (!invoice && !overviewKnown)}>
-            {busy ? "Saving…" : "Save draft"}
-          </button>
-          <button type="button" className="btn btn-primary" disabled={busy || (!invoice && !overviewKnown)} onClick={() => void save(true)}>
-            Save and send
-          </button>
           {flags.sms && (
             <button
               type="button"

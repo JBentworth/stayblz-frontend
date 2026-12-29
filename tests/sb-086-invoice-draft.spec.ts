@@ -38,7 +38,7 @@ const kept = (page: Page) => page.getByText("We kept what you typed");
 
 async function openNewInvoice(page: Page, query = "") {
   await page.goto(`/workspace/billing/invoices/new${query}`);
-  await expect(page.getByRole("heading", { name: "New invoice", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New invoice", level: 1 })).toBeVisible();
   // Let the overview load and the 250 ms draft save settle.
   await expect(page.getByRole("combobox", { name: "Bill to" })).toBeVisible();
   await page.waitForTimeout(900);
@@ -97,6 +97,7 @@ test("SB-086: a real typed draft is kept, restored with the banner, and Start ov
   await page.getByRole("option", { name: "Eve Evans" }).click();
   await page.getByPlaceholder("Day rate, November").fill("December board");
   await page.getByLabel("Price ($)").fill("450.00");
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel(/Note to the client/).fill("Thanks");
   await page.waitForTimeout(900);
   expect(await storedDraft(page)).not.toBe(null);
@@ -138,6 +139,7 @@ test("SB-086: with payments set up, an untouched form keeps no draft and a typed
   await page.goto("/workspace/billing/invoices");
   await openNewInvoice(page);
   await expect(kept(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel(/Note to the client/).fill("Board for December");
   await page.waitForTimeout(900);
   expect(await storedDraft(page)).not.toBe(null);
