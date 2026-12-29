@@ -1,8 +1,8 @@
 # Reproduction client mare in place
 
-Before merge, main was 1e4590ea. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
+Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
 
-Rollback SHA: 1e4590ea3662629eeadf8e3a808ee9af698b2602.
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
 # Barn Office invoice card readiness
 
@@ -41,6 +41,12 @@ Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
 Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
 
 Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+
+# Barn Office sent-invoice edit
+
+Before merge, main was 1e4590ea. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, and pay pages that do not refresh on `409 invoice_changed`. Invoice email, the More menu, Barn Office Overview, and the quiet pay-page invite stay. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
+
+Rollback SHA: 1e4590ea3662629eeadf8e3a808ee9af698b2602.
 
 # Barn Office invoice import guide
 

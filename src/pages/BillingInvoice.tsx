@@ -106,6 +106,7 @@ export default function BillingInvoice() {
             setNotice(m);
             void load();
           }}
+          onInvoiceChanged={() => void load()}
         />
       )}
     </div>
