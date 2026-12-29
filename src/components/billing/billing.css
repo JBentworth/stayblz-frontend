@@ -1054,6 +1054,9 @@
   flex-basis: 100%;
   color: var(--gx-muted);
 }
+.bl-invoice-payout a {
+  color: var(--gx-accent-text);
+}
 .bl-pay-status.is-failed {
   color: var(--gx-danger);
 }

@@ -361,16 +361,20 @@ test("payout_balance_unavailable stays a plain retry, and a failed payout is not
   await expect(page.locator(".bl-ok")).toHaveCount(0);
 });
 
-test("a paid invoice shows the compact barn breakdown, and the pay page does not", async ({ page }) => {
+test("a paid invoice shows payout status and a payouts link, and the pay page does not", async ({ page }) => {
   await signedIn(page, waitingPage);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/workspace/billing/invoices/${payment.invoiceId}`);
   await expect(page.locator(".bl-invoice")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".bl-invoice")).toContainText("$1,000.00");
-  await expect(page.locator(".bl-payout-break")).toContainText("Processing fee");
-  await expect(page.locator(".bl-payout-break")).toContainText("You get");
-  await expect(page.getByText("On its way · expected Jan 2, 2027")).toBeVisible();
+  await expect(page.locator(".bl-invoice .bl-payout-break")).toHaveCount(0);
+  await expect(page.getByText("Processing fee")).toHaveCount(0);
+  await expect(page.getByText("On its way, expected Jan 2")).toBeVisible();
+  await expect(page.getByRole("link", { name: "View payout details" })).toHaveAttribute("href", "/workspace/billing/payouts");
+  mkdirSync(artifacts, { recursive: true });
+  await page.locator(".bl-invoice-payments").screenshot({ path: `${artifacts}/barn-invoice-payout-line.png` });
   await page.emulateMedia({ media: "print" });
-  await expect(page.locator(".bl-payout-break")).toBeHidden();
+  await expect(page.getByRole("link", { name: "View payout details" })).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 
   await page.route("**/api/pay/**", async (route) => {
@@ -407,6 +411,7 @@ test("a paid invoice shows the compact barn breakdown, and the pay page does not
   await expect(page.getByText("The barn gets")).toHaveCount(0);
   await expect(page.getByText("Stayblz fee")).toHaveCount(0);
   await expect(page.getByText("On its way")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View payout details" })).toHaveCount(0);
 });
 
 test("settings tells a barn when payouts usually arrive", async ({ page }) => {

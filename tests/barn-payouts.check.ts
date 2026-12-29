@@ -8,6 +8,7 @@ import {
   calendarDate,
   calendarDateText,
   onlinePayments,
+  invoicePayoutStatusLabel,
   paymentStatusLabel,
   payoutErrorMessage,
   payoutFailedNotice,
@@ -87,6 +88,13 @@ test("offline payments stay off the payouts list", () => {
     rows.map((row) => row.id),
     ["1"],
   );
+});
+
+test("invoice payout status stays quiet and uses a calendar date", () => {
+  assert.equal(invoicePayoutStatusLabel("pending", "2027-01-02"), "On its way, expected Jan 2");
+  assert.equal(invoicePayoutStatusLabel("available", null), "Ready to pay out");
+  assert.equal(invoicePayoutStatusLabel("paid_out", null), "Paid out");
+  assert.equal(invoicePayoutStatusLabel("pending", "2027-01-02T08:00:00Z"), "On its way");
 });
 
 test("pending status shows the expected date only when availableOn is a calendar date", () => {

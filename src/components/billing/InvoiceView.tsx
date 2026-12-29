@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceHasHorse, invoiceIssuedShown, invoiceModeHint, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
-import PayoutBreakdown from "./stable/PayoutBreakdown";
-import { breakdownFromPayment, paymentStatusLabel } from "./stable/payouts";
-import "./stable/payouts.css";
+import { invoicePayoutStatusLabel } from "./stable/payouts";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
@@ -183,7 +181,7 @@ export default function InvoiceView({
           <ul>
             {payments.map((p) => {
               const fee = p.status === "succeeded" ? clientCardFee(p) : null;
-              const barnSplit = showFees && p.status === "succeeded" && p.channel !== "offline" ? breakdownFromPayment(p) : null;
+              const payoutLine = showFees && p.status === "succeeded" && p.channel !== "offline" ? invoicePayoutStatusLabel(p.payoutStatus, p.availableOn) : "";
               return (
               <li key={p.id}>
                 <span>
@@ -205,13 +203,11 @@ export default function InvoiceView({
                     Includes {money(fee.fee)} card fee · client paid {money(fee.total)}
                   </small>
                 )}
-                {showFees && p.status === "succeeded" && p.channel !== "offline" && p.payoutStatus && p.payoutStatus !== "offline" ? (
-                  <small className="bl-no-print">{paymentStatusLabel(p.payoutStatus, p.availableOn)}</small>
-                ) : null}
-                {barnSplit ? (
-                  <div className="bl-no-print bl-barn-fee-break">
-                    <PayoutBreakdown breakdown={barnSplit} compact />
-                  </div>
+                {showFees && p.status === "succeeded" && p.channel !== "offline" ? (
+                  <small className="bl-no-print bl-invoice-payout">
+                    {payoutLine ? `${payoutLine} · ` : ""}
+                    <Link to="/workspace/billing/payouts">View payout details</Link>
+                  </small>
                 ) : null}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
                 {paymentAction?.(p)}

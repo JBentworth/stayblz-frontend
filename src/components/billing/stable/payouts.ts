@@ -1,4 +1,5 @@
 import { ApiError } from "../../../api";
+import { fmtDay } from "../../../appTime";
 import { dateText, money, type Payment } from "../billingApi";
 import type { Payout } from "./stableBillingApi";
 
@@ -171,6 +172,19 @@ export function breakdownLines(breakdown: FeeBreakdown, opts: { barnGets?: numbe
   const barnGets = opts.barnGets ?? (breakdown.refunded > 0 || breakdown.disputed > 0 ? breakdown.remaining : breakdown.barnKeeps);
   lines.push({ key: "barn", label: opts.barnGetsLabel ?? "You get", amount: barnGets, tone: "total" });
   return lines;
+}
+
+/** Invoice detail uses a quieter line than the Payouts page. Dates stay calendar dates, without a year. */
+export function invoicePayoutStatusLabel(status: PayoutMoneyStatus | undefined, availableOn?: string | null): string {
+  if (status === "available") return "Ready to pay out";
+  if (status === "paid_out") return "Paid out";
+  if (status === "refunded") return "Refunded";
+  if (status === "disputed") return "Disputed";
+  if (status === "pending") {
+    const day = calendarDate(availableOn);
+    return day ? `On its way, expected ${fmtDay(day, { month: "short", day: "numeric" })}` : "On its way";
+  }
+  return "";
 }
 
 export function paymentStatusLabel(status: PayoutMoneyStatus | undefined, availableOn?: string | null): string {
