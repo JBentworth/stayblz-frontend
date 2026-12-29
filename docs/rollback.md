@@ -1,6 +1,6 @@
-# Wave 2 barn office: SB-097, SB-100, SB-103, SB-104
+# Wave 2 race modal: SB-092, SB-095, SB-096
 
-Before merge, the parent wave 1 branch was bd415603. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Anna intro card, invoice header button, setup cards above KPIs, and owner-invite client link. No schema or production data change.
+Before merge, the parent wave 1 branch was bd415603. After a squash-merge, git revert -m 1 <squash-sha> restores race stats as a separate dialog, the AI Race Briefing launch button, and barrier labels on track bias. Dashboard race URLs go back to having no track/race/date query. No schema or production data change.
 
 Rollback SHA: bd4156034b4ae72e32f28b0da60751657daa8271.
 
