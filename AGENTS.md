@@ -17,3 +17,7 @@ Read PROJECT_NOTES.md before working. Check the current code and Git status rath
 Update PROJECT_NOTES.md after meaningful work with verified decisions, useful lessons, and the next agreed step.
 Keep it concise. Replace outdated facts instead of accumulating conflicting instructions.
 This notebook records project knowledge; it does not train or change the assistant's underlying model.
+
+## Look
+Read `docs/glass-guide.md` before changing any page's look. Stayblz uses the boss's frosted-glass theme
+(`--gx-*` tokens in `src/components/layout-glass.css`); improve pages inside it, never replace it.

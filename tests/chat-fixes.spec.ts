@@ -167,11 +167,11 @@ test("opening an unread chat clears its highlight and the menu badge at once, be
   await page.goto("/messages");
   const item = page.locator(".mx-item", { hasText: "Saturday syndicate" });
   await expect(item).toHaveClass(/is-unread/);
-  await expect(page.getByRole("link", { name: "Stayblz Chat (1 unread)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Messages (1 unread)" })).toBeVisible();
 
   await item.click();
   await expect(item).not.toHaveClass(/is-unread/, { timeout: 1500 });
-  await expect(page.getByRole("link", { name: "Stayblz Chat (1 unread)" })).toHaveCount(0, { timeout: 1500 });
+  await expect(page.getByRole("link", { name: "Messages (1 unread)" })).toHaveCount(0, { timeout: 1500 });
   // The server hears about it once the chat has loaded (so the chat can open at the first unread message).
   await expect(page.getByText("Who's driving?")).toBeVisible({ timeout: 6000 });
   await expect.poll(() => server.posts.some((p) => p.path === `/api/messages/${GRP}/read`), { timeout: 3000 }).toBe(true);
@@ -179,7 +179,7 @@ test("opening an unread chat clears its highlight and the menu badge at once, be
   await expect.poll(() => unreadAsked.filter((q) => !q.includes("wait=")).length, { timeout: 3000 }).toBeGreaterThan(1);
   // Loading the chat (with the list refreshing) never brought the highlight or the badge back.
   await expect(item).not.toHaveClass(/is-unread/);
-  await expect(page.getByRole("link", { name: "Stayblz Chat (1 unread)" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Messages (1 unread)" })).toHaveCount(0);
 });
 
 test("phones: Back goes to the chat list in one step, however many chats were opened from inside chats", async ({ page }) => {

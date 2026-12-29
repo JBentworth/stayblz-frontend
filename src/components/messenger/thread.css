@@ -62,7 +62,7 @@
   white-space: nowrap;
 }
 .mx-thread-sub.is-typing {
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   font-weight: 650;
 }
 .mx-sub-muted svg {
@@ -135,7 +135,7 @@
 }
 .mx-pinbar > svg {
   flex: none;
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
 }
 .mx-pinbar-text {
   flex: 1;
@@ -446,7 +446,7 @@
   right: -42px;
 }
 .mx-swipe-hint.is-ready {
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   transform: scale(1.15);
 }
 .mx-bubble {
@@ -715,7 +715,7 @@
   height: 40px;
   border-radius: 12px;
   background: var(--mx-accent-soft);
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
 }
 .mx-file-text {
   flex: 1;
@@ -854,7 +854,7 @@
   padding: 7px 14px;
   border-radius: 999px;
   background: var(--mx-solid);
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
@@ -1042,7 +1042,7 @@
 }
 .mx-mark.is-delivered,
 .mx-mark.is-seen {
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
 }
 .mx-mark.is-failed {
   color: var(--mx-danger);
@@ -1130,7 +1130,7 @@
   border-radius: 18px;
   background: color-mix(in srgb, var(--mx-solid) 86%, transparent);
   font-weight: 750;
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
   pointer-events: none;
   animation: mx-rise 0.18s var(--mx-ease) both;
 }
@@ -1179,7 +1179,7 @@
 }
 .mx-replying > svg {
   flex: none;
-  color: var(--mx-accent);
+  color: var(--mx-accent-text);
 }
 .mx-replying > span {
   flex: 1;
