@@ -350,6 +350,26 @@ test("flag off hides the My racing tune-in panel", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Tune in" })).toHaveCount(0);
 });
 
+test("a missing tune-in route hides the panel", async ({ page }) => {
+  await mock(page, { flag: true });
+  await page.route("**/api/my-racing/tune-in", (route) =>
+    route.fulfill({ status: 404, json: { error: "Route not found.", code: "route_not_found" } }),
+  );
+  await page.goto("/my-racing");
+  await expect(page.getByRole("heading", { name: "My racing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tune in" })).toHaveCount(0);
+});
+
+test("an unapplied tune-in migration says tune-in isn't ready yet", async ({ page }) => {
+  await mock(page, { flag: true });
+  await page.route("**/api/my-racing/tune-in", (route) =>
+    route.fulfill({ status: 503, json: { error: "Tune-in is not on this database yet.", code: "schema_pending" } }),
+  );
+  await page.goto("/my-racing");
+  await expect(page.getByRole("heading", { name: "Tune in" })).toBeVisible();
+  await expect(page.getByText("Tune-in isn't ready yet.")).toBeVisible();
+});
+
 test("a broken tune-in link is not a blank page", async ({ page }) => {
   await mock(page);
   await page.goto("/my-racing/tune-in");

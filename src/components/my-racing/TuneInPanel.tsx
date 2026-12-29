@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../../api";
+import { api, ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { tuneInPath, type TuneInRace } from "../../racing/tuneIn";
 import { fmtTime } from "../../appTime";
@@ -44,6 +44,7 @@ export default function TuneInPanel() {
   const flags = useFeatures();
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     if (!flags.raceTuneIn) {
@@ -57,17 +58,29 @@ export default function TuneInPanel() {
         if (controller.signal.aborted) return;
         setItems(body.enabled && Array.isArray(body.items) ? body.items : []);
         setError("");
+        setMissing(false);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) {
+      .catch((reason) => {
+        if (controller.signal.aborted) return;
+        const missing = reason instanceof ApiError && (reason.status === 404 || reason.code === "route_not_found");
+        if (missing) {
           setItems([]);
-          setError("Tune-in races couldn't be loaded.");
+          setError("");
+          setMissing(true);
+          return;
         }
+        setMissing(false);
+        setItems([]);
+        setError(
+          reason instanceof ApiError && (reason.status === 503 || reason.code === "schema_pending")
+            ? "Tune-in isn't ready yet."
+            : "Tune-in races couldn't be loaded.",
+        );
       });
     return () => controller.abort();
   }, [flags.raceTuneIn]);
 
-  if (!flags.raceTuneIn) return null;
+  if (!flags.raceTuneIn || missing) return null;
   if (items === null) {
     return (
       <section className="tune-in-panel gx-glass" aria-label="Tune in">

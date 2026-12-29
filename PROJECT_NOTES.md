@@ -1,4 +1,4 @@
-- 2026-12-29: Merged `origin/main` `00ee637c` into the tune-in preview. Saved `/formfav/horse` notification links still redirect to `/h/ff_…`. The Tune in panel stays off unless `raceTuneIn` is on. Companion backend is stayblz-backend PR #194. Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. Do not merge until asked.
+- 2026-12-29: Merged `origin/main` `00ee637c` into the tune-in preview. Saved `/formfav/horse` notification links still redirect to `/h/ff_…`. The Tune in panel stays off unless `raceTuneIn` is on. A missing `/api/my-racing/tune-in` route hides the panel. A 503 says tune-in isn't ready yet. Companion backend is stayblz-backend PR #194. Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. Do not merge until asked.
 
 - 2026-12-28: Merged `origin/main` (`97eaed46`) into the saved `/formfav/horse` notification redirect branch. The redirect stays. Main's Claim Game valuation v2 cards and QuickBooks/Sheets invoice import stay too.
 - 2026-12-28: Merged `origin/main` (`3463265c`) into the saved `/formfav/horse` notification redirect branch. The redirect stays. Main's Stakes Upcoming vs Past split stays too.
