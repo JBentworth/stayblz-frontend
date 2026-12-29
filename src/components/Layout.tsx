@@ -312,8 +312,9 @@ const GROUPS = [
     items: [
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
       { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
-      { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
+      { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon /> },
       { to: "/challenge", label: "Racing Challenge", icon: <ChallengeIcon /> },
+      { to: "/ai", label: "Stayblz AI", icon: <StayblzAiIcon /> },
     ],
   },
   {
@@ -334,7 +335,7 @@ const GROUPS = [
   {
     label: "COMMUNITY",
     items: [
-      { to: "/community", label: "Feeds", icon: <FeedIcon /> },
+      { to: "/community", label: "Community", icon: <FeedIcon /> },
       { to: "/messages", label: CHAT_NAME, icon: <MessagesIcon /> },
       { to: "/paddock", label: PADDOCK_NAME, icon: <PaddockIcon /> },
       { to: "/community?tab=members", label: "Members", icon: <UsersIcon /> },

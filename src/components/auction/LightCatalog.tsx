@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { aiHref } from "../../ai/contract";
 import { useAuth } from "../../auth";
 import { useFeatures } from "../../features/flags";
 import { useAiOptional } from "../../ai/context";
@@ -556,6 +557,24 @@ export function LightCatalog({
                         label={`Hip ${textOf(hip.hip) || "—"}`}
                       />
                       <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
+                      <button
+                        type="button"
+                        className="lc-open"
+                        onClick={() => navigate(aiHref("sale-hip", {
+                          saleId,
+                          hipId: hip.id,
+                          hip: textOf(hip.hip),
+                          horse: textOf(hip.horse_name),
+                          sire: textOf(hip.sire),
+                          dam: textOf(hip.dam),
+                          sale: textOf(saleName),
+                          consignor: textOf(hip.consignor),
+                          year: hip.foaling_year ? String(hip.foaling_year) : "",
+                          sex: textOf(hip.sex),
+                        }))}
+                      >
+                        Scout hip
+                      </button>
                     </span>
                   </li>
                 );

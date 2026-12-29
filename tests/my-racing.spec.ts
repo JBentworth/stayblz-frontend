@@ -293,7 +293,7 @@ test("personal conversations and private invitations require an account but no s
 }) => {
   await page.goto("/messages");
   await expect(
-    page.getByRole("heading", { name: "Stayblz Chat", exact: true }),
+    page.getByRole("heading", { name: "Messages", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "New chat", exact: true }).first().click();
   // No one picked + a name = an empty group shared by invite link.

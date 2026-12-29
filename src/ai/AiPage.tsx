@@ -61,7 +61,7 @@ export default function AiPage() {
       ) : null}
       {entitled && status ? (
         <>
-          <UsageMeter status={status} usage={ai.usage} usageState={ai.usageState} compact={selected === "race-briefing"} />
+          <UsageMeter status={status} usage={ai.usage} usageState={ai.usageState} compact />
           {selected ? (
             <>
               <button type="button" className="ai-quiet" onClick={() => setParams({}, { replace: true })}>All Stayblz AI tools</button>
