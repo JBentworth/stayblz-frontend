@@ -23,6 +23,7 @@ import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthRet
 import { noteNavigationIntent, page, preloadPages } from "./lazyPages";
 import { preloadForPath } from "./routePreload";
 import { sessionHint } from "./sessionHint";
+import { formfavHorseRedirectTo } from "./share/horseLinks";
 import { bindRoutePrefetch, prefetchNavChunks, prefetchPath, registerRoutePrefetch } from "./routePrefetch";
 import { prefetchRouteData } from "./routeDataPrefetch";
 import { holdRouteReady, markRouteReady, whenRouteReady } from "./routeReady";
@@ -250,6 +251,13 @@ function SignedOutFallback() {
   return isAppPath(pathname) ? <AskToLogIn /> : <StatusPage kind="not-found" standalone />;
 }
 
+/** Old /formfav/horse notification links open the public /h/ff_… page. */
+function FormFavHorseRedirect() {
+  const { user } = useAuth();
+  const { search } = useLocation();
+  return <Navigate to={formfavHorseRedirectTo(search, !!user)} replace />;
+}
+
 export default function App() {
   const { user, loading, restoring, restoreError, preferLogin, retryRestore, chooseDifferentAccount } = useAuth();
   const { pathname } = useLocation();
@@ -384,6 +392,7 @@ export default function App() {
         {/* A feed post shared outside Stayblz. Logged-out visitors can read it. */}
         <Route path="/p/:id" element={<PublicPost />} />
         <Route path="/h/:id" element={<PublicHorse />} />
+        <Route path="/formfav/horse" element={<FormFavHorseRedirect />} />
         {/* Marketplace browse is public. Signed-out visitors can read for-sale listings. */}
         <Route path="/marketplace" element={<Marketplace standalone />} />
         {/* A Marketplace listing shared outside Stayblz. Signed-out visitors can read it. */}
@@ -433,6 +442,7 @@ export default function App() {
       <Route path="/support" element={<Compliance kind="support" />} />
       <Route path="/auth/confirm" element={<AuthConfirm />} />
       <Route path="/auth/not-me" element={<NotMe />} />
+      <Route path="/formfav/horse" element={<FormFavHorseRedirect />} />
       <Route path="/welcome" element={<Welcome />} />
       <Route element={<Layout />}>
         <Route path="/dashboard" element={<Dashboard />} />
@@ -451,6 +461,7 @@ export default function App() {
         <Route path="/account/notifications" element={<AccountNotifications />} />
         <Route path="/settings/notifications" element={<AlertSettingsPage />} />
         <Route path="/notifications" element={<Navigate to="/account/notifications" replace />} />
+        <Route path="/account/registry-memberships" element={<Navigate to="/account/preferences" replace />} />
         <Route path="/horses" element={<HorsesAlertLink />} />
         <Route path="/horses/:id" element={<HorseAlertLink />} />
         <Route path="/members" element={<MembersAlertLink />} />
@@ -657,6 +668,7 @@ export default function App() {
           <>
             <Route path="/admin/updates" element={<Navigate to="/updates/manage" replace />} />
             <Route path="/admin/updates/:id" element={<OldUpdatesAdminLink />} />
+            <Route path="/admin/care" element={<Navigate to="/administration" replace />} />
             <Route path="/admin/racing" element={<RacingAdmin />} />
             <Route path="/admin/racing/days/:id" element={<RaceDayEditor />} />
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
