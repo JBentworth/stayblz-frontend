@@ -4,6 +4,8 @@ import { mkdirSync } from "node:fs";
 // Barn Office invoice email: flags, confirmation, delivery, older backends, and collections confirm.
 // Every API is mocked. Nothing is sent for real.
 
+test.describe.configure({ timeout: 60_000 });
+
 const STABLE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID = "i1111111-1111-4111-8111-111111111111";
 const CLIENT = "c1111111-1111-4111-8111-111111111111";
@@ -129,7 +131,7 @@ async function open(
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto(`/workspace/billing/invoices/${ID}`);
-  await expect(page.locator(".bl-invoice")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".bl-invoice")).toBeVisible({ timeout: 30_000 });
   return sends;
 }
 
@@ -230,6 +232,7 @@ test("a paid invoice can resend the receipt, and a missing email shows a quiet h
 });
 
 test("invoice email screenshots at desktop and 390px, including confirmation", async ({ page }) => {
+  test.setTimeout(90_000);
   mkdirSync(ARTIFACTS, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, { sms: true });

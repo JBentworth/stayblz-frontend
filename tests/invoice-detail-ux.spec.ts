@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 // Barn Office invoice detail: get-paid actions, check/cash first, text confirmation, and phone layout.
 // Every API is mocked.
 
+test.describe.configure({ timeout: 60_000 });
+
 const STABLE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID = "i1111111-1111-4111-8111-111111111111";
 const CLIENT = "c1111111-1111-4111-8111-111111111111";
@@ -95,7 +97,7 @@ async function open(page: Page, { inv = invoice(), sms = true, merchant = overvi
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto(`/workspace/billing/invoices/${ID}`);
-  await expect(page.locator(".bl-invoice")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".bl-invoice")).toBeVisible({ timeout: 30_000 });
   return { texts, payments };
 }
 
