@@ -73,7 +73,7 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
   if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
   if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
-  return "Barn office";
+  return "Barn billing";
 }
 
 /**
@@ -112,8 +112,8 @@ export default function StableBilling() {
   if (!allowed)
     return (
       <section className="bl-card gx-glass" role="note">
-        <h1>Billing</h1>
-        <p className="bl-muted">Billing for {active?.name ?? "this stable"} is for its owner and managers. Ask them if you need an invoice or a receipt.</p>
+          <h1>Barn billing</h1>
+        <p className="bl-muted">Barn billing for {active?.name ?? "this stable"} is for its owner and managers. Ask them if you need an invoice or a receipt.</p>
         <Link className="btn btn-quiet" to="/workspace">
           Workspace overview
         </Link>
@@ -127,7 +127,7 @@ export default function StableBilling() {
         <div>
           <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BILLING</span>
           <h1>{barnOfficeTitle(pathname)}</h1>
-          <p>Bill owners, get paid by card or bank, and keep every charge in one place.</p>
+          <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>
         </div>
         <div className="bl-head-actions">
           <Link className="btn btn-quiet" to="/workspace/billing/charges">

@@ -23,6 +23,7 @@ import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import OwnerHandoffs from "../handoff/OwnerHandoffs";
+import ShareBarnToggle from "../horses/ShareBarnToggle";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -201,7 +202,14 @@ export default function MyHorses() {
 
   return (
     <div className="cm cm-my">
-      <AccountHeader title="My horses" intro="Your horse inventory: profiles, photos and race records, shared the way you choose." />
+      <AccountHeader
+        title="My horses"
+        intro={
+          horses
+            ? `${horses.length} of your ${horses.length === 1 ? "horse" : "horses"}. Profiles, photos and race records, shared the way you choose.`
+            : "Your horse inventory: profiles, photos and race records, shared the way you choose."
+        }
+      />
       <p className="cm-related">
         <Link to="/my-racing">Virtual Stayblz &amp; notes</Link>
       </p>
@@ -289,16 +297,18 @@ export default function MyHorses() {
               }}
             >
               {shown.map((h, index) => (
-                <HorseCard
-                  key={h.id}
-                  horse={h}
-                  profileTo={flags.horseProfile ? `/h/${h.id}` : undefined}
-                  showOwnerTools
-                  eagerPhoto={index < 6}
-                  onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
-                  onShare={() => setSharing(h)}
-                  careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
-                />
+                <div key={h.id}>
+                  <HorseCard
+                    horse={h}
+                    profileTo={flags.horseProfile ? `/h/${h.id}` : undefined}
+                    showOwnerTools
+                    eagerPhoto={index < 6}
+                    onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
+                    onShare={() => setSharing(h)}
+                    careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
+                  />
+                  <ShareBarnToggle horseId={h.id} horseName={h.name} />
+                </div>
               ))}
             </div>
           )}

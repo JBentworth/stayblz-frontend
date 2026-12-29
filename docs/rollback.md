@@ -1,3 +1,9 @@
+# Wave 1 fold: SB-099, SB-105, SB-107
+
+This pull request holds the dashboard Invite card, the one Notifications page, and the unified context switcher. Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Invite card, notification pages, Stable workspace menu, Inventory label, and dashboard Latest information card. Old `/inventory`, `/workspace`, `/tracker`, `/workspace/virtual`, `/settings/notifications`, and `/account/registry-memberships` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
+
+Rollback SHA: a2c0523ed0bee17bff7a97c6c61e602cd7ceec62.
+
 # Barn Office QuickBooks and Google Sheets invoice migration
 
 Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.
@@ -163,9 +169,9 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 Added 2026-12-21. `/h/:id` shows the wide horse profile only when `GET /api/features` sends `horseProfile: true`. The API sets that only when `FEATURE_HORSE_PROFILE` is exactly `on`. A missing key keeps the current narrow preview. The same wide page is used for every `/h/:id` horse. Header stats follow stored finished starts. A scratch stays in race history as Scratched and is not counted as a start. A past entry with no stored finish says Result not on file and is not a start. Race history merges the same date, folded track, and race number. On a phone, a race field with no value is left out. At 1280 and 1440 the Replay column stays fully visible. Surface, track condition, and distance are separate groups, and each group says how many starts have that stored value. Claiming value is a short labeled summary, and a claiming record is labeled with the date that snapshot was saved. A race row shows a play button only when a stored single-race replay or chapter clip exists. Empty sales, workout, photo, and replay sections stay hidden. There is no schema in this app. To take the wide page down, turn `FEATURE_HORSE_PROFILE` off on the API or revert this pull request.
 
-If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates.
+If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay.
 
-Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
+Rollback SHA: `34527623452add469c580dcf81dc061c8a15570a`.
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 

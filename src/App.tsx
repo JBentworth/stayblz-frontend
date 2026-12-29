@@ -619,6 +619,8 @@ export default function App() {
             </StableGate>
           }
         />
+        <Route path="/workspace/horses" element={<Navigate to="/inventory" replace />} />
+        <Route path="/workspace/inventory" element={<Navigate to="/inventory" replace />} />
         <Route
           path="/inventory"
           element={
