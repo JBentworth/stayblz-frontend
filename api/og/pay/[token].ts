@@ -5,7 +5,7 @@
  */
 import { isPayToken } from "../../../src/share/payOg.js";
 import { parsePayPreview, type PayPreview } from "../../../src/share/payPreview.js";
-import { renderPayCardPng } from "../../renderPayCard.js";
+import { renderPayCardPng } from "../_lib/renderPayCard.js";
 
 export const config = {
   runtime: "edge",
