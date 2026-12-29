@@ -1181,6 +1181,18 @@
   gap: 8px;
   flex-basis: 100%;
 }
+.bl-edit-blocked {
+  flex-basis: 100%;
+  margin: 0;
+}
+.bl-locked-client {
+  margin: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--gx-text);
+}
 .bl-invoice-rare .btn {
   opacity: 0.86;
 }
@@ -1459,6 +1471,11 @@ details.bl-card summary {
   align-self: center;
 }
 .bl-line-remove {
+  width: auto;
+}
+.bl-line-keep-total {
+  grid-column: 1 / -1;
+  justify-self: start;
   width: auto;
 }
 @media (max-width: 1320px) {

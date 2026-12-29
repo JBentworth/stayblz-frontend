@@ -15,8 +15,9 @@ import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
 import NoteDraft, { clearNoteDraft } from "../../../ai/NoteDraft";
 import GlassSelect from "../../stallions/GlassSelect";
+import { draftSendConfirmMessage } from "./invoiceEdit";
 
-function GlassCheck({
+export function GlassCheck({
   checked,
   disabled,
   label,
@@ -177,10 +178,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
       const who = clients.data?.find((c) => c.id === form.clientId);
       const ok = await confirm({
         title: `Send ${money(total)} invoice to ${who?.name ?? "the client"}?`,
-        message:
-          onlineReady === false
-            ? `It gets its invoice number. Clients can't pay online until payments are set up; they can still pay cash or cheque.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : ""} Sent invoices can't be edited, only cancelled.`
-            : `It gets its invoice number and a pay link.${who?.email ? ` If ${who.email} uses Stayblz, it also appears in their Billing page.` : " Share the pay link with them yourself."} Sent invoices can't be edited, only cancelled.`,
+        message: draftSendConfirmMessage({ onlineReady, email: who?.email, canEdit: invoice?.canEdit }),
         confirmLabel: "Send invoice",
       });
       if (!ok) {

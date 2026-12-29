@@ -153,6 +153,11 @@ export interface Invoice {
   /** True when this invoice is not a test invoice. Missing means the page uses `test`. */
   livemode?: boolean;
   createdAt: string;
+  /** Exact timestamp from GET. Sent back unchanged when editing a sent invoice. */
+  updatedAt?: string;
+  /** Present when the backend can say whether a sent invoice may be edited. Missing on older backends. */
+  canEdit?: boolean;
+  editBlockedReason?: string | null;
   lines?: InvoiceLine[];
   payments?: Payment[];
   refunds?: Refund[];
