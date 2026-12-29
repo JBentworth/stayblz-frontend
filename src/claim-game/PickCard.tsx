@@ -17,7 +17,6 @@ import {
   type WatchItem,
 } from "./parse";
 import {
-  STAKES_GRADE_STEPS,
   auctionSalesView,
   blackTypeSummary,
   commercialValueView,
@@ -99,9 +98,7 @@ export function BlackTypeBlock({ entry }: { entry: ClaimEntry }) {
       <p className="cg-micro">Black type & stakes</p>
       {summary.highest ? (
         <ol className="cg-stakes-pills" aria-label={`Stakes grade ${summary.highest}`}>
-          {STAKES_GRADE_STEPS.map((step) => (
-            <li key={step} className={step === summary.highest ? "is-on" : undefined}>{step}</li>
-          ))}
+          <li className="is-on">{summary.highest}</li>
         </ol>
       ) : null}
       {summary.summary ? <p className="cg-bt-summary">{summary.summary}</p> : null}
@@ -311,11 +308,18 @@ export function UpcomingRace({ entry, hideTrainer = false }: { entry: ClaimEntry
     entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel) ? "" : entry.claimBoxNote || "Drop claim ~15 min before post",
   ].filter(Boolean);
   if (!rows.length) return null;
+  const raceHref = entry.track && entry.raceNumber && entry.raceDate
+    ? `/stayblz-data?track=${encodeURIComponent(entry.track)}&race=${encodeURIComponent(entry.raceNumber)}&date=${encodeURIComponent(entry.raceDate)}`
+    : "";
   return (
     <section className="cg-upcoming" aria-label={`Upcoming race for ${entry.horseName}`}>
       <p className="cg-micro">Upcoming race</p>
       <ul className="cg-upcoming-rows">
-        {rows.map((row) => <li key={row}>{row}</li>)}
+        {rows.map((row, index) => (
+          <li key={row}>
+            {index === 0 && raceHref ? <Link to={raceHref}>{row}</Link> : row}
+          </li>
+        ))}
       </ul>
     </section>
   );
