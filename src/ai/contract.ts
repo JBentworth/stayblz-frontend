@@ -78,7 +78,20 @@ export type AiStatus = {
   usage: AiUsage | null;
 };
 
-export type AiLine = { description: string; quantity: string; price: string; unitCents: number; lineCents: number };
+export const AI_LINE_CATEGORIES = ["training", "board", "vet", "farrier", "transport", "race_fees", "jockey", "supplies", "breeding", "sale", "other", "credit"] as const;
+export type AiLineCategory = (typeof AI_LINE_CATEGORIES)[number];
+export type AiLine = { description: string; quantity: string; price: string; unitCents: number; lineCents: number; category: AiLineCategory };
+
+const AI_LINE_CATEGORY_SET = new Set<string>(AI_LINE_CATEGORIES);
+
+/** Map a drafted line type onto a barn charge category. Unknown values become Other. */
+export function aiLineCategory(value: unknown): AiLineCategory {
+  const raw = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  return AI_LINE_CATEGORY_SET.has(raw) ? (raw as AiLineCategory) : "other";
+}
 
 export type StallionMatch = {
   stallionId: string;
@@ -304,14 +317,19 @@ function parseLine(value: unknown): AiLine | null {
   const description = text(row.description ?? row.label ?? row.name);
   if (!description) return null;
   const quantity = num(row.quantity);
-  const cents = num(row.unitCents ?? row.unitPriceCents ?? row.amountCents ?? row.priceCents) ?? 0;
+  const rawCents = num(row.unitCents ?? row.unitPriceCents ?? row.amountCents ?? row.priceCents) ?? 0;
+  const category = aiLineCategory(row.category);
+  // Credit is a signed amount on the server. The editor stores the credit as a positive price and subtracts it.
+  const cents = category === "credit" ? Math.abs(rawCents) : Math.max(0, rawCents);
   const qty = quantity != null && quantity > 0 ? quantity : 1;
+  const unitCents = Math.round(cents);
   return {
     description,
     quantity: String(qty),
-    price: priceInput(Math.max(0, cents)),
-    unitCents: Math.max(0, Math.round(cents)),
-    lineCents: Math.max(0, Math.round(cents * qty)),
+    price: priceInput(unitCents),
+    unitCents,
+    lineCents: Math.round(unitCents * qty),
+    category,
   };
 }
 
