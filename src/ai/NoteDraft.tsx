@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, friendly } from "../api";
-import { useWorkspace } from "../workspace";
 import { aiApi } from "./api";
 import { useAiOptional } from "./context";
 import {
@@ -13,7 +12,7 @@ import {
   type AiLine,
 } from "./contract";
 import { AI_METHODS, AI_UNLOCK } from "./homes";
-import { clearNoteDraft, readNoteDraft, writeNoteDraft } from "./noteDraftMemory";
+import { clearNoteDraft, readNoteDraft, subscribeNoteDraft, writeNoteDraft } from "./noteDraftMemory";
 import UsageMeter from "./UsageMeter";
 import { usageNearLimit } from "./usageNearLimit";
 import "./ai.css";
@@ -31,6 +30,7 @@ function draftFailure(reason: unknown): { pay: boolean; text: string } {
   if (paymentRequired(reason)) {
     return { pay: true, text: "Add a card or bank account before Stayblz AI can draft this. The invoice stays as you left it." };
   }
+  if (isMissingRoute(reason)) return { pay: false, text: MISSING_WORKFLOW_COPY };
   if (reason instanceof ApiError) {
     const code = String(reason.code ?? reason.details.code ?? "").toLowerCase();
     const text = serverText(reason);
@@ -40,7 +40,6 @@ function draftFailure(reason: unknown): { pay: boolean; text: string } {
     if (reason.status >= 500) return { pay: false, text: friendly.server };
     if (reason.message.trim()) return { pay: false, text: reason.message };
   }
-  if (isMissingRoute(reason)) return { pay: false, text: MISSING_WORKFLOW_COPY };
   if (reason instanceof Error && reason.message.trim()) return { pay: false, text: reason.message };
   return { pay: false, text: DRAFT_FAILED };
 }
@@ -48,17 +47,17 @@ function draftFailure(reason: unknown): { pay: boolean; text: string } {
 /** Turn a working note into invoice lines. The note stays local and is never written to the client memo. */
 export default function NoteDraft({
   openByDefault = false,
+  memoryKey = "",
   onLines,
 }: {
   openByDefault?: boolean;
+  memoryKey?: string;
   onLines: (lines: AiLine[]) => void;
 }) {
   const ai = useAiOptional();
-  const { active } = useWorkspace();
-  const workspaceId = active?.id ?? "";
-  const saved = readNoteDraft(workspaceId);
+  const saved = readNoteDraft(memoryKey);
   const seenLive = useRef(false);
-  const [open, setOpen] = useState(saved?.open ?? openByDefault);
+  const [open, setOpen] = useState(openByDefault || !!saved?.note);
   const [note, setNote] = useState(saved?.note ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(saved?.error ?? "");
@@ -67,8 +66,23 @@ export default function NoteDraft({
   if (ai?.live === true) seenLive.current = true;
 
   useEffect(() => {
-    writeNoteDraft(workspaceId, { note, error, payLink, open });
-  }, [workspaceId, note, error, payLink, open]);
+    if (!memoryKey) return;
+    const apply = () => {
+      const next = readNoteDraft(memoryKey);
+      if (!next) return;
+      setNote(next.note);
+      setError(next.error);
+      setPayLink(next.payLink);
+      if (next.note) setOpen(true);
+    };
+    apply();
+    return subscribeNoteDraft(apply);
+  }, [memoryKey]);
+
+  useEffect(() => {
+    if (!memoryKey) return;
+    writeNoteDraft(memoryKey, { note, error, payLink });
+  }, [memoryKey, note, error, payLink]);
 
   async function draft() {
     const text = note.trim();
@@ -81,19 +95,23 @@ export default function NoteDraft({
     setBusy(true);
     setError("");
     setPayLink(false);
+    if (memoryKey) writeNoteDraft(memoryKey, { note: text, error: "", payLink: false });
     try {
       const next = await aiApi.run("note-to-invoice", { note: text, source: "barn-office" });
       ai?.noteUsage(next?.usage ?? null);
       if (!next?.lines.length) {
-        setError("Stayblz AI returned no invoice lines. Nothing was added.");
+        const miss = "Stayblz AI returned no invoice lines. Nothing was added.";
+        if (memoryKey) writeNoteDraft(memoryKey, { note: text, error: miss, payLink: false });
+        setError(miss);
       } else {
         onLines(next.lines);
         setNote("");
         setError("");
-        clearNoteDraft(workspaceId);
+        clearNoteDraft(memoryKey);
       }
     } catch (reason) {
       const failed = draftFailure(reason);
+      if (memoryKey) writeNoteDraft(memoryKey, { note: text, error: failed.text, payLink: failed.pay });
       setPayLink(failed.pay);
       setError(failed.text);
     } finally {

@@ -358,6 +358,54 @@ test("a workspace name change while the invoice loads does not reset the form", 
   await expect(page.getByLabel("Bill to")).toHaveValue("client-1");
 });
 
+test("a plain new invoice stays collapsed, and ?from=note still opens the draft after that visit", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  await page.goto("/workspace/billing/invoices/new");
+  await expect(page.getByRole("button", { name: "Draft from a note" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Draft from a note" })).toHaveCount(0);
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await expect(page.getByRole("heading", { name: "Draft from a note" })).toBeVisible();
+  await page.goto("/workspace/billing/invoices/new");
+  await expect(page.getByRole("button", { name: "Draft from a note" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Draft from a note" })).toHaveCount(0);
+});
+
+test("a remount while the note draft request is in flight still shows the later failure", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) =>
+    route.fulfill({
+      json: {
+        stables: [
+          { id: "stable-1", name: "Sample Barn", role: "owner" },
+          { id: "stable-2", name: "Other Barn", role: "owner" },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  await page.route("**/api/ai/note-to-invoice", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    return route.fulfill({ status: 503, json: { code: "ai_unavailable", error: "Stayblz AI couldn't finish that. Try again." } });
+  });
+  await page.goto("/workspace/billing/invoices/new?from=note");
+  await page.getByRole("textbox", { name: "Working note" }).fill("Board for two days");
+  await page.getByRole("button", { name: "Add lines" }).click();
+  await expect(page.getByRole("button", { name: "Adding…" })).toBeVisible();
+  await page.getByRole("button", { name: /Current context, Sample Barn/ }).click();
+  await page.getByRole("option", { name: "Other Barn" }).click();
+  await expect(page.getByRole("button", { name: /Current context, Other Barn/ })).toBeVisible();
+  await page.getByRole("button", { name: /Current context, Other Barn/ }).click();
+  await page.getByRole("option", { name: "Sample Barn" }).click();
+  await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Board for two days");
+  await expect(page.locator(".ai-draft-go").getByRole("alert")).toHaveText(/Stayblz AI couldn't finish that\. Try again\./);
+});
+
 test("a new invoice keeps the note draft collapsed and does not write the working note into the client memo", async ({ page }) => {
   await install(page, "suite");
   await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
