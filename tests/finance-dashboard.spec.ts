@@ -14,7 +14,7 @@ const daysAgo = (n: number) => {
   return iso(date);
 };
 
-test("the barn office dashboard shows cash, profit, and who has paid", async ({ page }) => {
+test("the barn office dashboard shows cash, profit, and who owes you", async ({ page }) => {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const json = (body: unknown) => route.fulfill({ json: body });
@@ -76,17 +76,17 @@ test("the barn office dashboard shows cash, profit, and who has paid", async ({ 
   mkdirSync("/opt/cursor/artifacts", { recursive: true });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
+  await expect(page.getByRole("heading", { name: "Who owes you" })).toBeVisible();
+  await expect(page.locator(".fd-clients").getByRole("link", { name: /Ada Cole/ })).toBeVisible();
+  await expect(page.locator(".fd-clients").getByRole("link", { name: /North Barn/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "See overdue invoices" })).toHaveAttribute("href", "/workspace/billing/invoices?status=overdue");
+  await page.getByText("Money in, profit, and bank").click();
   await expect(page.getByRole("heading", { name: "Net profit" })).toBeVisible();
   await expect(page.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("region", { name: "Money at a glance" }).getByText("$25,000.00")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Money at a glance" }).getByText("$3,700.00")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Profit and cash" }).getByText("$25,000.00")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Profit and cash" }).getByText("$3,700.00")).toBeVisible();
   await expect(page.getByText("82.2% margin")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Ada Cole/ })).toBeVisible();
   await expect(page.getByText("••••4412")).toBeVisible();
-  await page.getByRole("button", { name: "Overdue", exact: true }).click();
-  await expect(page.getByRole("link", { name: /Ada Cole/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /North Barn/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "All", exact: true }).click();
   await page.getByRole("button", { name: "90 days" }).click();
   await expect(page.getByText("No results")).toHaveCount(0);
   for (const width of [390, 768, 1280, 1440]) {
