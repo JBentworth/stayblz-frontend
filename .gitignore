@@ -8,4 +8,16 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+public/pdf.worker.min.mjs
 CLAUDE.md
+
+# Xcode local state. Keep project.pbxproj, entitlements, AppDelegate.swift,
+# Info.plist, and Assets.xcassets in Git.
+**/xcuserdata/
+**/*.xcuserstate
+ios/DerivedData/
+ios/App/build/
+
+# Android local SDK path and Firebase config. Keep Gradle, Manifest, and icons in Git.
+android/local.properties
+android/app/google-services.json

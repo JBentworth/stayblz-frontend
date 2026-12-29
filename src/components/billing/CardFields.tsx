@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle } from "react";
+import { forwardRef, Suspense, useImperativeHandle } from "react";
 import TestCardFields, { type TestCardFieldsProps } from "./TestCardFields";
 import { HOSTED_FIELDS, type CollectContext, type FieldsHandle } from "./processor/hosted";
 import { useProcessor } from "./processor/processor";
@@ -13,12 +13,16 @@ export type { FieldsHandle } from "./processor/hosted";
  * `purpose="pay"` = used once, for this bill only (the same word goes to `collect`).
  * `value` / `onChange` only matter for the test fields (a real processor keeps what's typed inside its own frame).
  */
-const CardFields = forwardRef<FieldsHandle, TestCardFieldsProps & { purpose?: CollectContext["purpose"] }>(function CardFields({ purpose = "save", ...props }, ref) {
+const CardFields = forwardRef<FieldsHandle, TestCardFieldsProps & { purpose?: CollectContext["purpose"]; onCardComplete?: () => void }>(function CardFields({ purpose = "save", onCardComplete, ...props }, ref) {
   const config = useProcessor();
   const Hosted = config.provider === "test" ? null : (HOSTED_FIELDS[config.provider] ?? null);
   if (config.provider === "test") return <TestCardFields ref={ref} {...props} />;
   if (Hosted)
-    return <Hosted ref={ref} config={config} purpose={purpose} allowCard={props.allowCard ?? true} allowBank={props.allowBank ?? true} disabled={props.disabled ?? false} errorField={props.errorField} />;
+    return (
+      <Suspense fallback={<p className="bl-quiet">Loading card fields…</p>}>
+        <Hosted ref={ref} config={config} purpose={purpose} allowCard={props.allowCard ?? true} allowBank={props.allowBank ?? true} disabled={props.disabled ?? false} errorField={props.errorField} onCardComplete={onCardComplete} />
+      </Suspense>
+    );
   return <NotConnected ref={ref} label={config.label} />;
 });
 export default CardFields;

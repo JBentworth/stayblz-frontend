@@ -44,9 +44,16 @@ export function raceKey(date: string | null | undefined, track: string | null | 
   return `${(date ?? "").slice(0, 10)}|${fold(track ?? "")}|${raceNumber ?? ""}`;
 }
 
+/**
+ * A Quarter Horse yard sprint: 440 yards or shorter. A 1,000 y race can be a
+ * Thoroughbred race, so longer yard distances do not decide the breed.
+ */
 function yardSprint(distance: string): boolean {
-  const shown = displayDistance(distance);
-  return /^\d[\d,]*y$/i.test(shown);
+  const shown = displayDistance(distance).trim();
+  const match = /^(\d[\d,]*)\s*(?:y|yds?|yards?)$/i.exec(shown);
+  if (!match) return false;
+  const yards = Number(match[1].replace(/,/g, ""));
+  return yards > 0 && yards <= 440;
 }
 
 function furlongOrMile(distance: string): boolean {
@@ -97,6 +104,15 @@ export function resolveBreed(input: {
   return stored;
 }
 
+/** Prefer the spelling that keeps a registered apostrophe, such as Bolt d'Oro over Bolt Doro. */
+export function registeredPedigreeName(...candidates: Array<string | null | undefined>): string {
+  const names = candidates.map((value) => (value ?? "").trim()).filter(Boolean);
+  const key = (value: string) => value.toLowerCase().replace(/['’]/g, "");
+  const marked = names.find((value) => /['’]/.test(value));
+  if (!marked) return names[0] ?? "";
+  return names.find((value) => key(value) === key(marked) && /['’]/.test(value)) ?? marked;
+}
+
 /** "Sex: GELDING — NO BREEDING FUTURE." → "Gelding". */
 export function displaySex(value: string | null | undefined): string {
   const raw = (value ?? "").replace(/^sex:\s*/i, "").trim();
@@ -109,6 +125,26 @@ export function displaySex(value: string | null | undefined): string {
   if (/\bridging\b/i.test(raw)) return "Ridgling";
   const first = raw.split(/[—,.(]/)[0]?.trim() ?? "";
   return first ? titleCase(first) : "";
+}
+
+const HORSE_SEXES = ["Colt", "Filly", "Gelding", "Mare", "Stallion", "Ridgling"] as const;
+
+/**
+ * Racing sex for the horse-page header. Keeps Stallion instead of collapsing an older intact male to Horse.
+ * Unknown or empty values stay blank so the header can hide the chip.
+ */
+export function horseSexLabel(value: string | null | undefined): string {
+  const raw = (value ?? "").replace(/^sex:\s*/i, "").trim();
+  if (!raw) return "";
+  if (/\bridging\b/i.test(raw)) return "Ridgling";
+  if (/gelding/i.test(raw)) return "Gelding";
+  if (/\bfilly\b/i.test(raw)) return "Filly";
+  if (/\bmare\b/i.test(raw)) return "Mare";
+  if (/\bcolt\b/i.test(raw)) return "Colt";
+  if (/\bstallion\b/i.test(raw) || /entire horse|ungelded/i.test(raw)) return "Stallion";
+  if (/^horse$/i.test(raw.split(/[—,.(]/)[0]?.trim() ?? "")) return "Stallion";
+  const shown = displaySex(raw);
+  return (HORSE_SEXES as readonly string[]).includes(shown) ? shown : shown === "Horse" ? "Stallion" : "";
 }
 
 function saleYear(value: string): string {

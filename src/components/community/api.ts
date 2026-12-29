@@ -251,6 +251,9 @@ export type Post = {
     breed: string;
     status: HorseStatus;
     coverImageId: string | null;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
     /** Live photos and videos (main picture first, at most 5) and how many there are in all. */
     media?: HorseMedia[];
     mediaCount?: number;
@@ -274,6 +277,9 @@ export type SearchResults = {
     coverImageId: string | null;
     owner: { id: string; name: string };
     mine: boolean;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
   }[];
 };
 export type Settings = { headline: string; inventoryVisibility: Visibility; showEarnings: boolean; listed: boolean };
@@ -297,6 +303,8 @@ export type HorseInput = {
   coverDate?: string;
   description: string;
   visibility: HorseVisibility;
+  /** Optional papers number. AI Fill can populate it when the lookup returns one. */
+  registrationNumber?: string;
 };
 export type RecordInput = {
   raceDate: string;
@@ -320,7 +328,8 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 };
 
 export const community = {
-  me: () => api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`),
+  me: (opts?: { cache?: RequestCache; background?: boolean }) =>
+    api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
   search: (text: string, signal?: AbortSignal) => api.get<SearchResults>(`${BASE}/search${q({ q: text })}`, { signal }),
   saveSettings: (changes: Partial<Settings>) => api.patch<{ settings: Settings }>(`${BASE}/me/settings`, changes),
 
@@ -328,7 +337,8 @@ export const community = {
   people: (opts: { q?: string; sort?: string; page: number }, signal?: AbortSignal) =>
     api.get<{ people: Person[]; page: number; hasNext: boolean }>(`${BASE}/people${q(opts)}`, { signal }),
   person: (id: string) => api.get<{ person: Person }>(`${BASE}/people/${id}`),
-  personHorses: (id: string) => api.get<{ horses: Horse[]; restricted: boolean }>(`${BASE}/people/${id}/horses`),
+  personHorses: (id: string, opts?: { cache?: RequestCache }) =>
+    api.get<{ horses: Horse[]; restricted: boolean }>(`${BASE}/people/${id}/horses`, opts),
   personPosts: (id: string, before?: string | null) => api.get<FeedPage>(`${BASE}/people/${id}/posts${q({ before })}`),
   followers: (id: string, offset = 0) => api.get<{ people: PersonLite[]; nextOffset: number | null }>(`${BASE}/people/${id}/followers${q({ offset })}`),
   following: (id: string, offset = 0) => api.get<{ people: PersonLite[]; nextOffset: number | null }>(`${BASE}/people/${id}/following${q({ offset })}`),
@@ -547,7 +557,12 @@ export const money = (cents: number | null | undefined, compact = false) =>
         notation: compact && cents >= 100_000_00 ? "compact" : "standard",
       }).format(cents / 100);
 
-export const ageOf = (year: number | null) => (year ? `${Math.max(0, new Date().getFullYear() - year)} yrs` : "—");
+export function ageYearsLabel(age: number | null) {
+  if (age === null) return "";
+  return age === 1 ? "1 yr" : `${age} yrs`;
+}
+
+export const ageOf = (year: number | null) => (year ? ageYearsLabel(Math.max(0, new Date().getFullYear() - year)) : "—");
 
 export const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"];

@@ -7,7 +7,9 @@ import type { Country, IndexCode, ListMeta, ListPage, RaceWhere } from "../stayb
 import PagedList from "../stayblz-data/PagedList";
 import type { RacingHorseRow, VirtualApi, VirtualMode } from "./api";
 import AddToVirtualButton from "./AddToVirtualButton";
+import OneTapFollowButton from "./OneTapFollowButton";
 import "../stayblz-data/stayblz-data.css";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /**
  * Virtual Stayblz → Public horses → race horses: race-data horses (US and Canada race cards, about the last 30 days
@@ -30,12 +32,14 @@ export default function RacingHorsesPanel({
   q,
   filters,
   onOpenTracked,
+  oneTapFollow = false,
 }: {
   client: VirtualApi;
   mode: VirtualMode;
   q: string;
   filters: boolean;
   onOpenTracked: (id: string) => void;
+  oneTapFollow?: boolean;
 }) {
   const [query, setQuery] = useState(q.trim());
   const [codes, setCodes] = useState<IndexCode[]>(["gallops", "harness"]);
@@ -118,6 +122,7 @@ export default function RacingHorsesPanel({
               </span>
               <button type="button" className="vs-rname" onClick={() => (id ? onOpenTracked(id) : setOpen({ name: h.name, code: h.code }))}>
                 <strong className="sd-title">{h.name}</strong>
+                <HorsePedigreeLine horse={h} />
               </button>
               <span className="vs-rpills">
                 <span className="vs-followers" aria-label={`${h.followers} following on Stayblz`}>
@@ -150,6 +155,15 @@ export default function RacingHorsesPanel({
                   <button type="button" className="vs-btn" onClick={() => onOpenTracked(id)}>
                     Open
                   </button>
+                )}
+                {oneTapFollow && (
+                  <OneTapFollowButton
+                    target={{ formfav: { name: h.name, code: h.code } }}
+                    name={h.name}
+                    onFollowed={(id) => {
+                      if (id) onAdded(h.name, h.code)(mode, id);
+                    }}
+                  />
                 )}
                 <AddToVirtualButton compact target={{ formfav: { name: h.name, code: h.code } }} name={h.name} onAdded={onAdded(h.name, h.code)} />
               </span>

@@ -1,11 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Empty, Icon, Skeletons } from "../community/ui";
+import { restoreWindowScroll } from "./scrollRestore";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Empty, Icon } from "../community/ui";
 import { dateLabel, isISODate, shiftDate, todayISO } from "../racing/format";
 import { errorText } from "./detail";
 import LoadNotice from "../load/LoadNotice";
+import { useAuth } from "../../auth";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
-import { formFav, type IndexCode, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
+import {
+  STAYBLZ_DATA_FEATURE_WAIT_MS,
+  STAYBLZ_DATA_SLOW_RETRY_MS,
+  meetingsLoadKey,
+  showMeetingsLoading,
+} from "./stayblzDataLoad";
+import { cachedRaceDetail, formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
+import { useFeatureGate } from "../../features/flags";
+import {
+  MEETING_SEARCH_PLACEHOLDER,
+  dayPillLabel,
+  filterMeetingRaces,
+  meetingHasRaces,
+  meetingMatches,
+  raceConditions,
+  raceKey,
+  raceRowMeta,
+  raceWagers,
+  wagerParts,
+} from "./meetingSearch";
 import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
@@ -17,10 +38,9 @@ import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import {
   CODES,
   COUNTRIES,
-  MAX_DAYS,
-  MAX_SPAN,
   MIN_DAYS,
   ZONES,
+  meetingWindow,
   Toggles,
   clock,
   listParam,
@@ -38,6 +58,7 @@ import {
 export type View = "meetings" | "horses" | "stats";
 
 export default function FormFav({ view }: { view: View }) {
+  const { restoring } = useAuth();
   const [params, setParams] = useSearchParams();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [statusError, setStatusError] = useState("");
@@ -45,40 +66,43 @@ export default function FormFav({ view }: { view: View }) {
   const [stats, setStats] = useState<StatsTarget | null>(null);
 
   useEffect(() => {
+    if (restoring) return;
     let live = true;
+    const controller = new AbortController();
     setStatusError("");
     formFav
-      .status()
+      .status(attempt > 0, controller.signal)
       .then((s) => live && setEnabled(s.enabled))
-      .catch((e) => live && setStatusError(errorText(e, "Stayblz Racing Data couldn't be reached.")));
+      .catch((e) => {
+        if (!live || controller.signal.aborted) return;
+        setStatusError(errorText(e, "Stayblz Racing Data couldn't be reached."));
+      });
     return () => {
       live = false;
+      controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, restoring]);
 
-  const set = (values: Record<string, string>) => {
+  const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(values)) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: options?.replace ?? true });
   };
-
-  if (statusError)
-    return (
-      <div className="cm-error" role="alert">
-        {statusError}{" "}
-        <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
-          Try again
-        </button>
-      </div>
-    );
-  if (enabled === null) return <Skeletons kind="card" count={6} />;
 
   return (
     <div className="sd-ff">
-      {!enabled && (
+      {statusError ? (
+        <div className="cm-error" role="alert">
+          {statusError}{" "}
+          <button type="button" className="cm-link" onClick={() => setAttempt((a) => a + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+      {enabled === false && (
         <p className="cm-error" role="status">
           Live Stayblz Racing Data isn't available. Saved racing data is shown when Stayblz has it.
         </p>
@@ -100,9 +124,9 @@ export default function FormFav({ view }: { view: View }) {
 
 // ── Meetings ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Latest day one search can include from today. The server allows MAX_SPAN days, and nothing past MAX_DAYS. */
-function upcomingEnd(day: string) {
-  return [shiftDate(day, MAX_DAYS), shiftDate(day, MAX_SPAN - 1)].sort()[0];
+/** Latest day one search can include from today. The server allows maxSpan days, and nothing past maxDays. */
+function upcomingEnd(day: string, maxDays: number, maxSpan: number) {
+  return [shiftDate(day, maxDays), shiftDate(day, maxSpan - 1)].sort()[0];
 }
 
 function groupByDate(meetings: Meeting[]) {
@@ -119,26 +143,75 @@ function meetingWord(count: number) {
   return count === 1 ? "meeting" : "meetings";
 }
 
+function meetingCountry(country: string | null | undefined) {
+  const value = (country ?? "").trim().toLowerCase();
+  if (value === "usa" || value === "us") return "us";
+  if (value === "can" || value === "ca") return "ca";
+  return value;
+}
+
+function meetingInCountries(meeting: Meeting, countries: string[]) {
+  const country = meetingCountry(meeting.country);
+  if (!country) return countries.length === 2;
+  return countries.includes(country);
+}
+
+function meetingPanelKey(meeting: Meeting) {
+  return `${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
+}
+
+/** Race cards already opened in this session. Search can use them without requesting the rest of the card. */
+function cachedMeetingCards(meetings: Meeting[]) {
+  const details = new Map<string, RaceDetail>();
+  for (const meeting of meetings) {
+    if (!meeting.slug) continue;
+    for (const race of meeting.races) {
+      if (race.number == null) continue;
+      const detail = cachedRaceDetail({
+        date: meeting.date,
+        code: meeting.raceCode,
+        tz: meeting.timezone,
+        track: meeting.slug,
+        race: race.number,
+        country: meeting.country ?? "us",
+      });
+      if (detail) details.set(raceKey(meeting, race), detail);
+    }
+  }
+  return details;
+}
+
 function MeetingsView({
   params,
   set,
   onStats,
 }: {
   params: URLSearchParams;
-  set: (values: Record<string, string>) => void;
+  set: (values: Record<string, string>, options?: { replace?: boolean }) => void;
   onStats: (t: StatsTarget) => void;
 }) {
+  const navigate = useNavigate();
+  const { restoring } = useAuth();
+  const features = useFeatureGate();
+  const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
+  useEffect(() => {
+    if (features.ready || features.settled || restoring) return;
+    const timer = window.setTimeout(() => setFeaturesFallbackReady(true), STAYBLZ_DATA_FEATURE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [features.ready, features.settled, restoring]);
+  const featuresUsable = features.ready || features.settled;
+  const { maxDays, maxSpan } = meetingWindow(features.flags.entriesAhead);
   const today = todayISO();
   const min = shiftDate(today, MIN_DAYS);
-  const max = shiftDate(today, MAX_DAYS);
-  const horizon = upcomingEnd(today);
+  const max = shiftDate(today, maxDays);
+  const horizon = upcomingEnd(today, maxDays, maxSpan);
   const inWindow = (v: string | null): v is string => isISODate(v) && v >= min && v <= max;
   const rawFrom = params.get("from");
   const rawTo = params.get("to");
   // No from/to in the address means every upcoming day the search can cover. A chosen date, including today, stays put.
   const custom = inWindow(rawFrom) || inWindow(rawTo);
   const queryFrom = !custom ? today : inWindow(rawFrom) ? rawFrom : today;
-  const queryCap = [max, shiftDate(queryFrom, MAX_SPAN - 1)].sort()[0];
+  const queryCap = [max, shiftDate(queryFrom, maxSpan - 1)].sort()[0];
   const queryTo = !custom ? horizon : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap ? rawTo : queryFrom;
   const codes = listParam(params.get("codes"), CODES);
   const zones = listParam(params.get("tz"), ZONES);
@@ -147,52 +220,178 @@ function MeetingsView({
   const [filter, setFilter] = useState("");
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
+  // SB-089: race numbers on the card the open race came from, for prev/next inside the race dialog.
+  const [raceCard, setRaceCard] = useState<number[] | undefined>(undefined);
   const [horse, setHorse] = useState<{ name: string; code: IndexCode; card?: import("../../share/horseCardFacts").HorseCardFacts } | null>(null);
-  const openRace = (meeting: Meeting, r: MeetingRace) => {
-    if (!meeting.slug || r.number === null) return;
-    setHorse(null);
-    setRace({
+  const urlMeetingKey = params.get("meeting");
+  const urlRace = params.get("race");
+  const [autoMeetingKey, setAutoMeetingKey] = useState<string | null>(null);
+  const openMeetingKey = urlMeetingKey || autoMeetingKey;
+  const listScrollRef = useRef<number | null>(null);
+  const wasMeetingOpenRef = useRef(false);
+  const pushedMeetingRef = useRef(false);
+  const pushedRaceRef = useRef(false);
+  const prevUrlRaceRef = useRef<string | null>(urlRace);
+  const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
+    if (!meeting.slug || r.number === null) return null;
+    return {
       date: meeting.date,
       code: meeting.raceCode,
       tz: meeting.timezone,
       track: meeting.slug,
       race: r.number,
       country: meeting.country ?? "us",
-    });
+    };
   };
-  const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}`;
+  const prefetchRace = (meeting: Meeting, r: MeetingRace) => {
+    const where = raceWhere(meeting, r);
+    if (where) formFav.prefetchRace(where);
+  };
+  const openMeetingPanel = (meeting: Meeting) => {
+    listScrollRef.current = window.scrollY;
+    pushedMeetingRef.current = true;
+    setAutoMeetingKey(null);
+    set({ meeting: meetingPanelKey(meeting), race: "" }, { replace: false });
+  };
+  const closeMeetingPanel = () => {
+    if (pushedMeetingRef.current) {
+      pushedMeetingRef.current = false;
+      navigate(-1);
+      return;
+    }
+    setAutoMeetingKey(null);
+    if (urlMeetingKey) set({ meeting: "", race: "" }, { replace: true });
+  };
+  const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true) => {
+    const where = raceWhere(meeting, r);
+    if (!where) return;
+    formFav.prefetchRace(where);
+    setHorse(null);
+    setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
+    setRace(where);
+    if (pushHistory) {
+      pushedRaceRef.current = true;
+      set({ race: String(where.race) }, { replace: false });
+    }
+  };
+  const closeRace = () => {
+    if (pushedRaceRef.current) {
+      pushedRaceRef.current = false;
+      navigate(-1);
+      return;
+    }
+    setRace(null);
+    if (params.get("race") || params.get("track")) {
+      set({ race: "", track: "", date: "" }, { replace: true });
+    }
+  };
+  const query = `${queryFrom}|${queryTo}|${codes}|${zones}|${countries}|${maxDays}`;
+  const loadKey = meetingsLoadKey(query, restoring, featuresUsable, featuresFallbackReady);
   const meetings = useTimedLoad(
-    `meetings:${query}`,
-    (signal) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal),
-    [query],
+    loadKey,
+    (signal, meta) => formFav.meetings({ from: queryFrom, to: queryTo, codes, zones, countries }, signal, meta.retry),
+    [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
   const data = meetings.data;
+  const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
+  const linkRace = Number(params.get("race"));
+  const linkDate = params.get("date");
+  useEffect(() => {
+    if (!linkTrack || !data) return;
+    const meeting = data.meetings.find((item) => (item.slug ?? "").toLowerCase() === linkTrack || (item.track ?? "").toLowerCase() === linkTrack);
+    if (!meeting) return;
+    if (linkDate && meeting.date !== linkDate) return;
+    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : meeting.races.find((item) => item.number != null)?.number;
+    const chosen = meeting.races.find((item) => item.number === raceNumber);
+    if (chosen) openRace(meeting, chosen, false);
+  }, [data, linkTrack, linkRace, linkDate]);
   const error = meetings.error;
 
+  const countryMeetings = useMemo(
+    () => (data?.meetings ?? []).filter((meeting) => meetingInCountries(meeting, countries)),
+    [data, countries],
+  );
   const availableDates = useMemo(() => {
     const dates = new Set<string>();
-    for (const meeting of data?.meetings ?? []) {
+    for (const meeting of countryMeetings) {
+      if (!meetingHasRaces(meeting)) continue;
       if (meeting.date >= queryFrom && meeting.date <= queryTo) dates.add(meeting.date);
     }
     return [...dates].sort();
-  }, [data, queryFrom, queryTo]);
+  }, [countryMeetings, queryFrom, queryTo]);
   // Until the list arrives, show the window we asked for. Afterward, show only dates that have meetings.
   const displayFrom = !custom && data ? (availableDates[0] ?? today) : queryFrom;
   const displayTo = !custom && data ? (availableDates[availableDates.length - 1] ?? displayFrom) : queryTo;
-  const toCap = [max, shiftDate(displayFrom, MAX_SPAN - 1)].sort()[0];
+  const toCap = [max, shiftDate(displayFrom, maxSpan - 1)].sort()[0];
   const multiDay = displayFrom !== displayTo;
+  const dayChoices = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const meeting of countryMeetings) {
+      if (!meetingHasRaces(meeting)) continue;
+      if (meeting.date < today || meeting.date > horizon) continue;
+      counts.set(meeting.date, (counts.get(meeting.date) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [countryMeetings, horizon, today]);
 
+  const raceCards = useMemo(() => cachedMeetingCards(countryMeetings), [countryMeetings, filter]);
   const shown = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (data?.meetings ?? []).filter((m) => !q || (m.track ?? "").toLowerCase().includes(q));
-  }, [data, filter]);
+    const q = filter.trim();
+    return countryMeetings.filter((meeting) => meetingHasRaces(meeting) && meetingMatches(meeting, q, raceCards));
+  }, [countryMeetings, filter, raceCards]);
   const groups = useMemo(() => groupByDate(shown), [shown]);
+  const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? null;
+  useEffect(() => {
+    if (!data) return;
+    if (urlMeetingKey && !openMeeting) {
+      pushedMeetingRef.current = false;
+      set({ meeting: "", race: "" }, { replace: true });
+    } else if (autoMeetingKey && !openMeeting) {
+      setAutoMeetingKey(null);
+    }
+  }, [data, openMeeting, urlMeetingKey, autoMeetingKey]);
+  useEffect(() => {
+    if (!filter.trim()) {
+      if (autoMeetingKey) setAutoMeetingKey(null);
+      return;
+    }
+    if (!urlMeetingKey && shown.length === 1) setAutoMeetingKey(meetingPanelKey(shown[0]));
+    else if (autoMeetingKey && !shown.some((meeting) => meetingPanelKey(meeting) === autoMeetingKey)) setAutoMeetingKey(null);
+  }, [filter, shown, urlMeetingKey, autoMeetingKey]);
+  useEffect(() => {
+    if (openMeetingKey && !wasMeetingOpenRef.current) {
+      wasMeetingOpenRef.current = true;
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!openMeetingKey && wasMeetingOpenRef.current) {
+      wasMeetingOpenRef.current = false;
+      pushedMeetingRef.current = false;
+      const saved = listScrollRef.current;
+      if (saved != null) {
+        listScrollRef.current = null;
+        return restoreWindowScroll(saved);
+      }
+    }
+  }, [openMeetingKey]);
+  useEffect(() => {
+    const prev = prevUrlRaceRef.current;
+    prevUrlRaceRef.current = urlRace;
+    if (prev && !urlRace) {
+      pushedRaceRef.current = false;
+      setRace(null);
+    } else if (!prev && urlRace && openMeeting && !race) {
+      const num = Number(urlRace);
+      const chosen = Number.isInteger(num) ? openMeeting.races.find((item) => item.number === num) : null;
+      if (chosen) openRace(openMeeting, chosen, false);
+    }
+  }, [urlRace, openMeeting, race]);
 
   const showAll = () => set({ from: "", to: "" });
   const setFrom = (value: string) => {
     if (!inWindow(value)) return;
-    const cap = shiftDate(value, MAX_SPAN - 1);
+    const cap = shiftDate(value, maxSpan - 1);
     const keep = displayTo >= value && displayTo <= cap ? displayTo : value;
     set({ from: value, to: keep });
   };
@@ -214,9 +413,38 @@ function MeetingsView({
         ? `${dateLabel(groups[0].date)} · ${shown.length} ${meetingWord(shown.length)}`
         : `${dateLabel(groups[0].date, "short")} – ${dateLabel(groups[groups.length - 1].date, "short")} · ${shown.length} meetings`;
 
+  const isLoadingMeetings = showMeetingsLoading(
+    restoring,
+    featuresUsable,
+    featuresFallbackReady,
+    meetings.loading,
+    !!data,
+    !!error,
+  );
+  const loadErrorMessage =
+    restoring || (!featuresUsable && !featuresFallbackReady) ? "" : error;
+
   return (
     <>
       <div className="cm-toolbar gx-glass sd-ff-toolbar">
+        {dayChoices.length ? (
+          <div className="sd-ff-pills" role="list" aria-label="Upcoming race days">
+            {dayChoices.map(([date, count]) => {
+              const on = displayFrom === date && displayTo === date;
+              return (
+                <button
+                  key={date}
+                  type="button"
+                  className={`sd-ff-pill${on ? " is-on" : ""}`}
+                  aria-pressed={on}
+                  onClick={() => set({ from: date, to: date })}
+                >
+                  {dayPillLabel(date, today, count)}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         <div className="sd-ff-days">
           <label className="cm-select">
             <span>From</span>
@@ -246,14 +474,22 @@ function MeetingsView({
             type="search"
             value={filter}
             maxLength={60}
-            placeholder="Filter tracks"
-            aria-label="Filter tracks"
+            placeholder={MEETING_SEARCH_PLACEHOLDER}
+            aria-label={MEETING_SEARCH_PLACEHOLDER}
             onChange={(e) => setFilter(e.target.value)}
           />
         </label>
       </div>
 
-      <LoadNotice loading={meetings.loading && !data} error={error} hasData={!!data} loadingText="Loading meetings…" onRetry={meetings.retry} />
+      <LoadNotice
+        loading={isLoadingMeetings}
+        error={loadErrorMessage}
+        hasData={!!data}
+        loadingText="Loading meetings…"
+        slowAfterMs={STAYBLZ_DATA_SLOW_RETRY_MS}
+        slowText="Still loading meetings…"
+        onRetry={meetings.retry}
+      />
       {!data ? null : (
         <>
           {savedRacingNote(data) && (
@@ -271,8 +507,8 @@ function MeetingsView({
           )}
           {!shown.length ? (
             filter.trim() && (data.meetings?.length ?? 0) > 0 ? (
-              <Empty title="No tracks match">
-                <p>No meeting {rangeWords} includes “{filter.trim()}”. Clear the track filter, or try another name.</p>
+              <Empty title="No matches">
+                <p>No meeting {rangeWords} includes “{filter.trim()}”. Clear the search, or try a track, horse, jockey, or trainer.</p>
               </Empty>
             ) : (
               <Empty title={custom ? "No meetings on these days" : narrowed ? "No meetings for this filter" : "No meetings listed yet"}>
@@ -290,6 +526,15 @@ function MeetingsView({
                 )}
               </Empty>
             )
+          ) : openMeeting ? (
+            <MeetingRacePanel
+              meeting={openMeeting}
+              query={filter}
+              details={raceCards}
+              onBack={closeMeetingPanel}
+              onRace={(r) => openRace(openMeeting, r)}
+              onPrefetch={(r) => prefetchRace(openMeeting, r)}
+            />
           ) : (
             <section className="sd-list sd-ff-by-date" aria-label="Meetings by date">
               <p className="sd-count" role="status">
@@ -307,8 +552,8 @@ function MeetingsView({
                     </h2>
                     <div className="cm-grid sd-grid sd-ff-grid">
                       {group.items.map((m) => (
-                        <div key={`${m.date}-${m.raceCode}-${m.country}-${m.slug}`}>
-                          <MeetingCard meeting={m} onRace={(r) => openRace(m, r)} />
+                        <div key={meetingPanelKey(m)}>
+                          <MeetingCard meeting={m} onOpen={() => openMeetingPanel(m)} />
                         </div>
                       ))}
                     </div>
@@ -323,13 +568,22 @@ function MeetingsView({
       {race && (
         <RaceDialog
           where={race}
-          onClose={() => setRace(null)}
+          cardRaces={raceCard}
+          onClose={closeRace}
+          onRaceChange={(next) => {
+            setRace(next);
+            if (params.get("race")) set({ race: String(next.race) }, { replace: true });
+          }}
           onStats={(t) => {
+            pushedRaceRef.current = false;
             setRace(null);
+            if (params.get("race")) set({ race: "" }, { replace: true });
             onStats(t);
           }}
           onHorse={(h) => {
+            pushedRaceRef.current = false;
             setRace(null);
+            if (params.get("race")) set({ race: "" }, { replace: true });
             setHorse(h);
           }}
         />
@@ -342,6 +596,7 @@ function MeetingsView({
           onClose={() => setHorse(null)}
           onRace={(where) => {
             setHorse(null);
+            setRaceCard(undefined);
             setRace(where);
           }}
           extra={<AddToVirtualButton target={{ formfav: { name: horse.name, code: horse.code } }} name={horse.name} />}
@@ -360,27 +615,28 @@ function textField(raw: MeetingRace, keys: string[]): string | null {
   return null;
 }
 
-function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: MeetingRace) => void }) {
-  const [expanded, setExpanded] = useState(false);
+function MeetingHead({
+  meeting,
+  onOpen,
+  open = false,
+}: {
+  meeting: Meeting;
+  onOpen?: () => void;
+  open?: boolean;
+}) {
   const liveTv = useLiveBroadcasts();
   const live = liveTv.forTrack(meeting.track ?? meeting.slug);
   const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
-  const listId = `ff-${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
   const code = CODES.find((c) => c.value === meeting.raceCode)?.label;
   const surfaces = [...new Set(meeting.races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
+  const title = meeting.track ?? meeting.slug;
   return (
-    <div className="sd-card sd-ff-meeting gx-glass">
-      <div className={`sd-ff-meeting-head${expanded ? " is-open" : ""}${live ? " has-live" : ""}`}>
-        <div className="sd-ff-meeting-main">
-          <button
-            type="button"
-            className="sd-ff-meeting-toggle"
-            aria-expanded={expanded}
-            aria-controls={listId}
-            onClick={() => setExpanded((x) => !x)}
-          >
+    <div className={`sd-ff-meeting-head${open ? " is-open" : ""}${live ? " has-live" : ""}`}>
+      <div className="sd-ff-meeting-main">
+        {onOpen ? (
+          <button type="button" className="sd-ff-meeting-toggle" onClick={onOpen}>
             <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
-            <strong className="sd-title">{meeting.track ?? meeting.slug}</strong>
+            <strong className="sd-title">{title}</strong>
             <span className="sd-facts">
               {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
               {code && ` · ${code}`}
@@ -388,71 +644,154 @@ function MeetingCard({ meeting, onRace }: { meeting: Meeting; onRace: (r: Meetin
             </span>
             {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
           </button>
-          {live ? <LiveTvPill broadcast={live} className="sd-ff-live" /> : null}
-        </div>
-        <div className="sd-ff-head-side">
-          {first && <span className="sd-time sd-num">{first}</span>}
+        ) : (
+          <div className="sd-ff-meeting-toggle is-static">
+            <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
+            <strong className="sd-title">{title}</strong>
+            <span className="sd-facts">
+              {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+              {code && ` · ${code}`}
+              {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
+            </span>
+            {meeting.abandoned && <span className="sd-pill is-off">Abandoned</span>}
+          </div>
+        )}
+        {live ? <LiveTvPill broadcast={live} className="sd-ff-live" /> : null}
+      </div>
+      <div className="sd-ff-head-side">
+        {first && <span className="sd-time sd-num">{first}</span>}
+        {onOpen ? (
+          <button type="button" className="sd-ff-chevron-btn" aria-label={`Show ${title} races`} onClick={onOpen}>
+            <span className="sd-ff-chevron" aria-hidden="true">
+              <Icon.Right />
+            </span>
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function MeetingCard({ meeting, onOpen }: { meeting: Meeting; onOpen: () => void }) {
+  return (
+    <div className="sd-card sd-ff-meeting gx-glass">
+      <MeetingHead meeting={meeting} onOpen={onOpen} />
+    </div>
+  );
+}
+
+function MeetingRacePanel({
+  meeting,
+  query,
+  details,
+  onBack,
+  onRace,
+  onPrefetch,
+}: {
+  meeting: Meeting;
+  query: string;
+  details: Map<string, RaceDetail>;
+  onBack: () => void;
+  onRace: (r: MeetingRace) => void;
+  onPrefetch: (r: MeetingRace) => void;
+}) {
+  const races = filterMeetingRaces(meeting, query, details);
+  const listId = `ff-${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
+  return (
+    <section className="sd-ff-race-panel" aria-label={`${meeting.track ?? meeting.slug} races`}>
+      <button type="button" className="sd-results-back gx-glass" onClick={onBack}>
+        Back
+      </button>
+      <div className="sd-card sd-ff-meeting gx-glass">
+        <MeetingHead meeting={meeting} open />
+        <ul className="sd-ff-races" id={listId}>
+          {races.map((r) => (
+            <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onPrefetch={onPrefetch} />
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function RaceRow({
+  meeting,
+  race,
+  onRace,
+  onPrefetch,
+}: {
+  meeting: Meeting;
+  race: MeetingRace;
+  onRace: (r: MeetingRace) => void;
+  onPrefetch: (r: MeetingRace) => void;
+}) {
+  const surface = textField(race, ["surface", "trackSurface", "track_surface"]);
+  const meta = raceRowMeta(race, { clock: clock(race.startTime), distance: usDistance(race.distance), surface });
+  const raceNumber = race.number;
+  return (
+    <li className="sd-ff-race">
+      <div className="sd-ff-race-card">
+        <button
+          type="button"
+          className="sd-ff-race-open"
+          onClick={() => onRace(race)}
+          onPointerEnter={() => onPrefetch(race)}
+          onFocus={() => onPrefetch(race)}
+          disabled={race.number === null}
+        >
+          <span className="sd-ff-rno">R{race.number}</span>
+          <span className="sd-ff-rmain">
+            <span className="sd-ff-rname">{race.name ?? `Race ${race.number}`}</span>
+            {meta ? <small className="sd-num">{meta}</small> : null}
+            <RaceMoneyPills race={race} />
+            {raceConditions(race) ? <small className="sd-ff-conditions">{raceConditions(race)}</small> : null}
+            {wagerParts(raceWagers(race)).length ? (
+              <span className="sd-ff-wagers">
+                {wagerParts(raceWagers(race)).map((part) => (
+                  <span key={part} className="sd-ff-wager">
+                    {part}
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </span>
+          {race.abandoned && <span className="sd-pill is-off">Abandoned</span>}
+        </button>
+        <div className="sd-ff-race-actions">
+          {meeting.track && raceNumber != null && raceNumber >= 1 ? (
+            <AiLaunch
+              row
+              tool="race-briefing"
+              label={`AI Briefing for Race ${raceNumber}`}
+              prefill={{
+                race: race.name ?? "",
+                raceNumber: String(raceNumber),
+                track: meeting.track,
+                date: meeting.date,
+                distance: race.distance ?? "",
+                raceClass: race.raceClass ?? "",
+                surface: surface ?? "",
+                runners: race.runners != null ? String(race.runners) : "",
+                source: "entries-results",
+              }}
+            />
+          ) : null}
           <button
             type="button"
-            className="sd-ff-chevron-btn"
-            aria-expanded={expanded}
-            aria-controls={listId}
-            aria-label={expanded ? `Hide ${meeting.track ?? meeting.slug} races` : `Show ${meeting.track ?? meeting.slug} races`}
-            onClick={() => setExpanded((x) => !x)}
+            className="sd-ff-go-btn"
+            aria-label={`Open race ${race.number}`}
+            onClick={() => onRace(race)}
+            onPointerEnter={() => onPrefetch(race)}
+            onFocus={() => onPrefetch(race)}
+            disabled={race.number === null}
           >
-            <span className="sd-ff-chevron" aria-hidden="true">
+            <span className="sd-ff-go" aria-hidden="true">
               <Icon.Right />
             </span>
           </button>
         </div>
       </div>
-      {expanded && (
-        <ul className="sd-ff-races" id={listId}>
-          {meeting.races.map((r) => (
-            <li key={r.number} className="sd-ff-race">
-              <div className="sd-ff-race-card">
-                <button type="button" className="sd-ff-race-open" onClick={() => onRace(r)} disabled={r.number === null}>
-                  <span className="sd-ff-rno">R{r.number}</span>
-                  <span className="sd-ff-rmain">
-                    <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>
-                    <small className="sd-num">
-                      {[clock(r.startTime), usDistance(r.distance), textField(r, ["surface", "trackSurface", "track_surface"]), r.raceClass]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
-                  </span>
-                  {r.abandoned && <span className="sd-pill is-off">Abandoned</span>}
-                  <span className="sd-ff-go" aria-hidden="true">
-                    <Icon.Right />
-                  </span>
-                </button>
-                <div className="sd-ff-race-foot">
-                  <RaceMoneyPills race={r} />
-                  {meeting.track && r.number != null && r.number >= 1 ? (
-                    <AiLaunch
-                      briefing
-                      tool="race-briefing"
-                      label="AI Race Briefing"
-                      prefill={{
-                        race: r.name ?? "",
-                        raceNumber: String(r.number),
-                        track: meeting.track,
-                        date: meeting.date,
-                        distance: r.distance ?? "",
-                        raceClass: r.raceClass ?? "",
-                        surface: textField(r, ["surface", "trackSurface", "track_surface"]) ?? "",
-                        runners: r.runners != null ? String(r.runners) : "",
-                        source: "entries-results",
-                      }}
-                    />
-                  ) : null}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    </li>
   );
 }
 

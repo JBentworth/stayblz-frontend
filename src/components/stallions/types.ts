@@ -58,6 +58,8 @@ export interface StallionCard {
   id: string;
   name: string;
   breed: string;
+  /** Quarter Horse split: racing, barrel, performance, or other. Blank until classified. */
+  discipline?: string;
   foaled: number | null;
   color: string;
   heightIn: number | null;
@@ -87,6 +89,8 @@ export interface StallionCard {
   sourceUpdatedAt?: string | null;
   /** Public photo. Used only when the stallion has no owner-uploaded picture. Null or missing means none. */
   photo?: StallionPhotoCredit | null;
+  /** Directory cover address. Prefer a stored Supabase copy when this or `photo.url` has one. */
+  photoUrl?: string | null;
   raceRecord: RaceRecord;
   featured: boolean;
   saves: number;

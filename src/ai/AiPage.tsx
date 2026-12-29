@@ -18,7 +18,7 @@ export default function AiPage() {
   const ai = useAi();
   const [params, setParams] = useSearchParams();
   const requested = toolById(params.get("tool"))?.id ?? null;
-  const selected = requested;
+  const selected = requested === "listing" ? null : requested;
   const status = ai.status;
   const entitled = hasSuite(status);
   const showPending = Boolean(status && !status.available && !status.complimentary);
@@ -31,7 +31,7 @@ export default function AiPage() {
   }
 
   return (
-    <div className="ai-page">
+    <div className={`ai-page${selected === "race-briefing" ? " is-briefing" : ""}`}>
       <header className="ai-head">
         <p className="ai-micro">Stayblz</p>
         <div className="ai-title-row">
@@ -53,6 +53,7 @@ export default function AiPage() {
         <section className="ai-card gx-glass" role="alert">
           <h2>Stayblz AI didn't open</h2>
           <p className="ai-copy">{ai.error || "Stayblz AI could not be opened."}</p>
+          <button type="button" className="ai-quiet" onClick={ai.reload}>Try again</button>
         </section>
       ) : null}
       {ai.phase === "ready" && status && !entitled && !showPending ? (
@@ -60,7 +61,7 @@ export default function AiPage() {
       ) : null}
       {entitled && status ? (
         <>
-          <UsageMeter status={status} usage={ai.usage} usageState={ai.usageState} />
+          <UsageMeter status={status} usage={ai.usage} usageState={ai.usageState} compact={selected === "race-briefing"} />
           {selected ? (
             <>
               <button type="button" className="ai-quiet" onClick={() => setParams({}, { replace: true })}>All Stayblz AI tools</button>

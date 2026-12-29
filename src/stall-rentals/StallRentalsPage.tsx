@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { ApiError } from "../api";
 import { useAuth } from "../auth";
 import { community } from "../components/community/api";
 import Modal from "../components/Modal";
@@ -50,7 +51,10 @@ export default function StallRentalsPage() {
       setBoard(next);
       setError("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Stall rentals couldn't be loaded.");
+      const pending =
+        reason instanceof ApiError &&
+        (reason.status === 503 || reason.code === "stall_rentals_unavailable" || reason.code === "schema_pending");
+      setError(pending ? "Stall rentals aren't ready yet." : reason instanceof Error ? reason.message : "Stall rentals couldn't be loaded.");
     }
   }, [me.id, me.name]);
 

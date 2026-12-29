@@ -175,6 +175,9 @@
   background:
     linear-gradient(90deg, #102b20ee, #102b2090),
     url("/images/racing-editorial.jpg") center 42% / cover;
+  background:
+    linear-gradient(90deg, #102b20ee, #102b2090),
+    image-set(url("/images/racing-editorial.webp") type("image/webp"), url("/images/racing-editorial.jpg") type("image/jpeg")) center 42% / cover;
   color: #f5f2df;
   padding: 26px;
   position: relative;

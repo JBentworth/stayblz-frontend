@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { whenRouteReadyPromise } from "../routeReady";
 
 export type FeatureFlags = {
   ownershipStates: boolean;
@@ -59,6 +60,40 @@ export type FeatureFlags = {
   stallRentals: boolean;
   /** Claim Game track trainers. On only when /api/features sends claimGameTrackTrainers true. A missing key stays off. */
   claimGameTrackTrainers: boolean;
+  /** Entries as far as 28 days ahead. On only when /api/features sends entriesAhead true. A missing key stays off. */
+  entriesAhead: boolean;
+  /** Stored Stayblz Data Results archive. On only when /api/features sends resultsArchive true. A missing key stays off. */
+  resultsArchive: boolean;
+  /** Alert settings, deep-link prompts, and open tracking. On when /api/features says alertSettings, or VITE_FLAG_ALERT_SETTINGS is on. */
+  alertSettings: boolean;
+  /** Readable auction hip detail. On when /api/features says auctionCatalogReadable, or VITE_FLAG_AUCTION_CATALOG_READABLE is on. */
+  auctionCatalogReadable: boolean;
+  /** Readable auction hip list. Off unless /api/features says auctionListReadable, or VITE_FLAG_AUCTION_LIST_READABLE is on. */
+  auctionListReadable: boolean;
+  /** Gemini hip analysis extras. On when /api/features says hipAnalysisGemini, or VITE_FLAG_HIP_ANALYSIS_GEMINI is on. */
+  hipAnalysisGemini: boolean;
+  /** December 2026 phone usability fixes. Off unless /api/features says uxPolish1222, or VITE_FLAG_UX_POLISH_1222 is on. */
+  uxPolish1222: boolean;
+  /** Analyze Hip paywall and price test. Off unless /api/features says hipAiPaywall, or VITE_FLAG_HIP_AI_PAYWALL is on. */
+  hipAiPaywall: boolean;
+  /** Paid Gemini AI Fill on the horse editor. A missing key stays off. */
+  horseAiFill: boolean;
+  /** Horse-page sex, full career history, spoken finishes, and in-app charts. Off unless /api/features says horsePageHistory1223, or VITE_FLAG_HORSE_PAGE_HISTORY_1223 is on. */
+  horsePageHistory1223: boolean;
+  /** Alert sheet keeps push as the primary action and email as a smaller second choice. Off unless /api/features says alertPromptPushFirst1223, or VITE_FLAG_ALERT_PROMPT_PUSH_FIRST_1223 is on. */
+  alertPromptPushFirst1223: boolean;
+  /** Search past and upcoming race entries beyond the short race-data window. Off unless /api/features says searchUpcomingEntries1223, or VITE_FLAG_SEARCH_UPCOMING_ENTRIES_1223 is on. */
+  searchUpcomingEntries1223: boolean;
+  /** Signed-in community-style horse profiles on /h/… and /racing/horses/:id. On only when /api/features or VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223 is the exact string "on". */
+  communityHorseProfile1223: boolean;
+  /** Anna, the Barn Office assistant. On when /api/features sends barnAssistant or FEATURE_BARN_ASSISTANT true or "on". */
+  barnAssistant: boolean;
+  /** QuickBooks import. On when /api/features sends quickbooksImport or FEATURE_QUICKBOOKS_IMPORT true or "on". */
+  quickbooksImport: boolean;
+  /** Reproduction and foaling. On when /api/features sends reproduction true or "on". A missing key stays off. */
+  reproduction: boolean;
+  /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
+  stakesUpcomingPast: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -94,6 +129,23 @@ const OFF: FeatureFlags = {
   passkeys: false,
   stallRentals: false,
   claimGameTrackTrainers: false,
+  entriesAhead: false,
+  resultsArchive: false,
+  alertSettings: false,
+  auctionCatalogReadable: false,
+  auctionListReadable: false,
+  hipAnalysisGemini: false,
+  uxPolish1222: false,
+  hipAiPaywall: false,
+  horseAiFill: false,
+  horsePageHistory1223: false,
+  alertPromptPushFirst1223: false,
+  searchUpcomingEntries1223: false,
+  communityHorseProfile1223: false,
+  barnAssistant: false,
+  quickbooksImport: false,
+  reproduction: false,
+  stakesUpcomingPast: false,
 };
 
 function flagOn(value: unknown) {
@@ -114,6 +166,43 @@ let pending: Promise<FeatureFlags> | null = null;
 /** The last features request failed. A failure is not cached, so a retry can ask again. */
 let failed = false;
 const listeners = new Set<(flags: FeatureFlags) => void>();
+const FEATURES_STORE = "stayblz.features.last";
+const FEATURE_RETRY_MS = [400, 900];
+
+function readStoredFeatureBody(): Record<string, unknown> | null {
+  try {
+    const raw = sessionStorage.getItem(FEATURES_STORE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredFeatureBody(body: unknown) {
+  try {
+    sessionStorage.setItem(FEATURES_STORE, JSON.stringify(body ?? {}));
+  } catch {
+    /* Last known flags are optional across reloads. */
+  }
+}
+
+/** Flags from the last successful `/api/features` answer in this tab. */
+export function lastKnownFeatures(): FeatureFlags | null {
+  const body = readStoredFeatureBody();
+  return body ? readFlags(body) : null;
+}
+
+function startingFlags(): FeatureFlags {
+  return cache ?? lastKnownFeatures() ?? OFF;
+}
+
+function pause(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
 
 function publish(flags: FeatureFlags) {
   cache = flags;
@@ -165,24 +254,152 @@ function readFlags(body: unknown): FeatureFlags {
   next.stallRentals =
     flagOn(source.stallRentals) ||
     flagOn(source.FEATURE_STALL_RENTALS);
+  next.alertSettings = flagOn(source.alertSettings) || viteAlertSettingsOn();
+  next.auctionCatalogReadable = flagOn(source.auctionCatalogReadable) || viteAuctionCatalogReadableOn();
+  next.auctionListReadable = flagOn(source.auctionListReadable) || viteAuctionListReadableOn();
+  next.hipAnalysisGemini = flagOn(source.hipAnalysisGemini) || viteHipAnalysisGeminiOn();
+  next.uxPolish1222 = flagOn(source.uxPolish1222) || viteUxPolish1222On();
+  next.hipAiPaywall = flagOn(source.hipAiPaywall) || viteHipAiPaywallOn();
+  next.horsePageHistory1223 = flagOn(source.horsePageHistory1223) || viteHorsePageHistory1223On();
+  next.alertPromptPushFirst1223 = flagOn(source.alertPromptPushFirst1223) || viteAlertPromptPushFirst1223On();
+  next.searchUpcomingEntries1223 = flagOn(source.searchUpcomingEntries1223) || viteSearchUpcomingEntries1223On();
+  next.communityHorseProfile1223 = source.communityHorseProfile1223 === "on" || viteCommunityHorseProfile1223On();
+  next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
+  next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
+  next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
+  next.stakesUpcomingPast =
+    flagOn(source.stakesUpcomingPast) ||
+    flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
+    viteStakesUpcomingPastOn();
   return next;
+}
+
+/** Local or preview switch. A missing value stays off, same as the other flags. */
+function viteAlertSettingsOn() {
+  const raw = String(import.meta.env.VITE_FLAG_ALERT_SETTINGS ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Local or preview switch for the readable auction catalog. A missing value stays off. */
+function viteAuctionCatalogReadableOn() {
+  const raw = String(import.meta.env.VITE_FLAG_AUCTION_CATALOG_READABLE ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Local or preview switch for the readable auction hip list. A missing value stays off. */
+function viteAuctionListReadableOn() {
+  const raw = String(import.meta.env.VITE_FLAG_AUCTION_LIST_READABLE ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Local or preview switch for Gemini hip analysis. A missing value stays off. */
+function viteHipAnalysisGeminiOn() {
+  const raw = String(import.meta.env.VITE_FLAG_HIP_ANALYSIS_GEMINI ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for the December 2026 phone usability fixes. A missing value stays off. */
+function viteUxPolish1222On() {
+  const raw = String(import.meta.env.VITE_FLAG_UX_POLISH_1222 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for the Analyze Hip paywall. A missing value stays off. */
+function viteHipAiPaywallOn() {
+  const raw = String(import.meta.env.VITE_FLAG_HIP_AI_PAYWALL ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for horse-page sex, career history, spoken finishes, and in-app charts. A missing value stays off. */
+function viteHorsePageHistory1223On() {
+  const raw = String(import.meta.env.VITE_FLAG_HORSE_PAGE_HISTORY_1223 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for the push-first alert sheet. A missing value stays off. */
+function viteAlertPromptPushFirst1223On() {
+  const raw = String(import.meta.env.VITE_FLAG_ALERT_PROMPT_PUSH_FIRST_1223 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for search across past and upcoming race entries. A missing value stays off. */
+function viteSearchUpcomingEntries1223On() {
+  const raw = String(import.meta.env.VITE_FLAG_SEARCH_UPCOMING_ENTRIES_1223 ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** Preview switch for the signed-in community horse profile. Only the exact string "on" turns it on. */
+function viteCommunityHorseProfile1223On() {
+  return String(import.meta.env.VITE_FLAG_COMMUNITY_HORSE_PROFILE_1223 ?? "").trim() === "on";
+}
+
+/** Preview switch for Upcoming vs Past stakes. On only when the value is exactly `on`. */
+function viteStakesUpcomingPastOn() {
+  return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
+}
+
+async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
+  try {
+    const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
+    let flags = readFlags(body);
+    if (!flags.stakesUpcomingPast) {
+      try {
+        const extra = await api.get<Record<string, unknown>>("/api/feature-flags", { background: true, cache: "reload" });
+        if (readFlags(extra).stakesUpcomingPast) flags = { ...flags, stakesUpcomingPast: true };
+      } catch {
+        /* /api/feature-flags is optional. A missing route leaves the flag off. */
+      }
+    }
+    writeStoredFeatureBody({ ...(body && typeof body === "object" ? body : {}), stakesUpcomingPast: flags.stakesUpcomingPast });
+    publish(flags);
+    return cache as FeatureFlags;
+  } catch (reason) {
+    if (attempt < FEATURE_RETRY_MS.length) {
+      await pause(FEATURE_RETRY_MS[attempt]);
+      return fetchFeatures(attempt + 1);
+    }
+    throw reason;
+  }
+}
+
+function fallbackFlags(): FeatureFlags {
+  return lastKnownFeatures() ?? {
+    ...OFF,
+    alertSettings: viteAlertSettingsOn(),
+    auctionCatalogReadable: viteAuctionCatalogReadableOn(),
+    auctionListReadable: viteAuctionListReadableOn(),
+    hipAnalysisGemini: viteHipAnalysisGeminiOn(),
+    uxPolish1222: viteUxPolish1222On(),
+    hipAiPaywall: viteHipAiPaywallOn(),
+    horsePageHistory1223: viteHorsePageHistory1223On(),
+    alertPromptPushFirst1223: viteAlertPromptPushFirst1223On(),
+    searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
+    communityHorseProfile1223: viteCommunityHorseProfile1223On(),
+    stakesUpcomingPast: viteStakesUpcomingPastOn(),
+  };
 }
 
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
-    pending = api
-      .get<Record<string, unknown>>("/api/features")
-      .then((body) => {
-        publish(readFlags(body));
-        return cache as FeatureFlags;
-      })
+    const known = lastKnownFeatures();
+    if (known) {
+      publish(known);
+      pending = Promise.resolve(known);
+      // Catalog and other gates paint from last-known flags, then need the fresh answer.
+      void whenRouteReadyPromise().then(() => {
+        void fetchFeatures().catch(() => undefined);
+      });
+      return pending;
+    }
+    pending = whenRouteReadyPromise()
+      .then(() => fetchFeatures())
       .catch(() => {
-        alertsOnServer = false;
+        alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
         failed = true;
         pending = null;
-        return { ...OFF };
+        return fallbackFlags();
       });
   }
   return pending;
@@ -198,22 +415,43 @@ export function reloadFeatures(): Promise<FeatureFlags> {
   cache = null;
   pending = null;
   failed = false;
-  return loadFeatures();
+  pending = fetchFeatures().catch(() => {
+    alertsOnServer = lastKnownFeatures()?.tvAlerts ?? false;
+    failed = true;
+    pending = null;
+    return fallbackFlags();
+  });
+  return pending;
 }
 
 export function useFeatures(): FeatureFlags {
-  const [flags, setFlags] = useState<FeatureFlags>(cache ?? OFF);
+  const [flags, setFlags] = useState<FeatureFlags>(startingFlags);
   useEffect(() => {
     let live = true;
+    let tries = 0;
+    let timer = 0;
     const hear = (next: FeatureFlags) => {
       if (live) setFlags(next);
     };
+    const apply = (next: FeatureFlags) => {
+      if (!live) return;
+      if (!featuresRequestFailed()) {
+        setFlags(next);
+        return;
+      }
+      setFlags(lastKnownFeatures() ?? next);
+      if (tries >= 3) return;
+      tries += 1;
+      timer = window.setTimeout(() => {
+        if (!live) return;
+        void reloadFeatures().then(apply);
+      }, 1200);
+    };
     listeners.add(hear);
-    loadFeatures().then((next) => {
-      if (live && !featuresRequestFailed()) setFlags(next);
-    });
+    void loadFeatures().then(apply);
     return () => {
       live = false;
+      window.clearTimeout(timer);
       listeners.delete(hear);
     };
   }, []);
@@ -226,30 +464,45 @@ export function catalogScreensOn(flags: Pick<FeatureFlags, "catalogLookup" | "ca
 }
 
 /** Flags, whether the request finished, and whether it failed. Catalog stays off until it answers. */
-export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; failed: boolean; retry: () => void } {
-  const [flags, setFlags] = useState<FeatureFlags>(cache ?? OFF);
-  const [ready, setReady] = useState(cache !== null);
+export function useFeatureGate(): { flags: FeatureFlags; ready: boolean; settled: boolean; failed: boolean; retry: () => void } {
+  const [flags, setFlags] = useState<FeatureFlags>(startingFlags);
+  const [ready, setReady] = useState(cache !== null || lastKnownFeatures() !== null);
+  const [settled, setSettled] = useState(cache !== null);
   const [failedNow, setFailedNow] = useState(false);
   const [gen, setGen] = useState(0);
   useEffect(() => {
     let live = true;
+    const hear = (next: FeatureFlags) => {
+      if (!live) return;
+      setFlags(next);
+      setReady(true);
+      setSettled(true);
+      setFailedNow(false);
+    };
+    listeners.add(hear);
     loadFeatures().then((next) => {
       if (!live) return;
       const bad = featuresRequestFailed();
-      setFailedNow(bad);
+      const fallback = lastKnownFeatures();
+      setFailedNow(bad && !fallback);
       if (!bad) setFlags(next);
+      else if (fallback) setFlags(fallback);
       setReady(true);
+      setSettled(true);
     });
     return () => {
       live = false;
+      listeners.delete(hear);
     };
   }, [gen]);
   return {
     flags,
     ready,
+    settled,
     failed: failedNow,
     retry: () => {
       setReady(false);
+      setSettled(false);
       setFailedNow(false);
       reloadFeatures();
       setGen((n) => n + 1);

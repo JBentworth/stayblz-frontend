@@ -1,15 +1,27 @@
+import type { ReactNode } from "react";
 import { privacy, terms, type LegalSection } from "../../content/legal";
+import { SUPPORT_EMAIL } from "../../content/compliance";
 
 export type LegalKind = "terms" | "privacy" | "all";
 
+function withEmailLinks(text: string): ReactNode {
+  const bits = text.split(SUPPORT_EMAIL);
+  if (bits.length === 1) return text;
+  return bits.flatMap((bit, i) =>
+    i < bits.length - 1
+      ? [bit, <a key={`${SUPPORT_EMAIL}-${i}`} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>]
+      : [bit],
+  );
+}
+
 export const legalDocs = (kind: LegalKind): { key: "terms" | "privacy"; title: string; sections: LegalSection[] }[] =>
   [
-    { key: "terms" as const, title: "Terms of Use", sections: terms },
+    { key: "terms" as const, title: "Terms of Service", sections: terms },
     { key: "privacy" as const, title: "Privacy Notice", sections: privacy },
   ].filter((doc) => kind === "all" || doc.key === kind);
 
 /**
- * The Terms of Use and Privacy Notice text. Used by /terms, /privacy, the combined /legal page
+ * The Terms of Service and Privacy Notice text. Used by /terms, /privacy, the combined /legal page
  * and the sign-up dialog, so people read both in one place.
  * `idPrefix` keeps heading ids unique when it's shown inside a dialog on another page.
  */
@@ -33,7 +45,7 @@ export default function LegalDocs({ kind, idPrefix = "" }: { kind: LegalKind; id
                 <h2 id={`${idPrefix}${section.id}-h`}>{section.heading}</h2>
               )}
               {section.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
+                <p key={paragraph}>{withEmailLinks(paragraph)}</p>
               ))}
             </section>
           ))}

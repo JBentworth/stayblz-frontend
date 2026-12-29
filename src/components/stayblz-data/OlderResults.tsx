@@ -5,6 +5,7 @@ import { DetailShell } from "./detail";
 import { formFav, type IndexCode, type OlderHorse, type OlderPerson } from "./formfavApi";
 import { RunnerStatsView } from "./formfavDialogs";
 import { olderHorseFacts, regionName } from "./formfavUi";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 export { olderHorseFacts };
 
@@ -38,9 +39,27 @@ export function useOlderHorses(q: string, codes: IndexCode[] = ["gallops", "harn
   return useOlder<OlderHorse>(q, (signal) => formFav.olderHorses(q.trim(), codes, signal), [codes.join(",")]);
 }
 
-export function OlderHorses({ q, codes, onOpen }: { q: string; codes: IndexCode[]; onOpen: (h: OlderHorse) => void }) {
+export function OlderHorses({
+  q,
+  codes,
+  onOpen,
+  foundElsewhere = false,
+}: {
+  q: string;
+  codes: IndexCode[];
+  onOpen: (h: OlderHorse) => void;
+  /** Upcoming-entry search already found this horse, so an older-records miss is not a missing horse. */
+  foundElsewhere?: boolean;
+}) {
   const { rows, error } = useOlderHorses(q, codes);
   if (q.trim().length < OLDER_MIN) return null;
+  if (foundElsewhere && !error && (rows === null || rows.length === 0)) {
+    return rows === null ? (
+      <p className="sd-muted" role="status">Searching older records…</p>
+    ) : (
+      <p className="sd-muted" role="status">No older race-by-race history for “{q.trim()}” in Stayblz records.</p>
+    );
+  }
   return (
     <section className="sd-older" aria-label="Older horses">
       <header className="sd-older-head">
@@ -118,14 +137,10 @@ export function OlderHorseDialog({ horse, onClose }: { horse: OlderHorse; onClos
       <header className="sd-detail-head">
         <span className="sd-track">Race profile · {CODE_LABEL[horse.code]}{horse.country ? ` · ${regionName(horse.country.slice(0, 2))}` : ""}</span>
         <h2>{horse.name}</h2>
+        <HorsePedigreeLine horse={horse} wrap />
         <p className="sd-facts">
           {[horse.lastDate ? `Last raced ${longDay(horse.lastDate)}` : "No recent race date", horse.starts ? `${horse.starts} career starts` : null].filter(Boolean).join(" · ")}
         </p>
-        {(horse.sire || horse.dam) && (
-          <p className="sd-facts">
-            By {horse.sire ?? "?"} out of {horse.dam ?? "?"}
-          </p>
-        )}
         <p className="sd-muted">
           Not raced in the US or Canada since Stayblz started keeping results (Oct 26, 2026), so there are no race-by-race results. Track it to get
           an alert when it's entered again.

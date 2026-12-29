@@ -19,6 +19,7 @@ test("the production CSP allows the inline theme script and stays strict", () =>
   expect(csp).toContain(`'${hash}'`);
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("object-src 'none'");
+  expect(csp).toContain("worker-src 'self' blob:");
   expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
 });
 
@@ -38,9 +39,9 @@ test("every page is sent with the protective headers", () => {
   // Calls need camera/mic/screen for Stayblz itself. Catalog checkout may use the browser Payment Request API
   // for Apple Pay and Google Pay (Billing's card fields keep wallets off). Card numbers still stay inside Stripe's frame.
   expect(h["permissions-policy"]).toContain("camera=(self)");
-  expect(h["permissions-policy"]).toContain("payment=(self)");
-  // Stayblz talks to its own /api, Stripe for the catalog Payment Element, X's embed, and Google Identity Services.
-  expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com https:\/\/syndication\.twitter\.com https:\/\/cdn\.syndication\.twimg\.com https:\/\/accounts\.google\.com\/gsi\/(;|$)/);
+  expect(h["permissions-policy"]).toContain('payment=(self "https://js.stripe.com" "https://*.stripe.com")');
+  // Stayblz talks to its own /api, Stripe for the catalog Payment Element, X's embed, Google Identity Services, and Plaid Link.
+  expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com https:\/\/syndication\.twitter\.com https:\/\/cdn\.syndication\.twimg\.com https:\/\/accounts\.google\.com\/gsi\/ https:\/\/cdn\.plaid\.com https:\/\/production\.plaid\.com https:\/\/sandbox\.plaid\.com(;|$)/);
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
   // Stallion roster photos are rehosted on this project's public Storage bucket.
@@ -51,6 +52,10 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toContain("https://thumb.wikimedia.org");
   expect(h["content-security-policy"]).toContain("https://commons.wikimedia.org");
   expect(h["content-security-policy"]).toContain("https://live.staticflickr.com");
+  expect(h["content-security-policy"]).toContain("https://static.wixstatic.com");
+  expect(h["content-security-policy"]).toContain("https://falesranch.com");
+  expect(h["content-security-policy"]).toContain("https://img1.wsimg.com");
+  expect(h["content-security-policy"]).toContain("https://static.americasbestracing.net");
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
   expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");
@@ -96,13 +101,14 @@ test("the CSP lets in Stripe's card fields and nothing else new", () => {
   );
   const stripeScript = ["https://js.stripe.com", "https://*.js.stripe.com"];
   const googleGis = "https://accounts.google.com/gsi/";
-  // The page talks to its own /api, Stripe, X's official embed, and Google Identity Services.
-  expect(csp.get("connect-src")).toEqual(["'self'", "https://api.stripe.com", "https://js.stripe.com", "https://syndication.twitter.com", "https://cdn.syndication.twimg.com", googleGis]);
-  // Stripe.js, X's widgets.js, and Google's sign-in script.
-  expect(csp.get("script-src")).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/=]+'$/), ...stripeScript, "https://platform.twitter.com", "https://accounts.google.com/gsi/client"]);
+  const plaidConnect = ["https://cdn.plaid.com", "https://production.plaid.com", "https://sandbox.plaid.com"];
+  // The page talks to its own /api, Stripe, X's official embed, Google Identity Services, and Plaid Link.
+  expect(csp.get("connect-src")).toEqual(["'self'", "https://api.stripe.com", "https://js.stripe.com", "https://syndication.twitter.com", "https://cdn.syndication.twimg.com", googleGis, ...plaidConnect]);
+  // Stripe.js, X's widgets.js, Google's sign-in script, and Plaid Link.
+  expect(csp.get("script-src")).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/=]+'$/), ...stripeScript, "https://platform.twitter.com", "https://accounts.google.com/gsi/client", "https://cdn.plaid.com"]);
   expect(csp.get("style-src")).toEqual(["'self'", "'unsafe-inline'", "https://accounts.google.com/gsi/style"]);
-  // Stripe's card fields, YouTube, X's embed frame, and Google's sign-in frame.
-  expect(csp.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://www.youtube.com", ...stripeScript, "https://hooks.stripe.com", "https://platform.twitter.com", "https://syndication.twitter.com", googleGis]);
+  // Stripe's card fields, YouTube, X's embed frame, Google's sign-in frame, and Plaid Link.
+  expect(csp.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://www.youtube.com", ...stripeScript, "https://hooks.stripe.com", "https://platform.twitter.com", "https://syndication.twitter.com", googleGis, "https://cdn.plaid.com"]);
   // Stripe's own pictures, and the bank's check posting back to Stripe.
   expect(csp.get("img-src")?.filter((s) => s.includes("stripe"))).toEqual(["https://*.stripe.com"]);
   expect(csp.get("form-action")).toEqual(["'self'", "https://hooks.stripe.com"]);
@@ -119,7 +125,7 @@ test("the API is reached only through the same-origin /api proxy", () => {
   // The framed share card is a function on this project. It is not proxied.
   expect(rewrite?.source).toBe("/api/((?!og/).*)");
   const spa = config().rewrites.find((r: { destination?: string }) => r.destination === "/index.html");
-  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/).*)");
+  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|media/|pdf\\.worker\\.min\\.mjs).*)");
 });
 
 function sourceFiles(dir: string): string[] {

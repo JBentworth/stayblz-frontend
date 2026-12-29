@@ -299,10 +299,10 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   await expect(page.getByRole("group", { name: "Day by" }).getByRole("button")).toHaveCount(2);
 
   // The track filter works on the loaded list without asking again.
-  await page.getByLabel("Filter tracks").fill("moh");
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("moh");
   await expect(page.getByText("Woodbine", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Mohawk", { exact: true }).first()).toBeVisible();
-  await page.getByLabel("Filter tracks").fill("");
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("");
 
   // Canada off → United States only; the last country can't be switched off.
   await page.getByRole("button", { name: "Canada", exact: true }).click();
@@ -345,6 +345,40 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   await expect(page.getByRole("dialog").getByText("2,645 starts", { exact: false })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("search and an opened meeting request only the race that was clicked", async ({ page }) => {
+  const requests = await mockFormFav(page);
+  await page.goto("/stayblz-data");
+  await expect(page.getByRole("status").filter({ hasText: "21 meetings" })).toBeVisible();
+  const raceRequests = () => requests.filter((row) => row.startsWith("/api/stayblz-data/formfav/race"));
+
+  await page.getByRole("button", { name: /Del Mar/ }).first().click();
+  await expect(page.getByRole("button", { name: /R1 Del Mar Allowance/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /R2 Del Mar Claiming/ })).toBeVisible();
+  expect(raceRequests()).toEqual([]);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
+
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("Del Mar");
+  await expect(page.getByText("Woodbine", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /R1 Del Mar Allowance/ }).first()).toBeVisible();
+  expect(raceRequests()).toEqual([]);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
+
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Del Mar Allowance" })).toBeVisible();
+  await expect(dialog.getByText("Jewels Statement")).toBeVisible();
+  expect(raceRequests()).toHaveLength(1);
+  expect(raceRequests()[0]).toContain("race=1");
+  expect(raceRequests().some((row) => row.includes("race=2"))).toBe(false);
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /R1 Del Mar Allowance/ }).first().click();
+  await expect(page.getByRole("dialog").getByText("Jewels Statement")).toBeVisible();
+  expect(raceRequests()).toHaveLength(1);
+  await expect(page.getByText("Searching race cards…")).toHaveCount(0);
 });
 
 // User, 2026-12-01: a horse in a race's details opens that horse, like the Horses tab does.
@@ -659,22 +693,26 @@ test("purse and claiming price show on race rows and the race card", async ({ pa
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/stayblz-data");
     await page.getByRole("button", { name: /Del Mar/ }).first().click();
-    const claiming = page.getByRole("button", { name: /R2 Del Mar Claiming/ });
+    const claiming = page.locator(".sd-ff-race-card").filter({ has: page.getByRole("button", { name: /R2 Del Mar Claiming/ }) });
     await expect(claiming).toContainText("Purse");
     await expect(claiming).toContainText("$36,000");
     await expect(claiming).toContainText("$20,000–$25,000");
-    const allowance = page.getByRole("button", { name: /R1 Del Mar Allowance/ });
+    const allowance = page.locator(".sd-ff-race-card").filter({ has: page.getByRole("button", { name: /R1 Del Mar Allowance/ }) });
     await expect(allowance).not.toContainText("Purse");
     await expect(allowance).not.toContainText("Claim");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByRole("button", { name: /Woodbine/ }).first().click();
     const special = page.getByRole("button", { name: /Woodbine Maiden/ });
-    await expect(special).toContainText("MAIDEN SPECIAL WEIGHT");
+    await expect(special).toContainText("Maiden Special Weight");
+    await expect(special).not.toContainText("MAIDEN SPECIAL WEIGHT");
     await expect(special).not.toContainText("Purse");
     await expect(special).not.toContainText("Claim");
     await expect(special).not.toContainText("$0");
     expect(await overflow(), `list ${width}`).toBeLessThanOrEqual(0);
 
-    await claiming.click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("button", { name: /Del Mar/ }).first().click();
+    await claiming.getByRole("button", { name: /R2 Del Mar Claiming/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "Del Mar Claiming" })).toBeVisible();
     await expect(dialog.locator(".sd-facts")).toContainText("6f");
@@ -717,10 +755,10 @@ test("Entries & Results opens on every upcoming day and groups them by date", as
   await expect(page.locator(".sd-ff-day")).toHaveCount(4);
   await expect(page.getByRole("button", { name: "All available" })).toHaveCount(0);
 
-  await page.getByLabel("Filter tracks").fill("zzzz");
-  await expect(page.getByRole("heading", { name: "No tracks match" })).toBeVisible();
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("zzzz");
+  await expect(page.getByRole("heading", { name: "No matches" })).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
-  await page.getByLabel("Filter tracks").fill("");
+  await page.getByLabel("Search tracks, horses, jockeys, trainers...").fill("");
 
   const green = /rgb\(13,\s*159,\s*116\)|rgb\(95,\s*227,\s*169\)/;
   const paint = () =>

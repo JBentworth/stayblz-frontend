@@ -5,6 +5,8 @@ import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { auctionExamplesEnabled } from "../auction/api";
 import { catalogSearchFrom, QUARTER_HORSE_HOUSES, THOROUGHBRED_HOUSES } from "../auction/saleCatalog";
 import { community, type HorseInput } from "./api";
+import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
+import { usePublicHorseLookup } from "../../horses/usePublicHorseLookup";
 import "./search-miss.css";
 
 export type NameHint = { label: string; to: string };
@@ -106,6 +108,37 @@ export default function SearchMiss({ query, onHint }: { query: string; onHint?: 
   const [alertOn, setAlertOn] = useState(true);
   const [alerted, setAlerted] = useState(false);
   const [toast, setToast] = useState("");
+  const lookup = usePublicHorseLookup({
+    enabled: adding && !savedId,
+    name: text,
+    hints: () => ({ breed, sire, dam }),
+    slots: [
+      {
+        id: "breed",
+        label: "Breed",
+        blank: () => !breed.trim(),
+        read: () => breed,
+        write: setBreed,
+        pick: (profile) => profile.fields.breed || "",
+      },
+      {
+        id: "sire",
+        label: "Sire",
+        blank: () => !sire.trim(),
+        read: () => sire,
+        write: setSire,
+        pick: (profile) => profile.fields.sire || "",
+      },
+      {
+        id: "dam",
+        label: "Dam",
+        blank: () => !dam.trim(),
+        read: () => dam,
+        write: setDam,
+        pick: (profile) => profile.fields.dam || "",
+      },
+    ],
+  });
 
   useEffect(() => {
     setAdding(false);
@@ -183,7 +216,11 @@ export default function SearchMiss({ query, onHint }: { query: string; onHint?: 
         </p>
       ) : adding ? (
         <div className="sm-form">
-          <p className="sm-name">{text}</p>
+          <div className="pf-name-row">
+            <p className="sm-name">{text}</p>
+            <FindHorseButton disabled={lookup.busy || text.length < 3} onClick={() => void lookup.run(true)} />
+          </div>
+          <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} />
           <div className="sm-chips" role="group" aria-label="Breed">
             {BREEDS.map((item) => (
               <button key={item.id} type="button" className="sm-chip" aria-pressed={breed === item.id} onClick={() => setBreed(item.id)}>

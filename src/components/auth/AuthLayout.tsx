@@ -35,8 +35,9 @@ export default function AuthLayout({ children, className = "" }: { children: Rea
       </main>
       <footer className="au-foot">
         <nav aria-label="More from Stayblz">
-          <Link to="/legal">Terms &amp; Privacy</Link>
+          <Link to="/legal">Terms of Service &amp; Privacy</Link>
           <Link to="/faq">Help</Link>
+          <Link to="/support">Support</Link>
           <Link to="/updates">Updates</Link>
         </nav>
         <span title={VERSION_TITLE}>© Stayblz · {VERSION_LABEL}</span>

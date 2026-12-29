@@ -1,4 +1,4 @@
-/* Terms of Use, Privacy Notice and the combined page, on the glass look. Layout and the section list come from faq.css. */
+/* Terms of Service, Privacy Notice and the combined page, on the glass look. Layout and the section list come from faq.css. */
 .legal-body {
   min-width: 0;
 }
@@ -37,12 +37,33 @@
   color: var(--gx-text, var(--ink));
 }
 .legal-section p,
-.legal-note {
+.legal-note,
+.legal-support-email {
   color: var(--gx-text-2, var(--ink-soft));
   font-size: 16.5px;
   line-height: 1.7;
   margin: 0 0 12px;
   overflow-wrap: anywhere;
+}
+.legal-section a,
+.legal-note a,
+.legal-support-email a,
+.legal-related-links a {
+  color: var(--gx-accent, var(--gold));
+  font-weight: 700;
+}
+.legal-support-email {
+  margin: 14px 0 0;
+  padding: clamp(16px, 2.2vw, 22px) clamp(18px, 2.6vw, 28px);
+  border: 1px solid var(--gx-border, var(--line));
+  border-radius: var(--gx-radius, 20px);
+  background: var(--gx-surface, var(--surface));
+  box-shadow: var(--gx-shadow, none);
+  color: var(--gx-text, var(--ink));
+  font-weight: 700;
+}
+.legal-support-email a {
+  font-size: clamp(18px, 2.2vw, 22px);
 }
 .legal-section p:last-child {
   margin-bottom: 0;

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { categoryLabel, channelLabel, dateText, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
+import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice } from "./billingApi";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
@@ -18,7 +18,7 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
           <span className="bl-kicker">{invoice.status === "paid" ? "RECEIPT" : invoice.status === "draft" ? "DRAFT INVOICE" : "INVOICE"}</span>
           <h2 id="bl-invoice-title">{invoice.number ?? "Draft"}</h2>
           <span className={`bl-pill is-${status.tone}`}>{status.text}</span>
-          {isTest && <span className="bl-pill is-test">Test</span>}
+          <span className={`bl-pill ${isTest ? "is-test" : "is-live"}`}>{invoiceModeLabel(invoice)}</span>
         </div>
         <dl className="bl-invoice-dates">
           {invoice.issuedAt && (
@@ -87,11 +87,11 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                     {l.taxable ? " · Taxed" : ""}
                   </small>
                 </td>
-                {showHorse && <td>{l.horseName}</td>}
-                <td className="num">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                <td className="num">{money(l.unit)}</td>
-                {showShare && <td className="num">{l.shareBps ? percent(l.shareBps) : "100%"}</td>}
-                <td className="num">{money(l.amount)}</td>
+                {showHorse && <td data-label="Horse">{l.horseName}</td>}
+                <td className="num" data-label="Qty">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                <td className="num" data-label="Price">{money(l.unit)}</td>
+                {showShare && <td className="num" data-label="Share">{l.shareBps ? percent(l.shareBps) : "100%"}</td>}
+                <td className="num" data-label="Amount">{money(l.amount)}</td>
               </tr>
             ))}
           </tbody>
@@ -147,7 +147,9 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
         <section className="bl-invoice-payments" aria-label="Payments">
           <h3>Payments</h3>
           <ul>
-            {payments.map((p) => (
+            {payments.map((p) => {
+              const fee = p.status === "succeeded" ? clientCardFee(p) : null;
+              return (
               <li key={p.id}>
                 <span>
                   {dateText(p.createdAt)} · {p.channel === "offline" ? offlineLabel[p.offlineKind ?? ""] ?? "Recorded" : `${channelLabel[p.channel]}${methodLabel(p.method) ? ` · ${methodLabel(p.method)}` : ""}`}
@@ -158,10 +160,16 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
                   {p.status === "failed" && p.failureMessage ? `: ${p.failureMessage}` : ""}
                 </span>
                 <strong>{money(p.amount)}</strong>
+                {fee && (
+                  <small>
+                    Invoice {money(fee.invoiceAmount)} · Card processing fee {money(fee.fee)} · Total {money(fee.total)}
+                  </small>
+                )}
                 {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       )}

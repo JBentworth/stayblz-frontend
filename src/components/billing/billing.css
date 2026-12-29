@@ -170,6 +170,43 @@
 .bl-card-note ul {
   padding-left: 18px;
 }
+.bl-connect {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.bl-connect .bl-card-head {
+  align-items: center;
+}
+.bl-connect .bl-pill {
+  white-space: normal;
+  text-align: center;
+}
+.bl-connect-reqs {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--gx-text-2);
+}
+.bl-books-skel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.bl-books-skel span {
+  display: block;
+  min-height: 84px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--gx-field), var(--gx-hover), var(--gx-field));
+  background-size: 200% 100%;
+  animation: bl-skel 1.2s ease-in-out infinite;
+}
+@keyframes bl-skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-books-skel span { animation: none; }
+}
 .bl-testmode-tag {
   padding: 2px 8px;
   border-radius: 999px;
@@ -217,6 +254,9 @@
 .bl-pill.is-test {
   border-style: dashed;
   color: var(--gx-muted);
+}
+.bl-pill.is-live {
+  color: var(--gx-text);
 }
 
 /* Stats */
@@ -434,6 +474,13 @@
   color: var(--gx-text);
   margin-bottom: 4px;
 }
+.bl-empty .bl-actions {
+  justify-content: center;
+  margin-top: 12px;
+}
+.bl-empty .btn {
+  min-height: 44px;
+}
 
 /* Filters */
 .bl-chips {
@@ -570,6 +617,10 @@
   margin-top: 1px;
   accent-color: var(--gx-accent);
   flex: none;
+}
+.bl-field small.bl-error {
+  display: block;
+  margin-top: 4px;
 }
 .bl-card-fields {
   display: grid;
@@ -716,6 +767,76 @@
   font-size: 14px;
   color: var(--gx-muted);
   font-weight: 600;
+}
+.bl-fee-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.bl-fee-lines div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.bl-fee-lines .is-total {
+  font-weight: 700;
+}
+.bl-pay-checkout {
+  display: grid;
+  gap: 12px;
+}
+.bl-method-fees {
+  display: grid;
+  gap: 8px;
+}
+.bl-method-fee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-method-fee:disabled {
+  cursor: default;
+}
+.bl-method-fee.is-on {
+  border-color: var(--gx-accent);
+  background: var(--gx-accent-soft);
+}
+.bl-method-fee span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bl-method-fee strong {
+  font-size: 15px;
+  color: var(--gx-text);
+}
+.bl-method-fee small {
+  font-size: 13px;
+  color: var(--gx-muted);
+}
+.bl-method-fee-total {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gx-text);
+}
+.bl-order-summary {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
 }
 .bl-coupon {
   display: grid;
@@ -958,6 +1079,10 @@
   position: sticky;
   top: 12px;
 }
+.gx-public .bl-pay-box {
+  top: 88px;
+  scroll-margin-top: 96px;
+}
 @media (max-width: 860px) {
   .bl-pay-box {
     position: static;
@@ -1073,7 +1198,7 @@ details.bl-card summary {
 .bl-line-remove {
   width: auto;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1320px) {
   .bl-line-row {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -1551,4 +1676,223 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 }
 @media (min-width: 768px) {
   .bl-client-row .bl-actions { flex: none; }
+}
+
+/* Barn Office extras, QuickBooks, and owner statements */
+.barn-extras,
+.qb-import,
+.owner-statement {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.barn-extras .bl-form,
+.qb-import .bl-actions,
+.owner-statement .bl-list {
+  min-width: 0;
+}
+.barn-extras-rates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-items: end;
+}
+.barn-extras-overrides {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--gx-field) 55%, transparent);
+}
+.barn-extras-overrides h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--gx-text);
+}
+.barn-extras .bl-actions,
+.qb-import .bl-actions {
+  align-items: center;
+}
+.barn-extras .anna-card,
+.qb-import .anna-card {
+  margin-top: 4px;
+}
+.qb-import .qb-online-note {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-field) 70%, transparent);
+}
+.qb-paste {
+  gap: 8px;
+}
+.qb-paste .btn {
+  justify-self: start;
+}
+.qb-preview-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.qb-preview-stats div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gx-field) 55%, transparent);
+}
+.qb-preview-stats dt {
+  margin: 0 0 4px;
+  color: var(--gx-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.qb-preview-stats dd {
+  margin: 0;
+  color: var(--gx-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+.qb-skipped,
+.qb-clashes,
+.qb-mapping {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.qb-skipped ul,
+.qb-clashes ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.qb-mapping-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+.owner-statement h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--gx-text);
+}
+.owner-statement img {
+  width: min(160px, 100%);
+  height: auto;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.owner-statement a {
+  color: var(--gx-accent);
+  font-weight: 650;
+  text-decoration: none;
+}
+.owner-statement a:hover { text-decoration: underline; }
+@media (max-width: 720px) {
+  .barn-extras-rates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .barn-extras-rates .btn,
+  .barn-extras .bl-actions .btn,
+  .qb-import .bl-actions .btn,
+  .qb-paste .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (max-width: 640px) {
+  .bl-page .section-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    overflow: visible;
+    padding-right: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .bl-page .section-nav a {
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 4px 8px;
+    text-align: center;
+    font-size: 12px;
+  }
+}
+
+/* SB-083: on phones the invoice lines table is wider than the card, and the AMOUNT column sat off to the right
+   inside a sideways scroll nobody could see. Each line becomes a small block instead: the description on top,
+   then Horse / Qty / Price / Share / Amount as labelled rows, so Amount is always on screen. Screen only: print keeps the table. */
+@media screen and (max-width: 599px) {
+  .bl-invoice .bl-table-wrap {
+    overflow-x: visible;
+  }
+  .bl-invoice .bl-lines,
+  .bl-invoice .bl-lines tbody,
+  .bl-invoice .bl-lines tr,
+  .bl-invoice .bl-lines td {
+    display: block;
+    width: auto;
+  }
+  .bl-invoice .bl-lines thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .bl-invoice .bl-lines tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--gx-border);
+  }
+  .bl-invoice .bl-lines tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .bl-invoice .bl-lines td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .bl-invoice .bl-lines td:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+  .bl-invoice .bl-lines td[data-label] {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .bl-invoice .bl-lines td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    text-align: left;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gx-muted);
+  }
+  .bl-invoice .bl-lines td[data-label="Amount"] {
+    font-weight: 700;
+    color: var(--gx-text);
+  }
+}
+
+/* SB-083: "Send invoice by text" when the client has no phone number. */
+.bl-invoice-actions .btn.is-no-phone:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.bl-invoice-actions .bl-sms-no-phone {
+  flex-basis: 100%;
+  margin: 0;
 }

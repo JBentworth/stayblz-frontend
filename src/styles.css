@@ -115,6 +115,23 @@ html, body, #root {
   min-height: -webkit-fill-available;
   min-height: 100dvh;
 }
+/* iPhone Safari traps position:sticky and position:fixed inside a containing block
+   that is only one viewport tall when html, body, and #root are height: 100%.
+   On a long page the fixed bottom tab bar and the Stayblz AI orb then scroll up
+   with that box and sit in the middle of the screen, with page content below them.
+   Let these boxes grow with the content (min-height still fills the screen) so
+   fixed bars stay pinned to the viewport. Chat and other app pages scroll inside
+   the shell, so they keep height: 100%. overflow stays visible: overflow-x:hidden
+   on html/body is another iOS trap that turns position:fixed into a mid-screen float. */
+html:not(:has(.gx-shell.is-app-page)),
+html:not(:has(.gx-shell.is-app-page)) body,
+html:not(:has(.gx-shell.is-app-page)) #root {
+  height: auto;
+}
+html, body {
+  overflow-x: visible;
+  overflow-y: visible;
+}
 /* Same colour as the splash, so the home-indicator strip is never the browser's white. */
 html { background-color: #08170f; font-size: 106.25%; }
 html[data-theme="light"] { background-color: #eef2f9; }

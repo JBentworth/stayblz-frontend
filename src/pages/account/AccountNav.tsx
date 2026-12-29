@@ -10,6 +10,7 @@ const links = [
   { to: "/account/security", label: "Security" },
   { to: "/account/notifications", label: "Notifications" },
   { to: "/account/preferences", label: "Preferences" },
+  { to: "/account/payment", label: "Payment method" },
 ];
 
 /** Shared heading and section bar for the three account pages. */
@@ -33,6 +34,10 @@ export default function AccountHeader({ title, intro }: { title: string; intro: 
         {stallRentals && <Link to="/stall-rentals">Stall rentals</Link>}
         <Link to="/updates">Updates</Link>
         <Link to="/faq">Help &amp; FAQ</Link>
+        <Link to="/support">Support</Link>
+        <Link to="/terms">Terms of Service</Link>
+        <Link to="/privacy">Privacy Notice</Link>
+        <Link to="/delete-account">Delete account</Link>
       </p>
     </>
   );

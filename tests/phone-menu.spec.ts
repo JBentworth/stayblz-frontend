@@ -30,6 +30,8 @@ test("the phone menu opens inside the screen", async ({ page }) => {
     });
     expect(fit, `${width}`).toBeTruthy();
     expect(fit!.top, `${width} top`).toBeGreaterThanOrEqual(-1);
+    expect(fit!.top, `${width} top`).toBeLessThanOrEqual(1);
+    expect(fit!.bottom, `${width} bottom`).toBeGreaterThanOrEqual(height - 1);
     expect(fit!.bottom, `${width} bottom`).toBeLessThanOrEqual(height + 1);
     expect(fit!.linkTop, `${width} link`).toBeGreaterThanOrEqual(0);
     expect(fit!.linkBottom, `${width} link`).toBeLessThanOrEqual(height);

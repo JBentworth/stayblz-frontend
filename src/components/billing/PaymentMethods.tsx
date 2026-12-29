@@ -56,8 +56,8 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
     <>
       <section className="bl-card gx-glass" aria-labelledby="bl-methods-title">
         {returnTo && featureTitle && data.methods.length > 0 ? (
-          <p className="pf-return">
-            <Link className="pf-go" to={returnTo}>Return to {featureTitle}</Link>
+          <p className="paidf-return">
+            <Link className="paidf-go" to={returnTo}>Return to {featureTitle}</Link>
           </p>
         ) : null}
         <div className="bl-card-head">
@@ -129,7 +129,25 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
               const on = data.autopay.find((a) => a.stableId === b.stableId);
               return (
                 <AutopayRow key={b.stableId} stable={b} current={on?.methodId ?? null} data={data} busy={busy === b.stableId} disabled={!!busy}
-                  onSave={(methodId) => run(b.stableId, () => billingApi.setAutopay(b.stableId, methodId), `Autopay is on for ${b.stableName}.`)}
+                  onSave={async (methodId) => {
+                    const method = data.methods.find((item) => item.id === methodId);
+                    const last4 = method?.last4 ?? "••••";
+                    const ok = await confirm({
+                      title: `Turn on autopay for ${b.stableName}?`,
+                      message: `${b.stableName} will charge ${methodLabel(method) || `the card ending ${last4}`} automatically on each invoice due date. A credit-card processing fee of up to 3% may apply to credit cards. Debit cards and bank payments have no card processing fee.`,
+                      confirmLabel: "Turn on autopay",
+                    });
+                    if (!ok) return;
+                    const mandateVersion =
+                      (typeof (data as { mandateVersion?: string }).mandateVersion === "string" && (data as { mandateVersion?: string }).mandateVersion) ||
+                      (typeof (data as { autopayMandateVersion?: string }).autopayMandateVersion === "string" && (data as { autopayMandateVersion?: string }).autopayMandateVersion) ||
+                      "autopay-mandate-v1";
+                    await run(
+                      b.stableId,
+                      () => billingApi.setAutopay(b.stableId, methodId, { acceptedMandate: true, mandateVersion }),
+                      `Autopay is on for ${b.stableName}.`,
+                    );
+                  }}
                   onOff={async () => {
                     const ok = await confirm({ title: `Turn off autopay for ${b.stableName}?`, message: "Their bills will wait for you to pay them.", confirmLabel: "Turn off" });
                     if (ok) await run(b.stableId, () => billingApi.removeAutopay(b.stableId), `Autopay is off for ${b.stableName}.`);

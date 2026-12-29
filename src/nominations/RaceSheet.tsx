@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, scheduleHorses, type RaceDetail, type ScheduleItem } from "./api";
 import { isPaid, siteName, todayIso } from "./format";
 import { RacePaperwork, YourCopies } from "./Documents";
@@ -12,6 +13,7 @@ import { TrackHero } from "./TrackVisual";
 import "./nominations.css";
 
 export default function RaceSheet() {
+  const splitOn = useFeatures().stakesUpcomingPast;
   const { raceId = "" } = useParams();
   const [race, setRace] = useState<RaceDetail | null>(null);
   const [error, setError] = useState("");
@@ -133,7 +135,7 @@ export default function RaceSheet() {
             raceName={race.name}
             seed={race.id}
             large
-            overlay={heroOverlay(dreamFromDetail(race))}
+            overlay={heroOverlay(dreamFromDetail(race), splitOn)}
           />
         ) : null}
         {race ? <StakeDream race={dreamFromDetail(race)} onHero /> : <h1>Race</h1>}
@@ -151,12 +153,18 @@ export default function RaceSheet() {
           ) : null}
           <RacePaperwork raceId={raceId} />
           {mine.flatMap((item) =>
-            scheduleHorses(item).map((horse) => (
-              <div key={`${horse.id}-${item.deadlineId}`}>
-                <YourCopies horseId={horse.id} raceId={raceId} />
-                <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} />
-              </div>
-            )),
+            scheduleHorses(item)
+              .filter((horse) => {
+                const mark = item.eligibleHorses.find((row) => row.id === horse.id);
+                if (mark) return mark.status === "nominated" || mark.status === "paid";
+                return Boolean(item.horseId) && item.paymentStatus !== "not_applicable";
+              })
+              .map((horse) => (
+                <div key={`${horse.id}-${item.deadlineId}`}>
+                  <YourCopies horseId={horse.id} raceId={raceId} horseName={horse.name} />
+                  <DeadlineReminders horseId={horse.id} deadlineId={item.deadlineId} />
+                </div>
+              )),
           )}
           <ol className="nom-list">
             {race.deadlines.map((deadline, index) => (

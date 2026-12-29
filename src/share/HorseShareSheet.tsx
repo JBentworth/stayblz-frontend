@@ -6,8 +6,8 @@ import { prefersNativeShare, type ShareNetwork } from "./links";
 import { horseShareLine, horseShareUrl, type HorseSharePreview } from "./horseLinks";
 import { recordHorseShare } from "./recordHorseShare";
 import { ShareMark } from "./shareMarks";
-import AiLaunch from "../ai/AiLaunch";
 import "./horse-share.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 const CHANNELS: { id: ShareNetwork; label: string }[] = [
   { id: "sms", label: "Text" },
@@ -86,7 +86,6 @@ export default function HorseShareSheet({
   }
 
   const facts = [horse.breed, horse.sex, horse.age, horse.color].filter(Boolean).join(" · ");
-  const parents = [horse.sire && `Sire ${horse.sire}`, horse.dam && `Dam ${horse.dam}`].filter(Boolean).join(" · ");
   const stat = (value: number | null) => (value == null ? "—" : value.toLocaleString("en-US"));
 
   return (
@@ -111,8 +110,8 @@ export default function HorseShareSheet({
               <div className="hs-id">
                 {horse.raceData && <span className="hs-race">Race data</span>}
                 <strong>{horse.name}</strong>
+                <HorsePedigreeLine horse={horse} wrap />
                 {facts && <small>{facts}</small>}
-                {parents && <small>{parents}</small>}
                 {horse.trainer && <small>Trainer {horse.trainer}</small>}
               </div>
             </div>
@@ -157,11 +156,6 @@ export default function HorseShareSheet({
           </div>
 
           {note && <p className="hs-note" role="status">{note}</p>}
-          <AiLaunch
-            tool="listing"
-            label="AI Listing & Update"
-            prefill={{ horse: horse.name, horseId: horse.id, sire: horse.sire, dam: horse.dam, kind: "listing", source: "horse-share" }}
-          />
           {onFeed && (
             <button type="button" className="hs-feed" onClick={onFeed}>Post to the Feed</button>
           )}

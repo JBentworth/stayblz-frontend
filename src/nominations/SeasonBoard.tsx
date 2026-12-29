@@ -1,8 +1,12 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { community } from "../components/community/api";
+import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type HubSeason, type HubSeasonStake } from "./api";
 import { dayLabel, moneyCents } from "./format";
+import StakeResults from "./StakeResults";
+import StakeWindowToggle from "./StakeWindowToggle";
+import { inStakeWindow, latePayBadge, ranLabel, raceHasRun, readStakeWindow, type StakeWindow } from "./stakeWindow";
 
 function estimateLine(stake: HubSeasonStake) {
   if (!stake.estimate) return "";
@@ -74,12 +78,42 @@ function Reminder({ userId, raceId }: { userId: string; raceId: string }) {
   );
 }
 
-function Stake({ stake, userId }: { stake: HubSeasonStake; userId: string }) {
+function stakeLike(stake: HubSeasonStake) {
+  return {
+    placeholder: stake.placeholder,
+    closedLabel: stake.closedLabel,
+    payable: stake.payable,
+    raceOn: stake.raceOn,
+    ranOn: stake.ranOn,
+    window: stake.window,
+    statusBucket: stake.statusBucket,
+    latePayAvailable: stake.latePayAvailable,
+    latePayOpen: stake.latePayOpen,
+    supplementalOpen: stake.supplementalOpen,
+    latePayDueOn: stake.latePayDueOn,
+    latePayDeadline: stake.latePayDeadline,
+    latePayAmountCents: stake.latePayAmountCents,
+    latePayKind: stake.latePayKind,
+    deadlines: stake.deadlines.map((deadline) => ({
+      dueOn: deadline.dueOn,
+      label: deadline.label,
+      amountCents: deadline.amountCents,
+    })),
+    result: stake.result,
+  };
+}
+
+function Stake({ stake, userId, splitOn }: { stake: HubSeasonStake; userId: string; splitOn: boolean }) {
   const estimate = estimateLine(stake);
+  const like = stakeLike(stake);
+  const late = splitOn ? latePayBadge(like) : "";
+  const ran = splitOn && (like.statusBucket === "past" || raceHasRun(like));
+  const closed = late ? "" : stake.closedLabel || (ran ? ranLabel(like) : "");
   return (
     <li className="nom-card gx-glass nom-season-stake">
       <h3>{stake.placeholder || !stake.sourceRaceId ? stake.name : <Link to={`/nominations/races/${stake.sourceRaceId}`}>{stake.name}</Link>}</h3>
-      {stake.closedLabel ? <p className="nom-closed">{stake.closedLabel}</p> : null}
+      {closed ? <p className="nom-closed">{closed}</p> : null}
+      {late ? <p className="nom-late-pay">{late}</p> : null}
       {stake.notice ? <p className="nom-meta">{stake.notice}</p> : null}
       {estimate ? <p className="nom-meta">{estimate}</p> : null}
       {stake.deadlines.length ? (
@@ -100,6 +134,7 @@ function Stake({ stake, userId }: { stake: HubSeasonStake; userId: string }) {
           ))}
         </ul>
       ) : null}
+      {splitOn && ran ? <StakeResults result={stake.result} /> : null}
       {stake.placeholder && userId && stake.sourceRaceId ? <Reminder userId={userId} raceId={stake.sourceRaceId} /> : null}
       {!stake.placeholder && stake.sourceRaceId ? (
         <Link className="nom-btn nom-btn-quiet" to={`/nominations/races/${stake.sourceRaceId}`}>View details</Link>
@@ -109,13 +144,32 @@ function Stake({ stake, userId }: { stake: HubSeasonStake; userId: string }) {
 }
 
 export default function SeasonBoard({ seasons, defaultYear, userId }: { seasons: HubSeason[]; defaultYear: number | null; userId: string }) {
+  const splitOn = useFeatures().stakesUpcomingPast;
+  const [params, setParams] = useSearchParams();
+  const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
   const first = seasons.find((season) => season.year === defaultYear) ?? seasons[0];
   const [year, setYear] = useState(first?.year ?? 0);
   const current = seasons.find((season) => season.year === year) ?? first;
+  const stakes = useMemo(() => {
+    if (!current) return [];
+    if (!splitOn) return current.stakes;
+    return current.stakes.filter((stake) => inStakeWindow(stakeLike(stake), windowView));
+  }, [current, splitOn, windowView]);
   if (!current) return null;
   return (
     <section data-reveal="">
       <h2>Stakes by season</h2>
+      {splitOn ? (
+        <StakeWindowToggle
+          value={windowView}
+          onChange={(next) => {
+            const query = new URLSearchParams(params);
+            if (next === "past") query.set("when", "past");
+            else query.delete("when");
+            setParams(query, { replace: true });
+          }}
+        />
+      ) : null}
       <div className="nom-seasons" role="group" aria-label="Season">
         {seasons.map((season) => (
           <button
@@ -131,8 +185,8 @@ export default function SeasonBoard({ seasons, defaultYear, userId }: { seasons:
       </div>
       {current.closed ? <p className="nom-closed">Season closed</p> : null}
       <ol className="nom-list">
-        {current.stakes.map((stake) => (
-          <Stake key={stake.id} stake={stake} userId={userId} />
+        {stakes.map((stake) => (
+          <Stake key={stake.id} stake={stake} userId={userId} splitOn={splitOn} />
         ))}
       </ol>
     </section>

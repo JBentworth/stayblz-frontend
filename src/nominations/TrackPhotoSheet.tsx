@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { ApiError, nominationsApi } from "./api";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -79,8 +80,8 @@ export default function TrackPhotoSheet({
     }
   }
 
-  return (
-    <div className="nom-photo-back" onClick={onClose}>
+  return createPortal(
+    <div className="nom-photo-back gx-layer" onClick={onClose}>
       <div
         className="nom-photo-sheet"
         role="dialog"
@@ -123,6 +124,7 @@ export default function TrackPhotoSheet({
           Close
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

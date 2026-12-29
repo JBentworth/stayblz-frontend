@@ -179,12 +179,10 @@ export function DeadlineFacts({
     <div className="nom-facts">
       <h3>{label}</h3>
       <p>{dueOn ? dayLabel(dueOn) : dueNote || "Due date not stated"}</p>
-      {basis ? (
-        <p>
-          {basisLabel(basis)}
-          {grace ? ` · ${grace}` : ""}
-        </p>
-      ) : null}
+      <p>
+        {basisLabel(basis ?? "")}
+        {grace ? ` · ${grace}` : ""}
+      </p>
       {latestPostmarkOn ? <p>Postmark counts through {dayLabel(latestPostmarkOn)}</p> : null}
       <p>
         {moneyCents(amountCents)}

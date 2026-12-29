@@ -13,6 +13,9 @@ import { horseShareLine, horseShareUrl, previewFromHorse, type HorseSharePreview
 import { recordHorseShare } from "../../share/recordHorseShare";
 import type { ShareNetwork } from "../../share/links";
 import { INVITE_BLURB, copyText, onboardingInviteUrl } from "./onboarding";
+import { noteFollow } from "../../alerts/alertContract";
+import { offerPushPrompt } from "../../alerts/alertPrompt";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 const SHARE_CAMPAIGN = "onboarding_share";
 const personal = virtualApi(api, "/api/my-racing/virtual");
@@ -170,6 +173,7 @@ export function ShareInviteSheet({ onClose, onCompleted }: { onClose: () => void
                     }}
                   >
                     {item.name}
+                    <HorsePedigreeLine horse={item} />
                   </button>
                 ))}
               </div>
@@ -335,6 +339,8 @@ export function FollowHorseSheet({ onClose, onFollowed }: { onClose: () => void;
       setDone((current) => new Set(current).add(key));
       setNote(`Following ${row.name}.`);
       onFollowed();
+      noteFollow();
+      offerPushPrompt({ reason: "follow", horseName: row.name });
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === "already_added") {
         setDone((current) => new Set(current).add(key));
@@ -368,6 +374,7 @@ export function FollowHorseSheet({ onClose, onFollowed }: { onClose: () => void;
               <li key={key}>
                 <span>
                   <strong>{row.name}</strong>
+                  <HorsePedigreeLine horse={row} />
                   {row.detail && <small>{row.detail}</small>}
                 </span>
                 <button type="button" className="ob-glass" aria-label={following ? `Following ${row.name}` : `Follow ${row.name}`} aria-pressed={following} disabled={busy === key || following} onClick={() => void follow(row)}>
@@ -482,6 +489,7 @@ export function AlertsSheet({ onClose, onEnabled }: { onClose: () => void; onEna
     try {
       const answer = await n.enable();
       onEnabled(answer === "granted" ? "push" : "bell");
+      offerPushPrompt({ reason: "getting-started" });
       setNote(saved
         ? answer === "granted"
           ? "Alerts are on for this browser."

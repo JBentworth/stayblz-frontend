@@ -5,6 +5,8 @@ import { conditionsLine, dayLabel, distanceLabel, dueChip, moneyCents, purseLine
 import type { RaceDetail, RaceSummary } from "./api";
 import type { HeroOverlay } from "./TrackVisual";
 import { OfficialFormLink } from "./ui";
+import StakeResults from "./StakeResults";
+import { latePayBadge, latePayOffer, ranLabel, raceHasRun, type StakeResult } from "./stakeWindow";
 
 const STATE_NAMES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
@@ -44,13 +46,26 @@ type Dream = {
   eligibilityNote: string;
   trialsText: string;
   finalsText: string;
+  raceDateStart: string | null;
   raceDateEnd: string | null;
+  ranOn: string | null;
+  raceOn: string | null;
   distance: string;
   formUrl: string;
   officialPageUrl: string;
   seedOnly: boolean;
   payable: boolean;
   closedLabel: string;
+  window: string;
+  statusBucket: string;
+  latePayAvailable: boolean | null;
+  latePayOpen: boolean | null;
+  supplementalOpen: boolean | null;
+  latePayDueOn: string | null;
+  latePayDeadline: string | null;
+  latePayAmountCents: number | null;
+  latePayKind: string;
+  result: StakeResult | null;
   deadlines: DreamDeadline[];
 };
 
@@ -97,13 +112,26 @@ export function dreamFromSummary(race: RaceSummary): Dream {
     eligibilityNote: race.eligibilityNote,
     trialsText: race.trialsText,
     finalsText: race.finalsText,
+    raceDateStart: race.raceDateStart,
     raceDateEnd: race.raceDateEnd,
+    ranOn: race.ranOn,
+    raceOn: race.raceOn,
     distance: race.distance,
     formUrl: race.formUrl,
     officialPageUrl: race.officialPageUrl,
     seedOnly: race.seedOnly,
     payable: race.payable,
     closedLabel: race.closedLabel,
+    window: race.window,
+    statusBucket: race.statusBucket,
+    latePayAvailable: race.latePayAvailable,
+    latePayOpen: race.latePayOpen,
+    supplementalOpen: race.supplementalOpen,
+    latePayDueOn: race.latePayDueOn,
+    latePayDeadline: race.latePayDeadline,
+    latePayAmountCents: race.latePayAmountCents,
+    latePayKind: race.latePayKind,
+    result: race.result,
     deadlines: listDeadlines(race),
   };
 }
@@ -128,20 +156,33 @@ export function dreamFromDetail(race: RaceDetail, nextKind = "", nextDueOn: stri
     eligibilityNote: race.eligibilityNote,
     trialsText: race.trialsText,
     finalsText: race.finalsText,
+    raceDateStart: race.raceDateStart,
     raceDateEnd: race.raceDateEnd,
+    ranOn: race.ranOn,
+    raceOn: race.raceOn,
     distance: race.distance,
     formUrl: race.formUrl,
     officialPageUrl: race.officialPageUrl,
     seedOnly: race.seedOnly,
     payable: race.payable,
     closedLabel: race.closedLabel,
+    window: race.window,
+    statusBucket: race.statusBucket,
+    latePayAvailable: race.latePayAvailable,
+    latePayOpen: race.latePayOpen,
+    supplementalOpen: race.supplementalOpen,
+    latePayDueOn: race.latePayDueOn,
+    latePayDeadline: race.latePayDeadline,
+    latePayAmountCents: race.latePayAmountCents,
+    latePayKind: race.latePayKind,
+    result: race.result,
     deadlines: race.deadlines.map((item) => fromDeadline(item)),
   };
 }
 
-export function heroOverlay(race: Dream): HeroOverlay {
+export function heroOverlay(race: Dream, splitOn = false): HeroOverlay {
   const purse = purseLine(race.purseAddedCents, race.purseEstimatedCents);
-  const due = dueChip(race.nextKind, race.nextDueOn);
+  const due = splitOn && raceHasRun(race) ? ranLabel(race) : dueChip(race.nextKind, race.nextDueOn);
   return {
     title: race.name,
     purse: purse?.amount,
@@ -203,6 +244,11 @@ export default function StakeDream({
   const extra = race.deadlines.length - shown.length;
   const formUrl = race.formUrl || race.officialPageUrl;
   const Title = compact ? "h2" : "h1";
+  const splitOn = flags.stakesUpcomingPast;
+  const late = splitOn ? latePayBadge(race) : "";
+  const lateOpen = splitOn && Boolean(latePayOffer(race));
+  const ran = splitOn && raceHasRun(race);
+  const closed = lateOpen ? "" : race.closedLabel || (ran ? ranLabel(race) : "");
 
   return (
     <div className="nom-dream">
@@ -312,8 +358,10 @@ export default function StakeDream({
         </div>
       ) : null}
       {!onHero && due && !(shop || compact) ? <p className="nom-due">{due}</p> : null}
-      {race.closedLabel ? <p className="nom-closed">{race.closedLabel}</p> : null}
-      {bare || race.closedLabel || race.payable === false ? null : (
+      {late ? <p className="nom-late-pay">{late}</p> : null}
+      {closed ? <p className="nom-closed">{closed}</p> : null}
+      {ran ? <StakeResults result={race.result} /> : null}
+      {bare || ((closed || race.payable === false) && !lateOpen) ? null : (
         <div className="nom-stake-actions">
           {race.seedOnly ? (
             <OfficialFormLink url={formUrl} />

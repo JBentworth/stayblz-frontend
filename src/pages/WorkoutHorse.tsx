@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import HorseShareSheet from "../share/HorseShareSheet";
@@ -10,6 +11,7 @@ import { WorkoutPlayer } from "../components/tv/WorkoutRows";
 import { useFeatures } from "../features/flags";
 import { parseWorkout, sourceCredit, type Workout } from "../tv/workoutShare";
 import "./workout-horse.css";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 
 type ClipPlayback = NonNullable<Workout["playback"]>;
 
@@ -35,6 +37,9 @@ type Stub = {
   followerCount: number;
   following: boolean;
   clips: Clip[];
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 };
 
 const CREDIT_URL = "https://losalamitos.com/";
@@ -71,6 +76,9 @@ function readStub(body: unknown): Stub | { redirect: string } | null {
     id: horse.id,
     name: horse.name,
     breed: typeof horse.breed === "string" ? horse.breed : "",
+    sire: typeof horse.sire === "string" ? horse.sire : "",
+    dam: typeof horse.dam === "string" ? horse.dam : "",
+    damSire: typeof horse.damSire === "string" ? horse.damSire : "",
     status: typeof horse.status === "string" ? horse.status : "unclaimed",
     claimCta: horse.claimCta === true,
     followerCount: typeof horse.followerCount === "number" ? horse.followerCount : 0,
@@ -242,6 +250,7 @@ export default function WorkoutHorsePage() {
       <header className="wh-head gx-glass">
         <p className="wh-kicker">Workout horse · {track}</p>
         <h1>{stub.name}</h1>
+        <HorsePedigreeLine horse={stub} wrap />
         <div className="wh-pills">
           {stub.breed && <span className="wh-chip">{breedLabel(stub.breed)}</span>}
           {stub.claimCta && <span className="wh-chip is-open">Unclaimed</span>}
@@ -292,8 +301,8 @@ export default function WorkoutHorsePage() {
         ))}
       </ul>
       <HorsesToWatch currentId={stub.id} />
-      {sheet && (
-        <div className="wh-sheet" role="dialog" aria-modal="true" aria-labelledby="wh-claim-title">
+      {sheet && createPortal(
+        <div className="wh-sheet gx-layer" role="dialog" aria-modal="true" aria-labelledby="wh-claim-title">
           <button type="button" className="wh-scrim" aria-label="Close" onClick={() => setSheet(false)} />
           <div className="wh-sheet-card gx-glass">
             <h2 id="wh-claim-title">Claim {stub.name}</h2>
@@ -309,7 +318,8 @@ export default function WorkoutHorsePage() {
             </ul>
             <button type="button" className="cm-btn" onClick={() => setSheet(false)}>Cancel</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       {open && <WorkoutPlayer workout={open} onClose={() => setOpen(null)} onChange={setOpen} />}
     </article>
@@ -339,6 +349,7 @@ function HorsesToWatch({ currentId }: { currentId: string }) {
             <Link to={`/workout-horses/${horse.id}`}>
               <span className="wh-frame"><b>STAYBLZ.</b><strong>{horse.name}</strong></span>
               <span>{horse.name}</span>
+              <HorsePedigreeLine horse={horse} />
             </Link>
             <button type="button" className={`wh-follow${followed[horse.id] ? " is-on" : ""}`} aria-pressed={!!followed[horse.id]} onClick={() => setFollowed((current) => ({ ...current, [horse.id]: !current[horse.id] }))}>
               {followed[horse.id] ? "Following" : "Follow"}
