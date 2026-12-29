@@ -237,8 +237,24 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
         <div className="ws-hub-grid">
           <Link className="ws-module gx-glass" to="/inventory">
             <span className="ws-mod-copy">
-              <h3>Barn inventory</h3>
-              <p>Horse roster, care, training, and private trainer notes on each horse.</p>
+              <h3>Horses</h3>
+              <p>
+                {horsesPending ? "Horse roster, care, training, and private trainer notes." : `${horses.length} barn ${horses.length === 1 ? "horse" : "horses"}: roster, care, training, and private trainer notes.`}
+              </p>
+            </span>
+            <span className="ws-go" aria-hidden="true">→</span>
+          </Link>
+          <Link className="ws-module gx-glass" to="/tracker">
+            <span className="ws-mod-copy">
+              <h3>Horse tracking</h3>
+              <p>Barn location and tracking for horses in this stable.</p>
+            </span>
+            <span className="ws-go" aria-hidden="true">→</span>
+          </Link>
+          <Link className="ws-module gx-glass" to="/workspace/virtual">
+            <span className="ws-mod-copy">
+              <h3>Barn Virtual Stayblz</h3>
+              <p>Race watch for horses this barn follows.</p>
             </span>
             <span className="ws-go" aria-hidden="true">→</span>
           </Link>

@@ -1,6 +1,6 @@
 # SB-107 unified context switcher and nav
 
-Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the Stable workspace menu, Inventory label, separate Barn office and personal Billing titles, and the workspace-home stable switcher. Old `/inventory` and `/workspace` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
+Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the Stable workspace menu, Inventory label, separate Barn office and personal Billing titles, the workspace-home stable switcher, the old Alert settings sidebar link, and the dashboard Latest information card. Old `/inventory`, `/workspace`, `/tracker`, and `/workspace/virtual` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
 
 Rollback SHA: a2c0523ed0bee17bff7a97c6c61e602cd7ceec62.
 

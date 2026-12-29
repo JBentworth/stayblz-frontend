@@ -461,7 +461,7 @@ function LayoutFrame() {
       items.splice(at + 1, 0, ...extras);
     }
     if (group.label === "Account" && featureFlags.uxPolish1222 && featureFlags.alertSettings) {
-      items = [...items, { to: "/settings/notifications", label: "Alert settings", icon: <AlertsIcon /> }];
+      items = [...items, { to: "/account/notifications", label: "Notifications", icon: <AlertsIcon /> }];
     }
     return { ...group, items };
   });

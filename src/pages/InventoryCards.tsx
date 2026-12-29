@@ -175,7 +175,9 @@ export default function InventoryCards({
       <header className="page-head">
         <div className="eyebrow">Horse records</div>
         <h1>Horses</h1>
-        <p className="sub">Barn horses for this stable, in the same cards as My horses.</p>
+        <p className="sub">
+          {items ? `${items.length} barn ${items.length === 1 ? "horse" : "horses"}` : "Barn horses"} for this stable, in the same cards as My horses.
+        </p>
       </header>
       <div className="sg-inventory-tools">
         <input

@@ -53,6 +53,9 @@ test("the context switcher opens barn nav and old inventory URLs still work", as
   await expect(nav.getByRole("link", { name: "Horses", exact: true })).toHaveAttribute("href", "/inventory");
   await expect(nav.getByRole("link", { name: "Barn office" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Reproduction" })).toBeVisible();
+  await page.goto("/workspace");
+  await expect(page.getByRole("link", { name: /Horse tracking/ })).toHaveAttribute("href", "/tracker");
+  await expect(page.getByRole("link", { name: /Barn Virtual Stayblz/ })).toHaveAttribute("href", "/workspace/virtual");
   await page.goto("/workspace/horses");
   await expect(page).toHaveURL(/\/inventory$/);
   await expect(page.getByRole("heading", { name: "Horses" })).toBeVisible();

@@ -277,7 +277,7 @@ function InventoryTable({
         <div className="eyebrow">Horse records</div>
         <h1>Horses</h1>
         <p className="sub">
-          Barn horses for this stable. Personal horses stay on My horses until you share them here.
+          {items.length} barn {items.length === 1 ? "horse" : "horses"} for this stable. Personal horses stay on My horses until you share them here.
         </p>
       </header>
 

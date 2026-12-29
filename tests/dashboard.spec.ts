@@ -413,7 +413,7 @@ test("a long Virtual Stayblz list stays one row, with the count and View all", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard");
   const panel = page.locator("#your-horses");
-  await expect(panel.getByText("12 horses")).toBeVisible();
+  await expect(panel.getByText("12 racing horses")).toBeVisible();
   await expect(panel.getByText("showing 6")).toBeVisible();
   await expect(panel.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/my-racing?tab=virtual");
   await expect(panel.locator(".gd-yh-row")).toHaveCount(6);
