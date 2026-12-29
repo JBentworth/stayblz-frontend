@@ -978,7 +978,7 @@ export default function Marketplace({ standalone = false }: { standalone?: boole
 
   if (!standalone) return page;
   return (
-    <div className="landing gx-layer gx-public">
+    <div className="landing gx-layer gx-public mp-public">
       <PublicHeader />
       <main>{page}</main>
     </div>

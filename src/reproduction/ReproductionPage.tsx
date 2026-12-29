@@ -277,8 +277,8 @@ export default function ReproductionPage() {
       ) : null}
       {!schema && loaded && tab === "overview" && enrolledMares.length > 0 ? (() => {
         const upcoming = [...breedingEvents, ...foalingEvents]
-          .filter((event) => event.day >= today)
-          .sort((left, right) => left.day.localeCompare(right.day) || left.title.localeCompare(right.title))
+          .filter((event) => event.day >= today && event.kind !== "reminder_10" && event.kind !== "reminder_3")
+          .sort((left, right) => left.day.localeCompare(right.day) || left.mareName.localeCompare(right.mareName))
           .slice(0, 8);
         if (!upcoming.length) return null;
         return (
@@ -286,7 +286,11 @@ export default function ReproductionPage() {
             <h2 id="rp-combined-cal">Breeding and foaling</h2>
             <ul className="rp-list">
               {upcoming.map((event) => (
-                <li key={event.id}>{formatDay(event.day)} · {event.title}</li>
+                <li key={event.id}>
+                  <button type="button" className="rp-mare-name" onClick={() => openMare(event.mareId)}>
+                    {formatDay(event.day)} · {event.mareName} · {event.kind === "live_foaling" ? "Foaling date" : event.title}
+                  </button>
+                </li>
               ))}
             </ul>
           </section>
@@ -859,7 +863,9 @@ function EtView({
   const shown = ets.filter((et) => matchesServiceFilter(et.serviceMode, service));
   return (
     <>
-      {donors.length === 0 ? null : (
+      {donors.length === 0 ? (
+        <p className="rp-muted">Enroll a donor mare before recording a flush. <Link to="/workspace/reproduction?tab=mares">Enroll a mare</Link></p>
+      ) : (
       <section className="rp-card gx-glass">
         <h2>Record a flush / transfer</h2>
         <div className="rp-fields">

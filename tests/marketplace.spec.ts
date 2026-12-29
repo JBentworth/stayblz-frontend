@@ -187,11 +187,18 @@ test("an expired signed-out session still shows public marketplace listings", as
   await expect(page.getByText("The marketplace could not be loaded.")).toHaveCount(0);
   const marketLogin = page.getByRole("button", { name: "Log in" });
   const marketBorder = await marketLogin.evaluate((node) => getComputedStyle(node).borderTopWidth);
+  const marketTheme = await page.locator(".ld-header .gx-theme").evaluate((node) => getComputedStyle(node).borderTopWidth);
   const spark = await page.locator(".ld-brand-spark").evaluate((node) => getComputedStyle(node).opacity);
   await page.goto("/faq");
   const faqBorder = await page.getByRole("button", { name: "Log in" }).evaluate((node) => getComputedStyle(node).borderTopWidth);
+  const faqTheme = await page.locator(".ld-header .gx-theme").evaluate((node) => getComputedStyle(node).borderTopWidth);
+  await page.goto("/terms");
+  const termsTheme = await page.locator(".ld-header .gx-theme").evaluate((node) => getComputedStyle(node).borderTopWidth);
   expect(marketBorder).toBe(faqBorder);
+  expect(marketTheme).toBe(faqTheme);
+  expect(termsTheme).toBe(faqTheme);
   expect(spark).toBe("0");
+  expect(Number.parseFloat(marketTheme)).toBeGreaterThan(0);
 });
 
 test("signed-out visitors can browse marketplace; TV still asks to log in", async ({ page }) => {

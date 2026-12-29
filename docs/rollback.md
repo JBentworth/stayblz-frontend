@@ -1,3 +1,9 @@
+# SB-110, SB-111, and SB-122 follow-up
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
 # SB-122 signed-out marketplace
 
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the marketplace race where a signed-out 401 can hide the public listings, and the public header button border and logo spark on `/marketplace`. No schema or production data change.

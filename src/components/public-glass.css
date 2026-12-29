@@ -87,13 +87,26 @@ html[data-theme="dark"] .gx-public .ld-header.pg-header {
 }
 :root .gx-public .ld-brand-spark {
   color: var(--gx-accent);
-  opacity: 0;
 }
-/* SB-122: /marketplace does not load landing.css, so the logo and Log in kept the browser button border. */
-:root .gx-public .ld-header button:not(.ld-button) {
-  border: 0;
-  background: none;
+/* SB-122: signed-out /marketplace does not load landing.css. Reset only the brand and Log in controls. */
+:root .mp-public .ld-header .ld-brand-toggle,
+:root .mp-public .ld-header .pg-link {
+  cursor: pointer;
   color: inherit;
+  background: none;
+  border: 0;
+}
+:root .mp-public .ld-header .ld-brand-spark {
+  position: absolute;
+  left: 25px;
+  top: -5px;
+  opacity: 0;
+  pointer-events: none;
+}
+:root .mp-public .ld-header .ld-brand-toggle:focus-visible,
+:root .mp-public .ld-header .pg-link:focus-visible {
+  outline: 2px solid var(--gx-accent, #0d9f74);
+  outline-offset: 4px;
 }
 :root .gx-public .pg-nav {
   display: flex;
