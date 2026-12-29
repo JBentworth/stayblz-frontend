@@ -1,8 +1,8 @@
 # SB-099 dashboard Invite card shares the header invite link
 
-Before merge, main was 00ee637c. After a squash-merge, git revert -m 1 <squash-sha> restores the dashboard Invite & Share card waiting on `/api/dashboard/growth` for its link, and removes the card's Invite button that opens the header Invite sheet. The `/formfav/horse` redirect from #211 stays. No schema, flag, or production data change.
+Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the dashboard Invite & Share card waiting on `/api/dashboard/growth` for its link, and removes the card's Invite button that opens the header Invite sheet. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema, flag, or production data change.
 
-Rollback SHA: 00ee637ccf8dd98f5ef772a1dfcf3262adddfaba.
+Rollback SHA: a2c0523ed0bee17bff7a97c6c61e602cd7ceec62.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 
