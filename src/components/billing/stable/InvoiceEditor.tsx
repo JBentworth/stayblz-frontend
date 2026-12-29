@@ -256,7 +256,13 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                 ...current,
                 rows: [
                   ...current.rows.filter((row) => row.description.trim() || row.price.trim()),
-                  ...lines.map((line) => ({ ...blankRow(), description: line.description, quantity: line.quantity || "1", price: line.price })),
+                  ...lines.map((line) => ({
+                    ...blankRow(),
+                    category: line.category,
+                    description: line.description,
+                    quantity: line.quantity || "1",
+                    price: line.price,
+                  })),
                 ],
               }));
             }}

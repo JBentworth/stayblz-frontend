@@ -1,3 +1,9 @@
+# Drafted invoice line categories
+
+Before merge, main was 9843a0d7. After a squash-merge, git revert <squash-sha> restores drafted invoice lines that all open as Training / day rate. The parser and new-invoice editor only. No schema, flag, or production data change.
+
+Rollback SHA: 9843a0d7f596302efa8c1ce24348cfc92c146981.
+
 # SB-123 note draft retry and narrow Ask Anna
 
 Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-sha> restores the previous **Draft from a note** failure handling, including treating a 503 `ai_unavailable` as a down server, and the sticky **Ask Anna** button on narrow Barn Office pages. No schema, flag, or production data change.
