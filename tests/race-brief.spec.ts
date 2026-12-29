@@ -752,6 +752,7 @@ test("the race briefing tab shows a waiting state, then the structured briefing"
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
   const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
   await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
+  await expect.poll(() => release !== null).toBe(true);
   await page.screenshot({ path: "/opt/cursor/artifacts/race-brief-loading-390.png", fullPage: true });
   release?.();
   await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();

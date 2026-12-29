@@ -37,9 +37,9 @@ Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
 
 # Race briefing blank tab and weight badge
 
-Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores the blank Briefing tab after an old race-briefing link and the raw runner weight badge. No schema, flag, or production data change.
+Before merge, main was 36a5546f. After a squash-merge, git revert -m 1 <squash-sha> restores the blank Briefing tab after an old race-briefing link and the raw runner weight badge. No schema, flag, or production data change.
 
-Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
 
 # Drafted invoice line categories
 
