@@ -49,7 +49,7 @@ function rental(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function mockApp(page: Page, opts: { user?: typeof jason; flag?: boolean; missingApi?: boolean } = {}) {
+async function mockApp(page: Page, opts: { user?: typeof jason; flag?: boolean; missingApi?: boolean; pendingApi?: boolean } = {}) {
   const user = opts.user ?? jason;
   const flag = opts.flag ?? true;
   let current = rental();
@@ -70,6 +70,9 @@ async function mockApp(page: Page, opts: { user?: typeof jason; flag?: boolean; 
     }
     if (opts.missingApi && path.startsWith("/api/stall-rentals")) {
       return route.fulfill({ status: 404, json: { error: "Route not found.", code: "route_not_found" } });
+    }
+    if (opts.pendingApi && path.startsWith("/api/stall-rentals")) {
+      return route.fulfill({ status: 503, json: { error: "Stall rentals are not on this database yet.", code: "schema_pending" } });
     }
     const detail = (row: ReturnType<typeof rental>) => ({ rental: row, charges: row.charges, payments: row.payments, totals: row.totals });
     if (path === "/api/stall-rentals" && req.method() === "GET") {
@@ -195,7 +198,15 @@ test("a missing stall rental route shows an error and no preview copy", async ({
   await mockApp(page, { missingApi: true });
   await page.goto("/stall-rentals");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.getByText(/preview|local contract|docs\/stall-rentals/i)).toHaveCount(0);
+  await expect(page.getByText("Stall rentals aren't available yet.")).toBeVisible();
+  await expect(page.getByText(/preview|local contract|docs\/stall-rentals|Route not found/i)).toHaveCount(0);
+});
+
+test("an unapplied stall rental migration says rentals aren't ready yet", async ({ page }) => {
+  await mockApp(page, { pendingApi: true });
+  await page.goto("/stall-rentals");
+  await expect(page.getByText("Stall rentals aren't ready yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
 test("stall rental links show only when the flag is on", async ({ page }) => {

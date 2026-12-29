@@ -463,6 +463,7 @@ function LayoutFrame() {
     if (group.label === "MY BARN") {
       items = [...items];
       const extras: typeof items = [];
+      if (featureFlags.stallRentals) extras.push({ to: "/stall-rentals", label: "Stall rentals", icon: <StallIcon /> });
       if (showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
       if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });
       const at = items.findIndex((item) => item.to === "/account/horses");
@@ -470,10 +471,6 @@ function LayoutFrame() {
     }
     if (group.label === "Account" && featureFlags.uxPolish1222 && featureFlags.alertSettings) {
       items = [...items, { to: "/settings/notifications", label: "Alert settings", icon: <AlertsIcon /> }];
-    }
-    if (group.label === "My barn & sales" && featureFlags.stallRentals) {
-      items = [...items];
-      items.splice(1, 0, { to: "/stall-rentals", label: "Stall rentals", icon: <StallIcon /> });
     }
     return { ...group, items };
   });

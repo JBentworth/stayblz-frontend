@@ -51,10 +51,21 @@ export default function StallRentalsPage() {
       setBoard(next);
       setError("");
     } catch (reason) {
+      const missing =
+        reason instanceof ApiError &&
+        (reason.status === 404 || reason.status === 501 || reason.code === "route_not_found");
       const pending =
         reason instanceof ApiError &&
         (reason.status === 503 || reason.code === "stall_rentals_unavailable" || reason.code === "schema_pending");
-      setError(pending ? "Stall rentals aren't ready yet." : reason instanceof Error ? reason.message : "Stall rentals couldn't be loaded.");
+      setError(
+        pending
+          ? "Stall rentals aren't ready yet."
+          : missing
+            ? "Stall rentals aren't available yet."
+            : reason instanceof Error
+              ? reason.message
+              : "Stall rentals couldn't be loaded.",
+      );
     }
   }, [me.id, me.name]);
 
