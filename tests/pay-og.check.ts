@@ -240,11 +240,16 @@ test("pay card helpers stay unpublished, fonts sit beside the renderer, and midd
   assert.doesNotMatch(payOg, /\/api\/og\/pay\//);
   assert.match(payOg, /\["https:\/\/stayblz-app.com", "api", "og", "pay", token\]\.join\("\/"\)/);
   assert.doesNotMatch(helper, /node:fs/);
-  assert.match(helper, /new URL\(`\.\/fonts\/\$\{name\}`, import\.meta\.url\)/);
+  assert.doesNotMatch(helper, /new URL\(`\.\/fonts\/\$\{name\}`/);
+  assert.match(helper, /new URL\("\.\/fonts\/Archivo-SemiBold\.ttf", import\.meta\.url\)/);
+  assert.match(helper, /new URL\("\.\/fonts\/Archivo-Bold\.ttf", import\.meta\.url\)/);
+  assert.match(helper, /new URL\("\.\/fonts\/Archivo-ExtraBold\.ttf", import\.meta\.url\)/);
+  assert.doesNotMatch(helper, /Archivo-Regular/);
 
-  for (const font of ["Archivo-Regular.ttf", "Archivo-SemiBold.ttf", "Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"]) {
+  for (const font of ["Archivo-SemiBold.ttf", "Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"]) {
     assert.equal(existsSync(`api/og/_lib/fonts/${font}`), true, font);
   }
+  assert.equal(existsSync("api/og/_lib/fonts/Archivo-Regular.ttf"), false);
 
   const published = [
     "api/og/pay/[token].ts",
