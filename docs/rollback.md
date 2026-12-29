@@ -1,3 +1,17 @@
+# Barn Office invoice card readiness
+
+The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
+
+# Barn Office invoice detail cleanups
+
+The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.
+
+# Barn Office invoice email
+
+Before merge, main was 805d7259814ba836d623201f1a80612522e847f2. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Email invoice, Email reminder, or Resend receipt, and restores Collections send without a confirm step or `confirm: true`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #489.
+
+Rollback SHA: 805d7259814ba836d623201f1a80612522e847f2.
+
 # Message on shared invoice links
 
 Before this change, the card branch was add224fa. After a squash-merge, git revert <squash-sha> removes the Barn Office setting **Message on shared invoice links**. Pay preview cards stay. Payment logic is unchanged.
@@ -89,6 +103,12 @@ Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
 Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the transparent sticky public header on pages that do not use `.faq-index`, so scrolled text can show through again on signed-out `/messages` and the other public pages that share that header. CSS only, plus one Playwright spec. No schema, flag, or production data change.
 
 Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Pay card Edge deploy fix
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the unresolved `../../renderPayCard.js` import in `/api/og/pay/:token`, the renderer at `api/og/renderPayCard.ts`, the full Regular/Bold/ExtraBold font files, and the contiguous `/api/og/pay/` share-image string. Production deploys fail again at the Edge middleware check. Pay links, card design, and payment logic stay as they were on 36a5546f after the revert. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
 
 # Wave 2 combined: barn office, race modal, and store screenshots
 

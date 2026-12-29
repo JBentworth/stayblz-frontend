@@ -13,7 +13,7 @@ import {
   payDisplayAmount,
   payStatusLabel,
   type PayPreview,
-} from "../../src/share/payPreview.js";
+} from "../../../src/share/payPreview.js";
 
 export const PAY_CARD_WIDTH = 1200;
 export const PAY_CARD_HEIGHT = 630;
@@ -31,7 +31,6 @@ const LINE = "rgba(15,23,42,0.10)";
 const el = React.createElement;
 
 type Fonts = {
-  regular: ArrayBuffer | null;
   semibold: ArrayBuffer | null;
   bold: ArrayBuffer | null;
   extrabold: ArrayBuffer | null;
@@ -41,10 +40,6 @@ let fontsPromise: Promise<Fonts> | null = null;
 let crestPromise: Promise<string | null> | null = null;
 
 async function readBytes(url: URL): Promise<Uint8Array> {
-  if (url.protocol === "file:") {
-    const { readFile } = await import("node:fs/promises");
-    return new Uint8Array(await readFile(url));
-  }
   const file = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!file.ok) throw new Error(`asset ${file.status}`);
   return new Uint8Array(await file.arrayBuffer());
@@ -54,9 +49,9 @@ function toBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-async function loadFont(name: string): Promise<ArrayBuffer | null> {
+async function loadFont(url: URL): Promise<ArrayBuffer | null> {
   try {
-    return toBuffer(await readBytes(new URL(`./fonts/${name}`, import.meta.url)));
+    return toBuffer(await readBytes(url));
   } catch {
     return null;
   }
@@ -64,16 +59,15 @@ async function loadFont(name: string): Promise<ArrayBuffer | null> {
 
 function fonts(): Promise<Fonts> {
   fontsPromise ??= Promise.all([
-    loadFont("Archivo-Regular.ttf"),
-    loadFont("Archivo-SemiBold.ttf"),
-    loadFont("Archivo-Bold.ttf"),
-    loadFont("Archivo-ExtraBold.ttf"),
-  ]).then(([regular, semibold, bold, extrabold]) => ({ regular, semibold, bold, extrabold }));
+    loadFont(new URL("./fonts/Archivo-SemiBold.ttf", import.meta.url)),
+    loadFont(new URL("./fonts/Archivo-Bold.ttf", import.meta.url)),
+    loadFont(new URL("./fonts/Archivo-ExtraBold.ttf", import.meta.url)),
+  ]).then(([semibold, bold, extrabold]) => ({ semibold, bold, extrabold }));
   return fontsPromise;
 }
 
 function crestSrc(): Promise<string | null> {
-  crestPromise ??= readBytes(new URL("../../public/icons/apple-touch-icon.png", import.meta.url))
+  crestPromise ??= readBytes(new URL("../../../public/icons/apple-touch-icon.png", import.meta.url))
     .catch(() => readBytes(new URL("https://stayblz-app.com/icons/apple-touch-icon.png")))
     .then((bytes) => {
       let binary = "";
@@ -84,11 +78,10 @@ function crestSrc(): Promise<string | null> {
   return crestPromise;
 }
 
-function family(weight: 400 | 600 | 700 | 800, loaded: Fonts): string | undefined {
+function family(weight: 600 | 700 | 800, loaded: Fonts): string | undefined {
   if (weight >= 800 && loaded.extrabold) return "Archivo ExtraBold";
   if (weight >= 700 && loaded.bold) return "Archivo Bold";
-  if (weight >= 600 && loaded.semibold) return "Archivo SemiBold";
-  if (loaded.regular) return "Archivo";
+  if (loaded.semibold) return "Archivo SemiBold";
   return undefined;
 }
 
@@ -96,7 +89,7 @@ function text(
   value: string,
   style: Record<string, string | number>,
   loaded: Fonts,
-  weight: 400 | 600 | 700 | 800 = 600,
+  weight: 600 | 700 | 800 = 600,
 ) {
   const fontFamily = family(weight, loaded);
   return el("div", { style: { display: "flex", ...(fontFamily ? { fontFamily } : {}), ...style } }, value);
@@ -318,8 +311,7 @@ function cardElement(preview: PayPreview, loaded: Fonts, crest: string | null) {
 }
 
 function fontList(loaded: Fonts) {
-  const list: { name: string; data: ArrayBuffer; weight: 400 | 600 | 700 | 800; style: "normal" }[] = [];
-  if (loaded.regular) list.push({ name: "Archivo", data: loaded.regular, weight: 400, style: "normal" });
+  const list: { name: string; data: ArrayBuffer; weight: 600 | 700 | 800; style: "normal" }[] = [];
   if (loaded.semibold) list.push({ name: "Archivo SemiBold", data: loaded.semibold, weight: 600, style: "normal" });
   if (loaded.bold) list.push({ name: "Archivo Bold", data: loaded.bold, weight: 700, style: "normal" });
   if (loaded.extrabold) list.push({ name: "Archivo ExtraBold", data: loaded.extrabold, weight: 800, style: "normal" });

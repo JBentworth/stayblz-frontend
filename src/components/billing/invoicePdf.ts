@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceModeLabel, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
+import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceHasHorse, invoiceIssuedShown, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
 
 /**
  * An invoice or receipt as a real PDF file, for the devices whose browser can't print a page (see PrintInvoice.tsx).
@@ -139,9 +139,9 @@ async function heading(sheet: Sheet, invoice: Invoice) {
   const status = invoiceStatusLabel(invoice);
   await sheet.put(kindWords(invoice).toUpperCase(), PAGE.margin, 10, { size: 9, bold: true, color: GREEN });
   await sheet.put(invoice.number ?? "Draft", PAGE.margin, 34, { size: 22, bold: true });
-  await sheet.put(`${status.text} · ${invoiceModeLabel(invoice)}`, PAGE.margin, 50, { size: 10, bold: true, color: SOFT });
-  const dates: [string, string | null][] = [
-    ["Issued", invoice.issuedAt],
+  await sheet.put(isTestInvoice(invoice) ? `${status.text} · Test` : status.text, PAGE.margin, 50, { size: 10, bold: true, color: SOFT });
+  const dates: [string, string | null | undefined][] = [
+    ["Issued", invoiceIssuedShown(invoice)],
     ["Due", invoice.status !== "paid" ? invoice.dueOn : null],
     ["Paid", invoice.paidAt],
     ["Cancelled", invoice.voidedAt],
@@ -191,6 +191,7 @@ async function parties(sheet: Sheet, invoice: Invoice) {
 async function lineTable(sheet: Sheet, invoice: Invoice) {
   const lines = invoice.lines ?? [];
   const showShare = lines.some((l) => l.shareBps !== null && l.shareBps !== undefined);
+  const showHorse = invoiceHasHorse(lines);
   const rows = lines.map((l) => ({
     description: l.description,
     about: [categoryLabel[l.category] ?? l.category, l.serviceOn ? dateText(l.serviceOn) : "", l.taxable ? "Taxed" : ""].filter(Boolean).join(" · "),
@@ -213,10 +214,10 @@ async function lineTable(sheet: Sheet, invoice: Invoice) {
     edge -= width;
   }
   const horse: Column = { title: "HORSE", x: edge - 104, width: 100 };
-  const description: Column = { title: "DESCRIPTION", x: PAGE.margin, width: horse.x - 10 - PAGE.margin };
+  const description: Column = { title: "DESCRIPTION", x: PAGE.margin, width: (showHorse ? horse.x : edge) - 10 - PAGE.margin };
 
   const head = async () => {
-    for (const column of [description, horse, ...numbers]) await sheet.put(column.title, column.x, 0, { ...small, right: column.right });
+    for (const column of showHorse ? [description, horse, ...numbers] : [description, ...numbers]) await sheet.put(column.title, column.x, 0, { ...small, right: column.right });
     sheet.y -= 8;
     sheet.rule(PAGE.margin, SOFT);
   };
@@ -225,7 +226,7 @@ async function lineTable(sheet: Sheet, invoice: Invoice) {
   for (const row of rows) {
     const words = sheet.wrap(row.description, description.width, { bold: true });
     const about = sheet.wrap(row.about, description.width, { size: 8.5 });
-    const horseLines = sheet.wrap(row.horse, horse.width);
+    const horseLines = showHorse ? sheet.wrap(row.horse, horse.width) : [];
     const height = Math.max(words.length * 13 + about.length * 11, horseLines.length * 13) + 14;
     if (sheet.ensure(height)) {
       sheet.y -= 8;
@@ -233,7 +234,7 @@ async function lineTable(sheet: Sheet, invoice: Invoice) {
     }
     for (const [i, line] of words.entries()) await sheet.put(line, description.x, 16 + i * 13, { bold: true });
     for (const [i, line] of about.entries()) await sheet.put(line, description.x, 16 + words.length * 13 + i * 11 - 1, { size: 8.5, color: SOFT });
-    for (const [i, line] of horseLines.entries()) await sheet.put(line, horse.x, 16 + i * 13);
+    if (showHorse) for (const [i, line] of horseLines.entries()) await sheet.put(line, horse.x, 16 + i * 13);
     for (const [i, column] of numbers.entries()) await sheet.put(row.numbers[i], column.x, 16, { right: true });
     sheet.y -= height;
     sheet.rule();

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../../../api";
 import { useConfirm } from "../../ui/Confirm";
+import Modal from "../../Modal";
 import InvoiceView from "../InvoiceView";
 import PrintInvoice from "../PrintInvoice";
 import { dateText, money, type Invoice, type Payment } from "../billingApi";
@@ -14,9 +15,13 @@ import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { fmtDateTime, zoneDateInput } from "../../../appTime";
+import { invoiceMailError, invoiceRecipient, mailDelivered } from "./invoiceEmail";
 
 const EVENT_WORDS: Record<string, string> = {
   "invoice.sent": "Sent",
+  "invoice.emailed": "Emailed",
+  "invoice.reminded": "Reminder emailed",
+  "invoice.receipt_resent": "Receipt emailed",
   "invoice.voided": "Cancelled",
   "payment.succeeded": "Payment received",
   "payment.failed": "Payment failed",
@@ -37,8 +42,11 @@ const NO_PHONE_NOTE = "This client has no phone number, so a text cannot be sent
 const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
 const overdue = (invoice: Invoice) => invoice.status === "open" && !!invoice.dueOn && invoice.dueOn < zoneDateInput();
 
+type MailKind = "email" | "remind" | "receipt";
+type SendPick = "invoice" | "reminder";
+
 /** One invoice for the stable: get paid, send or remind, share the pay link, refund, cancel. */
-export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; role?: string }) {
+export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown = merchant !== undefined, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; merchantKnown?: boolean; role?: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
@@ -52,9 +60,13 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [needPay, setNeedPay] = useState(false);
+  const [sendPick, setSendPick] = useState<SendPick | null>(null);
   // The server texts the client's current phone, or else the phone saved on the invoice.
   const smsClientId = flags.sms && inv.data?.status === "open" ? inv.data.clientId ?? null : null;
   const [clientPhone, setClientPhone] = useState<{ id: string; phone: string } | null>(null);
+  const mailClientId =
+    inv.data?.emailActions && inv.data.clientId && !invoiceRecipient(inv.data) ? inv.data.clientId : null;
+  const [clientEmail, setClientEmail] = useState<{ id: string; email: string } | null>(null);
   useEffect(() => {
     if (!smsClientId) return;
     let live = true;
@@ -66,6 +78,17 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
       live = false;
     };
   }, [billing, smsClientId]);
+  useEffect(() => {
+    if (!mailClientId) return;
+    let live = true;
+    billing.client(mailClientId).then(
+      (r) => live && setClientEmail({ id: mailClientId, email: (r.client.email ?? "").trim() }),
+      () => live && setClientEmail({ id: mailClientId, email: "" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [billing, mailClientId]);
 
   const reload = inv.reload;
   useEffect(() => {
@@ -111,7 +134,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
       setNotice(done);
       await inv.reload();
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : "That didn't work.");
+      setError(invoiceMailError(e, e instanceof ApiError || e instanceof Error ? e.message : "That didn't work."));
     } finally {
       setBusy(false);
     }
@@ -126,16 +149,40 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const noPhone = phoneChecked && !hasPhone;
   const who = invoice.billTo?.name || "the client";
   const clientHref = invoice.clientId ? `/workspace/billing/clients/${invoice.clientId}` : null;
-  const textLabel = overdue(invoice) ? "Send reminder by text" : "Send invoice by text";
+  const mail = invoice.emailActions;
+  const emailChecked = !mailClientId || clientEmail?.id === mailClientId;
+  const mailTo = invoiceRecipient(invoice, mailClientId && clientEmail?.id === mailClientId ? clientEmail.email : "");
+  const canEmailInvoice = !!mail?.emailInvoice;
+  const canRemindEmail = !!mail?.sendReminder;
+  const canReceipt = !!mail?.resendReceipt;
+  const canText = flags.sms && invoice.status === "open";
+  const pastDue = overdue(invoice);
+  const groupInvoiceSend = invoice.status === "open" && !pastDue && canEmailInvoice && canText;
+  const groupReminderSend = invoice.status === "open" && pastDue && canRemindEmail && canText;
+  const showEmailInvoice = canEmailInvoice && !groupInvoiceSend && !(pastDue && canRemindEmail);
+  const showEmailReminder = canRemindEmail && pastDue && !groupReminderSend;
+  const showTextAlone = canText && !groupInvoiceSend && !groupReminderSend;
+  const textLabel = pastDue ? "Send reminder by text" : "Send invoice by text";
+  const missingEmail =
+    !!mail && mail.emailOnFile === false && (invoice.status === "open" || invoice.status === "paid");
+  // Hide card charging only after overview has loaded and the barn is definitely not ready.
+  // A direct invoice load can paint before merchant arrives; paymentsReady(undefined) is false and is not proof.
+  const cardsOn = !merchantKnown || paymentsReady(merchant);
+  const sendWait =
+    invoice.status === "open" && ((canText && !phoneChecked) || ((canEmailInvoice || canRemindEmail) && !emailChecked))
+      ? "Checking how this client can be reached…"
+      : "";
 
-  async function sendText() {
+  async function sendText(alreadyConfirmed = false) {
     if (noPhone || !phoneChecked) return;
-    const ok = await confirm({
-      title: overdue(invoice) ? `Send a reminder to ${who}?` : `Text this invoice to ${who}?`,
-      message: `This sends a paid text to ${textPhone} with the amount and pay link.`,
-      confirmLabel: overdue(invoice) ? "Send reminder" : "Send text",
-    });
-    if (!ok) return;
+    if (!alreadyConfirmed) {
+      const ok = await confirm({
+        title: pastDue ? `Send a reminder to ${who}?` : `Text this invoice to ${who}?`,
+        message: `This sends a paid text to ${textPhone} with the amount and pay link.`,
+        confirmLabel: pastDue ? "Send reminder" : "Send text",
+      });
+      if (!ok) return;
+    }
     if (!(await texting.ensure())) return;
     await act(async () => {
       setNeedPay(false);
@@ -148,11 +195,43 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
     }, "Text sent with the amount and pay link.");
   }
 
+  async function sendMail(kind: MailKind, alreadyConfirmed = false) {
+    if (busy) return;
+    const address = mailTo || "the email on file";
+    const copy =
+      kind === "remind"
+        ? { title: `Email a reminder to ${who}?`, message: `This emails ${address}.`, confirmLabel: "Email reminder", done: `Reminder emailed to ${who}.` }
+        : kind === "receipt"
+          ? { title: `Resend the receipt to ${who}?`, message: `This emails ${address}.`, confirmLabel: "Resend receipt", done: `Receipt emailed to ${who}.` }
+          : { title: `Email this invoice to ${who}?`, message: `This emails ${address}.`, confirmLabel: "Email invoice", done: `Invoice emailed to ${who}.` };
+    if (!alreadyConfirmed) {
+      const ok = await confirm(copy);
+      if (!ok) return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const sent =
+        kind === "remind" ? await billing.remindInvoice(invoice.id) : kind === "receipt" ? await billing.resendReceipt(invoice.id) : await billing.emailInvoice(invoice.id);
+      if (!mailDelivered(sent)) {
+        setError("The email didn't go through. Try again.");
+        return;
+      }
+      setNotice(sent.deliveryNote || copy.done);
+      await inv.reload();
+    } catch (e) {
+      setError(invoiceMailError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {error && <p className="bl-error" role="alert">{error}</p>}
-      {(invoice.status === "draft" || invoice.status === "open") && <PaymentsNotice merchant={merchant} role={role} known={merchant !== undefined} />}
+      {(invoice.status === "draft" || invoice.status === "open") && <PaymentsNotice merchant={merchant} role={role} known={merchantKnown} />}
       <InvoiceView
         invoice={invoice}
         showFees
@@ -181,7 +260,14 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
             {invoice.status === "draft" && (
               <>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={async () => {
-                  const ok = await confirm({ title: `Send ${money(invoice.total)} invoice to ${invoice.billTo?.name}?`, message: "It gets its number and a pay link. If this client has an email, Stayblz emails the invoice. Sent invoices can't be edited, only cancelled.", confirmLabel: "Send invoice" });
+                  const address = mailTo;
+                  const ok = await confirm({
+                    title: `Send ${money(invoice.total)} invoice to ${invoice.billTo?.name}?`,
+                    message: address
+                      ? `It gets its number and a pay link, and Stayblz emails ${address}. Sent invoices can't be edited, only cancelled.`
+                      : "It gets its number and a pay link. If this client has an email, Stayblz emails the invoice. Sent invoices can't be edited, only cancelled.",
+                    confirmLabel: "Send invoice",
+                  });
                   if (!ok) return;
                   setBusy(true);
                   setError("");
@@ -190,7 +276,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     setNotice(sent.deliveryNote || "Sent. Share the pay link with your client.");
                     await inv.reload();
                   } catch (e) {
-                    setError(e instanceof ApiError || e instanceof Error ? e.message : "That didn't work.");
+                    setError(invoiceMailError(e, e instanceof ApiError || e instanceof Error ? e.message : "That didn't work."));
                   } finally {
                     setBusy(false);
                   }
@@ -223,18 +309,38 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     Record check or cash
                   </button>
                 )}
-                {!invoice.inFlight && invoice.allowCard && (
+                {!invoice.inFlight && invoice.allowCard && cardsOn && (
                   <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setTaking("keyed")}>
                     Charge a card
                   </button>
                 )}
-                {flags.sms && (
+                {groupInvoiceSend && (
+                  <button type="button" className="btn btn-quiet" disabled={busy || !emailChecked || !phoneChecked} onClick={() => setSendPick("invoice")}>
+                    Send invoice
+                  </button>
+                )}
+                {groupReminderSend && (
+                  <button type="button" className="btn btn-quiet" disabled={busy || !emailChecked || !phoneChecked} onClick={() => setSendPick("reminder")}>
+                    Send reminder
+                  </button>
+                )}
+                {showEmailInvoice && (
+                  <button type="button" className="btn btn-quiet" disabled={busy || !emailChecked} onClick={() => void sendMail("email")}>
+                    Email invoice
+                  </button>
+                )}
+                {showEmailReminder && (
+                  <button type="button" className="btn btn-quiet" disabled={busy || !emailChecked} onClick={() => void sendMail("remind")}>
+                    Email reminder
+                  </button>
+                )}
+                {showTextAlone && (
                   <button
                     type="button"
                     className={`btn btn-quiet${noPhone ? " is-no-phone" : ""}`}
                     disabled={busy || !phoneChecked || noPhone}
-                    title={noPhone ? NO_PHONE_NOTE : undefined}
-                    aria-describedby={noPhone ? "sb-sms-no-phone" : undefined}
+                    title={noPhone ? NO_PHONE_NOTE : !phoneChecked ? "Checking this client's phone…" : undefined}
+                    aria-describedby={noPhone ? "sb-sms-no-phone" : sendWait ? "sb-send-wait" : undefined}
                     onClick={() => void sendText()}
                   >
                     {textLabel}
@@ -245,28 +351,69 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     {NO_PHONE_NOTE}
                   </p>
                 )}
+                {sendWait && (
+                  <p className="bl-hint bl-send-wait" id="sb-send-wait">
+                    {sendWait}
+                  </p>
+                )}
+                {busy && !notice && (
+                  <p className="bl-hint bl-send-wait">
+                    Sending…
+                  </p>
+                )}
+                {missingEmail && (
+                  <p className="bl-hint bl-email-missing">
+                    {clientHref ? (
+                      <>
+                        This client has no email on file. <Link to={clientHref}>Add their email</Link> to send this by email.
+                      </>
+                    ) : (
+                      "This client has no email on file, so this bill can't be emailed."
+                    )}
+                  </p>
+                )}
                 {link && (
                   <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => navigator.clipboard?.writeText(link).then(() => setNotice("Pay link copied. Send it to your client by text, email or chat."), () => setNotice(link))}>
                     Copy pay link
                   </button>
                 )}
-                <div className="bl-invoice-rare">
-                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
-                    const ok = await confirm({ title: "Make a new pay link?", message: "The old link stops working. Use this if a link was sent to the wrong person.", confirmLabel: "New link" });
-                    if (ok) await act(() => billing.newLink(invoice.id), "New pay link made. The old one no longer works.");
-                  }}>
-                    Replace pay link
-                  </button>
-                  {invoice.paid === 0 && !invoice.inFlight && (
-                    <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
-                      const ok = await confirm({ title: `Cancel ${invoice.number}?`, message: "The pay link stops working and its charges can be billed again. The number isn't reused.", confirmLabel: "Cancel invoice", tone: "danger" });
-                      if (ok) await act(() => billing.voidInvoice(invoice.id), `${invoice.number} was cancelled.`);
+                <details className="bl-invoice-more">
+                  <summary className="btn btn-quiet">More</summary>
+                  <div className="bl-invoice-more-menu" role="menu">
+                    <button type="button" className="btn btn-quiet" role="menuitem" disabled={busy} onClick={async () => {
+                      const ok = await confirm({ title: "Make a new pay link?", message: "The old link stops working. Use this if a link was sent to the wrong person.", confirmLabel: "New link" });
+                      if (ok) await act(() => billing.newLink(invoice.id), "New pay link made. The old one no longer works.");
                     }}>
-                      Cancel invoice
+                      Replace pay link
                     </button>
-                  )}
-                </div>
+                    {/* Write off from #470 can sit here, beside Cancel invoice. */}
+                    {invoice.paid === 0 && !invoice.inFlight && (
+                      <button type="button" className="btn btn-quiet" role="menuitem" disabled={busy} onClick={async () => {
+                        const ok = await confirm({ title: `Cancel ${invoice.number}?`, message: "The pay link stops working and its charges can be billed again. The number isn't reused.", confirmLabel: "Cancel invoice", tone: "danger" });
+                        if (ok) await act(() => billing.voidInvoice(invoice.id), `${invoice.number} was cancelled.`);
+                      }}>
+                        Cancel invoice
+                      </button>
+                    )}
+                  </div>
+                </details>
               </>
+            )}
+            {invoice.status === "paid" && canReceipt && (
+              <button type="button" className="btn btn-quiet" disabled={busy || !emailChecked} onClick={() => void sendMail("receipt")}>
+                Resend receipt
+              </button>
+            )}
+            {invoice.status === "paid" && missingEmail && (
+              <p className="bl-hint bl-email-missing">
+                {clientHref ? (
+                  <>
+                    This client has no email on file. <Link to={clientHref}>Add their email</Link> to resend the receipt.
+                  </>
+                ) : (
+                  "This client has no email on file, so the receipt can't be emailed."
+                )}
+              </p>
             )}
             <PrintInvoice invoice={invoice} />
           </>
@@ -279,9 +426,11 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
         <section className="bl-card gx-glass bl-no-print" aria-labelledby="sb-link-h">
           <h2 id="sb-link-h">Pay link</h2>
           <p className="bl-muted">
-            {paymentsReady(merchant)
-              ? "Anyone with this link can see and pay this bill, without a Stayblz account."
-              : "Anyone with this link can see this bill. Card and bank payment stay off until this barn finishes payments setup; the client can still pay cash or check."}
+            {!merchantKnown
+              ? "Anyone with this link can see this bill. Card and bank payment depend on this barn's payments setup."
+              : paymentsReady(merchant)
+                ? "Anyone with this link can see and pay this bill, without a Stayblz account."
+                : "Anyone with this link can see this bill. Card and bank payment stay off until this barn finishes payments setup; the client can still pay cash or check."}
           </p>
           <label className="bl-field">
             <span className="sr-only">Pay link</span>
@@ -305,11 +454,55 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
           </ul>
         </details>
       )}
+      {sendPick && (
+        <Modal
+          label={sendPick === "reminder" ? `Send a reminder to ${who}?` : `Send this invoice to ${who}?`}
+          role="alertdialog"
+          className="modal-sm gx-layer"
+          onClose={() => !busy && setSendPick(null)}
+        >
+          <div className="dlg dlg-confirm">
+            <h2 className="dlg-title">{sendPick === "reminder" ? `Send a reminder to ${who}?` : `Send this invoice to ${who}?`}</h2>
+            <p className="dlg-text">Pick email or text. Nothing goes out until you tap one.</p>
+            <div className="dlg-actions bl-send-pick">
+              <button type="button" className="btn btn-quiet" data-autofocus disabled={busy} onClick={() => setSendPick(null)}>
+                Cancel
+              </button>
+              {canText && (
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  disabled={busy || !phoneChecked || noPhone}
+                  onClick={() => {
+                    setSendPick(null);
+                    void sendText(true);
+                  }}
+                >
+                  {hasPhone ? `Text ${textPhone}` : "Text"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => {
+                  const kind = sendPick === "reminder" ? "remind" : "email";
+                  setSendPick(null);
+                  void sendMail(kind, true);
+                }}
+              >
+                {mailTo ? `Email ${mailTo}` : "Email"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {taking && (
         <TakePaymentDialog
           invoice={invoice}
           fees={fees}
           startAs={taking}
+          cardsOn={cardsOn}
           onClose={() => setTaking(null)}
           onDone={(m) => {
             setTaking(null);
