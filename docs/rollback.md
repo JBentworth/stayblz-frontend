@@ -1,3 +1,9 @@
+# Quiet owner invite on the public pay page
+
+Before merge, the pay-link preview branch was bf361e25. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet barn invite. Payment logic is unchanged. No schema, flag, or production data change.
+
+Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
+
 # Invoice pay link previews and short links
 
 Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
