@@ -11,6 +11,12 @@ Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-s
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
 
 
+# Race briefing blank tab and weight badge
+
+Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores the blank Briefing tab after an old race-briefing link and the raw runner weight badge. No schema, flag, or production data change.
+
+Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+
 # Drafted invoice line categories
 
 Before merge, main was 9843a0d7. After a squash-merge, git revert <squash-sha> restores drafted invoice lines that all open as Training / day rate. The parser and new-invoice editor only. No schema, flag, or production data change.

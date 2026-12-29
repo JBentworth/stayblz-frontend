@@ -773,6 +773,36 @@ test("a member who has not agreed does not get a briefing", async ({ page }) => 
   expect(runs).toEqual([]);
 });
 
+test("a delayed AI status still starts one briefing from an old race-briefing link", async ({ page }) => {
+  const runs = await install(page, true);
+  await page.route("**/api/ai/status", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    return route.fulfill({ json: aiStatus() });
+  });
+  await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
+  const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
+  await expect(dialog.getByRole("button", { name: "Briefing", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
+  expect(runs.length).toBe(1);
+});
+
+test("a runner weight badge stays hidden when the brief already states the carried weight", async ({ page }) => {
+  await install(page, true, {
+    ...storedFactBrief,
+    runners: [
+      {
+        ...storedFactBrief.runners[0],
+        weight: 51.5,
+        brief: "Carries 114 lb. Recent form 7331X.",
+      },
+    ],
+  });
+  await page.goto("/ai?tool=race-briefing&horse=Jo%20Lee&raceNumber=6&track=Los%20Alamitos&date=2026-12-19");
+  const card = page.locator("article.ai-brief-card").filter({ hasText: "Jo Lee" });
+  await expect(card.getByText("Carries 114 lb.")).toBeVisible();
+  await expect(card.getByText("Weight 51.5")).toHaveCount(0);
+});
+
 test("briefing=1 is consumed so the next race the member opens stays on form", async ({ page }) => {
   const runs = await install(page, true);
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");

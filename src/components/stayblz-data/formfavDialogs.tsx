@@ -282,6 +282,8 @@ function RaceDialogBody({
   const [brief, setBrief] = useState<AiResult | null>(null);
   const [briefError, setBriefError] = useState("");
   const [briefBusy, setBriefBusy] = useState(false);
+  const autoBriefed = useRef(false);
+  const [autoStarted, setAutoStarted] = useState(false);
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
@@ -327,8 +329,10 @@ function RaceDialogBody({
     setView("briefing");
   }, [setView, startBriefing]);
   useEffect(() => {
-    if (!startBriefing || !form) return;
+    if (!startBriefing || !form || autoBriefed.current) return;
     if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
+    autoBriefed.current = true;
+    setAutoStarted(true);
     loadBrief();
     // The old race link spent a run once the race was known. Open that same briefing here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -475,6 +479,11 @@ function RaceDialogBody({
           {view === "briefing" && (
             <div className="sd-brief">
               {briefBusy && <p className="sd-muted" role="status">Loading the race briefing…</p>}
+              {!briefBusy && !brief && !briefError && (!startBriefing || autoStarted) && (
+                <button type="button" className="cm-link" onClick={() => loadBrief()}>
+                  Generate briefing
+                </button>
+              )}
               {briefError && (
                 <p className="sd-muted" role="alert">
                   {briefError}{" "}
