@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { paidOwnerInvite, unpaidOwnerInvite } from "../src/pages/payOwnerInvite.ts";
+import { OWNER_INVITE_LINE, OWNER_INVITE_LINK, paidOwnerInvite, unpaidOwnerInvite } from "../src/pages/payOwnerInvite.ts";
 
-test("pay invite copy only offers a free account", () => {
-  assert.equal(unpaidOwnerInvite(), "A free Stayblz account is optional.");
-  assert.equal(paidOwnerInvite(), "You can create a free Stayblz account if you want one.");
-  for (const line of [unpaidOwnerInvite(), paidOwnerInvite()]) {
-    assert.doesNotMatch(line, /receipt|horse|update|follow|trainer|marketplace|directory|browse|barn/i);
+test("pay invite copy offers free race entries and results", () => {
+  assert.equal(OWNER_INVITE_LINE, "Follow race entries and results free on Stayblz.");
+  assert.equal(OWNER_INVITE_LINK, "Join free");
+  assert.equal(unpaidOwnerInvite(), OWNER_INVITE_LINE);
+  assert.equal(paidOwnerInvite(), OWNER_INVITE_LINE);
+  for (const line of [unpaidOwnerInvite(), paidOwnerInvite(), OWNER_INVITE_LINK]) {
+    assert.doesNotMatch(line, /receipt|horse update|trainer|marketplace|directory|browse|barn/i);
   }
 });

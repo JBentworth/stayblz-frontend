@@ -1,11 +1,14 @@
-/** Quiet copy for a public pay link. A plain new account is not linked to this barn. */
+/** Quiet copy for a public pay link. A plain new account can follow free race entries and results. */
+
+export const OWNER_INVITE_LINE = "Follow race entries and results free on Stayblz.";
+export const OWNER_INVITE_LINK = "Join free";
 
 /** Unpaid: one quiet line. Paying stays the only action. */
 export function unpaidOwnerInvite(): string {
-  return "A free Stayblz account is optional.";
+  return OWNER_INVITE_LINE;
 }
 
-/** Paid receipt: still only a free account, with or without a horse on the bill. */
+/** Paid receipt: the same quiet line, with or without a horse on the bill. */
 export function paidOwnerInvite(): string {
-  return "You can create a free Stayblz account if you want one.";
+  return OWNER_INVITE_LINE;
 }

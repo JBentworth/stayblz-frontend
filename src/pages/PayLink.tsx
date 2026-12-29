@@ -15,7 +15,7 @@ import PayCheckoutSummary, { checkoutTotalCents, type PayMethodKind } from "../c
 import { canChargeQuotedTotal, feeAcceptance, parseCardFeeOffer, requestPayQuote, type CardFeeOffer, type PayQuote } from "../components/billing/cardFeeQuote";
 import type { CardPayload } from "../components/billing/processor/hosted";
 import { cardPayload } from "../components/billing/TestCardFields";
-import { paidOwnerInvite, unpaidOwnerInvite } from "./payOwnerInvite";
+import { OWNER_INVITE_LINK, paidOwnerInvite, unpaidOwnerInvite } from "./payOwnerInvite";
 import "./landing.css";
 import "../components/billing/billing.css";
 // Signed-out pay links do not load the app shell, so pull in the glass tokens.
@@ -332,7 +332,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                 {showOwnerInvite ? (
                   <p className="bl-pay-invite bl-no-print">
                     {paidOwnerInvite()}{" "}
-                    <Link to="/signup">Create a free account</Link>
+                    <Link to="/signup">{OWNER_INVITE_LINK}</Link>
                   </p>
                 ) : null}
               </div>
@@ -444,7 +444,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       {showOwnerInvite && !paid ? (
         <p className="bl-pay-invite bl-no-print">
           {unpaidOwnerInvite()}{" "}
-          <Link to="/signup">Create a free account</Link>
+          <Link to="/signup">{OWNER_INVITE_LINK}</Link>
         </p>
       ) : null}
     </div>
