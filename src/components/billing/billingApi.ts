@@ -159,6 +159,16 @@ export interface Invoice {
   payToken?: string | null;
   autopay?: boolean;
   events?: { event: string; at: string; detail: Record<string, unknown> }[];
+  /** Present when the barn email API is on. Missing means an older backend: hide the new email actions. */
+  emailActions?: {
+    sendDraft: boolean;
+    emailInvoice: boolean;
+    sendReminder: boolean;
+    resendReceipt: boolean;
+    emailOnFile: boolean;
+  };
+  /** Address the barn email API will use. Null means none. Missing means fall back to billTo, then the client. */
+  recipient?: string | null;
 }
 export interface Overview {
   settings: { mode: "test" | "live"; enforcePaywalls: boolean };

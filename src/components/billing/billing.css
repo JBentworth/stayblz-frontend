@@ -1931,14 +1931,23 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   }
   .bl-page.is-invoice-detail .bl-invoice-actions .btn,
   .bl-page.is-invoice-detail .bl-invoice-rare .btn {
-    width: 100%;
+    width: auto;
+    flex: 1 1 calc(50% - 8px);
     justify-content: center;
   }
+  .bl-page.is-invoice-detail .bl-invoice-actions .btn-primary {
+    flex-basis: 100%;
+    width: 100%;
+  }
   .bl-page.is-invoice-detail .bl-invoice {
-    padding-bottom: 88px;
+    padding-bottom: 72px;
   }
   .bl-page.is-invoice-detail .bl-invoice-actions {
-    padding-right: 52px;
+    padding-right: 44px;
+    gap: 6px;
+  }
+  .bl-page.is-invoice-detail .bl-invoice-head {
+    gap: 8px;
   }
   .bl-page .section-nav {
     display: grid;
@@ -2180,7 +2189,14 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   opacity: 0.5;
   cursor: not-allowed;
 }
-.bl-invoice-actions .bl-sms-no-phone {
+.bl-invoice-actions .bl-sms-no-phone,
+.bl-invoice-actions .bl-email-missing {
   flex-basis: 100%;
   margin: 0;
+}
+.bl-send-pick {
+  flex-direction: column-reverse;
+}
+.bl-send-pick .btn {
+  width: 100%;
 }
