@@ -336,14 +336,7 @@ async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
     let flags = readFlags(body);
-    if (!flags.stakesUpcomingPast) {
-      try {
-        const extra = await api.get<Record<string, unknown>>("/api/feature-flags", { background: true, cache: "reload" });
-        if (readFlags(extra).stakesUpcomingPast) flags = { ...flags, stakesUpcomingPast: true };
-      } catch {
-        /* /api/feature-flags is optional. A missing route leaves the flag off. */
-      }
-    }
+    /* /api/features already carries stakesUpcomingPast. /api/feature-flags is not on the live API. */
     writeStoredFeatureBody({ ...(body && typeof body === "object" ? body : {}), stakesUpcomingPast: flags.stakesUpcomingPast });
     publish(flags);
     return cache as FeatureFlags;
