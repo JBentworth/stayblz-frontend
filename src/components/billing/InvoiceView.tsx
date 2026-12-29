@@ -45,6 +45,12 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
               <dd>{dateText(invoice.voidedAt)}</dd>
             </div>
           )}
+          {invoice.writtenOffAt && (
+            <div>
+              <dt>Written off</dt>
+              <dd>{dateText(invoice.writtenOffAt)}</dd>
+            </div>
+          )}
         </dl>
       </header>
       <div className="bl-invoice-parties">
@@ -138,6 +144,12 @@ export default function InvoiceView({ invoice, actions, showFees = false }: { in
         )}
       </dl>
       {invoice.memo && <p className="bl-memo">{invoice.memo}</p>}
+      {invoice.status === "uncollectible" && invoice.writeOffReason?.trim() && (
+        <p className="bl-memo">
+          <span className="bl-label">Write-off note</span>
+          {invoice.writeOffReason.trim()}
+        </p>
+      )}
       {invoice.periodStart && invoice.periodEnd && (
         <p className="bl-muted">
           Covers {dateText(invoice.periodStart)} to {dateText(invoice.periodEnd)}.

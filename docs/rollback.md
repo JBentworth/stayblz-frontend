@@ -1,3 +1,9 @@
+# Barn Office invoice write-off
+
+Before merge, `main` was `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Barn Office **Write off** action, the **Written off** invoice filter and labels, and the write-off date and reason on the invoice and PDF. Companion backend is stayblz-backend PR #456 and migration `202701010003_billing_invoice_write_off.sql`. If that route or migration is missing, the dialog says write-off is not available yet and the invoice is unchanged. No production data change from the frontend revert.
+
+Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
+
 # Barn Office QuickBooks and Google Sheets invoice migration
 
 Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.

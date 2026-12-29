@@ -13,6 +13,7 @@ const FILTERS = [
   { id: "overdue", label: "Overdue" },
   { id: "paid", label: "Paid" },
   { id: "void", label: "Cancelled" },
+  { id: "uncollectible", label: "Written off" },
 ];
 
 export default function StableInvoices() {
