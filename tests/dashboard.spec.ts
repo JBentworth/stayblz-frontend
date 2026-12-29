@@ -257,7 +257,7 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(
     page
       .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Stayblz Chat", exact: true }),
+      .getByRole("link", { name: "Messages", exact: true }),
   ).toBeVisible();
 
   const desk = page.locator("#racing-desk");
@@ -318,10 +318,10 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await page.getByRole("button", { name: "Clear search" }).click();
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Stayblz Chat", exact: true })
+    .getByRole("link", { name: "Messages", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Stayblz Chat", exact: true }),
+    page.getByRole("heading", { name: "Messages", exact: true }),
   ).toBeVisible();
   await expect.poll(() => privateRequests.length).toBeGreaterThan(0);
   for (const url of privateRequests)
@@ -497,7 +497,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Auctions & Catalogs",
     "COMMUNITY",
     "Community",
-    "Stayblz Chat",
+    "Messages",
     "Stayblz Paddock",
     "Members",
     "Account",

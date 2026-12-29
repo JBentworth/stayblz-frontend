@@ -47,7 +47,7 @@ export default function NewChatDialog({
   const group = picked.length > 1;
   const emptyGroup = !team && !byEmail && picked.length === 0 && title.trim().length > 0;
   const canSubmit = byEmail ? email.trim().length > 3 : group ? title.trim().length > 0 : picked.length === 1 || emptyGroup;
-  const action = byEmail || picked.length === 1 ? "Start chat" : "Create group";
+  const action = byEmail || picked.length <= 1 ? "Start chat" : "Create group";
 
   async function submit(e: FormEvent) {
     e.preventDefault();

@@ -48,7 +48,7 @@ test("a member can pick four tabs, keep them after reload, and reset", async ({ 
   await expect(sheet.getByRole("button", { name: "Publish racing" })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Community", exact: true }).click();
   await sheet.getByRole("button", { name: "Marketplace", exact: true }).click();
-  await sheet.getByRole("button", { name: "Stayblz Chat", exact: true }).click();
+  await sheet.getByRole("button", { name: "Messages", exact: true }).click();
   await sheet.getByRole("button", { name: "Entries & Results", exact: true }).click();
   await sheet.getByRole("button", { name: "Claim Game", exact: true }).click();
   await sheet.getByRole("button", { name: "Stayblz AI", exact: true }).click();
@@ -245,9 +245,9 @@ test("Members sits under Feeds and opens the directory from the sidebar", async 
   await expect(members).toBeVisible();
   await expect(members).toHaveAttribute("href", "/community?tab=members");
   const community = await nav.locator("a:visible").evaluateAll((all) =>
-    all.map((a) => a.getAttribute("aria-label") || a.textContent?.trim()).filter((name) => name === "Community" || name === "Members" || name === "Stayblz Chat"),
+    all.map((a) => a.getAttribute("aria-label") || a.textContent?.trim()).filter((name) => name === "Community" || name === "Members" || name === "Messages"),
   );
-  expect(community).toEqual(["Community", "Stayblz Chat", "Members"]);
+  expect(community).toEqual(["Community", "Messages", "Members"]);
   await members.click();
   await expect(page).toHaveURL(/\/community\?tab=members$/);
   await expect(page.getByRole("heading", { name: "Members." })).toBeVisible();

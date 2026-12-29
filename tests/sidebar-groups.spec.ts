@@ -63,7 +63,7 @@ const expected = [
   "Auctions & Catalogs",
   "COMMUNITY",
   "Community",
-  "Stayblz Chat",
+  "Messages",
   "Stayblz Paddock",
   "Members",
   "Account",
