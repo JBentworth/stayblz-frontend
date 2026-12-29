@@ -141,7 +141,7 @@ export default function PaperTicketPage() {
       {phase === "pending" && (
         <section className="pt-card gx-glass" data-testid="paper-ticket-schema-pending">
           <h2>Paper-ticket coaching is not on this database yet</h2>
-          <p>The coaching tables are waiting on a hand-applied migration. Stayblz does not invent tickets or bankroll figures while that is pending.</p>
+          <p>Ticket coaching isn't available yet. Check back after this feature is ready.</p>
         </section>
       )}
 
@@ -227,25 +227,36 @@ function CoachPanel({ bankrollCents, onNeedAck }: { bankrollCents: number | null
   );
   const races = meeting?.races.filter((race) => race.number != null && !race.abandoned) ?? [];
 
-  async function loadRace() {
-    if (!meeting || raceNumber === "") return;
+  useEffect(() => {
+    if (!meeting || raceNumber === "") {
+      setSnapshot(null);
+      return;
+    }
+    let live = true;
     setBusy("race");
     setError("");
     setNote("");
     setAnalyze(null);
     setCoach(null);
     setSelections([]);
-    try {
-      const next = await paperTicketsApi.race(queryOf(meeting, raceNumber));
-      setSnapshot(next);
-    } catch (caught) {
-      if (isAckRequired(caught)) onNeedAck();
-      else setError(paperTicketError(caught).message);
-      setSnapshot(null);
-    } finally {
-      setBusy("");
-    }
-  }
+    paperTicketsApi
+      .race(queryOf(meeting, raceNumber))
+      .then((next) => {
+        if (live) setSnapshot(next);
+      })
+      .catch((caught) => {
+        if (!live) return;
+        if (isAckRequired(caught)) onNeedAck();
+        else setError(paperTicketError(caught).message);
+        setSnapshot(null);
+      })
+      .finally(() => {
+        if (live) setBusy("");
+      });
+    return () => {
+      live = false;
+    };
+  }, [meeting, raceNumber, onNeedAck]);
 
   function toggleRunner(program: string, scratched: boolean) {
     if (scratched) return;
@@ -333,7 +344,7 @@ function CoachPanel({ bankrollCents, onNeedAck }: { bankrollCents: number | null
     if (!meeting || raceNumber === "") return;
     const stakeCents = dollarsToCents(stake);
     if (stakeCents == null) {
-      setError("Enter a paper stake. Stayblz does not invent a size when Kelly is missing.");
+      setError("Enter a stake. A suggested size is missing for this ticket.");
       return;
     }
     const chosen = betType === "multi" ? legs.map((leg) => leg.program) : selections;
@@ -384,14 +395,25 @@ function CoachPanel({ bankrollCents, onNeedAck }: { bankrollCents: number | null
         </label>
         <label className="pt-field">
           Track
-          <select value={meetingKey} onChange={(event) => { setMeetingKey(event.target.value); setRaceNumber(""); setSnapshot(null); }}>
+          <select
+            value={meetingKey}
+            onChange={(event) => {
+              const nextKey = event.target.value;
+              setMeetingKey(nextKey);
+              const nextMeeting = (meetings ?? []).find((row) => `${row.date}|${meetingTrack(row)}|${row.raceCode}` === nextKey);
+              const first = nextMeeting?.races.find((race) => race.number != null && !race.abandoned);
+              setRaceNumber(first?.number ?? "");
+              setSnapshot(null);
+            }}
+          >
             <option value="">{meetings == null ? "Loading tracks…" : meetings.length ? "Choose a track" : "No meetings on this date"}</option>
             {(meetings ?? []).map((row) => (
               <option key={`${row.date}|${meetingTrack(row)}|${row.raceCode}`} value={`${row.date}|${meetingTrack(row)}|${row.raceCode}`}>
-                {meetingTrack(row)} · {row.raceCode}
+                {meetingTrack(row)}
               </option>
             ))}
           </select>
+          {meeting ? <span className="pt-picked">{meetingTrack(meeting)}</span> : null}
         </label>
         <label className="pt-field">
           Race
@@ -405,18 +427,14 @@ function CoachPanel({ bankrollCents, onNeedAck }: { bankrollCents: number | null
           </select>
         </label>
       </div>
-      <div className="pt-actions">
-        <button type="button" className="pt-btn pt-btn-primary" disabled={!meeting || raceNumber === "" || busy === "race"} onClick={() => void loadRace()}>
-          {busy === "race" ? "Loading race…" : "Open race"}
-        </button>
-      </div>
+      {busy === "race" ? <p role="status">Loading race…</p> : null}
 
       {snapshot && (
         <>
           <h2>
             {snapshot.race.track} · Race {missingText(snapshot.race.raceNumber)}
           </h2>
-          <p className="pt-note">Odds source: {missingText(snapshot.oddsSource)}. Missing prices and probabilities stay missing.</p>
+          <p className="pt-note">Prices and chances that are not on file are shown as Missing.</p>
           <div className="pt-actions" role="group" aria-label="Bet type">
             {BETS.map((bet) => (
               <button key={bet.id} type="button" className={`pt-chip${betType === bet.id ? " is-on" : ""}`} onClick={() => { setBetType(bet.id); setSelections([]); }}>

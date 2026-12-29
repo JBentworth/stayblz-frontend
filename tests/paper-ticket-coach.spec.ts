@@ -41,8 +41,8 @@ function meetings() {
         date: "2026-12-29",
         raceCode: "gallops",
         timezone: "America/New_York",
-        track: "Gulfstream Park",
-        slug: "gulfstream-park",
+        track: "Sam Houston Race Park",
+        slug: "sam-houston-race-park",
         country: "us",
         abandoned: false,
         races: [{ number: 1, name: "Allowance", abandoned: false, startTime: "2026-12-29T18:00:00Z", timezone: "America/New_York", runners: 2 }],
@@ -52,7 +52,7 @@ function meetings() {
 }
 
 const raceSnapshot = {
-  race: { date: "2026-12-29", track: "Gulfstream Park", raceNumber: 1, raceCode: "gallops", country: "us", modelVersion: "stayblz-test" },
+  race: { date: "2026-12-29", track: "Sam Houston Race Park", raceNumber: 1, raceCode: "gallops", country: "us", modelVersion: "stayblz-test" },
   math: {
     oddsSource: "morning_line",
     probabilitiesMissing: false,
@@ -61,7 +61,7 @@ const raceSnapshot = {
     runners: [
       {
         program: "1",
-        name: "Overlay Horse",
+        name: "She's a Twelve Gauge",
         scratched: false,
         winProb: 0.32,
         placeProb: 0.55,
@@ -75,7 +75,7 @@ const raceSnapshot = {
       },
       {
         program: "2",
-        name: "Favorite Horse",
+        name: "Market Street Dancer",
         scratched: false,
         winProb: null,
         placeProb: null,
@@ -95,7 +95,7 @@ const raceSnapshot = {
 
 async function mockApis(
   page: Page,
-  options: { flag?: boolean; schemaPending?: boolean; ackRequired?: boolean; user?: typeof member } = {},
+  options: { flag?: boolean; schemaPending?: boolean; ackRequired?: boolean; user?: typeof member; backendAbsent?: boolean } = {},
 ) {
   const user = options.user ?? member;
   let ackRequired = options.ackRequired !== false;
@@ -126,6 +126,9 @@ async function mockApis(
               : [],
         },
       });
+    }
+    if (path === "/api/onboarding/personas" || path === "/api/onboarding/persona") {
+      if (options.backendAbsent) return json({ error: "Route not found.", code: "route_not_found" }, 404);
     }
     if (path === "/api/onboarding/personas") {
       return json({
@@ -182,9 +185,9 @@ async function mockApis(
         });
       }
       if (path === "/api/paper-tickets" && method === "POST") {
-        return json({ ticket: { id: "t1", betType: "win", status: "open", stakeCents: 2500, track: "Gulfstream Park", raceDate: "2026-12-29", raceNumber: 1, selections: ["1"], roi: null } }, 201);
+        return json({ ticket: { id: "t1", betType: "win", status: "open", stakeCents: 2500, track: "Sam Houston Race Park", raceDate: "2026-12-29", raceNumber: 1, selections: ["1"], roi: null } }, 201);
       }
-      if (path === "/api/paper-tickets") return json({ tickets: [{ id: "t1", betType: "win", status: "hit", stakeCents: 2500, roi: 5, track: "Gulfstream Park", raceNumber: 1, selections: ["1"] }], paperOnly: true });
+      if (path === "/api/paper-tickets") return json({ tickets: [{ id: "t1", betType: "win", status: "hit", stakeCents: 2500, roi: 0.25, track: "Sam Houston Race Park", raceNumber: 1, selections: ["1"] }], paperOnly: true });
       if (path === "/api/paper-tickets/stats") {
         return json({
           hitRate: 100,
@@ -240,13 +243,13 @@ test("acknowledgment, overlays, missing data, coaching, paper ticket, and histor
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("paper-ticket-coach")).toBeVisible();
   await page.getByTestId("paper-ticket-coach").getByLabel("Track").selectOption({ index: 1 });
-  await page.getByTestId("paper-ticket-coach").getByLabel("Race").selectOption("1");
-  await page.getByRole("button", { name: "Open race" }).click();
-  await expect(page.getByText("Overlay Horse")).toBeVisible();
+  await expect(page.getByText("She's a Twelve Gauge")).toBeVisible();
+  await expect(page.locator(".pt-picked")).toHaveText("Sam Houston Race Park");
+  await expect(page.getByRole("button", { name: "Open race" })).toHaveCount(0);
   await expect(page.getByText("Overlay", { exact: true })).toBeVisible();
   await expect(page.getByText("Win Missing")).toBeVisible();
   await expect(page.getByText("M/L Missing")).toBeVisible();
-  await page.getByRole("button", { name: /Overlay Horse/ }).click();
+  await page.getByRole("button", { name: /She's a Twelve Gauge/ }).click();
   await page.getByRole("button", { name: "Coach this ticket" }).click();
   await expect(page.getByTestId("paper-ticket-numbers")).toContainText("0.920");
   await expect(page.getByTestId("paper-ticket-coaching")).toContainText("simulated paper ticket");
@@ -265,7 +268,36 @@ test("Racing Fan onboarding skips barn and horse setup", async ({ page }) => {
   await expect(page.getByTestId("persona-racing_fan")).toBeVisible();
   await page.getByTestId("persona-racing_fan").click();
   await expect(page.getByText("Racing Fan needs no barn and no horse setup.")).toBeVisible();
+  await expect(page.getByText("paper ticket")).toHaveCount(0);
+  await expect(page.getByText("when it is on")).toHaveCount(0);
   await expect(page.getByLabel("Stable, farm or organisation")).toHaveCount(0);
+});
+
+test("backend absent leaves welcome unchanged and hides Racing Fan", async ({ page }) => {
+  await seed(page, { ...member, profile: { firstName: "Fay", lastName: "Fan", country: "", racingRole: "" } });
+  await mockApis(page, { flag: false, backendAbsent: true, user: { ...member, profile: { firstName: "Fay", lastName: "Fan", country: "", racingRole: "" } } });
+  await page.goto("/welcome");
+  await expect(page.getByTestId("persona-racing_fan")).toHaveCount(0);
+  await expect(page.getByLabel("Your main role in racing")).toBeVisible();
+  await expect(page.getByRole("option", { name: "Racing Fan", exact: true })).toHaveCount(0);
+  await expect(page.getByText("paper ticket")).toHaveCount(0);
+});
+
+test("phone coach layout keeps long names and tags readable at 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await seed(page, member);
+  await mockApis(page, { flag: true, ackRequired: false });
+  await page.goto("/paper-tickets");
+  await page.getByTestId("paper-ticket-coach").getByLabel("Track").selectOption({ index: 1 });
+  await expect(page.getByText("She's a Twelve Gauge")).toBeVisible();
+  await expect(page.locator(".pt-picked")).toHaveText("Sam Houston Race Park");
+  const tag = page.locator(".pt-tag").first();
+  const meta = page.locator(".pt-meta").first();
+  const tagBox = await tag.boundingBox();
+  const metaBox = await meta.boundingBox();
+  expect(tagBox && metaBox && tagBox.y + tagBox.height <= metaBox.y + 1).toBeTruthy();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  expect(overflow).toBeFalsy();
 });
 
 test("Racing Fan Getting Started skips Follow a horse", async ({ page }) => {

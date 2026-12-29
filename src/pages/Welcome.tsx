@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { api } from "../api";
@@ -11,7 +11,7 @@ import { useInstall } from "../install/installState";
 import { NotificationsProvider, useNotifications } from "../notifications/NotificationsContext";
 import NotificationSetup from "../notifications/NotificationSetup";
 import PersonaChoice from "../onboarding/PersonaChoice";
-import { isRacingFanRole, personaSchemaPending, savePersona, type OnboardingPersona } from "../onboarding/racingFan";
+import { isRacingFanRole, personaSchemaPending, racingFanStoreReady, savePersona, type OnboardingPersona } from "../onboarding/racingFan";
 import { paperTicketCoachOpen } from "../paper-tickets/access";
 import { useFeatures } from "../features/flags";
 import type { User } from "../types";
@@ -47,11 +47,20 @@ function WelcomeSteps() {
   const [communityRoles, setCommunityRoles] = useState<string[]>(profile?.communityRoles ?? []);
   const [organisation, setOrganisation] = useState(profile?.organisation ?? "");
   const [personaId, setPersonaId] = useState(isRacingFanRole(profile?.racingRole) ? "racing_fan" : "");
+  const [fanReady, setFanReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [nameError, setNameError] = useState("");
   const first = firstName.trim() || profile?.firstName?.trim();
-  const racingFan = personaId === "racing_fan" || isRacingFanRole(racingRole);
+  const racingFan = fanReady && (personaId === "racing_fan" || isRacingFanRole(racingRole));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void racingFanStoreReady(controller.signal).then((ready) => {
+      if (!controller.signal.aborted) setFanReady(ready);
+    });
+    return () => controller.abort();
+  }, []);
 
   function choosePersona(persona: OnboardingPersona) {
     setPersonaId(persona.id);
@@ -72,19 +81,24 @@ function WelcomeSteps() {
       setError("");
       return;
     }
+    if (fanReady && !personaId) {
+      setError("Choose how you take part in racing.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNameError("");
     try {
-      if (personaId) {
+      if (fanReady && personaId) {
         try {
           await savePersona(personaId);
         } catch (reason) {
-          if (!personaSchemaPending(reason) && personaId === "racing_fan") {
-            setError("Racing Fan setup is not ready yet. You can still finish your profile.");
-          } else if (!personaSchemaPending(reason)) {
-            throw reason;
+          if (personaSchemaPending(reason) && personaId === "racing_fan") {
+            setError("Racing Fan isn't available yet. Choose another role to continue.");
+            setBusy(false);
+            return;
           }
+          if (!personaSchemaPending(reason)) throw reason;
         }
       }
       const result = await api.patch<{ user: User }>("/api/auth/profile", {
@@ -184,12 +198,12 @@ function WelcomeSteps() {
                   <input name="city" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} />
                 </label>
               </div>
-              <PersonaChoice value={personaId} onChange={choosePersona} disabled={busy} />
+              {fanReady ? <PersonaChoice value={personaId} onChange={choosePersona} disabled={busy} /> : null}
               {racingFan ? (
-                <p className="au-lede">Racing Fan needs no barn and no horse setup. Next you can watch races, open Racing Challenge, and use paper-ticket coaching when it is on.</p>
-              ) : (
-                <CommunityRoleFields variant="app" primary={racingRole} extras={communityRoles} onPrimary={setRacingRole} onExtras={setCommunityRoles} disabled={busy} />
-              )}
+                <p className="au-lede">Racing Fan needs no barn and no horse setup. Next you can watch races and open Racing Challenge.</p>
+              ) : !fanReady || personaId ? (
+                <CommunityRoleFields variant="app" primary={racingRole} extras={communityRoles} onPrimary={setRacingRole} onExtras={setCommunityRoles} disabled={busy} showRacingFan={fanReady} />
+              ) : null}
               {!racingFan && (
                 <label className="au-field">
                   <span>
@@ -258,7 +272,7 @@ function DeviceStep({ onDone }: { onDone: () => void }) {
         <div className="rf-next" data-testid="racing-fan-next">
           <Link className="rf-primary" to="/stayblz-data">Watch races</Link>
           <Link className="rf-glass" to="/challenge">Racing Challenge</Link>
-          {coachOpen ? <Link className="rf-glass" to="/paper-tickets">Paper-ticket coach</Link> : null}
+          {coachOpen ? <Link className="rf-glass" to="/paper-tickets">Ticket coach</Link> : null}
         </div>
       )}
       <div className="au-actions">

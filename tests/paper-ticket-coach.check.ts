@@ -5,7 +5,7 @@ import { paperTicketCoachOpen } from "../src/paper-tickets/access.ts";
 import { MODULE_DISCLAIMER } from "../src/paper-tickets/copy.ts";
 import { evLabel, moneyFromCents, pctFromProb, roiLabel } from "../src/paper-tickets/format.ts";
 import { parseAnalyze, parseRace, parseStats, parseStatus } from "../src/paper-tickets/parse.ts";
-import { isRacingFanRole, parsePersonas } from "../src/onboarding/racingFan.ts";
+import { isRacingFanRole, parsePersonas, RACING_FAN_SUMMARY } from "../src/onboarding/racingFan.ts";
 import { TERMS_VERSION } from "../src/content/legal.ts";
 
 test("paper-ticket coaching stays hidden unless the backend flag is on and the shell is web", () => {
@@ -74,6 +74,9 @@ test("status, disclaimer, Racing Fan personas, and live Terms stay on the contra
   });
   assert.equal(personas[0]?.id, "racing_fan");
   assert.equal(personas[0]?.needsHorseSetup, false);
+  assert.equal(personas[0]?.summary, RACING_FAN_SUMMARY);
+  assert.equal(RACING_FAN_SUMMARY.includes("paper ticket"), false);
+  assert.equal(parsePersonas({}).length, 0);
   assert.equal(isRacingFanRole("racing_fan"), true);
   assert.equal(TERMS_VERSION, "2026-12-03");
 });

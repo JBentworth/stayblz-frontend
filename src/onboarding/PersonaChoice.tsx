@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { FALLBACK_PERSONAS, loadPersonas, type OnboardingPersona } from "./racingFan";
+import { loadPersonas, racingFanListed, racingFanStoreReady, type OnboardingPersona } from "./racingFan";
 import "./racing-fan.css";
 
-/** First-class onboarding cards. Racing Fan is listed first and needs no barn or horse setup. */
+/** First-class onboarding cards. Hidden unless the backend can store Racing Fan. */
 export default function PersonaChoice({
   value,
   onChange,
@@ -12,18 +12,24 @@ export default function PersonaChoice({
   onChange: (persona: OnboardingPersona) => void;
   disabled?: boolean;
 }) {
-  const [personas, setPersonas] = useState<OnboardingPersona[]>(FALLBACK_PERSONAS);
+  const [personas, setPersonas] = useState<OnboardingPersona[]>([]);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadPersonas(controller.signal).then((next) => {
-      if (!controller.signal.aborted) setPersonas(next);
+    void Promise.all([racingFanStoreReady(controller.signal), loadPersonas(controller.signal)]).then(([canStore, next]) => {
+      if (controller.signal.aborted) return;
+      const show = canStore && racingFanListed(next);
+      setReady(show);
+      setPersonas(show ? next : []);
     });
     return () => controller.abort();
   }, []);
 
+  if (!ready) return null;
+
   return (
-    <fieldset className="rf-personas" disabled={disabled}>
+    <fieldset className="rf-personas" disabled={disabled} data-testid="persona-choice">
       <legend>How do you take part in racing?</legend>
       <div className="rf-persona-grid" role="list">
         {personas.map((persona) => {

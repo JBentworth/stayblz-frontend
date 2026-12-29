@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { api } from "../api";
@@ -9,6 +9,7 @@ import { useConfirm } from "../components/ui/Confirm";
 import { countries } from "../components/landing/countries";
 import type { User } from "../types";
 import CommunityRoleFields from "../components/account/CommunityRoleFields";
+import { racingFanStoreReady } from "../onboarding/racingFan";
 import AccountHeader from "./account/AccountNav";
 import "../components/account/account.css";
 import "../components/account/profile-glass.css";
@@ -53,6 +54,15 @@ export default function Profile() {
   const [nameError, setNameError] = useState("");
   // The superadmin identity is fixed on the server; the form is shown read-only.
   const locked = user?.platformRole === "superadmin";
+  const [fanReady, setFanReady] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void racingFanStoreReady(controller.signal).then((ready) => {
+      if (!controller.signal.aborted) setFanReady(ready);
+    });
+    return () => controller.abort();
+  }, []);
 
   /* ---------- Profile picture (saved straight away, separate from the form) ---------- */
   const confirm = useConfirm();
@@ -302,6 +312,7 @@ export default function Profile() {
                 onPrimary={setRacingRole}
                 onExtras={setCommunityRoles}
                 disabled={locked}
+                showRacingFan={fanReady}
               />
             </div>
             <label className="pf-field">

@@ -152,7 +152,7 @@ export default function JoinStart() {
         <h1 id="join-start-title">{racingFan ? "You're here as a Racing Fan" : "Pick 1–3 horses to follow"}</h1>
         <p className="au-lede">
           {racingFan
-            ? "No barn and no horse setup. Watch races, open Racing Challenge, and use paper-ticket coaching when it is on."
+            ? "No barn and no horse setup. Watch races and open Racing Challenge."
             : `${inviterName ? `${inviterName}'s horses and ` : ""}Today's runners. Follow a few and your feed and alerts start working right away.`}
         </p>
         {tracks.length > 0 && (
@@ -165,7 +165,7 @@ export default function JoinStart() {
           <div className="rf-next" data-testid="racing-fan-join-next">
             <Link className="rf-primary" to="/stayblz-data">Watch races</Link>
             <Link className="rf-glass" to="/challenge">Racing Challenge</Link>
-            {paperTicketCoachOpen(flags) ? <Link className="rf-glass" to="/paper-tickets">Paper-ticket coach</Link> : null}
+            {paperTicketCoachOpen(flags) ? <Link className="rf-glass" to="/paper-tickets">Ticket coach</Link> : null}
             <Link className="rf-glass" to="/tv">Watch Stayblz TV</Link>
           </div>
         ) : picks === null ? (

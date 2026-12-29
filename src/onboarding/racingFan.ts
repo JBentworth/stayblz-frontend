@@ -21,6 +21,8 @@ export type StoredPersona = {
   needsHorseSetup: boolean | null;
 };
 
+export const RACING_FAN_SUMMARY = "Follow racing and results. No barn and no horse setup.";
+
 export const FALLBACK_PERSONAS: OnboardingPersona[] = [
   {
     id: "racing_fan",
@@ -29,7 +31,7 @@ export const FALLBACK_PERSONAS: OnboardingPersona[] = [
     ownsHorses: false,
     needsBarn: false,
     needsHorseSetup: false,
-    summary: "Follow racing, paper tickets, and results. No barn and no horse setup.",
+    summary: RACING_FAN_SUMMARY,
   },
   {
     id: "owner",
@@ -97,14 +99,18 @@ export function parsePersonas(body: unknown): OnboardingPersona[] {
         ownsHorses: row.ownsHorses === true,
         needsBarn: row.needsBarn === true,
         needsHorseSetup: row.needsHorseSetup === true,
-        summary: text(row.summary),
+        summary: row.id === RACING_FAN ? RACING_FAN_SUMMARY : text(row.summary),
       };
     })
     .filter((row): row is OnboardingPersona => !!row);
-  if (!parsed.length) return FALLBACK_PERSONAS;
   const fan = parsed.find((row) => row.id === RACING_FAN);
   const rest = parsed.filter((row) => row.id !== RACING_FAN);
   return fan ? [fan, ...rest] : parsed;
+}
+
+/** Racing Fan is offered only when the live API lists it and can store the choice. */
+export function racingFanListed(personas: OnboardingPersona[]): boolean {
+  return personas.some((row) => row.id === RACING_FAN);
 }
 
 export function parseStoredPersona(body: unknown): StoredPersona {
@@ -127,7 +133,19 @@ export async function loadPersonas(signal?: AbortSignal): Promise<OnboardingPers
   try {
     return parsePersonas(await api.get<unknown>("/api/onboarding/personas", { signal }));
   } catch {
-    return FALLBACK_PERSONAS;
+    return [];
+  }
+}
+
+/** True only when GET personas lists Racing Fan and GET persona is not schema_pending. */
+export async function racingFanStoreReady(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const [personas, stored] = await Promise.all([loadPersonas(signal), loadStoredPersona(signal)]);
+    if (!racingFanListed(personas)) return false;
+    if (!stored || stored.schemaPending) return false;
+    return true;
+  } catch {
+    return false;
   }
 }
 
