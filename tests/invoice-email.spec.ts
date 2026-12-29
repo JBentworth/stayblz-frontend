@@ -157,7 +157,7 @@ test("Email invoice asks first, names the client and address, and sends confirm 
   await page.getByRole("alertdialog").getByRole("button", { name: "Email invoice" }).click();
   await expect.poll(() => sends.length).toBe(1);
   expect(sends[0]).toMatchObject({ path: `/api/workspace/billing/invoices/${ID}/email`, body: { confirm: true } });
-  await expect(page.getByRole("status")).toContainText("Invoice emailed to the client.");
+  await expect(page.locator(".bl-ok")).toContainText("Invoice emailed to the client.");
 });
 
 test("confirmation prefers recipient, then the client record email", async ({ page }) => {
@@ -235,6 +235,14 @@ test("invoice email screenshots at desktop and 390px, including confirmation", a
   await open(page, { sms: true });
   await expect(page.getByRole("button", { name: "Send invoice" })).toBeEnabled();
   await page.screenshot({ path: `${ARTIFACTS}/invoice-email-desktop.png`, fullPage: true });
+  await page.locator("summary", { hasText: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Cancel invoice" })).toBeVisible();
+  await page.screenshot({ path: `${ARTIFACTS}/invoice-email-more-desktop.png` });
+  await page.locator("summary", { hasText: "More" }).click();
+  await page.getByRole("button", { name: "Record check or cash" }).click();
+  await expect(page.getByRole("dialog", { name: "Record check or cash" })).toBeVisible();
+  await page.screenshot({ path: `${ARTIFACTS}/invoice-email-payment-desktop.png` });
+  await page.getByRole("dialog", { name: "Record check or cash" }).getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Send invoice" }).click();
   const desktopAsk = page.getByRole("alertdialog");
   await expect(desktopAsk).toBeVisible();

@@ -165,6 +165,11 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
   const textLabel = pastDue ? "Send reminder by text" : "Send invoice by text";
   const missingEmail =
     !!mail && mail.emailOnFile === false && (invoice.status === "open" || invoice.status === "paid");
+  const cardsOn = paymentsReady(merchant);
+  const sendWait =
+    invoice.status === "open" && ((canText && !phoneChecked) || ((canEmailInvoice || canRemindEmail) && !emailChecked))
+      ? "Checking how this client can be reached…"
+      : "";
 
   async function sendText(alreadyConfirmed = false) {
     if (noPhone || !phoneChecked) return;
@@ -302,7 +307,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     Record check or cash
                   </button>
                 )}
-                {!invoice.inFlight && invoice.allowCard && (
+                {!invoice.inFlight && invoice.allowCard && cardsOn && (
                   <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => setTaking("keyed")}>
                     Charge a card
                   </button>
@@ -332,8 +337,8 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     type="button"
                     className={`btn btn-quiet${noPhone ? " is-no-phone" : ""}`}
                     disabled={busy || !phoneChecked || noPhone}
-                    title={noPhone ? NO_PHONE_NOTE : undefined}
-                    aria-describedby={noPhone ? "sb-sms-no-phone" : undefined}
+                    title={noPhone ? NO_PHONE_NOTE : !phoneChecked ? "Checking this client's phone…" : undefined}
+                    aria-describedby={noPhone ? "sb-sms-no-phone" : sendWait ? "sb-send-wait" : undefined}
                     onClick={() => void sendText()}
                   >
                     {textLabel}
@@ -342,6 +347,16 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                 {flags.sms && invoice.status === "open" && noPhone && (
                   <p className="bl-hint bl-sms-no-phone" id="sb-sms-no-phone">
                     {NO_PHONE_NOTE}
+                  </p>
+                )}
+                {sendWait && (
+                  <p className="bl-hint bl-send-wait" id="sb-send-wait">
+                    {sendWait}
+                  </p>
+                )}
+                {busy && !notice && (
+                  <p className="bl-hint bl-send-wait">
+                    Sending…
                   </p>
                 )}
                 {missingEmail && (
@@ -360,22 +375,26 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
                     Copy pay link
                   </button>
                 )}
-                <div className="bl-invoice-rare">
-                  <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
-                    const ok = await confirm({ title: "Make a new pay link?", message: "The old link stops working. Use this if a link was sent to the wrong person.", confirmLabel: "New link" });
-                    if (ok) await act(() => billing.newLink(invoice.id), "New pay link made. The old one no longer works.");
-                  }}>
-                    Replace pay link
-                  </button>
-                  {invoice.paid === 0 && !invoice.inFlight && (
-                    <button type="button" className="btn btn-quiet" disabled={busy} onClick={async () => {
-                      const ok = await confirm({ title: `Cancel ${invoice.number}?`, message: "The pay link stops working and its charges can be billed again. The number isn't reused.", confirmLabel: "Cancel invoice", tone: "danger" });
-                      if (ok) await act(() => billing.voidInvoice(invoice.id), `${invoice.number} was cancelled.`);
+                <details className="bl-invoice-more">
+                  <summary className="btn btn-quiet">More</summary>
+                  <div className="bl-invoice-more-menu" role="menu">
+                    <button type="button" className="btn btn-quiet" role="menuitem" disabled={busy} onClick={async () => {
+                      const ok = await confirm({ title: "Make a new pay link?", message: "The old link stops working. Use this if a link was sent to the wrong person.", confirmLabel: "New link" });
+                      if (ok) await act(() => billing.newLink(invoice.id), "New pay link made. The old one no longer works.");
                     }}>
-                      Cancel invoice
+                      Replace pay link
                     </button>
-                  )}
-                </div>
+                    {/* Write off from #470 can sit here, beside Cancel invoice. */}
+                    {invoice.paid === 0 && !invoice.inFlight && (
+                      <button type="button" className="btn btn-quiet" role="menuitem" disabled={busy} onClick={async () => {
+                        const ok = await confirm({ title: `Cancel ${invoice.number}?`, message: "The pay link stops working and its charges can be billed again. The number isn't reused.", confirmLabel: "Cancel invoice", tone: "danger" });
+                        if (ok) await act(() => billing.voidInvoice(invoice.id), `${invoice.number} was cancelled.`);
+                      }}>
+                        Cancel invoice
+                      </button>
+                    )}
+                  </div>
+                </details>
               </>
             )}
             {invoice.status === "paid" && canReceipt && (
@@ -479,6 +498,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, role }: { id: 
           invoice={invoice}
           fees={fees}
           startAs={taking}
+          cardsOn={cardsOn}
           onClose={() => setTaking(null)}
           onDone={(m) => {
             setTaking(null);
