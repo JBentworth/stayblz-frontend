@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildPayShareMeta, injectPayShareMeta, isPayToken, payShareTitle } from "../src/share/payOg.ts";
+import { buildPayShareMeta, injectPayShareMeta, isPayToken, payShareHtml, payShareTitle } from "../src/share/payOg.ts";
+import { parsePayPreview } from "../src/share/payPreview.ts";
 
 type Rewrite = {
   source: string;
@@ -51,37 +52,64 @@ test("pay tokens accept the short form and the legacy 64-character form", () => 
   assert.equal(`https://stayblz-app.com/pay/${SHORT}`.length < `https://stayblz-app.com/pay/${LEGACY}`.length, true);
 });
 
-test("the pay preview title names the barn and keeps private details out", () => {
+test("the pay preview title names the barn and keeps the client and lines out", () => {
   assert.equal(payShareTitle("Bishop Racing LLC"), "Invoice from Bishop Racing LLC");
-  const meta = buildPayShareMeta(SHORT, "Bishop Racing LLC");
-  assert.equal(meta.title, "Invoice from Bishop Racing LLC");
-  assert.equal(meta.description, "Pay this invoice securely with Stayblz.");
-  assert.equal(meta.image, "https://stayblz-app.com/images/og-pay.png");
+  const preview = parsePayPreview({
+    barnName: "Bishop Racing LLC",
+    invoiceNumber: "BR-0010",
+    amountDueCents: 116000,
+    dueOn: "2027-06-01",
+    billTo: { name: "Joe Jones" },
+    lines: [{ description: "Day rate" }],
+  });
+  assert.equal(preview.barnName, "Bishop Racing LLC");
+  assert.equal(preview.invoiceNumber, "BR-0010");
+  assert.equal(preview.amountDueCents, 116000);
+  assert.equal("billTo" in preview, false);
+  const meta = buildPayShareMeta(SHORT, preview);
+  assert.equal(meta.title, "Invoice BR-0010 from Bishop Racing LLC");
+  assert.equal(meta.description, "$1,160.00 due Jun 1, 2027.");
+  assert.equal(meta.image, `https://stayblz-app.com/api/og/pay/${SHORT}`);
   assert.equal(meta.url, `https://stayblz-app.com/pay/${SHORT}`);
-  assert.doesNotMatch(JSON.stringify(meta), /Joe Jones|12500|Day rate/);
+  assert.doesNotMatch(JSON.stringify(meta), /Joe Jones|Day rate/);
+});
+
+test("missing optional preview fields degrade to the barn name only", () => {
+  const preview = parsePayPreview({ barnName: "Supreme Q Racing" });
+  const meta = buildPayShareMeta(SHORT, preview);
+  assert.equal(meta.title, "Invoice from Supreme Q Racing");
+  assert.equal(meta.description, "View this invoice on Stayblz.");
+  assert.equal(meta.image, `https://stayblz-app.com/api/og/pay/${SHORT}`);
 });
 
 test("crawler HTML for a pay link includes Open Graph tags and noindex", () => {
   const html = injectPayShareMeta(readFileSync("index.html", "utf8"), buildPayShareMeta(SHORT, "Bishop Racing LLC"));
   assert.match(html, /<title>Invoice from Bishop Racing LLC<\/title>/);
   assert.match(html, /property="og:title" content="Invoice from Bishop Racing LLC"/);
-  assert.match(html, /property="og:image" content="https:\/\/stayblz-app.com\/images\/og-pay.png"/);
+  assert.match(html, /property="og:image" content="https:\/\/stayblz-app.com\/api\/og\/pay\/k7Qm2nX9pL4vR8wY3tZ1uA"/);
+  assert.match(html, /property="og:url" content="https:\/\/stayblz-app.com\/pay\/k7Qm2nX9pL4vR8wY3tZ1uA"/);
   assert.match(html, /property="og:image:width" content="1200"/);
   assert.match(html, /property="og:image:height" content="630"/);
   assert.match(html, /name="twitter:card" content="summary_large_image"/);
   assert.match(html, /name="robots" content="noindex, nofollow"/);
-  assert.doesNotMatch(html, /Joe Jones|\$10\.00|Day rate/);
+  assert.doesNotMatch(html, /Joe Jones|Day rate/);
 });
 
-test("social crawlers requesting a pay link get the Open Graph share document", () => {
+test("the frontend crawler rewrite and middleware both point at the personalized card", () => {
   const crawler = config().rewrites.find(
     (rewrite) => rewrite.source.startsWith("/pay/:token") && rewrite.has?.some((rule) => rule.key === "user-agent"),
   );
   assert.ok(crawler, "crawler rewrite for /pay/:token is missing");
-  assert.equal(crawler.destination, "https://api.stayblz-app.com/api/share/pay/:token");
-  assert.equal(destinationFor(`/pay/${SHORT}`, FACEBOOK), `https://api.stayblz-app.com/api/share/pay/${SHORT}`);
-  assert.equal(destinationFor(`/pay/${LEGACY}`, WHATSAPP), `https://api.stayblz-app.com/api/share/pay/${LEGACY}`);
-  assert.equal(destinationFor(`/pay/${SHORT}`, "Applebot/0.1"), `https://api.stayblz-app.com/api/share/pay/${SHORT}`);
+  assert.equal(crawler.destination, "/api/og/pay-share/:token");
+  assert.equal(destinationFor(`/pay/${SHORT}`, FACEBOOK), `/api/og/pay-share/${SHORT}`);
+  assert.equal(destinationFor(`/pay/${LEGACY}`, WHATSAPP), `/api/og/pay-share/${LEGACY}`);
+  assert.equal(destinationFor(`/pay/${SHORT}`, "Applebot/0.1"), `/api/og/pay-share/${SHORT}`);
+  const share = payShareHtml(SHORT, parsePayPreview({ barnName: "Supreme Q Racing", amountDueCents: 116000, invoiceNumber: "SQR-0003" }));
+  assert.match(share, /property="og:image" content="https:\/\/stayblz-app.com\/api\/og\/pay\/k7Qm2nX9pL4vR8wY3tZ1uA"/);
+  assert.match(share, /property="og:url" content="https:\/\/stayblz-app.com\/pay\/k7Qm2nX9pL4vR8wY3tZ1uA"/);
+  assert.match(share, /name="robots" content="noindex, nofollow"/);
+  assert.match(share, /Invoice SQR-0003 from Supreme Q Racing/);
+  assert.doesNotMatch(share, /api\.stayblz-app\.com\/api\/share\/pay/);
 });
 
 test("people opening a pay link still get the app shell, including iMessage Safari", () => {
@@ -95,16 +123,30 @@ test("pay middleware injects preview tags for every visitor, because iMessage do
   assert.match(source, /"\/pay\/:token"/);
   assert.match(source, /loadPayPreview/);
   assert.match(source, /injectPayShareMeta/);
+  assert.match(source, /parsePayPreview/);
   assert.match(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}\/preview/);
   assert.doesNotMatch(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}`/);
 });
 
-test("the pay preview image is a 1200 by 630 PNG, and robots allow crawlers to read /pay/", () => {
+test("the pay card endpoint reads preview only and ignores query text", () => {
+  const image = readFileSync("api/og/pay/[token].ts", "utf8");
+  const share = readFileSync("api/og/pay-share/[token].ts", "utf8");
+  for (const source of [image, share]) {
+    assert.match(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}\/preview/);
+    assert.doesNotMatch(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}`/);
+    assert.doesNotMatch(source, /searchParams/);
+    assert.match(source, /isPayToken/);
+  }
+  assert.match(image, /renderPayCardPng/);
+});
+
+test("the pay preview image is a 1200 by 630 PNG, and robots allow crawlers to read /pay/ and /api/og/", () => {
   const png = readFileSync("public/images/og-pay.png");
   assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 630);
   const robots = readFileSync("public/robots.txt", "utf8");
   assert.match(robots, /Allow: \/pay\//);
+  assert.match(robots, /Allow: \/api\/og\//);
   assert.doesNotMatch(robots, /Disallow: \/pay\//);
 });
