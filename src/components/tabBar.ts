@@ -4,7 +4,6 @@ export type TabId =
   | "dashboard"
   | "entries"
   | "claim"
-  | "ai"
   | "horses"
   | "nominations"
   | "feeds"
@@ -34,7 +33,6 @@ export const TAB_DESTINATIONS: TabDestination[] = [
   { id: "dashboard", to: "/dashboard", label: "Overview", name: "Dashboard" },
   { id: "entries", to: "/stayblz-data", label: "Entries", name: "Entries & Results" },
   { id: "claim", to: "/claim-game", label: "Claim", name: "Claim Game" },
-  { id: "ai", to: "/ai", label: "AI", name: "Stayblz AI" },
   { id: "horses", to: "/account/horses", label: "Horses", name: "My horses" },
   { id: "nominations", to: "/nominations", label: "Stakes", name: "Nominations", nominations: true },
   { id: "feeds", to: "/community", label: "Community", name: "Community" },

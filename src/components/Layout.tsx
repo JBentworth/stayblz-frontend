@@ -55,7 +55,6 @@ import { holdRouteReady, markRouteReady, whenRouteReady } from "../routeReady";
 import { noteNavigationIntent } from "../lazyPages";
 import { preloadForPath } from "../routePreload";
 import { prefetchRouteData } from "../routeDataPrefetch";
-import StayblzAiIcon from "../ai/StayblzAiIcon";
 import AiDrawer from "../ai/AiDrawer";
 import StayblzAiOrb from "../ai/StayblzAiOrb";
 import BackButton from "./ui/BackButton";
@@ -148,7 +147,6 @@ const ChallengeIcon = () => (
     <path d="M10 14h4v3a2 2 0 0 1-4 0v-3z" />
   </svg>
 );
-const AiIcon = () => <StayblzAiIcon size={28} />;
 const AuctionIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M6 3h9a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z" />
@@ -314,7 +312,6 @@ const GROUPS = [
       { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon /> },
       { to: "/challenge", label: "Racing Challenge", icon: <ChallengeIcon /> },
-      { to: "/ai", label: "Stayblz AI", icon: <StayblzAiIcon /> },
     ],
   },
   {
@@ -355,7 +352,6 @@ const TAB_ICONS: Record<TabId, ReactNode> = {
   dashboard: <DashboardIcon />,
   entries: <DataIcon />,
   claim: <ClaimIcon />,
-  ai: <AiIcon />,
   horses: <HorseIcon />,
   nominations: <NomIcon />,
   feeds: <FeedIcon />,
