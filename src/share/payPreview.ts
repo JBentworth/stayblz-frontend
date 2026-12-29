@@ -1,8 +1,13 @@
 /**
  * Safe fields for a pay-link preview. The backend may send only barnName today.
- * amountDueCents, invoiceNumber, dueOn, and status are optional and ignored when
- * missing or malformed. Client name, email, and line items are never copied.
+ * amountDueCents, invoiceNumber, dueOn, status, and message are optional and
+ * ignored when missing or malformed. Client name, email, and line items are
+ * never copied. An absent message uses the default thank-you line. An empty
+ * message hides that line.
  */
+
+export const PAY_PREVIEW_MESSAGE_DEFAULT = "Thank you for your business.";
+export const PAY_PREVIEW_MESSAGE_MAX = 80;
 
 export type PayPreview = {
   barnName: string | null;
@@ -10,6 +15,8 @@ export type PayPreview = {
   invoiceNumber: string | null;
   dueOn: string | null;
   status: string | null;
+  /** Null hides the line. */
+  message: string | null;
 };
 
 const EMPTY: PayPreview = {
@@ -18,6 +25,7 @@ const EMPTY: PayPreview = {
   invoiceNumber: null,
   dueOn: null,
   status: null,
+  message: PAY_PREVIEW_MESSAGE_DEFAULT,
 };
 
 const STATUSES = new Set(["draft", "open", "overdue", "paid", "void", "cancelled", "canceled"]);
@@ -55,6 +63,14 @@ function cleanStatus(value: unknown): string | null {
   return STATUSES.has(status) ? status : null;
 }
 
+function cleanMessage(body: Record<string, unknown>): string | null {
+  if (!("message" in body) || body.message == null) return PAY_PREVIEW_MESSAGE_DEFAULT;
+  if (typeof body.message !== "string") return PAY_PREVIEW_MESSAGE_DEFAULT;
+  const text = body.message.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  return text.slice(0, PAY_PREVIEW_MESSAGE_MAX);
+}
+
 function cleanInvoiceNumber(value: unknown): string | null {
   const text = cleanText(value, 24);
   if (!text) return null;
@@ -72,6 +88,7 @@ export function parsePayPreview(raw: unknown): PayPreview {
     invoiceNumber: cleanInvoiceNumber(body.invoiceNumber),
     dueOn: cleanDueOn(body.dueOn),
     status: cleanStatus(body.status),
+    message: cleanMessage(body),
   };
 }
 
@@ -93,16 +110,9 @@ export function formatPayDueOn(dueOn: string): string {
   return `${month} ${Number(match[3])}, ${match[1]}`;
 }
 
-export function payStatusLabel(status: string | null, dueOn: string | null, today = new Date()): string | null {
-  if (status === "paid") return "Paid";
-  if (status === "void" || status === "cancelled" || status === "canceled") return "Cancelled";
-  if (status === "overdue") return "Overdue";
-  if (dueOn && status !== "paid") {
-    const due = Date.parse(`${dueOn}T23:59:59Z`);
-    if (Number.isFinite(due) && due < today.getTime() && status !== "draft") return "Overdue";
-  }
-  if (status === "open" || status === "draft") return null;
-  return null;
+/** Public previews stay cacheable, so they show Paid and never Overdue. */
+export function payStatusLabel(status: string | null): string | null {
+  return status === "paid" ? "Paid" : null;
 }
 
 export function payBalanceLabel(preview: PayPreview): string {

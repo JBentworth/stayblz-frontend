@@ -27,7 +27,6 @@ const ACCENT = "#0d9f74";
 const ACCENT_2 = "#3b6cf6";
 const ACCENT_TEXT = "#0b7d5c";
 const LINE = "rgba(15,23,42,0.10)";
-const DANGER = "#e11d48";
 
 const el = React.createElement;
 
@@ -117,14 +116,21 @@ function clipName(name: string): string {
 }
 
 function emptyPreview(): PayPreview {
-  return { barnName: null, amountDueCents: null, invoiceNumber: null, dueOn: null, status: null };
+  return {
+    barnName: null,
+    amountDueCents: null,
+    invoiceNumber: null,
+    dueOn: null,
+    status: null,
+    message: "Thank you for your business.",
+  };
 }
 
 function cardElement(preview: PayPreview, loaded: Fonts, crest: string | null) {
   const barn = preview.barnName ? clipName(preview.barnName) : "Stayblz invoice";
   const amount = payDisplayAmount(preview);
   const due = preview.dueOn ? formatPayDueOn(preview.dueOn) : null;
-  const status = payStatusLabel(preview.status, preview.dueOn);
+  const status = payStatusLabel(preview.status);
   const invoice = preview.invoiceNumber ? `Invoice ${preview.invoiceNumber}` : "Invoice";
   const balance = payBalanceLabel(preview);
   const heroIsAmount = Boolean(amount);
@@ -238,7 +244,7 @@ function cardElement(preview: PayPreview, loaded: Fonts, crest: string | null) {
           : null,
         status
           ? text(status, {
-              color: status === "Overdue" ? DANGER : ACCENT_TEXT,
+              color: ACCENT_TEXT,
               fontSize: 22,
               fontWeight: 700,
               marginLeft: 22,
@@ -260,6 +266,25 @@ function cardElement(preview: PayPreview, loaded: Fonts, crest: string | null) {
             }, loaded, 800),
           )
         : el("div", { style: { display: "flex", height: 18 } }),
+      preview.message
+        ? el(
+            "div",
+            {
+              style: {
+                display: "flex",
+                width: 1040,
+                marginTop: 18,
+              },
+            },
+            text(preview.message, {
+              color: TEXT_2,
+              fontSize: 24,
+              fontWeight: 600,
+              lineHeight: 1.3,
+              width: 1040,
+            }, loaded, 600),
+          )
+        : null,
       el(
         "div",
         {

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildPayShareMeta, injectPayShareMeta, isPayToken, payShareHtml, payShareTitle } from "../src/share/payOg.ts";
-import { parsePayPreview } from "../src/share/payPreview.ts";
+import { parsePayPreview, payStatusLabel, PAY_PREVIEW_MESSAGE_DEFAULT } from "../src/share/payPreview.ts";
+import { payShareDescription } from "../src/share/payOg.ts";
 
 type Rewrite = {
   source: string;
@@ -71,7 +72,29 @@ test("the pay preview title names the barn and keeps the client and lines out", 
   assert.equal(meta.description, "$1,160.00 due Jun 1, 2027.");
   assert.equal(meta.image, `https://stayblz-app.com/api/og/pay/${SHORT}`);
   assert.equal(meta.url, `https://stayblz-app.com/pay/${SHORT}`);
-  assert.doesNotMatch(JSON.stringify(meta), /Joe Jones|Day rate/);
+  assert.doesNotMatch(JSON.stringify(meta), /Joe Jones|Day rate|Overdue|overdue/);
+});
+
+test("share text and status keep Paid and never say Overdue, even after the due date", () => {
+  const overdue = parsePayPreview({
+    barnName: "Supreme Q Racing",
+    invoiceNumber: "SQR-0003",
+    amountDueCents: 116000,
+    dueOn: "2026-06-01",
+    status: "overdue",
+  });
+  assert.equal(payStatusLabel(overdue.status), null);
+  assert.equal(payShareDescription(overdue), "$1,160.00 due Jun 1, 2026.");
+  assert.doesNotMatch(payShareDescription(overdue), /overdue/i);
+  const paid = parsePayPreview({
+    barnName: "Supreme Q Racing",
+    invoiceNumber: "SQR-0003",
+    amountDueCents: 0,
+    dueOn: "2026-06-01",
+    status: "paid",
+  });
+  assert.equal(payStatusLabel(paid.status), "Paid");
+  assert.equal(payShareDescription(paid), "Paid. Invoice was due Jun 1, 2026.");
 });
 
 test("missing optional preview fields degrade to the barn name only", () => {
@@ -80,6 +103,19 @@ test("missing optional preview fields degrade to the barn name only", () => {
   assert.equal(meta.title, "Invoice from Supreme Q Racing");
   assert.equal(meta.description, "View this invoice on Stayblz.");
   assert.equal(meta.image, `https://stayblz-app.com/api/og/pay/${SHORT}`);
+  assert.equal(preview.message, PAY_PREVIEW_MESSAGE_DEFAULT);
+});
+
+test("preview message defaults, hides on empty, and clips at 80 characters", () => {
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing" }).message, "Thank you for your business.");
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing", message: "" }).message, null);
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing", message: "   " }).message, null);
+  const custom = "Please pay by the due date. Thank you for boarding with us this month.";
+  assert.equal(custom.length <= 80, true);
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing", message: custom }).message, custom);
+  const long = `${"A".repeat(90)}`;
+  assert.equal(parsePayPreview({ barnName: "Supreme Q Racing", message: long }).message, "A".repeat(80));
+  assert.doesNotMatch(JSON.stringify(buildPayShareMeta(SHORT, parsePayPreview({ barnName: "Supreme Q Racing", message: custom }))), /Joe Jones/);
 });
 
 test("crawler HTML for a pay link includes Open Graph tags and noindex", () => {

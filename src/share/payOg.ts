@@ -11,7 +11,6 @@ import {
   formatPayAmount,
   formatPayDueOn,
   parsePayPreview,
-  payStatusLabel,
   type PayPreview,
 } from "./payPreview";
 
@@ -41,9 +40,7 @@ export function payShareDescription(preview: PayPreview | string | null | undefi
   const amount =
     parsed.status === "paid" ? formatPayAmount(0) : parsed.amountDueCents != null ? formatPayAmount(parsed.amountDueCents) : null;
   const due = parsed.dueOn ? formatPayDueOn(parsed.dueOn) : null;
-  const status = payStatusLabel(parsed.status, parsed.dueOn);
   if (parsed.status === "paid") return due ? `Paid. Invoice was due ${due}.` : "This invoice is paid.";
-  if (amount && due && status === "Overdue") return `${amount} overdue. Due ${due}.`;
   if (amount && due) return `${amount} due ${due}.`;
   if (amount) return `${amount} due.`;
   if (due) return `Due ${due}. View this invoice on Stayblz.`;
