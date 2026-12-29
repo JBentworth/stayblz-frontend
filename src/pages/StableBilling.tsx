@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../workspace";
 import SectionNav from "../components/SectionNav";
@@ -21,7 +21,7 @@ import QuickbooksImportEntry from "../components/billing/stable/QuickbooksImport
 import { QB_IMPORT_PATH } from "../components/billing/stable/quickbooksImportPreview";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
-import { useFeatureGate, useFeatures } from "../features/flags";
+import { loadLiveFeatures, useFeatureGate, useFeatures } from "../features/flags";
 import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
 
@@ -80,10 +80,23 @@ function barnOfficeTitle(pathname: string) {
 }
 
 function ImportRoute() {
-  const { flags, ready } = useFeatureGate();
-  if (!ready) return <p className="bl-muted" role="status">Loading Barn Office…</p>;
-  if (!flags.quickbooksImport) return <Navigate to="/workspace/billing" replace />;
-  return <QuickbooksImport />;
+  const flags = useFeatures();
+  const [liveReady, setLiveReady] = useState(false);
+  const [liveOn, setLiveOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadLiveFeatures().then((next) => {
+      if (!live) return;
+      setLiveOn(next.quickbooksImport);
+      setLiveReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (flags.quickbooksImport || liveOn) return <QuickbooksImport />;
+  if (!liveReady) return <p className="bl-muted" role="status">Loading Barn Office…</p>;
+  return <Navigate to="/workspace/billing" replace />;
 }
 
 function OverviewIndex({
@@ -105,10 +118,12 @@ function OverviewIndex({
 }) {
   const { hash } = useLocation();
   if (hash === "#quickbooks") return <Navigate to={QB_IMPORT_PATH} replace />;
+  const noInvoicesYet = !!data && (data.invoices?.open ?? 0) === 0 && (data.invoices?.drafts ?? 0) === 0;
   return (
     <>
+      {quickbooksImport && noInvoicesYet ? <QuickbooksImportEntry /> : null}
       {data ? <FinanceDashboard data={data} /> : !overviewError ? <BooksSkeleton /> : null}
-      {quickbooksImport ? <QuickbooksImportEntry /> : null}
+      {quickbooksImport && !noInvoicesYet ? <QuickbooksImportEntry /> : null}
       <details className="bl-card gx-glass">
         <summary>Setup checklist</summary>
         <ConnectReadinessCard role={role} fallbackMerchant={merchant} fallbackReady={fallbackReady} />

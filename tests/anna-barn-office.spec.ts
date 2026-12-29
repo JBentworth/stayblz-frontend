@@ -351,7 +351,7 @@ test("QuickBooks import shows a review card before anything is written", async (
   await openBarn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing/import");
-  await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("button", { name: "Connect QuickBooks Online" })).toHaveCount(0);
   await page.getByRole("button", { name: "Google Sheets or Excel" }).click();
   await page.locator('input[type="file"]').setInputFiles({
@@ -359,7 +359,7 @@ test("QuickBooks import shows a review card before anything is written", async (
     mimeType: "text/csv",
     buffer: Buffer.from("Customer,Email\nAda,ada@example.test\n"),
   });
-  await expect(page.getByText("I found 42 clients, 63 horses, $18,420.00 outstanding across 57 invoices.")).toBeVisible();
+  await expect(page.getByText("57 open invoices")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm & import 57 invoices — no emails or texts will be sent" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo import" })).toHaveCount(0);

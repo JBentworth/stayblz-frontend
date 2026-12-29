@@ -3,14 +3,19 @@ import test from "node:test";
 import {
   canConfirmImport,
   confirmImportLabel,
+  fileMoneyFromText,
   fileOpenTotalFromText,
   headerMappingFromPreview,
   invoiceCounts,
+  invoiceReportWithNoInvoices,
   isQuickbooksSetupMessage,
   listedInvoices,
   missingMoneyWarning,
   parseSkippedRows,
   pastePreviewBody,
+  previewBalanceMessage,
+  previewSummaryLine,
+  readableImportDate,
   readQuickbooksPreview,
 } from "../src/components/billing/stable/quickbooksImportPreview.ts";
 
@@ -164,4 +169,110 @@ test("backend reconciliation is used when the preview sends it", () => {
   assert.equal(preview.reconciliation.matches, false);
   assert.equal(preview.invoices[0]?.invoiceNumber, "SB-1");
   assert.match(missingMoneyWarning(preview), /\$2,400\.50 would be left out/);
+});
+
+const sampleNothing = `Sample Test Barn,,,,,
+Open Invoices Report,,,,,
+,,,,,
+,Date,Transaction type,Num,Due date,Open balance
+ZZ Test Client One,,,,,
+,11/01/2026,Payment,TEST-9100,,100.00
+Total for ZZ Test Client One,,,,,$100.00
+TOTAL,,,,,$100.00
+`;
+
+const sampleOpenInvoices = `Sample Test Barn,,,,
+Open Invoices Report,,,,
+"As of December 29, 2026",,,,
+,,,,
+,Date,Transaction type,Num,Due date,Open balance
+ZZ Test Client One,,,,,
+,11/01/2026,Invoice,TEST-9001,12/01/2026,"1,250.00"
+,12/01/2026,Invoice,TEST-9002,12/31/2026,800.00
+Total for ZZ Test Client One,,,,,"$2,050.00"
+ZZ Test Client Two,,,,,
+,11/15/2026,Invoice,TEST-9003,12/15/2026,450.50
+Total for ZZ Test Client Two,,,,,$450.50
+TOTAL,,,,,"$2,500.50"
+`;
+
+test("QuickBooks report totals skip group totals and keep payments out of the invoice sum", () => {
+  assert.equal(fileOpenTotalFromText(sampleOpenInvoices), 250050);
+  assert.deepEqual(fileMoneyFromText(sampleNothing), {
+    invoiceTotalCents: 0,
+    paymentCreditCents: 10000,
+    paymentCreditCount: 1,
+  });
+});
+
+test("a payment-only invoice report never shows a matching balance and does not offer a client import", () => {
+  const preview = readQuickbooksPreview(
+    {
+      batchId: "b3333333-3333-4333-8333-333333333333",
+      summary: "I found 1 clients, 0 horses, $0.00 outstanding across 0 invoices. 1 unsupported rows were kept in the skipped list.",
+      preview: {
+        clients: [{ name: "ZZ Test Client One" }],
+        horses: [],
+        invoices: [],
+        skipped: ["Row 6: payment TEST-9100 for ZZ Test Client One was left out of the invoice import."],
+        headers: ["Date", "Transaction type", "Num", "Due date", "Open balance"],
+        mapping: { issuedOn: "Date", invoiceNumber: "Num", dueOn: "Due date", openBalance: "Open balance" },
+      },
+      reconciliation: { fileTotalCents: 10000, importTotalCents: 0, skippedTotalCents: 10000, matches: true },
+    },
+    sampleNothing,
+  );
+  assert.ok(preview);
+  assert.equal(preview.reconciliation.matches, false);
+  assert.equal(invoiceReportWithNoInvoices(preview), true);
+  assert.equal(canConfirmImport(preview), false);
+  assert.equal(confirmImportLabel(preview), "Choose another file");
+  const message = previewBalanceMessage(preview);
+  assert.equal(message?.tone, "warn");
+  assert.match(message?.text ?? "", /payments or credits/);
+  assert.doesNotMatch(message?.text ?? "", /still owed/);
+  assert.doesNotMatch(message?.text ?? "", /matches the file/);
+  assert.equal(previewSummaryLine(preview), "1 client · 1 row needs attention");
+});
+
+test("a matching open-invoice report can show the match message", () => {
+  const preview = readQuickbooksPreview(
+    {
+      batchId: "b1111111-1111-4111-8111-111111111111",
+      preview: {
+        clients: [{ name: "ZZ Test Client One" }, { name: "ZZ Test Client Two" }],
+        horses: [],
+        invoices: [
+          { number: "TEST-9001", clientName: "ZZ Test Client One", issuedOn: "2026-11-01", dueOn: "2026-12-01", balanceCents: 125000, status: "open" },
+          { number: "TEST-9002", clientName: "ZZ Test Client One", issuedOn: "2026-12-01", dueOn: "2026-12-31", balanceCents: 80000, status: "open" },
+          { number: "TEST-9003", clientName: "ZZ Test Client Two", issuedOn: "2026-11-15", dueOn: "2026-12-15", balanceCents: 45050, status: "open" },
+        ],
+        headers: ["Date", "Transaction type", "Num", "Due date", "Open balance"],
+      },
+    },
+    sampleOpenInvoices,
+  );
+  assert.ok(preview);
+  assert.equal(preview.reconciliation.fileTotalCents, 250050);
+  assert.equal(preview.reconciliation.matches, true);
+  assert.equal(previewBalanceMessage(preview)?.tone, "ok");
+  assert.equal(previewSummaryLine(preview), "3 open invoices · $2,500.50 · 2 clients");
+  assert.equal(readableImportDate("2026-12-01"), "Dec 1, 2026");
+});
+
+test("a customer contact list with no invoices can still be imported", () => {
+  const preview = readQuickbooksPreview({
+    batchId: "b4444444-4444-4444-8444-444444444444",
+    preview: {
+      clients: [{ name: "Ada Archer" }],
+      horses: [],
+      invoices: [],
+      headers: ["Customer", "Email", "Phone"],
+      mapping: { clientName: "Customer", email: "Email", phone: "Phone" },
+    },
+  });
+  assert.ok(preview);
+  assert.equal(invoiceReportWithNoInvoices(preview), false);
+  assert.equal(canConfirmImport(preview), true);
+  assert.equal(confirmImportLabel(preview), "Confirm & import clients — no emails or texts will be sent");
 });
