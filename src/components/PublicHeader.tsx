@@ -26,10 +26,13 @@ export function PublicAmbient() {
  */
 export default function PublicHeader({
   onAuth,
+  compact = false,
 }: {
   onAuth?: (mode: "login" | "signup") => void;
   /** Kept for older callers: every public page now follows the theme and shows the switch. */
   themeButton?: boolean;
+  /** Pay links: logo, theme, and Log in only. No Updates, FAQ, or Sign up. */
+  compact?: boolean;
 }) {
   const { user } = useAuth();
   const [theme, toggleTheme] = useTheme();
@@ -40,10 +43,16 @@ export default function PublicHeader({
     if (onAuth) onAuth(mode);
     else {
       const wanted = `${pathname}${search}`;
-      const destination = /^\/p\/[A-Za-z0-9_-]{1,80}$/.test(pathname) && allowedDestination(wanted) ? wanted : undefined;
+      const payHere = compact && /^\/pay\/(?:[0-9a-f]{64}|[A-Za-z0-9_-]{22})$/.test(pathname) && allowedDestination(pathname);
+      const destination = payHere
+        ? pathname
+        : /^\/p\/[A-Za-z0-9_-]{1,80}$/.test(pathname) && allowedDestination(wanted)
+          ? wanted
+          : undefined;
+      const intent = payHere ? "pay this bill" : destination ? "read a shared post" : undefined;
       navigate(
         { pathname: mode === "signup" ? "/signup" : "/login", search: attributionSearch(search) },
-        { state: { destination, intent: destination ? "read a shared post" : undefined } },
+        { state: { destination, intent } },
       );
     }
   }
@@ -75,26 +84,34 @@ export default function PublicHeader({
             </em>
           </button>
           <nav className="ld-header-account pg-nav" aria-label="Public navigation">
-            <Link className="pg-link pg-hide-sm" to="/updates" aria-current={here("/updates")}>
-              Updates
-            </Link>
-            <Link className="pg-link pg-hide-xs" to="/faq" aria-current={here("/faq")}>
-              FAQ
-            </Link>
+            {compact ? null : (
+              <>
+                <Link className="pg-link pg-hide-sm" to="/updates" aria-current={here("/updates")}>
+                  Updates
+                </Link>
+                <Link className="pg-link pg-hide-xs" to="/faq" aria-current={here("/faq")}>
+                  FAQ
+                </Link>
+              </>
+            )}
             <ThemeSwitch className="pg-theme" />
             {user ? (
-              <Link className="ld-button ld-button-gold pg-primary ld-header-continue" to="/dashboard" aria-label="Continue to dashboard">
-                <span className="pg-hide-sm">Continue to dashboard</span>
-                <span className="pg-only-sm">Dashboard</span>
-              </Link>
+              compact ? null : (
+                <Link className="ld-button ld-button-gold pg-primary ld-header-continue" to="/dashboard" aria-label="Continue to dashboard">
+                  <span className="pg-hide-sm">Continue to dashboard</span>
+                  <span className="pg-only-sm">Dashboard</span>
+                </Link>
+              )
             ) : (
               <>
                 <button type="button" className="pg-link" onClick={() => openAccount("login")}>
                   Log in
                 </button>
-                <button type="button" className="ld-button ld-button-gold pg-primary" onClick={() => openAccount("signup")}>
-                  Sign up
-                </button>
+                {compact ? null : (
+                  <button type="button" className="ld-button ld-button-gold pg-primary" onClick={() => openAccount("signup")}>
+                    Sign up
+                  </button>
+                )}
               </>
             )}
           </nav>

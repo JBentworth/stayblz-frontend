@@ -1228,6 +1228,25 @@
     font-size: 26px;
   }
 }
+.bl-pay-invite {
+  margin: 4px auto 0;
+  max-width: 46ch;
+  text-align: center;
+  color: var(--gx-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bl-pay-invite a {
+  color: var(--gx-accent-text, #0b7d5c);
+  padding-block: 10px;
+  margin-block: -10px;
+}
+.bl-pay-invite a:hover {
+  text-decoration: underline;
+}
+.bl-done .bl-pay-invite {
+  margin-top: 2px;
+}
 
 /* Compact buttons on billing pages (the shared .btn is full width); the main Pay button and plan cards stay wide. */
 .bl-page .btn {
