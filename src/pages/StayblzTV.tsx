@@ -692,7 +692,7 @@ export default function StayblzTV() {
   }
   const backLabel = live ? "Back to live" : "Close replay";
 
-  const showTodayCard = live && !watching && current && current.id !== FEATURED;
+  const showTodayCard = Boolean(current && current.id !== FEATURED && !watching);
   const liveSideCompact = live && !watching && !preview;
 
   return (
@@ -916,7 +916,7 @@ export default function StayblzTV() {
           )}
           {live && current && current.id !== FEATURED && (
             <p className="tvg-side-time">
-              {current.track ?? current.name}
+              {[current.name, current.track].filter((part, index, all) => part && all.indexOf(part) === index).join(" · ")}
               {current.viewers !== null && <> · {watchers(current.viewers)}</>}
             </p>
           )}
@@ -965,7 +965,9 @@ export default function StayblzTV() {
           ) : (
             sources.length <= 1 && (live || upcoming) && !(live && current && current.id !== FEATURED) && (
               <p className="tvg-side-note">
-                The field for this race will appear here when it's published.
+                {/talking horses|preview show|analysis/i.test(`${status?.title ?? ""} ${current?.title ?? ""} ${current?.name ?? ""}`)
+                  ? "This is a talk show, so there is no race field."
+                  : "The field for this race will appear here when it's published."}
               </p>
             )
           )}
@@ -1144,7 +1146,7 @@ export default function StayblzTV() {
         </section>
       )}
 
-      {tab === "live" && !!(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+      {tab === "live" && !live && !!(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
         <section className="tvg-replays gx-glass" aria-labelledby="tvg-soon-title">
           <header className="tvg-section-head">
             <div>
