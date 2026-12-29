@@ -692,7 +692,7 @@ export default function StayblzTV() {
   }
   const backLabel = live ? "Back to live" : "Close replay";
 
-  const showTodayCard = live && !watching && current && current.id !== FEATURED;
+  const showTodayCard = Boolean(live && current && current.id !== FEATURED && !watching);
   const liveSideCompact = live && !watching && !preview;
 
   return (
@@ -909,14 +909,14 @@ export default function StayblzTV() {
           <div className="tvg-side-head">
             <span className="tvg-label">{live ? (current?.track || current?.name || "On air") : "Up next"}</span>
           </div>
-          {live ? null : (
-            <h2 className="tvg-now">{status?.title ?? "Next broadcast"}</h2>
+          {live || tab !== "live" ? null : (
+            <p className="tvg-side-time">{status?.upcoming?.channelName || status?.title || "Next broadcast"}</p>
           )}
           </>
           )}
           {live && current && current.id !== FEATURED && (
             <p className="tvg-side-time">
-              {current.track ?? current.name}
+              {[current.name, current.track].filter((part, index, all) => part && all.indexOf(part) === index).join(" · ")}
               {current.viewers !== null && <> · {watchers(current.viewers)}</>}
             </p>
           )}
@@ -965,7 +965,9 @@ export default function StayblzTV() {
           ) : (
             sources.length <= 1 && (live || upcoming) && !(live && current && current.id !== FEATURED) && (
               <p className="tvg-side-note">
-                The field for this race will appear here when it's published.
+                {/talking horses|preview show/i.test(`${status?.title ?? ""} ${current?.title ?? ""} ${current?.name ?? ""}`)
+                  ? "This is a talk show, so there is no race field."
+                  : "The field for this race will appear here when it's published."}
               </p>
             )
           )}

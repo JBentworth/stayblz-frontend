@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 
 const SendHorseSheet = lazy(() => import("../handoff/SendHorseSheet"));
 const OwnerHandoffs = lazy(() => import("../handoff/OwnerHandoffs"));
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
 import { CommunityFollowPrompt } from "../components/racing/FollowPrompt";
@@ -75,6 +75,8 @@ export type BarnContext = {
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile({ profileId, barn }: { profileId?: string; barn?: BarnContext } = {}) {
   const { id: routeId = "" } = useParams();
+  const [profileParams] = useSearchParams();
+  const publicView = profileParams.get("view") === "public";
   const id = profileId || routeId;
   const flags = useFeatures();
   const { user } = useAuth();
@@ -202,7 +204,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     ["In foal to", horse.inFoalTo || ""],
     ["Cover date", horse.coverDate || ""],
   ].filter(([, v]) => v) as [string, string][];
-  const showOwnerTools = ownerActions && (horse.mine || (flags.ownershipStates && horse.careAccess === "provider"));
+  const showOwnerTools = !publicView && ownerActions && (horse.mine || (flags.ownershipStates && horse.careAccess === "provider"));
   const listedBy = (
     <>
       <div className="cm-owner">
