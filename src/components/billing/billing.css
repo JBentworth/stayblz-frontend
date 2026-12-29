@@ -1887,6 +1887,127 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   }
 }
 
+/* SB-124: from 360px through tablet, the invoices table is wider than the card, so STATUS sits
+   off the right edge and invoice numbers wrap. Each invoice becomes a labelled block instead.
+   Desktop keeps the six-column table. */
+.bl-invoices td:first-child a,
+.bl-invoices td[data-label="Due"],
+.bl-invoices td[data-label="Total"],
+.bl-invoices td[data-label="Balance"] {
+  white-space: nowrap;
+}
+@media screen and (max-width: 900px) {
+  .bl-invoices-wrap {
+    overflow-x: visible;
+  }
+  .bl-invoices,
+  .bl-invoices tbody,
+  .bl-invoices tr,
+  .bl-invoices td {
+    display: block;
+    width: auto;
+  }
+  .bl-invoices thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .bl-invoices tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gx-border);
+  }
+  .bl-invoices tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .bl-invoices tbody tr.is-flag {
+    background: color-mix(in srgb, var(--gx-danger) 6%, transparent);
+    border-radius: 10px;
+    padding: 8px;
+  }
+  .bl-invoices tbody tr.is-flag td {
+    background: transparent;
+  }
+  .bl-invoices td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .bl-invoices td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .bl-invoices td[data-label="Status"] {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+  }
+  .bl-invoices td[data-label="Client"] {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+  .bl-invoices td[data-label="Due"] {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    text-align: right;
+  }
+  .bl-invoices td[data-label="Total"] {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .bl-invoices td[data-label="Balance"] {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+    text-align: right;
+  }
+  .bl-invoices td.is-empty {
+    display: none;
+  }
+  .bl-invoices tbody tr:not(:has(td[data-label="Due"]:not(.is-empty))) td[data-label="Client"],
+  .bl-invoices tbody tr:not(:has(td[data-label="Balance"]:not(.is-empty))) td[data-label="Total"] {
+    grid-column: 1 / -1;
+  }
+  .bl-invoices td[data-label="Total"]::before,
+  .bl-invoices td[data-label="Balance"]::before {
+    content: attr(data-label);
+    margin-right: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gx-muted);
+  }
+  .bl-invoices .num {
+    text-align: right;
+  }
+  .bl-invoices td[data-label="Total"] {
+    text-align: left;
+  }
+}
+
+/* SB-126: the floating assistant sits over the right end of client row actions on narrow screens.
+   Keep those actions, including the last row, clear of the orb. The orb itself is unchanged. */
+@media (max-width: 900px) {
+  body:has(.ai-orb) .bl-page .bl-client-row {
+    padding-right: 72px;
+  }
+  body:has(.ai-orb) .bl-page .bl-list:has(.bl-client-row) {
+    padding-bottom: 72px;
+  }
+  body:has(.ai-orb) .bl-page .bl-invoices tbody tr {
+    padding-right: 72px;
+  }
+}
+
 /* SB-083: "Send invoice by text" when the client has no phone number. */
 .bl-invoice-actions .btn.is-no-phone:disabled {
   opacity: 0.5;
