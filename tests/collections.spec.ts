@@ -70,6 +70,12 @@ async function openCollections(page: Page) {
     }
     if (path === "/api/workspace/billing/collections/settings") return route.fulfill({ json: { settings: { ...board.settings, enabled: true } } });
     if (path === "/api/workspace/billing/collections") return route.fulfill({ json: board });
+    if (path === "/api/workspace/billing/clients/ada") {
+      return route.fulfill({ json: { client: { id: "ada", name: "Ada Owens", email: "ada@example.test", phone: "801-555-0100", company: "", notes: "", archived: false }, horses: [], invoices: [], charges: [], totals: { billed: 0, paid: 0, owed: 0, overdue: 0, lastPaidAt: null } } });
+    }
+    if (path === "/api/workspace/billing/collections/send") {
+      return route.fulfill({ json: { sent: true, delivered: true, channel: "email", deliveryNote: "Reminder emailed to the client.", sms: false } });
+    }
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto("/workspace/billing/invoices");
@@ -82,7 +88,7 @@ test("Collections shows aging, a mocked reminder, and autopilot", async ({ page 
   await expect(page.getByText("A balance is 46 days past due.")).toBeVisible();
   await page.getByRole("button", { name: "Draft reminder" }).click();
   await expect(page.getByRole("heading", { name: "Review before sending" })).toBeVisible();
-  await expect(page.getByLabel("Message")).toHaveValue(/\$1,000\.00/);
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue(/\$1,000\.00/);
   await expect(page.getByRole("heading", { name: "Autopilot" })).toBeVisible();
   async function show(name: string | RegExp) {
     await page.getByRole("heading", { name }).evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -103,4 +109,23 @@ test("Collections shows aging, a mocked reminder, and autopilot", async ({ page 
   await show("Autopilot");
   await expect(page.getByRole("button", { name: "Autopilot off" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-390.png" });
+});
+
+test("Collections asks before sending and includes confirm true", async ({ page }) => {
+  const sends: unknown[] = [];
+  await openCollections(page);
+  await page.route("**/api/workspace/billing/collections/send", async (route) => {
+    sends.push(route.request().postDataJSON?.() ?? {});
+    return route.fulfill({ json: { sent: true, delivered: true, channel: "email", deliveryNote: "Reminder emailed to the client.", sms: false } });
+  });
+  await page.getByRole("button", { name: "Draft reminder" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Email Ada Owens?");
+  await expect(ask).toContainText("ada@example.test");
+  expect(sends).toEqual([]);
+  await ask.getByRole("button", { name: "Send" }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(sends[0]).toMatchObject({ clientId: "ada", channel: "email", confirm: true });
+  await expect(page.getByRole("status")).toContainText("Reminder emailed to the client.");
 });

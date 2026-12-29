@@ -1,3 +1,17 @@
+# Barn Office invoice card readiness
+
+The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
+
+# Barn Office invoice detail cleanups
+
+The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.
+
+# Barn Office invoice email
+
+Before merge, main was 805d7259814ba836d623201f1a80612522e847f2. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Email invoice, Email reminder, or Resend receipt, and restores Collections send without a confirm step or `confirm: true`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #489.
+
+Rollback SHA: 805d7259814ba836d623201f1a80612522e847f2.
+
 # Message on shared invoice links
 
 Before this change, the card branch was add224fa. After a squash-merge, git revert <squash-sha> removes the Barn Office setting **Message on shared invoice links**. Pay preview cards stay. Payment logic is unchanged.
@@ -21,7 +35,6 @@ Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
 Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
 
 Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
-
 # Barn Office invoice import guide
 
 Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.
@@ -47,6 +60,12 @@ Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
 
+# Quiet owner invite on the public pay page
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet Join free invite. The dashboard My account check stays on `.gd-num`. Payment logic is unchanged. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+
 # SB-124 stacked invoice amounts and due label
 
 Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
@@ -65,6 +84,7 @@ Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-s
 
 
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
 
 # SB-110, SB-111, and SB-122 follow-up
 
@@ -96,11 +116,23 @@ Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
 
+# Pay card Edge deploy fix
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the unresolved `../../renderPayCard.js` import in `/api/og/pay/:token`, the renderer at `api/og/renderPayCard.ts`, the full Regular/Bold/ExtraBold font files, and the contiguous `/api/og/pay/` share-image string. Production deploys fail again at the Edge middleware check. Pay links, card design, and payment logic stay as they were on 36a5546f after the revert. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+
 # Wave 2 combined: barn office, race modal, and store screenshots
 
 This pull request holds #519, #520, and #518. Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Anna intro card, invoice header button, setup cards above KPIs, owner-invite client link, separate race stats dialog, AI Race Briefing launch button, barrier labels, and missing glass tokens on a direct login or stallion visit. No schema or production data change.
 
 Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Barn Office Overview, header, and invoice list
+
+Before merge, `main` was `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn billing header, cash-first Overview, and invoice list without search, URL filters, or draft names. QuickBooks import, invoice detail, the new invoice form, and Collections Autopilot stay as they were. No schema, flag, or production data change.
+
+Rollback SHA: `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`.
 
 # Store screenshot glass tokens, stallion location, and card spacing
 

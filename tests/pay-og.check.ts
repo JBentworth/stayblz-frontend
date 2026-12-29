@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { buildPayShareMeta, injectPayShareMeta, isPayToken, payShareHtml, payShareTitle } from "../src/share/payOg.ts";
 import { parsePayPreview, payStatusLabel, PAY_PREVIEW_MESSAGE_DEFAULT } from "../src/share/payPreview.ts";
@@ -218,6 +219,52 @@ test("the pay card endpoint reads preview only and ignores query text", () => {
     assert.match(source, /isPayToken/);
   }
   assert.match(image, /renderPayCardPng/);
+});
+
+test("pay card helpers stay unpublished, fonts sit beside the renderer, and middleware stays out of api/", () => {
+  const image = readFileSync("api/og/pay/[token].ts", "utf8");
+  const share = readFileSync("api/og/pay-share/[token].ts", "utf8");
+  const helper = readFileSync("api/og/_lib/renderPayCard.ts", "utf8");
+  const middleware = readFileSync("middleware.ts", "utf8");
+  const payOg = readFileSync("src/share/payOg.ts", "utf8");
+
+  assert.match(image, /from "\.\.\/_lib\/renderPayCard\.js"/);
+  assert.equal(existsSync(join(dirname("api/og/pay/[token].ts"), "../_lib/renderPayCard.ts")), true);
+  assert.equal(existsSync("api/og/renderPayCard.ts"), false);
+  assert.equal(existsSync("api/renderPayCard.ts"), false);
+  assert.doesNotMatch(image, /\.\.\/\.\.\/renderPayCard/);
+  assert.doesNotMatch(share, /renderPayCard/);
+  assert.doesNotMatch(share, /from ["'][^"']*api\//);
+  assert.doesNotMatch(middleware, /from ["'][^"']*api\//);
+  assert.doesNotMatch(middleware, /renderPayCard/);
+  assert.doesNotMatch(payOg, /\/api\/og\/pay\//);
+  assert.match(payOg, /\["https:\/\/stayblz-app.com", "api", "og", "pay", token\]\.join\("\/"\)/);
+  assert.doesNotMatch(helper, /node:fs/);
+  assert.doesNotMatch(helper, /new URL\(`\.\/fonts\/\$\{name\}`/);
+  assert.match(helper, /new URL\("\.\/fonts\/Archivo-SemiBold\.ttf", import\.meta\.url\)/);
+  assert.match(helper, /new URL\("\.\/fonts\/Archivo-Bold\.ttf", import\.meta\.url\)/);
+  assert.match(helper, /new URL\("\.\/fonts\/Archivo-ExtraBold\.ttf", import\.meta\.url\)/);
+  assert.doesNotMatch(helper, /Archivo-Regular/);
+
+  for (const font of ["Archivo-SemiBold.ttf", "Archivo-Bold.ttf", "Archivo-ExtraBold.ttf"]) {
+    assert.equal(existsSync(`api/og/_lib/fonts/${font}`), true, font);
+  }
+  assert.equal(existsSync("api/og/_lib/fonts/Archivo-Regular.ttf"), false);
+
+  const published = [
+    "api/og/pay/[token].ts",
+    "api/og/pay-share/[token].ts",
+    "api/og/post/[id]/[imageId].ts",
+  ];
+  for (const file of published) {
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/from "(\.[^"]+)"/g)) {
+      const resolved = join(dirname(file), match[1].replace(/\.js$/, ".ts"));
+      assert.equal(existsSync(resolved), true, `${file} -> ${match[1]}`);
+    }
+  }
+
+  assert.equal(existsSync("api/og/_lib/renderPayCard.ts"), true);
 });
 
 test("the pay preview image is a 1200 by 630 PNG, and robots allow crawlers to read /pay/ and /api/og/", () => {
