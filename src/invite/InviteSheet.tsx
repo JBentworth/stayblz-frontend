@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Modal from "../components/Modal";
 import { useAuth } from "../auth";
 import { useWorkspace } from "../workspace";
 import { copyText } from "../components/overview/onboarding";
+import InviteClientModal from "../components/billing/stable/InviteClientModal";
+import { useStableBilling, type Client } from "../components/billing/stable/stableBillingApi";
 import { inviteNativeShareData, inviteShareText, memberInviteUrl, trackInviteShared } from "./memberInvite";
 import "./invite.css";
 
@@ -12,7 +14,7 @@ type Tab = "friend" | "barn";
 /** Compact "Invite" sheet: personal link, copy, native share / text, and the barn-owner client invite path. */
 export default function InviteSheet({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
-  const { stables } = useWorkspace();
+  const { stables, select } = useWorkspace();
   const [tab, setTab] = useState<Tab>("friend");
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState("");
@@ -20,6 +22,23 @@ export default function InviteSheet({ onClose }: { onClose: () => void }) {
   const text = inviteShareText(url);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const barn = stables.find((stable) => stable.role === "owner" || stable.role === "manager") ?? null;
+  const billing = useStableBilling();
+  const [clients, setClients] = useState<Client[] | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [inviting, setInviting] = useState<Client | null>(null);
+  useEffect(() => {
+    if (tab !== "barn" || !barn) return;
+    if (barn.id) select(barn.id);
+    let gone = false;
+    void billing.clients().then((result) => {
+      if (!gone) setClients(result.clients.filter((client) => !client.archived));
+    }).catch(() => {
+      if (!gone) setClients([]);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [tab, barn, billing, select]);
 
   async function copy() {
     const ok = await copyText(url);
@@ -87,11 +106,27 @@ export default function InviteSheet({ onClose }: { onClose: () => void }) {
             {barn ? (
               <>
                 <p className="mi-lede">
-                  Invite an owner from <strong>{barn.name}</strong>'s client list in Barn Office. Each client gets their own link that connects them to their horses and invoices.
+                  Pick a client from <strong>{barn.name}</strong>. Each client gets their own link that connects them to their horses and invoices.
                 </p>
-                <Link className="mi-primary mi-block" to="/workspace/billing/clients" onClick={onClose}>
+                <label className="mi-label" htmlFor="mi-client">Client</label>
+                <select id="mi-client" className="mi-link" value={clientId} onChange={(event) => setClientId(event.target.value)}>
+                  <option value="">{clients ? "Choose a client" : "Loading clients…"}</option>
+                  {(clients ?? []).map((client) => (
+                    <option key={client.id} value={client.id}>{client.name}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="mi-primary mi-block"
+                  disabled={!clientId}
+                  onClick={() => setInviting((clients ?? []).find((client) => client.id === clientId) ?? null)}
+                >
+                  Invite this owner
+                </button>
+                <Link className="mi-glass mi-block" to="/workspace/billing/clients" onClick={onClose}>
                   Open Barn Office clients
                 </Link>
+                {inviting && <InviteClientModal client={inviting} onClose={() => setInviting(null)} onInvited={() => setInviting(null)} />}
               </>
             ) : (
               <>

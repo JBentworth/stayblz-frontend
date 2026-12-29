@@ -23,7 +23,6 @@ import WhenVisible from "../components/overview/WhenVisible";
 import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
-import { RACE_HORSES_PATH } from "../components/virtual/api";
 import { fmtTime, zoneDateInput } from "../appTime";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
@@ -181,7 +180,16 @@ export default function Dashboard() {
               : "No races are listed for this view. Open Entries & Results to see every meeting.";
   const openRace = (r: OverviewRace) => {
     const where = whereOfRace(r);
-    if (where) setDialog({ kind: "race", where });
+    if (where) {
+      setDialog({ kind: "race", where });
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.set("track", where.track);
+        next.set("race", String(where.race));
+        next.set("date", where.date);
+        return next;
+      }, { replace: true });
+    }
   };
   const refresh = () => {
     setVersion((v) => v + 1);
@@ -439,7 +447,20 @@ export default function Dashboard() {
                   subtitle="Tracked in Virtual Stayblz and your own horses: who's entered and how they ran"
                   link="/my-racing?tab=virtual"
                 >
-                  <YourHorsesPanel version={version} query={query} onRace={(where) => setDialog({ kind: "race", where })} />
+                  <YourHorsesPanel
+                    version={version}
+                    query={query}
+                    onRace={(where) => {
+                      setDialog({ kind: "race", where });
+                      setParams((current) => {
+                        const next = new URLSearchParams(current);
+                        next.set("track", where.track);
+                        next.set("race", String(where.race));
+                        next.set("date", where.date);
+                        return next;
+                      }, { replace: true });
+                    }}
+                  />
                 </Section>
               );
             if (id === "nominations")
@@ -701,7 +722,7 @@ export default function Dashboard() {
                 ["/messages", "Messages", "Private conversations"],
                 ["/my-racing", "Virtual Stayblz", "Horses, families & people"],
                 ["/my-racing?tab=notes", "My notes", "Notes only you can see"],
-                ["/my-racing?tab=alerts", "Alert settings", "Choose which updates you want"],
+                ["/account/notifications", "Notifications", "Choose which updates you want"],
               ].map(([to, label, sub], i) => (
                 <Link key={to} to={to}>
                   <span className="gd-link-num">0{i + 1}</span>
@@ -715,27 +736,6 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <section className="gd-card gx-glass" aria-labelledby="gd-latest">
-            <div className="gd-card-head">
-              <h2 id="gd-latest">Latest information</h2>
-            </div>
-            <div className="gd-directory">
-              {[
-                ["/stayblz-data", "Meetings & race cards"],
-                ["/stayblz-data?tab=horses", "Horses A–Z"],
-                ["/stayblz-data?tab=stats", "Jockey statistics"],
-                ["/stayblz-data?tab=stats&kind=trainer", "Trainer statistics"],
-                [RACE_HORSES_PATH, "Track a racing horse"],
-                ["/racing-records/notes", "Race day changes & notices"],
-              ].map(([to, label]) => (
-                <Link key={to} to={to}>
-                  {label}
-                  <Arrow />
-                </Link>
-              ))}
-            </div>
-          </section>
-
           <section className="gd-card gd-editorial gx-glass" aria-labelledby="gd-stable">
             <span className="gd-kicker">For stable owners and teams</span>
             <h2 id="gd-stable">Stable tools</h2>
@@ -744,9 +744,10 @@ export default function Dashboard() {
               one with an invitation.
             </p>
             <div className="gd-directory">
-              <Link to="/workspace">Stable updates <Arrow /></Link>
-              <Link to="/inventory">Horse records <Arrow /></Link>
+              <Link to="/workspace">Barn home <Arrow /></Link>
+              <Link to="/inventory">Horses <Arrow /></Link>
               <Link to="/tracker">Horse tracking <Arrow /></Link>
+              <Link to="/workspace/virtual">Barn Virtual Stayblz <Arrow /></Link>
               <Link to="/team-messages">Team messages <Arrow /></Link>
               <Link to="/stables">Stables and team access <Arrow /></Link>
             </div>
@@ -781,8 +782,7 @@ export default function Dashboard() {
             <p>
               You can use follows, notes, and personal messages without joining
               a stable. Choose{" "}
-              <Link to="/account/notifications">bell and Web Push alerts</Link> in{" "}
-              <Link to="/my-racing?tab=alerts">Alert settings</Link>.
+              <Link to="/account/notifications">Notifications</Link> for bell, push, and racing alerts.
             </p>
           </section>
         </aside>

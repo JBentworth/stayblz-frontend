@@ -64,7 +64,7 @@ test("billing starts overview and consents in parallel on mount", async ({ page 
 
   const opened = Date.now();
   await page.goto("/billing");
-  await expect(page.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My bills & plans", exact: true })).toBeVisible();
   await expect.poll(() => started.some((row) => row.path === "/api/billing/overview")).toBe(true);
   await expect.poll(() => started.some((row) => row.path === "/api/billing/consents")).toBe(true);
   const overviewAt = started.find((row) => row.path === "/api/billing/overview")!.at;

@@ -15,11 +15,12 @@ export default function SmsNotice() {
   const billing = useStableBilling();
   const usage = useLoad(() => (flags.sms ? billing.smsUsage() : Promise.resolve(null)), [billing, flags.sms]);
   if (!flags.sms) return null;
+  if (usage.data && !usage.data.from) return null;
   const price = ((usage.data?.priceCentsPerSegment ?? 5) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
   const month = usage.data?.month;
   return (
     <p className="bl-hint sms-note">
-      {usage.data && !usage.data.from ? "Texting number not assigned yet. " : usage.data?.from ? `Texting from ${usage.data.from}. ` : ""}
+      {usage.data?.from ? `Texting from ${usage.data.from}. ` : ""}
       {price} per text segment — billed to your payment method on file.
       {month ? ` This month: ${month.messages} ${month.messages === 1 ? "text" : "texts"}, ${money(month.billedCents)}.` : ""}
     </p>

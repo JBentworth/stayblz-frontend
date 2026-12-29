@@ -95,7 +95,7 @@ export default function StableInvoices() {
       {!collections && invoices && invoices.length === 0 && (
         <div className="bl-empty">
           <strong>{filter ? "No invoices here" : "No invoices yet"}</strong>
-          Add charges and use <Link to="/workspace/billing/charges">Bill owners</Link>, or make a <Link to="/workspace/billing/invoices/new">new invoice</Link>.
+          Make a <Link to="/workspace/billing/invoices/new">new invoice</Link>, or add charges first.
         </div>
       )}
       {!collections && invoices && invoices.length > 0 && (

@@ -4,6 +4,7 @@ import AuthLayout from "../components/auth/AuthLayout";
 import AuthForm from "../components/auth/AuthForm";
 import { allowedDestination } from "../authDestination";
 import { fetchInvitePreview, joinRef, JOIN_START, rememberJoinRef, type InvitePreview } from "../invite/memberInvite";
+import InviteSheet from "../invite/InviteSheet";
 import "../invite/invite.css";
 
 const BULLETS = [
@@ -85,13 +86,17 @@ export function JoinSignedIn() {
   const location = useLocation();
   const state = location.state as { destination?: unknown } | null;
   const next = allowedDestination(state?.destination) ? (state!.destination as string) : "/dashboard";
+  const [inviteOpen, setInviteOpen] = useState(false);
   return (
     <AuthLayout className="mi-join-page">
       <section className="au-solo gx-glass mi-already" aria-labelledby="join-title" data-testid="join-signed-in">
         <p className="mi-kicker">Member invite</p>
         <h1 id="join-title">You're already signed in</h1>
-        <p className="au-lede">Invite a friend from the Invite button in your Stayblz menu.</p>
+        <p className="au-lede">Invite a friend from here, or from the Invite button in your Stayblz menu.</p>
         <div className="au-actions">
+          <button type="button" className="au-submit" onClick={() => setInviteOpen(true)}>
+            Invite
+          </button>
           <Link className="au-submit" to={next === "/dashboard" ? "/dashboard" : next}>
             Go to Dashboard
           </Link>
@@ -100,6 +105,7 @@ export function JoinSignedIn() {
           </Link>
         </div>
       </section>
+      {inviteOpen && <InviteSheet onClose={() => setInviteOpen(false)} />}
     </AuthLayout>
   );
 }
