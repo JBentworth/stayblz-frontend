@@ -338,12 +338,26 @@ export default function QuickbooksImport() {
       )}
 
       {preview && (
-        <div className="anna-card" role="group" aria-label="Confirm invoice import" ref={previewRef}>
-          <p>{previewSummaryLine(preview)}</p>
+        <div className="anna-card qb-preview" role="group" aria-label="Confirm invoice import" ref={previewRef}>
+          {previewSummaryLine(preview) ? <p>{previewSummaryLine(preview)}</p> : null}
           {warning ? (
             <p className={warning.tone === "warn" ? "qb-money-warning" : warning.tone === "ok" ? "bl-ok" : "bl-hint"} role={warning.tone === "warn" ? "alert" : undefined}>
               {warning.text}
             </p>
+          ) : emptyInvoiceReport ? (
+            <p className="qb-money-warning" role="alert">
+              No open invoices were found.
+            </p>
+          ) : null}
+          {emptyInvoiceReport && !imported ? (
+            <div className="anna-actions">
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={chooseAnotherFile}>
+                Choose another file
+              </button>
+              <button type="button" className="btn btn-quiet" disabled={busy} onClick={resetPreview}>
+                Cancel
+              </button>
+            </div>
           ) : null}
           {preview.invoices.length ? (
             <div className="qb-invoice-list">
@@ -359,13 +373,9 @@ export default function QuickbooksImport() {
                 ))}
               </ul>
             </div>
-          ) : (
-            <p className="bl-hint">
-              {emptyInvoiceReport
-                ? "No open invoices were found in this file. Choose another file, such as the Open Invoices report."
-                : "No invoices are listed in this preview."}
-            </p>
-          )}
+          ) : !emptyInvoiceReport ? (
+            <p className="bl-hint">No invoices are listed in this preview.</p>
+          ) : null}
           {preview.duplicates.length ? (
             <p className="bl-hint">Duplicate invoice numbers left out of the open balance: {preview.duplicates.join(", ")}.</p>
           ) : null}
@@ -410,24 +420,16 @@ export default function QuickbooksImport() {
               </button>
             </details>
           ) : null}
-          {emptyInvoiceReport && !imported ? (
-            <p className="bl-hint">This looks like an invoice report with no open invoices. Choose another file to continue.</p>
-          ) : null}
           {!confirmReady && !emptyInvoiceReport && !imported ? (
             <p className="bl-hint">Confirm stays off until at least one invoice, client, or horse can be imported.</p>
           ) : null}
+          {!emptyInvoiceReport ? (
           <div className="anna-actions">
             {!imported ? (
               <>
-                {emptyInvoiceReport ? (
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={chooseAnotherFile}>
-                    Choose another file
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-primary" disabled={busy || !confirmReady} onClick={() => void importBatch()}>
-                    {confirmImportLabel(preview)}
-                  </button>
-                )}
+                <button type="button" className="btn btn-primary" disabled={busy || !confirmReady} onClick={() => void importBatch()}>
+                  {confirmImportLabel(preview)}
+                </button>
                 <button type="button" className="btn btn-quiet" disabled={busy} onClick={resetPreview}>
                   Cancel
                 </button>
@@ -438,6 +440,13 @@ export default function QuickbooksImport() {
               </button>
             )}
           </div>
+          ) : imported ? (
+            <div className="anna-actions">
+              <button type="button" className="btn btn-quiet" disabled={busy || !preview.batchId} onClick={() => void undoBatch()}>
+                Undo import
+              </button>
+            </div>
+          ) : null}
           {clashes.length ? (
             <div className="qb-clashes" role="status">
               <p>Some rows could not be saved:</p>

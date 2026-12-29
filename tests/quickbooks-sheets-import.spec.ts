@@ -188,7 +188,8 @@ test("a file that would leave money out warns and keeps Confirm off", async ({ p
   await expect(card.locator(".qb-money-warning")).toContainText("$2,500.50");
   await expect(card.getByText("The open balance Stayblz found matches the file.")).toHaveCount(0);
   await expect(card.getByText("The totals do not match. Some money would be left out.")).toHaveCount(0);
-  await expect(card.getByText("No open invoices were found in this file.")).toBeVisible();
+  await expect(card.getByText("No open invoices were found")).toHaveCount(1);
+  await expect(card.locator(".qb-mapping")).not.toHaveAttribute("open", "");
   await expect(card.getByRole("button", { name: "Choose another file" })).toBeVisible();
   await expect(card.getByRole("button", { name: /Confirm & import/ })).toHaveCount(0);
   expect(seen.importCalls).toBe(0);
@@ -298,17 +299,16 @@ TOTAL,,,,,$100.00
   await expect(card.locator(".qb-money-warning")).toContainText("payments or credits");
   await expect(card.locator(".qb-money-warning")).not.toContainText("still owed");
   await expect(card.getByText("The open balance Stayblz found matches the file.")).toHaveCount(0);
-  await expect(card.getByText("1 client · 1 row needs attention")).toBeVisible();
+  await expect(card.getByText("1 client")).toHaveCount(0);
+  await expect(card.getByText("No open invoices were found")).toHaveCount(1);
   await expect(card.getByRole("button", { name: "Confirm & import clients — no emails or texts will be sent" })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Choose another file" })).toBeVisible();
-  await expect(card.locator(".qb-mapping")).toHaveAttribute("open", "");
+  await expect(card.locator(".qb-mapping")).not.toHaveAttribute("open", "");
   mkdirSync(ART, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await card.locator(".qb-money-warning").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${ART}/quickbooks-import-desktop-payment.png` });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await card.getByRole("button", { name: "Choose another file" }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${ART}/quickbooks-import-phone-payment.png` });
+  await card.locator(".qb-preview").screenshot({ path: `${ART}/quickbooks-import-desktop-payment.png` });
+  await page.setViewportSize({ width: 390, height: 1200 });
+  await card.locator(".qb-preview").screenshot({ path: `${ART}/quickbooks-import-phone-payment.png` });
 });
 
 test("a customer contact list still offers Confirm and import clients", async ({ page }) => {
@@ -350,6 +350,14 @@ TOTAL,,,,,"$2,500.50"
   await expect(card.getByText("Issued Nov 1, 2026")).toBeVisible();
   await expect(card.locator(".qb-mapping")).not.toHaveAttribute("open", "");
   await expect(card.getByRole("button", { name: "Confirm & import 3 invoices — no emails or texts will be sent" })).toBeVisible();
+  const headerBox = await page.locator(".gx-header").boundingBox();
+  const summaryBox = await card.getByText("3 open invoices · $2,500.50 · 2 clients").boundingBox();
+  expect(headerBox && summaryBox && summaryBox.y >= headerBox.y + headerBox.height).toBeTruthy();
+  mkdirSync(ART, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await card.locator(".qb-preview").screenshot({ path: `${ART}/clean-preview-desktop.png` });
+  await page.setViewportSize({ width: 390, height: 1200 });
+  await card.locator(".qb-preview").screenshot({ path: `${ART}/clean-preview-phone.png` });
 });
 
 test("empty barn overview puts Move invoices over first", async ({ page }) => {

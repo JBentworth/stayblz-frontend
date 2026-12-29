@@ -232,7 +232,8 @@ test("a payment-only invoice report never shows a matching balance and does not 
   assert.match(message?.text ?? "", /payments or credits/);
   assert.doesNotMatch(message?.text ?? "", /still owed/);
   assert.doesNotMatch(message?.text ?? "", /matches the file/);
-  assert.equal(previewSummaryLine(preview), "1 client · 1 row needs attention");
+  assert.equal(previewSummaryLine(preview), "");
+  assert.match(message?.text ?? "", /No open invoices were found/);
 });
 
 test("a matching open-invoice report can show the match message", () => {

@@ -1845,6 +1845,10 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 .qb-import .anna-actions {
   scroll-margin-bottom: calc(var(--corner-cover, 96px) + 16px);
 }
+.qb-preview,
+.qb-upload {
+  scroll-margin-top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) + 12px);
+}
 .qb-paste {
   gap: 8px;
 }

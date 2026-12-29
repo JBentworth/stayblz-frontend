@@ -459,8 +459,8 @@ export function canConfirmImport(preview: QbCutoverPreview | null) {
 
 export function previewNeedsAttention(preview: QbCutoverPreview | null) {
   if (!preview) return false;
+  if (invoiceReportWithNoInvoices(preview)) return false;
   if (preview.skipped.length > 0) return true;
-  if (invoiceReportWithNoInvoices(preview)) return true;
   if (moneyWouldBeLeftOut(preview)) return true;
   return false;
 }
@@ -476,7 +476,7 @@ export function previewBalanceMessage(preview: QbCutoverPreview | null): QbPrevi
       if (preview.invoiceCount === 0) {
         return {
           tone: "warn",
-          text: `This file has ${moneyFromCents(amount)} in payments or credits. Stayblz left those rows out of the invoice import. No open invoices were found.`,
+          text: `This file has ${moneyFromCents(amount)} in payments or credits. Stayblz left those rows out. No open invoices were found.`,
         };
       }
       return {
@@ -488,13 +488,16 @@ export function previewBalanceMessage(preview: QbCutoverPreview | null): QbPrevi
       const left = Math.max(recon.skippedTotalCents, recon.fileTotalCents - recon.importTotalCents, 0);
       return {
         tone: "warn",
-        text: `Stayblz can import ${moneyFromCents(recon.importTotalCents)} from this file. ${moneyFromCents(left)} would be left out. Check the skipped rows and the invoice list before you continue.`,
+        text:
+          preview.invoiceCount === 0
+            ? `Stayblz can import ${moneyFromCents(recon.importTotalCents)} from this file. ${moneyFromCents(left)} would be left out. No open invoices were found.`
+            : `Stayblz can import ${moneyFromCents(recon.importTotalCents)} from this file. ${moneyFromCents(left)} would be left out. Check the skipped rows and the invoice list before you continue.`,
       };
     }
     if (preview.invoiceCount === 0) {
       return {
         tone: "warn",
-        text: "Stayblz found no invoices to import from this file. Check the skipped rows, then choose another file or fix the columns and preview again.",
+        text: "No open invoices were found in this file.",
       };
     }
     return {
@@ -521,6 +524,7 @@ export function missingMoneyWarning(preview: QbCutoverPreview | null) {
 
 export function previewSummaryLine(preview: QbCutoverPreview | null) {
   if (!preview) return "";
+  if (invoiceReportWithNoInvoices(preview)) return "";
   const parts: string[] = [];
   if (preview.openCount > 0) {
     parts.push(`${countLabel(preview.openCount, "open invoice", "open invoices")} · ${moneyFromCents(preview.openBalanceCents)}`);
