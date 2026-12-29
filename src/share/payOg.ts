@@ -24,7 +24,10 @@ export function isPayToken(value: string): boolean {
 }
 
 export function payShareImageUrl(token: string): string {
-  return isPayToken(token) ? `https://stayblz-app.com/api/og/pay/${token}` : PAY_SHARE_FALLBACK_IMAGE;
+  // Join the card path at runtime. Middleware imports this module.
+  return isPayToken(token)
+    ? ["https://stayblz-app.com", "api", "og", "pay", token].join("/")
+    : PAY_SHARE_FALLBACK_IMAGE;
 }
 
 export function payShareTitle(preview: PayPreview | string | null | undefined): string {

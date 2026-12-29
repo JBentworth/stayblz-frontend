@@ -5,6 +5,7 @@
   gap: var(--gx-gap, 14px);
   min-width: 0;
   max-width: 1180px;
+  padding-bottom: calc(var(--gx-tabbar-space, 0px) + 24px);
 }
 .bl-page > * {
   min-width: 0;
@@ -27,6 +28,9 @@
   color: var(--gx-muted);
   font-size: 15px;
   max-width: 60ch;
+}
+@media (max-width: 699px) {
+  .bl-page .bl-head p { display: none; }
 }
 .bl-head-actions {
   display: flex;
@@ -441,6 +445,56 @@
 }
 .bl-table tr.is-flag td {
   background: color-mix(in srgb, var(--gx-danger) 6%, transparent);
+}
+.bl-table tr.is-dup td {
+  background: color-mix(in srgb, #c4a574 12%, transparent);
+}
+.bl-dup { color: #8a5a12; font-weight: 650; }
+.bl-inv-tools {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.bl-card-head .bl-actions { justify-content: flex-start; }
+.bl-inv-tools input,
+.bl-inv-tools select {
+  min-height: 44px;
+  width: 100%;
+  font: inherit;
+}
+.bl-inv-new { display: none; }
+@media (min-width: 700px) {
+  .bl-inv-tools { grid-template-columns: minmax(0, 1fr) 180px auto; align-items: end; }
+  .bl-inv-new { display: inline-flex; }
+}
+@media (max-width: 699px) {
+  .bl-inv-table thead { display: none; }
+  .bl-inv-table, .bl-inv-table tbody, .bl-inv-table tr, .bl-inv-table td { display: block; width: 100%; }
+  .bl-inv-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--gx-border);
+  }
+  .bl-inv-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+  }
+  .bl-inv-table td::before {
+    content: attr(data-label);
+    color: var(--gx-muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .bl-inv-table td[data-label="Invoice"] {
+    display: grid;
+    justify-content: stretch;
+  }
+  .bl-inv-table td[data-label="Invoice"]::before { display: none; }
+  .bl-inv-table td.num { text-align: right; }
 }
 .bl-line-desc {
   display: block;
@@ -1185,6 +1239,25 @@
   .bl-pay-head h1 {
     font-size: 26px;
   }
+}
+.bl-pay-invite {
+  margin: 4px auto 0;
+  max-width: 46ch;
+  text-align: center;
+  color: var(--gx-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bl-pay-invite a {
+  color: var(--gx-accent-text, #0b7d5c);
+  padding-block: 10px;
+  margin-block: -10px;
+}
+.bl-pay-invite a:hover {
+  text-decoration: underline;
+}
+.bl-done .bl-pay-invite {
+  margin-top: 2px;
 }
 
 /* Compact buttons on billing pages (the shared .btn is full width); the main Pay button and plan cards stay wide. */
