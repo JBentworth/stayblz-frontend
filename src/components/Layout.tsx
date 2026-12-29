@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { loadFeatures, useFeatures } from "../features/flags";
+import { paperTicketCoachOpen } from "../paper-tickets/access";
 import {
   Link,
   Outlet,
@@ -158,6 +159,13 @@ const ChallengeIcon = () => (
     <path d="M12 11v3" />
     <path d="M9 20h6" />
     <path d="M10 14h4v3a2 2 0 0 1-4 0v-3z" />
+  </svg>
+);
+const PaperTicketIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M5 7h14v10H5z" />
+    <path d="M8 7v10M16 7v10" />
+    <path d="M10 11h4" />
   </svg>
 );
 const AiIcon = () => <StayblzAiIcon size={28} />;
@@ -460,6 +468,9 @@ function LayoutFrame() {
       if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });
       const at = items.findIndex((item) => item.to === "/account/horses");
       items.splice(at + 1, 0, ...extras);
+    }
+    if (group.label === "RACING" && paperTicketCoachOpen(featureFlags)) {
+      items = [...items, { to: "/paper-tickets", label: "Ticket coach", icon: <PaperTicketIcon /> }];
     }
     if (group.label === "Account" && featureFlags.uxPolish1222 && featureFlags.alertSettings) {
       items = [...items, { to: "/settings/notifications", label: "Alert settings", icon: <AlertsIcon /> }];

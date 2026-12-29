@@ -113,6 +113,7 @@ export default function Dashboard() {
   const visible = order.filter((id) => {
     if (id === "nominations") return !settled || flags.nominationsCalendar;
     if (id === "ai-tools") return ai?.live === true || ai?.live === null;
+    if (id === "your-horses" && user?.profile?.racingRole === "racing_fan") return false;
     return true;
   });
   const [version, setVersion] = useState(0);

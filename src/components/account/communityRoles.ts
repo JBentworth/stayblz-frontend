@@ -60,6 +60,7 @@ export const roleGroups: RoleGroup[] = [
   {
     label: "Fans",
     roles: [
+      { value: "racing_fan", label: "Racing Fan", hint: "Follows racing, paper tickets, and results. No barn and no horse setup." },
       { value: "fan", label: "Racing fan", hint: "Follows horses, jockeys and big races." },
       { value: "newcomer", label: "New to racing", hint: "Just getting started and learning the sport." },
     ],

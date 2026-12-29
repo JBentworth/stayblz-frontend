@@ -1,0 +1,95 @@
+.rf-personas {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.rf-personas legend {
+  margin: 0 0 10px;
+  font-weight: 700;
+  color: var(--gx-text, #0b1324);
+}
+
+.rf-persona-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.rf-persona {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: var(--gx-radius-sm, 12px);
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--gx-surface-strong, rgba(255, 255, 255, 0.72));
+  color: var(--gx-text, #0b1324);
+  cursor: pointer;
+}
+
+.rf-persona small {
+  color: var(--gx-muted, #64748b);
+  line-height: 1.35;
+}
+
+.rf-persona.is-fan {
+  border-color: color-mix(in srgb, var(--gx-accent, #0d9f74) 45%, var(--gx-border-strong, rgba(15, 23, 42, 0.14)));
+}
+
+.rf-persona.is-on {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  color: #fff;
+  border-color: transparent;
+}
+
+.rf-persona.is-on small,
+.rf-persona.is-on .rf-fan-note {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.rf-fan-note {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gx-accent, #0d9f74);
+}
+
+.rf-next {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.rf-next a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.rf-next .rf-primary {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  color: #fff;
+}
+
+.rf-next .rf-glass {
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--gx-surface-strong, rgba(255, 255, 255, 0.72));
+  color: var(--gx-text, #0b1324);
+}
+
+@media (max-width: 640px) {
+  .rf-persona-grid {
+    grid-template-columns: 1fr;
+  }
+}

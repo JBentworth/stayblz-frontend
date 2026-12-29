@@ -1,0 +1,236 @@
+.pt-page {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 4px 120px;
+  color: var(--gx-text, #0b1324);
+}
+
+.pt-kicker {
+  margin: 0 0 6px;
+  color: var(--gx-accent, #0d9f74);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pt-page h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  letter-spacing: -0.03em;
+}
+
+.pt-lede {
+  margin: 0 0 16px;
+  color: var(--gx-text-2, #334155);
+}
+
+.pt-disclaimer {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+}
+
+.pt-disclaimer p {
+  margin: 0 0 8px;
+  color: var(--gx-text-2, #334155);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pt-disclaimer p:last-child {
+  margin: 0;
+}
+
+.pt-rg a {
+  color: var(--gx-accent, #0d9f74);
+  font-weight: 700;
+}
+
+.pt-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.pt-tabs button,
+.pt-chip,
+.pt-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--gx-surface-strong, rgba(255, 255, 255, 0.72));
+  color: var(--gx-text, #0b1324);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pt-tabs button.is-on,
+.pt-chip.is-on,
+.pt-btn-primary {
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+  color: #fff;
+  border-color: transparent;
+}
+
+.pt-card {
+  margin: 0 0 16px;
+  padding: 16px;
+}
+
+.pt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.pt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pt-field input,
+.pt-field select {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.14));
+  background: var(--gx-field-strong, #fff);
+  color: inherit;
+}
+
+.pt-runners {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.pt-runner {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 8px 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+  background: var(--gx-surface, rgba(255, 255, 255, 0.55));
+  color: inherit;
+  cursor: pointer;
+}
+
+.pt-runner.is-on {
+  border-color: var(--gx-accent, #0d9f74);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gx-accent, #0d9f74) 25%, transparent);
+}
+
+.pt-runner.is-scratched {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pt-prog {
+  font-weight: 800;
+}
+
+.pt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  grid-column: 2 / -1;
+  color: var(--gx-muted, #64748b);
+  font-size: 12px;
+}
+
+.pt-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gx-accent-soft, rgba(13, 159, 116, 0.12));
+  color: var(--gx-text, #0b1324);
+  font-weight: 700;
+}
+
+.pt-tag.is-under {
+  background: color-mix(in srgb, var(--gx-danger, #e11d48) 14%, transparent);
+}
+
+.pt-tag.is-missing {
+  background: var(--gx-hover, rgba(15, 23, 42, 0.05));
+}
+
+.pt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pt-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.pt-stat {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--gx-field, rgba(15, 23, 42, 0.04));
+}
+
+.pt-stat b {
+  display: block;
+  font-size: 1.15rem;
+}
+
+.pt-stat span {
+  color: var(--gx-muted, #64748b);
+  font-size: 12px;
+}
+
+.pt-note,
+.pt-error {
+  margin: 8px 0;
+}
+
+.pt-error {
+  color: var(--gx-danger, #e11d48);
+}
+
+.pt-history {
+  display: grid;
+  gap: 8px;
+}
+
+.pt-ticket {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+}
+
+.pt-ack label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0;
+}
+
+.pt-ack input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .pt-page {
+    padding: 4px 0 120px;
+  }
+
+  .pt-runner {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+}

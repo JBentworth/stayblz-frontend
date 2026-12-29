@@ -41,6 +41,7 @@ const prefixes = [
   "/nominations",
   "/claim-game",
   "/challenge",
+  "/paper-tickets",
   "/ai",
   "/notifications",
   "/settings",
