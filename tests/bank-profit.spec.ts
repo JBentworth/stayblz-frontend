@@ -107,8 +107,8 @@ test("bank and profitability stays hidden until the flag is on, then links a ban
   await page.goto("/workspace/billing/bank");
   await expect(page.getByRole("heading", { name: "Expenses & profit", level: 1 })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("navigation", { name: "Billing sections" }).getByRole("link", { name: "Expenses & profit" })).toBeVisible();
-  await expect(page.getByText("This page is optional bookkeeping. Use it to track expenses and profit. It does not collect client payments or send money to your bank.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Go to Payouts" }).first()).toHaveAttribute("href", "/workspace/billing/payouts");
+  await expect(page.getByText("Looking to send money to your bank?")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to Payouts" })).toHaveAttribute("href", "/workspace/billing/payouts");
   const consent = page.getByRole("checkbox", { name: /I authorize Stayblz to connect to my bank via Plaid/ });
   await expect(consent).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
@@ -129,8 +129,8 @@ test("linked accounts, transactions, and profit render on desktop and a phone", 
   mkdirSync("/opt/cursor/artifacts", { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing/bank");
-  await expect(page.getByText("This page is optional bookkeeping. Use it to track expenses and profit. It does not collect client payments or send money to your bank.")).toBeVisible({ timeout: 20000 });
-  await expect(page.getByRole("link", { name: "Go to Payouts" }).first()).toHaveAttribute("href", "/workspace/billing/payouts");
+  await expect(page.getByText("Looking to send money to your bank?")).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("link", { name: "Go to Payouts" })).toHaveAttribute("href", "/workspace/billing/payouts");
   await expect(page.getByRole("heading", { name: "Reconnect your bank" })).toBeVisible();
   await expect(page.getByText("Operating · 4412")).toBeVisible();
   await expect(page.getByText("County purse")).toBeVisible();
@@ -153,19 +153,20 @@ test("unavailable bookkeeping stays calm and still points to Payouts", async ({ 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing/bank");
   await expect(page.getByRole("heading", { name: "Expenses & profit", level: 1 })).toBeVisible({ timeout: 20000 });
-  await expect(page.getByText("This page is optional bookkeeping. Use it to track expenses and profit. It does not collect client payments or send money to your bank.")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Expense and profit tracking isn't ready yet. This does not affect collecting payments from clients or sending money to the bank." })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("heading", { name: "Expense tracking is coming soon" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("status").filter({ hasText: "You'll be able to track barn expenses and see your profit here. This doesn't affect getting paid or sending money to your bank." })).toBeVisible();
+  await expect(page.getByText("Optional bookkeeping")).toHaveCount(0);
   await expect(page.getByText("Bank linking isn't available right now.")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Go to Payouts" }).first()).toHaveAttribute("href", "/workspace/billing/payouts");
+  await expect(page.getByRole("link", { name: "Go to Payouts" })).toHaveAttribute("href", "/workspace/billing/payouts");
   await expect(page.getByRole("button", { name: "Link your bank" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await page.screenshot({ path: "/opt/cursor/artifacts/expenses-profit-unavailable-1280.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByText("Expense and profit tracking isn't ready yet. This does not affect collecting payments from clients or sending money to the bank.").scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Expense tracking is coming soon" }).scrollIntoViewIfNeeded();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "/opt/cursor/artifacts/expenses-profit-unavailable-390.png" });
-  await page.getByRole("link", { name: "Go to Payouts" }).first().click();
+  await page.getByRole("link", { name: "Go to Payouts" }).click();
   await expect(page).toHaveURL(/\/workspace\/billing\/payouts/);
 });
 
@@ -175,8 +176,8 @@ test("a bank load failure stays an error with Try again", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Expenses & profit", level: 1 })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("alert").getByText("Bank accounts couldn't be loaded.")).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.getByText("Expense and profit tracking isn't ready yet.")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Go to Payouts" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Expense tracking is coming soon" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Go to Payouts" })).toBeVisible();
 });
 
 test("linking that is not offered yet uses the calm unavailable copy", async ({ page }) => {
@@ -185,8 +186,9 @@ test("linking that is not offered yet uses the calm unavailable copy", async ({ 
   await expect(page.getByRole("heading", { name: "Expenses & profit", level: 1 })).toBeVisible({ timeout: 20000 });
   await page.getByRole("checkbox", { name: /I authorize Stayblz to connect to my bank via Plaid/ }).click();
   await page.getByRole("button", { name: "Link your bank" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Expense and profit tracking isn't ready yet. This does not affect collecting payments from clients or sending money to the bank." })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("heading", { name: "Expense tracking is coming soon" })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("You'll be able to track barn expenses and see your profit here. This doesn't affect getting paid or sending money to your bank.")).toBeVisible();
   await expect(page.getByText("Bank linking isn't available right now.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Link your bank" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Go to Payouts" }).first()).toHaveAttribute("href", "/workspace/billing/payouts");
+  await expect(page.getByRole("link", { name: "Go to Payouts" })).toHaveAttribute("href", "/workspace/billing/payouts");
 });

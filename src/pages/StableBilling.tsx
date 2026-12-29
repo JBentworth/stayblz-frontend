@@ -87,7 +87,7 @@ function barnOfficeLead(pathname: string) {
   if (pathname.startsWith("/workspace/billing/charges")) return "Work waiting to go on an invoice.";
   if (pathname.startsWith("/workspace/billing/payouts")) return "Money ready to move to the barn bank.";
   if (pathname.startsWith("/workspace/billing/settings")) return "Payment setup and invoice defaults.";
-  if (pathname.startsWith("/workspace/billing/bank")) return "Optional bookkeeping for expenses and profit.";
+  if (pathname.startsWith("/workspace/billing/bank")) return "";
   if (pathname.startsWith("/workspace/billing/import")) return "Bring open invoices over from QuickBooks or Google Sheets.";
   return "See who owes you, what's overdue, and what to do next.";
 }
@@ -190,7 +190,7 @@ export default function StableBilling() {
           <h1>{barnOfficeTitle(pathname)}</h1>
           {!invoiceDetail && (
             <p>
-              {barnOfficeLead(pathname)} Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.
+              {barnOfficeLead(pathname) ? `${barnOfficeLead(pathname)} ` : null}Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.
             </p>
           )}
         </div>

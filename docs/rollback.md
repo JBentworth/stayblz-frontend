@@ -1,8 +1,8 @@
 # Barn Office Expenses & profit tab
 
-Before merge, main was 1e4590ea. After a squash-merge, git revert <squash-sha> restores the **Bank & profitability** tab name, the old bank-page lead, and the raw **Bank linking isn't available right now** error. `/workspace/billing/bank` stays. Payouts, money movement, and `bankLink` are unchanged.
+Before merge, main was b12b1896. After a squash-merge, git revert <squash-sha> restores the **Bank & profitability** tab name, the old bank-page lead, and the raw **Bank linking isn't available right now** error. `/workspace/billing/bank` stays. Payouts, money movement, and `bankLink` are unchanged.
 
-Rollback SHA: 1e4590ea3662629eeadf8e3a808ee9af698b2602.
+Rollback SHA: b12b1896.
 
 # Barn Office invoice card readiness
 

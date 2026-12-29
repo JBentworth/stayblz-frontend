@@ -3,6 +3,8 @@
 .bn-intro h2 { margin: 0; }
 .bn-intro p { margin: 0; color: var(--gx-text-2); }
 .bn-intro .btn { min-height: 44px; }
+.bn-payout-hint { margin: 0; color: var(--gx-text-2); }
+.bn-payout-hint a { color: var(--gx-accent-text); padding-block: 10px; margin-block: -10px; }
 .bn-page .btn { min-height: 44px; }
 .bn-page .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .bn-trust { color: var(--gx-muted); }

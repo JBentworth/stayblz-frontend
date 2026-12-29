@@ -5,7 +5,7 @@ import { usePlaidLink } from "react-plaid-link";
 import { runPaidAction } from "../PaymentMethodRequired";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { useStableApi } from "../../../workspace";
-import { api, apiRaw, ApiError } from "../../../api";
+import { api, apiRaw } from "../../../api";
 import { useWorkspace } from "../../../workspace";
 import GlassSelect from "../../stallions/GlassSelect";
 import "./bank.css";
@@ -65,23 +65,27 @@ function bounds(id: string, custom: { from: string; to: string }) {
 
 const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
-/** Live bank-link 503s use this sentence when production linking is not configured. */
+/** Exact backend sentence, including the ASCII apostrophe in "isn't". */
+const BANK_LINK_UNAVAILABLE = "Bank linking isn't available right now.";
+
 function isBookkeepingUnavailable(reason: unknown) {
-  if (reason instanceof ApiError && (reason.code === "plaid_unconfigured" || reason.code === "plaid_error")) return true;
-  const message = reason instanceof Error ? reason.message : "";
-  return /bank linking isn't available right now/i.test(message);
+  return reason instanceof Error && reason.message === BANK_LINK_UNAVAILABLE;
 }
 
 function BookkeepingIntro({ unavailable }: { unavailable: boolean }) {
+  if (unavailable) {
+    return (
+      <section className="bl-card gx-glass bn-intro" role="status">
+        <h2>Expense tracking is coming soon</h2>
+        <p>You'll be able to track barn expenses and see your profit here. This doesn't affect getting paid or sending money to your bank.</p>
+        <Link className="btn btn-quiet" to="/workspace/billing/payouts">Go to Payouts</Link>
+      </section>
+    );
+  }
   return (
-    <section className="bl-card gx-glass bn-intro" role={unavailable ? "status" : undefined}>
-      <h2>Optional bookkeeping</h2>
-      <p>This page is optional bookkeeping. Use it to track expenses and profit. It does not collect client payments or send money to your bank.</p>
-      {unavailable ? (
-        <p>Expense and profit tracking isn't ready yet. This does not affect collecting payments from clients or sending money to the bank.</p>
-      ) : null}
-      <Link className="btn btn-quiet" to="/workspace/billing/payouts">Go to Payouts</Link>
-    </section>
+    <p className="bn-payout-hint">
+      Looking to send money to your bank? <Link to="/workspace/billing/payouts">Go to Payouts</Link>
+    </p>
   );
 }
 
