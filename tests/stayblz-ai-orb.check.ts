@@ -188,6 +188,8 @@ test("walkthrough asks get a built-in page overview", () => {
   assert.equal(isWalkthroughAsk("Who owes me money?"), false);
   assert.match(pageOverviewForPath("/dashboard", false), /dashboard/i);
   assert.match(pageOverviewForPath("/workspace/billing", true), /who owes money/);
+  assert.match(pageOverviewForPath("/workspace/billing/bank", true), /Expenses & profit/);
+  assert.match(pageOverviewForPath("/workspace/billing/bank", true), /Payouts/);
 });
 
 test("page context includes Mountain Time today and visible race lines", () => {

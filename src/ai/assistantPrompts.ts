@@ -46,7 +46,7 @@ export function pageOverviewForPath(pathname: string, barnOffice: boolean) {
     if (pathname.includes("/settings")) return "This is Barn Office settings. Set up payouts, invoice email, and payment options. Stripe setup stays on this page.";
     if (pathname.includes("/statements")) return "This is owner statements. Open a horse to see that owner's charges, payments, and remaining balance.";
     if (pathname.includes("/payouts")) return "This is Barn Office payouts. Check what can be paid out to the stable bank after owners pay.";
-    if (pathname.includes("/bank")) return "This is Bank & profitability. Link accounts when that feature is on, then review income, expenses, and categories.";
+    if (pathname.includes("/bank")) return "This is Expenses & profit. It is optional bookkeeping for tracking expenses and profit. To send money to the bank, open Payouts.";
     return "This is Barn Office overview. You can see who owes money, how much is overdue, drafts waiting to go out, and what to do next. Ask Anna before any bill is sent.";
   }
   if (pathname.startsWith("/nominations")) return "This is Nominations. You can see upcoming stakes, due dates, and which horses still need a nomination payment.";

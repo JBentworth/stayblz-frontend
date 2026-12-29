@@ -73,7 +73,7 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/charges")) return "Charges";
   if (pathname.startsWith("/workspace/billing/payouts")) return "Payouts";
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
-  if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
+  if (pathname.startsWith("/workspace/billing/bank")) return "Expenses & profit";
   if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
   if (pathname.startsWith("/workspace/billing/import")) return "Move invoices over";
   return "Barn office";
@@ -87,7 +87,7 @@ function barnOfficeLead(pathname: string) {
   if (pathname.startsWith("/workspace/billing/charges")) return "Work waiting to go on an invoice.";
   if (pathname.startsWith("/workspace/billing/payouts")) return "Money ready to move to the barn bank.";
   if (pathname.startsWith("/workspace/billing/settings")) return "Payment setup and invoice defaults.";
-  if (pathname.startsWith("/workspace/billing/bank")) return "Linked accounts, cash, and profit.";
+  if (pathname.startsWith("/workspace/billing/bank")) return "Optional bookkeeping for expenses and profit.";
   if (pathname.startsWith("/workspace/billing/import")) return "Bring open invoices over from QuickBooks or Google Sheets.";
   return "See who owes you, what's overdue, and what to do next.";
 }
@@ -143,7 +143,7 @@ export default function StableBilling() {
   const billing = useStableBilling();
   const { flags, ready: flagsReady } = useFeatureGate();
   const bankOn = flags.bankLink;
-  const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Bank & profitability" }] : SECTIONS;
+  const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Expenses & profit" }] : SECTIONS;
   const allowed = active?.role === "owner" || active?.role === "manager";
   const overviewKey = billingOverviewVisitKey(billing.stableId);
   const overview = useLoad(
