@@ -24,14 +24,13 @@ export function quietEditBlockedReason(invoice: Pick<Invoice, "status" | "canEdi
 }
 
 const editedLater = " You can edit it later while it is unpaid.";
-const cannotEdit = " Sent invoices can't be edited, only cancelled.";
 
-/** Last sentence of a draft send confirmation. Older backends keep the current wording. */
-export function draftSendEditSentence(canEdit: boolean | undefined) {
-  return invoiceEditKnown({ canEdit }) ? editedLater : cannotEdit;
+/** Last sentence of a draft send confirmation. Editing a sent unpaid invoice is live. */
+export function draftSendEditSentence(_canEdit?: boolean) {
+  return editedLater;
 }
 
-/** Draft send confirmation. Mentions later editing only when this backend supports it. */
+/** Draft send confirmation. Sent unpaid invoices can be edited later. */
 export function draftSendConfirmMessage(opts: { onlineReady?: boolean | null; email?: string; canEdit?: boolean }) {
   const stayblz = opts.email ? ` If ${opts.email} uses Stayblz, it also appears in their Billing page.` : "";
   const edit = draftSendEditSentence(opts.canEdit);
@@ -43,11 +42,34 @@ export function draftSendConfirmMessage(opts: { onlineReady?: boolean | null; em
 }
 
 export function sentInvoiceSaveConfirm(opts: { number: string | null; oldTotal: number; newTotal: number }) {
+  const total =
+    opts.oldTotal === opts.newTotal
+      ? `The total stays ${money(opts.oldTotal)}.`
+      : `The total changes from ${money(opts.oldTotal)} to ${money(opts.newTotal)}.`;
   return {
     title: `Save changes to ${opts.number ?? "this invoice"}?`,
-    message: `The total changes from ${money(opts.oldTotal)} to ${money(opts.newTotal)}. The client isn't notified. The same pay link shows the update.`,
+    message: `${total} The client isn't notified. The same pay link shows the update.`,
     confirmLabel: "Save changes",
   };
+}
+
+/** Unit cents that keep a line's original amount after the quantity changes, plus the amount that price actually makes. */
+export function unitCentsForKeptTotal(originalAmount: number, quantity: number, shareBps: number | null, credit: boolean, lineAmount: (quantity: number, unitCents: number, shareBps: number | null) => number) {
+  const target = Math.abs(originalAmount);
+  const share = shareBps ?? 10000;
+  const guess = Math.max(0, Math.round((target * 10000) / (Math.max(quantity, 0.01) * share)));
+  let best = guess;
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (let unit = Math.max(0, guess - 5); unit <= guess + 5; unit++) {
+    const amount = Math.abs(lineAmount(quantity, credit ? -unit : unit, shareBps));
+    const diff = Math.abs(amount - target);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = unit;
+    }
+  }
+  const unitCents = credit ? -best : best;
+  return { unitCents, resulting: lineAmount(quantity, unitCents, shareBps) };
 }
 
 const EDIT_ERRORS: Record<string, string> = {

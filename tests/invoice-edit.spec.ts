@@ -85,9 +85,11 @@ async function openInvoice(
   {
     inv = invoice(),
     put,
+    horses = [{ id: "hrs11111-1111-4111-8111-111111111111", name: "Night Owl", owners: [], billedBps: 0 }],
   }: {
     inv?: Record<string, unknown>;
     put?: (body: Record<string, unknown>) => { status: number; json: unknown };
+    horses?: { id: string; name: string; owners: unknown[]; billedBps: number }[];
   } = {},
 ) {
   const puts: Record<string, unknown>[] = [];
@@ -132,7 +134,7 @@ async function openInvoice(
     }
     if (path === `/api/workspace/billing/invoices/${ID}`) return route.fulfill({ json: { invoice: current } });
     if (path === "/api/workspace/billing/overview") return route.fulfill({ json: overview });
-    if (path === "/api/workspace/billing/horses") return route.fulfill({ json: { horses: [{ id: "hrs11111-1111-4111-8111-111111111111", name: "Night Owl", owners: [], billedBps: 0 }] } });
+    if (path === "/api/workspace/billing/horses") return route.fulfill({ json: { horses } });
     if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients: [{ id: CLIENT, name: "Savannah Canales", email: "bcracingstables84631@gmail.com", phone: "", company: "", notes: "", archived: false }] } });
     if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Jason Berry", role: "member", email: "jason@example.test" } } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] } });
@@ -172,8 +174,10 @@ test("editing hay quantity updates the live total, keeps chargeId, and PUTs conf
   await expect(page.getByRole("heading", { name: "Edit SQR-0006" })).toBeVisible();
   await expect(page.getByText("Savannah Canales")).toBeVisible();
   await expect(page.getByLabel("Bill to")).toHaveCount(0);
+  await expect(page.getByLabel("Price each ($)")).toBeVisible();
   await page.getByLabel("Qty").fill("12");
   await expect(page.locator(".bl-totals .is-total")).toContainText("$37,670.40");
+  await expect(page.getByRole("button", { name: "Keep $3,139.20 total" })).toBeVisible();
   await page.getByLabel("Note to the client").fill("12 bales");
   await page.getByRole("button", { name: "Save changes" }).click();
   const ask = page.getByRole("alertdialog");
@@ -228,7 +232,36 @@ test("invoice_changed offers reload and keeps the typed quantity; other errors k
   expect(puts.length).toBe(2);
 });
 
-test("draft send confirmation mentions later editing only when the backend supports it", async ({ page }) => {
+test("changing qty can keep the original line total, and an unchanged total says so", async ({ page }) => {
+  const { puts } = await openInvoice(page);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Qty").fill("12");
+  await expect(page.locator(".bl-totals .is-total")).toContainText("$37,670.40");
+  await page.getByRole("button", { name: "Keep $3,139.20 total" }).click();
+  await expect(page.getByLabel("Price each ($)")).toHaveValue("261.60");
+  await expect(page.locator(".bl-totals .is-total")).toContainText("$3,139.20");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("The total stays $3,139.20.");
+  await expect(ask).toContainText("The client isn't notified");
+  await ask.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(() => puts.length).toBe(1);
+  expect((puts[0].lines as { quantity: number; unitCents: number }[])[0]).toMatchObject({ quantity: 12, unitCents: 26160 });
+});
+
+test("a kept line keeps its horse even when that horse is missing from the loaded list", async ({ page }) => {
+  const { puts } = await openInvoice(page, { horses: [] });
+  await page.getByRole("button", { name: "Edit" }).click();
+  const horse = page.locator(".bl-line-row select").nth(1);
+  await expect(horse).toHaveValue("hrs11111-1111-4111-8111-111111111111");
+  await expect(horse).toContainText("Night Owl");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(() => puts.length).toBe(1);
+  expect((puts[0].lines as { horseId: string }[])[0].horseId).toBe("hrs11111-1111-4111-8111-111111111111");
+});
+
+test("draft and new invoice send confirmations say a sent unpaid invoice can be edited later", async ({ page }) => {
   await openInvoice(page, { inv: invoice({ status: "draft", number: null, canEdit: true, payToken: null }) });
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("You can edit it later while it is unpaid.");
@@ -237,7 +270,29 @@ test("draft send confirmation mentions later editing only when the backend suppo
 
   await openInvoice(page, { inv: invoice({ status: "draft", number: null, canEdit: undefined, payToken: null }) });
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Sent invoices can't be edited, only cancelled.");
+  await expect(page.getByRole("alertdialog")).toContainText("You can edit it later while it is unpaid.");
+  await expect(page.getByRole("alertdialog")).not.toContainText("Sent invoices can't be edited");
+});
+
+test("a brand-new invoice send confirmation says it can be edited later while unpaid", async ({ page }) => {
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/features") return route.fulfill({ json: {} });
+    if (path === "/api/workspace/billing/overview") return route.fulfill({ json: overview });
+    if (path === "/api/workspace/billing/horses") return route.fulfill({ json: { horses: [] } });
+    if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients: [{ id: CLIENT, name: "Savannah Canales", email: "bcracingstables84631@gmail.com", phone: "", company: "", notes: "", archived: false }] } });
+    if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Jason Berry", role: "member", email: "jason@example.test" } } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] } });
+    return route.fulfill({ status: 200, json: {} });
+  });
+  await page.goto("/workspace/billing/invoices/new");
+  await expect(page.locator("#sb-edit-h")).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Bill to").selectOption(CLIENT);
+  await page.getByLabel("Description").fill("1/2 Hay Split");
+  await page.getByLabel("Price ($)").fill("3139.20");
+  await page.getByRole("button", { name: "Save and send" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("You can edit it later while it is unpaid.");
+  await expect(page.getByRole("alertdialog")).not.toContainText("Sent invoices can't be edited");
 });
 
 test("at 390px Edit is visible and the editor does not scroll sideways", async ({ page }) => {

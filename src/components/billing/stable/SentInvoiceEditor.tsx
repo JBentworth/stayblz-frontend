@@ -4,7 +4,7 @@ import { useConfirm } from "../../ui/Confirm";
 import { CHARGE_CATEGORIES, categoryLabel, centsToInput, money, parseDollars, percent, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { lineAmount } from "./InvoiceEditor";
-import { invoiceEditErrorMessage, isInvoiceChanged, sentInvoiceSaveConfirm } from "./invoiceEdit";
+import { invoiceEditErrorMessage, isInvoiceChanged, sentInvoiceSaveConfirm, unitCentsForKeptTotal } from "./invoiceEdit";
 import { useStableBilling, type HorseOwners, type LineDraft } from "./stableBillingApi";
 
 type Row = {
@@ -18,6 +18,9 @@ type Row = {
   serviceOn: string;
   shareBps: number | null;
   chargeId: string | null;
+  horseName: string;
+  originalQty: number | null;
+  originalAmount: number | null;
 };
 
 let rowSeq = 0;
@@ -32,6 +35,9 @@ const blankRow = (): Row => ({
   serviceOn: "",
   shareBps: null,
   chargeId: null,
+  horseName: "",
+  originalQty: null,
+  originalAmount: null,
 });
 
 const toRow = (l: NonNullable<Invoice["lines"]>[number]): Row => ({
@@ -45,11 +51,22 @@ const toRow = (l: NonNullable<Invoice["lines"]>[number]): Row => ({
   serviceOn: l.serviceOn ?? "",
   shareBps: l.shareBps,
   chargeId: l.chargeId,
+  horseName: l.horseName ?? "",
+  originalQty: l.quantity,
+  originalAmount: l.amount,
 });
 
 function rowsFrom(invoice: Invoice): Row[] {
   const rows = (invoice.lines ?? []).map(toRow);
   return rows.length ? rows : [blankRow()];
+}
+
+function keepTotalAction(row: Row, quantity: number) {
+  if (row.originalQty == null || row.originalAmount == null) return "";
+  if (!Number.isFinite(quantity) || quantity <= 0 || quantity === row.originalQty) return "";
+  const kept = unitCentsForKeptTotal(row.originalAmount, quantity, row.shareBps, row.category === "credit", lineAmount);
+  const original = money(row.originalAmount);
+  return kept.resulting === row.originalAmount ? `Keep ${original} total` : `Keep ${original} total (${money(kept.resulting)})`;
 }
 
 /** Edit a sent, unpaid Barn Office invoice. Client stays locked. Number, status, and pay link stay. */
@@ -232,8 +249,16 @@ export default function SentInvoiceEditor({
                   <span className="ld-label">
                     Horse <em>Optional</em>
                   </span>
-                  <select value={r.horseId} onChange={(e) => setRow(r.key, { horseId: e.target.value })}>
-                    <option value="">{horses.data && horseList.length === 0 ? "No horses yet" : "—"}</option>
+                  <select
+                    value={r.horseId}
+                    onChange={(e) => {
+                      const horseId = e.target.value;
+                      const named = horseList.find((h) => h.id === horseId);
+                      setRow(r.key, { horseId, horseName: named?.name ?? (horseId ? r.horseName : "") });
+                    }}
+                  >
+                    <option value="">{horses.data && horseList.length === 0 && !r.horseId ? "No horses yet" : "—"}</option>
+                    {r.horseId && !horseList.some((h) => h.id === r.horseId) && <option value={r.horseId}>{r.horseName || "Saved horse"}</option>}
                     {horseList.map((h) => (
                       <option key={h.id} value={h.id}>
                         {h.name}
@@ -246,7 +271,7 @@ export default function SentInvoiceEditor({
                   <input inputMode="decimal" value={r.quantity} onChange={(e) => setRow(r.key, { quantity: e.target.value.replace(/[^\d.]/g, "") })} />
                 </label>
                 <label className="bl-field bl-line-price">
-                  <span>{r.category === "credit" ? "Credit ($)" : "Price ($)"}</span>
+                  <span>{r.category === "credit" ? "Credit each ($)" : "Price each ($)"}</span>
                   <input inputMode="decimal" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value.replace(/[^\d.,]/g, "") })} placeholder="0.00" />
                 </label>
                 <div className="bl-line-total">
@@ -267,6 +292,18 @@ export default function SentInvoiceEditor({
                 >
                   Remove
                 </button>
+                {keepTotalAction(r, p.quantity) && (
+                  <button
+                    type="button"
+                    className="btn btn-quiet bl-line-keep-total"
+                    onClick={() => {
+                      const kept = unitCentsForKeptTotal(r.originalAmount ?? 0, p.quantity, r.shareBps, r.category === "credit", lineAmount);
+                      setRow(r.key, { price: centsToInput(Math.abs(kept.unitCents)) });
+                    }}
+                  >
+                    {keepTotalAction(r, p.quantity)}
+                  </button>
+                )}
               </div>
             );
           })}
