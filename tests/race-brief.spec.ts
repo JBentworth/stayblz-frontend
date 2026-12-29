@@ -508,6 +508,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
   const dialog = page.getByRole("dialog", { name: "Los Alamitos race 8" });
   await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
+  await expect.poll(() => release !== null).toBe(true);
   release?.();
   await expect(dialog.getByRole("alert")).toContainText("taking too long");
   await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -551,6 +552,7 @@ test("the briefing heading stays put when the full briefing replaces the stored 
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
   const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
   await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
+  await expect.poll(() => release !== null).toBe(true);
   release?.();
   await expect(dialog.getByText("Key angle")).toBeVisible();
   await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
@@ -771,6 +773,26 @@ test("a member who has not agreed does not get a briefing", async ({ page }) => 
   await expect(page.getByRole("dialog", { name: "Remington Park race 1" })).toBeVisible();
   await expect(page.getByText("Maiden Claiming is the race on the card.")).toHaveCount(0);
   expect(runs).toEqual([]);
+});
+
+test("a briefing link shows loading, then Generate briefing if auto-start has not begun", async ({ page }) => {
+  const runs = await install(page, true);
+  let releaseStatus: (() => void) | null = null;
+  await page.route("**/api/ai/status", async (route) => {
+    await new Promise<void>((resolve) => {
+      releaseStatus = resolve;
+    });
+    return route.fulfill({ json: aiStatus() });
+  });
+  await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
+  const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
+  await expect(dialog.getByRole("button", { name: "Briefing", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Generate briefing" })).toBeVisible({ timeout: 8000 });
+  expect(runs.length).toBe(0);
+  releaseStatus?.();
+  await expect(dialog.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
+  expect(runs.length).toBe(1);
 });
 
 test("a delayed AI status still starts one briefing from an old race-briefing link", async ({ page }) => {

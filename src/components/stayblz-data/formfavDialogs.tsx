@@ -283,19 +283,23 @@ function RaceDialogBody({
   const [briefError, setBriefError] = useState("");
   const [briefBusy, setBriefBusy] = useState(false);
   const autoBriefed = useRef(false);
-  const [autoStarted, setAutoStarted] = useState(false);
+  const briefLock = useRef(false);
+  const briefWanted = useRef(false);
+  const [briefFallback, setBriefFallback] = useState(false);
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
   const hidePrize = form != null && prizeAmount !== null && readRaceMoney(form).purse === prizeAmount;
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
   const loadBrief = () => {
-    if (!form || brief || briefBusy) return;
+    briefWanted.current = true;
+    if (!form || brief || briefBusy || briefLock.current) return;
     if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
     if (!hasSuite(ai.status)) {
       setBriefError("Unlock Stayblz AI to brief this race. Nothing was generated.");
       return;
     }
+    briefLock.current = true;
     setBriefBusy(true);
     setBriefError("");
     const body = {
@@ -321,6 +325,7 @@ function RaceDialogBody({
       .catch((reason) => setBriefError(reason instanceof Error ? reason.message : "The briefing could not be loaded."))
       .finally(() => {
         if (briefLoads.get(key) === pending) briefLoads.delete(key);
+        briefLock.current = false;
         setBriefBusy(false);
       });
   };
@@ -329,14 +334,21 @@ function RaceDialogBody({
     setView("briefing");
   }, [setView, startBriefing]);
   useEffect(() => {
-    if (!startBriefing || !form || autoBriefed.current) return;
+    if ((!startBriefing && !briefWanted.current) || !form || autoBriefed.current) return;
     if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
     autoBriefed.current = true;
-    setAutoStarted(true);
     loadBrief();
     // The old race link spent a run once the race was known. Open that same briefing here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ai?.phase, ai?.status, form, startBriefing]);
+  useEffect(() => {
+    if (view !== "briefing" || brief || briefError || briefBusy) {
+      setBriefFallback(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setBriefFallback(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [view, brief, briefError, briefBusy, startBriefing]);
   const runnerPrice = (row: { number: number | null; name: string | null }) =>
     form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
   const openHorse = (name: string) => {
@@ -478,8 +490,10 @@ function RaceDialogBody({
 
           {view === "briefing" && (
             <div className="sd-brief">
-              {briefBusy && <p className="sd-muted" role="status">Loading the race briefing…</p>}
-              {!briefBusy && !brief && !briefError && (!startBriefing || autoStarted) && (
+              {(briefBusy || (view === "briefing" && !brief && !briefError && !briefFallback)) && (
+                <p className="sd-muted" role="status">Loading the race briefing…</p>
+              )}
+              {!briefBusy && !brief && !briefError && briefFallback && (
                 <button type="button" className="cm-link" onClick={() => loadBrief()}>
                   Generate briefing
                 </button>
