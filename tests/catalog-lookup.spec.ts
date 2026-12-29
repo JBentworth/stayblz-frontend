@@ -229,7 +229,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
 
   await page.getByRole("button", { name: "Link to Sota Summers" }).click();
   await expect(page.getByText("Possible catalog match")).toHaveCount(0);
-  await expect(page.getByText("Linked")).toBeVisible();
+  await expect(page.getByText("Linked", { exact: true })).toBeVisible();
   await fullPageShot(page, "catalog-lookup-confirmed-1280.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#sc-section-title").evaluate((el) => el.scrollIntoView({ block: "center" }));
