@@ -1,3 +1,9 @@
+# SB-123 note draft retry and narrow Ask Anna
+
+Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-sha> restores the previous **Draft from a note** failure handling, including treating a 503 `ai_unavailable` as a down server, and the sticky **Ask Anna** button on narrow Barn Office pages. No schema, flag, or production data change.
+
+Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
+
 # SB-124 stacked invoice amounts and due label
 
 Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
@@ -229,9 +235,9 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 Added 2026-12-21. `/h/:id` shows the wide horse profile only when `GET /api/features` sends `horseProfile: true`. The API sets that only when `FEATURE_HORSE_PROFILE` is exactly `on`. A missing key keeps the current narrow preview. The same wide page is used for every `/h/:id` horse. Header stats follow stored finished starts. A scratch stays in race history as Scratched and is not counted as a start. A past entry with no stored finish says Result not on file and is not a start. Race history merges the same date, folded track, and race number. On a phone, a race field with no value is left out. At 1280 and 1440 the Replay column stays fully visible. Surface, track condition, and distance are separate groups, and each group says how many starts have that stored value. Claiming value is a short labeled summary, and a claiming record is labeled with the date that snapshot was saved. A race row shows a play button only when a stored single-race replay or chapter clip exists. Empty sales, workout, photo, and replay sections stay hidden. There is no schema in this app. To take the wide page down, turn `FEATURE_HORSE_PROFILE` off on the API or revert this pull request.
 
-If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay. Wave 2 barn office, race modal, store screenshots, and the public header from main stay. Wave 3 Claim Game, Stayblz AI, reproduction, Community, Messages, and the signed-out marketplace fix from main stay. SB-124 and SB-126 Barn office invoice and client layout from main stay. SB-123 Stayblz AI tools in context from main stay. SB-124 stacked invoice amounts from main stay.
+If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay. Wave 2 barn office, race modal, store screenshots, and the public header from main stay. Wave 3 Claim Game, Stayblz AI, reproduction, Community, Messages, and the signed-out marketplace fix from main stay. SB-124 and SB-126 Barn office invoice and client layout from main stay. SB-123 Stayblz AI tools in context from main stay. SB-124 stacked invoice amounts from main stay. SB-123 note-draft retry and narrow Ask Anna from main stay.
 
-Rollback SHA: `3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34`.
+Rollback SHA: `9843a0d7f596302efa8c1ce24348cfc92c146981`.
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 
