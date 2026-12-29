@@ -11,7 +11,10 @@ import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import { aiApi } from "../../ai/api";
-import type { AiResult } from "../../ai/contract";
+import { useAiOptional } from "../../ai/context";
+import { briefingHasVisibleContent, hasSuite, type AiResult } from "../../ai/contract";
+import { AI_UNLOCK } from "../../ai/homes";
+import { RaceBriefDisclosure, RaceBriefView } from "../../ai/ResultActions";
 import { RunnerCards } from "./runnerSheet";
 import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
@@ -22,6 +25,8 @@ import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 // ── Race ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 type RaceView = "form" | "predictions" | "result" | "briefing";
+
+const briefLoads = new Map<string, Promise<AiResult | null>>();
 
 function raceSurface(raw: unknown): string | null {
   if (!raw || typeof raw !== "object") return null;
@@ -142,10 +147,15 @@ export function RaceDialog({
   onHorse,
   cardRaces,
   onRaceChange,
+  startBriefing = false,
+  briefingHorse = "",
 }: {
   where: RaceWhere;
   onClose: () => void;
   onStats: (t: StatsTarget) => void;
+  /** Open on the Briefing tab. Used by old `/ai?tool=race-briefing` links. */
+  startBriefing?: boolean;
+  briefingHorse?: string;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
   /**
@@ -169,7 +179,7 @@ export function RaceDialog({
   }, [openedKey]);
   const card = useCardRaceNumbers(current, cardRaces);
   const nav = raceNavState(card, current.race);
-  const [view, setView] = useState<RaceView>("form");
+  const [view, setView] = useState<RaceView>(startBriefing ? "briefing" : "form");
   const barRef = useRef<HTMLDivElement>(null!);
   const goTo = (race: number | null) => {
     if (race == null || race === current.race) return;
@@ -234,6 +244,8 @@ export function RaceDialog({
         onHorse={onHorse}
         view={view}
         setView={setView}
+        startBriefing={startBriefing}
+        briefingHorse={briefingHorse}
         toolbar={toolbar}
         barRef={barRef}
       />
@@ -246,6 +258,8 @@ function RaceDialogBody({
   onHorse,
   view,
   setView,
+  startBriefing = false,
+  briefingHorse = "",
   toolbar,
   barRef,
 }: {
@@ -255,9 +269,12 @@ function RaceDialogBody({
   onHorse?: (horse: HorseOpen) => void;
   view: RaceView;
   setView: (view: RaceView) => void;
+  startBriefing?: boolean;
+  briefingHorse?: string;
   toolbar: React.ReactNode;
   barRef: React.RefObject<HTMLDivElement>;
 }) {
+  const ai = useAiOptional();
   const cached = cachedRaceDetail(where);
   const { data: loaded, error, retry } = useDetail(() => formFav.race(where));
   const data = loaded ?? cached;
@@ -270,6 +287,52 @@ function RaceDialogBody({
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
   const hidePrize = form != null && prizeAmount !== null && readRaceMoney(form).purse === prizeAmount;
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
+  const loadBrief = () => {
+    if (!form || brief || briefBusy) return;
+    if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
+    if (!hasSuite(ai.status)) {
+      setBriefError("Unlock Stayblz AI to brief this race. Nothing was generated.");
+      return;
+    }
+    setBriefBusy(true);
+    setBriefError("");
+    const body = {
+      ...(briefingHorse ? { horse: briefingHorse } : {}),
+      race: form.raceName ?? "",
+      raceNumber: String(where.race),
+      track: form.track ?? where.track,
+      date: where.date,
+      distance: form.distance ?? "",
+      raceClass: form.raceClass ?? "",
+      surface: raceSurface(form) ?? "",
+      runners: form.numberOfRunners != null ? String(form.numberOfRunners) : "",
+      source: "entries-results",
+    };
+    const key = JSON.stringify(body);
+    const pending = briefLoads.get(key) ?? aiApi.run("race-briefing", body);
+    briefLoads.set(key, pending);
+    void pending
+      .then((result) => {
+        if (!result || !briefingHasVisibleContent(result)) setBriefError("Stayblz AI returned no briefing. Nothing was added.");
+        else setBrief(result);
+      })
+      .catch((reason) => setBriefError(reason instanceof Error ? reason.message : "The briefing could not be loaded."))
+      .finally(() => {
+        if (briefLoads.get(key) === pending) briefLoads.delete(key);
+        setBriefBusy(false);
+      });
+  };
+  useEffect(() => {
+    if (!startBriefing) return;
+    setView("briefing");
+  }, [setView, startBriefing]);
+  useEffect(() => {
+    if (!startBriefing || !form) return;
+    if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
+    loadBrief();
+    // The old race link spent a run once the race was known. Open that same briefing here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ai?.phase, ai?.status, form, startBriefing]);
   const runnerPrice = (row: { number: number | null; name: string | null }) =>
     form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
   const openHorse = (name: string) => {
@@ -381,24 +444,7 @@ function RaceDialogBody({
               aria-pressed={view === "briefing"}
               onClick={() => {
                 setView("briefing");
-                if (brief || briefBusy) return;
-                setBriefBusy(true);
-                setBriefError("");
-                void aiApi
-                  .run("race-briefing", {
-                    race: form.raceName ?? "",
-                    raceNumber: String(where.race),
-                    track: form.track ?? where.track,
-                    date: where.date,
-                    distance: form.distance ?? "",
-                    raceClass: form.raceClass ?? "",
-                    surface: raceSurface(form) ?? "",
-                    runners: form.numberOfRunners != null ? String(form.numberOfRunners) : "",
-                    source: "entries-results",
-                  })
-                  .then((result) => setBrief(result))
-                  .catch((reason) => setBriefError(reason instanceof Error ? reason.message : "The briefing could not be loaded."))
-                  .finally(() => setBriefBusy(false));
+                loadBrief();
               }}
             >
               Briefing
@@ -429,17 +475,28 @@ function RaceDialogBody({
           {view === "briefing" && (
             <div className="sd-brief">
               {briefBusy && <p className="sd-muted" role="status">Loading the race briefing…</p>}
-              {briefError && <p className="sd-muted" role="alert">{briefError}</p>}
+              {briefError && (
+                <p className="sd-muted" role="alert">
+                  {briefError}{" "}
+                  {briefError.startsWith("Unlock Stayblz AI") ? <a href={AI_UNLOCK}>Open billing</a> : (
+                    <button type="button" className="cm-link" onClick={() => { setBriefError(""); loadBrief(); }}>Try again</button>
+                  )}
+                </p>
+              )}
               {brief && (
                 <>
                   <h3>{brief.title || "AI Race Briefing"}</h3>
-                  {brief.summary && <p>{brief.summary}</p>}
-                  {brief.sections.map((section) => (
-                    <section key={section.label}>
-                      <h4>{section.label}</h4>
-                      <p>{section.body}</p>
-                    </section>
-                  ))}
+                  {brief.summary && !brief.briefing?.structured ? <p>{brief.summary}</p> : null}
+                  <RaceBriefView result={brief} />
+                  {brief.briefing?.structured
+                    ? null
+                    : brief.sections.map((section) => (
+                        <section key={section.label}>
+                          <h4>{section.label}</h4>
+                          <p>{section.body}</p>
+                        </section>
+                      ))}
+                  <RaceBriefDisclosure result={brief} />
                 </>
               )}
             </div>
