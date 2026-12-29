@@ -1055,37 +1055,61 @@
 .bl-pay-page {
   width: min(100%, 980px);
   margin: 0 auto;
-  padding: 8px 16px 56px;
+  padding: 12px 16px calc(56px + env(safe-area-inset-bottom, 0px));
   display: grid;
-  gap: 14px;
+  gap: 16px;
   box-sizing: border-box;
+}
+.bl-pay-head h1 {
+  letter-spacing: -0.03em;
 }
 .bl-pay-grid {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: start;
 }
 @media (max-width: 860px) {
   .bl-pay-grid {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+  }
+  .bl-pay-box {
+    order: -1;
   }
 }
 .bl-pay-box {
   display: grid;
   gap: 14px;
-  padding: 18px;
+  padding: 20px 18px 18px;
   border-radius: var(--gx-radius, 20px);
   position: sticky;
   top: 12px;
+}
+.gx-public .bl-pay-page {
+  padding-top: 18px;
 }
 .gx-public .bl-pay-box {
   top: 88px;
   scroll-margin-top: 96px;
 }
+.gx-public .bl-pay-box .btn-primary {
+  min-height: 48px;
+  font-size: 16px;
+}
 @media (max-width: 860px) {
+  .bl-pay-page {
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+  }
   .bl-pay-box {
     position: static;
+    padding: 18px 16px 16px;
+  }
+}
+@media (max-width: 420px) {
+  .bl-pay-head h1 {
+    font-size: 26px;
   }
 }
 

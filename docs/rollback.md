@@ -1,3 +1,9 @@
+# Invoice pay link previews and short links
+
+Before merge, main was b9196479. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
+
+Rollback SHA: b9196479.
+
 # Drafted invoice line categories
 
 Before merge, main was 9843a0d7. After a squash-merge, git revert <squash-sha> restores drafted invoice lines that all open as Training / day rate. The parser and new-invoice editor only. No schema, flag, or production data change.
