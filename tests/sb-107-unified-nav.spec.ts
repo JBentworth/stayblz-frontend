@@ -78,13 +78,13 @@ test("the phone menu switcher opens above the drawer", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Current context, Personal/ })).toBeVisible();
 });
 
-test("billing pages name Barn billing and My bills and plans", async ({ page }) => {
+test("billing pages name Barn office and My bills and plans", async ({ page }) => {
   await mock(page, [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Supreme Q Racing", role: "owner" }]);
   await page.goto("/billing");
   await expect(page.getByRole("heading", { name: "My bills & plans" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Barn billing" })).toBeVisible();
+  await expect(page.locator("#workspace-content").getByRole("link", { name: "Barn office" })).toBeVisible();
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
   await expect(page.getByRole("link", { name: "My bills & plans" })).toBeVisible();
 });
 

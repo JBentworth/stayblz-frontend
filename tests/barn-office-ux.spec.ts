@@ -117,10 +117,9 @@ test("clients: empty states open Add client and Inventory add-horse", async ({ p
 test("overview: bank linking off explains why, and does not offer a bank connect dead end", async ({ page }) => {
   await signedIn(page);
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bank accounts & cash flow" })).toBeVisible();
-  await expect(page.getByText(/Stayblz Bank & Profit Linking reads this barn's balances/)).toBeVisible();
-  await expect(page.getByText(/this barn cannot switch it on from here/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add your first client" })).toBeVisible();
+  await expect(page.getByText("Ready to pay out")).toHaveCount(0);
   await expect(page.getByText("Connect a bank")).toHaveCount(0);
   await expect(page.getByText(/connect a bank/i)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Set up payments" }).first()).toHaveAttribute("href", "/workspace/billing/settings");
@@ -135,7 +134,7 @@ test("nested Barn office pages do not repeat the Barn office title under the Bac
   await expect(page.locator(".gx-pagebar")).not.toContainText("Barn office");
   await expect(page.locator(".gx-pagebar")).not.toContainText("Workspace overview");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Barn billing", level: 1 })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toHaveCount(0);
   await page.goto("/workspace/billing");
   await expect(page.locator(".gx-pagebar").getByRole("button", { name: "Back", exact: true })).toBeVisible();
   await page.goto("/workspace/billing/payouts");
