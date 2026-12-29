@@ -4,7 +4,7 @@ import { useWorkspace } from "../workspace";
 import SectionNav from "../components/SectionNav";
 import TestModeNotice from "../components/billing/TestModeNotice";
 import { useLoad } from "../components/billing/useLoad";
-import { useStableBilling } from "../components/billing/stable/stableBillingApi";
+import { useStableBilling, type StableOverviewData } from "../components/billing/stable/stableBillingApi";
 import ConnectReadinessCard from "../components/billing/stable/ConnectReadinessCard";
 import FinanceDashboard from "../components/billing/stable/FinanceDashboard";
 import StableInvoices from "../components/billing/stable/StableInvoices";
@@ -17,6 +17,8 @@ import StablePayouts from "../components/billing/stable/StablePayouts";
 import StableSetup from "../components/billing/stable/StableSetup";
 import BankProfit from "../components/billing/stable/BankProfit";
 import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
+import QuickbooksImportEntry from "../components/billing/stable/QuickbooksImportEntry";
+import { QB_IMPORT_PATH } from "../components/billing/stable/quickbooksImportPreview";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
 import { useFeatureGate, useFeatures } from "../features/flags";
@@ -73,7 +75,47 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
   if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
   if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
+  if (pathname.startsWith("/workspace/billing/import")) return "Move invoices over";
   return "Barn billing";
+}
+
+function ImportRoute() {
+  const { flags, ready } = useFeatureGate();
+  if (!ready) return <p className="bl-muted" role="status">Loading Barn Office…</p>;
+  if (!flags.quickbooksImport) return <Navigate to="/workspace/billing" replace />;
+  return <QuickbooksImport />;
+}
+
+function OverviewIndex({
+  data,
+  overviewError,
+  role,
+  merchant,
+  fallbackReady,
+  barnAssistant,
+  quickbooksImport,
+}: {
+  data: StableOverviewData | null;
+  overviewError: string;
+  role?: string;
+  merchant: Parameters<typeof ConnectReadinessCard>[0]["fallbackMerchant"];
+  fallbackReady: boolean;
+  barnAssistant: boolean;
+  quickbooksImport: boolean;
+}) {
+  const { hash } = useLocation();
+  if (hash === "#quickbooks") return <Navigate to={QB_IMPORT_PATH} replace />;
+  return (
+    <>
+      {data ? <FinanceDashboard data={data} /> : !overviewError ? <BooksSkeleton /> : null}
+      {quickbooksImport ? <QuickbooksImportEntry /> : null}
+      <details className="bl-card gx-glass">
+        <summary>Setup checklist</summary>
+        <ConnectReadinessCard role={role} fallbackMerchant={merchant} fallbackReady={fallbackReady} />
+        {barnAssistant ? <BarnBillingExtras /> : null}
+      </details>
+    </>
+  );
 }
 
 /**
@@ -121,27 +163,36 @@ export default function StableBilling() {
     );
 
   const data = overview.data;
+  const invoiceDetail = /^\/workspace\/billing\/invoices\/(?!new$).+/.test(pathname);
   return (
-    <div className="bl-page">
+    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}`}>
       <header className="bl-head">
         <div>
           <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BILLING</span>
           <h1>{barnOfficeTitle(pathname)}</h1>
-          <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>
+          {!invoiceDetail && <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>}
         </div>
         <div className="bl-head-actions">
-          <Link className="btn btn-quiet" to="/workspace/billing/charges">
-            Add charges
-          </Link>
-          {!pathname.startsWith("/workspace/billing/invoices/new") && pathname !== "/workspace/billing/invoices" && (
-            <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
-              New invoice
+          {invoiceDetail ? (
+            <Link className="btn btn-quiet" to="/workspace/billing/invoices">
+              All invoices
             </Link>
+          ) : (
+            <>
+              <Link className="btn btn-quiet" to="/workspace/billing/charges">
+                Add charges
+              </Link>
+              {!pathname.startsWith("/workspace/billing/invoices/new") && pathname !== "/workspace/billing/invoices" && (
+                <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
+                  New invoice
+                </Link>
+              )}
+            </>
           )}
         </div>
       </header>
       <SectionNav label="Billing sections" links={sections} />
-      {flags.barnAssistant ? (
+      {flags.barnAssistant && !invoiceDetail ? (
         <div className="anna-help">
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna
@@ -161,17 +212,18 @@ export default function StableBilling() {
         <Route
           index
           element={
-            <>
-              {data ? <FinanceDashboard data={data} /> : !overview.error ? <BooksSkeleton /> : null}
-              <details className="bl-card gx-glass">
-                <summary>Setup checklist</summary>
-                <ConnectReadinessCard role={data?.role ?? active?.role} fallbackMerchant={data?.merchant ?? null} fallbackReady={!!data} />
-                {flags.quickbooksImport ? <QuickbooksImport /> : null}
-                {flags.barnAssistant ? <BarnBillingExtras /> : null}
-              </details>
-            </>
+            <OverviewIndex
+              data={data}
+              overviewError={overview.error}
+              role={data?.role ?? active?.role}
+              merchant={data?.merchant ?? null}
+              fallbackReady={!!data}
+              barnAssistant={flags.barnAssistant}
+              quickbooksImport={flags.quickbooksImport}
+            />
           }
         />
+        <Route path="import" element={<ImportRoute />} />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
         <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} merchant={data?.merchant} role={data?.role ?? active?.role} />} />
