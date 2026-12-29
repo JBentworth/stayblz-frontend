@@ -923,6 +923,9 @@
   font-size: 13.5px;
   width: fit-content;
 }
+@media (pointer: coarse) {
+  .nt-cat-link { padding-block: 12px; margin-block: -12px; }
+}
 .nt-cat-locked {
   font-size: 13.5px;
   font-weight: 600;
