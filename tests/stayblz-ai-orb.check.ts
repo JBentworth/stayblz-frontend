@@ -187,7 +187,7 @@ test("walkthrough asks get a built-in page overview", () => {
   assert.equal(isWalkthroughAsk("How do I use this Barn Office page?"), true);
   assert.equal(isWalkthroughAsk("Who owes me money?"), false);
   assert.match(pageOverviewForPath("/dashboard", false), /dashboard/i);
-  assert.match(pageOverviewForPath("/workspace/billing", true), /Day rates/);
+  assert.match(pageOverviewForPath("/workspace/billing", true), /who owes money/);
 });
 
 test("page context includes Mountain Time today and visible race lines", () => {
