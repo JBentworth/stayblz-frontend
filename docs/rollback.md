@@ -1,8 +1,8 @@
 # Stall rentals
 
-Before merge, `main` was `1a73586b6f4ee3ff4ddaf6e99037ac961f88ae53`. After a squash-merge, `git revert -m 1 <squash-sha>` removes `/stall-rentals` and the Stall rentals links. The page stays hidden unless `/api/features` sends `stallRentals: true`. If the stall rental routes are missing, the page shows an error and a Try again button. If the migration is not applied, the page says stall rentals aren't ready yet. Companion backend is stayblz-backend PR #195.
+Before merge, `main` was `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. After a squash-merge, `git revert -m 1 <squash-sha>` removes `/stall-rentals` and the Stall rentals links. The page stays hidden unless `/api/features` sends `stallRentals: true`. If the stall rental routes are missing, the page shows an error and a Try again button. If the migration is not applied, the page says stall rentals aren't ready yet. Companion backend is stayblz-backend PR #195.
 
-Rollback SHA: `1a73586b6f4ee3ff4ddaf6e99037ac961f88ae53`.
+Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 
