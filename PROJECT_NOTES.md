@@ -1,3 +1,5 @@
+- 2026-12-29: Merged `origin/main` `00ee637c` into PR #470. Saved `/formfav/horse` notification links still redirect to `/h/ff_…`. Write-off still posts `POST /api/workspace/billing/invoices/:id/write-off`. If that route is missing or the migration is not applied, the dialog says write-off is not available yet and the invoice is unchanged. Companion backend is stayblz-backend PR #456. Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`. Do not merge until asked.
+
 - 2026-12-28: Merged `origin/main` (`97eaed46`) into the saved `/formfav/horse` notification redirect branch. The redirect stays. Main's Claim Game valuation v2 cards and QuickBooks/Sheets invoice import stay too.
 - 2026-12-28: Merged `origin/main` (`3463265c`) into the saved `/formfav/horse` notification redirect branch. The redirect stays. Main's Stakes Upcoming vs Past split stays too.
 - 2026-12-28: Merged `origin/main` (`2c73e813`) into the saved `/formfav/horse` notification redirect branch. The redirect stays. Main's public `/delete-account` and `/support` pages stay too.
