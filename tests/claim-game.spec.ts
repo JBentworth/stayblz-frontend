@@ -204,6 +204,7 @@ test("Danny's report is manageable and stays inside the viewport", async ({ page
   await page.goto("/claim-game");
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByText("Sample Claimer")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sample Park · Race 7" })).toHaveAttribute("href", "/stayblz-data?track=sample-park&race=7&date=2026-12-27");
   await expect(page.getByText("Black type through the sire. Risk is the optional claim.")).toBeVisible();
   await expect(page.getByText("Sample Sire x Sample Dam (Sample Damsire)")).toBeVisible();
   await expect(page.getByText("Not checked: sales, vet")).toBeVisible();

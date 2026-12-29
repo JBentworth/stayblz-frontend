@@ -11,7 +11,7 @@ import "../../care/care.css";
 import { useConfirm } from "../ui/Confirm";
 import { isEarningsNote } from "./earningsNote";
 import { displayBreed } from "../../displayBreed";
-import { formfavShareId } from "../../share/horseLinks";
+import { horseSharePath } from "../../share/horseProfile";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
@@ -229,10 +229,11 @@ export function HorseCard({
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
   const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
   const canEdit = !!showOwnerTools && !!onEdit;
+  const ownerContext = Boolean(profileTo || showOwnerTools);
   const publicHref = horse.raceData?.name && horse.raceData.code
-    ? `/h/${formfavShareId({ code: horse.raceData.code, name: horse.raceData.name })}`
+    ? horseSharePath(horse.raceData.code, horse.raceData.name, horse.trainer, { breed: horse.breed, sire: horse.sire, dam: horse.dam, damSire: horse.damSire })
     : `/community/horses/${horse.id}?view=public`;
-  const href = profileTo || publicHref;
+  const href = profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
   return (
     <article className="cm-horse gx-glass">

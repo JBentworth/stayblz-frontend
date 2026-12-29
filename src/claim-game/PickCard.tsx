@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { fmtDayOrDate } from "../appTime";
+import { trackSlugFromName } from "../nominations/trackMedia";
 import {
   breedingUpsideBadge,
   claimTag,
@@ -308,8 +309,11 @@ export function UpcomingRace({ entry, hideTrainer = false }: { entry: ClaimEntry
     entry.isClaiming === false || /not a claiming race/i.test(entry.claimingLabel) ? "" : entry.claimBoxNote || "Drop claim ~15 min before post",
   ].filter(Boolean);
   if (!rows.length) return null;
-  const raceHref = entry.track && entry.raceNumber && entry.raceDate
-    ? `/stayblz-data?track=${encodeURIComponent(entry.track)}&race=${encodeURIComponent(entry.raceNumber)}&date=${encodeURIComponent(entry.raceDate)}`
+  const raceDay = entry.raceDate.slice(0, 10);
+  const raceNo = Number(entry.raceNumber);
+  const trackSlug = entry.track ? trackSlugFromName(entry.track) : "";
+  const raceHref = trackSlug && Number.isInteger(raceNo) && raceNo > 0 && /^\d{4}-\d{2}-\d{2}$/.test(raceDay)
+    ? `/stayblz-data?track=${encodeURIComponent(trackSlug)}&race=${raceNo}&date=${encodeURIComponent(raceDay)}`
     : "";
   return (
     <section className="cg-upcoming" aria-label={`Upcoming race for ${entry.horseName}`}>
@@ -317,7 +321,7 @@ export function UpcomingRace({ entry, hideTrainer = false }: { entry: ClaimEntry
       <ul className="cg-upcoming-rows">
         {rows.map((row, index) => (
           <li key={row}>
-            {index === 0 && raceHref ? <Link to={raceHref}>{row}</Link> : row}
+            {index === 0 && raceHref ? <Link className="cg-race-link" to={raceHref}>{row}</Link> : row}
           </li>
         ))}
       </ul>

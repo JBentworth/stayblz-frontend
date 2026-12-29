@@ -96,6 +96,7 @@ export default function ReproductionPage() {
   const barn = useBarnInventory();
   const [schema, setSchema] = useState(false);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [mares, setMares] = useState<Mare[]>([]);
   const [recips, setRecips] = useState<Mare[]>([]);
@@ -146,6 +147,7 @@ export default function ReproductionPage() {
   const load = () => {
     if (!stableId || !flags.reproduction) return;
     setError("");
+    setLoaded(false);
     setIcsiLoading(true);
     Promise.all([
       api.overview(),
@@ -188,9 +190,11 @@ export default function ReproductionPage() {
           setIcsiSchemaPending(false);
         }
         setIcsiLoading(false);
+        setLoaded(true);
       })
       .catch((reason) => {
         setIcsiLoading(false);
+        setLoaded(false);
         if (isSchemaPending(reason)) setSchema(true);
         else setError(reproError(reason));
       });
@@ -255,24 +259,40 @@ export default function ReproductionPage() {
       </nav>
       {schema ? <SchemaNotice /> : null}
       {error ? <p role="alert">{error}</p> : null}
-      {!schema && enrolledMares.length === 0 ? (
+      {!schema && loaded && !error && enrolledMares.length === 0 && (tab === "overview" || tab === "reminders") ? (
         <section className="rp-card gx-glass" aria-labelledby="rp-empty-mares">
           <h2 id="rp-empty-mares">Start with a mare</h2>
-          <p className="rp-muted">Breeding checks, foaling dates, and client updates stay closed until a mare is enrolled.</p>
-          <button type="button" className="rp-btn is-primary" onClick={() => setParams({ tab: "mares" })}>Enroll mare</button>
+          <p className="rp-muted">Enroll a mare to log checks, foaling dates, and reminders.</p>
+          <button
+            type="button"
+            className="rp-btn is-primary"
+            onClick={() => {
+              setEnrollNotice("Enroll a mare to continue.");
+              setParams({ tab: "mares" });
+            }}
+          >
+            Enroll mare
+          </button>
         </section>
       ) : null}
-      {!schema && tab === "overview" && enrolledMares.length > 0 ? (
-        <section className="rp-card gx-glass" aria-labelledby="rp-combined-cal">
-          <h2 id="rp-combined-cal">Breeding and foaling</h2>
-          <ul className="rp-list">
-            {[...breedingEvents, ...foalingEvents].slice(0, 8).map((event) => (
-              <li key={event.id}>{event.day} · {event.title}</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {!schema && tab === "overview" ? (
+      {!schema && loaded && tab === "overview" && enrolledMares.length > 0 ? (() => {
+        const upcoming = [...breedingEvents, ...foalingEvents]
+          .filter((event) => event.day >= today)
+          .sort((left, right) => left.day.localeCompare(right.day) || left.title.localeCompare(right.title))
+          .slice(0, 8);
+        if (!upcoming.length) return null;
+        return (
+          <section className="rp-card gx-glass" aria-labelledby="rp-combined-cal">
+            <h2 id="rp-combined-cal">Breeding and foaling</h2>
+            <ul className="rp-list">
+              {upcoming.map((event) => (
+                <li key={event.id}>{formatDay(event.day)} · {event.title}</li>
+              ))}
+            </ul>
+          </section>
+        );
+      })() : null}
+      {!schema && tab === "overview" && !(loaded && !error && enrolledMares.length === 0) ? (
         <OverviewView
           overview={overview}
           names={names}
@@ -839,6 +859,7 @@ function EtView({
   const shown = ets.filter((et) => matchesServiceFilter(et.serviceMode, service));
   return (
     <>
+      {donors.length === 0 ? null : (
       <section className="rp-card gx-glass">
         <h2>Record a flush / transfer</h2>
         <div className="rp-fields">
@@ -910,6 +931,7 @@ function EtView({
           Save embryo transfer
         </button>
       </section>
+      )}
       <div className="rp-filters">
         <select aria-label="Transfer service" value={service} onChange={(e) => setService(e.target.value)}>
           <option value="all">All service</option>
@@ -972,6 +994,7 @@ function RemindersView({
   const shown = reminders.filter((item) => status === "all" || item.status === status);
   return (
     <>
+      {mares.length === 0 ? null : (
       <section className="rp-card gx-glass">
         <h2>New reminder</h2>
         <div className="rp-fields">
@@ -994,6 +1017,7 @@ function RemindersView({
           Create reminder
         </button>
       </section>
+      )}
       <div className="rp-filters">
         <select aria-label="Reminder status" value={status} onChange={(e) => setStatus(e.target.value as ReminderStatus | "all")}>
           <option value="all">All</option>
@@ -1107,6 +1131,7 @@ function FoalingView({
         <section className="rp-card gx-glass">
           <h2>Enroll a mare first</h2>
           <p className="rp-muted">A pregnancy needs an enrolled mare.</p>
+          <Link className="rp-btn is-primary" to="/workspace/reproduction?tab=mares">Enroll mare</Link>
         </section>
       ) : (
       <section className="rp-card gx-glass">

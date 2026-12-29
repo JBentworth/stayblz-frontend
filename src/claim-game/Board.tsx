@@ -162,7 +162,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   async function loadPicks(
     nextRules: ScoutRules,
     nextWindow: PickWindow = dayWindow,
-    options: { autoFallback?: boolean } = {},
+    options: { autoFallback?: boolean; refresh?: boolean } = {},
   ) {
     picksAbort.current?.abort();
     const controller = new AbortController();
@@ -175,7 +175,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     }, DATA_TIMEOUT_MS);
     try {
       // Keep waiting past the old 8s cutoff so a slow but successful picks read can still open the board.
-      let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow);
+      let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow, { refresh: options.refresh === true });
       if (controller.signal.aborted) return;
       let resolvedWindow: PickWindow = nextWindow;
       let fellBack = false;
@@ -553,14 +553,16 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
         <OptionalClaimToggle value={optionalClaim} onChange={(next) => { setOptionalClaim(next); setNearDismissedOnEmpty(false); }} />
       ) : null}
       {tab === "picks" ? (
-        <label className="cg-pick-sort">
-          Sort
-          <select value={pickSort} onChange={(event) => setPickSort(event.target.value as "rank" | "date" | "name")}>
-            <option value="rank">Board rank</option>
-            <option value="date">Race date</option>
-            <option value="name">Horse name</option>
-          </select>
-        </label>
+        <div className="cg-entries-bar cg-pick-sort">
+          <label>
+            Sort
+            <select value={pickSort} onChange={(event) => setPickSort(event.target.value as "rank" | "date" | "name")}>
+              <option value="rank">Board rank</option>
+              <option value="date">Race date</option>
+              <option value="name">Horse name</option>
+            </select>
+          </label>
+        </div>
       ) : null}
 
       {tab === "picks" ? (
@@ -644,7 +646,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       ) : error ? (
         <section className="cg-empty gx-glass cg-error" role="alert">
           <p className="cg-copy">{error}</p>
-          <button type="button" className="cg-go" onClick={() => void loadPicks(rules)}>Retry</button>
+          <button type="button" className="cg-go" onClick={() => void loadPicks(rules, dayWindow, { refresh: true })}>Retry</button>
         </section>
       ) : (
         <>

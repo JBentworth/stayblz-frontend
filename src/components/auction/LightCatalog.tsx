@@ -121,6 +121,7 @@ export function LightCatalog({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState<CatalogSort>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
+  const scoutHip = useRef(false);
   const [openMedia, setOpenMedia] = useState<HipMedia[]>([]);
   const [openDetail, setOpenDetail] = useState<HipDetail | null>(null);
   const [catalogPage, setCatalogPage] = useState<CatalogPageReady>({ text: "", pageNumber: "", bytes: null });
@@ -205,6 +206,10 @@ export function LightCatalog({
     setAnalysisPending("");
     setAnalysisLocked(false);
     setAnalysis(null);
+    if (scoutHip.current) {
+      scoutHip.current = false;
+      void analyzeOpenHip();
+    }
     const controller = new AbortController();
     auctionApi
       .hip(open.id, controller.signal)
@@ -556,7 +561,7 @@ export function LightCatalog({
                         label={`Hip ${textOf(hip.hip) || "—"}`}
                       />
                       <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
-                      <button type="button" className="lc-star" onClick={() => { listScroll.current = window.scrollY; setOpen(hip); }}>Scout hip</button>
+                      <button type="button" className="lc-open" onClick={() => { listScroll.current = window.scrollY; scoutHip.current = true; setOpen(hip); }}>Scout hip</button>
                     </span>
                   </li>
                 );

@@ -166,6 +166,7 @@ test("Today, Tomorrow, and This Week switch picks and send window=", async ({ pa
   await expect(page.getByRole("heading", { name: "Top 20 Value Picks of the Week" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "This Week (5)" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Solid Week Horse")).toBeVisible();
+  await expect(page.getByLabel("Sort")).toBeVisible();
   expect(api.pickQueries.some((query) => query.includes("window=week"))).toBe(true);
 
   await page.getByRole("tab", { name: "Today (1)" }).click();

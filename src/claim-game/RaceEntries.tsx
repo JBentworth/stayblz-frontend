@@ -40,8 +40,11 @@ function initialChoiceFrom(viewParams: URLSearchParams): EntryChoice {
   const choice = raceChoiceFromSearch(viewParams);
   if (choice.sexes.length || viewParams.get("sex")) return choice;
   const rules = readStoredScoutRules();
-  if (rules.sexes.length && !rules.sexes.includes("gelding")) return { ...choice, sexes: ["fm", "ce"] };
-  return choice;
+  if (!rules.sexes.length || rules.sexes.includes("gelding")) return choice;
+  const sexes: EntryChoice["sexes"] = [];
+  if (rules.sexes.includes("mare_filly")) sexes.push("fm");
+  if (rules.sexes.includes("horse_colt")) sexes.push("ce");
+  return sexes.length ? { ...choice, sexes } : choice;
 }
 
 function datesOn(board: ClaimBoard | null): string[] {
@@ -284,8 +287,14 @@ export default function RaceEntries({
   const clearFilters = useCallback(() => {
     setApplied(EMPTY_CHOICE);
     setDraft(EMPTY_CHOICE);
-    writePaging(1, pageSize, EMPTY_CHOICE);
-  }, [pageSize, writePaging]);
+    setParams((current) => {
+      const copy = writeRaceChoice(new URLSearchParams(current), EMPTY_CHOICE);
+      copy.set("sex", "any");
+      copy.delete("page");
+      rememberRaceEntriesSearch(copy);
+      return copy;
+    }, { replace: true });
+  }, [setParams]);
 
   const applyDraft = useCallback(() => {
     setApplied((current) => (sameChoice(current, draft) ? current : draft));

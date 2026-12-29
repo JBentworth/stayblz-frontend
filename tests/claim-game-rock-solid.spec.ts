@@ -175,6 +175,8 @@ test("live pick cards show commercial value and skip duplicate overall text", as
   await expect(card.getByText("$85K – $125K")).toBeVisible();
   await expect(card.getByText("Comps pending")).toHaveCount(0);
   await expect(card.getByText("Overall 49 · Playable")).toHaveCount(0);
+  await expect(page.getByLabel("Sort")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Oaklawn Park · Race 5" })).toHaveAttribute("href", "/stayblz-data?track=oaklawn&race=5&date=2026-12-27");
 });
 
 test("My Targets match Top 20 black type and hide past races", async ({ page }) => {

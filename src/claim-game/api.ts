@@ -1,4 +1,5 @@
 import { ApiError, api, apiRaw } from "../api";
+import { onAccountChange } from "../accountMemory";
 import { claimAccessBlocked, consentRequired, paymentRequired } from "./access";
 import {
   CLAIM_GAME_FREE,
@@ -68,6 +69,7 @@ async function existingVirtualId(entry: ClaimEntry): Promise<string> {
 }
 
 const picksCache = new Map<string, { at: number; value: WeeklyPicks }>();
+onAccountChange(() => picksCache.clear());
 
 export const claimApi = {
   status: async (signal?: AbortSignal): Promise<ClaimStatus | null> => {
@@ -119,17 +121,17 @@ export const claimApi = {
     rules: ScoutRules = DEFAULT_SCOUT_RULES,
     signal?: AbortSignal,
     window?: PickWindow,
-    options?: { background?: boolean },
+    options?: { background?: boolean; refresh?: boolean },
   ): Promise<WeeklyPicks | null> => {
     const query = rulesQuery(rules, limit);
     const withWindow = window ? `${query}&window=${encodeURIComponent(window)}` : query;
     const background = options?.background === true;
-    const cached = picksCache.get(withWindow);
+    const cached = options?.refresh || background ? undefined : picksCache.get(withWindow);
     if (cached && Date.now() - cached.at < 10 * 60_000) return cached.value;
     let parsed: WeeklyPicks | null = null;
     try {
       parsed = parseWeeklyPicks(await api.get<unknown>(`/api/claim-game/picks?${withWindow}`, { signal, background, priority: "high" }), parseEntry);
-      if (parsed) picksCache.set(withWindow, { at: Date.now(), value: parsed });
+      if (parsed && parsed.picks.length > 0) picksCache.set(withWindow, { at: Date.now(), value: parsed });
     } catch (error) {
       if (signal?.aborted) throw error;
       if (CLAIM_GAME_FREE && error instanceof ApiError && error.status === 402 && !consentRequired(error) && !paymentRequired(error)) {

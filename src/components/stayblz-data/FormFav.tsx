@@ -15,6 +15,7 @@ import {
 } from "./stayblzDataLoad";
 import { cachedRaceDetail, formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
 import { useFeatureGate } from "../../features/flags";
+import { trackSlugFromName } from "../../nominations/trackMedia";
 import {
   MEETING_SEARCH_PLACEHOLDER,
   dayPillLabel,
@@ -299,7 +300,11 @@ function MeetingsView({
   const linkDate = params.get("date");
   useEffect(() => {
     if (!linkTrack || !data) return;
-    const meeting = data.meetings.find((item) => (item.slug ?? "").toLowerCase() === linkTrack || (item.track ?? "").toLowerCase() === linkTrack);
+    const meeting = data.meetings.find((item) => {
+      const slug = (item.slug ?? "").toLowerCase();
+      const name = (item.track ?? "").toLowerCase();
+      return slug === linkTrack || name === linkTrack || trackSlugFromName(item.track ?? "") === linkTrack;
+    });
     if (!meeting) return;
     if (linkDate && meeting.date !== linkDate) return;
     const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : meeting.races.find((item) => item.number != null)?.number;
