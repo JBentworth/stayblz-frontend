@@ -1,7 +1,7 @@
 import { APP_ZONE, fmt, zoneAbbr } from "../appTime";
 
 /** Contextual suggestion chips for the current signed-in route. */
-export function promptsForPath(pathname: string, barnOffice: boolean): string[] {
+export function promptsForPath(pathname: string, barnOffice: boolean, hasBarn = false): string[] {
   if (barnOffice) {
     if (pathname.includes("/invoices")) return ["Who still needs an invoice?", "How do I send a pay link?", "Show overdue invoices"];
     if (pathname.includes("/clients")) return ["Who owes me money?", "How do I add a horse owner?", "Remind late owners"];
@@ -18,7 +18,7 @@ export function promptsForPath(pathname: string, barnOffice: boolean): string[] 
   if (pathname.startsWith("/billing")) return ["What do I owe?", "How do I pay a barn invoice?"];
   if (pathname.startsWith("/community") || pathname.startsWith("/messages")) return ["How do I message a member?", "Where are my feeds?"];
   if (pathname.startsWith("/ai")) return ["Pick a mare and compare stallion matches", "How do I use this page?"];
-  if (pathname.startsWith("/dashboard") || pathname === "/") {
+  if ((pathname.startsWith("/dashboard") || pathname === "/") && hasBarn) {
     return ["Which horses in this barn are entered today?", "Summarize barn invoices", "Which nomination payments are due?"];
   }
   return ["What needs my attention today?", "Remind me to bill an owner", "How do I collect an overdue payment?"];

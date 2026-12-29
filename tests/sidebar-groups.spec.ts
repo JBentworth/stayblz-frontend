@@ -99,7 +99,7 @@ test("desktop sidebar uses the four grouped sections with Dashboard solo at the 
     "page",
   );
   await page.goto("/ai");
-  await expect(page).toHaveURL(/\/billing/);
+  await expect(page).toHaveURL(/\/dashboard/);
 });
 
 test("phone drawer uses the same grouped sections and closes after a tap", async ({ page }) => {

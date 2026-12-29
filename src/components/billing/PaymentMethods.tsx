@@ -13,7 +13,8 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
   const confirm = useConfirm();
   const { user } = useAuth();
   const [params] = useSearchParams();
-  const returnTo = safeReturnTo(params.get("returnTo"));
+  const rawReturn = safeReturnTo(params.get("returnTo"));
+  const returnTo = rawReturn === "/ai" || rawReturn?.startsWith("/ai?") ? "/billing?stayblzAi=1" : rawReturn;
   const featureTitle = PAID_FEATURE_TITLES[params.get("feature") ?? ""] || (returnTo?.startsWith("/claim-game") ? "Claim Game" : returnTo?.startsWith("/ai") || returnTo?.startsWith("/billing") ? "Stayblz AI" : "");
   const banks = takesBanks(useProcessor());
   const [adding, setAdding] = useState(false);

@@ -3,7 +3,7 @@ import { cleanPrefill, type ToolId } from "./contract";
 /** Stayblz AI plan, consent, and payment live with the rest of billing. */
 export const AI_PLAN_HOME = "/billing";
 export const AI_UNLOCK = "/billing?stayblzAi=1";
-export const AI_METHODS = "/billing/methods?returnTo=/billing";
+export const AI_METHODS = `/billing/methods?returnTo=${encodeURIComponent("/billing?stayblzAi=1")}`;
 
 function first(params: URLSearchParams, keys: string[]): string {
   for (const key of keys) {
@@ -22,7 +22,7 @@ export function aiHomeFromSearch(search: string): string {
   if (tool === "barn-copilot") return "/dashboard?ask=1";
   if (tool === "listing") return "/marketplace";
   if (tool === "sale-hip") {
-    const saleId = first(params, ["saleId", "sale"]);
+    const saleId = first(params, ["saleId"]);
     const hipId = first(params, ["hipId"]);
     if (saleId && hipId) return `/auctions/${encodeURIComponent(saleId)}?hip=${encodeURIComponent(hipId)}`;
     if (saleId) return `/auctions/${encodeURIComponent(saleId)}`;
@@ -41,7 +41,8 @@ export function aiHomeFromSearch(search: string): string {
     next.set("briefing", "1");
     return `/stayblz-data?${next.toString()}`;
   }
-  return AI_UNLOCK;
+  if (params.get("stayblzAi") === "1") return AI_UNLOCK;
+  return "/dashboard";
 }
 
 /** In-app launch target when the Stayblz AI drawer is not used. */

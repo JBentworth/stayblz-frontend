@@ -178,7 +178,8 @@ test("assistant table CSS keeps a horizontal scroll wrapper and readable column 
 test("route chips stay specific to Barn Office and nominations", () => {
   assert.ok(promptsForPath("/workspace/billing", true).includes("Who owes me money?"));
   assert.ok(promptsForPath("/nominations", false).some((item) => /nomination/i.test(item)));
-  assert.ok(promptsForPath("/dashboard", false).includes("Which horses in this barn are entered today?"));
+  assert.ok(promptsForPath("/dashboard", false).includes("What needs my attention today?"));
+  assert.ok(promptsForPath("/dashboard", false, true).includes("Which horses in this barn are entered today?"));
 });
 
 test("walkthrough asks get a built-in page overview", () => {

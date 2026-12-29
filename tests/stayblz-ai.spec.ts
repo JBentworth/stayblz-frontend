@@ -115,7 +115,10 @@ async function tapsAndOverflow(page: Page) {
 test("the paywall shows $19/month, 100 runs, and $0.25, then records consent", async ({ page }) => {
   const api = await install(page, "gate");
   await page.goto("/ai");
-  await expect(page).toHaveURL(/\/billing/);
+  await expect(page).toHaveURL(/\/dashboard/);
+  await page.goto("/billing");
+  await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
+  await page.goto("/billing?stayblzAi=1");
   await expect(page.locator(".ai-price")).toHaveText("$19/month");
   await expect(page.getByText(/100 Stayblz AI runs each month/)).toBeVisible();
   await expect(page.getByText(/\$0\.25 each\. Cancel anytime\./)).toBeVisible();
@@ -129,6 +132,9 @@ test("the paywall shows $19/month, 100 runs, and $0.25, then records consent", a
   await expect(orb.getByText(/\$19\/month/)).toHaveCount(0);
   await orb.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Drafts where you already work" })).toBeVisible();
+  await expect(page.locator(".ai-points").getByText("Ask Stayblz AI")).toHaveCount(0);
+  await expect(page.getByText("It does not pick a winner")).toHaveCount(0);
+  await expect(page.getByText("Paid hip prices show before anything is spent")).toHaveCount(0);
   await expect(page.getByText("Listing & Syndicate Writer")).toHaveCount(0);
   const start = page.getByRole("button", { name: "Start Stayblz AI" });
   await expect(start).toBeDisabled();
@@ -142,13 +148,13 @@ test("the paywall shows $19/month, 100 runs, and $0.25, then records consent", a
 
 test("a 402 sends the member to add a card and back to Stayblz AI", async ({ page }) => {
   await install(page, "pay");
-  await page.goto("/ai");
+  await page.goto("/billing?stayblzAi=1");
   const add = page.getByRole("link", { name: "Add a card or bank account" });
-  await expect(add).toHaveAttribute("href", "/billing/methods?returnTo=/billing");
+  await expect(add).toHaveAttribute("href", "/billing/methods?returnTo=%2Fbilling%3FstayblzAi%3D1");
   await expect(page.locator(".ai-page .ai-go")).toHaveCount(1);
   await add.click();
   await expect(page).toHaveURL(/\/billing\/methods\?returnTo=/);
-  expect(decodeURIComponent(page.url())).toContain("returnTo=/billing");
+  expect(decodeURIComponent(page.url())).toContain("returnTo=/billing?stayblzAi=1");
 });
 
 test("consent that returns 402 leaves for billing", async ({ page }) => {
@@ -157,12 +163,12 @@ test("consent that returns 402 leaves for billing", async ({ page }) => {
     api.consentPosts.push(route.request().postDataJSON());
     return route.fulfill({ status: 402, json: { code: "PAYMENT_METHOD_REQUIRED", error: "Add a card or bank account." } });
   });
-  await page.goto("/ai");
+  await page.goto("/billing?stayblzAi=1");
   await page.getByRole("checkbox", { name: /I agree to the Stayblz AI terms/ }).click();
   await page.getByRole("button", { name: "Start Stayblz AI" }).click();
   await expect.poll(() => api.consentPosts.length).toBe(1);
   await expect(page).toHaveURL(/\/billing\/methods\?returnTo=/);
-  expect(decodeURIComponent(page.url())).toContain("returnTo=/billing");
+  expect(decodeURIComponent(page.url())).toContain("returnTo=/billing?stayblzAi=1");
 });
 
 test("complimentary access skips the paywall and shows usage only near the limit", async ({ page }) => {
@@ -189,8 +195,7 @@ test("a missing model key stays pending and does not invent a draft", async ({ p
 test("a consented member is not left on the paywall", async ({ page }) => {
   await install(page, "gate");
   await page.route("**/api/ai/status", (route) => route.fulfill({ json: status({ subscribed: true, consented: true, hasConsent: undefined }) }));
-  await page.goto("/ai");
-  await expect(page).toHaveURL(/\/billing/);
+  await page.goto("/billing?stayblzAi=1");
   await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
 });
 
@@ -208,15 +213,44 @@ test("note to invoice shows the line price and saves a draft without sending", a
   await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
   await page.goto("/ai?tool=note-to-invoice");
   await expect(page).toHaveURL(/\/workspace\/billing\/invoices\/new/);
-  await page.getByRole("textbox", { name: "Note" }).fill("Board for one day");
-  await page.getByRole("button", { name: "Draft from a note" }).click();
+  await expect(page.getByRole("heading", { name: "Draft from a note" })).toBeVisible();
+  await page.getByLabel(/Note to the client/).fill("Thank you");
+  await page.getByRole("textbox", { name: "Working note" }).fill("Board for one day");
+  await expect(page.getByLabel(/Note to the client/)).toHaveValue("Thank you");
+  await page.getByRole("button", { name: "Add lines" }).click();
   await expect(page.locator("input[value='Board']")).toBeVisible();
   await expect(page.locator("input[value='95.00']")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("");
   await page.getByLabel("Bill to").selectOption("client-1");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(JSON.stringify(posts[0].body)).not.toContain("send");
-  expect(posts[0].body).toMatchObject({ lines: [{ description: "Board" }] });
+  expect(posts[0].body).toMatchObject({ memo: "Thank you", lines: [{ description: "Board" }] });
+});
+
+test("a new invoice keeps the note draft collapsed and does not write the working note into the client memo", async ({ page }) => {
+  await install(page, "suite");
+  await page.route("**/api/workspaces", (route) => route.fulfill({ json: { stables: [{ id: "stable-1", name: "Sample Barn", role: "owner" }] } }));
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [{ id: "client-1", name: "Sample Client" }] } }));
+  await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
+  await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
+  await page.goto("/workspace/billing/invoices/new");
+  await expect(page.getByRole("button", { name: "Draft from a note" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Draft from a note" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Draft from a note" }).click();
+  await page.getByLabel(/Note to the client/).fill("Please pay by Friday");
+  await page.getByRole("textbox", { name: "Working note" }).fill("Rough barn note");
+  await expect(page.getByLabel(/Note to the client/)).toHaveValue("Please pay by Friday");
+});
+
+test("the native app does not show the Stayblz AI purchase screen", async ({ page }) => {
+  await install(page, "gate");
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "StayblziOSApp" });
+  });
+  await page.goto("/billing?stayblzAi=1");
+  await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
+  await expect(page.getByText("This app does not show a purchase screen.")).toBeVisible();
 });
 
 test("stallion match shows the ranked card and open stallion", async ({ page }) => {
@@ -265,8 +299,7 @@ test("stallion match shows the ranked card and open stallion", async ({ page }) 
 
 test("the server without Stayblz AI stays empty", async ({ page }) => {
   await install(page, "missing");
-  await page.goto("/ai");
-  await expect(page).toHaveURL(/\/billing/);
+  await page.goto("/billing?stayblzAi=1");
   await expect(page.getByRole("heading", { name: "Stayblz AI is on the way" })).toBeVisible();
   await expect(page.getByText("Nothing runs until it is turned on.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
@@ -394,7 +427,7 @@ test("Ask Stayblz AI opens the copilot, and the hub fits light and dark", async 
   const drawer = page.getByRole("dialog", { name: "Stayblz AI" });
   await expect(drawer).toBeVisible();
   await expect(drawer).not.toContainText("$");
-  await drawer.getByRole("button", { name: "Which horses in this barn are entered today?" }).click();
+  await drawer.getByRole("button", { name: "What needs my attention today?" }).click();
   await expect(drawer.getByText("Barn note from the question you sent.")).toBeVisible();
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(drawer).toHaveCount(0);

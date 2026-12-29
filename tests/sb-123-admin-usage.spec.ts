@@ -56,7 +56,8 @@ test("an admin sees platform Stayblz AI usage and honest follow-on counts", asyn
   await expect(page).toHaveURL(/\/admin\/ai-usage$/);
   await expect(page.getByRole("heading", { name: "Stayblz AI usage" })).toBeVisible();
   await expect(page.getByText("70 runs · 12 accounts")).toBeVisible();
-  await expect(page.getByText("2 invoices created within 48 hours")).toBeVisible();
+  await expect(page.getByText("2 of 4 runs followed by an invoice within 48 hours")).toBeVisible();
+  await expect(page.getByText("4 runs", { exact: true })).toBeVisible();
   await expect(page.getByText("No scored briefings")).toBeVisible();
   await expect(page.getByText("61%")).toHaveCount(0);
   await expect(page.getByText("Hip analysis")).toBeVisible();
@@ -69,9 +70,9 @@ test("a member cannot open the admin usage page or see platform outcomes", async
   await install(page, "member", null);
   await page.goto("/admin/ai-usage");
   await expect(page.getByRole("heading", { name: "Stayblz AI usage" })).toHaveCount(0);
-  await expect(page.getByText("invoices created within 48 hours")).toHaveCount(0);
+  await expect(page.getByText("followed by an invoice within 48 hours")).toHaveCount(0);
   await page.goto("/billing");
-  await expect(page.getByText("invoices created within 48 hours")).toHaveCount(0);
+  await expect(page.getByText("followed by an invoice within 48 hours")).toHaveCount(0);
   await expect(page.getByText("Platform usage")).toHaveCount(0);
 });
 

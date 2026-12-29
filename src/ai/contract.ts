@@ -5,7 +5,7 @@ import { parseStructuredBriefing, type StructuredRaceBriefing } from "./raceBrie
 export const AI_PRICE = "$19/month";
 export const AI_INCLUDED_RUNS = 100;
 export const AI_OVERAGE = "$0.25";
-export const AI_BILLING = "/billing/methods?returnTo=/billing";
+export const AI_BILLING = `/billing/methods?returnTo=${encodeURIComponent("/billing?stayblzAi=1")}`;
 
 export const TOOLS = [
   {

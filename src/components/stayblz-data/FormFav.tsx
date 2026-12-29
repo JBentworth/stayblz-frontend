@@ -32,8 +32,8 @@ import { RaceDialog, StatsDialog } from "./formfavDialogs";
 import { HorseDialog, HorsesView, PeopleView } from "./FormFavLists";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { RaceMoneyPills } from "./RaceMoneyPills";
-import AiLaunch from "../../ai/AiLaunch";
 import { useAiOptional } from "../../ai/context";
+import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import { usDistance } from "./usDistance";
 import LiveTvPill from "../tv/LiveTvPill";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
@@ -195,8 +195,7 @@ function MeetingsView({
   const navigate = useNavigate();
   const { restoring } = useAuth();
   const features = useFeatureGate();
-  const ai = useAiOptional();
-  const openedBrief = useRef("");
+  const [briefOnOpen, setBriefOnOpen] = useState(false);
   const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
   useEffect(() => {
     if (features.ready || features.settled || restoring) return;
@@ -267,11 +266,12 @@ function MeetingsView({
     setAutoMeetingKey(null);
     if (urlMeetingKey) set({ meeting: "", race: "" }, { replace: true });
   };
-  const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true) => {
+  const openRace = (meeting: Meeting, r: MeetingRace, pushHistory = true, briefing = false) => {
     const where = raceWhere(meeting, r);
     if (!where) return;
     formFav.prefetchRace(where);
     setHorse(null);
+    setBriefOnOpen(briefing);
     setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
     setRace(where);
     if (pushHistory) {
@@ -282,10 +282,12 @@ function MeetingsView({
   const closeRace = () => {
     if (pushedRaceRef.current) {
       pushedRaceRef.current = false;
+      setBriefOnOpen(false);
       navigate(-1);
       return;
     }
     setRace(null);
+    setBriefOnOpen(false);
     if (params.get("race") || params.get("track")) {
       set({ race: "", track: "", date: "" }, { replace: true });
     }
@@ -317,24 +319,14 @@ function MeetingsView({
     if (chosen) openRace(meeting, chosen, false);
   }, [data, linkTrack, linkRace, linkDate]);
   useEffect(() => {
-    if (!urlBriefing || !race || !ai) return;
-    const key = `${race.track}|${race.date}|${race.race}`;
-    if (openedBrief.current === key) return;
-    openedBrief.current = key;
-    const meeting = data?.meetings.find((item) => item.slug === race.track && item.date === race.date);
-    const row = meeting?.races.find((item) => item.number === race.race);
-    ai.openTool("race-briefing", {
-      horse: (params.get("horse") ?? "").trim(),
-      race: row?.name ?? "",
-      raceNumber: String(race.race),
-      track: meeting?.track ?? race.track,
-      date: race.date,
-      distance: row?.distance ?? "",
-      raceClass: row?.raceClass ?? "",
-      runners: row?.runners != null ? String(row.runners) : "",
-      source: "entries-results",
-    });
-  }, [ai, data, race, urlBriefing]);
+    if (!urlBriefing) return;
+    if (race) {
+      setBriefOnOpen(true);
+      set({ briefing: "" }, { replace: true });
+      return;
+    }
+    if (!linkTrack) set({ briefing: "" }, { replace: true });
+  }, [linkTrack, race, urlBriefing]);
   const error = meetings.error;
 
   const countryMeetings = useMemo(
@@ -562,6 +554,7 @@ function MeetingsView({
               details={raceCards}
               onBack={closeMeetingPanel}
               onRace={(r) => openRace(openMeeting, r)}
+              onBrief={(r) => openRace(openMeeting, r, true, true)}
               onPrefetch={(r) => prefetchRace(openMeeting, r)}
             />
           ) : (
@@ -598,8 +591,11 @@ function MeetingsView({
         <RaceDialog
           where={race}
           cardRaces={raceCard}
+          startBriefing={briefOnOpen}
+          briefingHorse={(params.get("horse") ?? "").trim()}
           onClose={closeRace}
           onRaceChange={(next) => {
+            setBriefOnOpen(false);
             setRace(next);
             if (params.get("race")) set({ race: String(next.race) }, { replace: true });
           }}
@@ -715,6 +711,7 @@ function MeetingRacePanel({
   details,
   onBack,
   onRace,
+  onBrief,
   onPrefetch,
 }: {
   meeting: Meeting;
@@ -722,6 +719,7 @@ function MeetingRacePanel({
   details: Map<string, RaceDetail>;
   onBack: () => void;
   onRace: (r: MeetingRace) => void;
+  onBrief: (r: MeetingRace) => void;
   onPrefetch: (r: MeetingRace) => void;
 }) {
   const races = filterMeetingRaces(meeting, query, details);
@@ -735,7 +733,7 @@ function MeetingRacePanel({
         <MeetingHead meeting={meeting} open />
         <ul className="sd-ff-races" id={listId}>
           {races.map((r) => (
-            <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onPrefetch={onPrefetch} />
+            <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onBrief={onBrief} onPrefetch={onPrefetch} />
           ))}
         </ul>
       </div>
@@ -747,13 +745,16 @@ function RaceRow({
   meeting,
   race,
   onRace,
+  onBrief,
   onPrefetch,
 }: {
   meeting: Meeting;
   race: MeetingRace;
   onRace: (r: MeetingRace) => void;
+  onBrief: (r: MeetingRace) => void;
   onPrefetch: (r: MeetingRace) => void;
 }) {
+  const ai = useAiOptional();
   const surface = textField(race, ["surface", "trackSurface", "track_surface"]);
   const meta = raceRowMeta(race, { clock: clock(race.startTime), distance: usDistance(race.distance), surface });
   const raceNumber = race.number;
@@ -787,23 +788,16 @@ function RaceRow({
           {race.abandoned && <span className="sd-pill is-off">Abandoned</span>}
         </button>
         <div className="sd-ff-race-actions">
-          {meeting.track && raceNumber != null && raceNumber >= 1 ? (
-            <AiLaunch
-              row
-              tool="race-briefing"
-              label={`AI Briefing for Race ${raceNumber}`}
-              prefill={{
-                race: race.name ?? "",
-                raceNumber: String(raceNumber),
-                track: meeting.track,
-                date: meeting.date,
-                distance: race.distance ?? "",
-                raceClass: race.raceClass ?? "",
-                surface: surface ?? "",
-                runners: race.runners != null ? String(race.runners) : "",
-                source: "entries-results",
-              }}
-            />
+          {ai?.live === true && meeting.track && raceNumber != null && raceNumber >= 1 ? (
+            <button
+              type="button"
+              className="ai-launch is-brief is-row"
+              aria-label={`AI Briefing for Race ${raceNumber}`}
+              onClick={() => onBrief(race)}
+            >
+              <StayblzAiIcon size={22} />
+              <span className="ai-row-label">AI</span>
+            </button>
           ) : null}
           <button
             type="button"

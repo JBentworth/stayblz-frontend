@@ -578,17 +578,6 @@ export function LightCatalog({
                         label={`Hip ${textOf(hip.hip) || "—"}`}
                       />
                       <button type="button" className="lc-star" aria-pressed={on} onClick={() => toggle(hip)}>{on ? "Starred" : "Star"}</button>
-                      <button
-                        type="button"
-                        className="lc-open"
-                        onClick={() => {
-                          listScroll.current = window.scrollY;
-                          setOpen(hip);
-                          setFocusAnalyze(true);
-                        }}
-                      >
-                        Scout hip
-                      </button>
                     </span>
                   </li>
                 );

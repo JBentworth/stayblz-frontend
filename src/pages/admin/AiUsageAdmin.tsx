@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
-import { outcomeLine, parsePlatformUsage, unavailable, type PlatformUsage } from "../../ai/platformUsage";
+import { outcomeLine, parsePlatformUsage, platformSummary, runCount, type PlatformUsage } from "../../ai/platformUsage";
 import "../../ai/ai.css";
 
 /** Owner view of Stayblz AI runs and follow-on counts. Members never see this page. */
@@ -38,7 +38,7 @@ export default function AiUsageAdmin() {
         <section className="ai-card gx-glass" aria-labelledby="ai-platform-title">
           <h2 id="ai-platform-title">This month</h2>
           <p className="ai-copy">
-            {unavailable(platform.runs)} runs · {unavailable(platform.accounts)} accounts
+            {platformSummary(platform.runs, platform.accounts)}
             {platform.creditsUsed != null ? ` · ${platform.creditsUsed} credits` : ""}
           </p>
           {platform.features.length ? (
@@ -48,11 +48,11 @@ export default function AiUsageAdmin() {
                   <span>
                     <strong>{row.label}</strong>
                     <small>
-                      {unavailable(row.accounts)} accounts · {unavailable(row.repeatAccounts)} repeat accounts
+                      {row.accounts == null ? "Unavailable accounts" : `${row.accounts} ${row.accounts === 1 ? "account" : "accounts"}`} · {row.repeatAccounts == null ? "Unavailable repeat accounts" : `${row.repeatAccounts} repeat ${row.repeatAccounts === 1 ? "account" : "accounts"}`}
                     </small>
                     <small>{outcomeLine(row)}</small>
                   </span>
-                  <span className="ai-num">{unavailable(row.runs)}</span>
+                  <span className="ai-num">{runCount(row.runs)}</span>
                 </li>
               ))}
             </ul>

@@ -1,6 +1,6 @@
 # SB-123 Stayblz AI tools in context
 
-Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the Stayblz AI sidebar item, dashboard hub links, `/ai` tool hub, Scout hip opening `/ai?tool=sale-hip`, the always-on usage meter, and removes `/admin/ai-usage`. Stallion Match, race briefing, hip analysis paywalls, and suite access stay as they were before this change if the revert lands. No schema, flag, or production data change. Companion backend is stayblz-backend PR #483.
+Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the Stayblz AI sidebar item, dashboard hub links, `/ai` tool hub, Scout hip opening `/ai?tool=sale-hip`, the always-on usage meter, and removes `/admin/ai-usage`. The review fixes keep the invoice working note off the client memo, send bare `/ai` to `/dashboard`, show the Stayblz AI paywall on billing only for unlock links, and open race briefings on the race Briefing tab. Stallion Match, hip analysis paywalls, and suite access stay as they were before this change if the revert lands. No schema, flag, or production data change. Companion backend is stayblz-backend PR #483.
 
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
 

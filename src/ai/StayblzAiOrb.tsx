@@ -211,8 +211,8 @@ export default function StayblzAiOrb() {
   const personaAnna = barnOffice;
   const chips = useMemo(() => {
     if (personaAnna && annaStatus?.suggestedPrompts?.length) return annaStatus.suggestedPrompts;
-    return promptsForPath(pathname, personaAnna);
-  }, [annaStatus, pathname, personaAnna]);
+    return promptsForPath(pathname, personaAnna, Boolean(active));
+  }, [active, annaStatus, pathname, personaAnna]);
 
   const hide = hiddenPath(pathname) || !!ai.drawer;
 

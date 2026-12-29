@@ -47,19 +47,15 @@ export default function Paywall({
         <ul className="ai-points">
           <li>
             <strong>Race briefing</strong>
-            <span>A short briefing on the race page. It does not pick a winner.</span>
+            <span>A short briefing on the race page.</span>
           </li>
           <li>
             <strong>Hip analysis</strong>
-            <span>A catalog read on the hip. Paid hip prices show before anything is spent.</span>
+            <span>A catalog read on the hip.</span>
           </li>
           <li>
             <strong>Invoice draft</strong>
             <span>Turn a barn note into lines on a new invoice. You review every line before a bill is saved or sent.</span>
-          </li>
-          <li>
-            <strong>Ask Stayblz AI</strong>
-            <span>The assistant answers from barn records already on Stayblz.</span>
           </li>
         </ul>
       </section>

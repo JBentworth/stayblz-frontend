@@ -4,6 +4,7 @@ import UsageMeter from "./UsageMeter";
 import { useAiOptional } from "./context";
 import { hasSuite } from "./contract";
 import { usageNearLimit } from "./usageNearLimit";
+import { isNativeStayblzApp } from "../lib/native-app";
 import "./ai.css";
 
 /** Stayblz AI consent, payment, and near-limit usage. This is not a tool hub. */
@@ -35,6 +36,16 @@ export default function StayblzAiPlan() {
     );
   }
   if (ai.phase === "ready" && status && !entitled && !showPending) {
+    if (!wanted) return null;
+    if (isNativeStayblzApp()) {
+      return (
+        <section className="ai-card gx-glass" aria-labelledby="ai-plan-app">
+          <p className="ai-micro">Stayblz AI</p>
+          <h2 id="ai-plan-app">Stayblz AI</h2>
+          <p className="ai-copy">Stayblz AI unlock stays on the website. This app does not show a purchase screen.</p>
+        </section>
+      );
+    }
     return (
       <div className="ai-page" id="stayblz-ai">
         <Paywall status={status} onUnlocked={ai.replaceStatus} onPayment={ai.goToBilling} />

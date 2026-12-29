@@ -239,12 +239,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
 
         {!invoice ? (
           <NoteDraft
-            note={form.memo}
-            onNote={(memo) => set({ memo })}
-            onLines={(lines, note) => {
+            openByDefault={params.get("from") === "note"}
+            onLines={(lines) => {
               setForm((current) => ({
                 ...current,
-                memo: current.memo.trim() ? current.memo : note.slice(0, 500),
                 rows: [
                   ...current.rows.filter((row) => row.description.trim() || row.price.trim()),
                   ...lines.map((line) => ({ ...blankRow(), description: line.description, quantity: line.quantity || "1", price: line.price })),

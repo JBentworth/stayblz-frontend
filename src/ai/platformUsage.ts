@@ -110,28 +110,40 @@ export function unavailable(value: number | null | undefined): string {
   return value == null ? "Unavailable" : String(value);
 }
 
+function countWord(value: number | null, one: string, many: string): string {
+  if (value == null) return `Unavailable ${many}`;
+  return `${value} ${value === 1 ? one : many}`;
+}
+
+export function platformSummary(runs: number | null, accounts: number | null): string {
+  return `${countWord(runs, "run", "runs")} · ${countWord(accounts, "account", "accounts")}`;
+}
+
+export function runCount(value: number | null | undefined): string {
+  if (value == null) return "Unavailable";
+  return `${value} ${value === 1 ? "run" : "runs"}`;
+}
+
 /** Honest follow-on copy. Null stays Unavailable. A zero scored-briefing count hides the win rate. */
 export function outcomeLine(row: PlatformFeatureRow): string {
+  const ofRuns = (count: number | null | undefined, follow: string) => {
+    if (count == null || row.runs == null) return "Unavailable";
+    return `${count} of ${row.runs} ${row.runs === 1 ? "run" : "runs"} ${follow}`;
+  };
   if (row.feature === "invoice_draft" || row.feature === "note-to-invoice") {
-    return row.followedByInvoice == null
-      ? "Unavailable"
-      : `${row.followedByInvoice} ${row.followedByInvoice === 1 ? "invoice" : "invoices"} created within 48 hours`;
+    return ofRuns(row.followedByInvoice, "followed by an invoice within 48 hours");
   }
   if (row.feature === "listing_writer" || row.feature === "listing") {
-    return row.followedByListing == null
-      ? "Unavailable"
-      : `${row.followedByListing} ${row.followedByListing === 1 ? "listing" : "listings"} created within 48 hours`;
+    return ofRuns(row.followedByListing, "followed by a listing within 48 hours");
   }
   if (row.feature === "stallion_match" || row.feature === "stallion-match") {
-    return row.followedByStallionSaveOrInquiry == null
-      ? "Unavailable"
-      : `${row.followedByStallionSaveOrInquiry} stallion saved or inquiry sent within 48 hours`;
+    return ofRuns(row.followedByStallionSaveOrInquiry, "followed by a stallion save or inquiry within 48 hours");
   }
   if (row.feature === "race_briefing" || row.feature === "race-briefing") {
     if (row.scoredBriefings == null) return "Unavailable";
     if (row.scoredBriefings === 0) return "No scored briefings";
     const win = row.topPickWinPct == null ? "" : ` · top pick win ${row.topPickWinPct}%`;
-    return `${row.scoredBriefings} scored briefings${win}`;
+    return `${row.scoredBriefings} scored ${row.scoredBriefings === 1 ? "briefing" : "briefings"}${win}`;
   }
   return "No follow-on count for this feature";
 }

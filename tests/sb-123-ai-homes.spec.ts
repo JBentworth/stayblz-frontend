@@ -61,9 +61,22 @@ test("old tool links redirect to the work, and Stallion Match stays on its deep 
   await expect(page.getByRole("heading", { name: "Stayblz AI", level: 1 })).toHaveCount(0);
 });
 
+test("zero usage does not fetch the usage breakdown", async ({ page }) => {
+  const usageCalls: string[] = [];
+  await install(page, 0);
+  await page.route("**/api/ai/usage", (route) => {
+    usageCalls.push(route.request().url());
+    return route.fulfill({ json: { used: 0, included: 100, remaining: 100, overage: 0, byFeature: [] } });
+  });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Ask Stayblz AI" })).toBeVisible();
+  expect(usageCalls).toEqual([]);
+});
+
 test("usage breakdown from a feature map is kept when the member is near the limit", async ({ page }) => {
   await install(page, 92);
   await page.goto("/billing");
+  await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /92 \/ 100 runs used this cycle/ })).toBeVisible();
   await expect(page.getByText("Barn Copilot")).toBeVisible();
   await expect(page.getByText("Note-to-Invoice")).toBeVisible();

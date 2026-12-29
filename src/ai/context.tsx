@@ -122,6 +122,13 @@ export function AiProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hasSuite(status)) return;
     if (status?.usage && status.usage.features.length) return;
+    if (!((status?.usage?.used ?? 0) > 0)) {
+      if (status?.usage) {
+        setUsage(status.usage);
+        setUsageState("ready");
+      }
+      return;
+    }
     let gone = false;
     setUsageState("loading");
     aiApi

@@ -34,7 +34,7 @@ test("platform usage tolerates missing fields and hides a win rate with no score
   const invoice = platform?.features.find((row) => row.feature === "invoice_draft");
   const listing = platform?.features.find((row) => row.feature === "listing_writer");
   assert.equal(briefing ? outcomeLine(briefing) : "", "No scored briefings");
-  assert.equal(invoice ? outcomeLine(invoice) : "", "2 invoices created within 48 hours");
+  assert.equal(invoice ? outcomeLine(invoice) : "", "2 of 4 runs followed by an invoice within 48 hours");
   assert.equal(listing ? outcomeLine(listing) : "", "Unavailable");
   assert.equal(platform?.features.find((row) => row.feature === "sale_hip_analyze")?.label, undefined);
 });
