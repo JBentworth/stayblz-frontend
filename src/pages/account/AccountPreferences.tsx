@@ -8,7 +8,7 @@ import type { User } from "../../types";
 import AccountHeader from "./AccountNav";
 import MembershipCard from "../../registry/MembershipCard";
 import { useFeatures } from "../../features/flags";
-import { AlertHost, useTvAlertToggle } from "../../tv/tvAlerts";
+import { AlertHost } from "../../tv/tvAlerts";
 import { canUse } from "../../components/account/roles";
 import BottomBarCustomizer from "../../components/BottomBarCustomizer";
 import { allowedTabs, clearTabIds, readTabIds, writeTabIds, type TabId } from "../../components/tabBar";
@@ -21,7 +21,6 @@ export default function AccountPreferences() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const features = useFeatures();
-  const alerts = useTvAlertToggle();
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const tabChoices = useMemo(
     () =>
@@ -51,7 +50,7 @@ export default function AccountPreferences() {
   return (
     <>
       <AlertHost />
-      <AccountHeader title="Preferences" intro="How Stayblz looks and what it tells you about." />
+      <AccountHeader title="Preferences" intro="How Stayblz looks on this device. Alert choices live on Notifications." />
       <div className="acct-sections">
       <section className="panel account-profile acct-section" aria-labelledby="look-title">
         <h2 id="look-title">Appearance</h2>
@@ -87,15 +86,9 @@ export default function AccountPreferences() {
             </small>
           </span>
         </label>
-        {features.tvAlerts && (
-          <label className="acct-toggle">
-            <input type="checkbox" checked={alerts.enabled} onChange={(event) => void alerts.setEnabled(event.target.checked)} />
-            <span>
-              TV alerts
-              <small>Bells on Stayblz TV and horse pages. Turn this off to pause every TV alert.</small>
-            </span>
-          </label>
-        )}
+        <p className="nt-small">
+          Racing, chat, and TV alerts are on <Link to="/account/notifications">Notifications</Link>.
+        </p>
         {error && (
           <p className="form-error" role="alert">
             {error}

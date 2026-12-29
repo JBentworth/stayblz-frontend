@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import Modal from "../components/Modal";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { useStableApi, useWorkspace } from "../workspace";
+import { useStableBilling, type Client } from "../components/billing/stable/stableBillingApi";
 import {
   MY_HORSE_STATUS_FILTERS,
   allVisibleSelected,
@@ -41,13 +42,16 @@ export default function LinkMyHorsesPicker({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const billing = useStableBilling();
+  const [clients, setClients] = useState<Client[]>([]);
+  const [ownerId, setOwnerId] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     setError("");
     setHorses(null);
     api
-      .get<unknown>("/api/inventory/my-horses", { signal: controller.signal })
+      .get<unknown>("/api/inventory/my-horses", { signal: controller.signal, timeoutMs: 8000 })
       .then((body) => {
         if (controller.signal.aborted) return;
         setHorses(myHorsesFrom(body));
@@ -57,8 +61,16 @@ export default function LinkMyHorsesPicker({
         setHorses([]);
         setError(reason instanceof Error ? reason.message : "My horses couldn't be loaded.");
       });
+    billing
+      .clients()
+      .then((body) => {
+        if (!controller.signal.aborted) setClients(Array.isArray(body.clients) ? body.clients : []);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setClients([]);
+      });
     return () => controller.abort();
-  }, [api, attempt]);
+  }, [api, attempt, billing]);
 
   const counts = useMemo(() => myHorseFilterCounts(horses ?? []), [horses]);
   const visible = useMemo(() => visibleMyHorses(horses ?? [], filter, query), [horses, filter, query]);
@@ -93,10 +105,17 @@ export default function LinkMyHorsesPicker({
     setBusy(true);
     setError("");
     try {
-      const result = await api.post<{ linkedCount?: number; skippedCount?: number }>("/api/inventory/link-my-horses", {
+      const result = await api.post<{ linkedCount?: number; skippedCount?: number; linked?: { ownerHorseId?: string; id?: string }[] }>("/api/inventory/link-my-horses", {
         ownerHorseIds: chosen,
-        ownership: "stable",
+        ownership: ownerId ? "client" : "stable",
       });
+      if (ownerId) {
+        const roster = await api.get<{ items?: { id: string; ownerHorseId?: string | null }[] }>("/api/inventory");
+        const linkedIds = (roster.items ?? []).filter((item) => item.ownerHorseId && chosen.includes(item.ownerHorseId)).map((item) => item.id);
+        for (const horseId of linkedIds) {
+          await billing.setOwners(horseId, [{ clientId: ownerId, shareBps: 10000 }]);
+        }
+      }
       const linkedCount = typeof result.linkedCount === "number" ? result.linkedCount : chosen.length;
       const skippedCount = typeof result.skippedCount === "number" ? result.skippedCount : 0;
       onLinked(linkedCountMessage(linkedCount, skippedCount, workspaceName));
@@ -156,6 +175,17 @@ export default function LinkMyHorsesPicker({
           </p>
         ) : null}
         {horses === null && !error ? <p className="lmh-empty" role="status">Loading My horses…</p> : null}
+        {clients.length > 0 ? (
+          <label className="lmh-owner">
+            Assign owner after linking
+            <select value={ownerId} onChange={(event) => setOwnerId(event.target.value)} disabled={busy}>
+              <option value="">Keep as barn-owned</option>
+              {clients.map((client) => (
+                <option key={client.id} value={client.id}>{client.name}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         {horses && !horses.length && !error ? (
           <p className="lmh-empty">
             No horses are on My horses yet. <Link to="/account/horses">Add a horse</Link> first.
@@ -193,8 +223,8 @@ export default function LinkMyHorsesPicker({
           })}
         </ul>
         <footer className="lmh-foot">
-          <button type="button" className="lmh-submit" disabled={!chosen.length || busy} onClick={() => void linkSelected()}>
-            {busy ? "Linking…" : linkButtonLabel(chosen.length, workspaceName)}
+          <button type="button" className="lmh-submit" disabled={!chosen.length || busy || horses === null} onClick={() => void linkSelected()}>
+            {busy ? "Linking…" : horses === null ? "Loading My horses…" : linkButtonLabel(chosen.length, workspaceName)}
           </button>
         </footer>
       </div>

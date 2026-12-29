@@ -1,3 +1,9 @@
+# Wave 1 fold: SB-099, SB-105, SB-107
+
+This pull request holds the dashboard Invite card, the one Notifications page, and the unified context switcher. Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Invite card, notification pages, Stable workspace menu, Inventory label, and dashboard Latest information card. Old `/inventory`, `/workspace`, `/tracker`, `/workspace/virtual`, `/settings/notifications`, and `/account/registry-memberships` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
+
+Rollback SHA: a2c0523ed0bee17bff7a97c6c61e602cd7ceec62.
+
 # Barn Office QuickBooks and Google Sheets invoice migration
 
 Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.

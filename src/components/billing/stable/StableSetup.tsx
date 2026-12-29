@@ -351,7 +351,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           </label>
           <label className="bl-check">
             <input type="checkbox" checked={form.passCardFees} onChange={(e) => set({ passCardFees: e.target.checked })} />
-            <span>Pass credit-card processing fees to clients. Debit cards and bank payments stay without that fee. Clients see the fee and the total before they pay.</span>
+            <span>Pass credit-card processing fees to clients. A $10.00 invoice paid by credit card adds a 30-cent fee, capped at 3%. Debit cards and bank payments stay without that fee. Clients see the fee and the total before they pay.</span>
           </label>
           {!paymentsReady(merchant) && (
             <p className="bl-hint">These choices apply after payments are switched on. Until then, clients cannot pay invoices by card or bank.</p>

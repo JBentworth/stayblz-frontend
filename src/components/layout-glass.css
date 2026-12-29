@@ -833,6 +833,13 @@ html[data-theme="dark"] .gx-layer,
 .gx-stable-select .st-glass-menu button[aria-selected="true"] {
   background: var(--gx-accent-soft);
 }
+.gx-context { padding: 4px 6px 10px; min-width: 0; }
+.gx-context-casual { display: flex; flex-direction: column; gap: 4px; }
+.gx-context-btn { width: 100%; }
+.gx-context-menu { display: flex; flex-direction: column; gap: 8px; }
+.gx-context-group { list-style: none; }
+.gx-context-group > ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.gx-context-menu .gx-stable-kicker { display: block; padding: 4px 10px 0; }
 .gx-stable-switch { padding: 4px 6px 8px; min-width: 0; }
 .gx-stable-full { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .gx-stable-kicker {
@@ -919,6 +926,7 @@ html[data-theme="dark"] .gx-layer,
 }
 .gx-stable-menu button[aria-selected="true"] { background: var(--gx-accent-soft); }
 .gx-stable-menu button:hover { background: var(--gx-hover); }
+.gx-stable-menu.gx-context-menu { z-index: 160; }
 .is-collapsed .gx-sidebar .gx-stable-switch { padding: 2px 0 6px; display: flex; justify-content: center; }
 .is-collapsed .gx-sidebar .gx-stable-full,
 .is-collapsed .gx-sidebar .gx-stable-kicker,

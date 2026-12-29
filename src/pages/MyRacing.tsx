@@ -1,7 +1,6 @@
 import { useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import NotesPanel from "../components/my-racing/NotesPanel";
-import PreferencesPanel from "../components/my-racing/PreferencesPanel";
 import VirtualStayblz from "../components/virtual/VirtualStayblz";
 import TuneInPanel from "../components/my-racing/TuneInPanel";
 import "../components/overview/overview.css";
@@ -20,7 +19,6 @@ const I = {
   "aria-hidden": true,
 } as const;
 const NoteIcon = () => (<svg {...I}><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h5" /></svg>);
-const BellIcon = () => (<svg {...I}><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z" /><path d="M10 21h4" /></svg>);
 const EyeIcon = () => (<svg {...I}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>);
 const UserIcon = () => (<svg {...I} width={16} height={16}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>);
 const Arrow = () => (<svg {...I} width={14} height={14} strokeWidth={2.2}><path d="M7 17 17 7M8 7h9v9" /></svg>);
@@ -32,13 +30,12 @@ const TABS = [
   { key: "virtual", label: "Virtual Stayblz", hint: "Horses, families, and people", icon: <EyeIcon /> },
   { key: "notes", label: "My notes", hint: "Private, only you can see", icon: <NoteIcon /> },
 ] as const;
-const ALERTS = { label: "Alert settings", hint: "Choose your updates", icon: <BellIcon /> };
-
 export default function MyRacing() {
   const [params, setParams] = useSearchParams();
   const selected = params.get("tab");
-  const tab = selected === "notes" || selected === "alerts" ? selected : "virtual";
-  const current = tab === "alerts" ? ALERTS : TABS.find((t) => t.key === tab)!;
+  if (selected === "alerts") return <Navigate to="/account/notifications" replace />;
+  const tab = selected === "notes" ? selected : "virtual";
+  const current = TABS.find((t) => t.key === tab)!;
 
   // Bookmarks and alerts that still say ?tab=following open the unified list.
   useEffect(() => {
@@ -104,7 +101,7 @@ export default function MyRacing() {
           </header>
         )}
         <div className="mrg-panel-body" key={tab}>
-          {tab === "notes" ? <NotesPanel /> : tab === "alerts" ? <PreferencesPanel /> : <VirtualStayblz mode="personal" />}
+          {tab === "notes" ? <NotesPanel /> : <VirtualStayblz mode="personal" />}
         </div>
       </section>
 

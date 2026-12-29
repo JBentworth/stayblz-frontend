@@ -153,7 +153,7 @@ test("Barn Office shows books and Connect status without waiting on a slow setup
   await page.setViewportSize({ width: 1280, height: 900 });
   const started = Date.now();
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Collected (paid)" })).toBeVisible({ timeout: 4_000 });
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 4_000 });
   expect(Date.now() - started).toBeLessThan(6_000);
@@ -174,7 +174,7 @@ test("returning to Barn Office paints the last Connect status immediately", asyn
   await signedIn(page, delays);
   await page.goto("/workspace/billing");
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
-  await page.getByRole("link", { name: "Workspace overview" }).click();
+  await page.getByRole("link", { name: "Barn home" }).click();
   await page.waitForTimeout(5_500);
   delays.setupDelayMs = 8_000;
   delays.overviewDelayMs = 8_000;
@@ -203,7 +203,7 @@ test("inventory shows a skeleton, then last-good horses on a repeat visit", asyn
   await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
   await expect(page.getByRole("status", { name: "Loading inventory" })).toBeVisible({ timeout: 2_000 });
   await expect(page.getByText("Fast Colt")).toBeVisible({ timeout: 6_000 });
-  await page.getByRole("link", { name: "Workspace overview" }).click();
+  await page.getByRole("link", { name: "Barn home" }).click();
   await page.waitForTimeout(5_500);
   delays.inventoryDelayMs = 4_000;
   const started = Date.now();
@@ -219,7 +219,7 @@ test("virtual stable shows a structured skeleton instead of a blank page", async
   await expect(page.getByRole("heading", { name: /Virtual Stayblz/ })).toBeVisible();
   await expect(page.getByRole("status", { name: "Loading tracked horses" })).toBeVisible({ timeout: 2_000 });
   await expect(page.getByText("Tracked Mare")).toBeVisible({ timeout: 6_000 });
-  await page.getByRole("link", { name: "Workspace overview" }).click();
+  await page.getByRole("link", { name: "Barn home" }).click();
   await page.waitForTimeout(5_500);
   delays.virtualDelayMs = 4_000;
   await page.locator('a.gx-nav-item[href="/workspace/virtual"]').click();
@@ -233,7 +233,7 @@ test("team messages shows the chat shell and last-good list on return", async ({
   await expect(page.getByRole("heading", { name: "Team chat" })).toBeVisible({ timeout: 3_000 });
   await expect(page.getByLabel("Loading chats")).toBeVisible({ timeout: 2_000 });
   await expect(page.getByText("Barn crew")).toBeVisible({ timeout: 6_000 });
-  await page.getByRole("link", { name: "Workspace overview" }).click();
+  await page.getByRole("link", { name: "Barn home" }).click();
   await page.waitForTimeout(5_500);
   delays.teamDelayMs = 4_000;
   await page.getByRole("link", { name: "Team chat" }).click();
