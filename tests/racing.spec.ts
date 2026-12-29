@@ -114,7 +114,7 @@ test("entries list cards by date and lead to the card, race chart and horse page
   await expect(page.getByRole("row", { name: /Win 1 10.40/ })).toBeVisible();
   await page.getByRole("link", { name: "Alpha Fixture" }).first().click();
   await expect(page.getByRole("heading", { name: "Alpha Fixture", level: 1 })).toBeVisible();
-  await expect(page.getByText("Fixture Sire")).toBeVisible();
+  await expect(page.getByText("Fixture Sire", { exact: true })).toBeVisible();
   await expect(page.getByRole("term").filter({ hasText: "Win rate" })).toBeVisible();
 });
 
