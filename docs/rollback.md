@@ -1,3 +1,9 @@
+# SB-122 signed-out marketplace
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the marketplace race where a signed-out 401 can hide the public listings, and the public header button border and logo spark on `/marketplace`. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
 # Wave 3 audit: SB-106, SB-108 to SB-113
 
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Claim Game race lines, pick cache, Race Entries scout default, Stayblz TV card rules, sidebar without Stayblz AI, Reproduction empty overview, Feeds and Stayblz Chat names, and the extra `/api/feature-flags` request. No schema or production data change.

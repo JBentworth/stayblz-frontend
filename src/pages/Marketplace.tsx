@@ -152,20 +152,37 @@ function useListings(query: string | null, version: number) {
     setState((s) => ({ ...s, loading: true, error: "" }));
     const suffix = query ? `?${query}` : "";
     let memberSettled = false;
+    let publicDone = false;
+    let publicOk = false;
+    let memberSignedOut = false;
     const apply = (listings: Listing[], more: boolean) => {
       if (c.signal.aborted) return;
       setState({ loading: false, error: "", listings, more });
     };
+    const showPublicFailure = () => {
+      if (c.signal.aborted || memberSettled) return;
+      setState((current) => {
+        if (current.listings.length) return { ...current, loading: false, error: "" };
+        return { loading: false, error: "The marketplace could not be loaded.", listings: [], more: false };
+      });
+    };
     // Public cards can paint while /api/auth/session is still in flight. Member listings
     // start in parallel and replace the public cards when that signed-in read wins.
+    // A signed-out or expired session gets 401 from the member route. That must not
+    // beat the public read and leave a sign-in error on an otherwise public page.
     void api
       .get<{ listings: unknown[]; more: boolean }>(`/api/public/marketplace${suffix}`, { signal: c.signal })
       .then((d) => {
+        publicDone = true;
+        publicOk = true;
         if (c.signal.aborted || memberSettled) return;
         const listings = (Array.isArray(d?.listings) ? d.listings : []).map(listingFromPublic).filter((row): row is Listing => !!row);
         apply(listings, !!d?.more);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        publicDone = true;
+        if (memberSignedOut) showPublicFailure();
+      });
     api
       .get<{ listings: Listing[]; more: boolean }>(`/api/marketplace/listings${suffix}`, {
         signal: c.signal,
@@ -178,6 +195,11 @@ function useListings(query: string | null, version: number) {
       })
       .catch((e) => {
         if (c.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) {
+          memberSignedOut = true;
+          if (publicDone && !publicOk) showPublicFailure();
+          return;
+        }
         memberSettled = true;
         setState((current) => {
           if (current.listings.length) return { ...current, loading: false, error: "" };

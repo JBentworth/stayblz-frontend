@@ -87,6 +87,13 @@ html[data-theme="dark"] .gx-public .ld-header.pg-header {
 }
 :root .gx-public .ld-brand-spark {
   color: var(--gx-accent);
+  opacity: 0;
+}
+/* SB-122: /marketplace does not load landing.css, so the logo and Log in kept the browser button border. */
+:root .gx-public .ld-header button:not(.ld-button) {
+  border: 0;
+  background: none;
+  color: inherit;
 }
 :root .gx-public .pg-nav {
   display: flex;
