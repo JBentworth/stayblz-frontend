@@ -366,6 +366,18 @@ function fallbackFlags(): FeatureFlags {
   };
 }
 
+/** Wait for the live `/api/features` answer. Last-known flags can paint first, but a stale "off" must not decide a route. */
+export async function loadLiveFeatures(): Promise<FeatureFlags> {
+  const known = lastKnownFeatures();
+  if (!known) return loadFeatures();
+  await loadFeatures();
+  try {
+    return await fetchFeatures();
+  } catch {
+    return lastKnownFeatures() ?? known;
+  }
+}
+
 /** One request for the whole app. Later callers share the same result. A failed request is not stored. */
 export function loadFeatures(): Promise<FeatureFlags> {
   if (cache) return Promise.resolve(cache);

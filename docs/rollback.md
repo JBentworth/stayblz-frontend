@@ -1,3 +1,9 @@
+# Barn Office import page follow-up
+
+Before merge, main was fbc6b967. After a squash-merge, git revert `<squash-sha>` restores the previous `/workspace/billing/import` preview, including the matching-balance message beside a left-out warning, Confirm & import clients on an invoice report with no invoices, the always-open column mapping, and Overview-first placement of Move invoices over. Frontend only. No schema, flag, or production data change.
+
+Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+
 # Barn Office invoice import guide
 
 Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.

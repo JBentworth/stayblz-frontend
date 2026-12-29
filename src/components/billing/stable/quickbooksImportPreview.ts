@@ -114,6 +114,13 @@ export type QbCutoverPreview = {
   invoiceCount: number;
   invoices: QbListedInvoice[];
   reconciliation: QbReconciliation;
+  paymentCreditCents: number;
+  paymentCreditCount: number;
+};
+
+export type QbPreviewMessage = {
+  tone: "ok" | "warn" | "hint";
+  text: string;
 };
 
 export const QB_SETUP_ERROR = /quickbooks isn't set up on this server yet/i;
@@ -124,6 +131,29 @@ export function isQuickbooksSetupMessage(message: string | null | undefined) {
 
 export function moneyFromCents(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+export function countLabel(count: number, singular: string, plural: string) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Show invoice dates as Dec 1, 2026. Leave unknown values as they arrived. */
+export function readableImportDate(value: string | null | undefined) {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (iso) {
+    const month = MONTHS[Number(iso[2]) - 1];
+    if (month) return `${month} ${Number(iso[3])}, ${iso[1]}`;
+  }
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+  if (us) {
+    const month = MONTHS[Number(us[1]) - 1];
+    if (month) return `${month} ${Number(us[2])}, ${us[3]}`;
+  }
+  return raw;
 }
 
 export function parseSkippedRows(skipped: unknown[] | undefined): QbSkippedRow[] {
@@ -283,32 +313,97 @@ function moneyHeaderIndex(headers: string[]) {
 function looksLikeHeader(cells: string[]) {
   return cells.some((cell) => {
     const folded = foldHeader(cell);
-    return ["invoicenumber", "invoiceno", "num", "invoice", "openbalance", "customer", "owner", "client", "name", "amount"].includes(folded);
+    return ["invoicenumber", "invoiceno", "num", "invoice", "openbalance", "customer", "owner", "client", "name", "amount", "transactiontype"].includes(folded);
   });
+}
+
+function rowLooksLikeTotal(row: string[]) {
+  return row.some((cell) => /^total\b/i.test(cell.trim()));
+}
+
+function transactionTypeIndex(headers: string[]) {
+  return headers.map(foldHeader).findIndex((header) => header === "transactiontype" || header === "type");
+}
+
+function isPaymentOrCreditType(value: string) {
+  return /^(payment|credit|credit memo|creditmemo)$/i.test(value.trim());
+}
+
+function isInvoiceType(value: string) {
+  const type = value.trim().toLowerCase();
+  return !type || type === "invoice";
+}
+
+export function skippedLooksLikePaymentOrCredit(reason: string) {
+  return /\b(payment|credit memo|credit)\b/i.test(reason);
+}
+
+export function looksLikeInvoiceReport(headers: string[]) {
+  const folded = headers.map(foldHeader);
+  return folded.some((header) =>
+    ["transactiontype", "openbalance", "duedate", "invoicenumber", "invoiceno", "num", "invoice"].includes(header),
+  );
+}
+
+export function looksLikeContactList(headers: string[]) {
+  if (looksLikeInvoiceReport(headers)) return false;
+  const folded = headers.map(foldHeader);
+  return folded.some((header) => ["email", "emails", "phone", "phones", "customer", "contact", "client", "owner", "name"].includes(header));
+}
+
+type FileMoney = {
+  invoiceTotalCents: number | null;
+  paymentCreditCents: number;
+  paymentCreditCount: number;
+};
+
+function emptyFileMoney(): FileMoney {
+  return { invoiceTotalCents: null, paymentCreditCents: 0, paymentCreditCount: 0 };
+}
+
+/** Read invoice open balances, and any payment or credit amounts, from a CSV or pasted sheet. */
+export function fileMoneyFromText(text: string | null | undefined): FileMoney {
+  if (!text || !text.trim()) return emptyFileMoney();
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length < 2) return emptyFileMoney();
+  const delimiter: "," | "\t" = lines.slice(0, 8).some((line) => line.includes("\t")) ? "\t" : ",";
+  const rows = lines.map((line) => splitSheetLine(line, delimiter));
+  const headerAt = rows.findIndex(looksLikeHeader);
+  if (headerAt < 0) return emptyFileMoney();
+  const headers = rows[headerAt];
+  const moneyAt = moneyHeaderIndex(headers);
+  if (moneyAt < 0) return emptyFileMoney();
+  const typeAt = transactionTypeIndex(headers);
+  let invoiceTotal = 0;
+  let invoiceFound = false;
+  let paymentCreditCents = 0;
+  let paymentCreditCount = 0;
+  for (const row of rows.slice(headerAt + 1)) {
+    if (rowLooksLikeTotal(row)) continue;
+    const raw = row[moneyAt] ?? "";
+    if (!raw) continue;
+    const value = parseMoneyToCents(raw);
+    if (value == null) continue;
+    const type = typeAt >= 0 ? (row[typeAt] ?? "") : "";
+    if (typeAt >= 0 && isPaymentOrCreditType(type)) {
+      paymentCreditCents += value;
+      paymentCreditCount += 1;
+      continue;
+    }
+    if (typeAt >= 0 && !isInvoiceType(type)) continue;
+    invoiceTotal += value;
+    invoiceFound = true;
+  }
+  return {
+    invoiceTotalCents: invoiceFound ? invoiceTotal : typeAt >= 0 ? 0 : null,
+    paymentCreditCents,
+    paymentCreditCount,
+  };
 }
 
 /** Sum open-balance (or amount) cells from a CSV or pasted sheet when the backend has not sent a file total. */
 export function fileOpenTotalFromText(text: string | null | undefined): number | null {
-  if (!text || !text.trim()) return null;
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
-  if (lines.length < 2) return null;
-  const delimiter: "," | "\t" = lines.slice(0, 8).some((line) => line.includes("\t")) ? "\t" : ",";
-  const rows = lines.map((line) => splitSheetLine(line, delimiter));
-  const headerAt = rows.findIndex(looksLikeHeader);
-  if (headerAt < 0) return null;
-  const moneyAt = moneyHeaderIndex(rows[headerAt]);
-  if (moneyAt < 0) return null;
-  let total = 0;
-  let found = false;
-  for (const row of rows.slice(headerAt + 1)) {
-    const raw = row[moneyAt] ?? "";
-    if (!raw || /^total\b/i.test(row[0] ?? "") || /^total\b/i.test(raw)) continue;
-    const value = parseMoneyToCents(raw);
-    if (value == null) continue;
-    total += value;
-    found = true;
-  }
-  return found ? total : null;
+  return fileMoneyFromText(text).invoiceTotalCents;
 }
 
 export function buildReconciliation(
@@ -317,20 +412,40 @@ export function buildReconciliation(
   fileText?: string | null,
 ): QbReconciliation {
   const fromApi = readReconciliationObject(response?.reconciliation) ?? readReconciliationObject((response?.preview as { reconciliation?: unknown } | undefined)?.reconciliation);
-  const fileFromText = fileOpenTotalFromText(fileText);
+  const fileMoney = fileMoneyFromText(fileText);
+  const fileFromText = fileMoney.invoiceTotalCents;
   const fileTotalCents = fromApi?.fileTotalCents !== undefined ? fromApi.fileTotalCents : fileFromText;
   const importTotal = fromApi?.importTotalCents ?? importTotalCents;
-  const skippedTotalCents =
-    fromApi?.skippedTotalCents ?? (fileTotalCents != null ? Math.max(0, fileTotalCents - importTotal) : 0);
-  let matches: boolean | null = fromApi?.matches ?? null;
-  if (matches == null && fileTotalCents != null) matches = fileTotalCents === importTotal;
+  const skippedFromTotals = fileTotalCents != null ? Math.max(0, fileTotalCents - importTotal) : 0;
+  const skippedTotalCents = fromApi?.skippedTotalCents ?? Math.max(skippedFromTotals, fileMoney.paymentCreditCents);
+  const totalsDiffer = fileTotalCents != null && fileTotalCents !== importTotal;
+  const moneyLeftOut = skippedTotalCents > 0 || fileMoney.paymentCreditCents > 0;
+  let matches: boolean | null = fileTotalCents == null ? (fromApi?.matches ?? null) : fileTotalCents === importTotal && !moneyLeftOut;
+  if (matches === true && (totalsDiffer || moneyLeftOut)) matches = false;
+  if (totalsDiffer || moneyLeftOut) matches = false;
   return { fileTotalCents, importTotalCents: importTotal, skippedTotalCents, matches };
+}
+
+export function paymentCreditsLeftOut(preview: QbCutoverPreview | null) {
+  if (!preview) return false;
+  if (preview.paymentCreditCount > 0 || preview.paymentCreditCents > 0) return true;
+  return preview.skipped.length > 0 && preview.skipped.every((row) => skippedLooksLikePaymentOrCredit(row.reason));
+}
+
+export function invoiceReportWithNoInvoices(preview: QbCutoverPreview | null) {
+  if (!preview) return false;
+  if (preview.invoiceCount > 0 || preview.openCount > 0) return false;
+  if (looksLikeContactList(preview.headers) && preview.clientCount > 0) return false;
+  if (looksLikeInvoiceReport(preview.headers)) return true;
+  if (paymentCreditsLeftOut(preview)) return true;
+  return preview.skipped.length > 0 && preview.clientCount > 0 && !looksLikeContactList(preview.headers);
 }
 
 export function moneyWouldBeLeftOut(preview: QbCutoverPreview | null) {
   if (!preview) return false;
   if (preview.reconciliation.matches === false) return true;
   if (preview.reconciliation.skippedTotalCents > 0) return true;
+  if (paymentCreditsLeftOut(preview)) return true;
   if (preview.invoiceCount === 0 && preview.skipped.length > 0) return true;
   if (preview.openCount === 0 && preview.skipped.length > 0 && preview.reconciliation.fileTotalCents) return true;
   return false;
@@ -338,20 +453,93 @@ export function moneyWouldBeLeftOut(preview: QbCutoverPreview | null) {
 
 export function canConfirmImport(preview: QbCutoverPreview | null) {
   if (!preview?.batchId) return false;
+  if (invoiceReportWithNoInvoices(preview)) return false;
   return preview.invoiceCount > 0 || preview.clientCount > 0 || preview.horseCount > 0;
 }
 
+export function previewNeedsAttention(preview: QbCutoverPreview | null) {
+  if (!preview) return false;
+  if (invoiceReportWithNoInvoices(preview)) return false;
+  if (preview.skipped.length > 0) return true;
+  if (moneyWouldBeLeftOut(preview)) return true;
+  return false;
+}
+
+export function previewBalanceMessage(preview: QbCutoverPreview | null): QbPreviewMessage | null {
+  if (!preview) return null;
+  const recon = preview.reconciliation;
+  const totalsDiffer = recon.fileTotalCents != null && recon.fileTotalCents !== recon.importTotalCents;
+  const leftOut = moneyWouldBeLeftOut(preview) || totalsDiffer;
+  if (leftOut) {
+    if (paymentCreditsLeftOut(preview)) {
+      const amount = preview.paymentCreditCents || recon.skippedTotalCents || recon.fileTotalCents || 0;
+      if (preview.invoiceCount === 0) {
+        return {
+          tone: "warn",
+          text: `This file has ${moneyFromCents(amount)} in payments or credits. Stayblz left those rows out. No open invoices were found.`,
+        };
+      }
+      return {
+        tone: "warn",
+        text: `${moneyFromCents(amount)} in payments or credits was left out of the invoice import. Check the skipped rows before you confirm.`,
+      };
+    }
+    if (recon.fileTotalCents != null && recon.fileTotalCents !== recon.importTotalCents) {
+      const left = Math.max(recon.skippedTotalCents, recon.fileTotalCents - recon.importTotalCents, 0);
+      return {
+        tone: "warn",
+        text:
+          preview.invoiceCount === 0
+            ? `Stayblz can import ${moneyFromCents(recon.importTotalCents)} from this file. ${moneyFromCents(left)} would be left out. No open invoices were found.`
+            : `Stayblz can import ${moneyFromCents(recon.importTotalCents)} from this file. ${moneyFromCents(left)} would be left out. Check the skipped rows and the invoice list before you continue.`,
+      };
+    }
+    if (preview.invoiceCount === 0) {
+      return {
+        tone: "warn",
+        text: "No open invoices were found in this file.",
+      };
+    }
+    return {
+      tone: "warn",
+      text: "Some rows in this file would be left out. Check the skipped rows and the invoice list before you confirm.",
+    };
+  }
+  if (recon.matches === true && recon.fileTotalCents === recon.importTotalCents && recon.skippedTotalCents === 0) {
+    return { tone: "ok", text: "The open balance Stayblz found matches the file." };
+  }
+  if (recon.matches == null || recon.fileTotalCents == null) {
+    return {
+      tone: "hint",
+      text: "Stayblz could not read a file total from this upload. Check the invoice list against your QuickBooks or spreadsheet total.",
+    };
+  }
+  return null;
+}
+
 export function missingMoneyWarning(preview: QbCutoverPreview | null) {
-  if (!preview || !moneyWouldBeLeftOut(preview)) return "";
-  const fileTotal = preview.reconciliation.fileTotalCents;
-  const importTotal = preview.reconciliation.importTotalCents;
-  if (fileTotal != null && fileTotal !== importTotal) {
-    return `This file shows ${moneyFromCents(fileTotal)} still owed, but Stayblz can import ${moneyFromCents(importTotal)}. ${moneyFromCents(Math.max(0, fileTotal - importTotal))} would be left out. Check the skipped rows and the invoice list before you continue.`;
+  const message = previewBalanceMessage(preview);
+  return message?.tone === "warn" ? message.text : "";
+}
+
+export function previewSummaryLine(preview: QbCutoverPreview | null) {
+  if (!preview) return "";
+  if (invoiceReportWithNoInvoices(preview)) return "";
+  const parts: string[] = [];
+  if (preview.openCount > 0) {
+    parts.push(`${countLabel(preview.openCount, "open invoice", "open invoices")} · ${moneyFromCents(preview.openBalanceCents)}`);
   }
-  if (preview.invoiceCount === 0) {
-    return "Stayblz found no invoices to import from this file. Money in the file would be left out. Check the skipped rows, then fix the file or the column mapping and preview again.";
+  if (preview.paidCount > 0) parts.push(countLabel(preview.paidCount, "paid invoice", "paid invoices"));
+  if (preview.clientCount > 0) parts.push(countLabel(preview.clientCount, "client", "clients"));
+  if (preview.horseCount > 0) parts.push(countLabel(preview.horseCount, "horse", "horses"));
+  if (preview.duplicates.length > 0) {
+    parts.push(countLabel(preview.duplicates.length, "duplicate invoice number skipped", "duplicate invoice numbers skipped"));
   }
-  return "Some money in this file would be left out. Check the skipped rows and the invoice list before you confirm.";
+  if (preview.skipped.length > 0) {
+    parts.push(countLabel(preview.skipped.length, "row needs attention", "rows need attention"));
+  }
+  if (!parts.length) return "Stayblz found nothing to import from this file.";
+  return parts.join(" · ");
 }
 
 /** Invert backend field→header mapping into header→field for the remap selects. */
@@ -408,6 +596,9 @@ export function readQuickbooksPreview(response: QbPreviewResponse | null | undef
     status: row.status,
   })));
   const headers = asHeaders(preview.headers);
+  const skipped = parseSkippedRows(preview.skipped);
+  const fileMoney = fileMoneyFromText(fileText);
+  const skippedPayments = skipped.filter((row) => skippedLooksLikePaymentOrCredit(row.reason));
   return {
     batchId,
     summary: typeof response?.summary === "string" ? response.summary : "",
@@ -417,12 +608,14 @@ export function readQuickbooksPreview(response: QbPreviewResponse | null | undef
     clientCount: Array.isArray(preview.clients) ? preview.clients.length : 0,
     horseCount: Array.isArray(preview.horses) ? preview.horses.length : 0,
     duplicates: asStringList(preview.duplicates),
-    skipped: parseSkippedRows(preview.skipped),
+    skipped,
     headers,
     mapping: headerMappingFromPreview(headers, preview.mapping),
     invoiceCount: counts.invoiceCount || listed.length,
     invoices: listed,
     reconciliation: buildReconciliation(response, counts.openBalanceCents, fileText),
+    paymentCreditCents: fileMoney.paymentCreditCents,
+    paymentCreditCount: fileMoney.paymentCreditCount || skippedPayments.length,
   };
 }
 
@@ -430,6 +623,7 @@ export function confirmImportLabel(preview: QbCutoverPreview | null) {
   const count = preview?.invoiceCount || preview?.openCount || 0;
   if (count === 1) return "Confirm & import 1 invoice — no emails or texts will be sent";
   if (count > 1) return `Confirm & import ${count} invoices — no emails or texts will be sent`;
+  if (invoiceReportWithNoInvoices(preview)) return "Choose another file";
   if ((preview?.clientCount ?? 0) > 0) return "Confirm & import clients — no emails or texts will be sent";
   return "Confirm & import — no emails or texts will be sent";
 }

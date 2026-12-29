@@ -1816,15 +1816,15 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 .qb-invoice-list li {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--gx-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--gx-field) 55%, transparent);
 }
 .qb-invoice-list strong,
@@ -1833,7 +1833,21 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 }
 .qb-invoice-list span {
   color: var(--gx-muted);
-  font-size: 14px;
+  font-size: 13px;
+}
+.qb-more-upload > summary,
+.qb-mapping > summary,
+.qb-skipped > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--gx-text);
+}
+.qb-import .anna-actions {
+  scroll-margin-bottom: calc(var(--corner-cover, 96px) + 16px);
+}
+.qb-preview,
+.qb-upload {
+  scroll-margin-top: calc(var(--gx-header-h, 64px) + var(--gx-gap, 14px) + 12px);
 }
 .qb-paste {
   gap: 8px;
@@ -1870,7 +1884,8 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 }
 .qb-skipped,
 .qb-clashes,
-.qb-mapping {
+.qb-mapping,
+.qb-more-upload {
   display: grid;
   gap: 8px;
   min-width: 0;
