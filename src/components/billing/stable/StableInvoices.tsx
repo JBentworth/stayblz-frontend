@@ -124,9 +124,9 @@ export default function StableInvoices() {
                       <small>{dateText(i.issuedAt ?? i.createdAt)}</small>
                     </td>
                     <td data-label="Client">{i.billTo?.name}</td>
-                    <td data-label="Due">{due || <span className="bl-narrow-only">—</span>}</td>
+                    <td data-label="Due" className={due ? undefined : "is-empty"}>{due}</td>
                     <td className="num" data-label="Total">{money(i.total)}</td>
-                    <td className="num" data-label="Balance">{balance || <span className="bl-narrow-only">—</span>}</td>
+                    <td className={balance ? "num" : "num is-empty"} data-label="Balance">{balance}</td>
                     <td data-label="Status">
                       <span className={`bl-pill is-${s.tone}`}>{s.text}</span>
                     </td>

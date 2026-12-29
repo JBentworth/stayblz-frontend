@@ -132,9 +132,9 @@ test("Invoices tab keeps one New invoice and shows every invoice field from 360p
     await fullyOnScreen(page, paid.getByRole("link", { name: "SQR-0005" }), `SQR-0005 at ${width}`);
     await expect(paid.getByRole("link", { name: "SQR-0005" })).toHaveCSS("white-space", "nowrap");
     await fullyOnScreen(page, paid.getByText("Jason Berry"), `Jason Berry at ${width}`);
-    await fullyOnScreen(page, paid.locator("[data-label='Due']"), `paid due at ${width}`);
+    await expect(paid.locator("[data-label='Due']")).toBeHidden();
     await fullyOnScreen(page, paid.getByText("$10.00"), `paid total at ${width}`);
-    await fullyOnScreen(page, paid.locator("[data-label='Balance']"), `paid balance at ${width}`);
+    await expect(paid.locator("[data-label='Balance']")).toBeHidden();
     await fullyOnScreen(page, paid.locator(".bl-pill"), `paid status at ${width}`);
     await expect(paid.locator(".bl-pill")).toHaveText("Paid");
 
@@ -144,13 +144,28 @@ test("Invoices tab keeps one New invoice and shows every invoice field from 360p
     await fullyOnScreen(page, open.getByText("May 4, 2026"), `open due at ${width}`);
     await fullyOnScreen(page, open.getByText("$680.00").first(), `open total at ${width}`);
     await fullyOnScreen(page, open.locator("[data-label='Balance']"), `open balance at ${width}`);
+    const clientBox = await open.locator("[data-label='Client']").boundingBox();
+    const dueBox = await open.locator("[data-label='Due']").boundingBox();
+    const totalBox = await open.locator("[data-label='Total']").boundingBox();
+    const balanceBox = await open.locator("[data-label='Balance']").boundingBox();
+    expect(clientBox && dueBox && totalBox && balanceBox, `open field boxes at ${width}`).toBeTruthy();
+    expect(Math.abs(clientBox!.y - dueBox!.y), `client and due share a line at ${width}`).toBeLessThan(4);
+    expect(Math.abs(totalBox!.y - balanceBox!.y), `total and balance share a line at ${width}`).toBeLessThan(4);
     await fullyOnScreen(page, open.locator(".bl-pill"), `open status at ${width}`);
+    const openTint = await open.evaluate((row) => {
+      const rowBg = getComputedStyle(row).backgroundColor;
+      const cellBgs = [...row.querySelectorAll("td")].map((cell) => getComputedStyle(cell).backgroundColor);
+      return { rowBg, cellBgs };
+    });
+    expect(openTint.rowBg, `overdue block tint at ${width}`).not.toBe("rgba(0, 0, 0, 0)");
+    expect(openTint.cellBgs.every((bg) => bg === "rgba(0, 0, 0, 0)" || bg === "transparent"), `overdue cell stripes at ${width}`).toBe(true);
 
     const draft = page.locator(".bl-invoices tbody tr").filter({ hasText: "Golden Cornel Stables" });
     await fullyOnScreen(page, draft.getByRole("link", { name: "Draft" }), `Draft at ${width}`);
     await fullyOnScreen(page, draft.getByText("Golden Cornel Stables"), `draft client at ${width}`);
-    await fullyOnScreen(page, draft.locator("[data-label='Due']"), `draft due at ${width}`);
+    await expect(draft.locator("[data-label='Due']")).toBeHidden();
     await fullyOnScreen(page, draft.getByText("$775.00"), `draft total at ${width}`);
+    await expect(draft.locator("[data-label='Balance']")).toBeHidden();
     await fullyOnScreen(page, draft.locator(".bl-pill"), `draft status at ${width}`);
 
     const orb = page.locator(".ai-orb.ai-ask");
@@ -176,6 +191,8 @@ test("Invoices desktop keeps the six-column table and the header New invoice on 
   await expect(page.locator(".bl-invoices thead")).toBeVisible();
   await expect(page.locator(".bl-invoices thead th")).toHaveText(["Invoice", "Client", "Due", "Total", "Balance", "Status"]);
   await expect(page.locator(".bl-invoices tbody tr").first()).toHaveCSS("display", "table-row");
+  await expect(page.locator(".bl-invoices tbody tr").filter({ hasText: "SQR-0005" }).locator("[data-label='Due']")).toBeVisible();
+  await expect(page.locator(".bl-invoices tbody tr.is-flag td").first()).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByRole("link", { name: "New invoice" })).toHaveCount(1);
 
   await page.goto("/workspace/billing/clients");
