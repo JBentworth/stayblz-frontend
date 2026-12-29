@@ -14,7 +14,7 @@ export interface ConnectReadiness {
   payoutsEnabled: boolean;
 }
 
-const CARD_TITLE = "Stripe Connect & Payout Readiness";
+const CARD_TITLE = "Payments and payouts";
 
 function processorName(processor?: Pick<ProcessorConfig, "provider" | "label"> | null) {
   if (processor?.provider === "stripe") return "Stripe";

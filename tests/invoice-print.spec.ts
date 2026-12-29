@@ -117,8 +117,14 @@ test.describe("iPhone", () => {
       expect(words(shown).filter((w) => !inPdf.includes(w)), "on the page but missing from the PDF").toEqual([]);
       for (const text of ["-$100.00", "-$20.00", "$200.00", "$180.00", "$42.50", "$212.50", "$162.50", "Golden Gate", "50%", "The card was declined."]) expect(pdf[0]).toContain(text);
       // The stable sees what Stayblz keeps on its screen, but may send the PDF to its client.
-      await expect(page.getByText("Stayblz fee $1.50 · you get $48.50")).toHaveCount(where === "stable" ? 1 : 0);
-      expect(pdf[0]).not.toMatch(/Stayblz fee|you get|\$1\.50|\$48\.50/);
+      await expect(page.locator(".bl-payout-break")).toHaveCount(where === "stable" ? 1 : 0);
+      if (where === "stable") {
+        await expect(page.locator(".bl-payout-break")).toContainText("The barn gets");
+        await expect(page.locator(".bl-payout-break")).toContainText("$38.50");
+        await expect(page.locator(".bl-payout-break")).toContainText("$1.50");
+        await expect(page.locator(".bl-payout-break")).toContainText("Refunds");
+      }
+      expect(pdf[0]).not.toMatch(/Stayblz fee|you get|The barn gets|\$1\.50|\$48\.50/);
     });
 
   // Real bills must not say "Test" once billing is live, and test ones always must: on the page, on paper and in the PDF.
@@ -271,7 +277,7 @@ for (const where of ["mine", "stable", "paylink"] as const)
     expect(short.pages.map((p) => p.length > 0), "one page, with the invoice on it").toEqual([true]);
     const paper = short.pages[0].map((i) => i.text).join(" ");
     expect(paper).toContain("$162.50");
-    expect(paper, "what Stayblz keeps is for the stable's screen only").not.toMatch(/Stayblz fee|you get|\$1\.50|\$48\.50/);
+    expect(paper, "what Stayblz keeps is for the stable's screen only").not.toMatch(/Stayblz fee|you get|The barn gets|\$1\.50|\$48\.50/);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "a dark scheme prints dark paper edges").toContain("light");
 
     const lines = Array.from({ length: 34 }, (_, i) => line({ id: `l${i}`, description: `Charge ${i + 1}` }));

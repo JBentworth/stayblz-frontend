@@ -171,7 +171,11 @@ test("a paid invoice lists the payment with Refund and does not show a Refunds c
   await expect(page.getByRole("heading", { name: "Refunds" })).toHaveCount(0);
   await expect(page.locator(".bl-invoice-payments").getByRole("button", { name: "Refund" })).toBeVisible();
   await expect(page.getByText("Includes $0.30 card fee")).toBeVisible();
-  await expect(page.getByText("Stayblz fee $0.70 · you get $9.60")).toBeVisible();
+  await expect(page.locator(".bl-payout-break")).toContainText("Fees");
+  await expect(page.locator(".bl-payout-break")).toContainText("$0.70");
+  await expect(page.locator(".bl-payout-break")).toContainText("The barn gets");
+  await expect(page.locator(".bl-payout-break")).toContainText("$9.60");
+  await expect(page.getByText("Stayblz fee $0.70 · you get $9.60")).toHaveCount(0);
 });
 
 test("Charge a card stays off until payments setup is ready, matching the pay link note", async ({ page }) => {

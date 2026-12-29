@@ -118,14 +118,14 @@ test("overview and payouts show Connected and payouts enabled", async ({ page })
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing");
   await page.getByText("Setup checklist").click();
-  await expect(page.getByRole("heading", { name: "Stripe Connect & Payout Readiness" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await expect(page.getByText(/payouts to the barn bank are enabled/i)).toBeVisible();
   await shot(page, "sb063-overview-connected-1280");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "sb063-overview-connected-390");
   await page.goto("/workspace/billing/payouts");
-  await expect(page.getByRole("heading", { name: "Stripe Connect & Payout Readiness" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await shot(page, "sb063-payouts-connected-390");
   await page.setViewportSize({ width: 1280, height: 900 });

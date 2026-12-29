@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceHasHorse, invoiceIssuedShown, invoiceModeHint, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
+import PayoutBreakdown from "./stable/PayoutBreakdown";
+import { breakdownFromPayment, paymentStatusLabel } from "./stable/payouts";
+import "./stable/payouts.css";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
@@ -180,6 +183,7 @@ export default function InvoiceView({
           <ul>
             {payments.map((p) => {
               const fee = p.status === "succeeded" ? clientCardFee(p) : null;
+              const barnSplit = showFees && p.status === "succeeded" && p.channel !== "offline" ? breakdownFromPayment(p) : null;
               return (
               <li key={p.id}>
                 <span>
@@ -201,7 +205,14 @@ export default function InvoiceView({
                     Includes {money(fee.fee)} card fee · client paid {money(fee.total)}
                   </small>
                 )}
-                {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
+                {showFees && p.status === "succeeded" && p.channel !== "offline" && p.payoutStatus && p.payoutStatus !== "offline" ? (
+                  <small className="bl-no-print">{paymentStatusLabel(p.payoutStatus, p.availableOn)}</small>
+                ) : null}
+                {barnSplit ? (
+                  <div className="bl-no-print">
+                    <PayoutBreakdown breakdown={barnSplit} compact />
+                  </div>
+                ) : null}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
                 {paymentAction?.(p)}
               </li>

@@ -1,3 +1,9 @@
+# Barn Office payouts clarity
+
+Before merge, `main` was `b12b18968c563aad99a6cd4d78c983f9088bf8ba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn Office Payouts page, the Stripe Connect readiness heading, and the invoice fee line. No schema, flag, or production data change. Companion backend is stayblz-backend PR #498.
+
+Rollback SHA: `b12b18968c563aad99a6cd4d78c983f9088bf8ba`.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
