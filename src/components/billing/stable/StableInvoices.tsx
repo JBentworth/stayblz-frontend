@@ -64,7 +64,7 @@ export default function StableInvoices() {
           <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
             Export (CSV)
           </button>
-          <AiLaunch tool="note-to-invoice" label="AI Note-to-Invoice" prefill={{ source: "barn-office" }} />
+          <AiLaunch tool="note-to-invoice" label="Draft from a note" prefill={{ source: "barn-office" }} />
           <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
             New invoice
           </Link>
@@ -99,8 +99,8 @@ export default function StableInvoices() {
         </div>
       )}
       {!collections && invoices && invoices.length > 0 && (
-        <div className="bl-table-wrap">
-          <table className="bl-table">
+        <div className="bl-table-wrap bl-invoices-wrap">
+          <table className="bl-table bl-invoices">
             <caption className="sr-only">Invoices</caption>
             <thead>
               <tr>
@@ -115,17 +115,19 @@ export default function StableInvoices() {
             <tbody>
               {invoices.map((i) => {
                 const s = invoiceStatusLabel(i);
+                const due = i.status === "open" ? dateText(i.dueOn) : "";
+                const balance = i.status === "open" ? money(i.due) : "";
                 return (
                   <tr key={i.id} className={s.text === "Overdue" ? "is-flag" : undefined}>
                     <td>
                       <Link to={`/workspace/billing/invoices/${i.id}`}>{i.number ?? "Draft"}</Link>
                       <small>{dateText(i.issuedAt ?? i.createdAt)}</small>
                     </td>
-                    <td>{i.billTo?.name}</td>
-                    <td>{i.status === "open" ? dateText(i.dueOn) : ""}</td>
-                    <td className="num">{money(i.total)}</td>
-                    <td className="num">{i.status === "open" ? money(i.due) : ""}</td>
-                    <td>
+                    <td data-label="Client">{i.billTo?.name}</td>
+                    <td data-label="Due" className={due ? undefined : "is-empty"}>{due}</td>
+                    <td className="num" data-label="Total">{money(i.total)}</td>
+                    <td className={balance ? "num" : "num is-empty"} data-label="Balance">{balance}</td>
+                    <td data-label="Status">
                       <span className={`bl-pill is-${s.tone}`}>{s.text}</span>
                     </td>
                   </tr>

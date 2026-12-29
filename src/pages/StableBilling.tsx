@@ -140,7 +140,7 @@ export default function StableBilling() {
               <Link className="btn btn-quiet" to="/workspace/billing/charges">
                 Add charges
               </Link>
-              {!pathname.startsWith("/workspace/billing/invoices/new") && (
+              {!pathname.startsWith("/workspace/billing/invoices/new") && pathname !== "/workspace/billing/invoices" && (
                 <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
                   New invoice
                 </Link>

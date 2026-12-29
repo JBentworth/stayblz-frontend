@@ -5,7 +5,7 @@ import { parseStructuredBriefing, type StructuredRaceBriefing } from "./raceBrie
 export const AI_PRICE = "$19/month";
 export const AI_INCLUDED_RUNS = 100;
 export const AI_OVERAGE = "$0.25";
-export const AI_BILLING = "/billing/methods?returnTo=/ai";
+export const AI_BILLING = `/billing/methods?returnTo=${encodeURIComponent("/billing?stayblzAi=1")}`;
 
 export const TOOLS = [
   {
@@ -78,7 +78,20 @@ export type AiStatus = {
   usage: AiUsage | null;
 };
 
-export type AiLine = { description: string; quantity: string; price: string; unitCents: number; lineCents: number };
+export const AI_LINE_CATEGORIES = ["training", "board", "vet", "farrier", "transport", "race_fees", "jockey", "supplies", "breeding", "sale", "other", "credit"] as const;
+export type AiLineCategory = (typeof AI_LINE_CATEGORIES)[number];
+export type AiLine = { description: string; quantity: string; price: string; unitCents: number; lineCents: number; category: AiLineCategory };
+
+const AI_LINE_CATEGORY_SET = new Set<string>(AI_LINE_CATEGORIES);
+
+/** Map a drafted line type onto a barn charge category. Unknown values become Other. */
+export function aiLineCategory(value: unknown): AiLineCategory {
+  const raw = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  return AI_LINE_CATEGORY_SET.has(raw) ? (raw as AiLineCategory) : "other";
+}
 
 export type StallionMatch = {
   stallionId: string;
@@ -221,18 +234,27 @@ export function parseUsage(value: unknown): AiUsage | null {
   const remaining = num(obj.remaining ?? obj.remainingRuns ?? obj.creditsRemaining);
   const overage = num(obj.overage ?? obj.overageRuns);
   const cycle = text(obj.cycle ?? obj.cycleLabel ?? obj.period);
-  const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown;
+  const rawFeatures = obj.byFeature ?? obj.features ?? obj.breakdown ?? obj.perFeature ?? obj.featureUsage ?? (obj !== root ? root.byFeature : undefined);
   const features: AiFeatureUse[] = [];
+  const pushFeature = (id: string, given: string, runs: number | null) => {
+    const label = given && given !== id ? humanizeAiLabel(given) : humanizeAiLabel(id);
+    if (!label || runs == null) return;
+    features.push({ id: id || label, label, runs });
+  };
   if (Array.isArray(rawFeatures)) {
     for (const row of rawFeatures) {
       const item = record(row);
       if (!item) continue;
-      const runs = num(item.runs ?? item.count ?? item.used ?? item.creditsUsed);
-      const id = text(item.feature ?? item.id ?? item.tool ?? item.key);
-      const given = text(item.label);
-      const label = given && given !== id ? humanizeAiLabel(given) : humanizeAiLabel(id);
-      if (!label || runs == null) continue;
-      features.push({ id: id || label, label, runs });
+      pushFeature(text(item.feature ?? item.id ?? item.tool ?? item.key), text(item.label), num(item.runs ?? item.count ?? item.used ?? item.creditsUsed));
+    }
+  } else {
+    const bag = record(rawFeatures);
+    if (bag) {
+      for (const [key, value] of Object.entries(bag)) {
+        const item = record(value);
+        if (item) pushFeature(text(item.feature ?? item.id ?? item.tool ?? item.key) || key, text(item.label), num(item.runs ?? item.count ?? item.used ?? item.creditsUsed ?? value));
+        else pushFeature(key, "", num(value));
+      }
     }
   }
   if (used == null && included == null && remaining == null && overage == null && !cycle && !features.length) return null;
@@ -264,14 +286,14 @@ export function parseStatus(value: unknown): AiStatus | null {
 
 function usageFromStatus(body: Record<string, unknown>): AiUsage | null {
   if (body.usage) return parseUsage(body.usage);
-  if (body.used == null && body.runsUsed == null && body.creditsUsed == null && body.byFeature == null) return null;
+  if (body.used == null && body.runsUsed == null && body.creditsUsed == null && body.byFeature == null && body.features == null && body.breakdown == null) return null;
   return parseUsage({
     used: body.used ?? body.runsUsed ?? body.creditsUsed,
     included: body.included ?? body.includedRuns ?? body.includedCredits,
     remaining: body.remaining ?? body.remainingRuns ?? body.creditsRemaining,
     overage: body.overage ?? body.overageRuns,
     cycle: body.cycle ?? body.cycleLabel,
-    byFeature: body.byFeature,
+    byFeature: body.byFeature ?? body.features ?? body.breakdown ?? body.perFeature ?? body.featureUsage,
   });
 }
 
@@ -295,14 +317,19 @@ function parseLine(value: unknown): AiLine | null {
   const description = text(row.description ?? row.label ?? row.name);
   if (!description) return null;
   const quantity = num(row.quantity);
-  const cents = num(row.unitCents ?? row.unitPriceCents ?? row.amountCents ?? row.priceCents) ?? 0;
+  const rawCents = num(row.unitCents ?? row.unitPriceCents ?? row.amountCents ?? row.priceCents) ?? 0;
+  const category = aiLineCategory(row.category);
+  // Credit is a signed amount on the server. The editor stores the credit as a positive price and subtracts it.
+  const cents = category === "credit" ? Math.abs(rawCents) : Math.max(0, rawCents);
   const qty = quantity != null && quantity > 0 ? quantity : 1;
+  const unitCents = Math.round(cents);
   return {
     description,
     quantity: String(qty),
-    price: priceInput(Math.max(0, cents)),
-    unitCents: Math.max(0, Math.round(cents)),
-    lineCents: Math.max(0, Math.round(cents * qty)),
+    price: priceInput(unitCents),
+    unitCents,
+    lineCents: Math.round(unitCents * qty),
+    category,
   };
 }
 
@@ -506,10 +533,34 @@ export function cleanPrefill(prefill: Record<string, string> | undefined): Recor
 }
 
 export function aiHref(tool: ToolId, prefill: Record<string, string> = {}): string {
-  const params = new URLSearchParams({ tool });
-  for (const [key, value] of Object.entries(cleanPrefill(prefill))) {
-    if (key === "source" || key === "note") continue;
-    params.set(key, value.slice(0, 180));
+  const next = cleanPrefill(prefill);
+  if (tool === "stallion-match") {
+    const params = new URLSearchParams({ tool });
+    for (const [key, value] of Object.entries(next)) {
+      if (key === "source" || key === "note") continue;
+      params.set(key, value.slice(0, 180));
+    }
+    return `/ai?${params.toString()}`;
   }
-  return `/ai?${params.toString()}`;
+  if (tool === "note-to-invoice") return "/workspace/billing/invoices/new?from=note";
+  if (tool === "barn-copilot") return "/dashboard?ask=1";
+  if (tool === "listing") return "/marketplace";
+  if (tool === "sale-hip") {
+    const saleId = next.saleId?.trim();
+    const hipId = next.hipId?.trim();
+    if (saleId && hipId) return `/auctions/${encodeURIComponent(saleId)}?hip=${encodeURIComponent(hipId)}`;
+    if (saleId) return `/auctions/${encodeURIComponent(saleId)}`;
+    return "/auctions";
+  }
+  if (tool === "race-briefing") {
+    const params = new URLSearchParams();
+    if (next.track) params.set("track", next.track);
+    const race = next.raceNumber || next.race;
+    if (race && /^\d+$/.test(race)) params.set("race", race);
+    if (next.date) params.set("date", next.date);
+    if (next.horse) params.set("horse", next.horse);
+    params.set("briefing", "1");
+    return `/stayblz-data?${params.toString()}`;
+  }
+  return "/billing?stayblzAi=1";
 }
