@@ -64,6 +64,7 @@ async function openImport(page: Page, { onlineConfigured = false, status = 200 a
     return json({});
   });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
   return seen;
 }

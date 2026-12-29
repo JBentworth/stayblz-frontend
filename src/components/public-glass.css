@@ -57,8 +57,13 @@
   top: 0;
   z-index: 30;
   padding: 12px var(--pg-gutter) 0;
-  background: none;
+  /* SB-121: the floating bar used background: none, so scrolled page text showed through on every
+     public page that shares this header. SB-119 only painted /faq and the legal pages. */
+  background: var(--gx-bg, #eef2f9);
   border: 0;
+}
+html[data-theme="dark"] .gx-public .ld-header.pg-header {
+  background: var(--gx-bg, #08170f);
 }
 :root .gx-public .pg-header .ld-header-inner {
   min-height: 64px;

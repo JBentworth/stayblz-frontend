@@ -5,6 +5,8 @@ import ThemeSwitch from "../ThemeSwitch";
 import { PublicAmbient } from "../PublicHeader";
 import { InstallButton } from "../../install/InstallGuide";
 import { VERSION_LABEL, VERSION_TITLE } from "../../version";
+// Signed-out account pages do not load the app shell, so pull in the glass tokens (--gx-*).
+import "../layout-glass.css";
 import "./auth.css";
 
 /**

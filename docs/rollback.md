@@ -1,3 +1,27 @@
+# SB-121 public header scroll bleed
+
+Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the transparent sticky public header on pages that do not use `.faq-index`, so scrolled text can show through again on signed-out `/messages` and the other public pages that share that header. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Wave 2 combined: barn office, race modal, and store screenshots
+
+This pull request holds #519, #520, and #518. Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Anna intro card, invoice header button, setup cards above KPIs, owner-invite client link, separate race stats dialog, AI Race Briefing launch button, barrier labels, and missing glass tokens on a direct login or stallion visit. No schema or production data change.
+
+Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Store screenshot glass tokens, stallion location, and card spacing
+
+Before merge, `main` was `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`. After a squash-merge, `git revert -m 1 <squash-sha>` restores missing glass tokens on a direct visit to login, signup, join, and public stallion pages, the stray farm-contact location under the stallion breeding button, and the tighter directory card spacing. CSS and two imports, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
+
+# Wave 2 race modal: SB-092, SB-095, SB-096
+
+Before merge, the parent wave 1 branch was bd415603. After a squash-merge, git revert -m 1 <squash-sha> restores race stats as a separate dialog, the AI Race Briefing launch button, and barrier labels on track bias. Dashboard race URLs go back to having no track/race/date query. No schema or production data change.
+
+Rollback SHA: bd4156034b4ae72e32f28b0da60751657daa8271.
+
 # Wave 1 fold: SB-099, SB-105, SB-107
 
 This pull request holds the dashboard Invite card, the one Notifications page, and the unified context switcher. Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Invite card, notification pages, Stable workspace menu, Inventory label, and dashboard Latest information card. Old `/inventory`, `/workspace`, `/tracker`, `/workspace/virtual`, `/settings/notifications`, and `/account/registry-memberships` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
@@ -169,9 +193,9 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 Added 2026-12-21. `/h/:id` shows the wide horse profile only when `GET /api/features` sends `horseProfile: true`. The API sets that only when `FEATURE_HORSE_PROFILE` is exactly `on`. A missing key keeps the current narrow preview. The same wide page is used for every `/h/:id` horse. Header stats follow stored finished starts. A scratch stays in race history as Scratched and is not counted as a start. A past entry with no stored finish says Result not on file and is not a start. Race history merges the same date, folded track, and race number. On a phone, a race field with no value is left out. At 1280 and 1440 the Replay column stays fully visible. Surface, track condition, and distance are separate groups, and each group says how many starts have that stored value. Claiming value is a short labeled summary, and a claiming record is labeled with the date that snapshot was saved. A race row shows a play button only when a stored single-race replay or chapter clip exists. Empty sales, workout, photo, and replay sections stay hidden. There is no schema in this app. To take the wide page down, turn `FEATURE_HORSE_PROFILE` off on the API or revert this pull request.
 
-If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay.
+If `/api/public/horses/:id/profile` is missing, the page still assembles stored public facts. Saved `/formfav/horse` links from main still redirect to `/h/ff_…`. Track season cards from main still show announced trial and final dates. Wave 1 Invite card, Notifications, and unified nav from main stay. Wave 2 barn office, race modal, store screenshots, and the public header from main stay.
 
-Rollback SHA: `34527623452add469c580dcf81dc061c8a15570a`.
+Rollback SHA: `c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27`.
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 

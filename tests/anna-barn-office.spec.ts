@@ -351,6 +351,7 @@ test("QuickBooks import shows a review card before anything is written", async (
   await openBarn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Connect QuickBooks Online" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({
@@ -373,6 +374,7 @@ test("quickbooksImport false hides the QuickBooks card", async ({ page }) => {
   await openBarn(page, { features: { barnAssistant: true, quickbooksImport: false } });
   await page.goto("/workspace/billing");
   await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
+  await page.getByText("Setup checklist", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Move over from QuickBooks or Google Sheets" })).toHaveCount(0);
   await expect(page.locator(".qb-import")).toHaveCount(0);
 });
@@ -380,6 +382,7 @@ test("quickbooksImport false hides the QuickBooks card", async ({ page }) => {
 test("QuickBooks Cancel leaves import uncalled, Confirm import reveals Undo, Undo asks first", async ({ page }) => {
   const seen = await openBarn(page);
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist", { exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "customers.csv",
     mimeType: "text/csv",
@@ -460,6 +463,7 @@ test("barnAssistant false hides extras, owner Anna, and statements", async ({ pa
 test("extras writes show a confirm card, Cancel writes nothing, Confirm posts confirm true", async ({ page }) => {
   const seen = await openBarn(page);
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Day rates, bills, and late fees" })).toBeVisible();
 
   await expect(page.getByLabel("Default day rate ($)")).toHaveValue("95");

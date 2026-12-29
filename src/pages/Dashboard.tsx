@@ -180,7 +180,16 @@ export default function Dashboard() {
               : "No races are listed for this view. Open Entries & Results to see every meeting.";
   const openRace = (r: OverviewRace) => {
     const where = whereOfRace(r);
-    if (where) setDialog({ kind: "race", where });
+    if (where) {
+      setDialog({ kind: "race", where });
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.set("track", where.track);
+        next.set("race", String(where.race));
+        next.set("date", where.date);
+        return next;
+      }, { replace: true });
+    }
   };
   const refresh = () => {
     setVersion((v) => v + 1);
@@ -438,7 +447,20 @@ export default function Dashboard() {
                   subtitle="Tracked in Virtual Stayblz and your own horses: who's entered and how they ran"
                   link="/my-racing?tab=virtual"
                 >
-                  <YourHorsesPanel version={version} query={query} onRace={(where) => setDialog({ kind: "race", where })} />
+                  <YourHorsesPanel
+                    version={version}
+                    query={query}
+                    onRace={(where) => {
+                      setDialog({ kind: "race", where });
+                      setParams((current) => {
+                        const next = new URLSearchParams(current);
+                        next.set("track", where.track);
+                        next.set("race", String(where.race));
+                        next.set("date", where.date);
+                        return next;
+                      }, { replace: true });
+                    }}
+                  />
                 </Section>
               );
             if (id === "nominations")

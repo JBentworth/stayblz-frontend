@@ -171,6 +171,7 @@ test("signed-in /join says already signed in; signed-out /join/start goes to /jo
   await mockApi(page, { signedIn: true });
   await page.goto("/join");
   await expect(page.getByRole("heading", { name: "You're already signed in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Invite" })).toBeVisible();
 });
 
 test("existing invite routes are untouched", async ({ page }) => {

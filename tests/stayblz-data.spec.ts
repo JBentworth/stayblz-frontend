@@ -293,7 +293,7 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   // Default: today through the furthest upcoming day, every code, both zones, both countries.
   expect(requests).toContain(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${horizon()}&${ALL}`);
   await expect(page.getByRole("button", { name: "All available" })).toHaveCount(0);
-  for (const name of ["Thoroughbreds", "Harness", "Greyhounds", "New York", "Los Angeles", "United States", "Canada"])
+  for (const name of ["Thoroughbreds and Quarter Horses", "Harness", "Greyhounds", "New York", "Los Angeles", "United States", "Canada"])
     await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("group", { name: "Country" }).getByRole("button")).toHaveCount(2);
   await expect(page.getByRole("group", { name: "Day by" }).getByRole("button")).toHaveCount(2);
@@ -422,7 +422,7 @@ test("FormFav codes and time zones: one, two or all", async ({ page }) => {
   await page.getByRole("button", { name: "Greyhounds", exact: true }).click();
   await expect(page).toHaveURL(/codes=gallops%2Charness|codes=gallops,harness/);
   await expect.poll(() => requests.at(-1)).toContain("race_codes=gallops%2Charness&");
-  await page.getByRole("button", { name: "Thoroughbreds", exact: true }).click();
+  await page.getByRole("button", { name: "Thoroughbreds and Quarter Horses", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "7 meetings" })).toBeVisible();
   await expect(page.getByText("Mohawk", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("1 race · Harness").first()).toBeVisible();
@@ -467,12 +467,14 @@ test("FormFav race without a result yet says so; track bias opens", async ({ pag
   await dialog.getByRole("button", { name: "Result" }).click();
   await expect(dialog.getByText("No result yet.")).toBeVisible();
   await dialog.getByRole("button", { name: "Track bias" }).click();
-  await expect(page.getByRole("dialog").getByText("Strongest barrier 6", { exact: false })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Strongest PP 6", { exact: false })).toBeVisible();
   await expect(page.getByRole("dialog").getByText("+3.0 pts")).toBeVisible();
   // Distances in yards and furlongs, never metres (user, 2026-12-01).
   await expect(page.getByRole("dialog").getByRole("cell", { name: "5f–6f", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("cell", { name: "Mile (1m–1 1/16m)", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).not.toContainText(/\d{3,}\s*m\b/);
+  await page.getByRole("dialog").getByRole("button", { name: "Back to race" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Track bias" })).toBeVisible();
 });
 
 test("Horses and Stats tabs, and older links", async ({ page }) => {
