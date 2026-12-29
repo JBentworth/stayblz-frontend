@@ -1,8 +1,8 @@
 # SB-107 unified context switcher and nav
 
-Before merge, main was 1a73586b. After a squash-merge, git revert -m 1 <squash-sha> restores the Stable workspace menu, Inventory label, separate Barn office and personal Billing titles, and the workspace-home stable switcher. Old `/inventory` and `/workspace` URLs stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
+Before merge, main was 00ee637c. After a squash-merge, git revert -m 1 <squash-sha> restores the Stable workspace menu, Inventory label, separate Barn office and personal Billing titles, and the workspace-home stable switcher. Old `/inventory` and `/workspace` URLs stay. The `/formfav/horse` redirect from #211 stays. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
 
-Rollback SHA: 1a73586b6f4ee3ff4ddaf6e99037ac961f88ae53.
+Rollback SHA: 00ee637ccf8dd98f5ef772a1dfcf3262adddfaba.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 
