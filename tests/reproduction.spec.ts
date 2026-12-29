@@ -922,7 +922,7 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   await expect(page.locator(".rp-cal-agenda").getByText("Client Mare").first()).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.locator(".rp-cal-agenda").getByText("10 days out").first()).toBeVisible();
-  await expect(page.locator(".rp-cal-agenda").getByText("3 days out")).toHaveCount(0);
+  await expect(page.locator(".rp-cal-agenda").getByText("3 days out", { exact: true })).toHaveCount(0);
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.getByRole("tab", { name: "Master Schedule" }).click();
