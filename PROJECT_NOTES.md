@@ -1,3 +1,5 @@
+- 2026-12-29: Barn texting setup collects each barn's registration details, shows the Stayblz price of $29 setup, $9 per month, and $0.05 per segment, and offers client opt-in by email and on the pay page. Do not merge until asked.
+
 - 2026-12-29: Barn texting setup now shows pending carrier approval, keeps the Stayblz alert number off the admin list, and publishes the client opt-in at `/barn-texting`. Do not merge until asked.
 
 - 2026-12-29: Merged `origin/main` `fbc6b96` into the barn texting setup branch. Conflicts were `PROJECT_NOTES.md` and `src/components/billing/stable/StableInvoiceDetail.tsx`. Invoice detail keeps main's confirm, reminder label, and get-paid actions. A missing barn number still opens Barn office → Texting. Every PROJECT_NOTES.md entry from both sides was kept. Do not merge until asked.

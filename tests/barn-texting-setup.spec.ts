@@ -15,11 +15,12 @@ async function mock(page: Page, { from = null as string | null, smsStatus = 409 
     if (path === "/api/workspace/billing/overview") return json({ role: "owner", stableName: "Supreme Q Racing", merchant: { status: "active", charges_enabled: true, accept_card: true, accept_bank: true }, settings: {} });
     if (path === "/api/workspace/billing/clients") return json({ clients: [{ id: CLIENT, name: "Savannah Canales", email: "savannah@example.test", phone: "5055550100" }] });
     if (path === "/api/workspace/billing/horses") return json({ horses: [] });
+    if (path === "/api/workspace/billing/sms/registration") return json({ registration: null });
     if (path === "/api/workspace/billing/sms/usage" || path === "/api/workspace/billing/sms/number") return json({ sms: true, from, priceCentsPerSegment: 5, campaignApproved: false, campaignStatus: "not_configured", sendingReady: false, month: { messages: 0, segments: 0, billedCents: 0 } });
     if (path === "/api/workspace/billing/feature-consents" && req.method() === "GET") {
       return json({
         hasPaymentMethod: true,
-        features: [{ featureKey: "sms", title: "Stayblz Texting", description: "Text from the barn.", priceSummary: "Stayblz Texting — $0.05 per text segment", priceCents: 5, billingUnit: "per_segment", termsVersion: "2026-12-17", approved: true, acceptedAt: "2026-12-26T12:00:00Z", acceptedByUserId: "m" }],
+        features: [{ featureKey: "sms", title: "Stayblz Texting", description: "Text from the barn.", priceSummary: "Stayblz Texting — $29.00 setup, $9.00 per month per barn, $0.05 per text segment", priceCents: 5, billingUnit: "per_segment", termsVersion: "2026-12-29", approved: true, acceptedAt: "2026-12-26T12:00:00Z", acceptedByUserId: "m" }],
       });
     }
     if (path === "/api/workspace/billing/sms/number/provision" && req.method() === "POST") return json({ from: "+16072289032", reused: true, purchased: false, campaignStatus: "assigned" }, 201);
@@ -48,15 +49,16 @@ test("Send invoice by text opens setup and does not ask for a card when the barn
   await expect(page.getByLabel("Description")).toHaveValue("Half a hay bill");
 });
 
-test("a barn owner sees pending carrier approval before a barn campaign is approved", async ({ page }) => {
+test("a barn owner sees the Stayblz texting price and registration form", async ({ page }) => {
   await mock(page, { from: null });
   await page.goto("/workspace/billing/texting");
-  await expect(page.locator(".txt-price")).toHaveText("Stayblz Texting — $0.05 per text segment");
-  await expect(page.getByText("Pending carrier approval")).toBeVisible();
+  await expect(page.locator(".txt-price")).toHaveText("Stayblz Texting — $29.00 setup, $9.00 per month per barn, $0.05 per text segment");
+  await expect(page.getByText("Save the barn details")).toBeVisible();
+  await expect(page.getByText("account-alert")).toHaveCount(0);
+  await expect(page.getByText("carrier review")).toHaveCount(0);
   await page.screenshot({ path: "/opt/cursor/artifacts/barn-texting-setup.png", fullPage: true });
-  const turnOn = page.getByRole("button", { name: "Turn on texting" });
-  await page.getByRole("checkbox").click();
-  await expect(turnOn).toBeDisabled();
+  const submit = page.getByRole("button", { name: "Submit registration" });
+  await expect(submit).toBeDisabled();
 });
 
 test("admin texting page assigns an owned number", async ({ page }) => {

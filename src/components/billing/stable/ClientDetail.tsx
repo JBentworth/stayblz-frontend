@@ -104,6 +104,9 @@ export default function ClientDetail({ id }: { id: string }) {
           <PaidFeatureRecord feature={texting.feature} />
           {!client.phone && <p>Add a phone number before texting this client.</p>}
           {texts.data?.optedOut && <p>This client replied STOP to this barn's number. Texts stay off until they reply START.</p>}
+          <button type="button" className="btn" onClick={() => void billing.emailSmsOptIn(client.id).then((saved) => setNotice(saved.emailed ? "Opt-in email sent." : "Opt-in link ready. Email is not connected, so copy the link from the client.")).catch((caught) => setError(caught instanceof Error ? caught.message : "The opt-in email could not be sent."))}>
+            Email opt-in link
+          </button>
           <SmsPayLink show={needPay} />
           <form
             className="bl-form"
