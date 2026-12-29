@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ApiError } from "../api";
-import { isSchemaPending } from "./errors";
+import { isFeatureOff, isSchemaPending } from "./errors";
 import { showWhen } from "./format";
 import ReproSheet from "./ReproSheet";
 import CameraFrame from "./CameraFrame";
@@ -15,6 +15,7 @@ import {
   aiStateLabel,
   cameraError,
   cameraSchemaMessage,
+  cameraUnavailableMessage,
   cameraStatusLabel,
   cameraTitle,
   cameraWriteFromDraft,
@@ -113,7 +114,7 @@ export default function FoalingCameras({
   mares: Mare[];
   cameras: FoalingCamera[];
   events: CameraEvent[];
-  schemaPending: boolean;
+  schemaPending: false | "pending" | "missing";
   loadError: string;
   onReload: () => void;
 }) {
@@ -185,7 +186,7 @@ export default function FoalingCameras({
       <>
         <section className="rp-alert is-warn" role="alert">
           <h2>Foaling camera watch is not ready yet</h2>
-          <p>{cameraSchemaMessage()}</p>
+          <p>{schemaPending === "missing" ? cameraUnavailableMessage() : cameraSchemaMessage()}</p>
         </section>
         <RecommendedList
           cameras={recommended}
@@ -493,6 +494,7 @@ function CameraWizard({
       setStep(3);
     } catch (reason) {
       if (isSchemaPending(reason)) setError(cameraSchemaMessage());
+      else if (isFeatureOff(reason)) setError(cameraUnavailableMessage());
       else setError(cameraError(reason, "This stall camera couldn't be saved."));
     } finally {
       setBusy(false);
@@ -680,25 +682,33 @@ export function useFoalingWatch(stableId: string, enabled: boolean) {
   const api = useReproApi(stableId);
   const [cameras, setCameras] = useState<FoalingCamera[]>([]);
   const [events, setEvents] = useState<CameraEvent[]>([]);
-  const [schemaPending, setSchemaPending] = useState(false);
+  const [schemaPending, setSchemaPending] = useState<false | "pending" | "missing">(false);
   const [loadError, setLoadError] = useState("");
   const [ackBusy, setAckBusy] = useState("");
   const [heading, setHeading] = useState("");
 
   const reload = useCallback(() => {
     if (!stableId || !enabled) return;
-    let pending = false;
+    let pending: false | "pending" | "missing" = false;
     Promise.all([
       api.cameras().catch((reason) => {
         if (isSchemaPending(reason)) {
-          pending = true;
+          pending = "pending";
+          return { cameras: [] as FoalingCamera[] };
+        }
+        if (isFeatureOff(reason)) {
+          pending = "missing";
           return { cameras: [] as FoalingCamera[] };
         }
         throw reason;
       }),
       api.cameraEvents({ limit: 40 }).catch((reason) => {
         if (isSchemaPending(reason)) {
-          pending = true;
+          pending = pending || "pending";
+          return { events: [] as CameraEvent[] };
+        }
+        if (isFeatureOff(reason)) {
+          pending = pending || "missing";
           return { events: [] as CameraEvent[] };
         }
         throw reason;
@@ -711,7 +721,8 @@ export function useFoalingWatch(stableId: string, enabled: boolean) {
         setSchemaPending(pending);
       })
       .catch((reason) => {
-        if (isSchemaPending(reason)) setSchemaPending(true);
+        if (isSchemaPending(reason)) setSchemaPending("pending");
+        else if (isFeatureOff(reason)) setSchemaPending("missing");
         else setLoadError(cameraError(reason, "Foaling Watch couldn't be loaded just now."));
       });
   }, [api, enabled, stableId]);

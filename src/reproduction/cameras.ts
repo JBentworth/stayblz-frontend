@@ -215,7 +215,11 @@ export function cameraWriteFromDraft(draft: CameraDraft): CameraWrite {
 }
 
 export function cameraSchemaMessage() {
-  return "Foaling camera watch is not on this barn's database yet. Barn staff should run Apply reproduction migration in stayblz-backend, then reload this page.";
+  return "Foaling camera watch isn't ready for this barn yet. Try again shortly, or contact Stayblz support if you need access.";
+}
+
+export function cameraUnavailableMessage() {
+  return "Foaling camera watch isn't available yet. Try again shortly, or contact Stayblz support if you need access.";
 }
 
 export function cameraError(error: unknown, fallback = "The stall camera request failed. Try again.") {

@@ -270,7 +270,8 @@ test("camera schema_pending stays on Foaling Watch and leaves other tabs alone",
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=cameras");
   await expect(page.getByRole("heading", { name: "Foaling camera watch is not ready yet" })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/Apply reproduction migration/)).toBeVisible();
+  await expect(page.getByText(/isn't ready for this barn yet/)).toBeVisible();
+  await expect(page.getByText(/Apply reproduction migration|stayblz-backend|schema_pending/i)).toHaveCount(0);
   await page.getByRole("button", { name: "Frozen Embryos" }).click();
   await expect(page.getByRole("heading", { name: "ICSI & frozen embryos" })).toBeVisible();
 });
