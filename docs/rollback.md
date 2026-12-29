@@ -1,3 +1,9 @@
+# SB-124 stacked invoice amounts and due label
+
+Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
+
+Rollback SHA: a4d4f14abed59ef57092e14ee162b857ea942bce.
+
 # SB-123 Stayblz AI tools in context
 
 Before merge, main was 31eebe1e. After a squash-merge, git revert -m 1 <squash-sha> restores the Stayblz AI sidebar item, dashboard hub links, `/ai` tool hub, Scout hip opening `/ai?tool=sale-hip`, the always-on usage meter, and removes `/admin/ai-usage`. The review fixes keep the invoice working note off the client memo, send bare `/ai` to `/dashboard`, show the Stayblz AI paywall on billing only for unlock links, and open old race-briefing links on the race Briefing tab. In-place race, hip, and listing launchers stay in place. The #527 narrow invoice and client layout stays. Stallion Match, hip analysis paywalls, and suite access stay as they were before this change if the revert lands. No schema, flag, or production data change. Companion backend is stayblz-backend PR #483.
