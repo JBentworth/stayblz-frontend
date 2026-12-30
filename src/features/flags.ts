@@ -104,6 +104,8 @@ export type FeatureFlags = {
   horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
+  /** Delete a pregnancy record. On only when /api/features sends pregnancyDelete exactly "on". */
+  pregnancyDelete: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -161,6 +163,7 @@ const OFF: FeatureFlags = {
   appleIap: false,
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
+  pregnancyDelete: false,
 };
 
 function flagOn(value: unknown) {
@@ -285,6 +288,7 @@ function readFlags(body: unknown): FeatureFlags {
     viteStakesUpcomingPastOn();
   next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
+  next.pregnancyDelete = source.pregnancyDelete === "on";
   return next;
 }
 
@@ -374,6 +378,11 @@ function viteStakesUpcomingPastOn() {
 /** Preview switch for barn texting. On only when the value is exactly `on`. */
 function viteSmsSelfServeNumbersOn() {
   return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
+}
+
+/** Delete stays hidden unless /api/features sends pregnancyDelete exactly "on". */
+export function pregnancyDeleteOn(flags?: Pick<FeatureFlags, "pregnancyDelete"> | null): boolean {
+  return flags?.pregnancyDelete === true;
 }
 
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {

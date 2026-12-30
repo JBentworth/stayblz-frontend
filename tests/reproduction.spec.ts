@@ -20,7 +20,7 @@ const mare = {
   updatedAt: "2026-12-20T12:00:00.000Z",
 };
 
-async function mockBarn(page: Page, features: Record<string, unknown> = { reproduction: true }) {
+async function mockBarn(page: Page, features: Record<string, unknown> = { reproduction: true }, role = "owner") {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await mockWorkspace(page);
   await page.route("**/api/**", async (route) => {
@@ -29,7 +29,7 @@ async function mockBarn(page: Page, features: Record<string, unknown> = { reprod
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: member, passSeconds: 3600 });
     if (path === "/api/features") return json(features);
-    if (path === "/api/workspaces") return json({ stables: [{ id: stableId, name: "Test stable", role: "owner" }] });
+    if (path === "/api/workspaces") return json({ stables: [{ id: stableId, name: "Test stable", role }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/inventory") {
       return json({ items: [{ id: horseId, horseName: "Silver Mare", sex: "Mare", breed: "Quarter Horse", status: "Breeding", ownership: "client", clientName: "Riley Client" }] });
@@ -1531,4 +1531,167 @@ test("members cannot add a client mare from Reproduction", async ({ page }) => {
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Add a client mare" })).toHaveCount(0);
+});
+
+const kaitPregnancy = {
+  id: "preg-kait",
+  carryingHorseId: horseId,
+  donorHorseId: null,
+  stallionId: null,
+  stallionName: "Dash Ta Fame",
+  cycleId: null,
+  embryoTransferId: null,
+  conceptionDate: "2026-03-01",
+  expectedFoalingDate: "2027-02-04",
+  foalWatchStartDate: "2027-01-15",
+  status: "in_foal",
+  notes: "",
+  createdAt: "2026-03-01T12:00:00.000Z",
+  updatedAt: "2026-03-01T12:00:00.000Z",
+};
+
+async function mockKaitPregnancies(
+  page: Page,
+  options: {
+    pregnancies?: typeof kaitPregnancy[];
+    onCreate?: (info: { headers: Record<string, string>; body: Record<string, unknown> }) => Promise<{ status: number; json: unknown }> | { status: number; json: unknown };
+    onDelete?: () => void;
+    onRestore?: () => void;
+  } = {},
+) {
+  const state = { pregnancies: [...(options.pregnancies ?? [])] };
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      const headers = route.request().headers();
+      if (options.onCreate) {
+        const result = await options.onCreate({ headers, body });
+        return route.fulfill({ status: result.status, json: result.json });
+      }
+      state.pregnancies = [kaitPregnancy];
+      return route.fulfill({ status: 201, json: { pregnancy: kaitPregnancy } });
+    }
+    return route.fulfill({ json: { pregnancies: state.pregnancies } });
+  });
+  await page.route("**/api/workspace/reproduction/pregnancies/**", async (route) => {
+    const url = new URL(route.request().url());
+    const parts = url.pathname.split("/").filter(Boolean);
+    const restore = parts[parts.length - 1] === "restore";
+    const id = restore ? parts[parts.length - 2] : parts[parts.length - 1];
+    if (route.request().method() === "DELETE") {
+      options.onDelete?.();
+      state.pregnancies = state.pregnancies.filter((item) => item.id !== id);
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (route.request().method() === "POST" && restore) {
+      options.onRestore?.();
+      state.pregnancies = [kaitPregnancy];
+      return route.fulfill({ json: { ok: true, pregnancy: kaitPregnancy } });
+    }
+    const pregnancy = state.pregnancies.find((item) => item.id === id) ?? kaitPregnancy;
+    return route.fulfill({ json: { pregnancy, watchLogs: [], foaling: null } });
+  });
+  return state;
+}
+
+test("double-tapping Save pregnancy sends one create request", async ({ page }) => {
+  await mockBarn(page);
+  let posts = 0;
+  const keys: string[] = [];
+  await mockKaitPregnancies(page, {
+    onCreate: async ({ headers }) => {
+      posts += 1;
+      keys.push(headers["idempotency-key"] ?? "");
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return { status: 201, json: { pregnancy: kaitPregnancy } };
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Carrying mare").selectOption(horseId);
+  const save = page.getByRole("button", { name: "Save pregnancy" });
+  await save.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page.getByRole("button", { name: "Saving…" })).toBeVisible();
+  await expect.poll(() => posts).toBe(1);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/i);
+  await expect(page.getByRole("button", { name: "Save pregnancy" })).toBeEnabled({ timeout: 10_000 });
+  expect(posts).toBe(1);
+});
+
+test("a duplicate pregnancy save shows the existing card instead of a second one", async ({ page }) => {
+  await mockBarn(page);
+  const store = await mockKaitPregnancies(page, {
+    onCreate: async () => {
+      store.pregnancies = [kaitPregnancy, { ...kaitPregnancy }];
+      return { status: 409, json: { code: "duplicate_pregnancy", existingId: kaitPregnancy.id } };
+    },
+  });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Carrying mare").selectOption(horseId);
+  await page.getByRole("button", { name: "Save pregnancy" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "This pregnancy is already saved." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show pregnancy" })).toBeVisible();
+  await expect(page.locator("[data-pregnancy-id='preg-kait']")).toHaveCount(1);
+  await expect(page.getByText("In foal to Dash Ta Fame")).toHaveCount(1);
+  await page.getByRole("button", { name: "Show pregnancy" }).click();
+  await expect(page.locator("[data-pregnancy-id='preg-kait']")).toHaveClass(/is-found/);
+});
+
+test("owners can delete a pregnancy, confirm, and undo", async ({ page }) => {
+  await mockBarn(page, { reproduction: true, pregnancyDelete: "on" });
+  let deletes = 0;
+  let restores = 0;
+  await mockKaitPregnancies(page, {
+    pregnancies: [kaitPregnancy],
+    onDelete: () => {
+      deletes += 1;
+    },
+    onRestore: () => {
+      restores += 1;
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "More actions for Silver Mare" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const sheet = page.getByRole("dialog", { name: "Delete pregnancy" });
+  await expect(sheet.getByText("Delete this pregnancy record for Silver Mare? You can undo right after.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator("[data-pregnancy-id='preg-kait']")).toHaveCount(0);
+  await expect(page.getByRole("note", { name: "Pregnancy deleted" })).toBeVisible();
+  expect(deletes).toBe(1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible();
+  expect(restores).toBe(1);
+
+  await page.getByRole("button", { name: "View Details" }).click();
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toBeVisible();
+  await page.getByRole("button", { name: "More actions for Silver Mare" }).nth(1).click();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+});
+
+test("pregnancy delete stays hidden unless the server flag is exactly on", async ({ page }) => {
+  await mockBarn(page, { reproduction: true, pregnancyDelete: true });
+  await mockKaitPregnancies(page, { pregnancies: [kaitPregnancy] });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "More actions for Silver Mare" })).toHaveCount(0);
+});
+
+test("members do not see pregnancy delete", async ({ page }) => {
+  await mockBarn(page, { reproduction: true, pregnancyDelete: "on" }, "member");
+  await mockKaitPregnancies(page, { pregnancies: [kaitPregnancy] });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "More actions for Silver Mare" })).toHaveCount(0);
+  await page.getByRole("button", { name: "View Details" }).click();
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "More actions for Silver Mare" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
 });

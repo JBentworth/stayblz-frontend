@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useBarnInventory } from "../barnInventory";
-import { useFeatures } from "../features/flags";
+import { pregnancyDeleteOn, useFeatures } from "../features/flags";
 import { useWorkspace } from "../workspace";
 import { zoneDateInput } from "../appTime";
 import { useReproApi } from "./api";
@@ -40,6 +40,16 @@ import SchemaNotice from "./SchemaNotice";
 import Walkthrough from "./Walkthrough";
 import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
 import AddClientMare from "./AddClientMare";
+import BriefNotice from "../components/ui/BriefNotice";
+import ReproSheet from "./ReproSheet";
+import PregnancyCardMenu from "./PregnancyCardMenu";
+import {
+  canDeletePregnancy,
+  duplicatePregnancyId,
+  isDuplicatePregnancy,
+  newPregnancyIdempotencyKey,
+  uniquePregnancies,
+} from "./pregnancyRecords";
 import { enrollExistingMareBody, marePickerLabel, unenrolledInventoryMares } from "./clientMare";
 import { ServiceFields, ServicePills } from "./ServiceMode";
 import { matchesServiceFilter, servicePayload, withServiceFields } from "./service";
@@ -148,11 +158,11 @@ export default function ReproductionPage() {
   };
 
   const load = () => {
-    if (!stableId || !flags.reproduction) return;
+    if (!stableId || !flags.reproduction) return Promise.resolve();
     setError("");
     setLoaded(false);
     setIcsiLoading(true);
-    Promise.all([
+    return Promise.all([
       api.overview(),
       api.mares(),
       api.recips(),
@@ -174,7 +184,7 @@ export default function ReproductionPage() {
         setRecips((recipBody.recips ?? []).map((mare) => withServiceFields(mare as unknown as Record<string, unknown>) as Mare));
         setEts((etBody.embryoTransfers ?? []).map((et) => withServiceFields(et as unknown as Record<string, unknown>) as EmbryoTransfer));
         setReminders(remBody.reminders ?? []);
-        setPregnancies(pregBody.pregnancies ?? []);
+        setPregnancies(uniquePregnancies(pregBody.pregnancies ?? []));
         setCycles(cycleBody.cycles ?? []);
         setChecks(checkBody.checks ?? []);
         setFrozen(frozenBody.items ?? []);
@@ -459,6 +469,8 @@ export default function ReproductionPage() {
           barn={barn.items ?? []}
           clients={clients}
           canManage={canManage}
+          deleteEnabled={pregnancyDeleteOn(flags)}
+          barnRole={active?.role ?? ""}
           stableName={active?.name ?? ""}
           selectedId={params.get("pregnancy")}
           api={api}
@@ -471,6 +483,7 @@ export default function ReproductionPage() {
           onBoardView={setBoardView}
           onViewMare={openMare}
           onReload={load}
+          onPregnancies={(next) => setPregnancies((current) => uniquePregnancies(next(current)))}
         />
       ) : null}
       {walkOpen ? (
@@ -1142,6 +1155,8 @@ function FoalingView({
   barn,
   clients,
   canManage,
+  deleteEnabled,
+  barnRole,
   stableName,
   selectedId,
   api,
@@ -1154,6 +1169,7 @@ function FoalingView({
   onViewMare,
   onReload,
   onReloadBarn,
+  onPregnancies,
 }: {
   pregnancies: Pregnancy[];
   names: Map<string, string>;
@@ -1161,9 +1177,11 @@ function FoalingView({
   recips: Mare[];
   reminders: Reminder[];
   ets: EmbryoTransfer[];
-  barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string; clientName?: string; billingClientId?: string | null }[];
+  barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string; clientName?: string; billingClientId?: string | null; role?: string | null }[];
   clients: ReturnType<typeof useBarnClients>;
   canManage: boolean;
+  deleteEnabled: boolean;
+  barnRole: string;
   stableName: string;
   selectedId: string | null;
   api: ReturnType<typeof useReproApi>;
@@ -1174,8 +1192,9 @@ function FoalingView({
   today: string;
   onBoardView: (view: "list" | "calendar") => void;
   onViewMare: (horseId: string, recip?: MareDrawerTarget["recip"]) => void;
-  onReload: () => void;
+  onReload: () => void | Promise<unknown>;
   onReloadBarn: () => void;
+  onPregnancies: (next: (current: Pregnancy[]) => Pregnancy[]) => void;
 }) {
   const photos = useMarePhotos();
   const [openId, setOpenId] = useState(selectedId ?? "");
@@ -1188,13 +1207,29 @@ function FoalingView({
   const [createdHorseId, setCreatedHorseId] = useState("");
   const [savingPregnancy, setSavingPregnancy] = useState(false);
   const [pregnancyError, setPregnancyError] = useState("");
+  const [duplicateNote, setDuplicateNote] = useState("");
+  const [duplicateId, setDuplicateId] = useState("");
+  const [highlightId, setHighlightId] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<{ pregnancy: Pregnancy; mareName: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [undo, setUndo] = useState<{ pregnancy: Pregnancy; mareName: string } | null>(null);
   const [justEnrolledIds, setJustEnrolledIds] = useState<string[]>([]);
+  const savingLock = useRef(false);
   const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
   const enrolledIds = [...enrolledMares.map((mare) => mare.memberHorseId), ...justEnrolledIds];
   const inventoryMares = unenrolledInventoryMares(barn, enrolledIds);
   const listedCarryIds = new Set([...enrolledMares.map((mare) => mare.memberHorseId), ...inventoryMares.map((horse) => horse.id)]);
   const canOpenPregnancy = enrolledMares.length > 0 || inventoryMares.length > 0 || canManage;
-  const active = pregnancies.filter((item) => item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled");
+  const active = uniquePregnancies(pregnancies).filter((item) => item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled");
+  const horseRoleFor = (horseId: string) => barn.find((horse) => horse.id === horseId)?.role ?? null;
+  const canDeleteRecord = (horseId: string) => deleteEnabled && canDeletePregnancy(barnRole, horseRoleFor(horseId));
+  const pointToPregnancy = (id: string) => {
+    if (!id) return;
+    setHighlightId(id);
+    window.requestAnimationFrame(() => {
+      document.getElementById(`rp-preg-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
 
   useEffect(() => {
     if (!openId) {
@@ -1203,6 +1238,11 @@ function FoalingView({
     }
     api.pregnancy(openId).then(setDetail).catch(() => setDetail(null));
   }, [api, openId]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    document.getElementById(`rp-preg-${highlightId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [highlightId, pregnancies]);
 
   return (
     <>
@@ -1283,15 +1323,30 @@ function FoalingView({
           />
         </div>
         {pregnancyError ? <p className="rp-add-mare-error" role="alert">{pregnancyError}</p> : null}
+        {duplicateNote ? (
+          <p className="rp-saved-note" role="status">
+            {duplicateNote}{" "}
+            {duplicateId ? (
+              <button type="button" className="rp-link-horses" onClick={() => pointToPregnancy(duplicateId)}>
+                Show pregnancy
+              </button>
+            ) : null}
+          </p>
+        ) : null}
         <button
           type="button"
           className="rp-btn is-primary"
           disabled={!carryingHorseId || savingPregnancy}
+          aria-busy={savingPregnancy}
           onClick={() => {
+            if (!carryingHorseId || savingLock.current) return;
+            savingLock.current = true;
+            setSavingPregnancy(true);
+            setPregnancyError("");
+            setDuplicateNote("");
+            setDuplicateId("");
+            const idempotencyKey = newPregnancyIdempotencyKey();
             void (async () => {
-              if (!carryingHorseId || savingPregnancy) return;
-              setSavingPregnancy(true);
-              setPregnancyError("");
               try {
                 const enrolled = enrolledIds.includes(carryingHorseId);
                 if (!enrolled) {
@@ -1300,16 +1355,28 @@ function FoalingView({
                   await api.enroll(enrollExistingMareBody(horse));
                   setJustEnrolledIds((current) => (current.includes(horse.id) ? current : [...current, horse.id]));
                 }
-                await api.createPregnancy({
+                const saved = await api.createPregnancy({
                   carryingHorseId,
                   conceptionDate,
                   ...stallionPayload(stallionId, stallionName),
                   expectedFoalingDate: expectedFoalingFrom(conceptionDate) || undefined,
-                });
-                onReload();
+                }, idempotencyKey);
+                if (saved.pregnancy?.id && saved.pregnancy.status) {
+                  onPregnancies((current) => uniquePregnancies([...current, saved.pregnancy]));
+                }
+                await onReload();
               } catch (reason) {
-                setPregnancyError(reproError(reason, "The pregnancy couldn't be saved. Try again."));
+                if (isDuplicatePregnancy(reason)) {
+                  const existingId = duplicatePregnancyId(reason);
+                  setDuplicateNote("This pregnancy is already saved.");
+                  setDuplicateId(existingId);
+                  await onReload();
+                  if (existingId) pointToPregnancy(existingId);
+                } else {
+                  setPregnancyError(reproError(reason, "The pregnancy couldn't be saved. Try again."));
+                }
               } finally {
+                savingLock.current = false;
                 setSavingPregnancy(false);
               }
             })();
@@ -1335,8 +1402,14 @@ function FoalingView({
           const foaledAt = preg.foaledAt || mare?.foaledAt || "";
           const breedDates = preg.breedDates?.length ? preg.breedDates : mare?.breedDates ?? [];
           const mareName = names.get(mareId) ?? mare?.horseName ?? "Mare";
+          const showDelete = canDeleteRecord(mareId) || canDeleteRecord(preg.carryingHorseId);
           return (
-            <li key={preg.id} className="rp-card gx-glass">
+            <li
+              key={preg.id}
+              id={`rp-preg-${preg.id}`}
+              data-pregnancy-id={preg.id}
+              className={`rp-card gx-glass${highlightId === preg.id ? " is-found" : ""}`}
+            >
               <div className="rp-row rp-mare-card">
                 <MareThumb
                   name={mareName}
@@ -1363,13 +1436,88 @@ function FoalingView({
                 <div className="rp-actions">
                   <button type="button" className="rp-btn" onClick={() => onViewMare(mareId, recip)}>View Mare</button>
                   <button type="button" className="rp-btn" onClick={() => setOpenId(preg.id)}>View Details</button>
+                  {showDelete ? (
+                    <PregnancyCardMenu mareName={mareName} onDelete={() => setPendingDelete({ pregnancy: preg, mareName })} />
+                  ) : null}
                 </div>
               </div>
             </li>
           );
         })}
       </ul>
-      {detail ? <PregnancyDetail detail={detail} api={api} staff={staff} names={names} onReload={() => { onReload(); api.pregnancy(detail.pregnancy.id).then(setDetail); }} /> : null}
+      {detail ? (
+        <PregnancyDetail
+          detail={detail}
+          api={api}
+          staff={staff}
+          names={names}
+          canDelete={canDeleteRecord(detail.pregnancy.carryingHorseId)}
+          onDelete={() => setPendingDelete({
+            pregnancy: detail.pregnancy,
+            mareName: names.get(detail.pregnancy.carryingHorseId) ?? "this mare",
+          })}
+          onReload={() => { onReload(); api.pregnancy(detail.pregnancy.id).then(setDetail); }}
+        />
+      ) : null}
+      {pendingDelete ? (
+        <ReproSheet title="Delete pregnancy" label="Delete pregnancy" onClose={() => !deleting && setPendingDelete(null)}>
+          <p>Delete this pregnancy record for {pendingDelete.mareName}? You can undo right after.</p>
+          {pregnancyError ? <p className="rp-add-mare-error" role="alert">{pregnancyError}</p> : null}
+          <div className="rp-actions">
+            <button type="button" className="rp-btn" disabled={deleting} data-autofocus onClick={() => setPendingDelete(null)}>Cancel</button>
+            <button
+              type="button"
+              className="rp-btn is-danger"
+              disabled={deleting}
+              onClick={() => {
+                void (async () => {
+                  if (!pendingDelete || deleting) return;
+                  setDeleting(true);
+                  setPregnancyError("");
+                  try {
+                    await api.deletePregnancy(pendingDelete.pregnancy.id);
+                    onPregnancies((current) => current.filter((item) => item.id !== pendingDelete.pregnancy.id));
+                    if (openId === pendingDelete.pregnancy.id) setOpenId("");
+                    setUndo({ pregnancy: pendingDelete.pregnancy, mareName: pendingDelete.mareName });
+                    setPendingDelete(null);
+                  } catch (reason) {
+                    setPregnancyError(reproError(reason, "The pregnancy couldn't be deleted. Try again."));
+                  } finally {
+                    setDeleting(false);
+                  }
+                })();
+              }}
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </button>
+          </div>
+        </ReproSheet>
+      ) : null}
+      {undo ? (
+        <BriefNotice
+          key={undo.pregnancy.id}
+          seconds={8}
+          title="Pregnancy deleted."
+          onClose={() => setUndo(null)}
+        >
+          <button
+            type="button"
+            className="brief-notice-link"
+            onClick={() => {
+              const restored = undo;
+              setUndo(null);
+              void api.restorePregnancy(restored.pregnancy.id).then((body) => {
+                onPregnancies((current) => uniquePregnancies([body.pregnancy ?? restored.pregnancy, ...current]));
+                void onReload();
+              }).catch((reason) => {
+                setPregnancyError(reproError(reason, "The pregnancy couldn't be restored. Try again."));
+              });
+            }}
+          >
+            Undo
+          </button>
+        </BriefNotice>
+      ) : null}
       </>
       )}
     </>
@@ -1381,12 +1529,16 @@ function PregnancyDetail({
   api,
   staff,
   names,
+  canDelete,
+  onDelete,
   onReload,
 }: {
   detail: { pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null };
   api: ReturnType<typeof useReproApi>;
   staff: boolean;
   names: Map<string, string>;
+  canDelete: boolean;
+  onDelete: () => void;
   onReload: () => void;
 }) {
   const [udderScore, setUdderScore] = useState("");
@@ -1408,7 +1560,15 @@ function PregnancyDetail({
 
   return (
     <section className="rp-card gx-glass">
-      <h2>Foal watch · {names.get(detail.pregnancy.carryingHorseId) ?? "Mare"}</h2>
+      <div className="rp-detail-head">
+        <h2>Foal watch · {names.get(detail.pregnancy.carryingHorseId) ?? "Mare"}</h2>
+        {canDelete ? (
+          <PregnancyCardMenu
+            mareName={names.get(detail.pregnancy.carryingHorseId) ?? "Mare"}
+            onDelete={onDelete}
+          />
+        ) : null}
+      </div>
       <div className="rp-fields">
         <div className="rp-field"><label htmlFor="rp-udder">Udder score</label><input id="rp-udder" value={udderScore} onChange={(e) => setUdderScore(e.target.value)} /></div>
         <div className="rp-field"><label><input type="checkbox" checked={waxing} onChange={(e) => setWaxing(e.target.checked)} /> Waxing</label></div>

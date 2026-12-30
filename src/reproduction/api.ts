@@ -39,8 +39,8 @@ export function useReproApi(stableId: string) {
   return useMemo(() => {
   const headers = reproHeaders(stableId);
   const get = <T,>(path: string, signal?: AbortSignal) => api.get<T>(BASE + path, { headers, signal });
-  const post = <T,>(path: string, body: unknown = {}, timeoutMs?: number) =>
-    api.post<T>(BASE + path, body, { headers, timeoutMs });
+  const post = <T,>(path: string, body: unknown = {}, timeoutMs?: number, extraHeaders?: Record<string, string>) =>
+    api.post<T>(BASE + path, body, { headers: extraHeaders ? { ...headers, ...extraHeaders } : headers, timeoutMs });
   const patch = <T,>(path: string, body: unknown) => api.patch<T>(BASE + path, body, { headers });
   const del = <T,>(path: string) => api.delete<T>(BASE + path, { headers });
 
@@ -102,10 +102,13 @@ export function useReproApi(stableId: string) {
     charge: (body: Record<string, unknown>) => post<{ charge: BillingCharge }>("/billing/charge", body),
     pregnancies: (status?: string, signal?: AbortSignal) =>
       get<{ pregnancies: Pregnancy[] }>(`/pregnancies${status ? `?status=${encodeURIComponent(status)}` : ""}`, signal),
-    createPregnancy: (body: Record<string, unknown>) => post<{ pregnancy: Pregnancy }>("/pregnancies", body),
+    createPregnancy: (body: Record<string, unknown>, idempotencyKey?: string) =>
+      post<{ pregnancy: Pregnancy }>("/pregnancies", body, undefined, idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined),
     pregnancy: (id: string, signal?: AbortSignal) =>
       get<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null }>(`/pregnancies/${encodeURIComponent(id)}`, signal),
     patchPregnancy: (id: string, body: PatchPregnancyPayload & Record<string, unknown>) => patch<{ pregnancy: Pregnancy }>(`/pregnancies/${encodeURIComponent(id)}`, body),
+    deletePregnancy: (id: string) => del<{ ok: true }>(`/pregnancies/${encodeURIComponent(id)}`),
+    restorePregnancy: (id: string) => post<{ pregnancy?: Pregnancy; ok?: true }>(`/pregnancies/${encodeURIComponent(id)}/restore`, {}),
     watchLogs: (id: string, signal?: AbortSignal) => get<{ watchLogs: WatchLog[] }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, signal),
     addWatchLog: (id: string, body: Record<string, unknown>) =>
       post<{ watchLog: WatchLog }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, body),
