@@ -1,8 +1,14 @@
 # Horsemen's Hub and groups
 
-Before merge, main was `39ca8370`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migrations `202701070007` and `202701080002`. Group video also needs `FEATURE_HORSEMEN_VIDEO=on`. No frontend schema.
+Before merge, main was `179781df`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migrations `202701080004` and `202701080005`. Group video also needs `FEATURE_HORSEMEN_VIDEO=on`. No frontend schema.
 
-Rollback SHA: `39ca8370`.
+Rollback SHA: `179781df`.
+
+# Messages list layout
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` restores the shorter Messages list card, the overlaid chat-row menu, and the previous filter-chip clip. Chat actions, unread state, and message sending stay. No schema or production data change.
+
+Rollback SHA: `9c1af7a2625cc82d87520fba5ea6a6591a6b3f35`.
 
 # Generated catalog pages and live horse-page fixes
 
