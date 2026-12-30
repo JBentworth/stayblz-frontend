@@ -33,7 +33,7 @@ test("missing career summary with no races is unknown, not zero", () => {
   const view = careerView({ stats: { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: null }, records: [] }, true);
   assert.equal(view.kind, "unknown");
   assert.deepEqual(honestStatLabels(view), {
-    starts: "Not loaded yet",
+    starts: "—",
     wins: "—",
     record: "—",
     earnings: "—",

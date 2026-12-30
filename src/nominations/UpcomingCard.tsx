@@ -40,7 +40,7 @@ export default function UpcomingCard({ number }: { number?: string }) {
       {items && items.length === 0 && !load.loading && !load.error ? (
         <>
           <p className="nom-lead">No nomination deadlines are listed for your horses yet. Open the shop to see published stakes.</p>
-          <Link className="nom-btn nom-btn-quiet" to="/nominations?tab=shop">
+          <Link className="nom-link" to="/nominations?tab=shop">
             Nominations shop
           </Link>
         </>

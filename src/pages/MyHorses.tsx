@@ -24,6 +24,10 @@ import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import OwnerHandoffs from "../handoff/OwnerHandoffs";
 import ShareBarnToggle from "../horses/ShareBarnToggle";
+import HorsePapersAction from "../horses/HorsePapersAction";
+import { handoffs } from "../handoff/api";
+import { api } from "../api";
+import { careerView } from "../horses/careerSummary";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -87,12 +91,37 @@ export default function MyHorses() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState("");
   const [filter, setFilter] = useState(readHorseFilter);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"name" | "status" | "earnings">("name");
+  const [handoffNotes, setHandoffNotes] = useState<Record<string, string>>({});
   const [sharing, setSharing] = useState<Horse | null>(null);
   const [feed, setFeed] = useState<Horse | null>(null);
   const editing = params.get("edit");
   const focusField = params.get("field") ?? undefined;
   const editTab = (params.get("tab") as "details" | "photos" | "records" | "owners" | null) ?? "details";
   const loadSeq = useRef(0);
+
+  async function loadCareer(list: Horse[], seq: number) {
+    const missing = list.filter((horse) => careerView(horse, true).kind === "unknown");
+    for (let index = 0; index < missing.length; index += 4) {
+      if (seq !== loadSeq.current) return;
+      const batch = missing.slice(index, index + 4);
+      const loaded = await Promise.all(batch.map(async (horse) => {
+        try {
+          const extras = await api.get<{ careerSummary?: unknown; seasons?: unknown; stakes?: unknown }>(`/api/horses/${horse.id}/career-summary`);
+          return { id: horse.id, extras };
+        } catch {
+          return null;
+        }
+      }));
+      if (seq !== loadSeq.current) return;
+      setHorses((current) => (current ?? []).map((horse) => {
+        const hit = loaded.find((row) => row?.id === horse.id);
+        if (!hit) return horse;
+        return { ...horse, careerSummary: hit.extras.careerSummary ?? horse.careerSummary, seasons: hit.extras.seasons ?? horse.seasons, stakes: hit.extras.stakes ?? horse.stakes };
+      }));
+    }
+  }
 
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
@@ -124,6 +153,21 @@ export default function MyHorses() {
         const nextHorses = (Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse));
         setHorses(nextHorses);
         setError("");
+        void loadCareer(nextHorses, seq);
+        void handoffs.list().then((result) => {
+          if (seq !== loadSeq.current) return;
+          const notes: Record<string, string> = {};
+          for (const row of result.handoffs ?? []) {
+            const note = row.display.key === "canceled"
+              ? "The last handoff for this horse was canceled."
+              : row.display.key === "sent" || row.status === "sent"
+                ? "This horse is in a sent handoff."
+                : "";
+            if (!note) continue;
+            for (const horse of row.horses) notes[horse.id] = note;
+          }
+          setHandoffNotes(notes);
+        }).catch(() => undefined);
         void caringPromise.then((granted) => {
           if (seq !== loadSeq.current) return;
           setCaring(Array.isArray(granted.horses) ? granted.horses : []);
@@ -189,7 +233,19 @@ export default function MyHorses() {
     void load();
   }, [load]);
 
-  const shown = (horses ?? []).filter((h) => !filter || h.status === filter);
+  const shown = (horses ?? [])
+    .filter((h) => !filter || h.status === filter)
+    .filter((h) => {
+      const text = query.trim().toLowerCase();
+      if (!text) return true;
+      return [h.name, h.sire, h.dam, h.trainer].some((value) => (value ?? "").toLowerCase().includes(text));
+    })
+    .slice()
+    .sort((a, b) => {
+      if (sort === "status") return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
+      if (sort === "earnings") return (b.stats?.earningsCents ?? 0) - (a.stats?.earningsCents ?? 0) || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
   useRestoreListScroll(horses !== null);
   const totals = (horses ?? []).reduce(
     (t, h) => {
@@ -268,8 +324,22 @@ export default function MyHorses() {
         <section className="cm-my-main" aria-labelledby="cm-inventory-title">
           <header className="cm-section-head">
             <h2 id="cm-inventory-title">Inventory</h2>
+            <div className="cm-my-tools">
+              <label className="cm-my-search">
+                <span className="sr-only">Search horses</span>
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search horses" />
+              </label>
+              <label className="cm-my-sort">
+                <span>Sort</span>
+                <select value={sort} onChange={(event) => setSort(event.target.value as "name" | "status" | "earnings")} aria-label="Sort horses">
+                  <option value="name">Name</option>
+                  <option value="status">Status</option>
+                  <option value="earnings">Earnings</option>
+                </select>
+              </label>
+            </div>
             {statuses.length > 1 && (
-              <div className="cm-seg" role="group" aria-label="Filter by status">
+              <div className="cm-seg cm-seg-scroll" role="group" aria-label="Filter by status">
                 <button type="button" aria-pressed={!filter} onClick={() => { setFilter(""); writeHorseFilter(""); }}>All</button>
                 {statuses.map((s) => (
                   <button key={s} type="button" aria-pressed={filter === s} onClick={() => { setFilter(s); writeHorseFilter(s); }}>
@@ -297,7 +367,7 @@ export default function MyHorses() {
               }}
             >
               {shown.map((h, index) => (
-                <div key={h.id}>
+                <div key={h.id} className="cm-my-horse">
                   <HorseCard
                     horse={h}
                     showOwnerTools
@@ -306,7 +376,8 @@ export default function MyHorses() {
                     onShare={() => setSharing(h)}
                     careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
                   />
-                  <ShareBarnToggle horseId={h.id} horseName={h.name} />
+                  {flags.horsePapersCard1230 && h.role !== "coowner" ? <HorsePapersAction horseId={h.id} horseName={h.name} /> : null}
+                  <ShareBarnToggle horseId={h.id} horseName={h.name} shareNote={handoffNotes[h.id]} />
                 </div>
               ))}
             </div>

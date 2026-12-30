@@ -197,6 +197,18 @@ export function PushOptInPrompt() {
     setRequest(null);
   }
 
+  useEffect(() => {
+    if (!request) {
+      delete document.body.dataset.pushPrompt;
+      return;
+    }
+    document.body.dataset.pushPrompt = "1";
+    window.dispatchEvent(new Event("stayblz-push-prompt"));
+    return () => {
+      delete document.body.dataset.pushPrompt;
+      window.dispatchEvent(new Event("stayblz-push-prompt"));
+    };
+  }, [request]);
   const titleRequest = pushFirst ? { ...request, horseName: sheetHorseName(request.horseName) } : request;
   const inSlot = !!slot;
   const prompt = (

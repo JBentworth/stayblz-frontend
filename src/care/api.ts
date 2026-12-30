@@ -11,7 +11,7 @@ export type ClaimStatus = "unverified" | "claim_pending" | "held" | "registry_do
 export type ProviderType = "trainer" | "vet" | "farrier";
 export type CareAccess = "view" | "edit_records" | "edit_records_and_bill";
 export type DefaultPayer = "owner" | "trainer";
-export type RecordKind = "exam" | "procedure" | "xray" | "vaccine" | "coggins" | "health" | "shoeing";
+export type RecordKind = "exam" | "procedure" | "xray" | "vaccine" | "coggins" | "health" | "shoeing" | "registration" | "bill_of_sale" | "other";
 export type TransferStatus =
   | "owner_started"
   | "buyer_requested"
@@ -116,6 +116,7 @@ export type CareRecord = {
   hind: string | null;
   nextDue: string | null;
   createdAt: string;
+  files?: { id: string; name: string; type: string; size: number }[];
 };
 
 export type ProviderInvite = {
@@ -256,6 +257,11 @@ export const care = {
       file,
       { "Content-Type": type },
     ),
+  renameRecord: (horseId: string, recordId: string, notes: string) =>
+    api.patch<{ record: CareRecord }>(`/api/horses/${horseId}/records/${recordId}`, { notes }),
+  removeRecord: (horseId: string, recordId: string) => api.delete<{ ok: true }>(`/api/horses/${horseId}/records/${recordId}`),
+  recordFileUrl: (horseId: string, recordId: string, fileId: string) =>
+    `/api/horses/${horseId}/records/${recordId}/files/${fileId}`,
   door: (horseId: string) =>
     api.get<{
       role: "lead" | "coowner" | "provider";
@@ -319,6 +325,9 @@ export const RECORD_LABEL: Record<RecordKind, string> = {
   coggins: "Coggins",
   health: "Health certificate",
   shoeing: "Shoeing",
+  registration: "Registration papers",
+  bill_of_sale: "Bill of sale",
+  other: "Other",
 };
 
 export const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {

@@ -31,6 +31,7 @@ import DocumentCenter from "../registry/DocumentCenter";
 import RegistrySection from "../registry/RegistrySection";
 import BreedConfirm, { needsBreedConfirm } from "../registry/BreedConfirm";
 import PapersFold, { PapersRow } from "../registry/PapersFold";
+import HorsePapersCard from "../components/community/HorsePapersCard";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
@@ -466,6 +467,12 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         />
       )}
 
+      {horse.mine && flags.horsePapersCard1230 ? (
+        <SectionBoundary label="Papers">
+          <HorsePapersCard horseId={horse.id} horseName={horse.name} />
+        </SectionBoundary>
+      ) : null}
+
       {barn && !trainer && <BarnCard barn={barn} />}
 
       {flags.nominationsCalendar && !hideRacing && <RaceYearStrip horseId={horse.id} />}
@@ -478,6 +485,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
       <nav className="cm-jumps" aria-label="On this profile">
         {flags.nominationsCalendar && !hideRacing && <a href="#nominations">Nominations</a>}
         {flags.nominationsCalendar && !hideRacing && <a href="#suggested-races">Suggested races</a>}
+        {horse.mine && flags.horsePapersCard1230 && <a href="#horse-papers">Papers</a>}
         {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
         {showHistory && <a href="#cm-history">Performance</a>}
         {!hideRacing && <a href="#racing-challenge">Racing Challenge</a>}
@@ -489,6 +497,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           <PapersFold
             status={papersStatus(horse, paperCount)}
             action={flags.filingWizard && flags.registryDocumentCenter ? <div id="file-next-slot" /> : undefined}
+            storePapers={flags.horsePapersCard1230}
           >
             {flags.breedConfirmation && needsBreedConfirm(horse) && (
               <PapersRow storageKey="breed" title="Breed confirmation">

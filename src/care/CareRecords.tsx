@@ -111,6 +111,11 @@ export default function CareRecords({ horseId, horseName, readOnly = false, read
               {record.kind === "shoeing" && <span>{[record.shoeType, record.front && `front ${record.front}`, record.hind && `hind ${record.hind}`].filter(Boolean).join(" · ")}</span>}
               {record.nextDue && <span>Next due {fmtDay(record.nextDue)}</span>}
               {record.expiresOn && <span>Expires {fmtDay(record.expiresOn)}</span>}
+              {(record.files ?? []).map((file) => (
+                <a key={file.id} href={care.recordFileUrl(horseId, record.id, file.id)} target="_blank" rel="noreferrer">
+                  {file.type === "application/pdf" ? "Open PDF" : "Open file"}
+                </a>
+              ))}
             </li>
           ))}
         </ol>

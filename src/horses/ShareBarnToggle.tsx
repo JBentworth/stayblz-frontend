@@ -3,7 +3,7 @@ import { api } from "../api";
 import { useWorkspace } from "../workspace";
 
 /** Share a personal horse into the active barn with one toggle. */
-export default function ShareBarnToggle({ horseId, horseName }: { horseId: string; horseName: string }) {
+export default function ShareBarnToggle({ horseId, horseName, shareNote }: { horseId: string; horseName: string; shareNote?: string }) {
   const { active, stables } = useWorkspace();
   const barn = active ?? stables[0] ?? null;
   const [linked, setLinked] = useState(false);
@@ -57,7 +57,7 @@ export default function ShareBarnToggle({ horseId, horseName }: { horseId: strin
         <input type="checkbox" checked={linked} disabled={busy || linked} onChange={() => void toggle()} />
         <span>
           Share with {barn.name}
-          <small>{linked ? "This horse is in the barn." : "Adds this personal horse to the barn roster."}</small>
+          <small>{linked ? "This horse is in the barn." : shareNote || "Adds this personal horse to the barn roster."}</small>
         </span>
       </label>
       {error ? <p className="cm-error" role="alert">{error}</p> : null}

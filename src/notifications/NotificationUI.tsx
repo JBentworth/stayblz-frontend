@@ -159,7 +159,13 @@ export function NotificationPrompt() {
   const [fromNote, setFromNote] = useState(false);
   const inCall = /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
   const onAlertSettings = pathname === "/account/notifications" || pathname === "/settings/notifications" || pathname === "/notifications";
-  const quiet = inCall || onAlertSettings || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname);
+  const [pushPrompt, setPushPrompt] = useState(() => document.body.dataset.pushPrompt === "1");
+  useEffect(() => {
+    const sync = () => setPushPrompt(document.body.dataset.pushPrompt === "1");
+    window.addEventListener("stayblz-push-prompt", sync);
+    return () => window.removeEventListener("stayblz-push-prompt", sync);
+  }, []);
+  const quiet = inCall || onAlertSettings || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname) || pushPrompt;
   useEffect(() => {
     if (!shouldPrompt || quiet || setupOpen) return;
     const t = window.setTimeout(() => setReady(true), 3500);

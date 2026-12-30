@@ -24,10 +24,12 @@ function writeOpen(key: string, open: boolean) {
 export default function PapersFold({
   status,
   action,
+  storePapers = false,
   children,
 }: {
   status: string;
   action?: ReactNode;
+  storePapers?: boolean;
   children: ReactNode;
 }) {
   const { hash } = useLocation();
@@ -61,7 +63,14 @@ export default function PapersFold({
         {action}
       </div>
       <div className={`papers-panel${open ? " is-open" : ""}`} id="papers-panel">
-        <div className="papers-panel-inner">{children}</div>
+        <div className="papers-panel-inner">
+          {storePapers ? (
+            <p className="papers-store-link">
+              <a href="#horse-papers">Upload and store papers</a>
+            </p>
+          ) : null}
+          {children}
+        </div>
       </div>
     </section>
   );
