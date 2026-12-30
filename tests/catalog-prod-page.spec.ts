@@ -178,7 +178,7 @@ test("live catalog pages render the generated sheet, sales history, and the phon
       }
       await expect(sheet.getByRole("heading", { name: "Sales history" })).toBeVisible();
       for (const line of horse.sales) await expect(sheet.getByText(line, { exact: false }).first()).toBeVisible();
-      await expect(sheet.getByRole("link", { name: "Source" })).toHaveCount(0);
+      await expect(sheet.getByRole("link", { name: "Source" }).first()).toBeVisible();
       await expect(sheet.getByText("Sire side")).toHaveCount(0);
       await expect(sheet.getByText("Dam side")).toHaveCount(0);
       const pedigree = sheet.locator(".sc-ped, .sc-stack");

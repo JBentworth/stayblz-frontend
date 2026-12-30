@@ -17,7 +17,8 @@ function stripeFor(key: string) {
 }
 
 function realQuote(quote: UnlockQuote) {
-  return quote.publishableKey.startsWith("pk_") && quote.clientSecret.startsWith("cs_");
+  const secret = quote.clientSecret;
+  return quote.publishableKey.startsWith("pk_") && secret.includes("_secret_") && (secret.startsWith("pi_") || secret.startsWith("cs_") || secret.startsWith("seti_"));
 }
 
 /** Bottom-sheet unlock. Card numbers stay in Stripe. A mock quote (no publishable key) still shows the price, the fee, and Pay. */
@@ -116,7 +117,7 @@ function StripePay({
       confirmParams: { return_url: window.location.href },
     });
     if (result.error) {
-      onError(result.error.message || "The payment did not go through.");
+      onError(result.error.message || "The payment did not go through. You were not charged for a missing page.");
       return;
     }
     onPaid();

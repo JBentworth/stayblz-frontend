@@ -1,3 +1,10 @@
+# Sale catalog unlock card
+
+Before merge, main was `d2a7bfc184066db7a281f01b633951519ee3f545` and production was Vercel deployment `dpl_4suyh96Gh8Tms3ce94q1UWktYdMX`. After a squash-merge, git revert `<squash-sha>` restores the previous Sale catalog unlock card. With the catalog paywall off, catalog pages open free and keep the sale-company source link. No schema change. Companion backend is `cursor/catalog-unlock-start-7cce`.
+
+Rollback SHA: `d2a7bfc184066db7a281f01b633951519ee3f545`.
+Rollback deployment: `dpl_4suyh96Gh8Tms3ce94q1UWktYdMX`.
+
 # Horse sheet phone layout
 
 Before merge, main was `60e2e619` and production was Vercel deployment `dpl_Fi1bDTUCbP7YihoZiH48bmsQurvq`. After a squash-merge, git revert `<squash-sha>` restores the Starts and entries table on phones, the close button that can cover the horse name, and the career line that prints dashes when win-place-show counts are missing. No schema, flag, or production data change.

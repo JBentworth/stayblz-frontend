@@ -10,13 +10,16 @@ export function CatalogWait({ slow = false, detail = "" }: { slow?: boolean; det
   );
 }
 
-export function CatalogGiveUp({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function CatalogGiveUp({ message, onRetry, officialUrl = "" }: { message: string; onRetry: () => void; officialUrl?: string }) {
   const slow = /taking too long/i.test(message);
   return (
-    <section className="sc-lookup gx-glass" role="alert">
+    <section className="sc-lookup gx-glass" role="status">
       <h1>{slow ? "This catalog page is taking too long" : "This catalog page didn't open"}</h1>
       <p>{message || "Stayblz couldn't finish opening it."}</p>
       <button type="button" className="sc-tap" onClick={onRetry}>Try again</button>
+      {officialUrl ? (
+        <a className="sc-tap is-quiet" href={officialUrl} target="_blank" rel="noreferrer">Official catalog</a>
+      ) : null}
     </section>
   );
 }
