@@ -132,7 +132,7 @@ async function fetchLive(path: string): Promise<unknown> {
   }
 }
 
-async function readLive(path: string, signal?: AbortSignal, reload = false): Promise<unknown> {
+export async function readLive(path: string, signal?: AbortSignal, reload = false): Promise<unknown> {
   if (!reload) {
     const hit = challengeReads.get(path);
     if (hit && Date.now() - hit.at <= CHALLENGE_READ_FRESH_MS) {
@@ -157,7 +157,7 @@ async function readLive(path: string, signal?: AbortSignal, reload = false): Pro
   return value;
 }
 
-async function writeLive(path: string, body: unknown, signal?: AbortSignal, method: "POST" | "PATCH" = "POST"): Promise<unknown> {
+export async function writeLive(path: string, body: unknown, signal?: AbortSignal, method: "POST" | "PATCH" = "POST"): Promise<unknown> {
   const base = challengeApiBase();
   if (!base) {
     const payload = method === "PATCH" ? await api.patch<unknown>(path, body) : await api.post<unknown>(path, body, { signal });
@@ -322,12 +322,14 @@ export function flattenBoards(boards: LeaderboardResponse[]): LeaderboardHorse[]
   return boards.flatMap((board) => board.horses);
 }
 
-export async function fetchChallengeConfig(signal?: AbortSignal): Promise<ChallengeConfig> {
+export async function fetchChallengeConfig(signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<ChallengeConfig> {
   if (challengeUsesMock()) {
     await mockPoolGate();
     return mockChallengeConfig();
   }
-  return parseChallengeConfig(await readLive("/api/challenge/config", signal));
+  const selected = breed === "QH" || breed === "TB" ? breed : null;
+  const path = selected ? `/api/challenge/config?breed=${selected}` : "/api/challenge/config";
+  return parseChallengeConfig(await readLive(path, signal));
 }
 
 export async function fetchNominationCatalog(signal?: AbortSignal): Promise<NominationCatalog> {
@@ -360,9 +362,11 @@ export async function fetchHorseProfile(
   }
 }
 
-export async function fetchSlotScarcity(signal?: AbortSignal): Promise<SlotScarcity> {
+export async function fetchSlotScarcity(signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<SlotScarcity> {
   if (challengeUsesMock()) return mockSlotScarcity();
-  return parseSlotScarcity(await readLive("/api/challenge/slots", signal));
+  const selected = breed === "QH" || breed === "TB" ? breed : null;
+  const path = selected ? `/api/challenge/slots?breed=${selected}` : "/api/challenge/slots";
+  return parseSlotScarcity(await readLive(path, signal));
 }
 
 export async function fetchChallengeActivity(signal?: AbortSignal): Promise<ChallengeActivityFeed> {
@@ -409,12 +413,18 @@ export async function transferSlot(slotId: string, body: SlotTransferRequest, si
   return slot;
 }
 
-export async function patchAdminFeeConfig(body: AdminFeeConfigPatch, signal?: AbortSignal): Promise<ChallengeConfig> {
+export async function patchAdminFeeConfig(
+  body: AdminFeeConfigPatch,
+  signal?: AbortSignal,
+  breed?: ChallengeBreedFilter,
+): Promise<ChallengeConfig> {
   if (challengeUsesMock()) {
     mockPatchAdminConfig(body);
     return mockChallengeConfig();
   }
-  return parseChallengeConfig(await writeLive("/api/challenge/admin/config", body, signal, "PATCH"));
+  const selected = breed === "QH" || breed === "TB" ? breed : null;
+  const path = selected ? `/api/challenge/admin/config?breed=${selected}` : "/api/challenge/admin/config";
+  return parseChallengeConfig(await writeLive(path, selected ? { ...body, breed: selected } : body, signal, "PATCH"));
 }
 
 export async function submitNomination(body: NominateRequest, signal?: AbortSignal): Promise<NominateResponse> {
@@ -422,10 +432,11 @@ export async function submitNomination(body: NominateRequest, signal?: AbortSign
   return parseNominateResponse(await writeLive("/api/challenge/nominate", body, signal));
 }
 
-export async function fetchPayoutLedger(quarter?: string, signal?: AbortSignal): Promise<PayoutLedger> {
+export async function fetchPayoutLedger(quarter?: string, signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<PayoutLedger> {
   const resolved = quarter && !isYtdPeriod(quarter) ? quarter : await fetchActiveQuarter(signal);
   if (challengeUsesMock()) return mockPayoutLedger(resolved);
   const query = new URLSearchParams({ quarter: resolved });
+  if (breed === "QH" || breed === "TB") query.set("breed", breed);
   return parsePayoutLedger(await readLive(`/api/challenge/payout-ledger?${query}`, signal), resolved);
 }
 
@@ -444,9 +455,14 @@ export async function submitOwnershipVerification(
   return verification;
 }
 
-export async function fetchAdminVerifications(status = "pending_verification", signal?: AbortSignal): Promise<VerificationList> {
+export async function fetchAdminVerifications(
+  status = "pending_verification",
+  signal?: AbortSignal,
+  breed?: ChallengeBreedFilter,
+): Promise<VerificationList> {
   if (challengeUsesMock()) return mockAdminVerifications(status);
   const query = new URLSearchParams({ status });
+  if (breed === "QH" || breed === "TB") query.set("breed", breed);
   return parseVerificationList(await readLive(`/api/challenge/admin/verifications?${query}`, signal));
 }
 
@@ -490,9 +506,14 @@ export async function submitChallengeW9(body: W9SubmitRequest, signal?: AbortSig
   return w9;
 }
 
-export async function fetchAdminW9(status = "pending_review", signal?: AbortSignal): Promise<ChallengeW9List> {
+export async function fetchAdminW9(
+  status = "pending_review",
+  signal?: AbortSignal,
+  breed?: ChallengeBreedFilter,
+): Promise<ChallengeW9List> {
   if (challengeUsesMock()) return mockAdminW9(status);
   const query = new URLSearchParams({ status });
+  if (breed === "QH" || breed === "TB") query.set("breed", breed);
   return parseChallengeW9List(await readLive(`/api/challenge/admin/w9?${query}`, signal));
 }
 

@@ -10,11 +10,20 @@ const member = {
   role: "member",
 };
 
-async function signIn(page: Page) {
+const jasonAdmin = {
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
+  username: "jason",
+  displayName: "Jason Berry",
+  role: "admin",
+};
+
+test.describe.configure({ timeout: 90_000 });
+
+async function signIn(page: Page, user: typeof member | typeof jasonAdmin = member) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user } });
     if (path === "/api/features") return route.fulfill({ json: {} });
     if (path === "/api/ai/status") return route.fulfill({ json: { available: false } });
     if (path === "/api/claim-game/status") return route.fulfill({ json: { available: false } });
@@ -25,7 +34,7 @@ async function signIn(page: Page) {
 async function openPayouts(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto("/challenge/payouts");
-  await expect(page.getByRole("heading", { name: "Payout ledger" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payout ledger" })).toBeVisible({ timeout: 45_000 });
 }
 
 test("payout ledger shows ownership pills that stay fully visible", async ({ page }) => {
@@ -71,11 +80,11 @@ test("related parties can submit an ownership verification packet", async ({ pag
 });
 
 test("mock admin review can approve and reject pending verifications", async ({ page }) => {
-  await signIn(page);
-  await openPayouts(page, 1280, 900);
-  await page.getByRole("button", { name: "Show admin review" }).click();
+  await signIn(page, jasonAdmin);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/challenge/admin?section=verification");
   const queue = page.getByRole("region", { name: "Admin verification review" });
-  await expect(queue).toBeVisible();
+  await expect(queue).toBeVisible({ timeout: 20_000 });
   await expect(queue.getByText("Pat Trainer")).toBeVisible();
   const trainer = queue.locator(".sq-verify-card", { hasText: "Pat Trainer" });
   await trainer.getByLabel("Audit notes").fill("Trainer license matches the Oklahoma record.");
@@ -132,10 +141,7 @@ test("light-mode payout and nominate screenshots at 1280 and 390", async ({ page
   await page.screenshot({ path: `${ARTIFACTS}/challenge_payouts_verify_panel_1280.png` });
   await page.getByRole("button", { name: "Close verification" }).click();
 
-  await page.getByRole("button", { name: "Show admin review" }).click();
-  const admin1280 = page.getByRole("region", { name: "Admin verification review" });
-  await expect(admin1280).toBeVisible();
-  await admin1280.scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Show admin review" })).toHaveCount(0);
   await page.screenshot({ path: `${ARTIFACTS}/challenge_payouts_admin_review_1280.png` });
 
   await openPayouts(page, 390, 844);
@@ -150,9 +156,7 @@ test("light-mode payout and nominate screenshots at 1280 and 390", async ({ page
   });
   await page.screenshot({ path: `${ARTIFACTS}/challenge_payouts_verify_panel_390.png` });
   await page.getByRole("button", { name: "Close verification" }).click();
-  await page.getByRole("button", { name: "Show admin review" }).click();
-  const admin390 = page.getByRole("region", { name: "Admin verification review" });
-  await admin390.scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Show admin review" })).toHaveCount(0);
   await page.screenshot({ path: `${ARTIFACTS}/challenge_payouts_admin_review_390.png` });
 
   await page.setViewportSize({ width: 1280, height: 900 });

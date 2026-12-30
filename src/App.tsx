@@ -13,6 +13,7 @@ import { WorkspaceProvider, StableGate } from "./workspace";
 import PaidFeatureHost from "./components/billing/PaidFeature";
 import MfaChallenge from "./components/account/MfaChallenge";
 import { canUse } from "./components/account/roles";
+import { canOpenChallengeAdmin } from "./challenge/adminAccess";
 import StatusPage from "./components/status/StatusPage";
 import { UpdatesProvider } from "./components/updates/UpdatesContext";
 import { NotificationsProvider } from "./notifications/NotificationsContext";
@@ -131,6 +132,7 @@ const StayblzAi = page(() => import("./ai/AiPage"));
 const SupremeQChallenge = page(() => import("./challenge/LeaderboardPage"));
 const SupremeQNominate = page(() => import("./challenge/NominationPage"));
 const SupremeQPayouts = page(() => import("./challenge/PayoutLedgerPage"));
+const SupremeQAdmin = page(() => import("./challenge/AdminConsolePage"));
 
 function preloadActiveRoute(pathname: string) {
   void loadLayout();
@@ -574,6 +576,10 @@ export default function App() {
         <Route path="/challenge" element={<SupremeQChallenge />} />
         <Route path="/challenge/nominate" element={<SupremeQNominate />} />
         <Route path="/challenge/payouts" element={<SupremeQPayouts />} />
+        <Route
+          path="/challenge/admin"
+          element={canOpenChallengeAdmin(user) ? <SupremeQAdmin /> : <StatusPage kind="not-found" />}
+        />
         <Route path="/ai" element={<StayblzAi />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />

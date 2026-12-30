@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { fetchAdminW9, isAbortError, reviewChallengeW9 } from "./api";
 import { w9Pill } from "./w9Ui";
-import type { ChallengeW9 } from "./types";
+import type { ChallengeBreed, ChallengeW9 } from "./types";
 
-export default function AdminW9Review({ onReviewed }: { onReviewed: () => void }) {
+export default function AdminW9Review({ onReviewed, breed }: { onReviewed: () => void; breed?: ChallengeBreed }) {
   const [rows, setRows] = useState<ChallengeW9[]>([]);
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -11,7 +11,7 @@ export default function AdminW9Review({ onReviewed }: { onReviewed: () => void }
   const [filter, setFilter] = useState<"pending_review" | "verified" | "rejected">("pending_review");
 
   const load = (signal?: AbortSignal) => {
-    fetchAdminW9(filter, signal)
+    fetchAdminW9(filter, signal, breed)
       .then((next) => {
         if (!signal?.aborted) setRows(next.submissions);
       })
@@ -26,7 +26,7 @@ export default function AdminW9Review({ onReviewed }: { onReviewed: () => void }
     setError("");
     load(controller.signal);
     return () => controller.abort();
-  }, [filter]);
+  }, [filter, breed]);
 
   const review = async (id: string, decision: "verified" | "rejected") => {
     const reviewNotes = (notes[id] ?? "").trim();
