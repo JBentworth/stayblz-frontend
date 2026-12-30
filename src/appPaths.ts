@@ -35,6 +35,7 @@ const prefixes = [
   "/subscription",
   "/billing",
   "/community",
+  "/horsemen",
   "/tasks",
   "/welcome",
   "/care/invites",

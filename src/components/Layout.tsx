@@ -333,6 +333,7 @@ const GROUPS = [
     label: "COMMUNITY",
     items: [
       { to: "/community", label: "Community", icon: <FeedIcon /> },
+      { to: "/horsemen", label: "Horsemen's Hub", icon: <UsersIcon /> },
       { to: "/messages", label: CHAT_NAME, icon: <MessagesIcon /> },
       { to: "/paddock", label: PADDOCK_NAME, icon: <PaddockIcon /> },
       { to: "/community?tab=members", label: "Members", icon: <UsersIcon /> },
@@ -473,6 +474,9 @@ function LayoutFrame() {
         items.findIndex((item) => item.to === "/account/horses"),
       );
       items.splice(at + 1, 0, ...extras);
+    }
+    if (group.label === "COMMUNITY" && !featureFlags.horsemenHub) {
+      items = items.filter((item) => item.to !== "/horsemen");
     }
     if (group.label === "Account") {
       items = [...items, { to: "/account/notifications", label: "Notifications", icon: <AlertsIcon /> }];

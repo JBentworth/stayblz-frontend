@@ -1,3 +1,9 @@
+# Horsemen's Hub and groups
+
+Before merge, main was `921c0d5e`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migrations `202701080004` and `202701080005`. Group video also needs `FEATURE_HORSEMEN_VIDEO=on`. No frontend schema.
+
+Rollback SHA: `921c0d5e`.
+
 # Owner shares v2
 
 This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.

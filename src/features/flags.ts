@@ -104,6 +104,10 @@ export type FeatureFlags = {
   horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
+  /** Horsemen's Hub and groups. On when /api/features sends horsemenHub true, or VITE_FLAG_HORSEMEN_HUB is the exact string "on". */
+  horsemenHub: boolean;
+  /** Group video calls. On only when the hub is on and /api/features sends horsemenVideo true. */
+  horsemenVideo: boolean;
   /** Ready generated sale-book catalog pages. A missing key stays off. */
   generatedCatalogPages: boolean;
   /** Owner share sheet v2. On only when /api/features sends ownerSharesV2 as the exact string "on". */
@@ -165,6 +169,8 @@ const OFF: FeatureFlags = {
   appleIap: false,
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
+  horsemenHub: false,
+  horsemenVideo: false,
   generatedCatalogPages: false,
   ownerSharesV2: false,
 };
@@ -291,6 +297,8 @@ function readFlags(body: unknown): FeatureFlags {
     viteStakesUpcomingPastOn();
   next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
+  next.horsemenHub = source.horsemenHub === true || viteHorsemenHubOn();
+  next.horsemenVideo = next.horsemenHub && source.horsemenVideo === true;
   next.ownerSharesV2 = source.ownerSharesV2 === "on" || source.FEATURE_OWNER_SHARES_V2 === "on";
   return next;
 }
@@ -383,6 +391,11 @@ function viteSmsSelfServeNumbersOn() {
   return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
 }
 
+/** Preview switch for Horsemen's Hub. On only when the value is exactly `on`. */
+function viteHorsemenHubOn() {
+  return String(import.meta.env.VITE_FLAG_HORSEMEN_HUB ?? "").trim() === "on";
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
@@ -416,6 +429,10 @@ function fallbackFlags(): FeatureFlags {
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
     horseCareerSummary: horseCareerSummaryFrom(null),
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
+    horsemenHub: viteHorsemenHubOn(),
+    horsemenVideo: false,
+    generatedCatalogPages: false,
+    ownerSharesV2: false,
   };
 }
 
