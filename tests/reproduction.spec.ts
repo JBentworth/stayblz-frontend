@@ -1532,3 +1532,160 @@ test("members cannot add a client mare from Reproduction", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Add a client mare" })).toHaveCount(0);
 });
+
+const openPregnancy = {
+  id: "99999999-9999-4999-8999-999999999999",
+  carryingHorseId: horseId,
+  donorHorseId: null,
+  stallionId: null,
+  stallionName: "Mo town",
+  cycleId: null,
+  embryoTransferId: null,
+  conceptionDate: "2026-02-24",
+  expectedFoalingDate: "2027-01-30",
+  foalWatchStartDate: "2027-01-10",
+  status: "in_foal",
+  notes: "",
+  createdAt: "2026-02-24T12:00:00.000Z",
+  updatedAt: "2026-02-24T12:00:00.000Z",
+};
+
+test("saving a pregnancy clears the form, confirms, and ignores a second click", async ({ page }) => {
+  await mockBarn(page);
+  const posts: Record<string, unknown>[] = [];
+  let pregnancies: Record<string, unknown>[] = [];
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      posts.push(route.request().postDataJSON() as Record<string, unknown>);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      pregnancies = [{ ...openPregnancy, conceptionDate: String(posts.at(-1)?.conceptionDate ?? openPregnancy.conceptionDate) }];
+      return route.fulfill({ status: 201, json: { pregnancy: pregnancies[0] } });
+    }
+    return route.fulfill({ json: { pregnancies } });
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  const today = await page.getByLabel("Conception date").inputValue();
+  await page.getByLabel("Carrying mare").selectOption(horseId);
+  await page.getByLabel("Conception date").fill("2026-02-24");
+  await page.getByLabel("Stallion name").fill("Mo town");
+  await page.getByRole("button", { name: "Save pregnancy" }).click();
+  await page.getByRole("button", { name: "Saving…" }).click({ force: true }).catch(() => undefined);
+  await expect(page.getByRole("status").filter({ hasText: "Pregnancy saved for Silver Mare." })).toBeVisible();
+  await expect(page.getByLabel("Carrying mare")).toHaveValue("");
+  await expect(page.getByLabel("Conception date")).toHaveValue(today);
+  await expect(page.getByLabel("Stallion name")).toHaveValue("");
+  await expect(page.getByText("In foal to Mo town")).toBeVisible();
+  expect(posts).toHaveLength(1);
+});
+
+test("choosing a mare that already has an open pregnancy links to it instead of saving another", async ({ page }) => {
+  await mockBarn(page);
+  const posts: Record<string, unknown>[] = [];
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      posts.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 201, json: { pregnancy: openPregnancy } });
+    }
+    return route.fulfill({ json: { pregnancies: [openPregnancy] } });
+  });
+  await page.route(`**/api/workspace/reproduction/pregnancies/${openPregnancy.id}`, (route) =>
+    route.fulfill({ json: { pregnancy: openPregnancy, watchLogs: [], foaling: null } }),
+  );
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Carrying mare").selectOption(horseId);
+  await expect(page.getByRole("status").filter({ hasText: "Silver Mare already has an open pregnancy." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save pregnancy" })).toBeDisabled();
+  await page.getByRole("button", { name: "View pregnancy" }).click();
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toBeVisible();
+  expect(posts).toHaveLength(0);
+});
+
+test("a 409 pregnancy_exists response links to the existing pregnancy", async ({ page }) => {
+  await mockBarn(page);
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      return route.fulfill({
+        status: 409,
+        json: { error: "This mare already has an open pregnancy.", code: "pregnancy_exists", pregnancyId: openPregnancy.id },
+      });
+    }
+    return route.fulfill({ json: { pregnancies: [] } });
+  });
+  await page.route(`**/api/workspace/reproduction/pregnancies/${openPregnancy.id}`, (route) =>
+    route.fulfill({ json: { pregnancy: openPregnancy, watchLogs: [], foaling: null } }),
+  );
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Carrying mare").selectOption(horseId);
+  await page.getByRole("button", { name: "Save pregnancy" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Silver Mare already has an open pregnancy." })).toBeVisible();
+  await page.getByRole("button", { name: "View pregnancy" }).click();
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toBeVisible();
+});
+
+test("owner can remove a mistaken pregnancy after confirming the mare and date", async ({ page }) => {
+  await mockBarn(page);
+  let pregnancies = [openPregnancy];
+  const deleted: string[] = [];
+  await page.route("**/api/workspace/reproduction/pregnancies", (route) => route.fulfill({ json: { pregnancies } }));
+  await page.route(`**/api/workspace/reproduction/pregnancies/${openPregnancy.id}`, async (route) => {
+    if (route.request().method() === "DELETE") {
+      deleted.push(openPregnancy.id);
+      pregnancies = [];
+      return route.fulfill({ json: { removed: true } });
+    }
+    return route.fulfill({ json: { pregnancy: openPregnancy, watchLogs: [], foaling: null } });
+  });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove pregnancy" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Remove pregnancy?" });
+  await expect(dialog.getByText("Remove the pregnancy for Silver Mare conceived Feb 24, 2026?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove pregnancy" }).click();
+  await expect.poll(() => deleted).toEqual([openPregnancy.id]);
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "View Details", exact: true })).toHaveCount(0);
+});
+
+test("removing a pregnancy with records shows the backend message", async ({ page }) => {
+  await mockBarn(page);
+  await page.route("**/api/workspace/reproduction/pregnancies", (route) => route.fulfill({ json: { pregnancies: [openPregnancy] } }));
+  await page.route(`**/api/workspace/reproduction/pregnancies/${openPregnancy.id}`, async (route) => {
+    if (route.request().method() === "DELETE") {
+      return route.fulfill({
+        status: 409,
+        json: { error: "This pregnancy has foal watch logs and can't be removed.", code: "pregnancy_has_records" },
+      });
+    }
+    return route.fulfill({ json: { pregnancy: openPregnancy, watchLogs: [], foaling: null } });
+  });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  await page.getByRole("button", { name: "Remove pregnancy" }).click();
+  await page.getByRole("alertdialog", { name: "Remove pregnancy?" }).getByRole("button", { name: "Remove pregnancy" }).click();
+  await expect(page.getByRole("alert")).toHaveText("This pregnancy has foal watch logs and can't be removed.");
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toBeVisible();
+});
+
+test("members cannot remove a pregnancy", async ({ page }) => {
+  await mockBarn(page);
+  await page.route("**/api/workspaces", (route) =>
+    route.fulfill({ json: { stables: [{ id: stableId, name: "Test stable", role: "member" }] } }),
+  );
+  await page.route("**/api/workspace/reproduction/pregnancies", (route) => route.fulfill({ json: { pregnancies: [openPregnancy] } }));
+  await page.route(`**/api/workspace/reproduction/pregnancies/${openPregnancy.id}`, (route) =>
+    route.fulfill({ json: { pregnancy: openPregnancy, watchLogs: [], foaling: null } }),
+  );
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Foal watch · Silver Mare" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove pregnancy" })).toHaveCount(0);
+});
+

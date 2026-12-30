@@ -4,6 +4,12 @@ Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>`
 
 Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
+# Reproduction duplicate pregnancy guard and remove
+
+Before merge, main was 0f1a9765. After a squash-merge, git revert `<squash-sha>` restores Open a pregnancy keeping the form after save, allows a second open pregnancy for the same mare from this screen, and removes the **Remove pregnancy** action on foaling details. Reproduction UI and `DELETE /api/workspace/reproduction/pregnancies/:id` only. Needs the matching backend. No schema, flag, or production data change.
+
+Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.

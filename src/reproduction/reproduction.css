@@ -407,6 +407,28 @@
   color: var(--gx-danger);
   font-size: 14px;
 }
+.rp-preg-saved {
+  margin: 0;
+  color: var(--gx-text-2);
+  font-size: 14px;
+}
+.rp-preg-exists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+.rp-preg-exists p { margin: 0; color: var(--gx-text-2); }
+.rp-btn.is-danger {
+  color: var(--gx-danger);
+  background: transparent;
+}
+.rp-remove-preg {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
 .rp-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

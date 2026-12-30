@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useBarnInventory } from "../barnInventory";
 import { useFeatures } from "../features/flags";
@@ -41,6 +41,8 @@ import Walkthrough from "./Walkthrough";
 import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
 import AddClientMare from "./AddClientMare";
 import { enrollExistingMareBody, marePickerLabel, unenrolledInventoryMares } from "./clientMare";
+import RemovePregnancy from "./RemovePregnancy";
+import { openPregnancyForMare, pregnancyExistsId } from "./openPregnancy";
 import { ServiceFields, ServicePills } from "./ServiceMode";
 import { matchesServiceFilter, servicePayload, withServiceFields } from "./service";
 import type {
@@ -1188,6 +1190,10 @@ function FoalingView({
   const [createdHorseId, setCreatedHorseId] = useState("");
   const [savingPregnancy, setSavingPregnancy] = useState(false);
   const [pregnancyError, setPregnancyError] = useState("");
+  const [pregnancySaved, setPregnancySaved] = useState("");
+  const [existsPregnancyId, setExistsPregnancyId] = useState("");
+  const [existsNotice, setExistsNotice] = useState(false);
+  const savingPregnancyRef = useRef(false);
   const [justEnrolledIds, setJustEnrolledIds] = useState<string[]>([]);
   const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
   const enrolledIds = [...enrolledMares.map((mare) => mare.memberHorseId), ...justEnrolledIds];
@@ -1195,6 +1201,10 @@ function FoalingView({
   const listedCarryIds = new Set([...enrolledMares.map((mare) => mare.memberHorseId), ...inventoryMares.map((horse) => horse.id)]);
   const canOpenPregnancy = enrolledMares.length > 0 || inventoryMares.length > 0 || canManage;
   const active = pregnancies.filter((item) => item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled");
+  const existingOpen = openPregnancyForMare(pregnancies, carryingHorseId);
+  const blockedPregnancyId = existingOpen?.id || existsPregnancyId;
+  const blockedOpen = Boolean(blockedPregnancyId) || existsNotice;
+  const carryName = names.get(carryingHorseId) || "This mare";
 
   useEffect(() => {
     if (!openId) {
@@ -1228,7 +1238,17 @@ function FoalingView({
         <div className="rp-fields">
           <div className="rp-field is-wide">
             <label htmlFor="rp-carry">Carrying mare</label>
-            <select id="rp-carry" value={carryingHorseId} onChange={(e) => setCarryingHorseId(e.target.value)}>
+            <select
+              id="rp-carry"
+              value={carryingHorseId}
+              onChange={(e) => {
+                setCarryingHorseId(e.target.value);
+                setPregnancyError("");
+                setPregnancySaved("");
+                setExistsPregnancyId("");
+                setExistsNotice(false);
+              }}
+            >
               <option value="">Choose mare</option>
               {enrolledMares.map((mare) => (
                 <option key={mare.memberHorseId} value={mare.memberHorseId}>
@@ -1282,16 +1302,27 @@ function FoalingView({
             }}
           />
         </div>
+        {blockedOpen ? (
+          <div className="rp-preg-exists" role="status">
+            <p>{carryName} already has an open pregnancy.</p>
+            {blockedPregnancyId ? (
+              <button type="button" className="rp-btn" onClick={() => setOpenId(blockedPregnancyId)}>View pregnancy</button>
+            ) : null}
+          </div>
+        ) : null}
+        {pregnancySaved ? <p className="rp-preg-saved" role="status">{pregnancySaved}</p> : null}
         {pregnancyError ? <p className="rp-add-mare-error" role="alert">{pregnancyError}</p> : null}
         <button
           type="button"
           className="rp-btn is-primary"
-          disabled={!carryingHorseId || savingPregnancy}
+          disabled={!carryingHorseId || savingPregnancy || blockedOpen}
           onClick={() => {
             void (async () => {
-              if (!carryingHorseId || savingPregnancy) return;
+              if (!carryingHorseId || savingPregnancyRef.current || blockedOpen) return;
+              savingPregnancyRef.current = true;
               setSavingPregnancy(true);
               setPregnancyError("");
+              setPregnancySaved("");
               try {
                 const enrolled = enrolledIds.includes(carryingHorseId);
                 if (!enrolled) {
@@ -1306,10 +1337,24 @@ function FoalingView({
                   ...stallionPayload(stallionId, stallionName),
                   expectedFoalingDate: expectedFoalingFrom(conceptionDate) || undefined,
                 });
+                const savedName = names.get(carryingHorseId) || "this mare";
+                setCarryingHorseId("");
+                setConceptionDate(todayDay());
+                setStallionId("");
+                setStallionName("");
+                setPregnancySaved(`Pregnancy saved for ${savedName}.`);
                 onReload();
               } catch (reason) {
-                setPregnancyError(reproError(reason, "The pregnancy couldn't be saved. Try again."));
+                const existingId = pregnancyExistsId(reason);
+                if (existingId || (reason instanceof ApiError && reason.code === "pregnancy_exists")) {
+                  setExistsPregnancyId(existingId);
+                  setExistsNotice(true);
+                  setPregnancyError("");
+                } else {
+                  setPregnancyError(reproError(reason, "The pregnancy couldn't be saved. Try again."));
+                }
               } finally {
+                savingPregnancyRef.current = false;
                 setSavingPregnancy(false);
               }
             })();
@@ -1369,7 +1414,7 @@ function FoalingView({
           );
         })}
       </ul>
-      {detail ? <PregnancyDetail detail={detail} api={api} staff={staff} names={names} onReload={() => { onReload(); api.pregnancy(detail.pregnancy.id).then(setDetail); }} /> : null}
+      {detail ? <PregnancyDetail detail={detail} api={api} staff={staff} names={names} onReload={() => { onReload(); api.pregnancy(detail.pregnancy.id).then(setDetail); }} onRemoved={() => { setOpenId(""); setDetail(null); onReload(); }} /> : null}
       </>
       )}
     </>
@@ -1382,12 +1427,14 @@ function PregnancyDetail({
   staff,
   names,
   onReload,
+  onRemoved,
 }: {
   detail: { pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null };
   api: ReturnType<typeof useReproApi>;
   staff: boolean;
   names: Map<string, string>;
   onReload: () => void;
+  onRemoved: () => void;
 }) {
   const [udderScore, setUdderScore] = useState("");
   const [waxing, setWaxing] = useState(false);
@@ -1511,6 +1558,15 @@ function PregnancyDetail({
             </>
           )}
         </div>
+      ) : null}
+      {staff ? (
+        <RemovePregnancy
+          pregnancyId={detail.pregnancy.id}
+          mareName={names.get(detail.pregnancy.carryingHorseId) ?? "Mare"}
+          conceptionDate={detail.pregnancy.conceptionDate}
+          api={api}
+          onRemoved={onRemoved}
+        />
       ) : null}
     </section>
   );
