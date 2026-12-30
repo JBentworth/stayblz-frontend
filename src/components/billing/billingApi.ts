@@ -268,19 +268,9 @@ export const categoryLabel: Record<string, string> = {
 };
 export const CHARGE_CATEGORIES = ["training", "board", "vet", "farrier", "transport", "race_fees", "jockey", "supplies", "breeding", "sale", "other", "credit"] as const;
 
-/** Open invoice whose due date is before today in Mountain Time. Due today is still Due. */
-export function invoiceIsOverdue(invoice: Pick<Invoice, "status" | "dueOn">, today = zoneDateInput()) {
-  return invoice.status === "open" && !!invoice.dueOn && invoice.dueOn < today;
-}
-
-/** Cents still due on invoices that are overdue in Mountain Time. */
-export function invoiceOverdueCents(invoices: Pick<Invoice, "status" | "dueOn" | "due">[], today = zoneDateInput()) {
-  return invoices.reduce((sum, invoice) => (invoiceIsOverdue(invoice, today) ? sum + (invoice.due || 0) : sum), 0);
-}
-
 export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlight" | "paid" | "refunded" | "total">) => {
   if (i.status === "open" && i.inFlight) return { text: "Payment processing", tone: "info" };
-  if (invoiceIsOverdue(i)) return { text: "Overdue", tone: "danger" };
+  if (i.status === "open" && i.dueOn && i.dueOn < zoneDateInput()) return { text: "Overdue", tone: "danger" };
   if (i.status === "open" && i.paid > 0) return { text: "Part paid", tone: "warn" };
   if (i.status === "paid" && i.refunded > 0) return { text: i.refunded >= i.paid ? "Refunded" : "Part refunded", tone: "muted" };
   return (

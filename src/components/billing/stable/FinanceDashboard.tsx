@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { afterShellIdle } from "../../../shellIdle";
 import { Link } from "react-router-dom";
-import { dateText, invoiceIsOverdue, money, type Invoice, type Payment } from "../billingApi";
+import { dateText, money, type Invoice, type Payment } from "../billingApi";
 import { api } from "../../../api";
 import { useFeatures } from "../../../features/flags";
 import PaymentsNotice from "./PaymentsNotice";
@@ -99,11 +99,8 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
   const priorNet = bankBefore && bankBefore.seen ? bankBefore.inflow - bankBefore.outflow : null;
   const margin = net != null && income > 0 ? Math.round((net / income) * 1000) / 10 : null;
   const openTotal = data.invoices?.openTotal ?? 0;
-  // Overview overdue counts use the database UTC date. Once invoices are loaded, use Mountain Time
-  // so this page matches invoice Due / Overdue badges and the client page.
-  const overdueRows = invoices?.filter((row) => invoiceIsOverdue(row, today)) ?? null;
-  const overdueTotal = overdueRows ? overdueRows.reduce((sum, row) => sum + (row.due || 0), 0) : (data.invoices?.overdueTotal ?? 0);
-  const overdueCount = overdueRows ? overdueRows.length : (data.invoices?.overdue ?? 0);
+  const overdueTotal = data.invoices?.overdueTotal ?? 0;
+  const overdueCount = data.invoices?.overdue ?? 0;
   const draftCount = data.invoices?.drafts ?? 0;
   const paidCount = (invoices ?? []).filter((row) => row.status === "paid" && inSpan(dayOf(row.paidAt || row.issuedAt || row.createdAt), span.from, span.to)).length;
   const cash = (accounts ?? []).reduce((n, row) => n + (row.current_cents ?? 0), 0);

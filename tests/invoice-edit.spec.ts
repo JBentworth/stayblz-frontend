@@ -19,7 +19,7 @@ const invoice = (over: Record<string, unknown> = {}) => ({
   stableName: "Supreme Q Racing",
   clientId: CLIENT,
   from: { name: "Supreme Q Racing", email: "jason@supremeqracing.com", phone: "" },
-  billTo: { name: "Savannah Canales", email: "bcracingstables84631@gmail.com", phone: "" },
+  billTo: { name: "Riley Hart", email: "riley.hart@example.test", phone: "" },
   subtotal: 313920,
   discount: 0,
   couponCode: null,
@@ -135,7 +135,7 @@ async function openInvoice(
     if (path === `/api/workspace/billing/invoices/${ID}`) return route.fulfill({ json: { invoice: current } });
     if (path === "/api/workspace/billing/overview") return route.fulfill({ json: overview });
     if (path === "/api/workspace/billing/horses") return route.fulfill({ json: { horses } });
-    if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients: [{ id: CLIENT, name: "Savannah Canales", email: "bcracingstables84631@gmail.com", phone: "", company: "", notes: "", archived: false }] } });
+    if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients: [{ id: CLIENT, name: "Riley Hart", email: "riley.hart@example.test", phone: "", company: "", notes: "", archived: false }] } });
     if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Jason Berry", role: "member", email: "jason@example.test" } } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] } });
     return route.fulfill({ status: 200, json: {} });
@@ -172,7 +172,7 @@ test("editing hay quantity updates the live total, keeps chargeId, and PUTs conf
   const { puts } = await openInvoice(page);
   await page.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByRole("heading", { name: "Edit SQR-0006" })).toBeVisible();
-  await expect(page.getByText("Savannah Canales")).toBeVisible();
+  await expect(page.getByText("Riley Hart")).toBeVisible();
   await expect(page.getByLabel("Bill to")).toHaveCount(0);
   await expect(page.getByLabel("Price each ($)")).toBeVisible();
   await page.getByLabel("Qty").fill("12");
@@ -280,7 +280,7 @@ test("a brand-new invoice send confirmation says it can be edited later while un
     if (path === "/api/features") return route.fulfill({ json: {} });
     if (path === "/api/workspace/billing/overview") return route.fulfill({ json: overview });
     if (path === "/api/workspace/billing/horses") return route.fulfill({ json: { horses: [] } });
-    if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients: [{ id: CLIENT, name: "Savannah Canales", email: "bcracingstables84631@gmail.com", phone: "", company: "", notes: "", archived: false }] } });
+    if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients: [{ id: CLIENT, name: "Riley Hart", email: "riley.hart@example.test", phone: "", company: "", notes: "", archived: false }] } });
     if (path === "/api/auth/me") return route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Jason Berry", role: "member", email: "jason@example.test" } } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: STABLE, name: "Supreme Q Racing", role: "owner" }] } });
     return route.fulfill({ status: 200, json: {} });
@@ -288,7 +288,7 @@ test("a brand-new invoice send confirmation says it can be edited later while un
   await page.goto("/workspace/billing/invoices/new");
   await expect(page.getByRole("heading", { name: "New invoice", level: 1 })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("combobox", { name: "Bill to" }).click();
-  await page.getByRole("option", { name: /Savannah Canales/ }).click();
+  await page.getByRole("option", { name: /Riley Hart/ }).click();
   await page.getByLabel("Description").fill("1/2 Hay Split");
   await page.getByLabel("Price ($)").fill("3139.20");
   await page.getByRole("button", { name: "Save and send" }).click();
@@ -340,7 +340,7 @@ test("pay link 409 invoice_changed reloads the bill and quote", async ({ page })
   await box.getByLabel("Card number").fill("4242 4242 4242 4242");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
-  await box.getByLabel("Name on the card").fill("Savannah Canales");
+  await box.getByLabel("Name on the card").fill("Riley Hart");
   await expect(box.getByRole("button", { name: /^Pay \$/ })).toBeVisible();
   const quotesBefore = quotes.length;
   await box.getByRole("button", { name: /^Pay \$/ }).click();
@@ -378,7 +378,7 @@ test("charge-a-card dialog 409 invoice_changed reloads the invoice and quote", a
   await dialog.getByLabel("Card number").fill("4242 4242 4242 4242");
   await dialog.getByLabel("Expiry").fill("12/34");
   await dialog.getByLabel("Security code").fill("123");
-  await dialog.getByLabel("Name on the card").fill("Savannah Canales");
+  await dialog.getByLabel("Name on the card").fill("Riley Hart");
   await dialog.getByRole("button", { name: /^Charge / }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /^Charge / }).click();
   await expect(dialog.getByText("This invoice changed. The new total is shown. Check it and try again.")).toBeVisible();

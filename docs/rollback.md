@@ -1,6 +1,6 @@
-# Barn Office overdue date and client page follow-up
+# Barn Office new invoice and client page follow-up
 
-Before merge, main was 0f1a9765. After a squash-merge, git revert `<squash-sha>` restores client-page overdue totals from the backend UTC day, the CLIENT kicker, the narrower summary cards, the no-phone texting note before a client is picked, and the kept-draft banner on a blank restored form. Barn Office UI only. No schema, flag, or production data change.
+Before merge, main was 0f1a9765. After a squash-merge, git revert `<squash-sha>` restores the CLIENT kicker, the narrower summary cards, the no-phone texting note before a client is picked, and the kept-draft banner on a blank restored form. Overdue amounts stay on the backend. Barn Office UI only. No schema, flag, or production data change.
 
 Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
 
