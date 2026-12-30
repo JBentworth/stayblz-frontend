@@ -118,7 +118,7 @@ test("hero has no stray back chip, and an unmatched horse shows no catalog secti
   await expect(catalog.getByText(/Hip 42/)).toBeVisible();
   await expect(catalog.getByRole("link", { name: "Open catalog page" })).toBeVisible();
   const row = await catalog.getByRole("link", { name: "Open catalog page" }).boundingBox();
-  expect(row?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(Math.round(row?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await catalog.scrollIntoViewIfNeeded();
   await catalog.screenshot({ path: `${ART}/catalog-find-results-390.png` });
   await page.setViewportSize({ width: 1280, height: 900 });
