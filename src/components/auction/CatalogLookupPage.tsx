@@ -125,7 +125,11 @@ export default function CatalogLookupPage() {
       controller.abort();
     };
     // A free page must not restart when the hip preview arrives, or a "building" answer is dropped.
-  }, [ready, failed, flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hipId, attempt, hip?.purchased]);
+  }, [ready, failed, flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hipId, attempt]);
+
+  useEffect(() => {
+    if (hip?.purchased) setKept(true);
+  }, [hip?.purchased]);
 
   async function openSheet() {
     setPayError("");
