@@ -129,5 +129,11 @@ export async function savePublicFacts(
     }
     saved += 1;
   }
+  try {
+    const fresh = await community.horse(horse.id);
+    updated = { ...updated, ...fresh.horse };
+  } catch {
+    /* Keep the horse we already saved if the refresh fails. */
+  }
   return { horse: updated, pending, saved };
 }
