@@ -101,7 +101,7 @@ const statusOf = (over: Partial<Status> = {}): Status => ({
 
 const onStatus = () => statusOf({ hasNumber: true, from: null, status: "active", hasConsent: true, missing: [], canProvision: false, canRelease: true });
 
-async function mockBarn(page: Page, { role = "owner", status, sendError }: { role?: string; status: Status; sendError?: { status: number; code: string; error: string } }) {
+async function mockBarn(page: Page, { role = "owner", status, sendError, dueOn }: { role?: string; status: Status; sendError?: { status: number; code: string; error: string }; dueOn?: string }) {
   const state = { status: { ...status }, posts: [] as unknown[] };
   await page.unroute("**/api/**");
   await page.evaluate(() => {
@@ -129,7 +129,7 @@ async function mockBarn(page: Page, { role = "owner", status, sendError }: { rol
       if (sendError) return route.fulfill({ status: sendError.status, json: { error: sendError.error, code: sendError.code } });
       return route.fulfill({ json: { sent: true } });
     }
-    if (path === `/api/workspace/billing/invoices/${ID}`) return route.fulfill({ json: { invoice } });
+    if (path === `/api/workspace/billing/invoices/${ID}`) return route.fulfill({ json: { invoice: dueOn ? { ...invoice, dueOn } : invoice } });
     if (path === `/api/workspace/billing/clients/${CLIENT}/sms`) return route.fulfill({ json: { phone: "801-555-0144", optedOut: false, from: null, priceCentsPerSegment: 5, month: null, messages: [] } });
     if (path === "/api/workspace/billing/sms/usage") return route.fulfill({ json: { sms: true, from: null, priceCentsPerSegment: 5, month: { messages: 0, segments: 0, billedCents: 0 } } });
     if (path === "/api/workspace/billing/overview") return route.fulfill({ json: { ...overview, role } });
@@ -215,6 +215,36 @@ test("a pool exhaustion error shows friendly text", async ({ page }) => {
   await page.getByRole("switch", { name: "Turn on texting" }).click();
   await expect(page.getByRole("alert")).toContainText("Stayblz has no free texting number for this client right now. Try again later.");
   await expect(page.getByText("SMS_POOL_EXHAUSTED")).toHaveCount(0);
+});
+
+test("a pool exhaustion send error shows friendly text, not the raw code", async ({ page }) => {
+  await mockBarn(page, {
+    status: onStatus(),
+    sendError: { status: 409, code: "SMS_POOL_EXHAUSTED", error: "SMS_POOL_EXHAUSTED" },
+  });
+  await page.goto(`/workspace/billing/invoices/${ID}`);
+  await page.getByRole("button", { name: "Send reminder by text" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Send reminder" }).click();
+  await expect(page.getByRole("alert")).toContainText("Stayblz has no free texting number for this client right now. Try again later.");
+  await expect(page.getByText("SMS_POOL_EXHAUSTED")).toHaveCount(0);
+});
+
+test("at 390 the invoice text button stays on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarn(page, { status: onStatus(), dueOn: "2099-12-15" });
+  await page.goto(`/workspace/billing/invoices/${ID}`);
+  const button = page.getByRole("button", { name: "Send invoice by text" });
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  const label = button.locator(".bl-text-send-narrow");
+  await expect(label).toBeVisible();
+  await expect(label).toHaveText("Text invoice");
+  const lines = await label.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
+    return el.getBoundingClientRect().height / line;
+  });
+  expect(lines).toBeLessThan(1.6);
+  await shot(page, "invoice-text-button-390-light");
 });
 
 test("a missing payment method on send still shows the add-payment link", async ({ page }) => {

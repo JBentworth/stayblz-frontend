@@ -12,11 +12,11 @@ import SentInvoiceEditor from "./SentInvoiceEditor";
 import { canEditSentInvoice, draftSendEditSentence, quietEditBlockedReason } from "./invoiceEdit";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import PaymentsNotice from "./PaymentsNotice";
-import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } from "./stableBillingApi";
+import { payLink, paymentsReady, useStableBilling, type Merchant } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import TurnOnTexting, { useSmsSelfServe } from "./TurnOnTexting";
-import { textingIsOn } from "./smsSelfServeApi";
+import { friendlySmsError, textingIsOn } from "./smsSelfServeApi";
 import "./sms-self-serve.css";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { fmtDateTime, zoneDateInput } from "../../../appTime";
@@ -52,7 +52,7 @@ type MailKind = "email" | "remind" | "receipt";
 type SendPick = "invoice" | "reminder";
 
 /** One invoice for the stable: get paid, send or remind, share the pay link, refund, cancel. */
-export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown = merchant !== undefined, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; merchantKnown?: boolean; role?: string }) {
+export default function StableInvoiceDetail({ id, merchant, merchantKnown = merchant !== undefined, role }: { id: string; merchant?: Merchant | null; merchantKnown?: boolean; role?: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
   const selfServe = flags.sms && flags.smsSelfServeNumbers;
@@ -155,7 +155,9 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
       setNotice(done);
       await inv.reload();
     } catch (e) {
-      setError(invoiceMailError(e, e instanceof ApiError || e instanceof Error ? e.message : "That didn't work."));
+      const fallback = e instanceof ApiError || e instanceof Error ? e.message : "That didn't work.";
+      const words = invoiceMailError(e, fallback);
+      setError(selfServe ? friendlySmsError(e, words) : words);
     } finally {
       setBusy(false);
     }
@@ -185,6 +187,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
   const showEmailReminder = canRemindEmail && pastDue && !groupReminderSend;
   const showTextAlone = canText && !groupInvoiceSend && !groupReminderSend;
   const textLabel = pastDue ? "Send reminder by text" : "Send invoice by text";
+  const textLabelShort = pastDue ? "Text reminder" : "Text invoice";
   const missingEmail =
     !!mail && mail.emailOnFile === false && (invoice.status === "open" || invoice.status === "paid");
   // Hide card charging only after overview has loaded and the barn is definitely not ready.
@@ -321,7 +324,9 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
                     setNotice(sent.deliveryNote || "Sent. Share the pay link with your client.");
                     await inv.reload();
                   } catch (e) {
-                    setError(invoiceMailError(e, e instanceof ApiError || e instanceof Error ? e.message : "That didn't work."));
+                    const fallback = e instanceof ApiError || e instanceof Error ? e.message : "That didn't work.";
+                    const words = invoiceMailError(e, fallback);
+                    setError(selfServe ? friendlySmsError(e, words) : words);
                   } finally {
                     setBusy(false);
                   }
@@ -387,8 +392,16 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
                     title={noPhone ? NO_PHONE_NOTE : !phoneChecked ? "Checking this client's phone…" : undefined}
                     aria-describedby={noPhone ? "sb-sms-no-phone" : sendWait ? "sb-send-wait" : undefined}
                     onClick={() => void sendText()}
+                    aria-label={selfServe ? textLabel : undefined}
                   >
-                    {textLabel}
+                    {selfServe ? (
+                      <>
+                        <span className="bl-text-send-wide">{textLabel}</span>
+                        <span className="bl-text-send-narrow">{textLabelShort}</span>
+                      </>
+                    ) : (
+                      textLabel
+                    )}
                   </button>
                 )}
                 {flags.sms && invoice.status === "open" && noPhone && (
@@ -551,7 +564,6 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
       {taking && (
         <TakePaymentDialog
           invoice={invoice}
-          fees={fees}
           startAs={taking}
           cardsOn={cardsOn}
           onClose={() => setTaking(null)}

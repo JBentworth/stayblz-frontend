@@ -94,3 +94,15 @@
   color: var(--gx-danger);
   border-color: color-mix(in srgb, var(--gx-danger) 35%, var(--gx-border));
 }
+.bl-text-send-narrow {
+  display: none;
+}
+@media (max-width: 640px) {
+  .bl-text-send-wide {
+    display: none;
+  }
+  .bl-text-send-narrow {
+    display: inline;
+    white-space: nowrap;
+  }
+}

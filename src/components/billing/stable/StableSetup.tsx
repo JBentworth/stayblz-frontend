@@ -8,6 +8,7 @@ import { rememberProcessor, useProcessor } from "../processor/processor";
 import { useLoad } from "../useLoad";
 import PaymentsNotice from "./PaymentsNotice";
 import { paymentsReady, useStableBilling, type Rate } from "./stableBillingApi";
+import { SETUP_TIMING_NOTE } from "./payouts";
 
 const FEE_ROWS = [
   { id: "card", label: "Card (online or link)" },
@@ -44,7 +45,7 @@ function FeeSchedule({ fees }: { fees: Record<"card" | "bank" | "keyed" | "reade
   return (
     <div className="bl-card-note" aria-labelledby="sb-setup-fees-h">
       <strong id="sb-setup-fees-h">Stayblz fees on payments made through Stayblz</strong>
-      <p className="bl-muted">Taken from each payment your clients make through Stayblz. No monthly fee. Cash and cheques you record are free.</p>
+      <p className="bl-muted">Taken from each payment your clients make through Stayblz. No monthly fee. Cash and checks you record are free.</p>
       <ul className="bl-list">
         {FEE_ROWS.map(({ id, label }) => (
           <li key={id}>
@@ -183,7 +184,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <strong>Finish payments setup again</strong>
           <p className="bl-muted">
             This stable set up payments before Stayblz switched to the current processor. Save these settings, then finish setup with {processor.label} so clients can pay by card or bank.
-            You can still send invoices and record cash and cheques.
+            You can still send invoices and record cash and checks.
           </p>
         </div>
       )}
@@ -193,7 +194,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <strong>{merchant.status === "pending" ? "Card and bank payments aren't switched on yet" : "Card and bank payments are paused"}</strong>
           <p className="bl-muted">
             {processor.label} needs {merchant.requirements?.length ? "a few more details" : "you to finish its setup"} before clients can pay by card or bank.
-            You can still send invoices and record cash and cheques.
+            You can still send invoices and record cash and checks.
           </p>
           {!!merchant.requirements?.length && (
             <ul>
@@ -457,6 +458,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             ? "When live payments are connected, the payment processor will also ask the owner to confirm identity and business details before money can be paid out."
             : `${processor.label} asks the owner to confirm identity and business details before clients can pay by card or bank. A new owner always does this again.`}
         </p>
+        <p className="bl-hint">{SETUP_TIMING_NOTE}</p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         {owner && (
           <div className="bl-actions">
