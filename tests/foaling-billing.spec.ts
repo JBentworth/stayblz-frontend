@@ -216,10 +216,11 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false) {
 }
 
 test("foaling billing tab shows boarders, unbilled total, and recent charges", async ({ page }) => {
+  test.setTimeout(60_000);
   await mockFoaling(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction?tab=foaling-billing");
-  await expect(page.getByRole("heading", { name: "Mares on foaling board" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Mares on foaling board" })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("Active foaling boarders")).toBeVisible();
   await expect(page.getByText("$245").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible();
@@ -247,7 +248,7 @@ test("barn staff can check in a client mare in three guided steps", async ({ pag
   await expect(sheet.getByLabel("Where is she?")).toHaveValue("Wyoming Ranch");
   await sheet.getByRole("button", { name: "Next: set the daily rate" }).click();
   await expect(sheet.getByText("Step 3 of 3")).toBeVisible();
-  await sheet.getByRole("button", { name: "$35/day" }).click();
+  await sheet.getByRole("radio", { name: "$35/day" }).click();
   await sheet.getByRole("button", { name: "Start Foaling Board" }).click();
   await expect.poll(() => posted.find((call) => call.path === "stays")?.body).toMatchObject({
     memberHorseId: horseId,

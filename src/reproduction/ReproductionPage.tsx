@@ -1222,6 +1222,7 @@ function FoalingView({
       ) : (
       <section className="rp-card gx-glass">
         <h2>Open a pregnancy</h2>
+        <p className="rp-muted">Choose the mare carrying the foal, then save.</p>
         {enrolledMares.length === 0 ? (
           <p className="rp-muted">
             {canManage
@@ -1232,11 +1233,19 @@ function FoalingView({
         <div className="rp-fields">
           <div className="rp-field is-wide">
             <label htmlFor="rp-carry">Carrying mare</label>
-            <select id="rp-carry" value={carryingHorseId} onChange={(e) => setCarryingHorseId(e.target.value)}>
+            <select
+              id="rp-carry"
+              value={carryingHorseId}
+              onChange={(e) => {
+                setCarryingHorseId(e.target.value);
+                setDonorHorseId("");
+              }}
+            >
               <option value="">Choose mare</option>
               {enrolledMares.map((mare) => (
                 <option key={mare.memberHorseId} value={mare.memberHorseId}>
                   {marePickerLabel(mare.horseName, mare.ownership, mare.clientName)}
+                  {mare.role === "recip" || mare.role === "both" ? " · Recipient mare" : ""}
                 </option>
               ))}
               {inventoryMares.map((horse) => (
@@ -1248,38 +1257,39 @@ function FoalingView({
                 <option value={carryingHorseId}>Selected mare</option>
               ) : null}
             </select>
-            {carryingIsRecip ? (
-              <p className="rp-muted">This is a recipient mare. Foal watch alerts go to the barn, the donor mare owner, and the foal owner.</p>
-            ) : null}
             {canManage ? (
-              <button type="button" className="rp-link-horses" onClick={() => setAddingClient((open) => !open)}>
-                Add a client mare
-              </button>
-            ) : null}
-            {canManage && addingClient ? (
-              <AddClientMare
-                id="rp-carry-new"
-                clients={clients}
-                stableName={stableName}
-                api={api}
-                createdHorseId={createdHorseId}
-                onCreated={(id) => {
-                  setCreatedHorseId(id);
-                  onReloadBarn();
-                }}
-                onSaved={(id) => {
-                  setCreatedHorseId("");
-                  setAddingClient(false);
-                  setCarryingHorseId(id);
-                  onReloadBarn();
-                  onReload();
-                }}
-                onCancel={() => setAddingClient(false)}
-              />
+              <details className="rp-more">
+                <summary>More options</summary>
+                <button type="button" className="rp-link-horses" onClick={() => setAddingClient((open) => !open)}>
+                  Add a client mare
+                </button>
+                {addingClient ? (
+                  <AddClientMare
+                    id="rp-carry-new"
+                    clients={clients}
+                    stableName={stableName}
+                    api={api}
+                    createdHorseId={createdHorseId}
+                    onCreated={(id) => {
+                      setCreatedHorseId(id);
+                      onReloadBarn();
+                    }}
+                    onSaved={(id) => {
+                      setCreatedHorseId("");
+                      setAddingClient(false);
+                      setCarryingHorseId(id);
+                      onReloadBarn();
+                      onReload();
+                    }}
+                    onCancel={() => setAddingClient(false)}
+                  />
+                ) : null}
+              </details>
             ) : null}
           </div>
           {carryingIsRecip ? (
             <div className="rp-field is-wide">
+              <p className="rp-donor-note">Recipient mare. Choose the donor mare, the genetic mother of the foal.</p>
               <label htmlFor="rp-donor-preg">Donor mare</label>
               <select id="rp-donor-preg" value={donorHorseId} onChange={(e) => setDonorHorseId(e.target.value)}>
                 <option value="">Choose the donor mare</option>
@@ -1305,7 +1315,7 @@ function FoalingView({
         {pregnancyError ? <p className="rp-add-mare-error" role="alert">{pregnancyError}</p> : null}
         <button
           type="button"
-          className="rp-btn is-primary"
+          className={detail ? "rp-btn is-quiet" : "rp-btn is-primary"}
           disabled={!carryingHorseId || (carryingIsRecip && !donorHorseId) || savingPregnancy}
           onClick={() => {
             void (async () => {
@@ -1382,8 +1392,8 @@ function FoalingView({
                   {preg.status !== "foaled" ? <div className="rp-progress" aria-hidden="true"><span style={{ width: `${progress.pct}%` }} /></div> : null}
                 </div>
                 <div className="rp-actions">
-                  <button type="button" className="rp-btn" onClick={() => onViewMare(mareId, recip)}>View Mare</button>
-                  <button type="button" className="rp-btn" onClick={() => setOpenId(preg.id)}>View Details</button>
+                  <button type="button" className="rp-btn is-quiet" onClick={() => onViewMare(mareId, recip)}>View Mare</button>
+                  <button type="button" className="rp-btn is-quiet" onClick={() => setOpenId(preg.id)}>View Details</button>
                 </div>
               </div>
             </li>
@@ -1430,25 +1440,48 @@ function PregnancyDetail({
   return (
     <section className="rp-card gx-glass">
       <h2>Foal watch · {names.get(detail.pregnancy.carryingHorseId) ?? "Mare"}</h2>
+      <p className="rp-muted">Log how the mare looks today. Extra measurements stay under More options.</p>
       <div className="rp-fields">
-        <div className="rp-field"><label htmlFor="rp-udder">Udder score</label><input id="rp-udder" value={udderScore} onChange={(e) => setUdderScore(e.target.value)} /></div>
-        <div className="rp-field"><label><input type="checkbox" checked={waxing} onChange={(e) => setWaxing(e.target.checked)} /> Waxing</label></div>
-        <div className="rp-field"><label htmlFor="rp-ca">Milk calcium ppm</label><input id="rp-ca" value={milkCalciumPpm} onChange={(e) => setMilkCalciumPpm(e.target.value)} /></div>
-        <div className="rp-field"><label htmlFor="rp-ph">Milk pH</label><input id="rp-ph" value={milkPh} onChange={(e) => setMilkPh(e.target.value)} /></div>
-        <div className="rp-field"><label htmlFor="rp-vulva">Vulva relaxation</label><input id="rp-vulva" value={vulvaRelaxation} onChange={(e) => setVulvaRelaxation(e.target.value)} /></div>
-        <div className="rp-field"><label htmlFor="rp-tail">Tailhead relaxation</label><input id="rp-tail" value={tailheadRelaxation} onChange={(e) => setTailheadRelaxation(e.target.value)} /></div>
-        <div className="rp-field"><label htmlFor="rp-temp">Temperature °F</label><input id="rp-temp" value={temperatureF} onChange={(e) => setTemperatureF(e.target.value)} /></div>
         <div className="rp-field">
-          <label htmlFor="rp-alert">Alert level</label>
-          <select id="rp-alert" value={alertLevel} onChange={(e) => setAlertLevel(e.target.value as AlertLevel)}>
-            {Object.entries(ALERT_LABEL).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
+          <label className="rp-switch">
+            <input type="checkbox" role="switch" checked={waxing} onChange={(e) => setWaxing(e.target.checked)} />
+            <span className="rp-switch-track" aria-hidden="true" />
+            <span>Waxing</span>
+          </label>
+        </div>
+        <div className="rp-field is-wide">
+          <span id="rp-alert-label">Alert level</span>
+          <div className="rp-seg is-3" role="radiogroup" aria-labelledby="rp-alert-label">
+            {Object.entries(ALERT_LABEL).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={alertLevel === id}
+                className={alertLevel === id ? "is-on" : ""}
+                onClick={() => setAlertLevel(id as AlertLevel)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="rp-field is-wide"><label htmlFor="rp-wnotes">Barn notes</label><textarea id="rp-wnotes" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       </div>
+      <details className="rp-more">
+        <summary>More options</summary>
+        <div className="rp-fields">
+          <div className="rp-field"><label htmlFor="rp-udder">Udder score</label><input id="rp-udder" value={udderScore} onChange={(e) => setUdderScore(e.target.value)} /></div>
+          <div className="rp-field"><label htmlFor="rp-ca">Milk calcium ppm</label><input id="rp-ca" value={milkCalciumPpm} onChange={(e) => setMilkCalciumPpm(e.target.value)} /></div>
+          <div className="rp-field"><label htmlFor="rp-ph">Milk pH</label><input id="rp-ph" value={milkPh} onChange={(e) => setMilkPh(e.target.value)} /></div>
+          <div className="rp-field"><label htmlFor="rp-vulva">Vulva relaxation</label><input id="rp-vulva" value={vulvaRelaxation} onChange={(e) => setVulvaRelaxation(e.target.value)} /></div>
+          <div className="rp-field"><label htmlFor="rp-tail">Tailhead relaxation</label><input id="rp-tail" value={tailheadRelaxation} onChange={(e) => setTailheadRelaxation(e.target.value)} /></div>
+          <div className="rp-field"><label htmlFor="rp-temp">Temperature °F</label><input id="rp-temp" value={temperatureF} onChange={(e) => setTemperatureF(e.target.value)} /></div>
+        </div>
+      </details>
       <button
         type="button"
-        className="rp-btn is-primary"
+        className={detail.foaling ? "rp-btn is-quiet" : "rp-btn is-primary"}
         onClick={() =>
           void api.addWatchLog(detail.pregnancy.id, {
             udderScore: intOrNull(udderScore),
@@ -1475,47 +1508,57 @@ function PregnancyDetail({
           </li>
         ))}
       </ul>
-      <h3>Record foaling</h3>
-      <div className="rp-fields">
-        <div className="rp-field">
-          <label htmlFor="rp-foaled-at">Foaling date</label>
-          <input id="rp-foaled-at" type="date" value={foaledAt} onChange={(e) => setFoaledAt(e.target.value)} />
-        </div>
-        <div className="rp-field">
-          <label htmlFor="rp-fsex">Foal sex</label>
-          <select id="rp-fsex" value={foalSex} onChange={(e) => setFoalSex(e.target.value as "colt" | "filly")}>
-            <option value="filly">Filly</option>
-            <option value="colt">Colt</option>
-          </select>
-        </div>
-        <div className="rp-field"><label htmlFor="rp-fcolor">Color</label><input id="rp-fcolor" value={foalColor} onChange={(e) => setFoalColor(e.target.value)} /></div>
-        <div className="rp-field"><label htmlFor="rp-fmark">Markings</label><input id="rp-fmark" value={foalMarkings} onChange={(e) => setFoalMarkings(e.target.value)} /></div>
-        <div className="rp-field"><label htmlFor="rp-fwt">Birth weight (lbs)</label><input id="rp-fwt" value={birthWeightLbs} onChange={(e) => setBirthWeightLbs(e.target.value)} /></div>
-        <div className="rp-field"><label htmlFor="rp-fpres">Presentation</label><input id="rp-fpres" value={presentation} onChange={(e) => setPresentation(e.target.value)} /></div>
-      </div>
-      <button
-        type="button"
-        className="rp-btn is-primary"
-        onClick={() =>
-          void api.recordFoaling(detail.pregnancy.id, {
-            foaledAt: foaledAt || todayDay(),
-            foalSex,
-            foalColor,
-            foalMarkings,
-            birthWeightLbs: numOrNull(birthWeightLbs),
-            presentation,
-          }).then(onReload)
-        }
-      >
-        Record foaling
-      </button>
+      {detail.foaling ? null : (
+        <>
+          <h3>Record foaling</h3>
+          <p className="rp-muted">Save the foaling date and sex. Color, markings, and weight can wait.</p>
+          <div className="rp-fields">
+            <div className="rp-field">
+              <label htmlFor="rp-foaled-at">Foaling date</label>
+              <input id="rp-foaled-at" type="date" value={foaledAt} onChange={(e) => setFoaledAt(e.target.value)} />
+            </div>
+            <div className="rp-field">
+              <span id="rp-fsex-label">Foal sex</span>
+              <div className="rp-seg" role="radiogroup" aria-labelledby="rp-fsex-label">
+                <button type="button" role="radio" aria-checked={foalSex === "filly"} className={foalSex === "filly" ? "is-on" : ""} onClick={() => setFoalSex("filly")}>Filly</button>
+                <button type="button" role="radio" aria-checked={foalSex === "colt"} className={foalSex === "colt" ? "is-on" : ""} onClick={() => setFoalSex("colt")}>Colt</button>
+              </div>
+            </div>
+          </div>
+          <details className="rp-more">
+            <summary>More options</summary>
+            <div className="rp-fields">
+              <div className="rp-field"><label htmlFor="rp-fcolor">Color</label><input id="rp-fcolor" value={foalColor} onChange={(e) => setFoalColor(e.target.value)} /></div>
+              <div className="rp-field"><label htmlFor="rp-fmark">Markings</label><input id="rp-fmark" value={foalMarkings} onChange={(e) => setFoalMarkings(e.target.value)} /></div>
+              <div className="rp-field"><label htmlFor="rp-fwt">Birth weight (lbs)</label><input id="rp-fwt" value={birthWeightLbs} onChange={(e) => setBirthWeightLbs(e.target.value)} /></div>
+              <div className="rp-field"><label htmlFor="rp-fpres">Presentation</label><input id="rp-fpres" value={presentation} onChange={(e) => setPresentation(e.target.value)} /></div>
+            </div>
+          </details>
+          <button
+            type="button"
+            className="rp-btn is-quiet"
+            onClick={() =>
+              void api.recordFoaling(detail.pregnancy.id, {
+                foaledAt: foaledAt || todayDay(),
+                foalSex,
+                foalColor,
+                foalMarkings,
+                birthWeightLbs: numOrNull(birthWeightLbs),
+                presentation,
+              }).then(onReload)
+            }
+          >
+            Record foaling
+          </button>
+        </>
+      )}
       {detail.foaling ? (
         <div className="rp-actions">
           <p>Foaled {formatDay(detail.foaling.foaledAt) || showDay(detail.foaling.foaledAt)}</p>
           {detail.foaling.billingChargeId ? <span className="rp-badge-billed">Billed in Barn Office</span> : null}
-          {detail.foaling.billingChargeId ? <Link className="rp-btn" to="/workspace/billing">Open Barn Office</Link> : null}
+          {detail.foaling.billingChargeId ? <Link className="rp-btn is-quiet" to="/workspace/billing">Open Barn Office</Link> : null}
           {staff && !detail.foaling.billingChargeId ? (
-            <button type="button" className="rp-btn" onClick={() => void api.charge({ memberHorseId: detail.pregnancy.donorHorseId || detail.pregnancy.carryingHorseId, presetId: "foaling", foalingRecordId: detail.foaling?.id }).then(onReload)}>
+            <button type="button" className="rp-btn is-quiet" onClick={() => void api.charge({ memberHorseId: detail.pregnancy.donorHorseId || detail.pregnancy.carryingHorseId, presetId: "foaling", foalingRecordId: detail.foaling?.id }).then(onReload)}>
               Bill foaling {moneyCents(50000)}
             </button>
           ) : null}

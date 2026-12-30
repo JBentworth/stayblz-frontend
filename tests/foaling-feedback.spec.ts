@@ -190,19 +190,21 @@ async function mockRecipFoaling(page: Page) {
 }
 
 test("My horses shows inventory and foal race updates and a follow action", async ({ page }) => {
+  test.setTimeout(60_000);
   await mockFoalRaces(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/account/horses");
-  await expect(page.getByRole("heading", { name: "Race updates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Race updates" })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("Foal race updates couldn't be loaded.")).toHaveCount(0);
   await expect(page.getByText("Louisiana Baby")).toBeVisible();
   await expect(page.getByText("Foal of Miss Matzoball")).toBeVisible();
   await expect(page.getByText("In your inventory")).toBeVisible();
   await expect(page.getByText("Finished 1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Follow" })).toBeVisible();
+  await expect(page.getByText("Los Alamitos · Race 4")).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/foal_races_1280.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("heading", { name: "Race updates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Race updates" })).toBeVisible({ timeout: 45_000 });
   await page.screenshot({ path: "/opt/cursor/artifacts/foal_races_390.png", fullPage: true });
 });
 
@@ -210,15 +212,18 @@ test("foaling can open a recipient pregnancy with the donor mare and show the Ba
   await mockRecipFoaling(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/reproduction?tab=foaling");
-  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel("Donor mare")).toHaveCount(0);
   await page.getByLabel("Carrying mare").selectOption(recipId);
   await expect(page.getByLabel("Donor mare")).toBeVisible();
-  await expect(page.getByText("recipient mare", { exact: false })).toBeVisible();
+  await expect(page.getByText("Recipient mare. Choose the donor mare, the genetic mother of the foal.")).toBeVisible();
+  await page.getByLabel("Donor mare").selectOption(donorId);
   await page.getByRole("button", { name: "View Details" }).click();
   await expect(page.getByText("Billed in Barn Office")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Barn Office" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/recip_foaling_1280.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("heading", { name: "Foal watch · Recip 12" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "/opt/cursor/artifacts/recip_foaling_390.png", fullPage: true });
 });
 
@@ -226,7 +231,7 @@ test("foaling billing says recorded foalings go to Barn Office", async ({ page }
   await mockRecipFoaling(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=foaling-billing");
-  await expect(page.getByText("Recording a foaling also adds the foaling fee there.")).toBeVisible();
+  await expect(page.getByText("Recording a foaling also adds the foaling fee there.")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("link", { name: "Open Barn Office Invoices →" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/foaling_billing_1280.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });

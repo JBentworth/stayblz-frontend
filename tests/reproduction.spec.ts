@@ -1371,6 +1371,7 @@ test("manager can add a client mare from Open a pregnancy without losing date an
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await page.getByLabel("Conception date").fill("2026-12-20");
   await page.getByLabel("Stallion name").fill("Favorite Cartel");
+  await page.locator(".rp-more > summary").click();
   await page.getByRole("button", { name: "Add a client mare" }).click();
   await page.getByLabel("Mare name").fill("Daisy");
   await page.getByLabel("Barn Office client").selectOption(billingClient.id);
@@ -1413,6 +1414,7 @@ test("retrying a client mare after enrollment fails does not create a second hor
   });
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.locator(".rp-more > summary").click();
   await page.getByRole("button", { name: "Add a client mare" }).click();
   await page.getByLabel("Mare name").fill("Daisy");
   await page.getByLabel("Barn Office client").selectOption(billingClient.id);
@@ -1503,6 +1505,7 @@ test("empty foaling state lets a manager add a client mare in place", async ({ p
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Enroll a mare first" })).toHaveCount(0);
+  await page.locator(".rp-more > summary").click();
   await page.getByRole("button", { name: "Add a client mare" }).click();
   await page.getByLabel("Mare name").fill("Daisy");
   await page.getByLabel("Barn Office client").selectOption(billingClient.id);

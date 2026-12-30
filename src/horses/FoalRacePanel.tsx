@@ -28,6 +28,20 @@ function relationLine(race: FoalRace) {
   return race.parentRole === "dam" ? `Foal of ${race.parentName}` : `By ${race.parentName}`;
 }
 
+function trackLine(track: string) {
+  return track
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function raceLine(race: FoalRace) {
+  const track = race.track ? trackLine(race.track) : "";
+  const number = race.raceNumber ? `Race ${race.raceNumber}` : "";
+  return [track, number].filter(Boolean).join(" · ");
+}
+
 export default function FoalRacePanel() {
   const [races, setRaces] = useState<FoalRace[] | null>(null);
   const [error, setError] = useState("");
@@ -57,7 +71,7 @@ export default function FoalRacePanel() {
       await followsApi.set("horse", race.racingHorseId, true);
       setRaces((list) => (list ?? []).map((row) => (row.horseName === race.horseName ? { ...row, following: true } : row)));
     } catch {
-        setError("That horse couldn't be followed yet.");
+      setError("That horse couldn't be followed yet.");
     } finally {
       setBusy("");
     }
@@ -66,28 +80,35 @@ export default function FoalRacePanel() {
   return (
     <section className="cm-card gx-glass foal-race-panel" id="foal-races" aria-labelledby="foal-races-title">
       <h2 id="foal-races-title">Race updates</h2>
-      <p className="cm-muted">When a horse in My horses or your barn is entered or has a result, it shows here. Foals of those horses show too. Follow a horse to keep getting those updates.</p>
+      <p className="cm-muted">Horses you keep, and their foals, when they are entered or have a result.</p>
       {error ? <p className="cm-error" role="alert">{error}</p> : null}
       {races === null ? <p role="status">Loading race updates…</p> : null}
-      {races && races.length === 0 && !error ? <p className="cm-muted">No horses in your inventory, and no foals of those horses, are entered in the next two weeks.</p> : null}
+      {races && races.length === 0 && !error ? <p className="cm-muted">No entries or results in the next two weeks.</p> : null}
       {races && races.length > 0 ? (
         <ul className="foal-race-list">
           {races.map((race) => (
             <li key={`${race.horseName}-${race.raceDate}-${race.track}-${race.raceNumber ?? ""}`}>
-              <div>
-                <strong>{race.horseName}</strong>
-                <small>
-                  {relationLine(race)}
-                  {race.raceDate ? ` · ${race.raceDate}` : ""}
-                  {race.track ? ` · ${race.track}` : ""}
-                  {race.raceNumber ? ` · race ${race.raceNumber}` : ""}
-                  {` · ${statusLine(race)}`}
-                </small>
+              <div className="foal-race-copy">
+                {race.racingHorseId ? (
+                  <Link className="foal-race-name" to={`/racing/horses/${race.racingHorseId}`}>{race.horseName}</Link>
+                ) : (
+                  <strong>{race.horseName}</strong>
+                )}
+                <p className="foal-race-meta">
+                  <span>{relationLine(race)}</span>
+                  {raceLine(race) ? <span>{raceLine(race)}</span> : null}
+                  {race.raceDate ? <span>{race.raceDate}</span> : null}
+                </p>
+                <span className={`foal-race-status${race.status === "scratched" ? " is-scratch" : ""}`}>{statusLine(race)}</span>
               </div>
               <div className="foal-race-actions">
-                {race.racingHorseId ? <Link className="cm-btn" to={`/racing/horses/${race.racingHorseId}`}>Open racing page</Link> : null}
                 {race.racingHorseId ? (
-                  <button type="button" className="cm-btn cm-btn-primary" disabled={race.following || busy === race.horseName} onClick={() => void follow(race)}>
+                  <button
+                    type="button"
+                    className={`cm-btn cm-btn-ghost foal-race-follow${race.following ? " is-on" : ""}`}
+                    disabled={race.following || busy === race.horseName}
+                    onClick={() => void follow(race)}
+                  >
                     {race.following ? "Following" : "Follow"}
                   </button>
                 ) : (

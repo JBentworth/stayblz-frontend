@@ -173,7 +173,7 @@ export default function FoalingBilling({
 
           <section className="fb-section" aria-labelledby="fb-boarders-title">
             <h2 id="fb-boarders-title">Mares on foaling board</h2>
-            <p className="fb-help">Tap a mare to log a service, bill her days, or check her out. Everything here goes to Barn Office. Recording a foaling also adds the foaling fee there.</p>
+            <p className="fb-help">Tap a mare to log a service or check her out. Recording a foaling also adds the foaling fee there.</p>
             {loading ? <p className="rp-muted" role="status">Loading foaling board…</p> : null}
             {!loading && boarders.length === 0 ? (
               <div className="fb-empty gx-glass">
@@ -204,18 +204,18 @@ export default function FoalingBilling({
                   </dl>
                   {stay.notes ? <p className="fb-note">{stay.notes}</p> : null}
                   <div className="fb-actions">
-                    <button type="button" className="rp-btn is-primary" onClick={() => setSheet({ kind: "service", stay })}>
+                    <button type="button" className="rp-btn is-quiet" onClick={() => setSheet({ kind: "service", stay })}>
                       + Log Service
                     </button>
                     <button
                       type="button"
-                      className="rp-btn"
+                      className="rp-btn is-quiet"
                       disabled={stay.unbilledDays <= 0 || busy}
                       onClick={() => setSheet({ kind: "bill", stay })}
                     >
                       Bill Days to Today
                     </button>
-                    <button type="button" className="rp-btn" onClick={() => setSheet({ kind: "depart", stay })}>
+                    <button type="button" className="rp-btn is-quiet" onClick={() => setSheet({ kind: "depart", stay })}>
                       Check Out Mare
                     </button>
                   </div>
@@ -462,7 +462,7 @@ function CheckInSheet({
             <input id="fb-arrived" type="date" value={arrivedOn} onChange={(e) => setArrivedOn(e.target.value)} />
           </div>
           <div className="rp-actions">
-            <button type="button" className="rp-btn" onClick={() => setStep(1)}>Back</button>
+            <button type="button" className="rp-btn is-quiet" onClick={() => setStep(1)}>Back</button>
             <button
               type="button"
               className="rp-btn is-primary"
@@ -491,12 +491,14 @@ function CheckInSheet({
       {step === 3 && picked ? (
         <>
           <p className="fb-help">Set the daily board rate for {picked.horseName}. You can change this later if needed.</p>
-          <div className="fb-rates" role="group" aria-label="Quick daily rates">
+          <div className="fb-rates rp-seg is-4" role="radiogroup" aria-label="Quick daily rates">
             {FOALING_RATE_CHIPS.map((cents) => (
               <button
                 key={cents}
                 type="button"
-                className={`rp-chip${rateCents === cents && !customRate.trim() ? " is-on" : ""}`}
+                role="radio"
+                aria-checked={rateCents === cents && !customRate.trim()}
+                className={rateCents === cents && !customRate.trim() ? "is-on" : ""}
                 onClick={() => {
                   setRateCents(cents);
                   setCustomRate("");
@@ -521,7 +523,7 @@ function CheckInSheet({
             <textarea id="fb-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Stall, feeding, or anything the night watch should know" />
           </div>
           <div className="rp-actions">
-            <button type="button" className="rp-btn" onClick={() => setStep(2)}>Back</button>
+            <button type="button" className="rp-btn is-quiet" onClick={() => setStep(2)}>Back</button>
             <button
               type="button"
               className="rp-btn is-primary"
@@ -613,7 +615,7 @@ function ServiceSheet({
             <input id="fb-service-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
           <div className="rp-actions">
-            <button type="button" className="rp-btn" onClick={() => setPreset(null)}>Back</button>
+            <button type="button" className="rp-btn is-quiet" onClick={() => setPreset(null)}>Back</button>
             <button
               type="button"
               className="rp-btn is-primary"
@@ -681,7 +683,7 @@ function BillSheet({
       </p>
       {error ? <p role="alert">{error}</p> : null}
       <div className="rp-actions">
-        <button type="button" className="rp-btn" onClick={onClose}>Not now</button>
+        <button type="button" className="rp-btn is-quiet" onClick={onClose}>Not now</button>
         <button
           type="button"
           className="rp-btn is-primary"
@@ -721,8 +723,9 @@ function DepartSheet({
         <label htmlFor="fb-departed">Departure date</label>
         <input id="fb-departed" type="date" value={departedOn} min={stay.arrivedOn} onChange={(e) => setDepartedOn(e.target.value)} />
       </div>
-      <label className="fb-check">
-        <input type="checkbox" checked={billRemaining} onChange={(e) => setBillRemaining(e.target.checked)} />
+      <label className="fb-check rp-switch">
+        <input type="checkbox" role="switch" checked={billRemaining} onChange={(e) => setBillRemaining(e.target.checked)} />
+        <span className="rp-switch-track" aria-hidden="true" />
         Bill remaining days automatically
       </label>
       {billRemaining && stay.unbilledDays > 0 ? (
@@ -730,7 +733,7 @@ function DepartSheet({
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="rp-actions">
-        <button type="button" className="rp-btn" onClick={onClose}>Keep her here</button>
+        <button type="button" className="rp-btn is-quiet" onClick={onClose}>Keep her here</button>
         <button
           type="button"
           className="rp-btn is-primary"
