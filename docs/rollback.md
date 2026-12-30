@@ -1,3 +1,9 @@
+# Jameson product-feedback assistant
+
+Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.
+
+Rollback SHA: `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`.
+
 # Barn Office Expenses & profit tab
 
 Before merge, main was 0f1a9765. After a squash-merge, git revert <squash-sha> restores the **Bank & profitability** tab name, the old bank-page lead, and the raw **Bank linking isn't available right now** error. `/workspace/billing/bank` stays. Payouts, money movement, and `bankLink` are unchanged.
