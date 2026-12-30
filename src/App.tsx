@@ -66,6 +66,7 @@ const CommunityPost = page(() => import("./pages/CommunityPost"));
 const PublicPost = page(() => import("./pages/PublicPost"));
 const PublicHorse = page(() => import("./pages/PublicHorse"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
+const AccountDelete = page(() => import("./pages/account/AccountDelete"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
 const AlertSettingsPage = page(() => import("./alerts/AlertSettingsPage"));
@@ -114,8 +115,12 @@ const CatalogPage = page(() => import("./components/auction/CatalogPage"));
 const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
 const CatalogLookupRoute = page(() => import("./components/auction/CatalogLookupPage"));
 const StayblzCatalogRoute = page(() => import("./components/auction/StayblzCatalogView"));
+const GeneratedCatalogRoute = page(() => import("./components/auction/GeneratedCatalogRoute"));
 const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 const HipAiPaywallAdmin = page(() => import("./pages/admin/HipAiPaywallAdmin"));
+const AiUsageAdmin = page(() => import("./pages/admin/AiUsageAdmin"));
+const JamesonAdmin = page(() => import("./pages/admin/JamesonAdmin"));
+const ReportsAdmin = page(() => import("./pages/admin/ReportsAdmin"));
 const AccountPayment = page(() => import("./pages/account/AccountPayment"));
 const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
@@ -408,6 +413,7 @@ export default function App() {
         <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
+        <Route path="/auction/catalog/horse/:horseId" element={<GeneratedCatalogRoute />} />
         <Route path="/nominations/*" element={<NominationsSignedOut />} />
         <Route path="/admin/nominations" element={<NominationsSignedOut />} />
         <Route path="*" element={<SignedOutFallback />} />
@@ -458,6 +464,7 @@ export default function App() {
         <Route path="/pps/:productId/:view" element={<PastPerformances />} />
         <Route path="/account" element={<Profile />} />
         <Route path="/account/security" element={<AccountSecurity />} />
+        <Route path="/account/delete" element={<AccountDelete />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/payment" element={<AccountPayment />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
@@ -567,6 +574,7 @@ export default function App() {
         <Route path="/auctions/*" element={<Auctions />} />
         <Route path="/auction/hips/:id" element={<CatalogPage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
+        <Route path="/auction/catalog/horse/:horseId" element={<GeneratedCatalogRoute />} />
         <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/auction/catalog/hip/:hipId" element={<CatalogLookupRoute />} />
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
@@ -622,6 +630,8 @@ export default function App() {
             </StableGate>
           }
         />
+        <Route path="/workspace/horses" element={<Navigate to="/inventory" replace />} />
+        <Route path="/workspace/inventory" element={<Navigate to="/inventory" replace />} />
         <Route
           path="/inventory"
           element={
@@ -677,6 +687,9 @@ export default function App() {
             <Route path="/admin/billing/:section?" element={<BillingAdmin />} />
             <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
             <Route path="/admin/hip-ai-paywall" element={<HipAiPaywallAdmin />} />
+            <Route path="/admin/ai-usage" element={<AiUsageAdmin />} />
+            <Route path="/admin/jameson" element={<JamesonAdmin />} />
+            <Route path="/admin/reports" element={<ReportsAdmin />} />
             <Route path="/admin/nominations" element={<NominationsOn><NominationsAdmin /></NominationsOn>} />
             <Route path="/admin/nominations/forms/:raceId" element={<PayOn><NominationFormEditor /></PayOn>} />
           </>

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { isNavActive } from "../src/components/navActive.ts";
 
 const MENU = [
-  "/dashboard", "/stayblz-data", "/claim-game", "/nominations", "/ai", "/account/horses", "/my-racing", "/marketplace", "/stallions",
+  "/dashboard", "/stayblz-data", "/claim-game", "/nominations", "/account/horses", "/my-racing", "/marketplace", "/stallions",
   "/auctions", "/tv", "/community", "/community?tab=members", "/messages", "/paddock", "/account", "/billing", "/updates", "/faq",
   "/tasks", "/admin/racing", "/administration", "/workspace", "/inventory", "/tracker", "/workspace/virtual", "/team-messages", "/stables",
   "/workspace/billing",

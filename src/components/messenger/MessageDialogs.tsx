@@ -8,7 +8,7 @@ import { dayLabel, clock } from "./format";
 import { Avatar, CopyIcon, DownloadIcon, EditIcon, ForwardIcon, PinIcon, PlusIcon, ReplyIcon, UndoIcon } from "./icons";
 import { REACTIONS, type ChatMember, type ChatMessage, type PinnedMessage } from "./types";
 
-export type SheetAction = "reply" | "copy" | "forward" | "pin" | "download" | "edit" | "unsend";
+export type SheetAction = "reply" | "copy" | "forward" | "pin" | "download" | "edit" | "unsend" | "report";
 
 /** Phones: long-press a message → reactions on top, actions underneath (a bottom sheet). */
 export function MessageSheet({
@@ -32,7 +32,7 @@ export function MessageSheet({
     { key: "forward", label: "Forward", icon: <ForwardIcon size={18} /> },
     { key: "pin", label: m.pinned ? "Unpin" : "Pin", icon: <PinIcon size={18} /> },
     ...(m.attachment ? [{ key: "download" as const, label: "Download", icon: <DownloadIcon size={18} /> }] : []),
-    ...(m.mine ? [{ key: "unsend" as const, label: "Remove for everyone", icon: <UndoIcon />, danger: true }] : []),
+    ...(m.mine ? [{ key: "unsend" as const, label: "Remove for everyone", icon: <UndoIcon />, danger: true }] : [{ key: "report" as const, label: "Report", icon: <CopyIcon /> }]),
   ];
   return (
     <Modal label="Message actions" onClose={onClose} className="modal-sm mx-dialog mx-sheet mx-layer gx-layer">

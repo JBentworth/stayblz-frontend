@@ -171,6 +171,7 @@ test("signed-in /join says already signed in; signed-out /join/start goes to /jo
   await mockApi(page, { signedIn: true });
   await page.goto("/join");
   await expect(page.getByRole("heading", { name: "You're already signed in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Invite" })).toBeVisible();
 });
 
 test("existing invite routes are untouched", async ({ page }) => {
@@ -195,9 +196,26 @@ test("the older Invite & Share Stayblz card shows and copies the /join invite li
   await page.goto("/dashboard");
   const card = page.locator("#gd-invite");
   await expect(card.getByRole("heading", { name: "Invite & Share Stayblz" })).toBeVisible();
-  const expected = `https://stayblz-app.com/join?ref=${ME}&utm_source=invite&utm_medium=referral&utm_campaign=member_invite`;
+  const expected = `${new URL(page.url()).origin}/join?ref=${ME}&utm_source=member_invite&utm_medium=share&utm_campaign=invite_v1`;
   await expect(card.locator(".gd-invite-url")).toHaveText(expected);
   await card.getByRole("button", { name: "Copy link" }).click();
   await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+  await card.getByRole("button", { name: "Invite" }).click();
+  await expect(page.getByTestId("invite-sheet")).toBeVisible();
+  await expect(page.getByLabel("Your invite link")).toHaveValue(expected);
+});
+
+test("the dashboard invite card shows the header invite link even when growth is still loading", async ({ page }) => {
+  await mockApi(page, { signedIn: true });
+  await page.route("**/api/dashboard/growth", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 20_000));
+    await route.fulfill({ json: { items: [], steps: [], dismissed: true } });
+  });
+  await page.goto("/dashboard");
+  const card = page.locator("#gd-invite");
+  const expected = `${new URL(page.url()).origin}/join?ref=${ME}&utm_source=member_invite&utm_medium=share&utm_campaign=invite_v1`;
+  await expect(card.locator(".gd-invite-url")).toHaveText(expected, { timeout: 5000 });
+  await expect(card.getByRole("button", { name: "Copy link" })).toBeEnabled();
+  await expect(card.getByText("Your personal invite link will show here when it's ready.")).toHaveCount(0);
 });

@@ -159,6 +159,48 @@ test("sidebar lists Stayblz TV under Racing and Marketplace under Breeding & sal
   await expect(page.getByRole("heading", { name: /Marketplace/, level: 1 })).toBeVisible();
 });
 
+test("an expired signed-out session still shows public marketplace listings", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.session", "1");
+    localStorage.setItem("stayblz.session.user", JSON.stringify({ id: "stale", displayName: "Stale", role: "member" }));
+  });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/session") return route.fulfill({ json: { user: null } });
+    if (path === "/api/auth/refresh") return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+    if (path === "/api/marketplace/listings") return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+    if (path === "/api/public/marketplace") {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return route.fulfill({
+        json: {
+          listings: [{ id: "pub-1", name: "Public Mare", price: 12000, breed: "thoroughbred", discipline: "flat-racing", type: "racehorse", gender: "mare", color: "bay", age: 5, heightIn: 64, location: "Ocala, Florida", sellerName: "Seller" }],
+          more: false,
+        },
+      });
+    }
+    return route.fulfill({ status: 401, json: { error: "Sign in to continue." } });
+  });
+  await page.goto("/marketplace");
+  await expect(page.getByRole("heading", { name: "Marketplace." })).toBeVisible();
+  await expect(page.getByText("Public Mare")).toBeVisible();
+  await expect(page.getByText("Sign in to continue.")).toHaveCount(0);
+  await expect(page.getByText("The marketplace could not be loaded.")).toHaveCount(0);
+  const marketLogin = page.getByRole("button", { name: "Log in" });
+  const marketBorder = await marketLogin.evaluate((node) => getComputedStyle(node).borderTopWidth);
+  const marketTheme = await page.locator(".ld-header .gx-theme").evaluate((node) => getComputedStyle(node).borderTopWidth);
+  const spark = await page.locator(".ld-brand-spark").evaluate((node) => getComputedStyle(node).opacity);
+  await page.goto("/faq");
+  const faqBorder = await page.getByRole("button", { name: "Log in" }).evaluate((node) => getComputedStyle(node).borderTopWidth);
+  const faqTheme = await page.locator(".ld-header .gx-theme").evaluate((node) => getComputedStyle(node).borderTopWidth);
+  await page.goto("/terms");
+  const termsTheme = await page.locator(".ld-header .gx-theme").evaluate((node) => getComputedStyle(node).borderTopWidth);
+  expect(marketBorder).toBe(faqBorder);
+  expect(marketTheme).toBe(faqTheme);
+  expect(termsTheme).toBe(faqTheme);
+  expect(spark).toBe("0");
+  expect(Number.parseFloat(marketTheme)).toBeGreaterThan(0);
+});
+
 test("signed-out visitors can browse marketplace; TV still asks to log in", async ({ page }) => {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;

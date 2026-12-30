@@ -210,10 +210,10 @@ test("inventory picker filters My horses and links the selected stable horses", 
   await mockBarn(page, { cards: true });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/inventory");
-  await expect(page.getByRole("button", { name: "Link from My horses" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link from your 4 horses" })).toBeVisible();
   await expect(page.getByText("Linked to My horses")).toBeVisible();
   await expect(page.getByText("Sent by owner")).toBeVisible();
-  await page.getByRole("button", { name: "Link from My horses" }).click();
+  await page.getByRole("button", { name: "Link from your 4 horses" }).click();
   const picker = page.getByRole("dialog", { name: "Link from My horses" });
   await expect(picker).toBeVisible();
   await picker.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
@@ -247,7 +247,7 @@ test("inventory picker fits a 390px phone without overflow", async ({ page }) =>
   await mockBarn(page, { cards: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/inventory");
-  await page.getByRole("button", { name: "Link from My horses" }).click();
+  await page.getByRole("button", { name: "Link from your 4 horses" }).click();
   const picker = page.getByRole("dialog", { name: "Link from My horses" });
   await expect(picker).toBeVisible();
   await picker.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
@@ -267,15 +267,15 @@ test("inventory picker fits a 390px phone without overflow", async ({ page }) =>
   await page.screenshot({ path: `${SHOTS}/link-my-horses-picker-390.png`, animations: "disabled" });
 });
 
-test("inventory table view also offers Link from My horses", async ({ page }) => {
+test("inventory table view also offers Link from your 4 horses", async ({ page }) => {
   await mockBarn(page, { cards: false });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/inventory");
   await expect(page.getByRole("button", { name: "Add horse" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Link from My horses" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link from your 4 horses" })).toBeVisible();
   await expect(page.getByText("Linked to My horses")).toBeVisible();
   await expect(page.getByText("Sent by owner")).toBeVisible();
-  await page.getByRole("button", { name: "Link from My horses" }).click();
+  await page.getByRole("button", { name: "Link from your 4 horses" }).click();
   await expect(page.getByRole("dialog", { name: "Link from My horses" })).toBeVisible();
 });
 

@@ -124,8 +124,8 @@ test("text message settings stay hidden while sms is off", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "This device" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Text message" })).toHaveCount(0);
   await page.goto("/my-racing?tab=alerts");
-  await expect(page.getByText("HOW ALERTS ARRIVE", { exact: true })).toBeVisible();
-  await expect(page.getByText(/can also arrive by text/)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/account\/notifications/);
+  await expect(page.getByRole("heading", { name: "Text message" })).toHaveCount(0);
 });
 
 test("signed-in alert settings show the 10DLC SMS opt-in", async ({ page }) => {
@@ -188,10 +188,9 @@ test("opt out keeps the number and sending not ready stays in plain words", asyn
 
 test("racing alerts say they can also arrive by text", async ({ page }) => {
   await mock(page, { sms: true });
-  await page.goto("/my-racing?tab=alerts");
-  await expect(page.getByText("HOW ALERTS ARRIVE", { exact: true })).toBeVisible();
+  await page.goto("/account/notifications");
+  await expect(page.getByRole("heading", { name: "Text message" })).toBeVisible();
   await expect(page.getByText(/Racing and tune-in alerts can also arrive by text/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Notifications", exact: true })).toHaveAttribute("href", "/account/notifications");
 });
 
 test("text settings fit phone and desktop, and Save clears the bottom bar", async ({ page }) => {

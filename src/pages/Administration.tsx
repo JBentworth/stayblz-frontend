@@ -122,6 +122,30 @@ export default function Administration() {
         </Link>
       </section>
 
+      <section className="panel team-card" aria-labelledby="admin-ai-usage">
+        <h2 id="admin-ai-usage">Stayblz AI usage</h2>
+        <p>Runs and accounts per feature this month, repeat accounts, and follow-on counts. Members do not see this.</p>
+        <Link className="btn btn-primary" to="/admin/ai-usage">
+          Open Stayblz AI usage
+        </Link>
+      </section>
+
+      <section className="panel team-card" aria-labelledby="admin-jameson">
+        <h2 id="admin-jameson">Jameson feedback</h2>
+        <p>Customer messages from chats where Jameson is on, with status and a confirmed progress post.</p>
+        <Link className="btn btn-primary" to="/admin/jameson">
+          Open Jameson feedback
+        </Link>
+      </section>
+
+      <section className="panel team-card" aria-labelledby="admin-reports">
+        <h2 id="admin-reports">Content reports</h2>
+        <p>Reports of posts, messages, listings, and people, with a review action.</p>
+        <Link className="btn btn-primary" to="/admin/reports">
+          Open content reports
+        </Link>
+      </section>
+
       <section className="panel team-card" aria-labelledby="admin-stallions">
         <h2 id="admin-stallions">Stallions</h2>
         <p>Unclaimed listings from public farm information, claims waiting for review, and roster import.</p>

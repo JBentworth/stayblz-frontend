@@ -431,7 +431,7 @@ export default function TrackedHub({
                         Share horse
                       </button>
                       <button type="button" className="vs-hub-btn" onClick={() => setNote(item)}>Note</button>
-                      <Link className="vs-hub-btn" to="/my-racing?tab=alerts">Alert settings</Link>
+                      <Link className="vs-hub-btn" to="/account/notifications">Notifications</Link>
                       {item.follow && (
                         <button type="button" className="vs-hub-btn" disabled={busy === item.follow.id} onClick={() => void unfollow(item.follow!)}>
                           {busy === item.follow.id ? "Saving…" : "Unfollow"}
@@ -487,7 +487,6 @@ export default function TrackedHub({
       <p className="vs-hub-foot">
         Alerts arrive in the bell and on this device.
         <Link className="vs-hub-pill" to="/account/notifications">Notifications</Link>
-        <Link className="vs-hub-pill" to="/my-racing?tab=alerts">Alert settings</Link>
       </p>
 
       {ownCount >= 300 && <p className="vs-muted">This list is full (300 horses, not counting race horses). Remove some to add more.</p>}

@@ -7,9 +7,8 @@ import Menu, { type MenuEntry } from "./Menu";
 import type { ChatPreview } from "./types";
 
 /**
- * One chat in the list, Messenger style: face (+ green dot when active), name, "Bo: on my way · 5m",
- * and on the right a blue-green dot when unread, a crossed bell when muted, or your send status / their face
- * when they've seen it. A ⋯ button (on hover, or always on phones) opens the chat's menu.
+ * One chat in the list: face, name (ellipsis) and pin, preview on one line, then time, unread/status,
+ * and the ⋯ menu in their own columns so a long name cannot cover them.
  */
 function ChatListItem({
   c,
@@ -56,11 +55,9 @@ function ChatListItem({
               </span>
             )}
           </span>
-          <span className="mx-item-line">
-            <span className="mx-item-preview">{line}</span>
-            {time && <span className="mx-item-time">· {time}</span>}
-          </span>
+          <span className="mx-item-preview">{line}</span>
         </span>
+        {time ? <span className="mx-item-time">{time}</span> : <span className="mx-item-time" />}
         <span className="mx-item-end">
           {c.muted && (
             <span className="mx-item-flag is-muted" title={muteLabel(c.mutedUntil)}>

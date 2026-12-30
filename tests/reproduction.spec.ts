@@ -258,18 +258,13 @@ test("empty barn quick actions explain that a mare must be enrolled", async ({ p
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction");
-  await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(".rp-kpi").filter({ hasText: "Active mares" }).locator("strong")).toHaveText("0");
-  await page.getByRole("button", { name: "Log Mare Check" }).click();
+  await expect(page.getByRole("heading", { name: "Start with a mare" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Log Mare Check" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Enroll mare" }).click();
   await expect(page).toHaveURL(/tab=mares/);
-  await expect(page.getByRole("status").filter({ hasText: "Enroll a mare first to log a mare check." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Enroll a mare", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start with a mare" })).toHaveCount(0);
   await expect(page.locator("#rp-enroll-horse")).toBeFocused();
-  await page.getByRole("button", { name: "Dismiss" }).click();
-  await expect(page.getByText("Enroll a mare first to log a mare check.")).toHaveCount(0);
-  await page.getByRole("button", { name: "Overview" }).click();
-  await page.getByRole("button", { name: "Share Client Update" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Enroll a mare first to share a client pregnancy report." })).toBeVisible();
   await page.locator("#rp-enroll-horse").selectOption(horseId);
   await page.getByRole("button", { name: "Enroll in reproduction" }).click();
   await expect(page.getByRole("link", { name: /Silver Mare/ })).toBeVisible();
@@ -922,7 +917,7 @@ test("breeding and foaling calendars use a phone agenda at 390px", async ({ page
   await expect(page.locator(".rp-cal-agenda").getByText("Client Mare").first()).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.locator(".rp-cal-agenda").getByText("10 days out").first()).toBeVisible();
-  await expect(page.locator(".rp-cal-agenda").getByText("3 days out")).toHaveCount(0);
+  await expect(page.locator(".rp-cal-agenda").getByText("3 days out", { exact: true })).toHaveCount(0);
   overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.getByRole("tab", { name: "Master Schedule" }).click();
@@ -1314,4 +1309,226 @@ test.describe("SB-084 ICSI Sessions load states", () => {
     await expect(banner.getByText("ICSI sessions are unavailable right now.")).toBeVisible();
     await expect(banner.getByRole("button", { name: "Retry" })).toBeVisible();
   });
+});
+
+test("carrying mare picker shows client names and unenrolled inventory mares", async ({ page }) => {
+  await mockBarn(page);
+  const extraId = "abababab-abab-4aba-8aba-abababababab";
+  await page.route("**/api/inventory", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { id: horseId, horseName: "Silver Mare", sex: "Mare", breed: "Quarter Horse", status: "Breeding", ownership: "client", clientName: "Riley Client" },
+          { id: extraId, horseName: "Daisy", sex: "Mare", breed: "Thoroughbred", status: "Active", ownership: "client", clientName: "Riley Client", billingClientId: billingClient.id },
+        ],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  const picker = page.getByLabel("Carrying mare");
+  await expect(picker.locator("option", { hasText: "Silver Mare · Riley Client" })).toHaveCount(1);
+  await expect(picker.locator("option", { hasText: "Daisy · Riley Client" })).toHaveCount(1);
+});
+
+test("manager can add a client mare from Open a pregnancy without losing date and stallion", async ({ page }) => {
+  await mockBarn(page);
+  const newId = "cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd";
+  const inventoryPosts: Record<string, unknown>[] = [];
+  const enrollPosts: Record<string, unknown>[] = [];
+  const pregnancyPosts: Record<string, unknown>[] = [];
+  let inventory = [{ id: horseId, horseName: "Silver Mare", sex: "Mare", breed: "Quarter Horse", status: "Breeding", ownership: "client", clientName: "Riley Client" }];
+  let maresNow = [mare];
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [billingClient] } }));
+  await page.route("**/api/inventory", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      inventoryPosts.push(body);
+      inventory = [...inventory, { id: newId, horseName: String(body.horseName), sex: "Mare", breed: "Thoroughbred", status: "Breeding", ownership: "client", clientName: String(body.clientName ?? "") }];
+      return route.fulfill({ status: 201, json: { item: { id: newId, ...body } } });
+    }
+    return route.fulfill({ json: { items: inventory } });
+  });
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      enrollPosts.push(body);
+      maresNow = [...maresNow, { ...mare, id: "mare-new", memberHorseId: newId, horseName: "Daisy", ownership: "client", clientName: "Riley Client", billingClientId: billingClient.id }];
+      return route.fulfill({ status: 201, json: { mare: maresNow.at(-1) } });
+    }
+    return route.fulfill({ json: { mares: maresNow } });
+  });
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      pregnancyPosts.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 201, json: { pregnancy: { id: "preg-new" } } });
+    }
+    return route.fulfill({ json: { pregnancies: [] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Conception date").fill("2026-12-20");
+  await page.getByLabel("Stallion name").fill("Favorite Cartel");
+  await page.getByRole("button", { name: "Add a client mare" }).click();
+  await page.getByLabel("Mare name").fill("Daisy");
+  await page.getByLabel("Barn Office client").selectOption(billingClient.id);
+  await page.getByRole("button", { name: "Save client mare" }).click();
+  await expect(page.getByLabel("Carrying mare")).toHaveValue(newId);
+  await expect(page.getByLabel("Conception date")).toHaveValue("2026-12-20");
+  await expect(page.getByLabel("Stallion name")).toHaveValue("Favorite Cartel");
+  expect(inventoryPosts).toHaveLength(1);
+  expect(inventoryPosts[0]).toMatchObject({ horseName: "Daisy", sex: "Mare", ownership: "client", billingClientId: billingClient.id, age: 0, saddlecloth: 0 });
+  expect(enrollPosts[0]).toMatchObject({ memberHorseId: newId, ownership: "client", billingClientId: billingClient.id, clientName: "Riley Client" });
+  await page.getByRole("button", { name: "Save pregnancy" }).click();
+  await expect.poll(() => pregnancyPosts.at(-1)).toMatchObject({ carryingHorseId: newId, conceptionDate: "2026-12-20", stallionName: "Favorite Cartel" });
+});
+
+test("retrying a client mare after enrollment fails does not create a second horse", async ({ page }) => {
+  await mockBarn(page);
+  const newId = "efefefef-efef-4efe-8efe-efefefefefef";
+  let inventoryPosts = 0;
+  let enrollAttempts = 0;
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [billingClient] } }));
+  let inventory = [{ id: horseId, horseName: "Silver Mare", sex: "Mare", status: "Breeding", ownership: "client", clientName: "Riley Client" }];
+  let maresNow = [mare];
+  await page.route("**/api/inventory", async (route) => {
+    if (route.request().method() === "POST") {
+      inventoryPosts += 1;
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      inventory = [...inventory, { id: newId, horseName: "Daisy", sex: "Mare", status: "Breeding", ownership: "client", clientName: "Riley Client" }];
+      return route.fulfill({ status: 201, json: { item: { id: newId, ...body } } });
+    }
+    return route.fulfill({ json: { items: inventory } });
+  });
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      enrollAttempts += 1;
+      if (enrollAttempts === 1) return route.fulfill({ status: 500, json: { error: "Enrollment failed." } });
+      maresNow = [...maresNow, { ...mare, memberHorseId: newId, horseName: "Daisy", clientName: "Riley Client" }];
+      return route.fulfill({ status: 201, json: { mare: maresNow.at(-1) } });
+    }
+    return route.fulfill({ json: { mares: maresNow } });
+  });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Add a client mare" }).click();
+  await page.getByLabel("Mare name").fill("Daisy");
+  await page.getByLabel("Barn Office client").selectOption(billingClient.id);
+  await page.getByRole("button", { name: "Save client mare" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("This mare is already in inventory. Save again to enroll her.")).toBeVisible();
+  await page.getByRole("button", { name: "Enroll mare" }).click();
+  await expect(page.getByLabel("Carrying mare")).toHaveValue(newId);
+  expect(inventoryPosts).toBe(1);
+  expect(enrollAttempts).toBe(2);
+});
+
+test("saving a pregnancy can enroll an inventory mare that is not in reproduction yet", async ({ page }) => {
+  await mockBarn(page);
+  const extraId = "abababab-abab-4aba-8aba-abababababab";
+  const enrollPosts: Record<string, unknown>[] = [];
+  const pregnancyPosts: Record<string, unknown>[] = [];
+  let maresNow = [mare];
+  await page.route("**/api/inventory", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { id: horseId, horseName: "Silver Mare", sex: "Mare", status: "Breeding", ownership: "client", clientName: "Riley Client" },
+          { id: extraId, horseName: "Daisy", sex: "Mare", status: "Active", ownership: "client", clientName: "Riley Client", billingClientId: billingClient.id },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      enrollPosts.push(route.request().postDataJSON() as Record<string, unknown>);
+      maresNow = [...maresNow, { ...mare, memberHorseId: extraId, horseName: "Daisy" }];
+      return route.fulfill({ status: 201, json: { mare: maresNow.at(-1) } });
+    }
+    return route.fulfill({ json: { mares: maresNow } });
+  });
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      pregnancyPosts.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 201, json: { pregnancy: { id: "preg-extra" } } });
+    }
+    return route.fulfill({ json: { pregnancies: [] } });
+  });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Carrying mare").selectOption(extraId);
+  await page.getByRole("button", { name: "Save pregnancy" }).click();
+  await expect.poll(() => enrollPosts.at(-1)).toMatchObject({ memberHorseId: extraId, ownership: "client", clientName: "Riley Client", billingClientId: billingClient.id });
+  await expect.poll(() => pregnancyPosts.at(-1)).toMatchObject({ carryingHorseId: extraId });
+});
+
+test("empty foaling state lets a manager add a client mare in place", async ({ page }) => {
+  await mockBarn(page);
+  const newId = "cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd";
+  let inventory: Record<string, unknown>[] = [];
+  let maresNow: Record<string, unknown>[] = [];
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [billingClient] } }));
+  await page.route("**/api/inventory", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      inventory = [{ id: newId, horseName: "Daisy", sex: "Mare", status: "Breeding", ownership: "client", clientName: "Riley Client" }];
+      return route.fulfill({ status: 201, json: { item: { id: newId, ...body } } });
+    }
+    return route.fulfill({ json: { items: inventory } });
+  });
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      maresNow = [{ ...mare, memberHorseId: newId, horseName: "Daisy", clientName: "Riley Client" }];
+      return route.fulfill({ status: 201, json: { mare: maresNow[0] } });
+    }
+    return route.fulfill({ json: { mares: maresNow } });
+  });
+  await page.route("**/api/workspace/reproduction/overview", (route) =>
+    route.fulfill({
+      json: {
+        activeMares: 0,
+        maresDueForCheckToday: 0,
+        openSyncedRecips: 0,
+        activeEmbryoTransfers: 0,
+        inFoalCount: 0,
+        foalWatchCount: 0,
+        frozenEmbryosInStorage: 0,
+        upcomingReminders: [],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Enroll a mare first" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add a client mare" }).click();
+  await page.getByLabel("Mare name").fill("Daisy");
+  await page.getByLabel("Barn Office client").selectOption(billingClient.id);
+  await page.getByRole("button", { name: "Save client mare" }).click();
+  await expect(page.getByLabel("Carrying mare")).toHaveValue(newId);
+});
+
+test("Mares enroll form can add a client mare", async ({ page }) => {
+  await mockBarn(page);
+  await page.route("**/api/workspace/billing/clients", (route) => route.fulfill({ json: { clients: [billingClient] } }));
+  await page.goto("/workspace/reproduction?tab=mares");
+  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Add a client mare" })).toBeVisible();
+  await page.getByRole("button", { name: "Add a client mare" }).click();
+  await expect(page.getByLabel("Mare name")).toBeVisible();
+});
+
+test("members cannot add a client mare from Reproduction", async ({ page }) => {
+  await mockBarn(page);
+  await page.route("**/api/workspaces", (route) =>
+    route.fulfill({ json: { stables: [{ id: stableId, name: "Test stable", role: "member" }] } }),
+  );
+  await page.goto("/workspace/reproduction?tab=mares");
+  await expect(page.getByRole("heading", { name: "Enroll a mare" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Add a client mare" })).toHaveCount(0);
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Add a client mare" })).toHaveCount(0);
 });

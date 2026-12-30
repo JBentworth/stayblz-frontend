@@ -53,19 +53,16 @@ async function mockApp(
 }
 
 async function openStableMenu(page: Page) {
-  const workspace = page.locator(".gx-sidebar .gx-workspace");
-  if (!(await workspace.evaluate((el: HTMLDetailsElement) => el.open))) {
-    await workspace.locator(":scope > summary").click();
-  }
+  await expect(page.locator(".gx-sidebar .gx-context")).toBeVisible();
 }
 
 async function expectFullStableMenu(page: Page) {
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(page.locator(".gx-sidebar .gx-workspace > summary")).toBeVisible();
+  await expect(page.locator(".gx-sidebar .gx-context")).toBeVisible();
   await expect(nav.getByRole("link", { name: "Nominations" })).toBeVisible();
   await openStableMenu(page);
-  await expect(nav.getByRole("link", { name: "Team chat" })).toBeVisible();
-  await expect(page.locator(".gx-sidebar .gx-stable-only-name")).toHaveText("North Barn");
+  await expect(nav.getByRole("link", { name: "Chat", exact: true })).toBeVisible();
+  await expect(page.locator(".gx-sidebar .gx-context-btn .gx-stable-name")).toHaveText("North Barn");
 }
 
 test("stayblz-data keeps the full sidebar when features fail once", async ({ page }) => {
@@ -94,10 +91,10 @@ test("stayblz-data does not drop the stable while workspaces are still loading",
   await expect(page.getByRole("heading", { name: /Entries/ })).toBeVisible();
   await openStableMenu(page);
   await expect(page.getByText("No stable yet")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Create or join a stable" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Team chat" })).toBeVisible();
-  await expect(page.locator(".gx-sidebar .gx-stable-only-name")).toHaveText(/Loading your stable|North Barn/);
-  await expect(page.locator(".gx-sidebar .gx-stable-only-name")).toHaveText("North Barn");
+  await expect(page.getByRole("link", { name: "Create or join a barn" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Chat", exact: true })).toBeVisible();
+  await expect(page.locator(".gx-sidebar .gx-context-btn .gx-stable-name")).toHaveText(/North Barn|Personal/);
+  await expect(page.locator(".gx-sidebar .gx-context-btn .gx-stable-name")).toHaveText("North Barn");
 });
 
 test("stayblz-data restores the stable after a failed workspaces load without reloading", async ({ page }) => {

@@ -16,6 +16,8 @@ import OwnerAnna from "../components/billing/OwnerAnna";
 import ConsentHistory, { loadBillingConsents } from "../components/billing/ConsentHistory";
 import { useFeatures } from "../features/flags";
 import { prefetchRouteData } from "../routeDataPrefetch";
+import StayblzAiPlan from "../ai/StayblzAiPlan";
+import { restoreApplePurchases, usesApplePurchases } from "../lib/appleIap";
 
 const CheckoutDialog = lazy(() => import("../components/billing/CheckoutDialog"));
 const PayDialog = lazy(() => import("../components/billing/PayDialog"));
@@ -76,8 +78,8 @@ export default function Billing() {
       <header className="bl-head">
         <div>
           <span className="bl-kicker">ACCOUNT</span>
-          <h1>Billing</h1>
-          <p>Your plans, bills from your stable, cards and receipts.</p>
+          <h1>My bills & plans</h1>
+          <p>Your Stayblz plans, bills from a barn, cards and receipts. Barn invoices you send live in <Link to="/workspace/billing">Barn office</Link>.</p>
         </div>
         {canUse(user, "admin") && (
           <div className="bl-head-actions">
@@ -89,7 +91,23 @@ export default function Billing() {
       </header>
       <SectionNav label="Billing sections" links={SECTIONS} />
       <TestModeNotice />
+      {usesApplePurchases() && (
+        <p>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              void restoreApplePurchases()
+                .then(() => setNotice("Purchases restored."))
+                .catch((reason) => setError(reason instanceof Error ? reason.message : "Purchases could not be restored."));
+            }}
+          >
+            Restore purchases
+          </button>
+        </p>
+      )}
       {flags.barnAssistant ? <OwnerAnna /> : null}
+      {section === "" || section === "plans" ? <StayblzAiPlan /> : null}
       {notice && (
         <p className="bl-ok" role="status">
           {notice}

@@ -107,7 +107,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
-  const [dayWindow, setDayWindow] = useState<PickWindow>(() => readPickWindow(params.get("window")) || "today");
+  const [dayWindow, setDayWindow] = useState<PickWindow>(() => readPickWindow(params.get("window")) || "week");
+  const [pickSort, setPickSort] = useState<"rank" | "date" | "name">("rank");
   const [picks, setPicks] = useState<WeeklyPicks | null>(null);
   const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
   const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
@@ -161,7 +162,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   async function loadPicks(
     nextRules: ScoutRules,
     nextWindow: PickWindow = dayWindow,
-    options: { autoFallback?: boolean } = {},
+    options: { autoFallback?: boolean; refresh?: boolean } = {},
   ) {
     picksAbort.current?.abort();
     const controller = new AbortController();
@@ -174,7 +175,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     }, DATA_TIMEOUT_MS);
     try {
       // Keep waiting past the old 8s cutoff so a slow but successful picks read can still open the board.
-      let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow);
+      let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow, { refresh: options.refresh === true });
       if (controller.signal.aborted) return;
       let resolvedWindow: PickWindow = nextWindow;
       let fellBack = false;
@@ -455,7 +456,11 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     optionalClaim === "all"
     || (optionalClaim === "optional" && entry.isOptionalClaiming)
     || (optionalClaim === "straight" && !entry.isOptionalClaiming)
-  ));
+  )).slice().sort((left, right) => {
+    if (pickSort === "date") return (left.raceDate || "").localeCompare(right.raceDate || "") || left.horseName.localeCompare(right.horseName);
+    if (pickSort === "name") return left.horseName.localeCompare(right.horseName);
+    return 0;
+  });
   const nearMisses: RankedPick[] = (board.nearMisses ?? []).filter((entry) => (
     optionalClaim === "all"
     || (optionalClaim === "optional" && entry.isOptionalClaiming)
@@ -547,6 +552,18 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       {tab === "picks" ? (
         <OptionalClaimToggle value={optionalClaim} onChange={(next) => { setOptionalClaim(next); setNearDismissedOnEmpty(false); }} />
       ) : null}
+      {tab === "picks" ? (
+        <div className="cg-entries-bar cg-pick-sort">
+          <label>
+            Sort
+            <select value={pickSort} onChange={(event) => setPickSort(event.target.value as "rank" | "date" | "name")}>
+              <option value="rank">Board rank</option>
+              <option value="date">Race date</option>
+              <option value="name">Horse name</option>
+            </select>
+          </label>
+        </div>
+      ) : null}
 
       {tab === "picks" ? (
         <ScoutRulesBar
@@ -629,7 +646,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       ) : error ? (
         <section className="cg-empty gx-glass cg-error" role="alert">
           <p className="cg-copy">{error}</p>
-          <button type="button" className="cg-go" onClick={() => void loadPicks(rules)}>Retry</button>
+          <button type="button" className="cg-go" onClick={() => void loadPicks(rules, dayWindow, { refresh: true })}>Retry</button>
         </section>
       ) : (
         <>

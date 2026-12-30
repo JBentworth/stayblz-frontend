@@ -85,7 +85,7 @@ export default function PersonPicker({
         <span className="ld-label">To</span>
         <input
           type="search"
-          placeholder={team ? "Search teammates" : "Type a name"}
+          placeholder={team ? "Search teammates" : "Search any member"}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           autoComplete="off"

@@ -65,7 +65,7 @@
   font-size: 13px;
   font-weight: 700;
   background: var(--gx-accent-soft);
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   white-space: nowrap;
 }
 .acct-badge.is-off {
@@ -150,7 +150,7 @@
   font-size: 14.5px;
 }
 .acct-view-banner a {
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   font-weight: 700;
 }
 .acct-table-wrap {
@@ -361,18 +361,44 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
-.acct-related {
+/* Other places to go from the account pages: a quiet row under the section bar,
+   not a second set of tabs. */
+p.acct-related,
+.pf p.acct-related {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  margin: 0 0 16px;
+  align-items: center;
+  gap: 0 18px;
+  margin: -16px 0 14px;
 }
 .acct-related a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--gx-text, var(--ink));
-  font-weight: 650;
+  color: var(--gx-text-2, var(--ink-soft));
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.acct-related a:hover {
+  color: var(--gx-accent-text, var(--gold-ink));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 600px) {
+  p.acct-related,
+  .pf p.acct-related {
+    flex-wrap: nowrap;
+    gap: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-top: -20px;
+    padding-right: 28px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  .acct-related a { flex: none; font-size: 12.5px; white-space: nowrap; }
 }
 .acct-customize { min-height: 44px; margin-top: 12px; }
 .acct-toggle {
@@ -456,7 +482,7 @@
   font-size: 14px;
 }
 .acct-rules li.is-ok {
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   font-weight: 600;
 }
 .acct-bio {
@@ -478,6 +504,67 @@
 }
 .acct-danger {
   border-color: var(--danger-line);
+}
+.del-preview {
+  display: grid;
+  gap: 16px;
+  margin: 12px 0;
+}
+@media (min-width: 720px) {
+  .del-preview {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.del-preview h3,
+.acct-danger h3 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+}
+.del-preview ul,
+.acct-danger ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.del-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 0 calc(12px + var(--gx-tabbar-space, env(safe-area-inset-bottom, 0px)));
+}
+.del-bar .btn {
+  min-height: 44px;
+  width: 100%;
+}
+.del-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 12px 0 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.del-confirm input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font: 600 16px/1.2 "Archivo", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.del-confirm input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--gx-accent) 60%, transparent);
+  box-shadow: 0 0 0 3px var(--gx-accent-soft);
+  background: var(--gx-field-strong);
 }
 
 /* Account sections sit side by side when there's room. */

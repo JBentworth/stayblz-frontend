@@ -1,0 +1,36 @@
+.sf-report-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--gx-accent-text, var(--gx-text));
+  font: inherit;
+  cursor: pointer;
+}
+.sf-report-sheet { display: grid; gap: 12px; padding: 8px 4px 4px; }
+.sf-report-copy { margin: 0; color: var(--gx-text-2, inherit); }
+.sf-report-reasons { display: flex; flex-wrap: wrap; gap: 8px; }
+.sf-report-reasons button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong, currentColor);
+  background: transparent;
+  color: var(--gx-text, inherit);
+}
+.sf-report-reasons button.is-on {
+  background: var(--gx-accent-soft, transparent);
+  border-color: var(--gx-accent, currentColor);
+}
+.sf-report-note { display: grid; gap: 6px; color: var(--gx-text-2, inherit); }
+.sf-report-note textarea {
+  width: 100%;
+  min-height: 88px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--gx-text, inherit);
+  background: var(--gx-field, transparent);
+  border: 1px solid var(--gx-border-strong, currentColor);
+  border-radius: 12px;
+  padding: 10px 12px;
+}

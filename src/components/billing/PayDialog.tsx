@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../api";
+import { api, ApiError } from "../../api";
 import Modal from "../Modal";
 import DialogHead from "../ui/DialogHead";
 import MethodPicker, { FieldsError, initialChoice, methodIdFor, type MethodChoice } from "./MethodPicker";
@@ -19,13 +19,16 @@ export default function PayDialog({
   subscriptionId,
   onClose,
   onPaid,
+  onInvoiceChanged,
 }: {
   invoice: Pick<Invoice, "id" | "number" | "due" | "allowCard" | "allowBank" | "stableName" | "issuer" | "payToken">;
   /** Paying a plan's invoice: also makes this card the plan's card. */
   subscriptionId?: string;
   onClose: () => void;
   onPaid: (message: string) => void;
+  onInvoiceChanged?: () => void;
 }) {
+  const [due, setDue] = useState(invoice.due);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [choice, setChoice] = useState<MethodChoice | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,12 +44,25 @@ export default function PayDialog({
   const processor = useProcessor();
   const allow = { card: invoice.allowCard, bank: invoice.allowBank };
   const methodKind: PayMethodKind = (() => {
-    if (!choice) return "card";
+    if (!choice) return invoice.allowBank ? "bank" : "card";
     if (choice.mode === "new") return choice.value.kind;
     const saved = overview?.methods.find((item) => item.id === choice.id);
     return saved?.type === "bank" ? "bank" : "card";
   })();
-  const payTotal = checkoutTotalCents({ invoiceCents: invoice.due, offer: feeOffer, quote, method: methodKind });
+  const payTotal = checkoutTotalCents({ invoiceCents: due, offer: feeOffer, quote, method: methodKind });
+
+  async function refreshChangedInvoice() {
+    const next = (await billingApi.invoice(invoice.id)).invoice;
+    setDue(next.due);
+    setQuote(null);
+    shownQuote.current = null;
+    onInvoiceChanged?.();
+    if (choice?.mode === "saved") {
+      const method = overview?.methods.find((item) => item.id === choice.id);
+      if (method?.type === "card") await quoteChoice({ methodId: method.id, type: "card" }).catch(() => null);
+    }
+    setError("This invoice changed. The new total is shown. Check it and pay again.");
+  }
 
   useEffect(() => {
     billingApi
@@ -173,7 +189,7 @@ export default function PayDialog({
       const type = saved?.type ?? (choice.mode === "new" ? choice.value.kind : "card");
       if (!subscriptionId) {
         const next = await quoteChoice({ methodId, type });
-        if (type === "card" && !canChargeQuotedTotal(displayedTotal, next, invoice.due)) {
+        if (type === "card" && !canChargeQuotedTotal(displayedTotal, next, due)) {
           setBusy(false);
           return;
         }
@@ -195,7 +211,15 @@ export default function PayDialog({
     } catch (e) {
       if (e instanceof FieldsError) setErrorField(e.field);
       if (!unknownOutcome(e)) key.current = newKey();
-      setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: check back in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
+      if (e instanceof ApiError && e.code === "invoice_changed") {
+        try {
+          await refreshChangedInvoice();
+        } catch {
+          setError("This invoice changed. The new total is shown. Check it and pay again.");
+        }
+      } else {
+        setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Please don't pay again: check back in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
+      }
     } finally {
       setBusy(false);
     }
@@ -214,7 +238,7 @@ export default function PayDialog({
         <TestModeNotice compact />
         {feeOffer && (
           <PayCheckoutSummary
-            invoiceCents={invoice.due}
+            invoiceCents={due}
             offer={feeOffer}
             quote={quote}
             method={methodKind}
