@@ -173,11 +173,13 @@ export type Pregnancy = {
   id: string;
   carryingHorseId: string;
   donorHorseId: string | null;
+  donorMareName?: string | null;
   stallionId: string | null;
   stallionName: string;
   cycleId: string | null;
   embryoTransferId: string | null;
   conceptionDate: string;
+  transferDate?: string | null;
   expectedFoalingDate: string;
   foalWatchStartDate: string;
   breedDates?: string[];
@@ -214,6 +216,9 @@ export type PatchPregnancyPayload = {
   conceptionDate?: string | null;
   stallionId?: string | null;
   stallionName?: string | null;
+  donorMareName?: string | null;
+  donorHorseId?: string | null;
+  transferDate?: string | null;
   breedDates?: string[];
   expectedFoalingDate?: string | null;
   foalWatchStartDate?: string | null;
@@ -476,6 +481,7 @@ export type PublicReport = {
   pregnancy: {
     status: PregnancyState;
     stallionName: string;
+    donorMareName?: string | null;
     conceptionDate: string;
     expectedFoalingDate: string;
     foalWatchStartDate: string;

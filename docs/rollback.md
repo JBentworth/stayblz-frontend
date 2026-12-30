@@ -1,3 +1,9 @@
+# Foaling Billing recip mares
+
+Before merge, the already-paid branch was d89a07d0. After a squash-merge, git revert `<squash-sha>` restores Foaling Billing without **Add a recip mare**, without Recip tags or the carrying cross, and without edit or undo recip actions. Foaling pregnancies and the shared report stop showing a typed donor mare name. Older backends that omit `canCheckInRecip` already hide the recip controls. No frontend schema change. Companion backend is stayblz-backend PR #507.
+
+Rollback SHA: d89a07d0.
+
 # Foaling Billing already-paid days
 
 Before merge, main was 0f1a9765. After a squash-merge, git revert `<squash-sha>` restores Foaling Billing without **Already paid through…**, without the check-in paid-through question, and with Bill Days always posting today. Cards stop showing **Paid through** or **Billed through**. Older backends that omit `canSettle` already hide the settle controls. No frontend schema change. Companion backend is stayblz-backend PR #504. Main's client-mare add-in-place from #543 stays.

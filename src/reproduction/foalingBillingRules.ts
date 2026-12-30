@@ -1,5 +1,6 @@
 import { API_BASE } from "../api";
 import { fmtDay } from "../appTime";
+import { carryingLabel, parseCarrying, type FoalingCarrying } from "./foalingRecipRules";
 import { barnClientsFrom, type BarnClient } from "./service";
 
 export const FOALING_LOCATION_DEFAULT = "Wyoming Ranch";
@@ -27,6 +28,9 @@ export type FoalingStay = {
   collarNumber: string | null;
   photoUrl: string | null;
   clientName: string;
+  isRecip: boolean;
+  carryingLabel: string | null;
+  carrying: FoalingCarrying | null;
 };
 
 export type FoalingCharge = {
@@ -59,6 +63,7 @@ export type FoalingOverview = {
   charges: FoalingCharge[];
   presets: FoalingPreset[];
   canSettle: boolean;
+  canCheckInRecip: boolean;
 };
 
 export type FoalingSettleResult = {
@@ -358,6 +363,8 @@ export function parseStay(row: unknown): FoalingStay | null {
   const departedOn = asDayOrNull(bag.departedOn ?? bag.departed_on);
   const dayRateCents = asInt(bag.dayRateCents ?? bag.day_rate_cents);
   const unbilledDays = asInt(bag.unbilledDays ?? bag.unbilled_days);
+  const isRecip = bag.isRecip === true || bag.is_recip === true;
+  const carrying = parseCarrying(bag.carrying);
   return {
     id: bag.id,
     stableId: asText(bag.stableId ?? bag.stable_id),
@@ -380,6 +387,11 @@ export function parseStay(row: unknown): FoalingStay | null {
     collarNumber: asTextOrNull(bag.collarNumber ?? bag.collar_number),
     photoUrl: photoSrc(asTextOrNull(bag.photoUrl ?? bag.photo_url)),
     clientName: asText(bag.clientName ?? bag.client_name),
+    isRecip,
+    carryingLabel: isRecip
+      ? asTextOrNull(bag.carryingLabel ?? bag.carrying_label) || carryingLabel(carrying?.sireName, carrying?.donorMareName)
+      : null,
+    carrying,
   };
 }
 
@@ -422,7 +434,13 @@ export function parseOverview(body: unknown): FoalingOverview {
   const stays = (Array.isArray(bag?.stays) ? bag.stays : []).map(parseStay).filter((row): row is FoalingStay => !!row);
   const charges = (Array.isArray(bag?.charges) ? bag.charges : []).map(parseCharge).filter((row): row is FoalingCharge => !!row);
   const presets = (Array.isArray(bag?.presets) ? bag.presets : []).map(parsePreset).filter((row): row is FoalingPreset => !!row);
-  return { stays, charges, presets: presets.length ? presets : DEFAULT_FOALING_PRESETS, canSettle: bag?.canSettle === true };
+  return {
+    stays,
+    charges,
+    presets: presets.length ? presets : DEFAULT_FOALING_PRESETS,
+    canSettle: bag?.canSettle === true,
+    canCheckInRecip: bag?.canCheckInRecip === true,
+  };
 }
 
 export function parseSettleResult(body: unknown): FoalingSettleResult {
@@ -462,11 +480,11 @@ export function collarFromHorse(horse: { saddlecloth?: unknown; collarNumber?: u
   return null;
 }
 
-export function activeStays(stays: FoalingStay[]): FoalingStay[] {
+export function activeStays<T extends Pick<FoalingStay, "active" | "departedOn">>(stays: T[]): T[] {
   return stays.filter((stay) => stay.active && !stay.departedOn);
 }
 
-export function unbilledBoardTotal(stays: FoalingStay[]): number {
+export function unbilledBoardTotal(stays: Array<Pick<FoalingStay, "active" | "departedOn" | "unbilledBoardCents">>): number {
   return activeStays(stays).reduce((sum, stay) => sum + Math.max(0, stay.unbilledBoardCents), 0);
 }
 
@@ -509,7 +527,7 @@ export function checkInMaresFrom(input: {
     billingClientId?: string | null;
     reproductiveStatus?: string;
   }>;
-  stays: FoalingStay[];
+  stays: Array<Pick<FoalingStay, "memberHorseId" | "active" | "departedOn">>;
   isMare: (sex: string) => boolean;
   photoFor: (horseId: string, version: string | null | undefined) => string | null;
 }): CheckInMare[] {

@@ -167,6 +167,10 @@ export function useReproApi(stableId: string) {
       post<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/settle`, body),
     departFoalingStay: (id: string, body: Record<string, unknown> = {}) =>
       post<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/depart`, body),
+    checkInFoalingRecip: (body: Record<string, unknown>) => post<unknown>("/foaling-billing/recips", body),
+    patchFoalingRecip: (id: string, body: Record<string, unknown>) =>
+      patch<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/recip`, body),
+    undoFoalingRecip: (id: string) => del<unknown>(`/foaling-billing/stays/${encodeURIComponent(id)}/recip`),
     logFoalingService: (body: Record<string, unknown>) => post<{ charge: unknown }>("/foaling-billing/services", body),
     foalingCharges: (memberHorseId?: string, signal?: AbortSignal) =>
       get<unknown>(`/foaling-billing/charges${memberHorseId ? `?memberHorseId=${encodeURIComponent(memberHorseId)}` : ""}`, signal),

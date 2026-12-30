@@ -21,12 +21,14 @@ export default function StallionPicker({
   label = "Stallion name",
   stallionId,
   stallionName,
+  hideHint = false,
   onChange,
 }: {
   id: string;
   label?: string;
   stallionId: string;
   stallionName: string;
+  hideHint?: boolean;
   onChange: (next: StallionPick) => void;
 }) {
   const listId = useId();
@@ -169,7 +171,7 @@ export default function StallionPicker({
             ×
           </button>
         </div>
-      ) : (
+      ) : hideHint ? null : (
         <p className="rp-muted rp-stallion-hint">Type the stallion’s real name. Outside stallions save as typed.</p>
       )}
     </div>

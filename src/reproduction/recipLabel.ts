@@ -53,6 +53,9 @@ export function recipForPregnancy(
   if (donor && carrying && donor !== carrying) {
     return fromHorse(carrying, mares, options.names, options.collar);
   }
+  if (pregnancy.donorMareName?.trim() && carrying && (!donor || donor !== carrying)) {
+    return fromHorse(carrying, mares, options.names, options.collar);
+  }
   const et = pregnancy.embryoTransferId
     ? options.ets?.find((item) => item.id === pregnancy.embryoTransferId)
     : options.ets?.find((item) => item.donorHorseId === (donor || carrying) && item.recipHorseId);

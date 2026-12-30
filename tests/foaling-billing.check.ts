@@ -63,6 +63,7 @@ test("empty overview still offers the default foaling service tiles", () => {
   assert.equal(overview.stays.length, 0);
   assert.equal(overview.presets.some((preset) => preset.id === "custom_service"), true);
   assert.equal(overview.canSettle, false);
+  assert.equal(overview.canCheckInRecip, false);
 });
 
 test("overview canSettle and settleFloor parse from the backend", () => {

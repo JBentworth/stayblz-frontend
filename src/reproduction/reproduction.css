@@ -1269,3 +1269,81 @@
 .rp-icsi-error .rp-btn {
   min-height: 44px;
 }
+
+.fb-add-recip {
+  width: 100%;
+  min-height: 44px;
+}
+.fb-recip-quiet {
+  justify-self: start;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--gx-accent-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fb-recip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+.fb-recip-cross {
+  font-weight: 750;
+  color: var(--gx-text);
+  overflow-wrap: anywhere;
+}
+.fb-recip-due {
+  font-weight: 700;
+  color: var(--gx-text-2);
+}
+.fb-recip-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fb-recip-dates .rp-chip {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+.fb-recip-dates .rp-chip.is-on {
+  border-color: transparent;
+  color: var(--gx-accent-ink, #ffffff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
+}
+.fb-recip-actions {
+  display: grid;
+  gap: 8px;
+}
+.fb-recip-actions .rp-btn,
+.fb-card > .rp-btn {
+  width: 100%;
+  min-height: 48px;
+}
+.fb-recip-fields {
+  display: grid;
+  gap: 12px;
+}
+.fb-recip-date-label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.fb-choice .rp-btn {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-block: 10px;
+}
+.fb-choice .rp-btn small {
+  display: block;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.86;
+}
+.fb-recip-fields .rp-stallion-list {
+  z-index: 4;
+}

@@ -77,7 +77,7 @@ export default function FoalingCalendar({
   }, [events, today, landed]);
   const shown = schedule.filter((row) => {
     if (status !== "all" && row.statusKey !== status) return false;
-    const hay = `${row.mareName} ${row.stallion} ${row.clientName} ${row.status}`.toLowerCase();
+    const hay = `${row.mareName} ${row.stallion} ${row.donorMareName ?? ""} ${row.clientName} ${row.status}`.toLowerCase();
     return hay.includes(query.trim().toLowerCase());
   });
 
@@ -276,7 +276,10 @@ export default function FoalingCalendar({
                           )}
                           {row.clientMare ? <span className="rp-pill is-client">Client Mare</span> : null}
                         </td>
-                        <td>{row.stallion || "Stallion not set yet"}</td>
+                        <td>
+                          {row.stallion || "Stallion not set yet"}
+                          {row.donorMareName ? <span className="rp-muted"> · Donor {row.donorMareName}</span> : null}
+                        </td>
                         <td>{row.breedDates.length ? formatDays(row.breedDates) : "Not set"}</td>
                         <td>{showDate(row.dueDate)}</td>
                         <td>{showDate(row.reminder10)}</td>
@@ -298,6 +301,7 @@ export default function FoalingCalendar({
                     <p className="rp-muted">{row.status}{row.clientName ? ` · ${row.clientName}` : ""}</p>
                     <dl className="rp-schedule-facts">
                       <div><dt>Stallion</dt><dd>{row.stallion || "Stallion not set yet"}</dd></div>
+                      {row.donorMareName ? <div><dt>Donor mare</dt><dd>{row.donorMareName}</dd></div> : null}
                       <div><dt>Breed date</dt><dd>{row.breedDates.length ? formatDays(row.breedDates) : "Not set"}</dd></div>
                       <div><dt>Due date</dt><dd>{showDate(row.dueDate)}</dd></div>
                       <div><dt>10-day reminder</dt><dd>{showDate(row.reminder10)}</dd></div>
