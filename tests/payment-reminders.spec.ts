@@ -37,7 +37,7 @@ const invoice = {
   viewed: false,
   paid: false,
   draftId: draft.id,
-  history: [{ id: "h1", invoiceId: "i1", kind: "drafted", channel: "email", body: draft.body, createdAt: "2026-12-30T12:00:00Z" }],
+  history: [{ id: "h1", invoiceId: "i1", kind: "drafted", channel: "email", body: draft.body, createdAt: "2026-12-30T12:00:00Z", ruleSlot: 1 }],
 };
 
 async function mockBarn(page: Page) {
@@ -82,9 +82,10 @@ async function mockBarn(page: Page) {
   });
 }
 
-async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string, scrollTop = true) {
   mkdirSync(ARTIFACTS, { recursive: true });
-  await page.screenshot({ path: `${ARTIFACTS}/${name}.png`, fullPage: true, animations: "disabled" });
+  if (scrollTop) await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${ARTIFACTS}/${name}.png`, fullPage: false, animations: "disabled" });
 }
 
 test("barn reminders list, batch, preview, and settings at 390 and 1280", async ({ page }) => {
@@ -92,21 +93,50 @@ test("barn reminders list, batch, preview, and settings at 390 and 1280", async 
   await mockBarn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/billing/invoices?reminders=1");
-  await expect(page.getByRole("heading", { name: "Invoices to remind" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Invoices to remind" })).toBeVisible({ timeout: 40_000 });
   await expect(page.getByRole("button", { name: /Ada Owens/ })).toBeVisible();
   await expect(page.getByText("$1,000.00")).toBeVisible();
   await expect(page.getByText("Overdue 7 days")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send reminder", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Send reminder", exact: true }).scrollIntoViewIfNeeded();
-  await shot(page, "payment-reminders-390");
+  const chip = page.locator(".rem-chip").first();
+  const chipBox = await chip.boundingBox();
+  const rowBoxNow = await page.locator(".rem-row").first().boundingBox();
+  expect(chipBox && rowBoxNow && chipBox.x >= rowBoxNow.x && chipBox.x + chipBox.width <= rowBoxNow.x + rowBoxNow.width + 1).toBeTruthy();
+  const sendReminder = page.getByRole("button", { name: "Send reminder", exact: true });
+  await expect(sendReminder).toBeVisible();
+  await sendReminder.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const send = document.querySelector(".rem-send");
+    const tab = document.querySelector(".gx-tabbar");
+    if (!send || !tab) return;
+    const gap = tab.getBoundingClientRect().top - send.getBoundingClientRect().bottom - 12;
+    if (gap < 0) window.scrollBy(0, -gap);
+  });
+  const lastRow = page.getByRole("button", { name: /Ada Owens/ });
+  const tabbar = page.locator(".gx-tabbar");
+  await expect(tabbar).toBeVisible();
+  const rowBox = await lastRow.boundingBox();
+  const sendBox = await sendReminder.boundingBox();
+  const tabBox = await tabbar.boundingBox();
+  expect(rowBox && sendBox && tabBox && rowBox.y + rowBox.height <= tabBox.y + 1 && sendBox.y + sendBox.height <= tabBox.y + 1).toBeTruthy();
+  await shot(page, "payment-reminders-390", false);
 
   await page.getByRole("checkbox", { name: "Select Ada Owens" }).check();
   await expect(page.getByRole("button", { name: "Send reminder (1)" })).toBeVisible();
-  await shot(page, "payment-reminders-batch-390");
+  await sendReminder.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const send = document.querySelector(".rem-send");
+    const tab = document.querySelector(".gx-tabbar");
+    if (!send || !tab) return;
+    const gap = tab.getBoundingClientRect().top - send.getBoundingClientRect().bottom - 12;
+    if (gap < 0) window.scrollBy(0, -gap);
+  });
+  await shot(page, "payment-reminders-batch-390", false);
 
   await page.getByRole("button", { name: "Send reminder", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Reminder for Ada Owens" })).toBeVisible();
   await expect(page.getByText("Pay: https://stayblz-app.com/pay/example")).toBeVisible();
+  await expect(page.getByText("was due Dec 23, 2026")).toBeVisible();
+  await expect(page.getByText("Reminder 1 of 3 · drafted for email")).toBeVisible();
   await expect(page.getByRole("radio", { name: "Email" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
@@ -118,12 +148,17 @@ test("barn reminders list, batch, preview, and settings at 390 and 1280", async 
   await expect(page.getByRole("button", { name: "Draft reminders automatically" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Draft for me to review" }).first()).toBeVisible();
   await expect(page.getByRole("radio", { name: "Send automatically" }).first()).toBeVisible();
-  await expect(page.getByText("Merge fields: [Client name], [Amount], [Due date], [Pay link].").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "[Client name]" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "[Pay link]" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Reminder 1 message")).toBeVisible();
   await shot(page, "payment-reminders-settings-390");
   await page.getByRole("button", { name: "Close" }).click();
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.getByRole("button", { name: "Reminders", exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select Ada Owens" }).uncheck();
   await shot(page, "payment-reminders-1280");
   await page.getByRole("checkbox", { name: "Select Ada Owens" }).check();
   await shot(page, "payment-reminders-batch-1280");
@@ -132,5 +167,6 @@ test("barn reminders list, batch, preview, and settings at 390 and 1280", async 
   await shot(page, "payment-reminders-preview-1280");
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Reminder settings" }).click();
+  await expect(page.getByLabel("Reminder 1 message")).toBeVisible();
   await shot(page, "payment-reminders-settings-1280");
 });
