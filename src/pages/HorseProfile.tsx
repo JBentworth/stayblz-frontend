@@ -414,8 +414,8 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         </div>
         {ownerActions && (
           <div className="cm-horse-hero-catalog" id="sale-catalog">
-            {careerOn && career.catalog ? <CatalogViewCard view={career} /> : null}
-            {!(careerOn && career.catalog) && (
+            {careerOn && career.catalog?.url ? <CatalogViewCard view={career} /> : null}
+            {!(careerOn && career.catalog?.url) && (
               <SectionBoundary label="Sale catalog">
                 <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} mine={horse.mine} />
               </SectionBoundary>

@@ -34,7 +34,7 @@ import {
 } from "./api";
 import { HorseShareBlock } from "./HorseShare";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
-import { careerView, catalogLinked, honestStatLabels } from "../../horses/careerSummary";
+import { careerView, catalogLinked, catalogPageUrl, honestStatLabels } from "../../horses/careerSummary";
 import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import { formatHorsePedigree } from "../../horses/horsePedigree";
 import { usDistance } from "../stayblz-data/usDistance";
@@ -288,7 +288,7 @@ export function HorseCard({
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
-        <CatalogEntry show={catalogLinked(horse.catalog)} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear, horseId: horse.id }} from="/account/horses" />
+        <CatalogEntry show={catalogLinked(horse.catalog)} href={catalogPageUrl(horse.catalog)} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear, horseId: horse.id }} from="/account/horses" />
         {careHref && (
           <Link className="cm-btn cm-horse-care" to={careHref}>Care</Link>
         )}

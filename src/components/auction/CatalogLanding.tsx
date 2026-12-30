@@ -10,6 +10,7 @@ import {
   catalogHitLine,
   catalogHitPath,
   choicesFromHits,
+  confirmedCatalogHits,
   followCatalogSearch,
   loadRecentCatalogs,
   officialLinkLabel,
@@ -40,37 +41,32 @@ export default function CatalogLanding() {
   const recent = recentLoad.data ? recentLoad.data.hits : null;
   const recentHidden = recentLoad.data?.unavailable ?? false;
   const [checking, setChecking] = useState(false);
-  const [trouble, setTrouble] = useState(false);
-  const [searchError, setSearchError] = useState("");
 
   async function search(text: string) {
     const name = text.trim();
     if (name.length < 2) return;
     setBusy(true);
     setChecking(true);
-    setTrouble(false);
     setHits(null);
     setSuggestions([]);
     setConflict(null);
     setResolve("");
-    setSearchError("");
     setSearched(name);
     try {
       await followCatalogSearch({ q: name }, undefined, (found) => {
-        const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
+        const waiting = found.resolveStatus === "pending";
         setChecking(waiting);
-        setTrouble(found.resolveStatus === "error");
         if (!waiting) {
-          setHits(found.results);
+          setHits(confirmedCatalogHits(found.results));
           setSuggestions(found.suggestions);
           setConflict(found.conflict);
-          setResolve(found.resolveStatus);
+          setResolve(found.resolveStatus === "error" ? "miss" : found.resolveStatus);
         }
       });
-    } catch (error) {
+    } catch {
       setHits([]);
       setChecking(false);
-      setSearchError(error instanceof Error ? error.message : "That search could not be finished.");
+      setResolve("miss");
     } finally {
       setBusy(false);
     }
@@ -107,12 +103,6 @@ export default function CatalogLanding() {
         </label>
         <button type="submit" className="sc-tap" disabled={busy || q.trim().length < 2}>{busy ? "Searching…" : "Search"}</button>
       </form>
-      {searchError && (
-        <section className="sc-lookup gx-glass" role="alert">
-          <p>{searchError}</p>
-          <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>
-        </section>
-      )}
       {hits && hits.length > 1 && (
         <HorseChooser name={searched} choices={choicesFromHits(hits)} from="/auction/catalog/built" />
       )}
@@ -139,9 +129,8 @@ export default function CatalogLanding() {
           </div>
         </section>
       )}
-      {(checking || trouble) && <p className="sc-lookup-status" role="status">Checking sale catalogs…</p>}
-      {trouble && <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>}
-      {hits && !hits.length && !busy && !checking && !trouble && !searchError && (
+      {checking && <p className="sc-lookup-status" role="status">Searching…</p>}
+      {hits && !hits.length && !busy && !checking && (
         <section className="sc-lookup gx-glass">
           {!flags.qhCatalogs || resolve === "off" ? (
             <>
@@ -155,8 +144,8 @@ export default function CatalogLanding() {
             </>
           ) : (
             <>
-              <h2>Nothing matched</h2>
-              <p>Check the spelling, or search by the dam. A catalog page may use the sale name instead of the horse's name.</p>
+              <h2>No catalog page found</h2>
+              <p>Stayblz does not have a confirmed catalog page for that search. These open the sale company's site.</p>
             </>
           )}
           {suggestions.length > 0 && (
@@ -183,7 +172,7 @@ export default function CatalogLanding() {
           {recent && recent.length === 0 && <p>Pages you open will be listed here.</p>}
           {recent && recent.length > 0 && (
             <ul className="sc-home-hits">
-              {recent.map((hit) => (
+              {recent.filter((hit) => catalogHitPath(hit, "/auction/catalog/built")).map((hit) => (
                 <li key={`recent-${hit.catalogPageId}:${hit.hip}`}>
                   <Link className="sc-home-hit gx-glass" to={catalogHitPath(hit, "/auction/catalog/built")}>
                     <strong>{hit.displayName}</strong>
