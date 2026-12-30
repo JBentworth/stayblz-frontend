@@ -702,8 +702,8 @@ test("recording a foaling stores and shows the foaling date", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel("Stallion name")).toBeVisible();
   await page.getByRole("button", { name: "View Details", exact: true }).click();
-  await expect(page.getByLabel("Foaling date")).toBeVisible();
-  await page.getByLabel("Foaling date").fill("2027-02-02");
+  await expect(page.getByLabel("Foaling date", { exact: true })).toBeVisible();
+  await page.getByLabel("Foaling date", { exact: true }).fill("2027-02-02");
   await page.getByRole("button", { name: "Record foaling" }).click();
   await expect.poll(() => posted.at(-1)).toMatchObject({ foaledAt: "2027-02-02" });
   await expect(page.getByText("Foaled Feb 2, 2027").first()).toBeVisible();
@@ -1518,6 +1518,140 @@ test("Mares enroll form can add a client mare", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add a client mare" })).toBeVisible();
   await page.getByRole("button", { name: "Add a client mare" }).click();
   await expect(page.getByLabel("Mare name")).toBeVisible();
+});
+
+test("changing conception updates the calculated foaling date and keeps a custom date", async ({ page }) => {
+  await mockBarn(page);
+  const patched: Record<string, unknown>[] = [];
+  const inFoal = {
+    ...mare,
+    reproductiveStatus: "in_foal",
+    inFoalTo: "Catholic Boy",
+    breedDates: ["2026-05-08"],
+    conceptionDate: "2026-05-08",
+    expectedFoalingDate: "2027-04-13",
+    foalWatchStartDate: "2027-03-24",
+  };
+  await page.route(`**/api/workspace/reproduction/mares/${horseId}`, async (route) => {
+    if (route.request().method() === "PATCH") {
+      patched.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ json: { mare: inFoal } });
+    }
+    return route.fulfill({ json: { mare: inFoal, cycles: [], checks: [], pregnancy: null } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspace/reproduction/mares/${horseId}`);
+  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-04-13");
+  await page.getByLabel("Conception date").fill("2026-05-10");
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-04-15");
+  await page.getByLabel("Expected foaling date").fill("2027-04-20");
+  await expect(page.getByText("Custom date. Calculated foaling is Apr 15, 2027.")).toBeVisible();
+  await page.getByLabel("Conception date").fill("2026-05-12");
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-04-20");
+  await expect(page.getByText("Custom date kept. Calculated foaling is now Apr 17, 2027.")).toBeVisible();
+  await page.getByRole("button", { name: "Use calculated date" }).click();
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-04-17");
+  await page.getByRole("button", { name: "Save mare profile" }).click();
+  await expect.poll(() => patched.at(-1)).toMatchObject({
+    conceptionDate: "2026-05-12",
+    expectedFoalingDate: "2027-04-17",
+    foalWatchStartDate: "2027-03-28",
+  });
+});
+
+test("opening a mare does not rewrite a saved foaling date that differs from 340 days", async ({ page }) => {
+  await mockBarn(page);
+  const patched: Record<string, unknown>[] = [];
+  const inFoal = {
+    ...mare,
+    reproductiveStatus: "in_foal",
+    inFoalTo: "Catholic Boy",
+    breedDates: ["2026-05-08"],
+    conceptionDate: "2026-05-08",
+    expectedFoalingDate: "2027-11-30",
+    foalWatchStartDate: "2027-11-10",
+  };
+  await page.route(`**/api/workspace/reproduction/mares/${horseId}`, async (route) => {
+    if (route.request().method() === "PATCH") {
+      patched.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ json: { mare: inFoal } });
+    }
+    return route.fulfill({
+      json: {
+        mare: inFoal,
+        cycles: [],
+        checks: [],
+        pregnancy: {
+          id: "preg-stale",
+          carryingHorseId: horseId,
+          donorHorseId: null,
+          stallionId: null,
+          stallionName: "Catholic Boy",
+          cycleId: null,
+          embryoTransferId: null,
+          conceptionDate: "2026-05-08",
+          expectedFoalingDate: "2027-11-30",
+          foalWatchStartDate: "2027-11-10",
+          status: "in_foal",
+          notes: "",
+          createdAt: "2026-05-08T12:00:00.000Z",
+          updatedAt: "2026-05-08T12:00:00.000Z",
+        },
+      },
+    });
+  });
+  await page.goto(`/workspace/reproduction/mares/${horseId}`);
+  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-11-30");
+  await expect(page.getByText("Saved date differs from conception plus 340 days (Apr 13, 2027).")).toBeVisible();
+  await page.getByRole("button", { name: "Save mare profile" }).click();
+  await expect.poll(() => patched.at(-1)).toMatchObject({
+    conceptionDate: "2026-05-08",
+    expectedFoalingDate: "2027-11-30",
+    foalWatchStartDate: "2027-11-10",
+  });
+  await page.getByRole("button", { name: "Use calculated date" }).first().click();
+  await expect(page.getByLabel("Expected foaling date").first()).toHaveValue("2027-04-13");
+});
+
+test("breed dates move conception and foaling when conception is following them", async ({ page }) => {
+  await mockBarn(page);
+  await page.goto(`/workspace/reproduction/mares/${horseId}`);
+  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Reproductive status").selectOption("in_foal");
+  await page.getByRole("textbox", { name: "Breed date", exact: true }).fill("2026-05-08");
+  await expect(page.getByLabel("Conception date")).toHaveValue("2026-05-08");
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-04-13");
+  await page.getByRole("textbox", { name: "Breed date", exact: true }).fill("2026-05-10");
+  await expect(page.getByLabel("Conception date")).toHaveValue("2026-05-10");
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-04-15");
+});
+
+test("open a pregnancy fills expected foaling from conception and can keep a custom date", async ({ page }) => {
+  await mockBarn(page);
+  const posted: Record<string, unknown>[] = [];
+  await page.route("**/api/workspace/reproduction/pregnancies", async (route) => {
+    if (route.request().method() === "POST") {
+      posted.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 201, json: { pregnancy: { id: "preg-new" } } });
+    }
+    return route.fulfill({ json: { pregnancies: [] } });
+  });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Carrying mare").selectOption(horseId);
+  await page.getByLabel("Conception date").fill("2026-05-08");
+  await expect(page.getByLabel("Expected foaling date")).toHaveValue("2027-04-13");
+  await page.getByLabel("Expected foaling date").fill("2027-04-20");
+  await expect(page.getByText("Custom date. Calculated foaling is Apr 13, 2027.")).toBeVisible();
+  await page.getByRole("button", { name: "Save pregnancy" }).click();
+  await expect.poll(() => posted.at(-1)).toMatchObject({
+    carryingHorseId: horseId,
+    conceptionDate: "2026-05-08",
+    expectedFoalingDate: "2027-04-20",
+    foalWatchStartDate: "2027-03-31",
+  });
 });
 
 test("members cannot add a client mare from Reproduction", async ({ page }) => {
