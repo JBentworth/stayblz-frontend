@@ -315,8 +315,8 @@ function MeetingsView({
     if (linkDate && meeting.date !== linkDate) return;
     const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : meeting.races.find((item) => item.number != null)?.number;
     const chosen = meeting.races.find((item) => item.number === raceNumber);
-    if (chosen) openRace(meeting, chosen, false);
-  }, [data, linkTrack, linkRace, linkDate]);
+    if (chosen) openRace(meeting, chosen, false, urlBriefing || briefOnOpen);
+  }, [data, linkTrack, linkRace, linkDate, urlBriefing, briefOnOpen]);
   useEffect(() => {
     if (!urlBriefing) return;
     if (race) {

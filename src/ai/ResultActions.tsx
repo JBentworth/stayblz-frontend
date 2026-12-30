@@ -421,18 +421,25 @@ function badgeLine(label: string, detail: string): string {
   return `${label}: ${detail}`;
 }
 
+function carriedWeight(runner: BriefRunner): string {
+  const text = [runner.formRead, ...runner.considerations.map((item) => item.note)].join(" ");
+  const match = /Carries\s+(\d+(?:\.\d+)?)\s*(lb|kg)\b/i.exec(text);
+  return match ? `Carries ${match[1]} ${match[2].toLowerCase()}` : "";
+}
+
 function RunnerBriefCard({ runner }: { runner: BriefRunner }) {
   const pedigree = formatHorsePedigree(runner);
   const connections = [runner.jockey, runner.trainer].filter(Boolean).join(" · ");
   const identity = [runner.age ? `${runner.age}yo` : "", runner.sex].filter(Boolean).join(" ");
   const formShown = Boolean(runner.form && normalizeFact(runner.formRead).includes(normalizeFact(runner.form)));
   const speedNote = runner.considerations.find((item) => item.applied && /speed/i.test(item.name))?.note ?? "";
+  const carried = carriedWeight(runner);
   const pills = uniqueFacts([
     runner.history.record ? `Record ${runner.history.record}` : "",
     runner.form && !formShown ? `Form ${runner.form}` : "",
     runner.history.lastStarts ? `Last starts ${runner.history.lastStarts}` : "",
     runner.last20 && !normalizeFact(runner.formRead).includes(normalizeFact(runner.last20)) ? `Last 20 ${runner.last20}` : "",
-    runner.weight ? `Weight ${runner.weight}` : "",
+    carried ? "" : runner.weight ? `Weight ${runner.weight}` : "",
     runner.runningStyle ? runner.runningStyle : "",
     speedNote,
     runner.morningLine ? `Morning line ${runner.morningLine}` : "",

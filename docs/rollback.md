@@ -12,6 +12,12 @@ The #535 revert also restores the pay link note that treated a missing overview 
 
 The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.
 
+# Race briefing blank tab and weight badge
+
+Before merge, main was 0f1a9765. After a squash-merge, git revert -m 1 <squash-sha> restores the blank Briefing tab after an old race-briefing link and the raw runner weight badge. No schema, flag, or production data change.
+
+Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
+
 # Barn Office invoice email
 
 Before merge, main was 805d7259814ba836d623201f1a80612522e847f2. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Email invoice, Email reminder, or Resend receipt, and restores Collections send without a confirm step or `confirm: true`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #489.
@@ -59,7 +65,6 @@ Rollback SHA: 6a376589.
 Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the previous invoice detail actions, card-first Take a payment dialog, Cheque wording on that dialog, and the Refunds card. No schema or production data change.
 
 Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
-
 
 # Drafted invoice line categories
 
