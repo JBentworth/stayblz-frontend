@@ -981,7 +981,14 @@ export default function StayblzTV() {
           </>
           )}
         </aside>
-        {showTodayCard && current ? <TodayCard track={current.track || current.name} title={current.title} /> : null}
+        {showTodayCard && current ? (
+          <TodayCard
+            track={current.track || current.name}
+            title={current.title}
+            race={Number(params.get("race")) || null}
+            horseName={params.get("highlight")}
+          />
+        ) : null}
       </div>
 
       <div className={`tvg-tabs-wrap${tabsMore ? " has-more" : ""}${tabsLess ? " has-less" : ""}`}>
@@ -1136,7 +1143,7 @@ export default function StayblzTV() {
         </section>
       )}
 
-      {tab === "live" && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
+      {tab === "live" && !somethingLive && tracksLive.length === 0 && !(status?.upcoming?.startsAt || (status?.state === "upcoming" && status.startsAt)) && (
         <section className="tvg-replays gx-glass" aria-labelledby="tvg-none-title">
           <article className="tvg-card tvg-soon-card">
             <h2 id="tvg-none-title">Nothing scheduled</h2>
@@ -1403,7 +1410,6 @@ function LiveThumb({ videoId, eyebrow, heading }: { videoId?: string; eyebrow: s
       <span className="tvg-brand-poster">
         <small>{eyebrow || "Live on Stayblz TV"}</small>
         <strong>{heading}</strong>
-        <b>STAYBLZ.</b>
       </span>
     );
   }

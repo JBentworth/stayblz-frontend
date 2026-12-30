@@ -303,6 +303,7 @@ function MeetingsView({
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
+  const highlight = (params.get("highlight") ?? "").trim();
   useEffect(() => {
     if (!linkTrack || !data) return;
     const meeting = data.meetings.find((item) => {
@@ -588,6 +589,7 @@ function MeetingsView({
       {race && (
         <RaceDialog
           where={race}
+          highlightName={highlight || null}
           cardRaces={raceCard}
           startBriefing={briefOnOpen}
           briefingHorse={(params.get("horse") ?? "").trim()}

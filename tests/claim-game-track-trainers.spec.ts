@@ -7,6 +7,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import storedTrainers from "./fixtures/claim-game-track-trainers.json" with { type: "json" };
 
 const member = { id: "member", username: "member", displayName: "Racing Member", role: "member" };
+const upcomingRaceDate = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 
 const mahoning = {
   id: "driven",
@@ -21,7 +22,7 @@ const mahoning = {
   pedigree: "Cowtown Cat × Kimchi, by Langfuhr",
   track: "Mahoning Valley",
   raceNumber: 5,
-  raceDate: "2026-12-20",
+  raceDate: upcomingRaceDate,
   postTimeLocal: "2:07 PM",
   postTimeZone: "track local",
   trainer: "Jeffrey A. Radosevich",
@@ -42,7 +43,7 @@ const belmont = {
   pedigree: "Army Mule × Party Like Grandma, by Desert Party",
   track: "Belmont Park",
   raceNumber: 9,
-  raceDate: "2026-12-20",
+  raceDate: upcomingRaceDate,
   postTimeLocal: "3:40 PM",
   postTimeZone: "track local",
   trainer: "Jeremiah C. Englehart",

@@ -410,6 +410,11 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 # Rollback
 
+## Race tune-in preview
+
+Added 2026-12-21 on top of main `320d76744aebcae838e3bdc8182ed2f403595b6a`. A tune-in notification, the bell list, My racing, Stayblz TV, and Entries & Results can open a followed horse's race. The preview card is the stored Belmont Park Race 1 field from 2026-12-20. A live track broadcast is the watch destination. With no broadcast, the entries list highlights the followed horse. The Tune in panel stays off unless `/api/features` sends `raceTuneIn`. The notification panel opens under the bell. The `/tv` page keeps bottom room equal to the bottom bar plus the safe area so the last element can scroll clear of the bar. If `GET /api/my-racing/tune-in` is missing, the panel stays hidden. If the tune-in migration is not applied, the panel says tune-in isn't ready yet. Companion backend is stayblz-backend PR #194. To take it down, revert this pull request.
+
+Rollback SHA: `00ee637ccf8dd98f5ef772a1dfcf3262adddfaba`.
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 

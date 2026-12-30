@@ -56,6 +56,8 @@ export type FeatureFlags = {
   googleSignIn: boolean;
   /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
   passkeys: boolean;
+  /** Tune-in alerts. On only when /api/features sends raceTuneIn true (the API sets that only if FEATURE_RACE_TUNE_IN is exactly "on"). */
+  raceTuneIn: boolean;
   /** Claim Game track trainers. On only when /api/features sends claimGameTrackTrainers true. A missing key stays off. */
   claimGameTrackTrainers: boolean;
   /** Entries as far as 28 days ahead. On only when /api/features sends entriesAhead true. A missing key stays off. */
@@ -141,6 +143,7 @@ const OFF: FeatureFlags = {
   sms: false,
   googleSignIn: false,
   passkeys: false,
+  raceTuneIn: false,
   claimGameTrackTrainers: false,
   entriesAhead: false,
   resultsArchive: false,

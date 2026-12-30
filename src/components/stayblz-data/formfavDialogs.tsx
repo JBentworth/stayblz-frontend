@@ -145,6 +145,7 @@ export function RaceDialog({
   onClose,
   onStats: _onStats,
   onHorse,
+  highlightName,
   cardRaces,
   onRaceChange,
   startBriefing = false,
@@ -158,6 +159,7 @@ export function RaceDialog({
   briefingHorse?: string;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
+  highlightName?: string | null;
   /**
    * SB-089: race numbers on the track's card, when the caller has them. Left out, the dialog looks the card up
    * for the race's day so prev/next still works from the dashboard, horse profiles and the TV finder.
@@ -242,6 +244,7 @@ export function RaceDialog({
         where={current}
         onClose={onClose}
         onHorse={onHorse}
+        highlightName={highlightName}
         view={view}
         setView={setView}
         startBriefing={startBriefing}
@@ -256,6 +259,7 @@ function RaceDialogBody({
   where,
   onClose,
   onHorse,
+  highlightName,
   view,
   setView,
   startBriefing = false,
@@ -267,6 +271,7 @@ function RaceDialogBody({
   onClose: () => void;
   onStats?: (t: StatsTarget) => void;
   onHorse?: (horse: HorseOpen) => void;
+  highlightName?: string | null;
   view: RaceView;
   setView: (view: RaceView) => void;
   startBriefing?: boolean;
@@ -452,7 +457,7 @@ function RaceDialogBody({
           </nav>
 
           {view === "form" && (
-            <RunnerCards runners={form.runners} race={form} currency={money?.currency ?? "USD"} nameOf={runner} person={person} />
+            <RunnerCards runners={form.runners} race={form} currency={money?.currency ?? "USD"} nameOf={runner} person={person} highlightName={highlightName} />
           )}
 
           {view === "predictions" &&

@@ -174,12 +174,14 @@ export function RunnerCards({
   currency,
   nameOf,
   person,
+  highlightName,
 }: {
   runners: unknown[];
   race: unknown;
   currency: string;
   nameOf: (name: string | null) => ReactNode;
   person: (kind: "jockey" | "trainer", name: string | null) => ReactNode;
+  highlightName?: string | null;
 }) {
   if (!runners.length) return <p className="sd-muted">No runners listed yet.</p>;
   const showMl = runnersHaveMorningLine(runners);
@@ -206,12 +208,14 @@ export function RunnerCards({
         const trainerLine = seasonStatsLabel(card.trainerStats);
         const marks = statusBadges(card);
         const med = medicationLabel(card.medication);
+        const followed = !!highlightName && (card.name ?? "").trim().toLowerCase() === highlightName.trim().toLowerCase();
         return (
-          <article key={`${card.number}-${card.name}`} className={`sd-eq-row${card.scratched ? " is-scratched" : ""}`} role="row">
+          <article key={`${card.number}-${card.name}`} className={`sd-eq-row${card.scratched ? " is-scratched" : ""}${followed ? " is-followed" : ""}`} role="row">
             <SaddleTowel program={card.number} />
             <div className="sd-eq-horse" role="cell">
               <div className="sd-eq-name">
                 {nameOf(card.name)}
+                {followed ? <span className="sd-eq-follow">Your horse</span> : null}
                 {card.bred ? <span className="sd-bred">{bredMark(card.bred)}</span> : null}
               </div>
               {line ? <p className="sd-eq-sub">{line}</p> : null}

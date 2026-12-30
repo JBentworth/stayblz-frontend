@@ -1,0 +1,120 @@
+.tune-in {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 5.5rem;
+}
+.tune-in h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.6rem;
+}
+.tune-in p {
+  margin: 0 0 0.75rem;
+  line-height: 1.45;
+}
+.tune-in-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 1rem;
+  margin: 0.35rem 0.5rem 0.35rem 0;
+  border-radius: 999px;
+  border: 1px solid var(--gx-line, #c5d0dc);
+  background: var(--gx-accent, #1f7a8c);
+  color: #fff;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tune-in-btn.is-quiet {
+  background: transparent;
+  color: inherit;
+}
+.tune-in-panel {
+  margin: 0 0 1rem;
+  padding: 1rem;
+}
+.tune-in-panel h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+.tune-in-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.tune-in-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border-radius: 16px;
+  border: 1px solid var(--gx-line, #d5dee8);
+}
+.tune-in-card strong {
+  display: block;
+}
+.tune-in-card small {
+  display: block;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  html[data-notifications-open="true"] .mrg-hero h1,
+  html[data-notifications-open="true"] .mrg-hero p,
+  html[data-notifications-open="true"] .mrg-kicker {
+    visibility: hidden;
+  }
+  .mrg {
+    padding-bottom: calc(var(--gx-tabbar-space, 86px) + 88px);
+  }
+  .tune-in-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding-right: 0.75rem;
+  }
+  .tune-in-card .tune-in-btn {
+    width: 100%;
+    margin-right: 0;
+  }
+}
+.sd-eq-row.is-followed {
+  outline: 2px solid var(--gx-accent, #1f7a8c);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--gx-accent, #1f7a8c) 12%, transparent);
+}
+.tvg-today {
+  padding-bottom: 5.5rem;
+}
+.tvg-today-runners li.is-followed {
+  outline: 2px solid var(--gx-accent, #1f7a8c);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.sd-eq-name,
+.tvg-today-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.sd-eq-follow {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--gx-accent, #1f7a8c);
+  color: #fff;
+}
+.nt-toast.is-race_tune_in .nt-toast-main,
+.nt-panel-row.is-tune-in {
+  min-height: 44px;
+}

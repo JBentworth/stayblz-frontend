@@ -37,6 +37,7 @@ const Feeds = page(() => import("./pages/Feeds"));
 const Updates = page(() => import("./pages/Updates"));
 const UpdatePost = page(() => import("./pages/UpdatePost"));
 const MyRacing = page(() => import("./pages/MyRacing"));
+const TuneIn = page(() => import("./pages/TuneIn"));
 const Profile = page(() => import("./pages/Profile"));
 const MyHorses = page(() => import("./pages/MyHorses"));
 const Marketplace = page(() => import("./pages/Marketplace"));
@@ -563,6 +564,7 @@ export default function App() {
           }
         />
         <Route path="/my-racing" element={<MyRacing />} />
+        <Route path="/my-racing/tune-in" element={<TuneIn />} />
         <Route path="/following" element={<Navigate to="/my-racing?tab=virtual" replace />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/stallions/*" element={<Stallions />} />
