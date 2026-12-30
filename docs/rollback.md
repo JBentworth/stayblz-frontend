@@ -1,6 +1,12 @@
 # Plan picker and payment methods
 
-Before merge, main was `f0dad990`. After a squash-merge, git revert restores the previous Billing plans list and account payment page. Needs backend `cursor/platform-billing-plans-2696`.
+Before merge, main was `921c0d5e`. After a squash-merge, git revert restores the previous Billing plans list and account payment page. Needs backend `cursor/platform-billing-plans-2696`. Owner shares v2 stays.
+
+# Owner shares v2
+
+This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+
+Rollback SHA: `f0dad990`.
 
 # Reproduction share sheet layout
 
