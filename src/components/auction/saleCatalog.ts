@@ -1274,7 +1274,11 @@ export interface UnlockQuote {
 
 export type HipPageResult =
   | { ok: true; page: SaleCatalogPage | null; built: StayblzBuiltPage | null }
-  | { ok: false; pending?: boolean; withheld?: boolean; officialUrl?: string; waitMs?: number; message: string; charged: boolean };
+  | { ok: false; pending?: boolean; withheld?: boolean; preview?: boolean; priceCents?: number | null; cardFeeCents?: number | null; totalCents?: number | null; officialUrl?: string; waitMs?: number; message: string; charged: boolean };
+
+export type CatalogUnlockStart =
+  | { kind: "quote"; quote: UnlockQuote }
+  | { kind: "page" };
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
 
@@ -1523,7 +1527,7 @@ export function unlockQuoteFrom(body: unknown): UnlockQuote | null {
   const bag = record(body);
   if (!bag) return null;
   const priceCents = centsOf(bag.priceCents ?? bag.price_cents);
-  const cardFeeCents = centsOf(bag.cardFeeCents ?? bag.card_fee_cents);
+  const cardFeeCents = centsOf(bag.cardFeeCents ?? bag.card_fee_cents ?? bag.feeCents ?? bag.fee_cents);
   if (priceCents == null || cardFeeCents == null) return null;
   return {
     clientSecret: str(bag.clientSecret ?? bag.client_secret),
@@ -1534,11 +1538,47 @@ export function unlockQuoteFrom(body: unknown): UnlockQuote | null {
   };
 }
 
+function unlockIdempotencyKey(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `catalog-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+}
+
+function friendlyUnlockError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return "Sign in to unlock this catalog page.";
+    if (error.status === 429) return "Too many unlock tries. Wait a moment and try again.";
+    if (error.message && !/could not start this unlock/i.test(error.message)) return error.message;
+  }
+  return "Checkout could not start. You were not charged. Try again.";
+}
+
 export async function unlockCatalogHip(id: string): Promise<UnlockQuote> {
-  const body = await api.post<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/unlock`, {});
-  const quote = unlockQuoteFrom(body);
-  if (!quote) throw new Error("Stayblz could not start this unlock.");
-  return quote;
+  const started = await startCatalogUnlock(id);
+  if (started.kind !== "quote") throw new Error("This catalog page is already open.");
+  return started.quote;
+}
+
+/** Starts checkout, or reports that the page is already free or owned. Never charges by itself. */
+export async function startCatalogUnlock(id: string): Promise<CatalogUnlockStart> {
+  try {
+    const body = await api.post<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/unlock`, { idempotencyKey: unlockIdempotencyKey() });
+    const bag = record(body);
+    const state = str(bag?.state).toLowerCase();
+    if (state === "page") return { kind: "page" };
+    if (state === "unavailable") {
+      const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
+      throw new Error(warnings || "This catalog page isn't available. You were not charged.");
+    }
+    const quote = unlockQuoteFrom(body);
+    if (!quote || !quote.clientSecret) throw new Error("Checkout could not start. You were not charged. Try again.");
+    return { kind: "quote", quote };
+  } catch (error) {
+    if (error instanceof Error && !(error instanceof ApiError)) throw error;
+    throw new Error(friendlyUnlockError(error));
+  }
 }
 
 /** Optional pause while a test-mode payment authorizes. A missing route is not an error. */
@@ -1558,6 +1598,18 @@ export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Pro
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal, timeoutMs: 40_000 });
     const bag = record(body);
     const state = str(bag?.state).toLowerCase();
+    if (state === "preview") {
+      return {
+        ok: false,
+        preview: true,
+        priceCents: centsOf(bag?.priceCents ?? bag?.price_cents),
+        cardFeeCents: centsOf(bag?.cardFeeCents ?? bag?.card_fee_cents ?? bag?.feeCents ?? bag?.fee_cents),
+        totalCents: centsOf(bag?.totalCents ?? bag?.total_cents),
+        officialUrl: safeHttp(bag?.officialUrl ?? bag?.officialCatalogUrl ?? bag?.official_url) ?? "",
+        message: "",
+        charged: false,
+      };
+    }
     if (state === "unavailable") {
       const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
       return {

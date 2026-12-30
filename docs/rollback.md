@@ -1,3 +1,9 @@
+# Sale catalog unlock card
+
+Before merge, main was `60e2e619f20305c75e4f26d373ecc2a58531ad8b`. After a squash-merge, git revert `<squash-sha>` restores the previous Sale catalog unlock card and the unlock error "Stayblz could not start this unlock." No schema change. Companion backend is `cursor/catalog-unlock-start-7cce`.
+
+Rollback SHA: `60e2e619f20305c75e4f26d373ecc2a58531ad8b`.
+
 # Owner shares v2
 
 This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
