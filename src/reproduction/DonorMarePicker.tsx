@@ -8,6 +8,7 @@ export default function DonorMarePicker({
   donorMareName,
   mares,
   excludeHorseId,
+  hideHint = false,
   onChange,
 }: {
   id: string;
@@ -16,6 +17,7 @@ export default function DonorMarePicker({
   donorMareName: string;
   mares: DonorMareChoice[];
   excludeHorseId?: string | null;
+  hideHint?: boolean;
   onChange: (next: { donorHorseId: string; donorMareName: string }) => void;
 }) {
   const listId = useId();
@@ -106,7 +108,7 @@ export default function DonorMarePicker({
             ×
           </button>
         </div>
-      ) : (
+      ) : hideHint ? null : (
         <p className="rp-muted rp-stallion-hint">Type the donor mare’s name. Barn mares show as suggestions.</p>
       )}
     </div>

@@ -43,7 +43,6 @@ export default function FoalingRecipCheckIn({
   canSettle,
   busy,
   onClose,
-  onPickFromBarn,
   onSave,
 }: {
   mode: Mode;
@@ -54,7 +53,6 @@ export default function FoalingRecipCheckIn({
   canSettle: boolean;
   busy: boolean;
   onClose: () => void;
-  onPickFromBarn?: () => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const stay = mode.kind === "stay" ? mode.stay : null;
@@ -74,7 +72,8 @@ export default function FoalingRecipCheckIn({
   const [alreadyPaid, setAlreadyPaid] = useState<"no" | "yes" | "">("");
   const [settledThrough, setSettledThrough] = useState("");
   const [error, setError] = useState("");
-  const [reuseHint, setReuseHint] = useState(false);
+  const [reuseReady, setReuseReady] = useState(false);
+  const [reuseHorse, setReuseHorse] = useState(false);
   const [idempotencyKey] = useState(newRecipIdempotencyKey);
   const customCents = dollarsToCents(customRate);
   const dayRateCents = customRate.trim() ? customCents : rateCents;
@@ -107,7 +106,7 @@ export default function FoalingRecipCheckIn({
         ? `Check in ${mare?.horseName ?? "recip"} as a recip`
         : "Add a recip mare";
 
-  const submit = async (settled?: string) => {
+  const submit = async (settled?: string, reuse = reuseHorse) => {
     const problem = recipCrossError(cross, recipHorseId);
     if (problem) {
       setError(problem);
@@ -129,6 +128,12 @@ export default function FoalingRecipCheckIn({
       body.reuseHorse = true;
     } else {
       Object.assign(body, recipHorseFields(nameOrTag));
+      if (reuse) {
+        const match = mares.find((item) => item.horseName.trim().toLowerCase() === nameOrTag.trim().toLowerCase()
+          || (item.collarNumber && item.collarNumber === nameOrTag.trim().replace(/^#/, "")));
+        if (match) body.memberHorseId = match.memberHorseId;
+        body.reuseHorse = true;
+      }
     }
     if (!stay) {
       body.dayRateCents = dayRateCents;
@@ -139,14 +144,14 @@ export default function FoalingRecipCheckIn({
     if (billingClientId) body.billingClientId = billingClientId;
     if (settled) body.settledThrough = settled;
     setError("");
-    setReuseHint(false);
+    setReuseReady(false);
     try {
       await onSave(body);
     } catch (reason) {
       const conflict = recipConflictHelp(reason);
       if (conflict) {
         setError(conflict.message);
-        setReuseHint(conflict.reuse);
+        setReuseReady(conflict.reuse);
         return;
       }
       setError(reproError(reason, "This recip couldn't be checked in just now."));
@@ -155,7 +160,7 @@ export default function FoalingRecipCheckIn({
 
   return (
     <ReproSheet title={title} onClose={onClose} wide>
-      <p className="fb-step">Step {shownStep} of {totalSteps}</p>
+      {totalSteps > 1 ? <p className="fb-step">Step {shownStep} of {totalSteps}</p> : null}
       {step === 1 ? (
         <>
           <p className="fb-help">Type the recip mare’s barn name or tag number. If she is already in the barn, pick her from the list.</p>
@@ -337,9 +342,7 @@ export default function FoalingRecipCheckIn({
                 </select>
               </div>
             </>
-          ) : (
-            <p className="fb-help">What foal is {recipName} carrying?</p>
-          )}
+          ) : null}
           <FoalingRecipFields
             draft={cross}
             donorMares={donorMares}
@@ -439,9 +442,17 @@ export default function FoalingRecipCheckIn({
         </>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
-      {reuseHint && onPickFromBarn ? (
-        <button type="button" className="rp-btn is-primary" onClick={onPickFromBarn}>
-          Choose her from the barn list
+      {reuseReady ? (
+        <button
+          type="button"
+          className="rp-btn is-primary"
+          disabled={busy}
+          onClick={() => {
+            setReuseHorse(true);
+            void submit(alreadyPaid === "yes" ? settledThrough : undefined, true);
+          }}
+        >
+          Use her again
         </button>
       ) : null}
     </ReproSheet>

@@ -1246,29 +1246,47 @@
 
 .fb-add-recip {
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
+}
+.fb-recip-quiet {
+  justify-self: start;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--gx-accent-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 .fb-recip {
-  display: grid;
-  gap: 6px;
-  margin-top: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--gx-accent-soft);
-  border: 1px solid var(--gx-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
 }
 .fb-recip-cross {
-  margin: 0;
-  font-size: 18px;
   font-weight: 750;
-  letter-spacing: -0.02em;
   color: var(--gx-text);
   overflow-wrap: anywhere;
 }
 .fb-recip-due {
-  margin: 0;
   font-weight: 700;
   color: var(--gx-text-2);
+}
+.fb-recip-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fb-recip-dates .rp-chip {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+.fb-recip-dates .rp-chip.is-on {
+  border-color: transparent;
+  color: var(--gx-accent-ink, #ffffff);
+  background: linear-gradient(135deg, var(--gx-accent, #0d9f74), var(--gx-accent-2, #3b6cf6));
 }
 .fb-recip-actions {
   display: grid;

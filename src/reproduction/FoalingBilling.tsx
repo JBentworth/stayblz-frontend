@@ -266,21 +266,8 @@ export default function FoalingBilling({
                   <FoalingRecipActions
                     stay={stay}
                     canCheckInRecip={canCheckInRecip}
-                    busy={busy}
                     onEdit={() => setSheet({ kind: "recip-edit", stay })}
                     onMark={() => setSheet({ kind: "recip-stay", stay })}
-                    onUndo={async () => {
-                      setBusy(true);
-                      try {
-                        await api.undoFoalingRecip(stay.id);
-                        setToast(`${stay.horseName} is no longer listed as a recip.`);
-                        load();
-                      } catch (reason) {
-                        setError(reproError(reason, "The recip mark couldn't be undone just now."));
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
                   />
                 </li>
               ))}
@@ -376,7 +363,6 @@ export default function FoalingBilling({
           canSettle={canSettle}
           busy={busy}
           onClose={() => setSheet(sheet.kind === "recip-stay" ? null : { kind: "check-in" })}
-          onPickFromBarn={() => setSheet({ kind: "check-in" })}
           onSave={async (body) => {
             setBusy(true);
             try {
@@ -412,8 +398,21 @@ export default function FoalingBilling({
             try {
               await api.patchFoalingRecip(sheet.stay.id, body);
               setSheet(null);
-              setToast(`Saved the foal ${sheet.stay.horseName} is carrying.`);
+              setToast(`Saved foal details for ${sheet.stay.horseName}.`);
               load();
+            } finally {
+              setBusy(false);
+            }
+          }}
+          onUndo={async () => {
+            setBusy(true);
+            try {
+              await api.undoFoalingRecip(sheet.stay.id);
+              setSheet(null);
+              setToast(`${sheet.stay.horseName} is no longer listed as a recip. The pregnancy stays as her own.`);
+              load();
+            } catch (reason) {
+              setError(reproError(reason, "The recip mark couldn't be cleared just now."));
             } finally {
               setBusy(false);
             }
@@ -552,7 +551,6 @@ function CheckInSheet({
   const [step, setStep] = useState(1);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<CheckInMare | null>(null);
-  const [askRecip, setAskRecip] = useState(false);
   const [billingClientId, setBillingClientId] = useState("");
   const [locationName, setLocationName] = useState(FOALING_LOCATION_DEFAULT);
   const [arrivedOn, setArrivedOn] = useState(today);
@@ -578,53 +576,18 @@ function CheckInSheet({
   const pickMare = (mare: CheckInMare) => {
     setPicked(mare);
     setBillingClientId(mare.billingClientId ?? "");
-    setAskRecip(canCheckInRecip);
-    setStep(canCheckInRecip ? 1 : 2);
+    setStep(2);
     setError("");
   };
 
   return (
     <ReproSheet title="Check In Client Mare" onClose={onClose} wide>
       <p className="fb-step">Step {step} of {totalSteps}</p>
-      {step === 1 && askRecip && picked ? (
-        <>
-          <p className="fb-help">Is {picked.horseName} carrying her own foal, or is she a recip carrying another mare’s foal?</p>
-          <div className="fb-choice" role="group" aria-label="Is she a recip">
-            <button
-              type="button"
-              className="rp-btn is-primary"
-              onClick={() => {
-                setAskRecip(false);
-                setStep(2);
-                setError("");
-              }}
-            >
-              She is carrying her own foal
-            </button>
-            <button type="button" className="rp-btn" onClick={() => onMarkRecip(picked)}>
-              She is a recip carrying a foal
-            </button>
-          </div>
-          <div className="rp-actions">
-            <button
-              type="button"
-              className="rp-btn"
-              onClick={() => {
-                setAskRecip(false);
-                setPicked(null);
-                setError("");
-              }}
-            >
-              Back
-            </button>
-          </div>
-        </>
-      ) : null}
-      {step === 1 && !askRecip ? (
+      {step === 1 ? (
         <>
           <p className="fb-help">First, pick the mare who just arrived. Client mares are listed first.</p>
           {canCheckInRecip ? (
-            <button type="button" className="rp-btn is-primary fb-add-recip" onClick={onAddRecip}>
+            <button type="button" className="rp-btn fb-add-recip" onClick={onAddRecip}>
               Add a recip mare
             </button>
           ) : null}
@@ -683,18 +646,16 @@ function CheckInSheet({
             <label htmlFor="fb-arrived">Arrival date</label>
             <input id="fb-arrived" type="date" value={arrivedOn} onChange={(e) => setArrivedOn(e.target.value)} />
           </div>
+          {canCheckInRecip ? (
+            <button type="button" className="fb-recip-quiet" onClick={() => onMarkRecip(picked)}>
+              She’s a recip mare
+            </button>
+          ) : null}
           <div className="rp-actions">
             <button
               type="button"
               className="rp-btn"
-              onClick={() => {
-                if (canCheckInRecip && picked) {
-                  setAskRecip(true);
-                  setStep(1);
-                  return;
-                }
-                setStep(1);
-              }}
+              onClick={() => setStep(1)}
             >
               Back
             </button>

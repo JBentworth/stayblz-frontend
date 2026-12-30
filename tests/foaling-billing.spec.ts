@@ -305,7 +305,7 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false, optio
     if (path === "/api/workspace/reproduction/foaling-billing/recips" && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       posted.push({ path: "recips", body });
-      if (options.recipConflict) {
+      if (options.recipConflict && body.reuseHorse !== true) {
         return json({ error: options.recipConflict.error, code: options.recipConflict.code }, options.recipConflict.status);
       }
       const nextStay = {
@@ -617,7 +617,7 @@ test("staff can add a recip mare and see the foal she is carrying", async ({ pag
   await sheet.getByRole("button", { name: "Next: the foal she is carrying" }).click();
   await sheet.getByLabel("Sire").fill("Dash Ta Fame");
   await sheet.getByLabel("Donor mare").fill("Typed Donor");
-  await sheet.getByRole("button", { name: /Due date/ }).click();
+  await sheet.getByRole("button", { name: "Due", exact: true }).click();
   await sheet.getByLabel("Due date").fill("2027-02-06");
   await sheet.getByRole("button", { name: "Check in recip mare" }).click();
   await expect.poll(() => posted.find((call) => call.path === "recips")?.body).toMatchObject({
@@ -633,7 +633,7 @@ test("staff can add a recip mare and see the foal she is carrying", async ({ pag
   expect(String(body.idempotencyKey).length).toBeGreaterThan(8);
   await expect(page.getByRole("heading", { name: "Recip Star" })).toBeVisible();
   await expect(page.getByText("Recip", { exact: true })).toBeVisible();
-  await expect(page.getByText("Carrying: Dash Ta Fame x Typed Donor")).toBeVisible();
+  await expect(page.getByText("Dash Ta Fame x Typed Donor")).toBeVisible();
   await expect(page.getByText("Due Feb 6, 2027")).toBeVisible();
 });
 
@@ -643,8 +643,9 @@ test("picking an existing mare can mark her as a recip", async ({ page }) => {
   await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
   const sheet = page.getByRole("dialog", { name: "Check In Client Mare" });
   await sheet.getByRole("button", { name: /Silver Mare/ }).click();
-  await expect(sheet.getByRole("button", { name: "She is a recip carrying a foal" })).toBeVisible();
-  await sheet.getByRole("button", { name: "She is a recip carrying a foal" }).click();
+  await expect(sheet.getByText("Step 2 of 3")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "She’s a recip mare" })).toBeVisible();
+  await sheet.getByRole("button", { name: "She’s a recip mare" }).click();
   await expect(page.getByRole("dialog", { name: "Check in Silver Mare as a recip" })).toBeVisible();
 });
 
@@ -652,9 +653,10 @@ test("a recip card can edit the cross and undo with confirmation", async ({ page
   const posted = await mockFoaling(page, "owner", false, { canCheckInRecip: true, extraStays: [recipStay] });
   await page.goto("/workspace/reproduction?tab=foaling-billing");
   await expect(page.getByRole("heading", { name: "Recip Star" })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Carrying: Dash Ta Fame x Typed Donor")).toBeVisible();
-  await page.getByRole("button", { name: "Edit the foal she is carrying" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit the foal Recip Star is carrying" });
+  await expect(page.getByText("Dash Ta Fame x Typed Donor")).toBeVisible();
+  await page.getByRole("button", { name: "Edit foal details" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit foal details for Recip Star" });
+  await expect(edit.getByLabel("ET clinic (optional)")).toHaveCount(0);
   await edit.getByLabel("Sire").fill("New Sire");
   await edit.getByRole("button", { name: "Save foal details" }).click();
   await expect.poll(() => posted.find((call) => call.path === "recip-patch")?.body).toMatchObject({
@@ -665,14 +667,16 @@ test("a recip card can edit the cross and undo with confirmation", async ({ page
   expect(patch.expectedFoalingDate).toBeUndefined();
   expect(patch.conceptionDate).toBeUndefined();
   expect(patch.transferDate).toBeUndefined();
-  await page.getByRole("button", { name: "Undo recip" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Undo recip" }).click();
+  await page.getByRole("button", { name: "Edit foal details" }).click();
+  await page.getByRole("dialog", { name: "Edit foal details for Recip Star" }).getByRole("button", { name: "Not a recip" }).click();
+  await expect(page.getByRole("alertdialog").getByText(/clear the donor and transfer details and keep the pregnancy as her own/)).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Not a recip" }).click();
   await expect.poll(() => posted.some((call) => call.path === "recip-undo")).toBe(true);
-  await expect(page.getByText("Recip Star is no longer listed as a recip.")).toBeVisible();
+  await expect(page.getByText("Recip Star is no longer listed as a recip. The pregnancy stays as her own.")).toBeVisible();
 });
 
-test("recip reuse and conflict errors tell staff what to do", async ({ page }) => {
-  await mockFoaling(page, "owner", true, {
+test("recip reuse can happen in place without losing the typed cross", async ({ page }) => {
+  const posted = await mockFoaling(page, "owner", true, {
     canCheckInRecip: true,
     recipConflict: {
       status: 409,
@@ -693,6 +697,26 @@ test("recip reuse and conflict errors tell staff what to do", async ({ page }) =
   await sheet.getByLabel("Donor mare").fill("Typed Donor");
   await sheet.getByLabel("Due date").fill("2027-02-06");
   await sheet.getByRole("button", { name: "Check in recip mare" }).click();
-  await expect(sheet.getByRole("alert")).toHaveText(/Choose her from the barn list/);
-  await expect(sheet.getByRole("button", { name: "Choose her from the barn list" })).toBeVisible();
+  await expect(sheet.getByRole("alert")).toHaveText(/checked out earlier/);
+  await expect(sheet.getByLabel("Sire")).toHaveValue("Dash Ta Fame");
+  await expect(sheet.getByLabel("Donor mare")).toHaveValue("Typed Donor");
+  await sheet.getByRole("button", { name: "Use her again" }).click();
+  await expect.poll(() => posted.filter((call) => call.path === "recips").at(-1)?.body).toMatchObject({
+    horseName: "Recip Star",
+    sireName: "Dash Ta Fame",
+    donorMareName: "Typed Donor",
+    reuseHorse: true,
+  });
+});
+
+test("a recip with no active pregnancy shows only the Recip tag", async ({ page }) => {
+  await mockFoaling(page, "owner", false, {
+    canCheckInRecip: true,
+    extraStays: [{ ...recipStay, carrying: null, carryingLabel: null }],
+  });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("heading", { name: "Recip Star" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Recip", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Carrying/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit foal details" })).toHaveCount(0);
 });

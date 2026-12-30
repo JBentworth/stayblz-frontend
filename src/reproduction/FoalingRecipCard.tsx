@@ -14,15 +14,27 @@ import type { FoalingStay } from "./foalingBillingRules";
 import FoalingRecipFields from "./FoalingRecipFields";
 import ReproSheet from "./ReproSheet";
 
+export function recipHasActiveCross(stay: FoalingStay): boolean {
+  if (!stay.isRecip) return false;
+  return Boolean(
+    stay.carrying?.pregnancyId ||
+      stay.carryingLabel ||
+      stay.carrying?.sireName ||
+      stay.carrying?.donorMareName,
+  );
+}
+
 export function FoalingRecipBanner({ stay }: { stay: FoalingStay }) {
   if (!stay.isRecip) return null;
-  const cross = stay.carryingLabel || carryingLabel(stay.carrying?.sireName, stay.carrying?.donorMareName) || "Carrying a foal";
+  const cross = recipHasActiveCross(stay)
+    ? stay.carryingLabel || carryingLabel(stay.carrying?.sireName, stay.carrying?.donorMareName)
+    : null;
   const due = stay.carrying?.expectedFoalingDate;
   return (
     <div className="fb-recip">
       <span className="rp-pill is-recip">Recip</span>
-      <p className="fb-recip-cross">{cross}</p>
-      {due ? <p className="fb-recip-due">Due {showDay(due)}</p> : null}
+      {cross ? <span className="fb-recip-cross">{cross.replace(/^Carrying:\s*/, "")}</span> : null}
+      {cross && due ? <span className="fb-recip-due">Due {showDay(due)}</span> : null}
     </div>
   );
 }
@@ -30,50 +42,26 @@ export function FoalingRecipBanner({ stay }: { stay: FoalingStay }) {
 export function FoalingRecipActions({
   stay,
   canCheckInRecip,
-  busy,
   onEdit,
   onMark,
-  onUndo,
 }: {
   stay: FoalingStay;
   canCheckInRecip: boolean;
-  busy: boolean;
   onEdit: () => void;
   onMark: () => void;
-  onUndo: () => Promise<void>;
 }) {
-  const confirm = useConfirm();
   if (!canCheckInRecip) return null;
   if (stay.isRecip) {
+    if (!recipHasActiveCross(stay)) return null;
     return (
-      <div className="fb-recip-actions">
-        <button type="button" className="rp-btn" onClick={onEdit}>
-          Edit the foal she is carrying
-        </button>
-        <button
-          type="button"
-          className="rp-btn"
-          disabled={busy}
-          onClick={() => {
-            void (async () => {
-              const ok = await confirm({
-                title: `Stop listing ${stay.horseName} as a recip?`,
-                message: "She stays on foaling board. The foal she is carrying will no longer show on this card.",
-                confirmLabel: "Undo recip",
-                tone: "danger",
-              });
-              if (ok) await onUndo();
-            })();
-          }}
-        >
-          Undo recip
-        </button>
-      </div>
+      <button type="button" className="rp-btn" onClick={onEdit}>
+        Edit foal details
+      </button>
     );
   }
   return (
     <button type="button" className="rp-btn" onClick={onMark}>
-      Mark as a recip carrying a foal
+      Mark as recip
     </button>
   );
 }
@@ -84,23 +72,27 @@ export function FoalingRecipEditSheet({
   busy,
   onClose,
   onSave,
+  onUndo,
 }: {
   stay: FoalingStay;
   donorMares: DonorMareChoice[];
   busy: boolean;
   onClose: () => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
+  onUndo: () => Promise<void>;
 }) {
+  const confirm = useConfirm();
   const [cross, setCross] = useState<RecipCrossDraft>(emptyRecipCross(stay.carrying));
   const [error, setError] = useState("");
 
   return (
-    <ReproSheet title={`Edit the foal ${stay.horseName} is carrying`} onClose={onClose} wide>
+    <ReproSheet title={`Edit foal details for ${stay.horseName}`} onClose={onClose} wide>
       <p className="fb-help">Change the sire, donor mare, or the date you know. Dates you leave alone stay as they are.</p>
       <FoalingRecipFields
         draft={cross}
         donorMares={donorMares}
         excludeHorseId={stay.memberHorseId}
+        showClinic={false}
         onChange={setCross}
       />
       {error ? <p role="alert">{error}</p> : null}
@@ -118,13 +110,31 @@ export function FoalingRecipEditSheet({
             }
             setError("");
             void onSave(recipPatchPayload(cross, stay.carrying)).catch((reason) =>
-              setError(reproError(reason, "The foal she is carrying couldn't be saved just now.")),
+              setError(reproError(reason, "The foal details couldn't be saved just now.")),
             );
           }}
         >
           Save foal details
         </button>
       </div>
+      <button
+        type="button"
+        className="rp-btn"
+        disabled={busy}
+        onClick={() => {
+          void (async () => {
+            const ok = await confirm({
+              title: `Mark ${stay.horseName} as not a recip?`,
+              message: "Stayblz will clear the donor and transfer details and keep the pregnancy as her own.",
+              confirmLabel: "Not a recip",
+              tone: "danger",
+            });
+            if (ok) await onUndo();
+          })();
+        }}
+      >
+        Not a recip
+      </button>
     </ReproSheet>
   );
 }

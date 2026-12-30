@@ -8,21 +8,23 @@ import {
   type RecipDateKind,
 } from "./foalingRecipRules";
 
-const DATE_CHOICES: Array<{ id: RecipDateKind; label: string; hint: string }> = [
-  { id: "due", label: "Due date", hint: "I know when she is due" },
-  { id: "bred", label: "Breeding date", hint: "I know when the donor was bred" },
-  { id: "transfer", label: "Transfer date", hint: "I know when the embryo went in" },
+const DATE_CHOICES: Array<{ id: RecipDateKind; label: string }> = [
+  { id: "due", label: "Due" },
+  { id: "bred", label: "Bred" },
+  { id: "transfer", label: "Transferred" },
 ];
 
 export default function FoalingRecipFields({
   draft,
   donorMares,
   excludeHorseId,
+  showClinic = true,
   onChange,
 }: {
   draft: RecipCrossDraft;
   donorMares: DonorMareChoice[];
   excludeHorseId?: string | null;
+  showClinic?: boolean;
   onChange: (next: RecipCrossDraft) => void;
 }) {
   const due = dueFromRecipDate(draft.dateKind, draft.dateValue);
@@ -31,12 +33,12 @@ export default function FoalingRecipFields({
 
   return (
     <div className="fb-recip-fields">
-      <p className="fb-help">Tell us which foal she is carrying. Type any sire or donor name.</p>
       <StallionPicker
         id="fb-recip-sire"
         label="Sire"
         stallionId={draft.stallionId}
         stallionName={draft.sireName}
+        hideHint
         onChange={({ stallionId, stallionName }) => onChange({ ...draft, stallionId, sireName: stallionName })}
       />
       <DonorMarePicker
@@ -45,20 +47,20 @@ export default function FoalingRecipFields({
         donorMareName={draft.donorMareName}
         mares={donorMares}
         excludeHorseId={excludeHorseId}
+        hideHint
         onChange={({ donorHorseId, donorMareName }) => onChange({ ...draft, donorHorseId, donorMareName })}
       />
       <div className="rp-field">
         <span className="fb-recip-date-label" id="fb-recip-date-kind">Which date do you know?</span>
-        <div className="fb-choice" role="group" aria-labelledby="fb-recip-date-kind">
+        <div className="fb-recip-dates" role="group" aria-labelledby="fb-recip-date-kind">
           {DATE_CHOICES.map((choice) => (
             <button
               key={choice.id}
               type="button"
-              className={`rp-btn${draft.dateKind === choice.id ? " is-primary" : ""}`}
+              className={`rp-chip${draft.dateKind === choice.id ? " is-on" : ""}`}
               onClick={() => onChange({ ...draft, dateKind: choice.id })}
             >
               {choice.label}
-              <small>{choice.hint}</small>
             </button>
           ))}
         </div>
@@ -73,15 +75,17 @@ export default function FoalingRecipFields({
         />
       </div>
       {due && draft.dateKind !== "due" ? <p className="fb-preview">Due about {showDay(due)}.</p> : null}
-      <div className="rp-field">
-        <label htmlFor="fb-recip-clinic">ET clinic (optional)</label>
-        <input
-          id="fb-recip-clinic"
-          value={draft.providerName}
-          onChange={(e) => onChange({ ...draft, providerName: e.target.value })}
-          placeholder="Clinic that did the transfer"
-        />
-      </div>
+      {showClinic ? (
+        <div className="rp-field">
+          <label htmlFor="fb-recip-clinic">ET clinic (optional)</label>
+          <input
+            id="fb-recip-clinic"
+            value={draft.providerName}
+            onChange={(e) => onChange({ ...draft, providerName: e.target.value })}
+            placeholder="Clinic that did the transfer"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
