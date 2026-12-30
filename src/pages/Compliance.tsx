@@ -8,10 +8,11 @@ import BackButton from "../components/ui/BackButton";
 import {
   COMPLIANCE_UPDATED,
   SUPPORT_EMAIL,
-  deleteAccount,
+  deleteAccountSections,
   support,
   type ComplianceSection,
 } from "../content/compliance";
+import { useFeatures } from "../features/flags";
 import "./landing.css";
 import "./faq.css";
 import "./legal.css";
@@ -28,7 +29,7 @@ const pages: Record<
     intro:
       "How to ask Stayblz LLC to delete a Stayblz account and the personal data that goes with it. You do not need to sign in to read this page.",
     skip: "Skip to account deletion",
-    sections: deleteAccount,
+    sections: deleteAccountSections(false),
     mainId: "delete-account-main",
   },
   support: {
@@ -55,7 +56,17 @@ function withEmailLinks(text: string): ReactNode {
 export default function Compliance({ kind }: { kind: ComplianceKind }) {
   const pageRef = usePublicMotion();
   const { user } = useAuth();
-  const page = pages[kind];
+  const flags = useFeatures();
+  const page =
+    kind === "delete-account"
+      ? {
+          ...pages[kind],
+          intro: flags.accountDeletion
+            ? "How to delete a Stayblz account and the personal data that goes with it. You do not need to sign in to read this page."
+            : pages[kind].intro,
+          sections: deleteAccountSections(flags.accountDeletion),
+        }
+      : pages[kind];
   const { hash } = useLocation();
   useEffect(() => {
     if (!hash) return;

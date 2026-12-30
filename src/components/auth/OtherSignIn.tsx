@@ -8,6 +8,8 @@ import type { User } from "../../types";
 import { googleButtonWidth } from "./googleButton";
 import { loadAuthProviders, loadGoogleClientId, loadGoogleIdentity } from "./providers";
 import { deviceSignInLabel, platformPasskeyReady, signInWithPasskey } from "./webauthn";
+import { signInWithApple } from "../../lib/appleSignIn";
+import { TERMS_VERSION as APPLE_TERMS } from "../../content/legal";
 
 type Props = {
   mode: "login" | "signup";
@@ -43,6 +45,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
   const [google, setGoogle] = useState(false);
   const [clientId, setClientId] = useState("");
   const [passkeys, setPasskeys] = useState(false);
+  const [apple, setApple] = useState(false);
   const [support, setSupport] = useState<"pending" | "ready" | "none">("pending");
   const [ready, setReady] = useState(false);
   const [googleProblem, setGoogleProblem] = useState("");
@@ -62,6 +65,7 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
     loadAuthProviders().then(async (next) => {
       if (!live) return;
       setPasskeys(next.passkeys);
+      setApple(next.apple);
       if (next.passkeys) setSupport((await platformPasskeyReady()) ? "ready" : "none");
       if (next.google) {
         const id = await loadGoogleClientId();
@@ -230,12 +234,39 @@ export default function OtherSignIn({ mode, remember, agreed, firstName, lastNam
 
   if (!ready) return null;
   const showPasskey = mode === "login" && passkeys;
-  if (!google && !showPasskey) return null;
+  if (!google && !showPasskey && !apple) return null;
   const held = busy || pending !== "";
 
   return (
     <div className="au-alt">
       <p className="au-alt-kicker">Other ways</p>
+      {apple && !finish && (
+        <button
+          type="button"
+          className="au-passkey"
+          disabled={held}
+          onClick={() => {
+            if (lock.current) return;
+            lock.current = true;
+            onBusy(true);
+            onError("");
+            void signInWithApple({
+              remember,
+              ...(mode === "signup" && agreed
+                ? { acceptTerms: true, ageConfirmed: true, termsVersion: APPLE_TERMS, firstName, lastName }
+                : {}),
+            })
+              .then((answer) => onSignedIn(answer.user))
+              .catch((reason) => onError(reason instanceof Error ? reason.message : "Sign in with Apple didn't finish."))
+              .finally(() => {
+                lock.current = false;
+                onBusy(false);
+              });
+          }}
+        >
+          Sign in with Apple
+        </button>
+      )}
       {google && !finish && <div className="au-google-slot" ref={googleSlot} />}
       {googleProblem ? <p className="au-alt-note" role="alert">{googleProblem}</p> : null}
       {finish && (

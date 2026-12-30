@@ -23,6 +23,7 @@ import { parsePedigreeFromText } from "../../share/marketplaceShare";
 import { PlayIcon } from "./ListingMedia";
 import FeatureListing from "../billing/FeatureListing";
 import MarketDisclaimer from "./MarketDisclaimer";
+import ReportButton from "../safety/ReportButton";
 import FacebookSharePack from "./FacebookSharePack";
 import "./marketplace-media.css";
 
@@ -247,6 +248,7 @@ export default function ListingDetails({
             {l.mine ? "Listed by you" : <>Listed by <b>{l.sellerName}</b></>}
           </p>
           {!l.mine && !state.error && <MessageSeller listing={l} />}
+          {!l.mine && !state.error && <ReportButton targetType="listing" targetId={l.id} />}
           <button type="button" className="btn btn-quiet mkm-edit" onClick={() => setShareOpen(true)}>
             Share to Facebook
           </button>

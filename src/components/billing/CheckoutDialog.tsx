@@ -10,6 +10,7 @@ import { testTag, useProcessor } from "./processor/processor";
 import { billingApi, dateText, money, newKey, per, unknownOutcome, type CatalogItem, type Overview } from "./billingApi";
 import { ApiError } from "../../api";
 import { runPaidAction } from "./PaymentMethodRequired";
+import { buyAppleProduct, usesApplePurchases } from "../../lib/appleIap";
 import "./billing.css";
 
 type Done = { kind: "plan" | "product"; message: string; receiptId?: string | null };
@@ -77,7 +78,23 @@ export default function CheckoutDialog({
   }
 
   async function pay() {
-    if (!choice || busy) return;
+    if (busy) return;
+    if (usesApplePurchases()) {
+      setError("");
+      setBusy(true);
+      try {
+        const targetId = target?.listingId || target?.stallionId || "";
+        await buyAppleProduct(item.id, targetId);
+        setDone({ kind: plan ? "plan" : "product", message: "Apple confirmed the purchase. Your Stayblz access is updated." });
+        onDone?.();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "The App Store purchase didn't finish.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (!choice) return;
     setError("");
     setErrorField(undefined);
     setBusy(true);
@@ -158,7 +175,7 @@ export default function CheckoutDialog({
             void pay();
           }}
         >
-          <TestModeNotice compact />
+          {usesApplePurchases() ? <p className="bl-muted">This purchase is billed by Apple. Restore purchases from Billing if you already bought it.</p> : <TestModeNotice compact />}
           <div className="bl-summary">
             <div>
               <strong>{item.name}</strong>
@@ -203,7 +220,7 @@ export default function CheckoutDialog({
                 Try again
               </button>
             </p>
-          ) : !overview || !choice ? (
+          ) : usesApplePurchases() ? null : !overview || !choice ? (
             <p role="status" className="bl-muted">
               Loading your cards…
             </p>
@@ -227,8 +244,8 @@ export default function CheckoutDialog({
             <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={busy || !choice}>
-              {busy ? "Paying…" : plan ? (trial ? "Start free trial" : `Pay ${money(first)} and subscribe`) : `Pay ${money(item.amount)}`}
+            <button type="submit" className="btn btn-primary" disabled={busy || (!usesApplePurchases() && !choice)}>
+              {busy ? "Paying…" : usesApplePurchases() ? "Buy with Apple" : plan ? (trial ? "Start free trial" : `Pay ${money(first)} and subscribe`) : `Pay ${money(item.amount)}`}
             </button>
           </div>
         </form>
