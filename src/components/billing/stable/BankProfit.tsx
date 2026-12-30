@@ -65,6 +65,30 @@ function bounds(id: string, custom: { from: string; to: string }) {
 
 const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
+/** Exact backend sentence, including the ASCII apostrophe in "isn't". */
+const BANK_LINK_UNAVAILABLE = "Bank linking isn't available right now.";
+
+function isBookkeepingUnavailable(reason: unknown) {
+  return reason instanceof Error && reason.message === BANK_LINK_UNAVAILABLE;
+}
+
+function BookkeepingIntro({ unavailable }: { unavailable: boolean }) {
+  if (unavailable) {
+    return (
+      <section className="bl-card gx-glass bn-intro" role="status">
+        <h2>Expense tracking is coming soon</h2>
+        <p>You'll be able to track barn expenses and see your profit here. This doesn't affect getting paid or sending money to your bank.</p>
+        <Link className="btn btn-quiet" to="/workspace/billing/payouts">Go to Payouts</Link>
+      </section>
+    );
+  }
+  return (
+    <p className="bn-payout-hint">
+      Looking to send money to your bank? <Link to="/workspace/billing/payouts">Go to Payouts</Link>
+    </p>
+  );
+}
+
 function categoryOptions(categories: Category[], includeAll: boolean) {
   const grouped = (kind: Category["kind"], group: string) =>
     categories.filter((row) => row.kind === kind).map((row) => ({ value: row.id, label: row.label, group }));
@@ -92,10 +116,22 @@ export default function BankProfit() {
   const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("month");
   const [custom, setCustom] = useState({ from: iso(new Date()), to: iso(new Date()) });
   const [error, setError] = useState("");
+  const [unavailable, setUnavailable] = useState(false);
+  const [booksLoaded, setBooksLoaded] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [token, setToken] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const paid = usePaidFeature("bank_link");
   const span = bounds(range, custom);
+
+  function noteFailure(reason: unknown, fallback: string) {
+    if (isBookkeepingUnavailable(reason)) {
+      setUnavailable(true);
+      setError("");
+      return;
+    }
+    setError(reason instanceof Error ? reason.message : fallback);
+  }
 
   async function loadAccounts() {
     const body = await stableApi.get<{ categories: Category[]; items: Item[]; accounts: Account[]; horses: Horse[]; loginRequired: boolean }>("/api/workspace/billing/bank/accounts");
@@ -124,12 +160,24 @@ export default function BankProfit() {
   useEffect(() => {
     let gone = false;
     setError("");
-    Promise.all([loadAccounts(), loadTxns(), loadProfit()]).catch((reason) => {
-      if (!gone) setError(reason instanceof Error ? reason.message : "The bank couldn't be loaded.");
+    Promise.all([loadAccounts(), loadTxns(), loadProfit()]).then(() => {
+      if (gone) return;
+      setBooksLoaded(true);
+      setUnavailable(false);
+    }).catch((reason) => {
+      if (gone) return;
+      setBooksLoaded(false);
+      if (isBookkeepingUnavailable(reason)) {
+        setUnavailable(true);
+        setError("");
+        return;
+      }
+      setUnavailable(false);
+      setError(reason instanceof Error ? reason.message : "Expenses and profit couldn't be loaded.");
     });
     return () => { gone = true; };
     // span and filters are the load key
-  }, [active?.id, query, category, span.from, span.to]);
+  }, [active?.id, query, category, span.from, span.to, reloadTick]);
 
   const { open, ready } = usePlaidLink({
     token,
@@ -138,7 +186,7 @@ export default function BankProfit() {
         publicToken,
         institutionName: meta.institution?.name ?? "",
         consentAccepted: true,
-      }).then(() => loadAccounts()).catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."));
+      }).then(() => loadAccounts()).catch((reason) => noteFailure(reason, "The bank didn't connect."));
     },
   });
 
@@ -156,7 +204,7 @@ export default function BankProfit() {
       const body = await runPaidAction(() => stableApi.post<{ linkToken: string }>("/api/workspace/billing/bank/link-token", { consentAccepted: true }));
       setToken(body.linkToken);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The bank couldn't be connected.");
+      noteFailure(reason, "The bank couldn't be connected.");
     }
   }
 
@@ -167,20 +215,30 @@ export default function BankProfit() {
 
   return (
     <div className="bn-page">
-      {loginRequired ? (
+      <BookkeepingIntro unavailable={unavailable} />
+      {loginRequired && !unavailable ? (
         <section className="bl-card gx-glass bn-relink" role="status">
           <h2>Reconnect your bank</h2>
           <p>The bank needs you to sign in again before new transactions can sync.</p>
           <ConsentLine checked={consent} onChange={setConsent} />
-          <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."))}>
+          <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => noteFailure(reason, "The bank didn't connect."))}>
             Re-link
           </button>
         </section>
       ) : null}
-      {error ? <p className="bl-error" role="alert">{error}</p> : null}
+      {error ? (
+        <div className="bl-card gx-glass" role="alert">
+          <p className="bl-error">{error}</p>
+          <button type="button" className="btn btn-primary" onClick={() => setReloadTick((tick) => tick + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+      {(booksLoaded || (!error && !unavailable)) && !(unavailable && accounts.length === 0) ? (
+      <>
       <section className="bl-card gx-glass">
         <h2>Bank accounts</h2>
-        {accounts.length === 0 ? (
+        {accounts.length === 0 && !unavailable ? (
           <>
             <p>Link your bank to see income, expenses, and profit for this stable.</p>
             <p className="bn-trust">Read-only access. Unlink anytime. Stayblz never moves money from this screen.</p>
@@ -194,7 +252,7 @@ export default function BankProfit() {
                 </button>
               </p>
             ) : null}
-            <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => setError(reason instanceof Error ? reason.message : "The bank didn't connect."))}>
+            <button type="button" className="btn btn-primary" disabled={!consent} onClick={() => void beginLink().catch((reason) => noteFailure(reason, "The bank didn't connect."))}>
               Link your bank
             </button>
           </>
@@ -303,6 +361,8 @@ export default function BankProfit() {
           Download CSV
         </button>
       </section>
+      </>
+      ) : null}
     </div>
   );
 }
