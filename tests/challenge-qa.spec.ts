@@ -27,7 +27,9 @@ test("challenge pages keep the v2 80/20 split, QH and TB, and Founding 50 withou
   await expect(page.getByText("80% Bonus Pool · 20% Admin Reserve")).toBeVisible();
   await expect(page.getByText("70% Bonus Pool")).toHaveCount(0);
   await expect(page.getByText("70/30")).toHaveCount(0);
-  await expect(page.getByText(/Quarter Horses and Thoroughbreds/)).toBeVisible();
+  await expect(page.getByText(/Quarter Horse and Thoroughbred programs run separately/)).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Quarter Horses" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Thoroughbreds" })).toBeVisible();
   await expect(page.getByText("42 / 50", { exact: true })).toBeVisible();
   await expect(page.getByText(/first 50 slots lock the renewal rate/).first()).toBeVisible();
   await expect(page.getByText(/enrollment stays open/).first()).toBeVisible();
@@ -36,7 +38,8 @@ test("challenge pages keep the v2 80/20 split, QH and TB, and Founding 50 withou
   await page.goto("/challenge/nominate");
   await expect(page.getByRole("heading", { name: "Nominate a horse" })).toBeVisible();
   await expect(page.getByText("80% Bonus Pool · 20% Admin Reserve")).toBeVisible();
-  await expect(page.getByText(/Quarter Horses and Thoroughbreds/)).toBeVisible();
+  await expect(page.getByText(/program follows the stallion's breed/)).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Quarter Horses" })).toBeVisible();
   await expect(page.getByText("70% Bonus Pool")).toHaveCount(0);
   await page.goto("/challenge/nominate?role=stallion");
   await expect(page.getByText(/first 50 slots lock the renewal rate/)).toBeVisible();
@@ -45,7 +48,8 @@ test("challenge pages keep the v2 80/20 split, QH and TB, and Founding 50 withou
   await page.goto("/challenge/payouts");
   await expect(page.getByRole("heading", { name: "Payout ledger" })).toBeVisible();
   await expect(page.getByText("80% Bonus Pool · 20% Admin Reserve")).toBeVisible();
-  await expect(page.getByText(/Quarter Horses and Thoroughbreds share this ledger/)).toBeVisible();
+  await expect(page.getByText(/This ledger is for the Quarter Horse program only/)).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Thoroughbreds" })).toBeVisible();
   await expect(page.getByText(/Founding 50 slots lock the renewal rate/)).toBeVisible();
   await expect(page.getByText(/stallion enrollment stays open past that wave/)).toBeVisible();
   await expect(page.getByText("70% Bonus Pool")).toHaveCount(0);

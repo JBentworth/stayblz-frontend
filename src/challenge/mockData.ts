@@ -19,6 +19,7 @@ import type {
   YearPoolSummary,
 } from "./types";
 import { CHALLENGE_DIVISIONS, YTD_PERIOD, isYtdPeriod } from "./types";
+import type { ChallengeBreed } from "./types";
 
 type Track = { code: string; name: string };
 
@@ -711,11 +712,21 @@ const QUARTER_GROSS: Record<string, number> = {
   "2026-Q4": GROSS_INFLOWS,
 };
 
-function poolForQuarter(quarter: string): { grossInflows: number; bonusPool: number; adminReserve: number } {
-  const grossInflows = QUARTER_GROSS[quarter] ?? GROSS_INFLOWS;
+function poolForQuarter(quarter: string, breed: ChallengeBreed = "QH"): { grossInflows: number; bonusPool: number; adminReserve: number } {
+  const qhGross = QUARTER_GROSS[quarter] ?? GROSS_INFLOWS;
+  const grossInflows = breed === "TB" ? Math.round(qhGross * 0.35) : qhGross;
   const split = mockPoolSplit();
   const bonusPool = Math.round(grossInflows * (split.pursePoolSplit / 100));
   return { grossInflows, bonusPool, adminReserve: grossInflows - bonusPool };
+}
+
+function mockBreedHorseCount(breed: ChallengeBreed): number {
+  return SEEDS.filter((seed) => seedBreed(seed) === breed).length;
+}
+
+function mockBreedSlots(breed: ChallengeBreed): number {
+  if (mockStallionsAreEmpty()) return 0;
+  return breed === "TB" ? 8 : 42;
 }
 
 function quarterIsClosed(quarter: string, now = new Date()): boolean {
@@ -735,19 +746,20 @@ function quarterBounds(quarter: string): { start: string; end: string } {
   };
 }
 
-export function mockPoolSummary(now = new Date(), quarter = mockActiveQuarter(now)): PoolSummary {
+export function mockPoolSummary(now = new Date(), quarter = mockActiveQuarter(now), breed: ChallengeBreed = "QH"): PoolSummary {
   const resolved = isYtdPeriod(quarter) ? mockActiveQuarter(now) : quarter;
   const bounds = quarterBounds(resolved);
   const closes = quarterCloseDate(resolved);
-  const money = poolForQuarter(resolved);
+  const money = poolForQuarter(resolved, breed);
   return {
+    breed,
     quarter: resolved,
     grossInflows: money.grossInflows,
     bonusPool: money.bonusPool,
     adminReserve: money.adminReserve,
     pursePoolSplit: mockPoolSplit().pursePoolSplit,
     adminReserveSplit: mockPoolSplit().adminReserveSplit,
-    activeStallionSlots: mockStallionsAreEmpty() ? 0 : 42,
+    activeStallionSlots: mockBreedSlots(breed),
     maxStallionSlots: 50,
     daysRemaining: daysRemaining(closes, now),
     quarterStartsOn: bounds.start,
@@ -755,14 +767,14 @@ export function mockPoolSummary(now = new Date(), quarter = mockActiveQuarter(no
   };
 }
 
-export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): YearPoolSummary {
+export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD, breed: ChallengeBreed = "QH"): YearPoolSummary {
   const currentQuarter = mockActiveQuarter(now);
   const year = yearFromQuarter(currentQuarter);
   const quarters = quartersInYear(year, quarterNumber(currentQuarter));
   const included = isYtdPeriod(period) ? quarters : [period];
   const ytd = quarters.reduce(
     (sum, quarter) => {
-      const pool = poolForQuarter(quarter);
+      const pool = poolForQuarter(quarter, breed);
       const closed = quarterIsClosed(quarter, now);
       return {
         gross: sum.gross + pool.grossInflows,
@@ -773,8 +785,9 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
     },
     { gross: 0, bonus: 0, paid: 0, projected: 0 },
   );
-  const current = mockPoolSummary(now, currentQuarter);
+  const current = mockPoolSummary(now, currentQuarter, breed);
   return {
+    breed,
     year,
     period: isYtdPeriod(period) ? YTD_PERIOD : period,
     ytdGrossInflows: ytd.gross,
@@ -785,7 +798,7 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
     currentQuarterBonusPool: current.bonusPool,
     currentQuarterGrossInflows: current.grossInflows,
     currentQuarterAdminReserve: current.adminReserve,
-    activeNominatedHorses: mockSeasonIsEmpty() ? 0 : SEEDS.length,
+    activeNominatedHorses: mockSeasonIsEmpty() ? 0 : mockBreedHorseCount(breed),
     activeStallionSlots: current.activeStallionSlots,
     maxStallionSlots: current.maxStallionSlots,
     daysRemaining: current.daysRemaining,
@@ -803,8 +816,9 @@ export function mockYearPoolSummary(now = new Date(), period = YTD_PERIOD): Year
 }
 
 function boardForQuarter(division: ChallengeDivision, quarter: string, now = new Date(), breed?: "all" | "QH" | "TB"): LeaderboardResponse {
-  const pool = poolForQuarter(quarter);
-  if (mockSeasonIsEmpty() || mockDivisionIsEmpty(division)) return { quarter, division, bonusPool: pool.bonusPool, horses: [] };
+  const poolBreed = breed === "TB" ? "TB" : "QH";
+  const pool = poolForQuarter(quarter, poolBreed);
+  if (mockSeasonIsEmpty() || mockDivisionIsEmpty(division)) return { breed: poolBreed, quarter, division, bonusPool: pool.bonusPool, horses: [] };
   const rows = standingsFor(division, quarter, breed);
   const divisionPool = pool.bonusPool / CHALLENGE_DIVISIONS.length;
   const earned = quarterIsClosed(quarter, now);
@@ -814,7 +828,7 @@ function boardForQuarter(division: ChallengeDivision, quarter: string, now = new
     const tenthPoints = rows[9]?.points ?? rows[rows.length - 1]?.points ?? 0;
     return toLeaderboardHorse(row, rank, tenthPoints, nextPoints, divisionPool, earned);
   });
-  return { quarter, division, bonusPool: pool.bonusPool, horses: horses.slice(0, 50) };
+  return { breed: poolBreed, quarter, division, bonusPool: pool.bonusPool, horses: horses.slice(0, 50) };
 }
 
 export function mockLeaderboard(
@@ -830,8 +844,9 @@ export function mockLeaderboard(
     const horses = mockSeasonIsEmpty()
       ? []
       : aggregateHorseBoards(quarters.map((item) => boardForQuarter(division, item, now, breed).horses));
-    const ytdPool = quarters.reduce((sum, item) => sum + poolForQuarter(item).bonusPool, 0);
-    return { quarter: YTD_PERIOD, division, bonusPool: ytdPool, horses: horses.slice(0, 50) };
+    const poolBreed = breed === "TB" ? "TB" : "QH";
+    const ytdPool = quarters.reduce((sum, item) => sum + poolForQuarter(item, poolBreed).bonusPool, 0);
+    return { breed: poolBreed, quarter: YTD_PERIOD, division, bonusPool: ytdPool, horses: horses.slice(0, 50) };
   }
   return boardForQuarter(division, quarter, now, breed);
 }

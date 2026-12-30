@@ -5,8 +5,11 @@ import { foundingStallionSlots, foundingWaveCopy, stallionsAreUncapped } from ".
 import { poolSplitCopy } from "./poolSplit";
 import MaresBredCalculator from "./MaresBredCalculator";
 import { PICKER_SEARCH_THRESHOLD, ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, filterBarnPicks, mergeBarnPicks, pickerFoaledLabel, type BarnPickHorse } from "./barnHorses";
+import ChallengeBreedToggle from "./ChallengeBreedToggle";
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
 import ChallengeSubnav from "./ChallengeSubnav";
+import { PROGRAM_BREED_NAMES } from "./breed";
+import { useChallengeBreed } from "./useChallengeBreed";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
 import { challengeUsesMock } from "./config";
 import { money } from "./format";
@@ -43,7 +46,8 @@ export default function NominationPage() {
   const [horseId, setHorseId] = useState("");
   const [horseName, setHorseName] = useState("");
   const [horseSex, setHorseSex] = useState("");
-  const [breed, setBreed] = useState<ChallengeBreed>("QH");
+  const [lockedBreed, setLockedBreed] = useState<ChallengeBreed | null>(null);
+  const { breed, setBreed, locked } = useChallengeBreed(lockedBreed);
   const [sireName, setSireName] = useState("");
   const [sireSlotId, setSireSlotId] = useState("");
   const [damName, setDamName] = useState("");
@@ -82,7 +86,6 @@ export default function NominationPage() {
     setHorseId(horse.horseId);
     setHorseName(horse.horseName);
     setHorseSex(horse.sex);
-    if (isChallengeBreed(horse.breed)) setBreed(horse.breed);
     setSireName(horse.sireName);
     setDamName(horse.damName);
     setFoalYear(horse.foalYear ?? 2026);
@@ -90,27 +93,29 @@ export default function NominationPage() {
     const catalogHorse = matchCatalogHorse(nextCatalog, horse.horseId, horse.horseName);
     setRegistrationNumber(catalogHorse?.registrationNumber ?? "");
     setPendingPapers(!catalogHorse?.registrationNumber);
-    const slot = matchCatalogSlot(nextCatalog, null, horse.sireName) ?? nextCatalog?.slots[0] ?? null;
+    const slot = matchCatalogSlot(nextCatalog, null, horse.sireName);
     setSireSlotId(slot?.sireSlotId ?? "");
+    if (slot) {
+      setBreed(slot.breed);
+      setLockedBreed(slot.breed);
+    } else if (isChallengeBreed(horse.breed)) {
+      setBreed(horse.breed);
+    }
   };
 
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      fetchSlotScarcity(controller.signal),
-      fetchChallengeConfig(controller.signal),
       fetchNominationCatalog(controller.signal),
       fetchMySignatures(controller.signal),
       fetchBarnHorses(controller.signal).catch(() => []),
     ])
-      .then(([nextSlots, nextConfig, nextCatalog, nextSignatures, nextBarn]) => {
+      .then(([nextCatalog, nextSignatures, nextBarn]) => {
         const existing = nextSignatures.signatures.find((row) =>
           query.kind === "stallion_slot" ? row.documentType === "stallion_enrollment" : row.documentType === "nomination_agreement",
         );
         if (existing) setSignature(existing);
         if (controller.signal.aborted) return;
-        setSlots(nextSlots);
-        setConfig(nextConfig);
         setCatalog(nextCatalog);
         const nextPicks = mergeBarnPicks(nextBarn, nextCatalog);
         setBarnHorses(nextPicks);
@@ -126,6 +131,12 @@ export default function NominationPage() {
             setSireSlotId(slot.sireSlotId);
             if (!query.stallionName) setStallionName(slot.stallionName);
             if (slot.equibaseSireId) setEquibaseSireId(slot.equibaseSireId);
+            setBreed(slot.breed);
+            setLockedBreed(slot.breed);
+          } else if (query.stallionName) {
+            setLockedBreed(breed);
+          } else {
+            setLockedBreed(null);
           }
           setStep(1);
           return;
@@ -143,8 +154,12 @@ export default function NominationPage() {
           }
           setHorseId("");
           setQueryNote("This horse is not in your current nomination list. Choose a horse below, or add it to My horses first.");
-          const slot = matchCatalogSlot(nextCatalog, query.sireSlotId) ?? nextCatalog.slots[0] ?? null;
-          if (slot) setSireSlotId(slot.sireSlotId);
+          const slot = matchCatalogSlot(nextCatalog, query.sireSlotId);
+          if (slot) {
+            setSireSlotId(slot.sireSlotId);
+            setBreed(slot.breed);
+            setLockedBreed(slot.breed);
+          }
           setKind("offspring");
           setStep(1);
           return;
@@ -171,9 +186,12 @@ export default function NominationPage() {
           setKind("offspring");
           setStep(1);
         }
-        const slot =
-          matchCatalogSlot(nextCatalog, query.sireSlotId, requested?.sireName) ?? nextCatalog.slots[0] ?? null;
-        if (slot) setSireSlotId(slot.sireSlotId);
+        const slot = matchCatalogSlot(nextCatalog, query.sireSlotId, requested?.sireName);
+        if (slot) {
+          setSireSlotId(slot.sireSlotId);
+          setBreed(slot.breed);
+          setLockedBreed(slot.breed);
+        }
         if (query.kind === "offspring") {
           setKind("offspring");
           setStep(1);
@@ -185,6 +203,21 @@ export default function NominationPage() {
       });
     return () => controller.abort();
   }, [query.horseId, query.kind, query.sireSlotId, query.stallionName]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([fetchSlotScarcity(controller.signal, breed), fetchChallengeConfig(controller.signal, breed)])
+      .then(([nextSlots, nextConfig]) => {
+        if (controller.signal.aborted) return;
+        setSlots(nextSlots);
+        setConfig(nextConfig);
+      })
+      .catch((reason) => {
+        if (isAbortError(reason, controller.signal)) return;
+        setError(reason instanceof Error ? reason.message : "Nomination could not be opened.");
+      });
+    return () => controller.abort();
+  }, [breed]);
 
   const selectedHorse = catalog?.horses.find((horse) => horse.horseId === horseId) ?? null;
   const selectedPick = picks.find((horse) => horse.horseId === horseId) ?? null;
@@ -209,7 +242,7 @@ export default function NominationPage() {
   useEffect(() => {
     if (kind !== "stallion_slot") return;
     const controller = new AbortController();
-    fetchPricingQuote(maresBred, controller.signal)
+    fetchPricingQuote(maresBred, controller.signal, breed)
       .then((next) => {
         if (!controller.signal.aborted) setQuote(next);
       })
@@ -218,7 +251,7 @@ export default function NominationPage() {
         setQuote(null);
       });
     return () => controller.abort();
-  }, [kind, maresBred, filledSlots]);
+  }, [kind, maresBred, filledSlots, breed]);
 
   const pickHorse = (id: string) => {
     const pick = picks.find((horse) => horse.horseId === id);
@@ -237,6 +270,12 @@ export default function NominationPage() {
     setAgeCategory(horse.ageCategory ?? (horse.foalYear ? ageCategoryFromFoalYear(horse.foalYear) : ""));
     setRegistrationNumber(horse.registrationNumber ?? "");
     setPendingPapers(!horse.registrationNumber);
+    const slot = matchCatalogSlot(catalog, null, horse.sireName);
+    if (slot) {
+      setSireSlotId(slot.sireSlotId);
+      setBreed(slot.breed);
+      setLockedBreed(slot.breed);
+    }
   };
 
   const switchToStallion = () => {
@@ -360,6 +399,7 @@ export default function NominationPage() {
   };
 
   const horseEligible = selectedHorse ? selectedHorse.eligibleToNominate : Boolean(horseId && horseName);
+  const programSlots = (catalog?.slots ?? []).filter((slot) => slot.breed === breed);
   const offspringReady = Boolean(horseEligible && horseId && sireSlotId && damName && ageCategory && !noSiresEnrolled);
   const excludedStates = config?.excludedStates ?? [];
   const rulesVersion = config?.activeRulesVersion || "2026-v1";
@@ -384,11 +424,20 @@ export default function NominationPage() {
         <p className="sq-kicker">Stayblz Racing Challenge</p>
         <h1>{kind === "stallion_slot" ? "Enroll a stallion" : "Nominate a horse"}</h1>
         <p className="sq-lede">
-          Pick a horse from My horses, or enroll a stallion. Quarter Horses and Thoroughbreds can enter. Pending papers can still
-          enter the cart. {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}.
+          Pick a horse from My horses, or enroll a stallion. The program follows the stallion's breed, and offspring follow the
+          sire. Pending papers can still enter the cart. {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}.
         </p>
         {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-        <ChallengeSubnav />
+        <ChallengeSubnav breed={breed} />
+        <ChallengeBreedToggle
+          breed={breed}
+          onChange={(next) => {
+            setBreed(next);
+            setLockedBreed(null);
+          }}
+          locked={locked}
+          lockNote={`This nomination stays in the ${PROGRAM_BREED_NAMES[breed]} program because the stallion is ${PROGRAM_BREED_NAMES[breed]}.`}
+        />
       </header>
 
       <div className="sq-nominate-layout">
@@ -419,10 +468,24 @@ export default function NominationPage() {
         <section className="sq-panel">
           <h2>What are you nominating?</h2>
           <div className="sq-choice-row">
-            <button type="button" className={`sq-choice${kind === "offspring" ? " is-on" : ""}`} onClick={() => setKind("offspring")}>
+            <button
+              type="button"
+              className={`sq-choice${kind === "offspring" ? " is-on" : ""}`}
+              onClick={() => {
+                setKind("offspring");
+                setLockedBreed(sireSlotId ? lockedBreed : null);
+              }}
+            >
               Offspring nomination
             </button>
-            <button type="button" className={`sq-choice${kind === "stallion_slot" ? " is-on" : ""}`} onClick={() => setKind("stallion_slot")}>
+            <button
+              type="button"
+              className={`sq-choice${kind === "stallion_slot" ? " is-on" : ""}`}
+              onClick={() => {
+                setKind("stallion_slot");
+                setLockedBreed(stallionName.trim() ? breed : null);
+              }}
+            >
               Stallion slot · {money(liveQuote.amount)}
             </button>
           </div>
@@ -437,7 +500,16 @@ export default function NominationPage() {
           <h2>{kind === "stallion_slot" ? "Stallion slot application" : "Offspring details"}</h2>
           <label>
             Breed
-            <select value={breed} onChange={(event) => setBreed(event.target.value as ChallengeBreed)} aria-label="Breed">
+            <select
+              value={breed}
+              onChange={(event) => {
+                const next = event.target.value as ChallengeBreed;
+                setBreed(next);
+                if (kind === "offspring") setSireSlotId("");
+              }}
+              aria-label="Breed"
+              disabled={locked}
+            >
               <option value="QH">Quarter Horse (QH)</option>
               <option value="TB">Thoroughbred (TB)</option>
             </select>
@@ -446,7 +518,14 @@ export default function NominationPage() {
             <>
               <label>
                 Stallion name
-                <input value={stallionName} onChange={(event) => setStallionName(event.target.value)} />
+                <input
+                  value={stallionName}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setStallionName(next);
+                    setLockedBreed(next.trim() ? breed : null);
+                  }}
+                />
               </label>
               <label>
                 Equibase sire id (optional — we match automatically)
@@ -556,7 +635,7 @@ export default function NominationPage() {
                   setHorseName("");
                   setHorseSex("");
                   setSireName("");
-                  setBreed("QH");
+                  setLockedBreed(null);
                   setAgeCategory("");
                 }}
               >
@@ -594,9 +673,23 @@ export default function NominationPage() {
               ) : null}
               <label>
                 Sire slot
-                <select value={sireSlotId} onChange={(event) => setSireSlotId(event.target.value)} disabled={noSiresEnrolled}>
+                <select
+                  value={sireSlotId}
+                  onChange={(event) => {
+                    const nextId = event.target.value;
+                    setSireSlotId(nextId);
+                    const slot = (catalog?.slots ?? []).find((item) => item.sireSlotId === nextId || item.id === nextId);
+                    if (slot) {
+                      setBreed(slot.breed);
+                      setLockedBreed(slot.breed);
+                    } else {
+                      setLockedBreed(null);
+                    }
+                  }}
+                  disabled={noSiresEnrolled}
+                >
                   {!sireSlotId ? <option value="">Choose a sire slot</option> : null}
-                  {(catalog?.slots ?? []).map((slot) => (
+                  {programSlots.map((slot) => (
                     <option key={slot.sireSlotId} value={slot.sireSlotId}>
                       {slot.stallionName}
                     </option>
@@ -643,7 +736,14 @@ export default function NominationPage() {
             </>
           )}
           <div className="sq-choice-row">
-            <button type="button" className="sq-choice" onClick={() => setStep(0)}>
+            <button
+              type="button"
+              className="sq-choice"
+              onClick={() => {
+                setLockedBreed(null);
+                setStep(0);
+              }}
+            >
               Back
             </button>
             <button
@@ -661,6 +761,7 @@ export default function NominationPage() {
       {!nominatedHorse && step === 2 ? (
         <section className="sq-panel">
           <h2>Nomination cart</h2>
+          <p className="sq-pool-sub">Program {PROGRAM_BREED_NAMES[breed]} ({breed})</p>
           {kind === "stallion_slot" ? (
             <p>
               {liveQuote.waveLabel} stallion program slot {money(liveQuote.amount)}
@@ -802,6 +903,7 @@ export default function NominationPage() {
         ) : null}
         <div className="sq-panel">
           <h2>Live fee summary</h2>
+          <p className="sq-pool-sub">Program {PROGRAM_BREED_NAMES[breed]} ({breed})</p>
           <p>
             {kind === "stallion_slot"
               ? `${liveQuote.waveLabel} transferable stallion program slot ${money(liveQuote.amount)}`

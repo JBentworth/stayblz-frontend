@@ -85,6 +85,7 @@ export type ChallengePeriodMeta = {
 
 /** GET /api/challenge/pool-summary */
 export type PoolSummary = ChallengePeriodMeta & {
+  breed?: ChallengeBreed;
   quarter: string;
   grossInflows: number;
   bonusPool: number;
@@ -147,6 +148,7 @@ export type ConnectionStanding = {
 };
 
 export type YearPoolSummary = {
+  breed?: ChallengeBreed;
   year: number;
   period: string;
   ytdGrossInflows: number;
@@ -176,6 +178,7 @@ export type YearPoolSummary = {
 };
 
 export type LeaderboardResponse = ChallengePeriodMeta & {
+  breed?: ChallengeBreed;
   quarter: string;
   division: ChallengeDivision;
   bonusPool: number;
@@ -249,6 +252,7 @@ export type HorseChallengeProfile = {
 
 /** GET /api/challenge/slots */
 export type SlotScarcity = {
+  breed?: ChallengeBreed;
   filled: number;
   max: number;
   open: number;
@@ -332,6 +336,7 @@ export function isNominateWaitlist(value: NominateResponse): value is NominateWa
 
 /** GET /api/challenge/config */
 export type ChallengeConfig = {
+  breed?: ChallengeBreed;
   maxStallionSlots: number;
   foundingStallionSlots: number;
   uncappedStallions: boolean;
@@ -389,6 +394,7 @@ export type NominationCatalogSlot = {
   equibaseSireId: string | null;
   sireId: string | null;
   status: string;
+  breed: ChallengeBreed;
 };
 
 export type NominationCatalog = {
@@ -530,6 +536,7 @@ export type PayoutHorseRow = {
 };
 
 export type PayoutLedger = {
+  breed?: ChallengeBreed;
   quarter: string;
   horses: PayoutHorseRow[];
 };
@@ -624,7 +631,8 @@ export function isChallengeBreed(value: string | null | undefined): value is Cha
 export function parseBreedFilter(value: string | null | undefined): ChallengeBreedFilter {
   const raw = String(value ?? "").trim().toUpperCase();
   if (raw === "QH" || raw === "TB") return raw;
-  return "all";
+  if (raw === "ALL") return "all";
+  return "QH";
 }
 
 export function breedFromLabel(value: string | null | undefined): ChallengeBreed | "" {
@@ -655,6 +663,7 @@ export type ChallengeActivityEvent = {
 };
 
 export type ChallengeActivityFeed = {
+  breed?: ChallengeBreed;
   events: ChallengeActivityEvent[];
 };
 

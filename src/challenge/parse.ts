@@ -34,6 +34,7 @@ import type {
   PricingQuote,
 } from "./types";
 import { ACTIVITY_KINDS, breedFromLabel, isChallengeBreed, isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
+import { responseBreed } from "./breed";
 import type { ChallengeActivityKind } from "./types";
 import { DEFAULT_WAVE_FEES, earlyFoundingSlotsLeft, isSlotWaveId, waveForFilledCount, waveLabel, type SlotWaveId } from "./wavePricing";
 import type { ChallengeBreed } from "./types";
@@ -65,15 +66,38 @@ function bool(value: unknown, fallback = false): boolean {
   return fallback;
 }
 
-function nominatedHorsesFromPool(src: Record<string, unknown>): number | undefined {
+function labeledBreedPool(src: Record<string, unknown>, breed: ChallengeBreed): Record<string, unknown> {
+  const pools = rec(src.pools);
+  return rec(pools[breed] ?? pools[breed.toLowerCase()]);
+}
+
+function poolMoneyFrom(src: Record<string, unknown>, breed: ChallengeBreed): { grossInflows: number; bonusPool: number; adminReserve: number } {
+  const labeled = labeledBreedPool(src, breed);
+  const unlabeledGross = src.grossInflows ?? src.ytdGrossInflows;
+  const unlabeledBonus = src.bonusPool ?? src.ytdBonusPool;
+  const combined = bool(src.combinedPool) || ((unlabeledGross == null || unlabeledBonus == null) && Object.keys(rec(src.pools)).length > 0);
+  if (combined && (labeled.grossInflows != null || labeled.bonusPool != null)) {
+    return {
+      grossInflows: num(labeled.grossInflows ?? labeled.ytdGrossInflows),
+      bonusPool: num(labeled.bonusPool ?? labeled.ytdBonusPool),
+      adminReserve: num(labeled.adminReserve),
+    };
+  }
+  return {
+    grossInflows: num(unlabeledGross),
+    bonusPool: num(unlabeledBonus),
+    adminReserve: num(src.adminReserve),
+  };
+}
+
+function nominatedHorsesFromPool(src: Record<string, unknown>, breed: ChallengeBreed): number | undefined {
   if (src.activeNominatedHorses != null || src.active_nominated_horses != null) {
     return num(src.activeNominatedHorses ?? src.active_nominated_horses);
   }
   const breeds = rec(src.breeds);
   if (!Object.keys(breeds).length) return undefined;
-  const qh = rec(breeds.QH ?? breeds.qh);
-  const tb = rec(breeds.TB ?? breeds.tb);
-  return num(qh.activeHorses ?? qh.active_horses) + num(tb.activeHorses ?? tb.active_horses);
+  const row = rec(breeds[breed] ?? breeds[breed.toLowerCase()]);
+  return num(row.activeHorses ?? row.active_horses);
 }
 
 function parseWaveId(value: unknown, filled: number): SlotWaveId {
@@ -126,21 +150,25 @@ export function parsePeriodMeta(body: unknown): { period?: string; year?: number
   };
 }
 
-export function parsePoolSummary(body: unknown): PoolSummary {
+export function parsePoolSummary(body: unknown, requestedBreed?: ChallengeBreed): PoolSummary {
   const src = rec(body);
+  const breed = responseBreed(src.breed, requestedBreed ?? "QH");
+  const money = poolMoneyFrom(src, breed);
   const currentQuarter = str(src.currentQuarter ?? src.current_quarter).trim();
+  const nominated = nominatedHorsesFromPool(src, breed);
   return {
+    breed,
     quarter: str(src.quarter),
-    grossInflows: num(src.grossInflows ?? src.ytdGrossInflows),
-    bonusPool: num(src.bonusPool ?? src.ytdBonusPool),
-    adminReserve: num(src.adminReserve),
+    grossInflows: money.grossInflows,
+    bonusPool: money.bonusPool,
+    adminReserve: money.adminReserve,
     pursePoolSplit: num(src.pursePoolSplit ?? src.bonusPoolPct ?? src.bonus_pool_pct, 80),
     adminReserveSplit: num(src.adminReserveSplit ?? src.adminReservePct ?? src.admin_reserve_pct, 20),
     activeStallionSlots: num(src.activeStallionSlots),
     maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
     foundingStallionSlots: num(src.foundingStallionSlots ?? src.foundingWaveSlots ?? src.foundingMax, MAX_STALLION_SLOTS),
     uncappedStallions: src.uncappedStallions == null && src.uncapped == null ? true : bool(src.uncappedStallions ?? src.uncapped, true),
-    ...(nominatedHorsesFromPool(src) != null ? { activeNominatedHorses: nominatedHorsesFromPool(src) } : {}),
+    ...(nominated != null ? { activeNominatedHorses: nominated } : {}),
     daysRemaining: num(src.daysRemaining),
     quarterStartsOn: str(src.quarterStartsOn),
     quarterEndsOn: str(src.quarterEndsOn),
@@ -154,13 +182,14 @@ export function parseYearPoolSummary(
   extras: Partial<YearPoolSummary> & { current?: PoolSummary } = {},
 ): YearPoolSummary {
   const src = rec(body);
-  const pool = parsePoolSummary(body);
+  const pool = parsePoolSummary(body, extras.breed);
   const current = extras.current;
   const year = extras.year ?? pool.year ?? (Number(String(pool.quarter).slice(0, 4)) || new Date().getFullYear());
   const currentQuarter = extras.currentQuarter ?? pool.currentQuarter ?? current?.quarter ?? "";
   const ytdBonusPool = extras.ytdBonusPool ?? num(src.ytdBonusPool, pool.bonusPool);
   const currentBonus = extras.currentQuarterBonusPool ?? current?.bonusPool ?? 0;
   return {
+    breed: extras.breed ?? pool.breed ?? "QH",
     year,
     period: extras.period ?? (isYtdPeriod(pool.period) || isYtdPeriod(pool.quarter) || pool.period === "ytd" ? YTD_PERIOD : pool.period || pool.quarter),
     ytdGrossInflows: extras.ytdGrossInflows ?? num(src.ytdGrossInflows, pool.grossInflows),
@@ -200,8 +229,9 @@ function firstStr(row: Record<string, unknown>, keys: string[]): string {
 
 function parseHorseBreed(row: Record<string, unknown>): ChallengeBreed | "" {
   const raw = firstStr(row, ["breed", "breedCode", "breed_code", "horseBreed"]);
+  if (!raw) return "QH";
   if (isChallengeBreed(raw.toUpperCase())) return raw.toUpperCase() as ChallengeBreed;
-  return breedFromLabel(raw);
+  return breedFromLabel(raw) || "QH";
 }
 
 function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
@@ -238,16 +268,20 @@ function parseHorse(value: unknown, index: number): LeaderboardHorse | null {
   };
 }
 
-export function parseLeaderboard(body: unknown, fallbackDivision: ChallengeDivision, fallbackQuarter: string): LeaderboardResponse {
+export function parseLeaderboard(body: unknown, fallbackDivision: ChallengeDivision, fallbackQuarter: string, requestedBreed?: ChallengeBreed): LeaderboardResponse {
   const src = rec(body);
   const divisionRaw = str(src.division, fallbackDivision);
   const horses = Array.isArray(src.horses) ? src.horses.map(parseHorse).filter((horse): horse is LeaderboardHorse => !!horse) : [];
   const meta = parsePeriodMeta(src);
   const quarterRaw = str(src.quarter, fallbackQuarter);
+  const breed = responseBreed(src.breed, requestedBreed ?? "QH");
+  const labeled = labeledBreedPool(src, breed);
+  const bonusPool = src.bonusPool == null && labeled.bonusPool != null ? num(labeled.bonusPool) : num(src.bonusPool);
   return {
+    breed,
     quarter: isYtdPeriod(quarterRaw) || meta.period === "ytd" ? YTD_PERIOD : quarterRaw,
     division: isChallengeDivision(divisionRaw) ? divisionRaw : fallbackDivision,
-    bonusPool: num(src.bonusPool),
+    bonusPool,
     horses,
     ...meta,
   };
@@ -326,11 +360,12 @@ export function parseHorseProfile(
   };
 }
 
-export function parseSlotScarcity(body: unknown): SlotScarcity {
+export function parseSlotScarcity(body: unknown, requestedBreed?: ChallengeBreed): SlotScarcity {
   const src = rec(body);
   const filled = num(src.filled);
   const foundingMax = num(src.foundingMax ?? src.foundingStallionSlots ?? src.foundingWaveSlots, MAX_STALLION_SLOTS);
   return {
+    breed: responseBreed(src.breed, requestedBreed ?? "QH"),
     filled,
     max: src.max == null ? foundingMax : num(src.max, foundingMax),
     open: src.open == null ? Math.max(0, foundingMax - Math.min(filled, foundingMax)) : num(src.open, Math.max(0, foundingMax - filled)),
@@ -411,7 +446,7 @@ function parseStakeholder(value: unknown): PayoutStakeholder | null {
   };
 }
 
-export function parsePayoutLedger(body: unknown, fallbackQuarter: string): PayoutLedger {
+export function parsePayoutLedger(body: unknown, fallbackQuarter: string, requestedBreed?: ChallengeBreed): PayoutLedger {
   const src = rec(body);
   const horses: PayoutHorseRow[] = Array.isArray(src.horses)
     ? src.horses
@@ -437,14 +472,16 @@ export function parsePayoutLedger(body: unknown, fallbackQuarter: string): Payou
         .filter((row) => row.horseId && row.horseName)
     : [];
   return {
+    breed: responseBreed(src.breed, requestedBreed ?? "QH"),
     quarter: str(src.quarter, fallbackQuarter),
     horses,
   };
 }
 
-export function parseChallengeConfig(body: unknown): ChallengeConfig {
+export function parseChallengeConfig(body: unknown, requestedBreed?: ChallengeBreed): ChallengeConfig {
   const src = rec(body);
   return {
+    breed: responseBreed(src.breed, requestedBreed ?? "QH"),
     maxStallionSlots: num(src.maxStallionSlots, MAX_STALLION_SLOTS),
     foundingStallionSlots: num(src.foundingStallionSlots ?? src.foundingWaveSlots ?? src.maxStallionSlots, MAX_STALLION_SLOTS),
     uncappedStallions: src.uncappedStallions == null ? true : bool(src.uncappedStallions, true),
@@ -580,6 +617,7 @@ function parseCatalogSlot(value: unknown): NominationCatalogSlot | null {
     equibaseSireId: str(row.equibaseSireId) || null,
     sireId: str(row.sireId) || str(row.equibaseSireId) || null,
     status: str(row.status, "active"),
+    breed: responseBreed(row.breed),
   };
 }
 
@@ -728,10 +766,11 @@ export function parseActivityEvent(value: unknown): ChallengeActivityEvent | nul
   };
 }
 
-export function parseActivityFeed(body: unknown): ChallengeActivityFeed {
+export function parseActivityFeed(body: unknown, requestedBreed?: ChallengeBreed): ChallengeActivityFeed {
   const src = rec(body);
   const rows = Array.isArray(src.events) ? src.events : Array.isArray(src.activity) ? src.activity : Array.isArray(body) ? body : [];
   return {
+    breed: responseBreed(src.breed, requestedBreed ?? "QH"),
     events: rows.map(parseActivityEvent).filter((row): row is ChallengeActivityEvent => !!row),
   };
 }
@@ -766,13 +805,12 @@ export function parseMyStallionSlot(value: unknown): MyStallionSlot | null {
   if (!slotId || !stallionName) return null;
   const slotNumber = num(row.slotNumber ?? row.slot_number, 0);
   const wave = isSlotWaveId(str(row.wave)) ? (str(row.wave) as MyStallionSlot["wave"]) : waveForFilledCount(Math.max(0, slotNumber - 1));
-  const breedRaw = str(row.breed);
   return {
     slotId,
     slotNumber,
     stallionName,
     equibaseSireId: str(row.equibaseSireId ?? row.equibase_sire_id),
-    breed: isChallengeBreed(breedRaw) ? breedRaw : "",
+    breed: responseBreed(row.breed),
     wave,
     lockedRenewalFee: num(row.lockedRenewalFee ?? row.locked_renewal_fee),
     maresBred: num(row.maresBred ?? row.mares_bred),

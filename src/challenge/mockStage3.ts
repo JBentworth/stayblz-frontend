@@ -7,6 +7,7 @@ import { mockHorseNominationFees, mockPoolSplit, mockPricingQuote, mockWaveFees,
 import { DEFAULT_MARES_BRED, foundingSlotsClaimed, quoteStallionFee, waveForFilledCount } from "./wavePricing";
 import { isExcludedState, normalizeParticipantState, stateExcludedMessage } from "./states";
 import type {
+  ChallengeBreed,
   ChallengeConfig,
   ChallengeFees,
   NominateCheckout,
@@ -32,12 +33,13 @@ export function nominationFee(ageCategory: string, fees: ChallengeFees = MOCK_FE
   return fees.twoYoEntryFee;
 }
 
-export function mockChallengeConfig(quarter = mockActiveQuarter()): ChallengeConfig {
+export function mockChallengeConfig(quarter = mockActiveQuarter(), breed: ChallengeBreed = "QH"): ChallengeConfig {
   const wave = mockWaveFees();
   const horse = mockHorseNominationFees();
-  const filled = mockStallionsAreEmpty() ? 0 : 42;
+  const filled = mockStallionsAreEmpty() ? 0 : breed === "TB" ? 8 : 42;
   const quote = quoteStallionFee(filled, DEFAULT_MARES_BRED, wave);
   return {
+    breed,
     maxStallionSlots: MAX_STALLION_SLOTS,
     foundingStallionSlots: MAX_STALLION_SLOTS,
     uncappedStallions: true,
@@ -67,10 +69,11 @@ export function mockChallengeConfig(quarter = mockActiveQuarter()): ChallengeCon
   };
 }
 
-export function mockSlotScarcity(): SlotScarcity {
-  const filled = mockStallionsAreEmpty() ? 0 : 42;
+export function mockSlotScarcity(breed: ChallengeBreed = "QH"): SlotScarcity {
+  const filled = mockStallionsAreEmpty() ? 0 : breed === "TB" ? 8 : 42;
   const foundingFilled = foundingSlotsClaimed(filled);
   return {
+    breed,
     filled,
     max: MAX_STALLION_SLOTS,
     open: Math.max(0, MAX_STALLION_SLOTS - foundingFilled),
@@ -90,6 +93,7 @@ const MOCK_CATALOG_SLOTS: NominationCatalog["slots"] = [
     equibaseSireId: "QH-SIRE-001",
     sireId: "QH-SIRE-001",
     status: "active",
+    breed: "QH",
   },
   {
     id: "22222222-2222-4222-8222-222222222222",
@@ -98,6 +102,7 @@ const MOCK_CATALOG_SLOTS: NominationCatalog["slots"] = [
     equibaseSireId: "QH-SIRE-002",
     sireId: "QH-SIRE-002",
     status: "active",
+    breed: "QH",
   },
   {
     id: "33333333-3333-4333-8333-333333333333",
@@ -106,6 +111,16 @@ const MOCK_CATALOG_SLOTS: NominationCatalog["slots"] = [
     equibaseSireId: "QH-SIRE-003",
     sireId: "QH-SIRE-003",
     status: "grace_period",
+    breed: "QH",
+  },
+  {
+    id: "44444444-4444-4444-8444-444444444444",
+    sireSlotId: "44444444-4444-4444-8444-444444444444",
+    stallionName: "Into Mischief",
+    equibaseSireId: "TB-SIRE-001",
+    sireId: "TB-SIRE-001",
+    status: "active",
+    breed: "TB",
   },
 ];
 
@@ -238,7 +253,7 @@ export function mockNominate(body: NominateRequest, scarcity = mockSlotScarcity(
   return nomination;
 }
 
-export function mockPayoutLedger(quarter = mockActiveQuarter()): PayoutLedger {
+export function mockPayoutLedger(quarter = mockActiveQuarter(), breed: ChallengeBreed = "QH"): PayoutLedger {
   const stakeholder = (
     role: PayoutLedger["horses"][number]["stakeholders"][number]["role"],
     amount: number,
@@ -258,7 +273,35 @@ export function mockPayoutLedger(quarter = mockActiveQuarter()): PayoutLedger {
     ownershipStatus,
     payoutHold: ownershipStatus === "verified" ? (w9Status === "verified" && connectStatus === "ready" ? null : "awaiting_w9_or_connect") : "pending_verification",
   });
+  if (breed === "TB") {
+    return applyMockW9ToLedger(applyMockOwnershipToLedger({
+      breed,
+      quarter,
+      horses: [
+        {
+          payoutId: "payout-flightline",
+          quarter,
+          division: "2YO_CG",
+          horseId: "tb-2cg-01",
+          horseName: "Flightline Kid",
+          rank: 1,
+          totalAward: 21400,
+          projectedAmount: 21400,
+          disbursedAmount: 0,
+          payoutStatus: "provisional",
+          stakeholders: [
+            stakeholder("owner", 17120, "ready", "verified", "verified"),
+            stakeholder("breeder", 2140, "not_configured", "pending_review", "pending_verification"),
+            stakeholder("stallion", 2140, "ready", "verified", "verified"),
+            stakeholder("trainer", 0, "not_configured", "not_started", "unverified"),
+            stakeholder("jockey", 0, "not_configured", "not_started", "unverified"),
+          ],
+        },
+      ],
+    }));
+  }
   return applyMockW9ToLedger(applyMockOwnershipToLedger({
+    breed,
     quarter,
     horses: [
       {

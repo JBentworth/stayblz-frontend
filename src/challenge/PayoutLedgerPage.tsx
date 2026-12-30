@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import ChallengeBreedToggle from "./ChallengeBreedToggle";
 import ChallengeSubnav from "./ChallengeSubnav";
+import { PROGRAM_BREED_NAMES } from "./breed";
+import { useChallengeBreed } from "./useChallengeBreed";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
 import { fetchChallengeConfig, fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
@@ -30,6 +33,7 @@ export default function PayoutLedgerPage() {
   const { user } = useAuth();
   const isAdmin = canUse(user, "admin");
   const mockMode = challengeUsesMock();
+  const { breed, setBreed } = useChallengeBreed();
   const [ledger, setLedger] = useState<PayoutLedger | null>(null);
   const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
   const [config, setConfig] = useState<ChallengeConfig | null>(null);
@@ -48,16 +52,16 @@ export default function PayoutLedgerPage() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      fetchPayoutLedger(undefined, controller.signal),
+      fetchPayoutLedger(undefined, controller.signal, breed),
       fetchNominationCatalog(controller.signal),
       fetchMySlots(controller.signal),
-      fetchChallengeConfig(controller.signal),
+      fetchChallengeConfig(controller.signal, breed),
     ])
       .then(([nextLedger, nextCatalog, nextSlots, nextConfig]) => {
         if (controller.signal.aborted) return;
         setLedger(nextLedger);
         setCatalog(nextCatalog);
-        setMySlots(nextSlots.slots);
+        setMySlots(nextSlots.slots.filter((slot) => (slot.breed || "QH") === breed));
         setConfig(nextConfig);
       })
       .catch((reason) => {
@@ -65,7 +69,7 @@ export default function PayoutLedgerPage() {
         setError(reason instanceof Error ? reason.message : "The payout ledger could not be loaded.");
       });
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [reloadKey, breed]);
 
   const cards = useMemo(() => {
     const roles: StakeholderRole[] = ["owner", "breeder", "stallion", "trainer", "jockey"];
@@ -103,12 +107,13 @@ export default function PayoutLedgerPage() {
         <p className="sq-lede">
           Stakeholder amounts for this quarter, with ownership verification, W-9, and Challenge Connect status. Awards stay held until the related party is verified. Challenge payout onboarding stays in Stripe test mode until it is approved.
           {" "}
-          {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}. Quarter Horses and Thoroughbreds share this ledger.
+          {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}. This ledger is for the {PROGRAM_BREED_NAMES[breed]} program only.
           Founding {foundingStallionSlots(config)} slots lock the renewal rate
           {stallionsAreUncapped(config) ? "; stallion enrollment stays open past that wave" : ""}.
         </p>
         {mockMode ? <p className="sq-mock-pill">Mock live data</p> : null}
-        <ChallengeSubnav />
+        <ChallengeSubnav breed={breed} />
+        <ChallengeBreedToggle breed={breed} onChange={setBreed} />
         <div className="sq-choice-row">
           <button type="button" className={`sq-choice${showTrainer ? " is-on" : ""}`} onClick={() => setShowTrainer((value) => !value)}>
             {showTrainer ? "Hide Trainer" : "Show Trainer"}

@@ -22,6 +22,7 @@ test("stallion cap defaults and mock scarcity use 50 founding slots", () => {
   assert.equal(MAX_STALLION_SLOTS, 50);
   assert.equal(mockChallengeConfig().maxStallionSlots, 50);
   assert.deepEqual(mockSlotScarcity(), {
+    breed: "QH",
     filled: 42,
     max: 50,
     open: 8,

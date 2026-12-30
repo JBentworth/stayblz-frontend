@@ -41,7 +41,8 @@ test("config and pool parsers keep 80/20 defaults and read founding stallion slo
   });
   assert.equal(pool.pursePoolSplit, 80);
   assert.equal(pool.adminReserveSplit, 20);
-  assert.equal(pool.activeNominatedHorses, 5);
+  assert.equal(pool.breed, "QH");
+  assert.equal(pool.activeNominatedHorses, 2);
 
   const slots = parseSlotScarcity({
     filled: 0,

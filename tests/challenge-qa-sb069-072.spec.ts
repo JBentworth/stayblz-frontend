@@ -88,8 +88,8 @@ test("an empty division still shows the empty standings card under filters", asy
   await expect(page.getByRole("tab", { name: "2YO Colts & Geldings" })).toHaveAttribute("aria-selected", "true");
   const empty = page.getByRole("region", { name: "No horses on the board yet" });
   await expect(empty).toBeVisible();
-  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring");
-  await expect(empty.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion");
+  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring&breed=QH");
+  await expect(empty.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion&breed=QH");
   await mkdir(ARTIFACTS, { recursive: true });
   await empty.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${ARTIFACTS}/challenge_empty_division_1280.png`, animations: "disabled" });
