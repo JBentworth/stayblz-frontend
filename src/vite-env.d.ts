@@ -32,4 +32,6 @@ interface ImportMetaEnv {
   readonly VITE_CHALLENGE_API_BASE?: string;
   /** Optional override for the /challenge explainer video. Defaults to /media/stayblz-racing-challenge-explainer.mp4. */
   readonly VITE_CHALLENGE_EXPLAINER_VIDEO_URL?: string;
+  /** Comma-separated auth user ids that can see Racing Challenge. Empty uses the preview default. `*` opens it to everyone. */
+  readonly VITE_RACING_CHALLENGE_ALLOWED_USER_IDS?: string;
 }

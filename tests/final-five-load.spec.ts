@@ -4,7 +4,7 @@ const ME = "11111111-1111-4111-8111-111111111111";
 const COVER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const member = {
-  id: ME,
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
   username: "member@example.test",
   displayName: "Member User",
   role: "member",

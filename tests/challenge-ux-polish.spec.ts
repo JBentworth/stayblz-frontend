@@ -6,7 +6,7 @@ const STABLE = "22222222-2222-4222-8222-222222222222";
 const CATALOG_HORSES = 4;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
-const member = { id: ME, username: "member", displayName: "Racing Member", role: "member" };
+const member = { id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a", username: "member", displayName: "Racing Member", role: "member" };
 
 const SIRES = ["First Moonflash", "Apollitical Jess", "Dash Ta Fame"];
 

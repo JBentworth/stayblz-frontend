@@ -7,7 +7,7 @@ const ELIGIBLE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const NOMINATED = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 const owner = {
-  id: ME,
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
   username: "jason",
   displayName: "Jason Berry",
   role: "member",

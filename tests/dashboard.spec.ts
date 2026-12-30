@@ -486,7 +486,6 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Entries & Results",
     "Stayblz TV",
     "Claim Game",
-    "Racing Challenge",
     "MY BARN",
     "Barn horses",
     "My horses",

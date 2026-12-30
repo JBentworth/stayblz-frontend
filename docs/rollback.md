@@ -1,3 +1,9 @@
+# Racing Challenge preview allowlist
+
+Before merge, main was `288e62d0671fc308601e70b717a52c77be4cf95b`. After a squash-merge, `git revert <squash-sha>` shows Racing Challenge to every signed-in user again: sidebar, `/challenge`, `/challenge/nominate`, `/challenge/payouts`, and the horse-profile Challenge cards. The preview allowlist env is `VITE_RACING_CHALLENGE_ALLOWED_USER_IDS`. No schema change.
+
+Rollback SHA: `288e62d0671fc308601e70b717a52c77be4cf95b`.
+
 # Catalog paywall unlock card
 
 A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.

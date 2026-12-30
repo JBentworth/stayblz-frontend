@@ -43,6 +43,7 @@ import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import PublicFactsFill from "../horses/PublicFactsFill";
 import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
+import { canSeeRacingChallenge } from "../challenge/access";
 import { horseCareerSummaryOn } from "../features/flags";
 import {
   CAREER_POLL_LIMIT_MS,
@@ -472,7 +473,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         {flags.nominationsCalendar && !hideRacing && <a href="#suggested-races">Suggested races</a>}
         {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
         {showHistory && <a href="#cm-history">Performance</a>}
-        {!hideRacing && <a href="#racing-challenge">Racing Challenge</a>}
+        {canSeeRacingChallenge(user) && !hideRacing ? <a href="#racing-challenge">Racing Challenge</a> : null}
         <a href="#horse-details">Details</a>
       </nav>
 

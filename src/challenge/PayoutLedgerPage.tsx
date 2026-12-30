@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import ChallengeSubnav from "./ChallengeSubnav";
+import RacingChallengePrivateMark from "./PrivateMark";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
 import { fetchChallengeConfig, fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
@@ -98,7 +99,7 @@ export default function PayoutLedgerPage() {
     <div className="sq-page">
       <div className="sq-payout-shell">
       <header className="sq-hero sq-span-all">
-        <p className="sq-kicker">Stayblz Racing Challenge</p>
+        <p className="sq-kicker">Stayblz Racing Challenge <RacingChallengePrivateMark /></p>
         <h1>Payout ledger</h1>
         <p className="sq-lede">
           Stakeholder amounts for this quarter, with ownership verification, W-9, and Challenge Connect status. Awards stay held until the related party is verified. Challenge payout onboarding stays in Stripe test mode until it is approved.
