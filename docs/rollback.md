@@ -1,9 +1,3 @@
-# SB-130 community horse profile display
-
-Before merge, main was b12b18968c563aad99a6cd4d78c983f9088bf8ba. After a squash-merge, git revert <squash-sha> restores 0 starts, 0-0-0, and $0 on unlinked horses with no races, and restores the sale catalog card that can sit on Checking sale catalogs… with Try again after a pending lookup times out. No schema, flag, or production data change. The catalog search API can still leave resolveStatus pending while indexing.
-
-Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
-
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
@@ -11,6 +5,12 @@ The #535 revert also restores the pay link note that treated a missing overview 
 # Barn Office invoice detail cleanups
 
 The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.
+
+# SB-130 community horse profile display
+
+Before merge, main was b12b18968c563aad99a6cd4d78c983f9088bf8ba. After a squash-merge, git revert <squash-sha> restores 0 starts, 0-0-0, and $0 on unlinked horses with no races, and restores the sale catalog card that can sit on Checking sale catalogs… with Try again after a pending lookup times out. A later quiet catalog result can overwrite a newer manual search, and a failed lookup can show No catalog page found yet with no retry. No schema, flag, or production data change. The catalog search API can still leave resolveStatus pending while indexing.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
 # Barn Office invoice email
 

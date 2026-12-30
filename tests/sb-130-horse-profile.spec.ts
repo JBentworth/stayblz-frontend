@@ -37,8 +37,10 @@ function horse(id: string, name: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-async function mock(page: Page, catalog: "miss" | "pending" | "late" | "drop") {
+async function mock(page: Page, catalog: "miss" | "pending" | "late" | "drop" | "retry" | "supersede") {
   let catalogCalls = 0;
+  const state = { retried: false };
+  const started = Date.now();
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") {
@@ -116,7 +118,55 @@ async function mock(page: Page, catalog: "miss" | "pending" | "late" | "drop") {
     if (path.includes("/sales-history")) return route.fulfill({ json: { rows: [] } });
     if (path === "/api/search/catalog") {
       catalogCalls += 1;
+      const asked = new URL(route.request().url()).searchParams.get("name") ?? "";
       if (catalog === "drop") return route.fulfill({ status: 502, json: { error: "upstream" } });
+      if (catalog === "retry") {
+        if (!state.retried) return route.fulfill({ status: 502, json: { error: "upstream" } });
+        return route.fulfill({ json: { q: asked, results: [], suggestions: [], resolveStatus: "miss" } });
+      }
+      if (catalog === "supersede") {
+        if (asked === "Manual Match") {
+          return route.fulfill({
+            json: {
+              q: asked,
+              results: [{
+                hipIndexId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                identity: "exact",
+                displayName: "Manual Match",
+                hip: "7",
+                sale: "Manual Sale",
+                sire: "Legyndary",
+                dam: "Need A Dynasty",
+                foalingYear: 2022,
+                source: "index",
+              }],
+              suggestions: [],
+              resolveStatus: "ready",
+            },
+          });
+        }
+        if (Date.now() - started < 16_000) {
+          return route.fulfill({ json: { q: asked, results: [], suggestions: [], resolveStatus: "pending" } });
+        }
+        return route.fulfill({
+          json: {
+            q: asked,
+            results: [{
+              hipIndexId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              identity: "exact",
+              displayName: "Legyndary Dynasty",
+              hip: "99",
+              sale: "Late Auto Sale",
+              sire: "Legyndary",
+              dam: "Need A Dynasty",
+              foalingYear: 2022,
+              source: "index",
+            }],
+            suggestions: [],
+            resolveStatus: "ready",
+          },
+        });
+      }
       if (catalog === "pending") return route.fulfill({ json: { q: "x", results: [], suggestions: [], resolveStatus: "pending" } });
       if (catalog === "late") {
         if (catalogCalls < 3) return route.fulfill({ json: { q: "x", results: [], suggestions: [], resolveStatus: "pending" } });
@@ -143,6 +193,7 @@ async function mock(page: Page, catalog: "miss" | "pending" | "late" | "drop") {
     }
     return route.fulfill({ json: {} });
   });
+  return state;
 }
 
 test("SB-130 unlinked horses show a neutral race record", async ({ page }) => {
@@ -199,12 +250,33 @@ test("SB-130 a catalog lookup that finishes after pending shows the match", asyn
   await expect(catalog.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
-test("SB-130 a dropped catalog lookup hides quietly", async ({ page }) => {
+test("SB-130 a dropped catalog lookup offers Try again", async ({ page }) => {
   test.setTimeout(45_000);
-  await mock(page, "drop");
+  const catalogState = await mock(page, "retry");
+  await page.goto(`/community/horses/${UNLINKED}`);
+  const catalog = page.locator(".sc-catalog-block");
+  await expect(catalog.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+  await expect(catalog.getByText("Sale catalogs could not be checked.")).toBeVisible();
+  await expect(catalog.getByText("Checking sale catalogs…")).toHaveCount(0);
+  await expect(catalog.getByText("No catalog page found yet")).toHaveCount(0);
+  catalogState.retried = true;
+  await catalog.getByRole("button", { name: "Try again" }).click();
+  await expect(catalog.getByText("No catalog page found yet")).toBeVisible({ timeout: 10_000 });
+  await expect(catalog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
+test("SB-130 a late quiet catalog result does not overwrite a newer manual search", async ({ page }) => {
+  test.setTimeout(45_000);
+  await mock(page, "supersede");
   await page.goto(`/community/horses/${UNLINKED}`);
   const catalog = page.locator(".sc-catalog-block");
   await expect(catalog.getByText("No catalog page found yet")).toBeVisible({ timeout: 20_000 });
-  await expect(catalog.getByText("Checking sale catalogs…")).toHaveCount(0);
-  await expect(catalog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await catalog.getByRole("button", { name: "Search different catalog details" }).click();
+  await catalog.getByLabel("Name").fill("Manual Match");
+  await catalog.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(catalog.getByText("Manual Sale")).toBeVisible();
+  await expect(catalog.getByText("Late Auto Sale")).toHaveCount(0);
+  await page.waitForTimeout(6_000);
+  await expect(catalog.getByText("Manual Sale")).toBeVisible();
+  await expect(catalog.getByText("Late Auto Sale")).toHaveCount(0);
 });
