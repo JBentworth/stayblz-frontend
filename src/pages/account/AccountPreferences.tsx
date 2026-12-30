@@ -12,6 +12,7 @@ import { AlertHost } from "../../tv/tvAlerts";
 import { canUse } from "../../components/account/roles";
 import BottomBarCustomizer from "../../components/BottomBarCustomizer";
 import { allowedTabs, clearTabIds, readTabIds, writeTabIds, type TabId } from "../../components/tabBar";
+import { useWorkspace } from "../../workspace";
 
 export default function AccountPreferences() {
   const { user, acceptUser } = useAuth();
@@ -21,6 +22,7 @@ export default function AccountPreferences() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const features = useFeatures();
+  const { stables } = useWorkspace();
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const tabChoices = useMemo(
     () =>
@@ -28,8 +30,9 @@ export default function AccountPreferences() {
         admin: canUse(user, "admin"),
         team: !!user?.teamTasks,
         nominations: features.nominationsCalendar,
+        barn: stables.length > 0,
       }),
-    [user, features.nominationsCalendar],
+    [user, features.nominationsCalendar, stables.length],
   );
   const [tabIds, setTabIds] = useState<TabId[]>(() => readTabIds(user?.id, tabChoices));
 

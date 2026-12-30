@@ -1,8 +1,14 @@
 # Racing Challenge live e-sign consent
 
-Before merge, main was 23323e61. After a squash-merge, git revert <squash-sha> restores the live Challenge signature POST that sent `esignConsent` / `signerLegalName` / `stallion_enrollment` and the receipt parser that ignored `consentAccepted` / `signerName` / `stallion_agreement`. Nomination, W-9, and mock Challenge data stay. No schema or production data change.
+Before merge, main was 288e62d0. After a squash-merge, git revert <squash-sha> restores the live Challenge signature POST that sent `esignConsent` / `signerLegalName` / `stallion_enrollment` and the receipt parser that ignored `consentAccepted` / `signerName` / `stallion_agreement`. Nomination, W-9, and mock Challenge data stay. No schema or production data change.
 
-Rollback SHA: 23323e61.
+Rollback SHA: 288e62d0.
+
+# Barn team layout and workspace switch
+
+Before merge, main was `23323e61fe13ee9a29d10c9c3afa1582a0a36a16`. After a squash-merge, `git revert <squash-sha>` restores the translucent sticky header, the previous footer padding, the bare Barn team member and invitation rows, the single Horses nav item, and the Personal switch that bounced back to the barn on `/inventory`. Invitation create/revoke and the members API are unchanged.
+
+Rollback SHA: `23323e61fe13ee9a29d10c9c3afa1582a0a36a16`.
 
 # OG helper modules published as Vercel functions
 
@@ -14,11 +20,13 @@ Before this change, main was 5fc448ce. After a squash-merge, git revert <squash-
 
 Rollback SHA: 5fc448ce8ab5a2df44d929b5397385bfc3346b98.
 
+
 # Jameson product-feedback assistant
 
 Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.
 
 Rollback SHA: `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`.
+
 
 # Barn Office Expenses & profit tab
 

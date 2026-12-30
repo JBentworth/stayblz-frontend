@@ -59,6 +59,24 @@ export function resolveContext(choices: AppContextChoice[], saved: string, stabl
   return choices[0];
 }
 
+const BARN_PREFIXES = ["/workspace", "/inventory", "/tracker", "/team-messages", "/stables"];
+
+/** Barn pages that belong to a business or partnership workspace. */
+export function isBarnPath(path: string) {
+  return BARN_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+/** Where to land after the switcher changes context, so a barn URL cannot bounce Personal back. */
+export function pageForContextSwitch(nextId: string, path: string): string | null {
+  if (nextId === "personal") {
+    if (path === "/inventory" || path.startsWith("/inventory/")) return "/account/horses";
+    if (isBarnPath(path)) return "/dashboard";
+    return null;
+  }
+  if (path === "/account/horses" || path.startsWith("/account/horses/")) return "/inventory";
+  return null;
+}
+
 const BARN_ROLES = new Set(["owner", "trainer", "assistant_trainer", "breeder", "staff"]);
 
 /** Casual members with no barn stay on Personal. After they join a barn, the last choice wins; otherwise the barn opens. */
