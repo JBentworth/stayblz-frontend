@@ -10,6 +10,7 @@ import {
   raceHasResult,
   careerSourceLabel,
   resolveHeaderStats,
+  resolveStoredCareerRecord,
   type HorseHistoryEntry,
   type HorseHistoryRace,
 } from "../../share/horseHistory";
@@ -131,19 +132,20 @@ export default function HorseProfileBody({
   const breeder = known(facts.breeder);
   const form = known(facts.form);
   const morning = facts.morningLine ? morningLineLabel(facts.morningLine) : "";
-  const stats = resolveHeaderStats(
-    {
-      starts: horse?.archive?.starts ?? horse?.starts ?? null,
-      wins: horse?.archive?.wins ?? horse?.wins ?? null,
-      places: horse?.archive?.places ?? horse?.places ?? null,
-      earnings: null,
-      statsWindow: horse?.archive ? "career" : horse ? "30-day" : "none",
-      careerStats: history?.careerStats ?? null,
-    },
-    history,
-    claim?.career ?? null,
-    { preferLoadedHistory: true },
-  );
+  const horseStats = {
+    starts: horse?.archive?.starts ?? horse?.starts ?? null,
+    wins: horse?.archive?.wins ?? horse?.wins ?? null,
+    places: horse?.archive?.places ?? horse?.places ?? null,
+    earnings: null,
+    statsWindow: (horse?.archive ? "career" : horse ? "30-day" : "none") as "career" | "30-day" | "none",
+    careerStats: history?.careerStats ?? null,
+  };
+  const stats = resolveHeaderStats(horseStats, history, claim?.career ?? null, { preferLoadedHistory: true });
+  const stored = resolveStoredCareerRecord(horseStats, history, claim?.career ?? null, { preferLoadedHistory: true });
+  const sheetCareer =
+    stored.starts != null && stored.wins != null && stored.places != null && stored.shows != null
+      ? { starts: stored.starts, wins: stored.wins, seconds: stored.places, thirds: stored.shows }
+      : null;
   const past = pastRaces(history);
   const upcoming = openUpcoming(history);
   const entered = enteredRaces(history);
@@ -396,18 +398,18 @@ export default function HorseProfileBody({
         </section>
       ) : null}
 
-      <CareerRecord name={horse?.name ?? name} code={horse?.code ?? code} />
+      <CareerRecord name={horse?.name ?? name} code={horse?.code ?? code} sheetCareer={sheetCareer} />
     </div>
   );
 }
 
-function CareerRecord({ name, code }: { name: string; code: IndexCode }) {
+function CareerRecord({ name, code, sheetCareer }: { name: string; code: IndexCode; sheetCareer: { starts: number; wins: number; seconds: number; thirds: number } | null }) {
   const [found, setFound] = useState(false);
   return (
     <>
       <div hidden={!found} className={found ? "hp-section" : undefined}>
         {found ? <h3 id="hp-career">Career record</h3> : null}
-        <Career name={name} code={code} hideEmpty onFound={setFound} />
+        <Career name={name} code={code} hideEmpty onFound={setFound} sheetCareer={sheetCareer} />
       </div>
     </>
   );

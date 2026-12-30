@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RunnerStatsView } from "./formfavDialogs";
+import { RunnerStatsView, type SheetCareer } from "./formfavDialogs";
 import { formFav, type IndexCode } from "./formfavApi";
 
 /** FormFav's career stats for a horse found by name (FormFav's search needs 3+ letters; US and Canada horses only). */
@@ -8,11 +8,13 @@ export function Career({
   code,
   hideEmpty = false,
   onFound,
+  sheetCareer,
 }: {
   name: string;
   code: IndexCode;
   hideEmpty?: boolean;
   onFound?: (found: boolean) => void;
+  sheetCareer?: SheetCareer | null;
 }) {
   const [state, setState] = useState<{ id: number | null; done: boolean; error: string }>({ id: null, done: false, error: "" });
   const [attempt, setAttempt] = useState(0);
@@ -51,7 +53,7 @@ export function Career({
   if (state.id === null) return hideEmpty ? null : <p className="sd-muted">Career record: Not on file</p>;
   return (
     <div className="sd-ff-career">
-      <RunnerStatsView id={state.id} />
+      <RunnerStatsView id={state.id} sheetCareer={sheetCareer} />
     </div>
   );
 }

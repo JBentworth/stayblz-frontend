@@ -146,6 +146,41 @@ export function Bar({ value }: { value: number | null }) {
   );
 }
 
+export type RateSplitRow = { key: string; name: ReactNode; cells: ReactNode[] };
+
+/** Phone cards for a starts/wins/win/place split. From 768px the same rows stay a table. */
+export function RateSplit({
+  label,
+  rows,
+  empty = "Not enough data.",
+}: {
+  label: string;
+  rows: RateSplitRow[];
+  empty?: string;
+}) {
+  if (!rows.length) return <p className="sd-muted">{empty}</p>;
+  return (
+    <>
+      <ul className="sd-rate-cards" aria-label={label}>
+        {rows.map((row) => (
+          <li key={row.key} className="sd-rate-card">
+            <p className="sd-rate-name">{row.name}</p>
+            <p className="sd-rate-figures">
+              <span>{row.cells[0]} starts</span>
+              <span>{row.cells[1]} wins</span>
+              <span>{row.cells[2]} win</span>
+              <span>{row.cells[3]} place</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="sd-rate-table">
+        <Table head={[label, "Starts", "Wins", "Win", "Place"]} rows={rows.map((row) => ({ key: row.key, cells: [row.name, ...row.cells] }))} />
+      </div>
+    </>
+  );
+}
+
 export function Table({
   head,
   rows,

@@ -106,7 +106,9 @@ async function mock(page: Page) {
       return route.fulfill({
         json: {
           runner: { name: "Cyber Courage", sex: "Gelding", sire: "Cyber Monday", dam: "Tinys Courage" },
-          career: { totalStarts: 6, wins: 3, seconds: 2, thirds: 0, winRate: 0.5, placeRate: 5 / 6 },
+          career: { totalStarts: 1, wins: 1, seconds: 0, thirds: 0, winRate: 1, placeRate: 1 },
+          distances: [{ distanceMeters: 366, totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 }],
+          venues: [{ venue: "Turf Paradise", totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 }],
         },
       });
     }
@@ -131,9 +133,22 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.getByText("Turf Paradise").first()).toBeVisible();
     await expect(dialog.getByText("Brandon Mendez Guevara").first()).toBeVisible();
     await expect(dialog.getByText("6 starts · 3-2-0 · 50% win · 83% place")).toBeVisible();
+    await expect(dialog.getByText("1 start · 1-0-0")).toHaveCount(0);
+    await expect(dialog.getByText("Distance and track splits below cover 1 start from Stayblz Racing Data.")).toBeVisible();
     await expect(dialog.locator(".hp-stats").getByText("3", { exact: true })).toBeVisible();
     await expect(dialog.locator(".hp-stats div").filter({ hasText: "Top 3" })).toContainText("5");
     await expect(dialog.getByText("————")).toHaveCount(0);
+    if (width < 768) {
+      await expect(dialog.locator(".sd-rate-cards").first()).toBeVisible();
+      await expect(dialog.locator(".sd-rate-table").first()).toBeHidden();
+      const split = await dialog.locator(".sd-rate-name, .sd-rate-figures span").evaluateAll((nodes) =>
+        nodes.some((node) => node.scrollWidth > node.clientWidth + 1),
+      );
+      expect(split).toBe(false);
+    } else {
+      await expect(dialog.locator(".sd-rate-table").first()).toBeVisible();
+      await expect(dialog.getByRole("columnheader", { name: "Distance" })).toBeVisible();
+    }
     await expect(dialog.getByText("Jesus Torres-Casas").first()).toBeVisible();
     if (width < 768) {
       await expect(dialog.locator(".hp-start-cards")).toBeVisible();
@@ -186,5 +201,7 @@ for (const width of [390, 768, 1440]) {
       node.scrollTop = 0;
     });
     await page.screenshot({ path: `/opt/cursor/artifacts/cyber-courage-sheet-top-${width}.png` });
+    await dialog.getByRole("heading", { name: "Career record" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `/opt/cursor/artifacts/cyber-courage-career-${width}.png` });
   });
 }
