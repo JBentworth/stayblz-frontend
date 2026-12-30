@@ -76,7 +76,7 @@ export default function Stables() {
         ? api
             .get<{ invitations: typeof invites }>(
               "/api/workspaces/invitations",
-              { signal: controller.signal, headers },
+              { signal: controller.signal, headers, cache: "reload" },
             )
             .then((d) => {
               if (!controller.signal.aborted) setInvites(Array.isArray(d.invitations) ? d.invitations : []);
