@@ -104,6 +104,8 @@ export type FeatureFlags = {
   horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
+  /** Ready generated sale-book catalog pages. A missing key stays off. */
+  generatedCatalogPages: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -161,6 +163,7 @@ const OFF: FeatureFlags = {
   appleIap: false,
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
+  generatedCatalogPages: false,
 };
 
 function flagOn(value: unknown) {
