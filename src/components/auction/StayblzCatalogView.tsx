@@ -7,6 +7,7 @@ import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import HorseChooser from "./HorseChooser";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
+import { StayblzCatalogFacts } from "./StayblzCatalogFacts";
 import { catalogHitPath, dollars, followCatalogSearch, loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type CatalogSearchHit, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
@@ -574,7 +575,7 @@ export default function StayblzCatalogRoute() {
 
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : choose.length ? (
+      {built ? <StayblzCatalogFacts built={built} /> : choose.length ? (
         <HorseChooser name={name} choices={choose} from={from} />
       ) : paywall ? (
         <CatalogPaywallCard

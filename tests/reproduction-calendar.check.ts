@@ -225,6 +225,32 @@ test("master schedule lists due dates, reminder dates, countdown, and client mar
   assert.equal(rows[0]?.statusKey, "in_foal");
 });
 
+test("one pregnancy shows one foal watch with the mare name", () => {
+  const events = foalingCalendarEvents({
+    mares: [{ ...mare, horseName: "Truge", foalWatchStartDate: "2027-01-04" }],
+    pregnancies: [{ ...pregnancy, conceptionDate: "2026-02-18", expectedFoalingDate: "2027-01-24", foalWatchStartDate: "2027-01-04", stallionName: "Rock Your World" }],
+    reminders: [{
+      id: "r-watch",
+      memberHorseId: mare.memberHorseId,
+      cycleId: null,
+      pregnancyId: pregnancy.id,
+      reminderType: "foal_watch",
+      title: "Truge: foal watch starts",
+      dueAt: "2027-01-04T16:00:00.000Z",
+      status: "pending",
+      notes: "",
+      sentAt: null,
+      createdAt: "2026-02-18T12:00:00.000Z",
+    }],
+    today: "2026-12-30",
+  });
+  const watches = events.filter((item) => item.kind === "foal_watch");
+  assert.equal(watches.length, 1);
+  assert.equal(watches[0]?.mareName, "Truge");
+  assert.equal(watches[0]?.day, "2027-01-04");
+  assert.equal(watches[0]?.title, "Foal watch starts");
+});
+
 test("foaling calendar records an actual foaling and handles a missing stallion", () => {
   const events = foalingCalendarEvents({
     mares: [{ ...mare, reproductiveStatus: "foaled", foaledAt: "2027-02-02", inFoalTo: "" }],

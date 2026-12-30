@@ -1,3 +1,9 @@
+# Catalog facts and breeding status
+
+Before merge, main was `ab09d432`. After a squash-merge, git revert `<squash-sha>` restores the previous catalog sheet. Breeding status stays hidden unless `/api/features` sends `catalogBreedingStatus` true. Companion backend is the live catalog breeding API. No schema change.
+
+Rollback SHA: `ab09d432`.
+
 # Horse sheet career tables
 
 Before merge, main was `d2a7bfc1`. After a squash-merge, git revert `<squash-sha>` restores the Distances and Tracks tables on phones and the Career record line that can show a shorter Stayblz Racing Data record than the career figures above it. No schema, flag, or production data change.

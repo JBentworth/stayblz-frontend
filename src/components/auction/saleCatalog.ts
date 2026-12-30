@@ -773,6 +773,22 @@ export type StayblzBuiltPage = {
   blockedReason?: "" | "conflict" | "undated" | "shifted-index";
   official?: OfficialCatalogLink[];
   officialCatalogUrl?: string;
+  breedingStatus?: CatalogBreedingStatus;
+};
+
+export type CatalogBreedingStatus = {
+  coveringSire: string;
+  lastCoverDate: string;
+  pregnancyStatus: string;
+  estimatedDueDate: string;
+  estimatedDueWindowStart: string;
+  estimatedDueWindowEnd: string;
+  produce: { year: string; sex: string; sire: string; status: string }[];
+  produceNotes: string[];
+  asOf: string;
+  source: string;
+  officialUrl: string;
+  hip: string;
 };
 
 export interface CatalogSearchHit {
@@ -929,8 +945,36 @@ function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   page.official = officialFrom(bag.official);
   const officialUrl = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
   if (officialUrl) page.officialCatalogUrl = officialUrl;
+  const breeding = breedingFrom(bag.breedingStatus);
+  if (breeding) page.breedingStatus = breeding;
   if ((status === "emphasis-unknown" || page.emphasisKnown === false) && !str(page.note)) page.note = EMPHASIS_UNKNOWN_NOTE;
   return page;
+}
+
+function breedingFrom(value: unknown): CatalogBreedingStatus | undefined {
+  const bag = record(value);
+  if (!bag) return undefined;
+  const coveringSire = str(bag.coveringSire);
+  const lastCoverDate = str(bag.lastCoverDate);
+  const pregnancyStatus = str(bag.pregnancyStatus);
+  if (!coveringSire && !lastCoverDate && !pregnancyStatus) return undefined;
+  return {
+    coveringSire,
+    lastCoverDate,
+    pregnancyStatus,
+    estimatedDueDate: str(bag.estimatedDueDate),
+    estimatedDueWindowStart: str(bag.estimatedDueWindowStart),
+    estimatedDueWindowEnd: str(bag.estimatedDueWindowEnd),
+    produce: Array.isArray(bag.produce) ? bag.produce.map((row) => {
+      const item = record(row) ?? {};
+      return { year: str(item.year), sex: str(item.sex), sire: str(item.sire), status: str(item.status) };
+    }) : [],
+    produceNotes: Array.isArray(bag.produceNotes) ? bag.produceNotes.map((item) => str(item)).filter(Boolean) : [],
+    asOf: str(bag.asOf),
+    source: str(bag.source),
+    officialUrl: safeHttp(bag.officialUrl) ?? "",
+    hip: str(bag.hip),
+  };
 }
 
 /** The links a reader can open when Stayblz will not print the pedigree. */

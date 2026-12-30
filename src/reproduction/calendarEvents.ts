@@ -518,6 +518,7 @@ export function foalingCalendarEvents(input: {
 
     const watch = calendarDay(preg.foalWatchStartDate) || calendarDay(mare?.foalWatchStartDate);
     if (watch && watch !== expected && watch !== addCalendarDays(expected, -10) && watch !== addCalendarDays(expected, -3)) {
+      claimed.add(`${preg.carryingHorseId}:${watch}:foal_watch`);
       push(events, {
         ...base,
         id: `watch:${preg.id}`,

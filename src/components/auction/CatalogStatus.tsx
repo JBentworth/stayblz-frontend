@@ -1,11 +1,13 @@
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import { catalogProvenance } from "./saleCatalog";
 
 /** The lookup line. The status text stays stable so a slow page never looks like a blank spinner. */
 export function CatalogWait({ slow = false, detail = "" }: { slow?: boolean; detail?: string }) {
+  const label = detail || (slow ? "This is taking longer than usual." : "Finding catalog page…");
   return (
     <section className="sc-lookup gx-glass" aria-live="polite">
-      <p className="sc-lookup-status" role="status">Finding catalog page…</p>
-      <p>{detail || (slow ? "This is taking longer than usual." : "This usually takes a few seconds.")}</p>
+      <StayblzBriefLoader compact compactLabel="Finding catalog page…" />
+      {label !== "Finding catalog page…" ? <p>{label}</p> : null}
     </section>
   );
 }

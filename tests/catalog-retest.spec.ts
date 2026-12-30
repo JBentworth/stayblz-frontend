@@ -160,7 +160,7 @@ test("exact catalog hits open our generated page by id", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/auction/catalog/hip/${HIP}$`));
   await expect(page.getByRole("status")).toHaveText("Building catalog page…");
   await expect(page.getByRole("heading", { name: "Perfect Sting", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Source" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");
   await expect(page).not.toHaveURL(new RegExp(encodeURIComponent("https://")));
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
@@ -179,13 +179,13 @@ test("built catalog pages show the legend, a spaced produce line, and sire and d
   for (const width of [390, 1280] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/auction/catalog/built?name=Perfect%20Sting&sire=Red%20Ransom&dam=Valid%20Victress&year=1997");
-    const sheet = page.locator(".sc-built");
+    const sheet = page.locator(".sc-facts");
     await expect(sheet.getByRole("heading", { name: "Perfect Sting", exact: true })).toBeVisible();
-    await expect(sheet.getByText("How to read this page")).toBeVisible();
-    await expect(sheet.locator(".sc-key")).not.toContainText("▸");
-    await expect(sheet.getByText("PERFECT STING (f. by Red Ransom).")).toBeVisible();
+    await expect(sheet.getByText(/PERFECT STING\s*\(f\. by Red Ransom\)\./)).toBeVisible();
     await expect(sheet.locator(".sc-ped")).toHaveCount(0);
-    await expect(sheet.getByText("Red Ransom × Valid Victress")).toBeVisible();
+    await expect(sheet.getByText("Red Ransom").first()).toBeVisible();
+    await expect(sheet.getByText("Valid Victress").first()).toBeVisible();
+    await expect(sheet.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
     await expect(sheet.getByText("Sire side")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
     if (width === 390) await expect(page.locator(".gx-pagebar")).toBeHidden();
