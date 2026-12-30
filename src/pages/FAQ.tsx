@@ -5,6 +5,7 @@ import PublicHeader from "../components/PublicHeader";
 import PublicFooter from "../components/PublicFooter";
 import BackButton from "../components/ui/BackButton";
 import { useAuth } from "../auth";
+import { useFeatures } from "../features/flags";
 import "./landing.css";
 import "./faq.css";
 
@@ -160,12 +161,24 @@ const topics = [
   },
 ];
 
+const DELETE_FAQ_IN_APP =
+  "Stayblz LLC deletes a Stayblz account when the signed-in owner asks. Sign in, open Account, then Delete account, type DELETE, and confirm with your password or a sign-in from the last 15 minutes. The public steps are at https://stayblz-app.com/delete-account. If you cannot sign in, email jason@stayblz.com from the email address registered on the account. Billing and tax records may be kept when the law or accounting rules require it.";
+
 export default function FAQ() {
   const pageRef = usePublicMotion();
   const signedIn = !!useAuth().user;
+  const flags = useFeatures();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
-  const filtered = topics
+  const source = flags.accountDeletion
+    ? topics.map((topic) => ({
+        ...topic,
+        questions: topic.questions.map((item) =>
+          item.question === "How do I delete my Stayblz account?" ? { ...item, answer: DELETE_FAQ_IN_APP } : item,
+        ),
+      }))
+    : topics;
+  const filtered = source
     .map((topic) => ({
       ...topic,
       questions: topic.questions.filter((item) =>

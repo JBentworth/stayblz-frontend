@@ -138,6 +138,14 @@ export default function Administration() {
         </Link>
       </section>
 
+      <section className="panel team-card" aria-labelledby="admin-reports">
+        <h2 id="admin-reports">Content reports</h2>
+        <p>Reports of posts, messages, listings, and people, with a review action.</p>
+        <Link className="btn btn-primary" to="/admin/reports">
+          Open content reports
+        </Link>
+      </section>
+
       <section className="panel team-card" aria-labelledby="admin-stallions">
         <h2 id="admin-stallions">Stallions</h2>
         <p>Unclaimed listings from public farm information, claims waiting for review, and roster import.</p>
