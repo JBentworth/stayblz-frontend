@@ -4,6 +4,10 @@ Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha
 
 Rollback SHA: `9c1af7a2`.
 
+# App Store readiness
+
+Before merge, this branch started from account-deletion commit `fc5525fa`. After a squash-merge, git revert `<squash-sha>` removes Sign in with Apple, Apple purchase buttons, Report controls, `/admin/reports`, the privacy manifest, and the listing draft. Website Stripe checkout is unchanged. Companion backend is stayblz-backend branch `cursor/ios-app-store-ready-8d2d`.
+
 # Catalog paywall unlock card
 
 A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.
@@ -35,7 +39,6 @@ This branch includes the #502 move. After a squash-merge, git revert <squash-sha
 Before this change, main was 5fc448ce. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
 
 Rollback SHA: 5fc448ce8ab5a2df44d929b5397385bfc3346b98.
-
 
 # Jameson product-feedback assistant
 
