@@ -10,13 +10,57 @@ import {
   mockTransferSlot,
   resetMockWaveState,
 } from "../src/challenge/mockWave.ts";
-import { parseActivityFeed, parseChallengeConfig, parsePricingQuote } from "../src/challenge/parse.ts";
+import { parseActivityFeed, parseChallengeConfig, parsePricingQuote, pricingQuoteHasPrice, PRICING_QUOTE_LOAD_ERROR } from "../src/challenge/parse.ts";
 import {
   bookSizeFromMares,
   earlyFoundingSlotsLeft,
   quoteStallionFee,
   waveForSlotNumber,
 } from "../src/challenge/wavePricing.ts";
+
+/** Live GET /api/challenge/pricing-quote?role=stallion&maresBred=40 from stayblz-backend quoteStallionPrice. */
+const LIVE_PRICING_QUOTE_40 = {
+  role: "stallion",
+  maresBred: 40,
+  bookSize: "mid",
+  bookMultiplier: 1,
+  slotNumber: 1,
+  waveTier: "founding_1",
+  isFoundingSlot: true,
+  waveBaseFee: 500,
+  annualFee: 500,
+  lockedRenewalFee: 500,
+  foundingSlotsRemaining: 50,
+  foundingWaveSlots: 50,
+  currentWave: "founding_1",
+  uncapped: true,
+  waveLadder: [
+    { tier: "founding_1", label: "Early Founding", slotStart: 1, slotEnd: 10, baseFee: 500, foundingLockedRenewal: true },
+    { tier: "founding_2", label: "Founding Tier 2", slotStart: 11, slotEnd: 25, baseFee: 1500, foundingLockedRenewal: true },
+    { tier: "founding_3", label: "Founding Tier 3", slotStart: 26, slotEnd: 50, baseFee: 2500, foundingLockedRenewal: true },
+    { tier: "growth", label: "Growth Wave", slotStart: 51, slotEnd: 100, baseFee: 4000, foundingLockedRenewal: false },
+    { tier: "open", label: "Open Wave", slotStart: 101, slotEnd: null, baseFee: 5000, foundingLockedRenewal: false },
+  ],
+  feeSchedule: {
+    foundingWaveFee: 500,
+    founding1Fee: 500,
+    founding2Fee: 1500,
+    founding3Fee: 2500,
+    growthWaveFee: 4000,
+    openWaveFee: 5000,
+    smallBookMultiplier: 0.6,
+    midBookMultiplier: 1,
+    commercialBookMultiplier: 1.4,
+    founding1End: 10,
+    founding2End: 25,
+    foundingWaveSlots: 50,
+    growthWaveEnd: 100,
+    weanlingFee: 700,
+    yearlingFee: 700,
+    twoYoEntryFee: 1000,
+    quarterlySustainingFee: 500,
+  },
+};
 
 test("five-step wave ladder prices founding tiers, growth, and open slots", () => {
   resetMockWaveState();
@@ -44,9 +88,18 @@ test("five-step wave ladder prices founding tiers, growth, and open slots", () =
 
 test("mares-bred book size scales the live stallion quote", () => {
   resetMockWaveState();
+  assert.equal(bookSizeFromMares(1), "small");
   assert.equal(bookSizeFromMares(12), "small");
+  assert.equal(bookSizeFromMares(24), "small");
+  assert.equal(bookSizeFromMares(25), "mid");
   assert.equal(bookSizeFromMares(40), "mid");
+  assert.equal(bookSizeFromMares(59), "mid");
+  assert.equal(bookSizeFromMares(60), "commercial");
   assert.equal(bookSizeFromMares(80), "commercial");
+  assert.equal(quoteStallionFee(0, 24).amount, 300);
+  assert.equal(quoteStallionFee(0, 25).amount, 500);
+  assert.equal(quoteStallionFee(0, 59).amount, 500);
+  assert.equal(quoteStallionFee(0, 60).amount, 700);
   assert.equal(quoteStallionFee(42, 12).amount, 1500);
   assert.equal(quoteStallionFee(42, 40).amount, 2500);
   assert.equal(quoteStallionFee(42, 80).amount, 3500);
@@ -112,6 +165,34 @@ test("activity and pricing quote parsers accept live payloads", () => {
   });
   assert.equal(quote.wave, "founding_tier3");
   assert.equal(quote.amount, 2500);
+  const liveQuote = parsePricingQuote(LIVE_PRICING_QUOTE_40);
+  assert.equal(liveQuote.amount, 500);
+  assert.equal(liveQuote.baseFee, 500);
+  assert.equal(liveQuote.bookSize, "mid");
+  assert.equal(liveQuote.bookMultiplier, 1);
+  assert.equal(liveQuote.wave, "early_founding");
+  assert.equal(liveQuote.waveLabel, "Early Founding");
+  assert.equal(liveQuote.lockedRenewalFee, 500);
+  assert.equal(liveQuote.foundingRenewalLock, true);
+  assert.equal(liveQuote.openWaveAmount, 5000);
+  assert.equal(liveQuote.renewalSavings, 4500);
+  assert.equal(pricingQuoteHasPrice(liveQuote), true);
+  const smallBook = parsePricingQuote({ ...LIVE_PRICING_QUOTE_40, maresBred: 24, bookSize: "small", bookMultiplier: 0.6, annualFee: 300, lockedRenewalFee: 300 });
+  assert.equal(smallBook.amount, 300);
+  assert.equal(smallBook.baseFee, 500);
+  const commercialBook = parsePricingQuote({ ...LIVE_PRICING_QUOTE_40, maresBred: 60, bookSize: "commercial", bookMultiplier: 1.4, annualFee: 700, lockedRenewalFee: 700 });
+  assert.equal(commercialBook.amount, 700);
+  const multiplierFromSchedule = parsePricingQuote({
+    ...LIVE_PRICING_QUOTE_40,
+    maresBred: 12,
+    bookSize: "small",
+    bookMultiplier: undefined,
+    annualFee: undefined,
+    waveBaseFee: 500,
+  });
+  assert.equal(multiplierFromSchedule.bookMultiplier, 0.6);
+  assert.equal(multiplierFromSchedule.amount, 300);
+  assert.throws(() => parsePricingQuote({ role: "stallion", maresBred: 40, waveTier: "founding_1" }), { message: PRICING_QUOTE_LOAD_ERROR });
   const config = parseChallengeConfig({
     earlyFoundingFee: 500,
     foundingTier2Fee: 1500,

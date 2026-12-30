@@ -33,6 +33,8 @@ import {
   parsePayoutLedger,
   parsePoolSummary,
   parsePricingQuote,
+  pricingQuoteHasPrice,
+  PRICING_QUOTE_LOAD_ERROR,
   parseSlotScarcity,
   parseVerificationList,
   parseVerificationResult,
@@ -378,7 +380,9 @@ export async function fetchChallengeActivity(signal?: AbortSignal): Promise<Chal
 export async function fetchPricingQuote(maresBred = DEFAULT_MARES_BRED, signal?: AbortSignal): Promise<PricingQuote> {
   if (challengeUsesMock()) return mockPricingQuote("stallion", maresBred);
   const query = new URLSearchParams({ role: "stallion", maresBred: String(maresBred) });
-  return parsePricingQuote(await readLive(`/api/challenge/pricing-quote?${query}`, signal));
+  const quote = parsePricingQuote(await readLive(`/api/challenge/pricing-quote?${query}`, signal));
+  if (!pricingQuoteHasPrice(quote)) throw new Error(PRICING_QUOTE_LOAD_ERROR);
+  return quote;
 }
 
 export async function fetchMySlots(signal?: AbortSignal): Promise<MyStallionSlotList> {
