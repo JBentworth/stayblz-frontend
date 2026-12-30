@@ -87,8 +87,21 @@ export type Horse = {
   stats: HorseStats;
   /** The viewer owns it: as its lead owner or as a co-owner. */
   mine: boolean;
-  /** True when this horse has a Stayblz catalog page. Absent means no link. */
-  catalog?: boolean;
+  /** True when this horse has a Stayblz catalog page. Absent means no link. A catalog object with url is the sale page. */
+  catalog?: boolean | { url?: string; sale?: string; hip?: string | number; book?: string; session?: string } | null;
+  /** Optional career payload. Absent means fall back to the race log and stats. */
+  careerSummary?: unknown;
+  seasons?: unknown;
+  stakes?: unknown;
+  highlights?: unknown;
+  sales?: unknown;
+  identity?: unknown;
+  pedigree?: unknown;
+  sireFacts?: unknown;
+  produce?: unknown;
+  inFoalStatus?: unknown;
+  trainers?: unknown;
+  racingOwners?: unknown;
   /** True when the owner granted this viewer stable-private actions. */
   granted?: boolean;
   /** True only when a Jockey Club or AQHA filing is on file. `owned` is the old name for the same flag. */
@@ -348,7 +361,11 @@ export const community = {
   follow: (id: string, on: boolean) =>
     api.post<{ isFollowing: boolean; followers: number }>(`${BASE}/people/${id}/${on ? "follow" : "unfollow"}`, {}),
 
-  horse: (id: string) => api.get<{ horse: HorseDetail }>(`${BASE}/horses/${id}`),
+  horse: async (id: string) => {
+    const body = await api.get<{ horse: HorseDetail }>(`${BASE}/horses/${id}`);
+    const { normalizeCommunityHorse } = await import("../../horses/horsePageFacts");
+    return { horse: normalizeCommunityHorse(body.horse as unknown as Record<string, unknown>) as unknown as HorseDetail };
+  },
   /** Horses every member can see (not your own), by name; `next` pages on. */
   publicHorses: (filters: PublicHorseFilters, before?: string | null, signal?: AbortSignal) =>
     api.get<{ horses: PublicHorse[]; next: string | null }>(
