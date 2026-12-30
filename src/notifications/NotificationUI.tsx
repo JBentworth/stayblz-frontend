@@ -8,6 +8,8 @@ import NotificationSetup from "./NotificationSetup";
 import BriefNotice from "../components/ui/BriefNotice";
 import { maskSecrets } from "./maskSecrets";
 import { useFeatures } from "../features/flags";
+import { isNewMemberAlert } from "../newMembers/contract";
+import NewMemberNotice from "../newMembers/NewMemberNotice";
 import "./notifications.css";
 
 const BellIcon = ({ size = 18 }: { size?: number }) => (
@@ -75,31 +77,37 @@ function ToastCard({ alert, onOpen, onClose }: { alert: AppAlert; onOpen: () => 
   const [paused, setPaused] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const flags = useFeatures();
+  const memberAlert = flags.newMemberNotifications && isNewMemberAlert(alert);
   useEffect(() => {
     if (paused) return;
-    const t = window.setTimeout(() => closeRef.current(), 7000);
+    const t = window.setTimeout(() => closeRef.current(), memberAlert ? 12000 : 7000);
     return () => window.clearTimeout(t);
-  }, [paused]);
+  }, [paused, memberAlert]);
   return (
     <div
-      className={`nt-toast is-${alert.kind}${alert.alertKind ? ` is-${alert.alertKind}` : ""}`}
+      className={`nt-toast is-${alert.kind}${alert.alertKind ? ` is-${alert.alertKind}` : ""}${memberAlert ? " is-member" : ""}`}
       role="status"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <button type="button" className="nt-toast-main" onClick={onOpen}>
-        <AlertFace alert={alert} size="md" />
-        <span className="nt-toast-text">
-          <small className="nt-toast-kind">
-            {alert.label ?? KIND_LABEL[alert.kind]} · now
-          </small>
-          <strong>{alert.title}</strong>
-          <span>{maskSecrets(alert.body)}</span>
-        </span>
-        {alert.image && <AlertPicture src={alert.image} />}
-      </button>
+      {memberAlert ? (
+        <NewMemberNotice alert={alert} onOpen={onOpen} />
+      ) : (
+        <button type="button" className="nt-toast-main" onClick={onOpen}>
+          <AlertFace alert={alert} size="md" />
+          <span className="nt-toast-text">
+            <small className="nt-toast-kind">
+              {alert.label ?? KIND_LABEL[alert.kind]} · now
+            </small>
+            <strong>{alert.title}</strong>
+            <span>{maskSecrets(alert.body)}</span>
+          </span>
+          {alert.image && <AlertPicture src={alert.image} />}
+        </button>
+      )}
       <button type="button" className="nt-toast-close" aria-label="Dismiss" onClick={onClose}>
         ×
       </button>
@@ -302,15 +310,22 @@ export function NotificationBell() {
             <ul className="nt-panel-list" aria-label="Recent notifications">
               {bell.map((a) => (
                 <li key={a.id}>
-                  <button type="button" className={`nt-panel-row${a.read ? "" : " is-unread"}`} onClick={() => openAlert(a)}>
-                    <AlertFace alert={a} size="sm" />
-                    <span>
-                      <strong>{a.title}</strong>
-                      <small>{maskSecrets(a.body)}</small>
-                    </span>
-                    {a.image ? <AlertPicture src={a.image} /> : <em>{ago(a.at)}</em>}
-                    {!a.read && <i className="nt-unread-dot" aria-label="New" />}
-                  </button>
+                  {flags.newMemberNotifications && isNewMemberAlert(a) ? (
+                    <div className={`nt-panel-row is-member${a.read ? "" : " is-unread"}`}>
+                      <NewMemberNotice alert={a} compact onOpen={() => openAlert(a)} />
+                      {!a.read && <i className="nt-unread-dot" aria-label="New" />}
+                    </div>
+                  ) : (
+                    <button type="button" className={`nt-panel-row${a.read ? "" : " is-unread"}`} onClick={() => openAlert(a)}>
+                      <AlertFace alert={a} size="sm" />
+                      <span>
+                        <strong>{a.title}</strong>
+                        <small>{maskSecrets(a.body)}</small>
+                      </span>
+                      {a.image ? <AlertPicture src={a.image} /> : <em>{ago(a.at)}</em>}
+                      {!a.read && <i className="nt-unread-dot" aria-label="New" />}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

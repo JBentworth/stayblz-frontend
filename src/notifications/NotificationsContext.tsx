@@ -23,6 +23,17 @@ import { viewingChat } from "./viewing";
 import { onPresenceChange, presenceState } from "./presence";
 import { claimUnreadPoll, releaseUnreadPoll, setUnreadPollAbort, unreadPollIsOwner } from "./unreadPoll";
 import { afterShellBadgeIdle } from "../shellIdle";
+import { newMemberNotificationsOn, useFeatures } from "../features/flags";
+import {
+  batchTitle,
+  isBatchNewMemberAlert,
+  isNewMemberAlert,
+  joinedTitle,
+  membersFromAlert,
+  NEW_MEMBERS_LIST_PATH,
+  type NewMember,
+} from "../newMembers/contract";
+import { openNewMembersList } from "../newMembers/NewOnStayblzHost";
 
 /**
  * Notifications for the whole site: Stayblz Chat (messages, mentions, replies, reactions, requests, friends, groups),
@@ -58,6 +69,11 @@ export interface AppAlert {
   /** 🎉 for a reaction, @ for a mention… */
   badge?: string;
   read?: boolean;
+  /** New-member alerts, when the feature is on. */
+  newMember?: NewMember | null;
+  newMembers?: NewMember[];
+  newMemberBatch?: boolean;
+  count?: number;
 }
 export type Permission = NotificationPermission | "unsupported";
 /** "needs-install": iPhone/iPad in the browser, where notifications only work in the Home Screen app. */
@@ -153,21 +169,32 @@ function openOptions(url: string) {
 
 function appKind(a: ChatAlert): AppAlert["kind"] {
   if (a.kind === "billing") return "billing";
-  if (isRacingAlert(a.kind) || a.kind === "horse" || a.kind === "member") return "racing";
+  if (isRacingAlert(a.kind) || a.kind === "horse" || a.kind === "member" || a.kind === "new_member" || a.kind === "new_members") return "racing";
   return isServerWordedAlert(a.kind) ? "alert" : "chat";
 }
 
-function chatAppAlert(a: ChatAlert, previews: boolean, categories?: NotificationCategory[]): AppAlert {
+function chatAppAlert(a: ChatAlert, previews: boolean, categories?: NotificationCategory[], newMembersOn = newMemberNotificationsOn()): AppAlert {
   const view = viewOf(a, previews);
+  const members = newMembersOn && isNewMemberAlert(a) ? membersFromAlert(a) : [];
+  const batch = members.length > 1 || isBatchNewMemberAlert(a);
+  const person = members[0];
   return {
     id: `${a.id}:${a.at}`,
     chatAlertId: a.id,
     alertKind: a.kind,
     kind: appKind(a),
     label: categories?.find((c) => c.key === a.category)?.label,
-    title: view.title,
-    body: view.body,
-    url: view.url,
+    title: members.length
+      ? batch
+        ? a.title && /^\d+\s+new members joined/i.test(a.title)
+          ? a.title
+          : batchTitle(a.count > 1 ? a.count : members.length)
+        : person
+          ? joinedTitle(person.name)
+          : view.title
+      : view.title,
+    body: members.length ? (batch ? "See who joined and connect or follow." : "Connect or follow to keep up.") : view.body,
+    url: members.length ? (batch ? NEW_MEMBERS_LIST_PATH : person ? `/community/people/${person.id}` : view.url) : view.url,
     image: view.image,
     badge: view.badge,
     fromId: a.actorId,
@@ -175,12 +202,17 @@ function chatAppAlert(a: ChatAlert, previews: boolean, categories?: Notification
     group: false,
     at: Date.parse(a.at) || Date.now(),
     read: a.read,
+    newMember: person ?? null,
+    newMembers: members,
+    newMemberBatch: batch && members.length > 0,
+    count: a.count,
   };
 }
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const flags = useFeatures();
   const signedIn = !!user && !user.passwordSetupRequired;
   const [counts, setCounts] = useState<UnreadCounts>(EMPTY);
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
@@ -362,7 +394,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const inChat = item.kind === "message" || item.kind === "request" || item.kind === "mention" || item.kind === "reply";
         if (front && inChat && item.chatId && viewingChat() === `${item.chatKind}:${item.chatId}`) continue;
         if (shownBySystem.current.has(item.id)) continue;
-        const alert = chatAppAlert(item, s.previews, categoriesRef.current);
+        const alert = chatAppAlert(item, s.previews, categoriesRef.current, newMemberNotificationsOn());
         // Device notifications first (the computer's or phone's own), even while Stayblz is open: with push on, the
         // service worker shows them (sw.js); without it, this page does. A card inside Stayblz only where the browser
         // can't or won't show them.
@@ -668,8 +700,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const deviceReady = permission === "granted" && (pushState === "on" || pushState === "unavailable");
   const bell = useMemo(() => {
     const previews = settings?.previews !== false;
-    return [...chatAlerts.map((a) => chatAppAlert(a, previews, categories)), ...recent].sort((a, b) => b.at - a.at).slice(0, 40);
-  }, [chatAlerts, recent, settings?.previews, categories]);
+    return [...chatAlerts.map((a) => chatAppAlert(a, previews, categories, flags.newMemberNotifications)), ...recent].sort((a, b) => b.at - a.at).slice(0, 40);
+  }, [chatAlerts, recent, settings?.previews, categories, flags.newMemberNotifications]);
 
   const value = useMemo<Ctx>(
     () => ({
@@ -700,6 +732,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         setToasts((old) => old.filter((t) => t.id !== alert.id));
         if (alert.chatAlertId) markRead([alert.chatAlertId]);
         else setRecent((old) => old.map((a) => (a.id === alert.id ? { ...a, read: true } : a)));
+        if (newMemberNotificationsOn() && (alert.newMemberBatch || isBatchNewMemberAlert(alert))) {
+          openNewMembersList(alert.newMembers);
+          return;
+        }
         navigate(alert.url, openOptions(alert.url));
       },
       markAllRead: () => {

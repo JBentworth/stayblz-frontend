@@ -9,6 +9,7 @@ import LoadNotice from "../components/load/LoadNotice";
 import { runTimed, useTimedLoad } from "../components/load/useTimedLoad";
 import { afterShellIdle } from "../shellIdle";
 import { onAccountChange } from "../accountMemory";
+import NewOnStayblzCard from "../newMembers/NewOnStayblzCard";
 
 type Scope = "all" | "following";
 const SORTS = [
@@ -156,6 +157,7 @@ export default function Feeds() {
           </main>
           <aside className="cm-feed-side" aria-label="Your community">
             <MeCard me={me} />
+            <NewOnStayblzCard />
             {sideReady ? (
               <>
                 <TopOwners title="People to follow" sort="followers" />

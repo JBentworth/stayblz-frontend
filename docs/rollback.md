@@ -1,3 +1,9 @@
+# New member notifications
+
+Before merge, main was 23323e61. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications` or `VITE_FLAG_NEW_MEMBER_NOTIFICATIONS` is on. No frontend schema.
+
+Rollback SHA: `23323e61fe13ee9a29d10c9c3afa1582a0a36a16`.
+
 # OG helper modules published as Vercel functions
 
 This branch includes the #502 move. After a squash-merge, git revert <squash-sha> puts `logo.ts`, `jpeg.ts`, `raster.ts`, `renderCard.ts`, and `fonts/Archivo-SemiBold.ttf` back under `api/og/`. Those helper files have no default handler, so Vercel would again treat `/api/og/logo`, `/api/og/jpeg`, `/api/og/raster`, and `/api/og/renderCard` as serverless functions and return HTTP 500. The public share cards stay `/api/og/post/:id/:imageId` and `/api/og/pay/:token`.

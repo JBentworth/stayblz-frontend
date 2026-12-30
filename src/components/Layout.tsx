@@ -28,6 +28,7 @@ import UpdatesPopup from "./updates/UpdatesPopup";
 import { useUpdates } from "./updates/UpdatesContext";
 import { useNotifications } from "../notifications/NotificationsContext";
 import { NotificationBell, NotificationPrompt, NotificationToasts } from "../notifications/NotificationUI";
+import NewOnStayblzHost from "../newMembers/NewOnStayblzHost";
 import { AlertOpenTracker, PushOptInPrompt } from "../alerts/AlertRuntime";
 import { InstallButton } from "../install/InstallGuide";
 import HeaderClock from "./HeaderClock";
@@ -1238,6 +1239,7 @@ function LayoutFrame() {
 
       <UpdatesPopup />
       <NotificationToasts />
+      <NewOnStayblzHost />
       <PaddockAlerts />
       <NotificationPrompt />
       <AlertOpenTracker />

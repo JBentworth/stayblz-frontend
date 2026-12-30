@@ -94,6 +94,8 @@ export type FeatureFlags = {
   stakesUpcomingPast: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
+  /** New-member notifications, the New on Stayblz list, and the New members setting. Off unless /api/features says newMemberNotifications, or VITE_FLAG_NEW_MEMBER_NOTIFICATIONS is on. */
+  newMemberNotifications: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -146,6 +148,7 @@ const OFF: FeatureFlags = {
   reproduction: false,
   stakesUpcomingPast: false,
   smsSelfServeNumbers: false,
+  newMemberNotifications: false,
 };
 
 function flagOn(value: unknown) {
@@ -269,6 +272,10 @@ function readFlags(body: unknown): FeatureFlags {
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
+  next.newMemberNotifications =
+    flagOn(source.newMemberNotifications) ||
+    flagOn(source.FEATURE_NEW_MEMBER_NOTIFICATIONS) ||
+    viteNewMemberNotificationsOn();
   return next;
 }
 
@@ -341,6 +348,18 @@ function viteSmsSelfServeNumbersOn() {
   return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
 }
 
+/** Preview switch for new-member notifications. A missing value stays off. */
+function viteNewMemberNotificationsOn() {
+  const raw = String(import.meta.env.VITE_FLAG_NEW_MEMBER_NOTIFICATIONS ?? "").trim().toLowerCase();
+  return raw === "on" || raw === "true" || raw === "1";
+}
+
+/** True when the Vite switch is on, or the last /api/features answer turned newMemberNotifications on. */
+export function newMemberNotificationsOn() {
+  if (viteNewMemberNotificationsOn()) return true;
+  return (cache ?? lastKnownFeatures())?.newMemberNotifications === true;
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
@@ -373,6 +392,7 @@ function fallbackFlags(): FeatureFlags {
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
+    newMemberNotifications: viteNewMemberNotificationsOn(),
   };
 }
 
