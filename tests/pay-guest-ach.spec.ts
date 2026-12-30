@@ -62,6 +62,7 @@ async function mockGuestAch(page: Page) {
 
 async function shot(page: Page, name: string) {
   mkdirSync(ARTIFACTS, { recursive: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${ARTIFACTS}/${name}.png`, fullPage: true, animations: "disabled" });
 }
 

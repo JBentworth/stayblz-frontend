@@ -262,6 +262,7 @@ export interface ReminderActivity {
   channel: string;
   body: string;
   createdAt: string;
+  ruleSlot?: number | null;
 }
 export interface ReminderInvoiceRow {
   id: string;

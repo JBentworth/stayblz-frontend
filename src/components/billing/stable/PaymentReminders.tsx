@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Modal from "../../Modal";
 import DialogHead from "../../ui/DialogHead";
 import { useConfirm } from "../../ui/Confirm";
-import { money } from "../billingApi";
+import { dateText, money } from "../billingApi";
 import { useLoad } from "../useLoad";
 import { useFeatures } from "../../../features/flags";
-import { useStableBilling, type ReminderDraft, type ReminderInvoiceRow, type ReminderSettings } from "./stableBillingApi";
+import { useStableBilling, type ReminderActivity, type ReminderDraft, type ReminderInvoiceRow, type ReminderRule, type ReminderSettings } from "./stableBillingApi";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { invoiceMailError } from "./invoiceEmail";
 import "./reminders.css";
@@ -24,6 +24,8 @@ const DAY_CHOICES = [
   { day: 30, label: "30 days after" },
 ];
 
+const MERGE_FIELDS = ["[Client name]", "[Amount]", "[Due date]", "[Pay link]"] as const;
+
 function hourLabel(hour: number) {
   const suffix = hour >= 12 ? "PM" : "AM";
   return `${hour % 12 || 12}:00 ${suffix}`;
@@ -31,6 +33,31 @@ function hourLabel(hour: number) {
 
 function dayLabel(day: number) {
   return DAY_CHOICES.find((item) => item.day === day)?.label ?? `${day} days`;
+}
+
+function plainDatesIn(text: string) {
+  return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) => dateText(iso));
+}
+
+function channelWord(channel: string) {
+  if (channel === "sms") return "text";
+  if (channel === "in_app") return "in-app";
+  if (channel === "email") return "email";
+  return channel;
+}
+
+function historyLine(item: ReminderActivity) {
+  const channel = item.channel ? channelWord(item.channel) : "";
+  const slot = item.ruleSlot && item.ruleSlot >= 1 && item.ruleSlot <= 3 ? `Reminder ${item.ruleSlot} of 3` : "Reminder";
+  if (item.kind === "drafted") return channel ? `${slot} · drafted for ${channel}` : `${slot} · drafted`;
+  if (item.kind === "sent") return channel ? `${slot} · sent by ${channel}` : `${slot} · sent`;
+  if (item.kind === "viewed") return "Pay link viewed";
+  if (item.kind === "dismissed" || item.kind === "skipped") return `${slot} · skipped`;
+  return channel ? `${slot} · ${item.kind} · ${channel}` : `${slot} · ${item.kind}`;
+}
+
+function cloneSettings(settings: ReminderSettings): ReminderSettings {
+  return { ...settings, rules: settings.rules.map((rule) => ({ ...rule })) };
 }
 
 export default function PaymentReminders() {
@@ -44,14 +71,21 @@ export default function PaymentReminders() {
   const [needPay, setNeedPay] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [draftSettings, setDraftSettings] = useState<ReminderSettings | null>(null);
   const [preview, setPreview] = useState<ReminderDraft | null>(null);
   const [previewInvoice, setPreviewInvoice] = useState<ReminderInvoiceRow | null>(null);
   const [editing, setEditing] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
+  const messageRefs = useRef<Record<number, HTMLTextAreaElement | null>>({});
 
   const data = board.data;
   const invoices = data?.invoices ?? [];
   const openInvoices = invoices.filter((row) => !row.paid);
+
+  useEffect(() => {
+    if (settingsOpen && data && !draftSettings) setDraftSettings(cloneSettings(data.settings));
+    if (!settingsOpen && draftSettings) setDraftSettings(null);
+  }, [settingsOpen, data, draftSettings]);
 
   async function run(label: string, work: () => Promise<void>) {
     setBusy(label);
@@ -65,10 +99,24 @@ export default function PaymentReminders() {
     }
   }
 
-  async function saveSettings(next: Partial<ReminderSettings>) {
-    await run("settings", async () => {
-      await billing.reminderSettings(next);
-      await board.reload();
+  function patchRule(slot: number, patch: Partial<ReminderRule>) {
+    setDraftSettings((now) => now ? { ...now, rules: now.rules.map((rule) => rule.slot === slot ? { ...rule, ...patch } : rule) } : now);
+  }
+
+  function insertMerge(slot: number, token: string) {
+    const field = messageRefs.current[slot];
+    const rule = draftSettings?.rules.find((item) => item.slot === slot);
+    if (!rule) return;
+    const start = field?.selectionStart ?? rule.body.length;
+    const end = field?.selectionEnd ?? rule.body.length;
+    const next = `${rule.body.slice(0, start)}${token}${rule.body.slice(end)}`;
+    patchRule(slot, { body: next });
+    requestAnimationFrame(() => {
+      const area = messageRefs.current[slot];
+      if (!area) return;
+      const cursor = start + token.length;
+      area.focus();
+      area.setSelectionRange(cursor, cursor);
     });
   }
 
@@ -119,6 +167,7 @@ export default function PaymentReminders() {
     { id: "in_app" as const, label: "In-app", available: true },
   ];
   const automatic = data.settings.rules.some((rule) => rule.enabled && rule.sendMode === "automatic");
+  const settings = draftSettings ?? data.settings;
 
   return (
     <div className="rem-wrap">
@@ -178,50 +227,50 @@ export default function PaymentReminders() {
         <Modal label="Reminder settings" className="rem-sheet gx-layer" onClose={() => setSettingsOpen(false)}>
           <DialogHead title="Reminder settings" onClose={() => setSettingsOpen(false)} />
           <div className="rem-sheet-body">
-            <button
-              type="button"
-              className="rem-switch"
-              aria-pressed={data.settings.enabled}
-              disabled={busy === "settings"}
-              onClick={() => void saveSettings({ enabled: !data.settings.enabled })}
-            >
-              <span className="rem-switch-track" aria-hidden="true"><span className="rem-switch-knob" /></span>
-              Draft reminders automatically
-            </button>
-            <button
-              type="button"
-              className="bl-glass-btn"
-              disabled={!data.settings.enabled || busy === "generate"}
-              onClick={() => void run("generate", async () => {
-                await billing.reminderGenerate();
-                await board.reload();
-              })}
-            >
-              Draft now
-            </button>
-            {data.settings.rules.map((rule) => (
-              <fieldset key={rule.slot} className="rem-rule">
-                <legend>Reminder {rule.slot}</legend>
-                <button
-                  type="button"
-                  className="rem-switch"
-                  aria-pressed={rule.enabled}
-                  disabled={busy === "settings"}
-                  onClick={() => void saveSettings({
-                    rules: data.settings.rules.map((item) => item.slot === rule.slot ? { ...item, enabled: !item.enabled } : item),
-                  })}
-                >
-                  <span className="rem-switch-track" aria-hidden="true"><span className="rem-switch-knob" /></span>
-                  {rule.enabled ? "Rule on" : "Rule off"}
-                </button>
+            <div className="rem-settings-top">
+              <button
+                type="button"
+                className="rem-switch"
+                aria-pressed={settings.enabled}
+                disabled={busy === "settings"}
+                onClick={() => setDraftSettings({ ...settings, enabled: !settings.enabled })}
+              >
+                <span className="rem-switch-track" aria-hidden="true"><span className="rem-switch-knob" /></span>
+                Draft reminders automatically
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet rem-draft-now"
+                disabled={!settings.enabled || busy === "generate"}
+                onClick={() => void run("generate", async () => {
+                  await billing.reminderGenerate();
+                  await board.reload();
+                })}
+              >
+                Draft now
+              </button>
+            </div>
+            {settings.rules.map((rule) => (
+              <section key={rule.slot} className="rem-rule">
+                <div className="rem-rule-head">
+                  <h3>Reminder {rule.slot}</h3>
+                  <button
+                    type="button"
+                    className="rem-switch rem-switch-icon"
+                    aria-pressed={rule.enabled}
+                    aria-label={`Reminder ${rule.slot} ${rule.enabled ? "on" : "off"}`}
+                    disabled={busy === "settings"}
+                    onClick={() => patchRule(rule.slot, { enabled: !rule.enabled })}
+                  >
+                    <span className="rem-switch-track" aria-hidden="true"><span className="rem-switch-knob" /></span>
+                  </button>
+                </div>
                 <label className="rem-field">
                   When
                   <select
                     value={rule.offsetDays}
                     disabled={busy === "settings"}
-                    onChange={(event) => void saveSettings({
-                      rules: data.settings.rules.map((item) => item.slot === rule.slot ? { ...item, offsetDays: Number(event.target.value) } : item),
-                    })}
+                    onChange={(event) => patchRule(rule.slot, { offsetDays: Number(event.target.value) })}
                   >
                     {DAY_CHOICES.map((item) => <option key={item.day} value={item.day}>{item.label}</option>)}
                   </select>
@@ -237,58 +286,83 @@ export default function PaymentReminders() {
                         aria-checked={rule.tone === item.id}
                         className={rule.tone === item.id ? "is-on" : ""}
                         disabled={busy === "settings"}
-                        onClick={() => void saveSettings({
-                          rules: data.settings.rules.map((entry) => entry.slot === rule.slot ? { ...entry, tone: item.id } : entry),
-                        })}
+                        onClick={() => patchRule(rule.slot, { tone: item.id })}
                       >
                         {item.label}
                       </button>
                     ))}
                   </div>
                 </div>
-                <div className="rem-seg" role="radiogroup" aria-label={`Reminder ${rule.slot} sending`}>
-                  <button type="button" role="radio" aria-checked={rule.sendMode === "review"} className={rule.sendMode === "review" ? "is-on" : ""} onClick={() => void saveSettings({ rules: data.settings.rules.map((item) => item.slot === rule.slot ? { ...item, sendMode: "review" } : item) })}>
-                    Draft for me to review
-                  </button>
-                  <button type="button" role="radio" aria-checked={rule.sendMode === "automatic"} className={rule.sendMode === "automatic" ? "is-on" : ""} onClick={() => void saveSettings({ rules: data.settings.rules.map((item) => item.slot === rule.slot ? { ...item, sendMode: "automatic" } : item) })}>
-                    Send automatically
-                  </button>
+                <div className="rem-group">
+                  <p className="rem-label">Delivery</p>
+                  <div className="rem-seg rem-seg-2" role="radiogroup" aria-label={`Reminder ${rule.slot} delivery`}>
+                    <button type="button" role="radio" aria-checked={rule.sendMode === "review"} className={rule.sendMode === "review" ? "is-on" : ""} onClick={() => patchRule(rule.slot, { sendMode: "review" })}>
+                      Draft for me to review
+                    </button>
+                    <button type="button" role="radio" aria-checked={rule.sendMode === "automatic"} className={rule.sendMode === "automatic" ? "is-on" : ""} onClick={() => patchRule(rule.slot, { sendMode: "automatic" })}>
+                      Send automatically
+                    </button>
+                  </div>
                 </div>
-                <label className="rem-field">
-                  Message
+                <div className="rem-field">
+                  <span>Message</span>
+                  <div className="rem-merge" role="group" aria-label={`Reminder ${rule.slot} merge fields`}>
+                    {MERGE_FIELDS.map((token) => (
+                      <button key={token} type="button" className="rem-merge-chip" onClick={() => insertMerge(rule.slot, token)}>
+                        {token}
+                      </button>
+                    ))}
+                  </div>
                   <textarea
-                    defaultValue={rule.body}
-                    rows={4}
-                    onBlur={(event) => {
-                      if (event.target.value.trim() === rule.body) return;
-                      void saveSettings({
-                        rules: data.settings.rules.map((item) => item.slot === rule.slot ? { ...item, body: event.target.value } : item),
-                      });
-                    }}
+                    ref={(node) => { messageRefs.current[rule.slot] = node; }}
+                    value={rule.body}
+                    rows={3}
+                    aria-label={`Reminder ${rule.slot} message`}
+                    onChange={(event) => patchRule(rule.slot, { body: event.target.value })}
                   />
-                </label>
-                <p className="rem-note">Merge fields: [Client name], [Amount], [Due date], [Pay link]. {dayLabel(rule.offsetDays)}.</p>
-              </fieldset>
+                </div>
+                <p className="rem-note">{dayLabel(rule.offsetDays)}. Tap a merge field to add it to the message.</p>
+              </section>
             ))}
-            <p className="rem-note">Quiet hours are {hourLabel(data.settings.quietStartHour)} to {hourLabel(data.settings.quietEndHour)} Mountain Time. Stayblz does not draft or send during quiet hours.</p>
+            <p className="rem-note">Quiet hours are {hourLabel(settings.quietStartHour)} to {hourLabel(settings.quietEndHour)} Mountain Time. Stayblz does not draft or send during quiet hours.</p>
+          </div>
+          <div className="rem-sheet-foot">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy === "settings"}
+              onClick={() => void run("settings", async () => {
+                await billing.reminderSettings(settings);
+                await board.reload();
+                setSettingsOpen(false);
+              })}
+            >
+              Save
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setSettingsOpen(false)}>Cancel</button>
           </div>
         </Modal>
       ) : null}
 
       {preview ? (
         <Modal label={`Reminder for ${preview.clientName}`} className="rem-sheet gx-layer" onClose={() => setPreview(null)}>
-          <DialogHead title={preview.clientName} kicker={previewInvoice ? money(previewInvoice.amountCents) : "Reminder"} onClose={() => setPreview(null)} />
+          <DialogHead title={preview.clientName} kicker="Reminder" onClose={() => setPreview(null)} />
           <div className="rem-sheet-body">
-            {previewInvoice ? <span className={`rem-chip${previewInvoice.chip.startsWith("Overdue") ? " is-overdue" : " is-upcoming"}`}>{previewInvoice.chip}</span> : null}
+            {previewInvoice ? (
+              <p className="rem-preview-meta">
+                <strong>{money(previewInvoice.amountCents)}</strong>
+                <span className={`rem-chip${previewInvoice.chip.startsWith("Overdue") ? " is-overdue" : " is-upcoming"}`}>{previewInvoice.chip}</span>
+              </p>
+            ) : null}
             {editing ? (
               <label className="rem-field">
                 Message
                 <textarea value={preview.body} onChange={(event) => setPreview({ ...preview, body: event.target.value })} rows={7} />
               </label>
             ) : (
-              <p className="rem-message">{preview.body}</p>
+              <p className="rem-message">{plainDatesIn(preview.body)}</p>
             )}
-            <button type="button" className="btn btn-quiet rem-edit" onClick={() => setEditing((value) => !value)}>{editing ? "Done editing" : "Edit"}</button>
+            <button type="button" className="rem-edit" onClick={() => setEditing((value) => !value)}>{editing ? "Done editing" : "Edit"}</button>
             <div className="rem-seg" role="radiogroup" aria-label="How to send">
               {channels.map((channel) => (
                 <button
@@ -328,12 +402,14 @@ export default function PaymentReminders() {
               </div>
             </div>
             {previewInvoice?.history.length ? (
-              <ol className="rem-history">
+              <ul className="rem-history">
                 {previewInvoice.history.map((item) => (
-                  <li key={item.id}>{item.kind}{item.channel ? ` · ${item.channel}` : ""}</li>
+                  <li key={item.id}>{historyLine(item)}</li>
                 ))}
-              </ol>
+              </ul>
             ) : <p className="rem-note">No reminder activity on this invoice yet.</p>}
+          </div>
+          <div className="rem-sheet-foot">
             <button
               type="button"
               className="btn btn-primary"
@@ -354,7 +430,7 @@ export default function PaymentReminders() {
             </button>
             <button
               type="button"
-              className="rem-skip"
+              className="btn btn-quiet rem-skip"
               onClick={() => void run("skip", async () => {
                 await billing.reminderDismiss(preview.id);
                 setPreview(null);
@@ -372,6 +448,8 @@ export default function PaymentReminders() {
           <DialogHead title="Send reminders" onClose={() => setBatchOpen(false)} />
           <div className="rem-sheet-body">
             <p className="rem-lead">{selected.length} invoice{selected.length === 1 ? "" : "s"} selected. Each message is drafted first. Nothing is sent until you confirm.</p>
+          </div>
+          <div className="rem-sheet-foot">
             <button
               type="button"
               className="btn btn-primary"
@@ -395,7 +473,7 @@ export default function PaymentReminders() {
             >
               Send
             </button>
-            <button type="button" className="rem-skip" onClick={() => setBatchOpen(false)}>Skip</button>
+            <button type="button" className="btn btn-quiet rem-skip" onClick={() => setBatchOpen(false)}>Skip</button>
           </div>
         </Modal>
       ) : null}
