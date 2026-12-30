@@ -1,3 +1,9 @@
+# Horse sheet split keys
+
+Before merge, main was `06a473fdc8c4d739890607715a03ea74e6b42ae9`. After a squash-merge, git revert `<squash-sha>` restores the previous horse-sheet splits and the phone start-card spacing beside the close button. No schema, flag, or production data change.
+
+Rollback SHA: `06a473fdc8c4d739890607715a03ea74e6b42ae9`.
+
 # Catalog facts and breeding status
 
 Before merge, main was `ab09d432`. After a squash-merge, git revert `<squash-sha>` restores the previous catalog sheet. Breeding status stays hidden unless `/api/features` sends `catalogBreedingStatus` true. Companion backend is the live catalog breeding API. No schema change.

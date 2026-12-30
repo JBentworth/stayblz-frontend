@@ -137,7 +137,8 @@
   min-width: 0;
 }
 .hp-race p { margin: 0; overflow-wrap: anywhere; }
-.hp-race-when { font-weight: 750; padding-right: 48px; }
+.hp-race-when { font-weight: 750; padding-right: 52px; }
+.hp-race { padding-right: 52px; }
 .hp-nowrap { white-space: nowrap; }
 .hp-modal .modal-close-bar {
   margin-bottom: 0;
@@ -165,6 +166,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+  /* The sheet close button is sticky over the top-right. Keep the date, track, and finish badge out from under it. */
+  padding-right: 52px;
 }
 .hp-start-when {
   min-width: 0;
@@ -201,7 +204,7 @@
 @media (min-width: 768px) {
   .hp-start-cards { display: none; }
   .hp-start-table { display: block; }
-  .hp-race-when { padding-right: 0; }
+  .hp-start-top { padding-right: 0; }
 }
 .hp-open {
   display: inline-flex;
