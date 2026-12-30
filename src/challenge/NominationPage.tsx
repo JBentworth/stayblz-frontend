@@ -7,6 +7,7 @@ import MaresBredCalculator from "./MaresBredCalculator";
 import { PICKER_SEARCH_THRESHOLD, ageCategoryFromFoalYear, divisionLabelFromSex, fetchBarnHorses, filterBarnPicks, mergeBarnPicks, pickerFoaledLabel, type BarnPickHorse } from "./barnHorses";
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
 import ChallengeSubnav from "./ChallengeSubnav";
+import RacingChallengePrivateMark from "./PrivateMark";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
 import { challengeUsesMock } from "./config";
 import { money } from "./format";
@@ -381,7 +382,7 @@ export default function NominationPage() {
   return (
     <div className="sq-page">
       <header className="sq-hero">
-        <p className="sq-kicker">Stayblz Racing Challenge</p>
+        <p className="sq-kicker">Stayblz Racing Challenge <RacingChallengePrivateMark /></p>
         <h1>{kind === "stallion_slot" ? "Enroll a stallion" : "Nominate a horse"}</h1>
         <p className="sq-lede">
           Pick a horse from My horses, or enroll a stallion. Quarter Horses and Thoroughbreds can enter. Pending papers can still

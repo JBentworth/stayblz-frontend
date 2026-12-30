@@ -5,7 +5,7 @@ const ARTIFACTS = "/opt/cursor/artifacts";
 const ME = "11111111-1111-4111-8111-111111111111";
 
 const member = {
-  id: ME,
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
   username: "member",
   displayName: "Racing Member",
   role: "member",

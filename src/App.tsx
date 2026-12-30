@@ -19,6 +19,7 @@ import { NotificationsProvider } from "./notifications/NotificationsContext";
 import { HorseAlertLink, HorsesAlertLink, MemberAlertLink, MembersAlertLink, StayblzTvLiveLink } from "./alerts/AlertDeepLinks";
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
+import { ChallengeOn } from "./challenge/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
 import { noteNavigationIntent, page, preloadPages } from "./lazyPages";
 import { preloadForPath } from "./routePreload";
@@ -571,9 +572,10 @@ export default function App() {
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />
         <Route path="/tv" element={<StayblzTV />} />
         <Route path="/claim-game" element={<ClaimGame />} />
-        <Route path="/challenge" element={<SupremeQChallenge />} />
-        <Route path="/challenge/nominate" element={<SupremeQNominate />} />
-        <Route path="/challenge/payouts" element={<SupremeQPayouts />} />
+        <Route path="/challenge" element={<ChallengeOn><SupremeQChallenge /></ChallengeOn>} />
+        <Route path="/challenge/nominate" element={<ChallengeOn><SupremeQNominate /></ChallengeOn>} />
+        <Route path="/challenge/payouts" element={<ChallengeOn><SupremeQPayouts /></ChallengeOn>} />
+        <Route path="/challenge/*" element={<ChallengeOn><StatusPage kind="not-found" /></ChallengeOn>} />
         <Route path="/ai" element={<StayblzAi />} />
         {/* Billing replaced the old "Subscription" page; its address still works. */}
         <Route path="/subscription" element={<Navigate to="/billing/plans" replace />} />

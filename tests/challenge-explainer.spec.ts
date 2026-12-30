@@ -7,7 +7,7 @@ const POSTER_PATH = "/media/stayblz-racing-challenge-poster.jpg";
 const TITLE = "How the Stayblz Racing Challenge works (60s)";
 
 const member = {
-  id: "member",
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
   username: "member",
   displayName: "Racing Member",
   role: "member",

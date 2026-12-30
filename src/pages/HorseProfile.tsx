@@ -43,6 +43,7 @@ import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
 import PublicFactsFill from "../horses/PublicFactsFill";
 import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
+import { canSeeRacingChallenge } from "../challenge/access";
 
 function cleanRaceNote(note: string | null | undefined): string {
   const text = (note ?? "").trim();
@@ -406,7 +407,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         {flags.nominationsCalendar && <a href="#suggested-races">Suggested races</a>}
         {horse.mine && flags.registryDocumentCenter && <a href="#horse-documents">Documents</a>}
         {showHistory && <a href="#cm-history">Performance</a>}
-        <a href="#racing-challenge">Racing Challenge</a>
+        {canSeeRacingChallenge(user) ? <a href="#racing-challenge">Racing Challenge</a> : null}
         <a href="#horse-details">Details</a>
       </nav>
 

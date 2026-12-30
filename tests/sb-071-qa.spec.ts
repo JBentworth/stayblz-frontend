@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const member = {
-  id: "11111111-1111-4111-8111-111111111111",
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
   username: "member@example.test",
   displayName: "Member User",
   role: "member",

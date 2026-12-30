@@ -48,7 +48,6 @@ const expected = [
   "Entries & Results",
   "Stayblz TV",
   "Claim Game",
-  "Racing Challenge",
   "MY BARN",
   "Barn horses",
   "My horses",

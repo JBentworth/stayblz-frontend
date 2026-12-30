@@ -50,6 +50,23 @@
   text-transform: uppercase;
 }
 
+.sq-private-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--sq-line);
+  background: var(--sq-field);
+  color: var(--sq-muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  vertical-align: middle;
+}
+
 .sq-hero h1 {
   margin: 0 0 8px;
   color: var(--sq-ink);

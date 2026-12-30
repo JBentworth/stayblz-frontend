@@ -21,6 +21,8 @@ import "./workspace.css";
 import "./my-racing/my-racing.css";
 import "./account/account.css";
 import { canUse, roleLabel } from "./account/roles";
+import { canSeeRacingChallenge, RACING_CHALLENGE_PRIVATE_HINT } from "../challenge/access";
+import RacingChallengePrivateMark from "../challenge/PrivateMark";
 import PageLoading from "./ui/PageLoading";
 import InstallNudge from "../install/InstallNudge";
 import ErrorBoundary from "./status/ErrorBoundary";
@@ -453,6 +455,9 @@ function LayoutFrame() {
   }
   const navGroups = GROUPS.map((group) => {
     let items = group.items;
+    if (group.label === "RACING") {
+      items = items.filter((item) => item.to !== "/challenge" || canSeeRacingChallenge(user));
+    }
     if (group.label === "MY BARN") {
       items = items.flatMap((item) => {
         if (item.to !== "/account/horses") return [item];
@@ -728,14 +733,25 @@ function LayoutFrame() {
                     ? `${item.label} (${unreadCount} new ${unreadCount === 1 ? "post" : "posts"})`
                     : navBadge[item.to]
                       ? `${item.label} (${navBadge[item.to]} unread)`
-                      : item.label
+                      : item.to === "/challenge"
+                        ? `${item.label}. ${RACING_CHALLENGE_PRIVATE_HINT}`
+                        : item.label
               }
-              title={collapsed ? item.label : undefined}
+              title={
+                item.to === "/challenge"
+                  ? collapsed
+                    ? `${item.label}. ${RACING_CHALLENGE_PRIVATE_HINT}`
+                    : RACING_CHALLENGE_PRIVATE_HINT
+                  : collapsed
+                    ? item.label
+                    : undefined
+              }
               className={`${itemClass({ isActive: active })}${"sub" in item && item.sub ? " gx-nav-sub" : ""}`}
               onClick={closeMenu}
             >
               <span className="gx-nav-icon">{item.icon}</span>
               <span className="gx-label">{item.label}</span>
+              {item.to === "/challenge" ? <RacingChallengePrivateMark compact /> : null}
               {"pro" in item && item.pro && claimLive === false ? (
                 <span className="gx-soon" aria-hidden="true">Soon</span>
               ) : null}

@@ -727,6 +727,16 @@ html[data-theme="dark"] .gx-layer,
   text-transform: uppercase;
 }
 .is-collapsed .gx-sidebar .gx-soon { display: none; }
+.gx-challenge-private {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--gx-muted);
+}
+.is-collapsed .gx-sidebar .gx-challenge-private { display: none; }
 .gx-label {
   flex: 1;
   min-width: 0;

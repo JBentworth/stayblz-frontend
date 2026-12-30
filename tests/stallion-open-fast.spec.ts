@@ -186,7 +186,7 @@ test("secondary stallion requests wait until the core profile is on screen", asy
   expect(held.counts.breeding).toBe(0);
   held.release();
   await expect(page.getByRole("heading", { name: "Home Star", level: 1 })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Stayblz Racing Challenge" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Stayblz Racing Challenge" })).toHaveCount(0);
   await expect.poll(() => held.counts.history).toBeGreaterThan(0);
   await expect.poll(() => held.counts.breeding).toBeGreaterThan(0);
 });

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const member = {
-  id: "member",
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
   username: "member",
   displayName: "Racing Member",
   role: "member",

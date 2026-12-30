@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../auth";
+import { canSeeRacingChallenge } from "./access";
 import { fetchHorseProfile, fetchNominationCatalog, isAbortError } from "./api";
 import { matchCatalogHorse, matchCatalogSlot, nominatePath } from "./nominateQuery";
 import "./horse-challenge-nominate.css";
@@ -27,11 +29,14 @@ export default function HorseChallengeNominate({
   publicPage?: boolean;
   compact?: boolean;
 }) {
+  const { user } = useAuth();
+  const visible = canSeeRacingChallenge(user);
   const [status, setStatus] = useState<Status>(signedIn ? "loading" : "guest");
   const [nominateHorseId, setNominateHorseId] = useState(horseId);
   const [sireSlotId, setSireSlotId] = useState("");
 
   useEffect(() => {
+    if (!visible) return;
     if (!signedIn) {
       setStatus("guest");
       return;
@@ -74,7 +79,7 @@ export default function HorseChallengeNominate({
         setStatus("ready");
       });
     return () => controller.abort();
-  }, [canNominate, horseId, horseName, signedIn, sireName, stallion, stallionName]);
+  }, [canNominate, horseId, horseName, signedIn, sireName, stallion, stallionName, visible]);
 
   const nominateTo = stallion
     ? nominatePath({
@@ -90,6 +95,8 @@ export default function HorseChallengeNominate({
   const loginTo = `/login?returnTo=${encodeURIComponent(nominateTo)}`;
   const cardClass = publicPage ? "hc-nominate ph-card gx-glass" : "hc-nominate cm-card gx-glass";
   const primaryClass = publicPage ? "ph-cta" : "cm-btn cm-btn-primary";
+
+  if (!visible) return null;
 
   if (compact) {
     if (status === "ready") {

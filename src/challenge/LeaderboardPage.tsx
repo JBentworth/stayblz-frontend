@@ -17,6 +17,7 @@ import {
 } from "./api";
 import ChallengeExplainer from "./ChallengeExplainer";
 import ChallengeSubnav from "./ChallengeSubnav";
+import RacingChallengePrivateMark from "./PrivateMark";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import { afterShellIdle } from "../shellIdle";
@@ -672,7 +673,7 @@ export default function LeaderboardPage() {
       <header className="sq-hero sq-spotlight">
         <div className="sq-spotlight-layout">
           <div className="sq-spotlight-copy">
-            <p className="sq-kicker">Stayblz Racing Challenge</p>
+            <p className="sq-kicker">Stayblz Racing Challenge <RacingChallengePrivateMark /></p>
             <h1>Stayblz Racing Challenge</h1>
             <p className="sq-lede">
               The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horses and Thoroughbreds compete
