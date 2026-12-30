@@ -117,7 +117,7 @@ test("inventory cards and the papers row", async ({ page }) => {
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
     await page.goto("/account/horses");
-    await expect(page.getByRole("heading", { name: "Inventory" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My horses" })).toBeVisible();
     const cards = page.locator("article.cm-horse");
     await expect(cards).toHaveCount(3);
     await expect(cards.first().getByRole("link", { name: "File next" })).toHaveCount(0);

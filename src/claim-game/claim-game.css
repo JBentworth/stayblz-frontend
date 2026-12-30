@@ -2179,6 +2179,20 @@ html .modal-overlay:has(.cg-trainer-modal) {
   border: 1px solid var(--gx-border);
   background: color-mix(in srgb, var(--gx-surface-strong) 72%, transparent);
 }
+.cg-race-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.cg-pick-sort select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong, var(--line));
+  background: color-mix(in srgb, var(--gx-surface-strong, #fff) 72%, transparent);
+  color: var(--gx-text);
+  font: inherit;
+}
 .cg-day-tab {
   min-width: 0;
   min-height: 44px;

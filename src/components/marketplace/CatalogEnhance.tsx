@@ -137,7 +137,7 @@ export default function CatalogEnhance({
       ) : null}
       {unlock ? (
         <p className="ai-status" role="status">
-          Unlock Stayblz AI to draft this. Nothing was generated. <Link to="/ai">Unlock Stayblz AI</Link>
+          Unlock Stayblz AI to draft this. Nothing was generated. <Link to="/billing?stayblzAi=1">Unlock Stayblz AI</Link>
         </p>
       ) : null}
       {error ? (

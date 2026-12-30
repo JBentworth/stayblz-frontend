@@ -274,6 +274,7 @@ async function install(page: Page) {
               foalingYear: "2013",
               source: "catalog",
               matchReason: "name",
+              identity: "exact",
             }],
           },
         });

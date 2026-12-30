@@ -257,7 +257,7 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await expect(
     page
       .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Stayblz Chat", exact: true }),
+      .getByRole("link", { name: "Messages", exact: true }),
   ).toBeVisible();
 
   const desk = page.locator("#racing-desk");
@@ -318,10 +318,10 @@ test("members get race data, Your horses, filtered tracks and race cards", async
   await page.getByRole("button", { name: "Clear search" }).click();
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Stayblz Chat", exact: true })
+    .getByRole("link", { name: "Messages", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Stayblz Chat", exact: true }),
+    page.getByRole("heading", { name: "Messages", exact: true }),
   ).toBeVisible();
   await expect.poll(() => privateRequests.length).toBeGreaterThan(0);
   for (const url of privateRequests)
@@ -413,7 +413,7 @@ test("a long Virtual Stayblz list stays one row, with the count and View all", a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard");
   const panel = page.locator("#your-horses");
-  await expect(panel.getByText("12 horses")).toBeVisible();
+  await expect(panel.getByText("12 racing horses")).toBeVisible();
   await expect(panel.getByText("showing 6")).toBeVisible();
   await expect(panel.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/my-racing?tab=virtual");
   await expect(panel.locator(".gd-yh-row")).toHaveCount(6);
@@ -472,14 +472,15 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   const labelsIn = (root: ReturnType<typeof page.locator>) =>
     root.evaluate((nav) =>
       [...nav.children].map((el) => {
-        if (el.classList.contains("gx-workspace")) return "Stable workspace";
+        if (el.classList.contains("gx-context")) return "Context";
         const label = el.querySelector(":scope > .gx-label");
         return (label?.textContent || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
       }),
     );
   const main = () => labelsIn(page.getByRole("navigation", { name: "Main" }));
   const shared = [
-    "Stable workspace",
+    "Context",
+    "Barn home",
     "Dashboard",
     "RACING",
     "Entries & Results",
@@ -487,6 +488,7 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Claim Game",
     "Racing Challenge",
     "MY BARN",
+    "Barn horses",
     "My horses",
     "Virtual Stayblz & notes",
     "BREEDING & SALES",
@@ -494,8 +496,8 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Marketplace",
     "Auctions & Catalogs",
     "COMMUNITY",
-    "Feeds",
-    "Stayblz Chat",
+    "Community",
+    "Messages",
     "Stayblz Paddock",
     "Members",
     "Account",
@@ -503,10 +505,13 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Billing",
     "Updates",
     "Help & FAQ",
+    "Notifications",
   ];
   const sharedWithBarnOffice = [
     ...shared.slice(0, shared.indexOf("My horses") + 1),
     "Barn office",
+    "Chat",
+    "Barn team",
     ...shared.slice(shared.indexOf("My horses") + 1),
   ];
 
@@ -514,13 +519,12 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   await page.goto("/dashboard");
   await expect.poll(main).toEqual(sharedWithBarnOffice);
   const side = page.getByRole("complementary", { name: "Workspace navigation" });
-  await side.locator(".gx-workspace > summary").click();
-  await expect(side.locator(".gx-workspace").getByRole("link", { name: "Barn office" })).toBeVisible();
-  await expect(side.locator(".gx-workspace").getByRole("link", { name: "Workspace overview" })).toBeVisible();
+  await expect(side.getByRole("link", { name: "Barn office" })).toBeVisible();
+  await expect(side.getByRole("link", { name: "Barn home" })).toBeVisible();
   await side.screenshot({ path: "test-results/nav-order-desktop.png" });
-  await side.getByRole("link", { name: "Feeds", exact: true }).click();
+  await side.getByRole("link", { name: "Community", exact: true }).click();
   await expect(page).toHaveURL(/\/community$/);
-  await expect(page.getByRole("heading", { name: "Feeds." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Community." })).toBeVisible();
 
   await page.route("**/api/workspaces", (route) =>
     route.fulfill({
@@ -528,15 +532,15 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     }),
   );
   await page.goto("/dashboard");
-  await expect.poll(main).toEqual(shared);
-  await page.locator(".gx-workspace > summary:visible").click();
-  await expect(page.locator(".gx-workspace").getByRole("link", { name: "Barn office" })).toHaveCount(0);
-  await expect(page.locator(".gx-workspace").getByRole("link", { name: "Inventory", exact: true })).toBeVisible();
+  await expect.poll(main).toEqual([...shared.slice(0, shared.indexOf("My horses") + 1), "Chat", "Barn team", ...shared.slice(shared.indexOf("My horses") + 1)]);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Barn office" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Barn horses", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My horses", exact: true })).toBeVisible();
 
   const asUser = (user: Record<string, unknown>, tail: string[]) => {
     return page.route("**/api/auth/me", (route) => route.fulfill({ json: { user } })).then(async () => {
       await page.goto("/dashboard");
-      await expect.poll(main).toEqual([...shared, ...tail]);
+      await expect.poll(main).toEqual([...shared.slice(0, shared.indexOf("My horses") + 1), "Chat", "Barn team", ...shared.slice(shared.indexOf("My horses") + 1), ...tail]);
     });
   };
   await asUser(
@@ -558,15 +562,17 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   const menu = page.getByRole("dialog", { name: "Navigation" });
   await expect(menu).toBeVisible();
   await expect.poll(() => labelsIn(menu.getByRole("navigation", { name: "Main" }))).toEqual([
-    ...shared,
+    ...shared.slice(0, shared.indexOf("My horses") + 1),
+    "Chat",
+    "Barn team",
+    ...shared.slice(shared.indexOf("My horses") + 1),
     "Admin",
     "Team tasks",
     "Publish racing",
     "Administration",
   ]);
-  await menu.locator(".gx-workspace > summary").click();
   await menu.screenshot({ path: "test-results/nav-order-mobile.png" });
-  await menu.getByRole("link", { name: "Workspace overview", exact: true }).click();
+  await menu.getByRole("link", { name: "Barn home", exact: true }).click();
   await expect(menu).toHaveCount(0);
   await expect(page).toHaveURL(/\/workspace$/);
 });
@@ -669,11 +675,10 @@ test("dashboard works across widths, themes, mobile navigation and reduced motio
       await page.getByRole("button", { name: "Open menu" }).click();
       const menu = page.getByRole("dialog", { name: "Navigation" });
       await expect(menu).toBeVisible();
-      await menu.locator(".gx-workspace > summary").click();
-      await menu.getByRole("link", { name: "Inventory", exact: true }).click();
+      await menu.getByRole("link", { name: "Barn horses", exact: true }).click();
       await expect(menu).toHaveCount(0);
       await expect(
-        page.getByRole("heading", { name: "Inventory", exact: true }),
+        page.getByRole("heading", { name: "Horses", exact: true }),
       ).toBeVisible();
     }
   }

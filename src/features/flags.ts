@@ -90,10 +90,24 @@ export type FeatureFlags = {
   quickbooksImport: boolean;
   /** Reproduction and foaling. On when /api/features sends reproduction true or "on". A missing key stays off. */
   reproduction: boolean;
-  /** Barn View cameras. On when /api/features sends barnView true or "on", or VITE_ENABLE_BARN_VIEW is exactly "on". A missing key stays off. */
+  /** Barn View cameras. On only when /api/features sends barnView true or "on". A missing key stays off. */
   barnView: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
+  /** Signed-in account deletion. On only when /api/features sends accountDeletion true. A missing key stays off. */
+  accountDeletion: boolean;
+  /** Content reports. On only when /api/features sends reports true. A missing key stays off. */
+  reports: boolean;
+  /** Sign in with Apple. On only when /api/features sends appleSignIn true. A missing key stays off. */
+  appleSignIn: boolean;
+  /** Apple in-app purchases. On only when /api/features sends appleIap true. A missing key stays off. */
+  appleIap: boolean;
+  /** Horse-page career summary, honest stats, and whole-page public fill. On unless VITE_FLAG_HORSE_CAREER_SUMMARY is exactly "off", or /api/features says off. */
+  horseCareerSummary: boolean;
+  /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
+  smsSelfServeNumbers: boolean;
+  /** Ready generated sale-book catalog pages. A missing key stays off. */
+  generatedCatalogPages: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -146,6 +160,13 @@ const OFF: FeatureFlags = {
   reproduction: false,
   barnView: false,
   stakesUpcomingPast: false,
+  accountDeletion: false,
+  reports: false,
+  appleSignIn: false,
+  appleIap: false,
+  horseCareerSummary: true,
+  smsSelfServeNumbers: false,
+  generatedCatalogPages: false,
 };
 
 function flagOn(value: unknown) {
@@ -264,17 +285,33 @@ function readFlags(body: unknown): FeatureFlags {
   next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
   next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
   next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
-  next.barnView = flagOn(source.barnView) || flagOn(source.FEATURE_BARN_VIEW) || viteBarnViewOn();
+  next.barnView = flagOn(source.barnView) || flagOn(source.FEATURE_BARN_VIEW);
   next.stakesUpcomingPast =
     flagOn(source.stakesUpcomingPast) ||
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
+  next.horseCareerSummary = horseCareerSummaryFrom(source);
+  next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
   return next;
 }
 
-/** Preview switch for Barn View. Only the exact string "on" turns it on. */
-function viteBarnViewOn() {
-  return String(import.meta.env.VITE_ENABLE_BARN_VIEW ?? "").trim() === "on";
+/** Career summary stays on unless the Vite flag or /api/features is exactly off. */
+export function horseCareerSummaryFrom(source?: Record<string, unknown> | null): boolean {
+  if (viteHorseCareerSummaryOff()) return false;
+  if (!source) return true;
+  const value = source.horseCareerSummary ?? source.FEATURE_HORSE_CAREER_SUMMARY;
+  if (value === false || value === "off") return false;
+  return true;
+}
+
+export function horseCareerSummaryOn(flags?: Pick<FeatureFlags, "horseCareerSummary"> | null): boolean {
+  if (viteHorseCareerSummaryOff()) return false;
+  if (flags && flags.horseCareerSummary === false) return false;
+  return true;
+}
+
+function viteHorseCareerSummaryOff() {
+  return String(import.meta.env.VITE_FLAG_HORSE_CAREER_SUMMARY ?? "").trim().toLowerCase() === "off";
 }
 
 /** Local or preview switch. A missing value stays off, same as the other flags. */
@@ -341,18 +378,16 @@ function viteStakesUpcomingPastOn() {
   return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
+/** Preview switch for barn texting. On only when the value is exactly `on`. */
+function viteSmsSelfServeNumbersOn() {
+  return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
     let flags = readFlags(body);
-    if (!flags.stakesUpcomingPast) {
-      try {
-        const extra = await api.get<Record<string, unknown>>("/api/feature-flags", { background: true, cache: "reload" });
-        if (readFlags(extra).stakesUpcomingPast) flags = { ...flags, stakesUpcomingPast: true };
-      } catch {
-        /* /api/feature-flags is optional. A missing route leaves the flag off. */
-      }
-    }
+    /* /api/features already carries stakesUpcomingPast. /api/feature-flags is not on the live API. */
     writeStoredFeatureBody({ ...(body && typeof body === "object" ? body : {}), stakesUpcomingPast: flags.stakesUpcomingPast });
     publish(flags);
     return cache as FeatureFlags;
@@ -378,8 +413,9 @@ function fallbackFlags(): FeatureFlags {
     alertPromptPushFirst1223: viteAlertPromptPushFirst1223On(),
     searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
-    barnView: viteBarnViewOn(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
+    horseCareerSummary: horseCareerSummaryFrom(null),
+    smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
   };
 }
 

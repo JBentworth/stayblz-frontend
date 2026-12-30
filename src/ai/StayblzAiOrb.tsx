@@ -96,10 +96,9 @@ function pendingAmounts(pending: AssistantPendingAction) {
   return rows;
 }
 
-function hiddenPath(pathname: string, search: string) {
+function hiddenPath(pathname: string) {
   if (/^\/(messages|team-messages)\/[^/]+$/.test(pathname)) return true;
   if (/^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname)) return true;
-  if (pathname === "/ai" && new URLSearchParams(search).get("tool") === "race-briefing") return true;
   return false;
 }
 
@@ -212,10 +211,10 @@ export default function StayblzAiOrb() {
   const personaAnna = barnOffice;
   const chips = useMemo(() => {
     if (personaAnna && annaStatus?.suggestedPrompts?.length) return annaStatus.suggestedPrompts;
-    return promptsForPath(pathname, personaAnna);
-  }, [annaStatus, pathname, personaAnna]);
+    return promptsForPath(pathname, personaAnna, Boolean(active));
+  }, [active, annaStatus, pathname, personaAnna]);
 
-  const hide = hiddenPath(pathname, search) || !!ai.drawer;
+  const hide = hiddenPath(pathname) || !!ai.drawer;
 
   const mergeReminders = useCallback((server: AssistantReminder[], local: AssistantReminder[]) => {
     const extras = local.filter((item) => keepReminderIds.current.has(item.id) && !server.some((row) => row.id === item.id));
@@ -281,15 +280,16 @@ export default function StayblzAiOrb() {
   }, []);
 
   useEffect(() => {
-    if (!barnOffice) return;
     const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
     const hashAnna = window.location.hash === "#anna";
-    if (params.get("anna") !== "1" && !hashAnna) return;
+    const asked = params.get("ask") === "1" || (barnOffice && (params.get("anna") === "1" || hashAnna));
+    if (!asked) return;
     setShowPricing(false);
     setOpen(true);
     setPane("chat");
     if (!welcomeSeen()) setWelcomeOpen(true);
     params.delete("anna");
+    params.delete("ask");
     const nextSearch = params.toString();
     navigate(
       { pathname, search: nextSearch ? `?${nextSearch}` : "", hash: hashAnna ? "" : window.location.hash },
@@ -702,11 +702,11 @@ export default function StayblzAiOrb() {
       pageContext: {
         ...pageContextFromDocument(pathname, search),
         barnOffice: personaAnna ? "1" : "0",
-        stableId: extras.choiceStableId || active?.id || "",
+        stableId: extras.choiceStableId || billing.stableId || active?.id || "",
         stableName: active?.name ?? "",
       },
       barnOffice: personaAnna,
-      stableId: extras.choiceStableId || active?.id,
+      stableId: extras.choiceStableId || billing.stableId || active?.id,
       choiceStableId: extras.choiceStableId,
     };
   }
@@ -718,6 +718,13 @@ export default function StayblzAiOrb() {
     let message = text.trim();
     if (!message && attachments?.length) message = live ? "What do you see?" : "Please look at this photo.";
     if (!message) return;
+    if (personaAnna && isWalkthroughAsk(message)) {
+      setOpen(true);
+      setPane("chat");
+      setWalkthroughHelp(pageOverviewForPath(pathname, true));
+      setDraft("");
+      return;
+    }
     if (busy) haltTurn({ keepVoice: voiceModeRef.current });
     if (!voiceMuted()) unlockSpeech();
     listenRef.current?.stop();
@@ -1612,7 +1619,7 @@ export default function StayblzAiOrb() {
                               </button>
                             </p>
                           ) : null}
-                          {welcomeOpen ? (
+                          {welcomeOpen && !personaAnna ? (
                             <section className="ai-orb-welcome" aria-label="What Stayblz AI can do">
                               <div className="ai-orb-welcome-head">
                                 <strong>What Stayblz AI can do</strong>

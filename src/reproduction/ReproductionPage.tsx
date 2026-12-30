@@ -40,6 +40,8 @@ import { actualStallionName, stallionPayload } from "./stallionName";
 import SchemaNotice from "./SchemaNotice";
 import Walkthrough from "./Walkthrough";
 import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
+import AddClientMare from "./AddClientMare";
+import { enrollExistingMareBody, marePickerLabel, unenrolledInventoryMares } from "./clientMare";
 import { ServiceFields, ServicePills } from "./ServiceMode";
 import { matchesServiceFilter, servicePayload, withServiceFields } from "./service";
 import type {
@@ -97,6 +99,7 @@ export default function ReproductionPage() {
   const barn = useBarnInventory();
   const [schema, setSchema] = useState(false);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [mares, setMares] = useState<Mare[]>([]);
   const [recips, setRecips] = useState<Mare[]>([]);
@@ -111,6 +114,7 @@ export default function ReproductionPage() {
   const [icsiSchemaPending, setIcsiSchemaPending] = useState(false);
   const [icsiLoading, setIcsiLoading] = useState(true);
   const clients = useBarnClients(stableId);
+  const canManage = active?.role === "owner" || active?.role === "manager";
   const [walkOpen, setWalkOpen] = useState(false);
   const [enrollNotice, setEnrollNotice] = useState("");
   const navigate = useNavigate();
@@ -147,6 +151,7 @@ export default function ReproductionPage() {
   const load = () => {
     if (!stableId || !flags.reproduction) return;
     setError("");
+    setLoaded(false);
     setIcsiLoading(true);
     Promise.all([
       api.overview(),
@@ -189,9 +194,11 @@ export default function ReproductionPage() {
           setIcsiSchemaPending(false);
         }
         setIcsiLoading(false);
+        setLoaded(true);
       })
       .catch((reason) => {
         setIcsiLoading(false);
+        setLoaded(false);
         if (isSchemaPending(reason)) setSchema(true);
         else setError(reproError(reason));
       });
@@ -256,7 +263,44 @@ export default function ReproductionPage() {
       </nav>
       {schema ? <SchemaNotice /> : null}
       {error ? <p role="alert">{error}</p> : null}
-      {!schema && tab === "overview" ? (
+      {!schema && loaded && !error && enrolledMares.length === 0 && (tab === "overview" || tab === "reminders") ? (
+        <section className="rp-card gx-glass" aria-labelledby="rp-empty-mares">
+          <h2 id="rp-empty-mares">Start with a mare</h2>
+          <p className="rp-muted">Enroll a mare to log checks, foaling dates, and reminders.</p>
+          <button
+            type="button"
+            className="rp-btn is-primary"
+            onClick={() => {
+              setEnrollNotice("Enroll a mare to continue.");
+              setParams({ tab: "mares" });
+            }}
+          >
+            Enroll mare
+          </button>
+        </section>
+      ) : null}
+      {!schema && loaded && tab === "overview" && enrolledMares.length > 0 ? (() => {
+        const upcoming = [...breedingEvents, ...foalingEvents]
+          .filter((event) => event.day >= today && event.kind !== "reminder_10" && event.kind !== "reminder_3")
+          .sort((left, right) => left.day.localeCompare(right.day) || left.mareName.localeCompare(right.mareName))
+          .slice(0, 8);
+        if (!upcoming.length) return null;
+        return (
+          <section className="rp-card gx-glass" aria-labelledby="rp-combined-cal">
+            <h2 id="rp-combined-cal">Breeding and foaling</h2>
+            <ul className="rp-list">
+              {upcoming.map((event) => (
+                <li key={event.id}>
+                  <button type="button" className="rp-mare-name" onClick={() => openMare(event.mareId)}>
+                    {formatDay(event.day)} · {event.mareName} · {event.kind === "live_foaling" ? "Foaling date" : event.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })() : null}
+      {!schema && tab === "overview" && !(loaded && !error && enrolledMares.length === 0) ? (
         <OverviewView
           overview={overview}
           names={names}
@@ -286,6 +330,9 @@ export default function ReproductionPage() {
           cycles={cycles}
           barn={barn.items ?? []}
           clients={clients}
+          canManage={canManage}
+          stableName={active?.name ?? ""}
+          api={api}
           notice={enrollNotice}
           boardView={boardView}
           breedingEvents={breedingEvents}
@@ -294,6 +341,10 @@ export default function ReproductionPage() {
           onViewMare={openMare}
           onDismissNotice={() => setEnrollNotice("")}
           onReloadBarn={() => barn.reload()}
+          onReload={() => {
+            setEnrollNotice("");
+            load();
+          }}
           onEnroll={async (body) => {
             await api.enroll(body);
             setEnrollNotice("");
@@ -406,9 +457,14 @@ export default function ReproductionPage() {
           recips={recips}
           reminders={reminders}
           ets={ets}
+          barn={barn.items ?? []}
+          clients={clients}
+          canManage={canManage}
+          stableName={active?.name ?? ""}
           selectedId={params.get("pregnancy")}
           api={api}
-          staff={active?.role === "owner" || active?.role === "manager"}
+          staff={canManage}
+          onReloadBarn={() => barn.reload()}
           boardView={boardView}
           foalingEvents={foalingEvents}
           foalingSchedule={foalingSchedule}
@@ -515,6 +571,9 @@ function MaresView({
   cycles,
   barn,
   clients,
+  canManage,
+  stableName,
+  api,
   notice,
   boardView,
   breedingEvents,
@@ -523,6 +582,7 @@ function MaresView({
   onViewMare,
   onDismissNotice,
   onReloadBarn,
+  onReload,
   onEnroll,
 }: {
   mares: Mare[];
@@ -530,6 +590,9 @@ function MaresView({
   cycles: Cycle[];
   barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string; clientName?: string; billingClientId?: string | null }[];
   clients: ReturnType<typeof useBarnClients>;
+  canManage: boolean;
+  stableName: string;
+  api: ReturnType<typeof useReproApi>;
   notice: string;
   boardView: "list" | "calendar";
   breedingEvents: ReproCalEvent[];
@@ -538,6 +601,7 @@ function MaresView({
   onViewMare: (horseId: string) => void;
   onDismissNotice: () => void;
   onReloadBarn: () => void;
+  onReload: () => void;
   onEnroll: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const photos = useMarePhotos();
@@ -556,6 +620,8 @@ function MaresView({
   const [showAllMares, setShowAllMares] = useState(false);
   const [linking, setLinking] = useState(false);
   const [linkNotice, setLinkNotice] = useState("");
+  const [addingClient, setAddingClient] = useState(false);
+  const [createdHorseId, setCreatedHorseId] = useState("");
   const enrolled = new Set(mares.map((mare) => mare.memberHorseId));
   const candidates = enrollableMares(barn, enrolled, showAllMares);
   const shown = mares.filter((mare) => {
@@ -580,7 +646,7 @@ function MaresView({
       <section className="rp-card gx-glass" id="rp-enroll">
         <h2>Enroll a mare</h2>
         <div className="rp-fields">
-          <div className="rp-field">
+          <div className="rp-field is-wide">
             <label htmlFor="rp-enroll-horse">Horse from inventory</label>
             <select
               id="rp-enroll-horse"
@@ -596,7 +662,11 @@ function MaresView({
               }}
             >
               <option value="">Choose a mare</option>
-              {candidates.map((horse) => <option key={horse.id} value={horse.id}>{horse.horseName}</option>)}
+              {candidates.map((horse) => (
+                <option key={horse.id} value={horse.id}>
+                  {marePickerLabel(horse.horseName, horse.ownership, horse.clientName)}
+                </option>
+              ))}
             </select>
             <div className="rp-enroll-extra">
               <label className="rp-enroll-all">
@@ -613,11 +683,38 @@ function MaresView({
               <button type="button" className="rp-link-horses" onClick={() => setLinking(true)}>
                 Link from My horses
               </button>
+              {canManage ? (
+                <button type="button" className="rp-link-horses" onClick={() => setAddingClient((open) => !open)}>
+                  Add a client mare
+                </button>
+              ) : null}
             </div>
+            {canManage && addingClient ? (
+              <AddClientMare
+                id="rp-enroll-new"
+                clients={clients}
+                stableName={stableName}
+                api={api}
+                createdHorseId={createdHorseId}
+                onCreated={(id) => {
+                  setCreatedHorseId(id);
+                  onReloadBarn();
+                }}
+                onSaved={() => {
+                  setCreatedHorseId("");
+                  setAddingClient(false);
+                  onReloadBarn();
+                  onReload();
+                }}
+                onCancel={() => setAddingClient(false)}
+              />
+            ) : null}
             {!candidates.length ? (
               <p className="rp-muted">
                 {showAllMares
-                  ? "No mares in this inventory are ready to enroll."
+                  ? canManage
+                    ? "No mares in this inventory are ready to enroll. Add a client mare, or link one from My horses."
+                    : "No mares in this inventory are ready to enroll."
                   : "No breeding mares are ready to enroll. Show all mares, or link one from My horses."}
               </p>
             ) : null}
@@ -823,6 +920,9 @@ function EtView({
   const shown = ets.filter((et) => matchesServiceFilter(et.serviceMode, service));
   return (
     <>
+      {donors.length === 0 ? (
+        <p className="rp-muted">Enroll a donor mare before recording a flush. <Link to="/workspace/reproduction?tab=mares">Enroll a mare</Link></p>
+      ) : (
       <section className="rp-card gx-glass">
         <h2>Record a flush / transfer</h2>
         <div className="rp-fields">
@@ -894,6 +994,7 @@ function EtView({
           Save embryo transfer
         </button>
       </section>
+      )}
       <div className="rp-filters">
         <select aria-label="Transfer service" value={service} onChange={(e) => setService(e.target.value)}>
           <option value="all">All service</option>
@@ -956,6 +1057,7 @@ function RemindersView({
   const shown = reminders.filter((item) => status === "all" || item.status === status);
   return (
     <>
+      {mares.length === 0 ? null : (
       <section className="rp-card gx-glass">
         <h2>New reminder</h2>
         <div className="rp-fields">
@@ -978,6 +1080,7 @@ function RemindersView({
           Create reminder
         </button>
       </section>
+      )}
       <div className="rp-filters">
         <select aria-label="Reminder status" value={status} onChange={(e) => setStatus(e.target.value as ReminderStatus | "all")}>
           <option value="all">All</option>
@@ -1037,6 +1140,10 @@ function FoalingView({
   recips,
   reminders,
   ets,
+  barn,
+  clients,
+  canManage,
+  stableName,
   selectedId,
   api,
   staff,
@@ -1047,6 +1154,7 @@ function FoalingView({
   onBoardView,
   onViewMare,
   onReload,
+  onReloadBarn,
 }: {
   pregnancies: Pregnancy[];
   names: Map<string, string>;
@@ -1054,6 +1162,10 @@ function FoalingView({
   recips: Mare[];
   reminders: Reminder[];
   ets: EmbryoTransfer[];
+  barn: { id: string; horseName: string; sex: string; status?: string; ownership?: string; clientName?: string; billingClientId?: string | null }[];
+  clients: ReturnType<typeof useBarnClients>;
+  canManage: boolean;
+  stableName: string;
   selectedId: string | null;
   api: ReturnType<typeof useReproApi>;
   staff: boolean;
@@ -1064,6 +1176,7 @@ function FoalingView({
   onBoardView: (view: "list" | "calendar") => void;
   onViewMare: (horseId: string, recip?: MareDrawerTarget["recip"]) => void;
   onReload: () => void;
+  onReloadBarn: () => void;
 }) {
   const photos = useMarePhotos();
   const [openId, setOpenId] = useState(selectedId ?? "");
@@ -1072,6 +1185,16 @@ function FoalingView({
   const [conceptionDate, setConceptionDate] = useState(todayDay());
   const [stallionId, setStallionId] = useState("");
   const [stallionName, setStallionName] = useState("");
+  const [addingClient, setAddingClient] = useState(false);
+  const [createdHorseId, setCreatedHorseId] = useState("");
+  const [savingPregnancy, setSavingPregnancy] = useState(false);
+  const [pregnancyError, setPregnancyError] = useState("");
+  const [justEnrolledIds, setJustEnrolledIds] = useState<string[]>([]);
+  const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
+  const enrolledIds = [...enrolledMares.map((mare) => mare.memberHorseId), ...justEnrolledIds];
+  const inventoryMares = unenrolledInventoryMares(barn, enrolledIds);
+  const listedCarryIds = new Set([...enrolledMares.map((mare) => mare.memberHorseId), ...inventoryMares.map((horse) => horse.id)]);
+  const canOpenPregnancy = enrolledMares.length > 0 || inventoryMares.length > 0 || canManage;
   const active = pregnancies.filter((item) => item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled");
 
   useEffect(() => {
@@ -1087,15 +1210,67 @@ function FoalingView({
       <BoardToggle view={boardView} calendarLabel="Foaling Calendar" onView={onBoardView} />
       {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} onViewMare={onViewMare} /> : (
       <>
+      {!canOpenPregnancy ? (
+        <section className="rp-card gx-glass">
+          <h2>Enroll a mare first</h2>
+          <p className="rp-muted">A pregnancy needs an enrolled mare.</p>
+          <Link className="rp-btn is-primary" to="/workspace/reproduction?tab=mares">Enroll mare</Link>
+        </section>
+      ) : (
       <section className="rp-card gx-glass">
         <h2>Open a pregnancy</h2>
+        {enrolledMares.length === 0 ? (
+          <p className="rp-muted">
+            {canManage
+              ? "A pregnancy needs a mare. Pick one already in inventory, or add a client mare."
+              : "A pregnancy needs a mare. Pick one already in inventory."}
+          </p>
+        ) : null}
         <div className="rp-fields">
-          <div className="rp-field">
+          <div className="rp-field is-wide">
             <label htmlFor="rp-carry">Carrying mare</label>
             <select id="rp-carry" value={carryingHorseId} onChange={(e) => setCarryingHorseId(e.target.value)}>
               <option value="">Choose mare</option>
-              {mares.map((mare) => <option key={mare.memberHorseId} value={mare.memberHorseId}>{mare.horseName}</option>)}
+              {enrolledMares.map((mare) => (
+                <option key={mare.memberHorseId} value={mare.memberHorseId}>
+                  {marePickerLabel(mare.horseName, mare.ownership, mare.clientName)}
+                </option>
+              ))}
+              {inventoryMares.map((horse) => (
+                <option key={horse.id} value={horse.id}>
+                  {marePickerLabel(horse.horseName, horse.ownership, horse.clientName)}
+                </option>
+              ))}
+              {carryingHorseId && !listedCarryIds.has(carryingHorseId) ? (
+                <option value={carryingHorseId}>Selected mare</option>
+              ) : null}
             </select>
+            {canManage ? (
+              <button type="button" className="rp-link-horses" onClick={() => setAddingClient((open) => !open)}>
+                Add a client mare
+              </button>
+            ) : null}
+            {canManage && addingClient ? (
+              <AddClientMare
+                id="rp-carry-new"
+                clients={clients}
+                stableName={stableName}
+                api={api}
+                createdHorseId={createdHorseId}
+                onCreated={(id) => {
+                  setCreatedHorseId(id);
+                  onReloadBarn();
+                }}
+                onSaved={(id) => {
+                  setCreatedHorseId("");
+                  setAddingClient(false);
+                  setCarryingHorseId(id);
+                  onReloadBarn();
+                  onReload();
+                }}
+                onCancel={() => setAddingClient(false)}
+              />
+            ) : null}
           </div>
           <div className="rp-field"><label htmlFor="rp-conc">Conception date</label><input id="rp-conc" type="date" value={conceptionDate} onChange={(e) => setConceptionDate(e.target.value)} /></div>
           <StallionPicker
@@ -1108,22 +1283,43 @@ function FoalingView({
             }}
           />
         </div>
+        {pregnancyError ? <p className="rp-add-mare-error" role="alert">{pregnancyError}</p> : null}
         <button
           type="button"
           className="rp-btn is-primary"
-          disabled={!carryingHorseId}
-          onClick={() =>
-            void api.createPregnancy({
-              carryingHorseId,
-              conceptionDate,
-              ...stallionPayload(stallionId, stallionName),
-              expectedFoalingDate: expectedFoalingFrom(conceptionDate) || undefined,
-            }).then(onReload)
-          }
+          disabled={!carryingHorseId || savingPregnancy}
+          onClick={() => {
+            void (async () => {
+              if (!carryingHorseId || savingPregnancy) return;
+              setSavingPregnancy(true);
+              setPregnancyError("");
+              try {
+                const enrolled = enrolledIds.includes(carryingHorseId);
+                if (!enrolled) {
+                  const horse = barn.find((item) => item.id === carryingHorseId);
+                  if (!horse) throw new Error("Choose a mare.");
+                  await api.enroll(enrollExistingMareBody(horse));
+                  setJustEnrolledIds((current) => (current.includes(horse.id) ? current : [...current, horse.id]));
+                }
+                await api.createPregnancy({
+                  carryingHorseId,
+                  conceptionDate,
+                  ...stallionPayload(stallionId, stallionName),
+                  expectedFoalingDate: expectedFoalingFrom(conceptionDate) || undefined,
+                });
+                onReload();
+              } catch (reason) {
+                setPregnancyError(reproError(reason, "The pregnancy couldn't be saved. Try again."));
+              } finally {
+                setSavingPregnancy(false);
+              }
+            })();
+          }}
         >
-          Save pregnancy
+          {savingPregnancy ? "Saving…" : "Save pregnancy"}
         </button>
       </section>
+      )}
       <ul className="rp-list">
         {active.map((preg) => {
           const progress = gestationProgress(preg.conceptionDate, preg.expectedFoalingDate);

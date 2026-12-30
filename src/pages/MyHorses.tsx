@@ -24,6 +24,7 @@ import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import OwnerHandoffs from "../handoff/OwnerHandoffs";
 import { HorseBarnBadge } from "../barn-view/HorseBarnLink";
+import ShareBarnToggle from "../horses/ShareBarnToggle";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -202,7 +203,14 @@ export default function MyHorses() {
 
   return (
     <div className="cm cm-my">
-      <AccountHeader title="My horses" intro="Your horse inventory: profiles, photos and race records, shared the way you choose." />
+      <AccountHeader
+        title="My horses"
+        intro={
+          horses
+            ? `${horses.length} of your ${horses.length === 1 ? "horse" : "horses"}. Profiles, photos and race records, shared the way you choose.`
+            : "Your horse inventory: profiles, photos and race records, shared the way you choose."
+        }
+      />
       <p className="cm-related">
         <Link to="/my-racing">Virtual Stayblz &amp; notes</Link>
       </p>
@@ -300,6 +308,7 @@ export default function MyHorses() {
                     careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
                   />
                   {flags.barnView ? <HorseBarnBadge horseId={h.id} horseName={h.name} /> : null}
+                  <ShareBarnToggle horseId={h.id} horseName={h.name} />
                 </div>
               ))}
             </div>

@@ -147,7 +147,6 @@ export default function ChatSidebar({
   const tabs: { key: Filter; label: string; count?: number }[] = [
     { key: "all", label: "All" },
     { key: "unread", label: "Unread", count: unread },
-    { key: "groups", label: "Groups" },
     ...folders.map((f) => ({ key: `folder:${f.id}` as Filter, label: f.name })),
     ...(mode === "personal" ? [{ key: "requests" as Filter, label: "Requests", count: requests }] : []),
     ...(archived || filter === "archived" ? [{ key: "archived" as Filter, label: "Archived" }] : []),
@@ -202,16 +201,18 @@ export default function ChatSidebar({
                 onKeyDown={(e) => e.key === "Escape" && setQuery("")}
               />
             </label>
-            <div className="mx-filters" role="group" aria-label="Filter chats">
-              {tabs.map((t) => (
-                <button key={t.key} type="button" aria-pressed={filter === t.key} onClick={() => setFilter(t.key)}>
-                  {t.label}
-                  {!!t.count && <span className="mx-chip-count">{t.count}</span>}
+            <div className="mx-filters-wrap">
+              <div className="mx-filters" role="group" aria-label="Filter chats">
+                {tabs.map((t) => (
+                  <button key={t.key} type="button" aria-pressed={filter === t.key} onClick={() => setFilter(t.key)}>
+                    {t.label}
+                    {!!t.count && <span className="mx-chip-count">{t.count}</span>}
+                  </button>
+                ))}
+                <button type="button" className="mx-filter-add" aria-label="New folder" title="New folder" onClick={() => onNewFolder()}>
+                  <PlusIcon size={14} />
                 </button>
-              ))}
-              <button type="button" className="mx-filter-add" aria-label="New folder" title="New folder" onClick={() => onNewFolder()}>
-                <PlusIcon size={14} />
-              </button>
+              </div>
             </div>
           </div>
           {notice}

@@ -208,7 +208,7 @@ export default function ListingDraft({
       {unlock ? (
         <p className="ai-status" role="status">
           {LISTING_UNLOCK_COPY}{" "}
-          <Link to="/ai">Unlock Stayblz AI</Link>
+          <Link to="/billing?stayblzAi=1">Unlock Stayblz AI</Link>
         </p>
       ) : null}
       {error ? (

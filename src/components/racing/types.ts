@@ -28,6 +28,7 @@ export interface Horse {
   damSire: string;
   breeder: string;
   breed: Breed;
+  catalogPage?: { ready?: boolean; url?: string | null; kind?: "official_recreation" | "stayblz_generated" | null } | null;
 }
 export interface Runner {
   id: string;

@@ -182,6 +182,8 @@ async function mockApi(page: Page) {
             year: "2022",
             officialCatalogUrl: OFFICIAL,
             matchReason: "sire_dam",
+            identity: "exact",
+            catalogPageId: HIP,
             priceCents: 1500,
           }],
           suggestions: [],
@@ -208,32 +210,29 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
 
   script.paywall = true;
   script.status = "suggested";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/community/horses/${HORSE}`);
+  await expect(page.getByRole("heading", { name: "Sota Summers", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sale catalog" })).toHaveCount(0);
+  await expect(page.getByText("Possible catalog match")).toHaveCount(0);
+  await expect(page.getByText("Checking sale catalogs")).toHaveCount(0);
+  await expect(page.getByText("didn't open")).toHaveCount(0);
+  await fullPageShot(page, "catalog-lookup-suggested-390.png");
+
+  script.status = "confirmed";
   await profile(390);
-  await expect(page.getByText("Possible catalog match")).toBeVisible();
   await expect(page.getByText("Fasig-Tipton Kentucky October Yearlings")).toBeVisible();
   await expect(page.getByRole("region", { name: "Sale catalog" }).getByText("Omaha Beach x Blenheim Palace")).toBeVisible();
   await expect(page.getByText("Hip 999")).toHaveCount(0);
-  await expect(page.getByText("Not this mare")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Unlock catalog page · $15" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open catalog page" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Source" })).toHaveAttribute("href", OFFICIAL);
-  const confirm = page.getByRole("button", { name: "Link to Sota Summers" });
-  await expect(confirm).toBeVisible();
-  expect(Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await expect(page.locator("select")).toHaveCount(0);
-  await fullPageShot(page, "catalog-lookup-suggested-390.png");
+  await fullPageShot(page, "catalog-lookup-confirmed-390.png");
 
   await profile(768);
   await profile(1280);
-  await fullPageShot(page, "catalog-lookup-suggested-1280.png");
-  await profile(1440);
-
-  await page.getByRole("button", { name: "Link to Sota Summers" }).click();
-  await expect(page.getByText("Possible catalog match")).toHaveCount(0);
-  await expect(page.getByText("Linked")).toBeVisible();
   await fullPageShot(page, "catalog-lookup-confirmed-1280.png");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator("#sc-section-title").evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await page.screenshot({ path: `${SHOTS}/catalog-lookup-confirmed-390.png`, animations: "disabled" });
+  await profile(1440);
 
   script.paywall = false;
   script.holdPage = true;

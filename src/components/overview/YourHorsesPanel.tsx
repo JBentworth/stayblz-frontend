@@ -52,6 +52,7 @@ export default function YourHorsesPanel({
     }
   });
   const all = data?.horses ?? [];
+  const mineCount = all.filter(isMine).length;
   const matches = (h: WatchHorse) =>
     !query ||
     [h.name, h.race?.nextEntry?.track, h.race?.lastStart?.track, h.race?.trainer, ...h.lists.map(listLabel)].some((v) =>
@@ -97,7 +98,11 @@ export default function YourHorsesPanel({
       <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} />
       <div className="gd-yh-headbar">
         <p className="gd-yh-count">
-          <strong>{all.length.toLocaleString("en-US")}</strong> {all.length === 1 ? "horse" : "horses"}
+          <strong>{all.length.toLocaleString("en-US")}</strong> racing {all.length === 1 ? "horse" : "horses"}
+          {" · "}
+          <Link to="/account/horses">
+            {mineCount.toLocaleString("en-US")} of your {mineCount === 1 ? "horse" : "horses"}
+          </Link>
           {shown.length > VISIBLE_CAP ? ` · showing ${VISIBLE_CAP}` : ""}
         </p>
         <Link to="/my-racing?tab=virtual">View all</Link>

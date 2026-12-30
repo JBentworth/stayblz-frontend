@@ -91,6 +91,7 @@ async function install(page: Page, signedIn: boolean, recent: "list" | "missing"
           dam: "Holiday Blues",
           matchReason: "name",
           source: "stayblz",
+          identity: "exact",
         }],
         suggestions: [],
       });

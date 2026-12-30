@@ -10,7 +10,11 @@ import { Bar, Facts, Table, clock, label, mergeCareerTracks, n, pct, rateCols, s
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
-import AiLaunch from "../../ai/AiLaunch";
+import { aiApi } from "../../ai/api";
+import { useAiOptional } from "../../ai/context";
+import { briefingHasVisibleContent, hasSuite, type AiResult } from "../../ai/contract";
+import { AI_UNLOCK } from "../../ai/homes";
+import { RaceBriefDisclosure, RaceBriefView } from "../../ai/ResultActions";
 import { RunnerCards } from "./runnerSheet";
 import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
@@ -20,7 +24,9 @@ import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 // ── Race ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-type RaceView = "form" | "predictions" | "result";
+type RaceView = "form" | "predictions" | "result" | "briefing";
+
+const briefLoads = new Map<string, Promise<AiResult | null>>();
 
 function raceSurface(raw: unknown): string | null {
   if (!raw || typeof raw !== "object") return null;
@@ -137,14 +143,19 @@ function useCardRaceNumbers(where: RaceWhere, given: readonly (number | null)[] 
 export function RaceDialog({
   where,
   onClose,
-  onStats,
+  onStats: _onStats,
   onHorse,
   cardRaces,
   onRaceChange,
+  startBriefing = false,
+  briefingHorse = "",
 }: {
   where: RaceWhere;
   onClose: () => void;
   onStats: (t: StatsTarget) => void;
+  /** Open on the Briefing tab. Used by old `/ai?tool=race-briefing` links. */
+  startBriefing?: boolean;
+  briefingHorse?: string;
   /** A runner's name opens that horse (as the Horses tab does). Greyhound races keep plain names. */
   onHorse?: (horse: HorseOpen) => void;
   /**
@@ -168,7 +179,7 @@ export function RaceDialog({
   }, [openedKey]);
   const card = useCardRaceNumbers(current, cardRaces);
   const nav = raceNavState(card, current.race);
-  const [view, setView] = useState<RaceView>("form");
+  const [view, setView] = useState<RaceView>(startBriefing ? "briefing" : "form");
   const barRef = useRef<HTMLDivElement>(null!);
   const goTo = (race: number | null) => {
     if (race == null || race === current.race) return;
@@ -230,10 +241,11 @@ export function RaceDialog({
         key={raceDetailKey(current)}
         where={current}
         onClose={onClose}
-        onStats={onStats}
         onHorse={onHorse}
         view={view}
         setView={setView}
+        startBriefing={startBriefing}
+        briefingHorse={briefingHorse}
         toolbar={toolbar}
         barRef={barRef}
       />
@@ -243,30 +255,84 @@ export function RaceDialog({
 function RaceDialogBody({
   where,
   onClose,
-  onStats,
   onHorse,
   view,
   setView,
+  startBriefing = false,
+  briefingHorse = "",
   toolbar,
   barRef,
 }: {
   where: RaceWhere;
   onClose: () => void;
-  onStats: (t: StatsTarget) => void;
+  onStats?: (t: StatsTarget) => void;
   onHorse?: (horse: HorseOpen) => void;
   view: RaceView;
   setView: (view: RaceView) => void;
+  startBriefing?: boolean;
+  briefingHorse?: string;
   toolbar: React.ReactNode;
   barRef: React.RefObject<HTMLDivElement>;
 }) {
+  const ai = useAiOptional();
   const cached = cachedRaceDetail(where);
   const { data: loaded, error, retry } = useDetail(() => formFav.race(where));
   const data = loaded ?? cached;
+  const [nested, setNested] = useState<StatsTarget | null>(null);
+  const [brief, setBrief] = useState<AiResult | null>(null);
+  const [briefError, setBriefError] = useState("");
+  const [briefBusy, setBriefBusy] = useState(false);
   const form = data?.form;
   const money = form ? raceMoneyView(form) : null;
   const prizeAmount = form ? positiveAmount(form.prizeMoney) : null;
   const hidePrize = form != null && prizeAmount !== null && readRaceMoney(form).purse === prizeAmount;
   const horseCode: IndexCode | null = where.code === "gallops" || where.code === "harness" ? where.code : null;
+  const loadBrief = () => {
+    if (!form || brief || briefBusy) return;
+    if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
+    if (!hasSuite(ai.status)) {
+      setBriefError("Unlock Stayblz AI to brief this race. Nothing was generated.");
+      return;
+    }
+    setBriefBusy(true);
+    setBriefError("");
+    const body = {
+      ...(briefingHorse ? { horse: briefingHorse } : {}),
+      race: form.raceName ?? "",
+      raceNumber: String(where.race),
+      track: form.track ?? where.track,
+      date: where.date,
+      distance: form.distance ?? "",
+      raceClass: form.raceClass ?? "",
+      surface: raceSurface(form) ?? "",
+      runners: form.numberOfRunners != null ? String(form.numberOfRunners) : "",
+      source: "entries-results",
+    };
+    const key = JSON.stringify(body);
+    const pending = briefLoads.get(key) ?? aiApi.run("race-briefing", body);
+    briefLoads.set(key, pending);
+    void pending
+      .then((result) => {
+        if (!result || !briefingHasVisibleContent(result)) setBriefError("Stayblz AI returned no briefing. Nothing was added.");
+        else setBrief(result);
+      })
+      .catch((reason) => setBriefError(reason instanceof Error ? reason.message : "The briefing could not be loaded."))
+      .finally(() => {
+        if (briefLoads.get(key) === pending) briefLoads.delete(key);
+        setBriefBusy(false);
+      });
+  };
+  useEffect(() => {
+    if (!startBriefing) return;
+    setView("briefing");
+  }, [setView, startBriefing]);
+  useEffect(() => {
+    if (!startBriefing || !form) return;
+    if (!ai || ai.phase === "idle" || ai.phase === "loading") return;
+    loadBrief();
+    // The old race link spent a run once the race was known. Open that same briefing here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ai?.phase, ai?.status, form, startBriefing]);
   const runnerPrice = (row: { number: number | null; name: string | null }) =>
     form ? claimRunner(form.runners, row, money?.currency ?? "USD") : row;
   const openHorse = (name: string) => {
@@ -295,7 +361,7 @@ function RaceDialogBody({
   };
   const person = (kind: "jockey" | "trainer", name: string | null) =>
     name ? (
-      <button type="button" className="cm-link" onClick={() => onStats({ kind, name, code: where.code })}>
+      <button type="button" className="cm-link" onClick={() => setNested({ kind, name, code: where.code })}>
         {name}
       </button>
     ) : (
@@ -303,13 +369,26 @@ function RaceDialogBody({
     );
   return (
     <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef}>
-      {!data || !form ? (
+      {nested ? (
+        <>
+          <button type="button" className="sd-glass-pill" onClick={() => setNested(null)}>
+            Back to race
+          </button>
+          {nested.kind === "runner" ? (
+            <RunnerStatsView id={nested.id} />
+          ) : nested.kind === "track" ? (
+            <TrackBiasView target={nested} />
+          ) : (
+            <PersonStatsView target={nested} />
+          )}
+        </>
+      ) : !data || !form ? (
         <DetailState error={error} retry={retry} />
       ) : (
         <>
           <header className="sd-detail-head">
             <span className="sd-micro">
-              {form.track} · Race {form.raceNumber}
+              {(form.track ?? where.track).replace(/-/g, " ")} · Race {form.raceNumber}
             </span>
             <h2>{form.raceName ?? `Race ${form.raceNumber}`}</h2>
             <p className="sd-facts">
@@ -317,7 +396,7 @@ function RaceDialogBody({
                 usDistance(form.distance),
                 raceSurface(form),
                 form.raceClass,
-                form.condition,
+                form.condition && form.condition !== form.raceClass ? form.condition : null,
                 form.weather,
                 hidePrize ? null : form.prizeMoney && /^\d+$/.test(form.prizeMoney)
                   ? `${Number(form.prizeMoney).toLocaleString("en-US")} prize money`
@@ -336,26 +415,11 @@ function RaceDialogBody({
                 type="button"
                 className="sd-glass-pill"
                 onClick={() =>
-                  onStats({ kind: "track", slug: where.track, name: form.track ?? where.track, code: where.code, country: where.country })
+                  setNested({ kind: "track", slug: where.track, name: form.track ?? where.track, code: where.code, country: where.country })
                 }
               >
                 Track bias
               </button>
-              <AiLaunch
-                tool="race-briefing"
-                label="AI Race Briefing"
-                prefill={{
-                  race: form.raceName ?? "",
-                  raceNumber: String(where.race),
-                  track: form.track ?? "",
-                  date: where.date,
-                  distance: form.distance ?? "",
-                  raceClass: form.raceClass ?? "",
-                  surface: raceSurface(form) ?? "",
-                  runners: form.numberOfRunners != null ? String(form.numberOfRunners) : "",
-                  source: "entries-results",
-                }}
-              />
             </p>
           </header>
 
@@ -374,6 +438,16 @@ function RaceDialogBody({
             </button>
             <button type="button" aria-pressed={view === "result"} onClick={() => setView("result")}>
               Result
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === "briefing"}
+              onClick={() => {
+                setView("briefing");
+                loadBrief();
+              }}
+            >
+              Briefing
             </button>
           </nav>
 
@@ -397,6 +471,36 @@ function RaceDialogBody({
             ) : (
               <p className="sd-muted">No model predictions for this race. The entries, links, and AI Race Briefing still use the stored card.</p>
             ))}
+
+          {view === "briefing" && (
+            <div className="sd-brief">
+              {briefBusy && <p className="sd-muted" role="status">Loading the race briefing…</p>}
+              {briefError && (
+                <p className="sd-muted" role="alert">
+                  {briefError}{" "}
+                  {briefError.startsWith("Unlock Stayblz AI") ? <a href={AI_UNLOCK}>Open billing</a> : (
+                    <button type="button" className="cm-link" onClick={() => { setBriefError(""); loadBrief(); }}>Try again</button>
+                  )}
+                </p>
+              )}
+              {brief && (
+                <>
+                  <h3>{brief.title || "AI Race Briefing"}</h3>
+                  {brief.summary && !brief.briefing?.structured ? <p>{brief.summary}</p> : null}
+                  <RaceBriefView result={brief} />
+                  {brief.briefing?.structured
+                    ? null
+                    : brief.sections.map((section) => (
+                        <section key={section.label}>
+                          <h4>{section.label}</h4>
+                          <p>{section.body}</p>
+                        </section>
+                      ))}
+                  <RaceBriefDisclosure result={brief} />
+                </>
+              )}
+            </div>
+          )}
 
           {view === "result" &&
             (data.results && data.results.placings.length ? (
@@ -650,17 +754,17 @@ export function TrackBiasView({ target }: { target: { slug: string; name: string
     <>
       <header className="sd-detail-head">
         <span className="sd-track">Track bias</span>
-        <h2>{data.venue ?? target.name}</h2>
+        <h2>{(data.venue ?? target.name).replace(/-/g, " ")}</h2>
         <p className="sd-facts">
           {n(data.totalRaces)} races · expected win rate {pct(data.expectedWinRate)} · bias {label(data.biasStrength)}
         </p>
         <p className="sd-facts">
-          Strongest barrier {data.strongestBarrier ?? "—"} · weakest {data.weakestBarrier ?? "—"}
+          Strongest PP {data.strongestBarrier ?? "—"} · weakest {data.weakestBarrier ?? "—"}
         </p>
       </header>
       <h3>Barriers</h3>
       <Table
-        head={["Barrier", "Starts", "Wins", "Win", "Place", "Edge"]}
+        head={["PP", "Starts", "Wins", "Win", "Place", "Edge"]}
         rows={(data.barriers ?? []).map((b, i) => ({
           key: `${b.barrierNumber}-${i}`,
           cells: [n(b.barrierNumber), ...rateCols(b), pp(b.advantage)],

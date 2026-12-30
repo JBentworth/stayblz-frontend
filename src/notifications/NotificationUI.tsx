@@ -158,7 +158,8 @@ export function NotificationPrompt() {
   // Opened from the note: "Not now" in the guide also quiets the note for a week.
   const [fromNote, setFromNote] = useState(false);
   const inCall = /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
-  const quiet = inCall || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname);
+  const onAlertSettings = pathname === "/account/notifications" || pathname === "/settings/notifications" || pathname === "/notifications";
+  const quiet = inCall || onAlertSettings || pathname === "/welcome" || /^\/(team-)?messages\/./.test(pathname);
   useEffect(() => {
     if (!shouldPrompt || quiet || setupOpen) return;
     const t = window.setTimeout(() => setReady(true), 3500);
@@ -194,7 +195,7 @@ export function NotificationPrompt() {
 export function NotificationBell() {
   const { settings, bell, bellUnread, openAlert, openSetup, markAllRead, counts, deviceReady, pushState } = useNotifications();
   const flags = useFeatures();
-  const alertSettingsHref = flags.uxPolish1222 && flags.alertSettings ? "/settings/notifications" : "/account/notifications";
+  const alertSettingsHref = "/account/notifications";
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -255,7 +256,7 @@ export function NotificationBell() {
               )}
               <Link to="/care/invites">Invites</Link>
               {flags.uxPolish1222 && flags.alertSettings ? (
-                <Link to={alertSettingsHref} className="nt-gear" aria-label="Alert settings" title="Alert settings" onClick={() => setOpen(false)}>
+                <Link to={alertSettingsHref} className="nt-gear" aria-label="Notifications" title="Notifications" onClick={() => setOpen(false)}>
                   <GearIcon />
                 </Link>
               ) : (
