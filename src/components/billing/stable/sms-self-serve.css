@@ -24,43 +24,6 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.sms-self-consent {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  padding: 12px;
-  border: 1px solid var(--gx-border);
-  border-radius: 14px;
-  background: var(--gx-field);
-  color: var(--gx-text-2);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-.sms-self-consent input {
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-}
-.sms-self-area {
-  display: grid;
-  gap: 6px;
-}
-.sms-self-area span {
-  color: var(--gx-muted);
-  font-size: 13px;
-}
-.sms-self-area input {
-  min-height: 44px;
-  width: min(100%, 12rem);
-  padding: 0 12px;
-  border: 1px solid var(--gx-border-strong);
-  border-radius: 12px;
-  background: var(--gx-field);
-  color: var(--gx-text);
-  font: inherit;
-  font-size: 16px;
-}
 .sms-self-actions {
   display: flex;
   flex-wrap: wrap;
@@ -69,27 +32,48 @@
 .sms-self-actions .btn-primary {
   min-height: 44px;
 }
-.sms-self-number {
-  font-variant-numeric: tabular-nums;
-  font-weight: 750;
-  color: var(--gx-text);
-  font-size: 1.25rem;
-}
-.sms-self-off {
-  justify-self: start;
+.sms-self-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--gx-muted);
+  color: var(--gx-text);
   font: inherit;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-size: 15px;
+  font-weight: 700;
   cursor: pointer;
 }
-.sms-self-off:hover {
-  color: var(--gx-text);
+.sms-self-switch:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.sms-self-switch-track {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+}
+.sms-self-switch[aria-checked="true"] .sms-self-switch-track {
+  border-color: color-mix(in srgb, var(--gx-accent) 45%, var(--gx-border));
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+}
+.sms-self-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--gx-text);
+}
+.sms-self-switch[aria-checked="true"] .sms-self-switch-knob {
+  left: 23px;
+  background: var(--gx-accent-ink);
 }
 .bl-invoice-banner {
   margin: 0;

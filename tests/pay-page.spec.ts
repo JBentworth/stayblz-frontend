@@ -40,13 +40,14 @@ const invoice = {
   payments: [],
 };
 
-async function mockPay(page: Page) {
+async function mockPay(page: Page, { paid = false, selfServe = true }: { paid?: boolean; selfServe?: boolean } = {}) {
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/api/features") return route.fulfill({ json: { smsSelfServeNumbers: selfServe } });
     if (path === `/api/pay/${TOKEN}`) {
       return route.fulfill({
         json: {
-          invoice,
+          invoice: paid ? { ...invoice, status: "paid", paid: 68000, due: 0, paidAt: "2026-12-12T12:00:00Z" } : invoice,
           signedIn: false,
           canPayOnline: true,
           processor: { provider: "test", live: false, label: "Stayblz test processor", publishableKey: null, payoutBankInStayblz: true },
@@ -63,6 +64,16 @@ async function mockPay(page: Page) {
 async function shot(page: Page, name: string) {
   mkdirSync(ARTIFACTS, { recursive: true });
   await page.screenshot({ path: `${ARTIFACTS}/${name}.png`, fullPage: true, animations: "disabled" });
+}
+
+async function cardWidths(page: Page) {
+  return page.locator(".pay-sheet .bl-pay-grid > *").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      const parent = node.parentElement?.getBoundingClientRect();
+      return { width: box.width, parent: parent?.width ?? 0 };
+    }),
+  );
 }
 
 test("the public pay page shows the barn, amount due, lines, Pay, and Stayblz footer", async ({ page }) => {
@@ -83,8 +94,38 @@ test("the public pay page shows the barn, amount due, lines, Pay, and Stayblz fo
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test("screenshots of the pay page and its link preview", async ({ page }) => {
-  test.setTimeout(120_000);
+test("pay cards stay full width at 390 and 768", async ({ page }) => {
+  await mockPay(page);
+  for (const width of [390, 768] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/pay/${TOKEN}`);
+    await expect(page.locator("#pay-due-h")).toBeVisible();
+    const cards = await cardWidths(page);
+    expect(cards.length).toBeGreaterThan(1);
+    for (const card of cards) {
+      expect(card.parent - card.width).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("a paid pay page shows one receipt and one print action", async ({ page }) => {
+  await mockPay(page, { paid: true });
+  await page.goto(`/pay/${TOKEN}`);
+  await expect(page.locator(".pay-sheet-chip")).toHaveText("Paid");
+  await expect(page.getByText("Board")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toHaveCount(1);
+});
+
+test("flag off keeps the previous pay page", async ({ page }) => {
+  await mockPay(page, { selfServe: false });
+  await page.goto(`/pay/${TOKEN}`);
+  await expect(page.getByText("PAY A BILL", { exact: true })).toBeVisible();
+  await expect(page.locator(".pay-sheet")).toHaveCount(0);
+  await expect(page).toHaveTitle(/Invoice from Supreme Q Racing/);
+});
+
+test("screenshots of the unpaid and paid pay page", async ({ page }) => {
+  test.setTimeout(180_000);
   const preview = parsePayPreview({
     barnName: "Supreme Q Racing",
     invoiceNumber: "SQR-0006",
@@ -92,7 +133,7 @@ test("screenshots of the pay page and its link preview", async ({ page }) => {
     dueOn: "2026-05-04",
     status: "open",
   });
-  const html = payShareHtml(TOKEN, preview);
+  const html = payShareHtml(TOKEN, preview, true);
   const widths = [390, 768, 1280, 1440] as const;
   const themes = ["light", "dark"] as const;
   for (const theme of themes) {
@@ -102,7 +143,11 @@ test("screenshots of the pay page and its link preview", async ({ page }) => {
       await mockPay(page);
       await page.goto(`/pay/${TOKEN}`);
       await expect(page.getByRole("heading", { name: "Supreme Q Racing" })).toBeVisible();
-      await shot(page, `pay-page-${width}-${theme}`);
+      await shot(page, `pay-page-unpaid-${width}-${theme}`);
+      await mockPay(page, { paid: true });
+      await page.goto(`/pay/${TOKEN}`);
+      await expect(page.locator(".pay-sheet-chip")).toHaveText("Paid");
+      await shot(page, `pay-page-paid-${width}-${theme}`);
       await page.setContent(`<!DOCTYPE html><html><body style="margin:0;background:#111;color:#fff;font-family:sans-serif;padding:24px">
         <p style="opacity:.7;margin:0 0 12px">Link preview</p>
         <div style="max-width:420px;border-radius:16px;overflow:hidden;background:#fff;color:#0b1324">

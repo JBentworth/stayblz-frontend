@@ -2,11 +2,11 @@
 
 This branch includes the #502 move. After a squash-merge, git revert <squash-sha> puts `logo.ts`, `jpeg.ts`, `raster.ts`, `renderCard.ts`, and `fonts/Archivo-SemiBold.ttf` back under `api/og/`. Those helper files have no default handler, so Vercel would again treat `/api/og/logo`, `/api/og/jpeg`, `/api/og/raster`, and `/api/og/renderCard` as serverless functions and return HTTP 500. The public share cards stay `/api/og/post/:id/:imageId` and `/api/og/pay/:token`.
 
-# Barn self-serve texting numbers and pay page
+# Barn texting and pay page
 
-Before this change, main was b12b1896. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
+Before this change, main was 0f1a9765. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
 
-Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
 
 # Reproduction client mare in place
 

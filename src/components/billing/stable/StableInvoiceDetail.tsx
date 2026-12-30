@@ -16,7 +16,7 @@ import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } fr
 import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import TurnOnTexting, { useSmsSelfServe } from "./TurnOnTexting";
-import { formatPhoneDisplay } from "../../../notifications/smsAlerts";
+import { textingIsOn } from "./smsSelfServeApi";
 import "./sms-self-serve.css";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { fmtDateTime, zoneDateInput } from "../../../appTime";
@@ -176,7 +176,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
   const canEmailInvoice = !!mail?.emailInvoice;
   const canRemindEmail = !!mail?.sendReminder;
   const canReceipt = !!mail?.resendReceipt;
-  const barnHasNumber = !selfServe || textingNumber.status?.hasNumber === true;
+  const barnHasNumber = !selfServe || textingIsOn(textingNumber.status);
   const canText = flags.sms && invoice.status === "open" && barnHasNumber;
   const pastDue = overdue(invoice);
   const groupInvoiceSend = invoice.status === "open" && !pastDue && canEmailInvoice && canText;
@@ -212,7 +212,9 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
         await billing.sendInvoiceSms(invoice.id);
       } catch (e) {
         if (smsBlock(e)) {
-          if (selfServe && e instanceof ApiError && e.code === "SMS_NUMBER_REQUIRED") {
+          if (e instanceof ApiError && e.code === "PAYMENT_METHOD_REQUIRED") {
+            setNeedPay(true);
+          } else if (selfServe && e instanceof ApiError && e.code === "SMS_NUMBER_REQUIRED") {
             await textingNumber.reload();
           } else {
             setNeedPay(true);
@@ -257,11 +259,11 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
 
   return (
     <>
-      {notice && <p className="bl-invoice-banner is-ok" role="status">{notice}</p>}
+      {notice && <p className={selfServe ? "bl-invoice-banner is-ok" : "bl-ok"} role="status">{notice}</p>}
       {error && !(selfServe && error.includes("No dedicated texting number")) && (
-        <p className="bl-invoice-banner is-error" role="alert">{error}</p>
+        <p className={selfServe ? "bl-invoice-banner is-error" : "bl-error"} role="alert">{error}</p>
       )}
-      {selfServe && invoice.status === "open" && textingNumber.ready && (role === "owner" || role === "manager") && (
+      {selfServe && invoice.status === "open" && textingNumber.ready && !textingIsOn(textingNumber.status) && (role === "owner" || role === "manager") && (
         <TurnOnTexting
           stableId={billing.stableId}
           role={role ?? "member"}
@@ -269,7 +271,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
           onChanged={(next) => {
             textingNumber.setStatus(next);
             setError("");
-            if (next.hasNumber) setNotice(`Texting is on. This barn texts from ${formatPhoneDisplay(next.from)}.`);
+            if (textingIsOn(next)) setNotice("Texting is on.");
           }}
         />
       )}
@@ -470,7 +472,7 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
       />
       {flags.sms && invoice.status === "open" && barnHasNumber && <SmsNotice />}
       {flags.sms && invoice.status === "open" && barnHasNumber && <PaidFeatureRecord feature={texting.feature} />}
-      <SmsPayLink show={needPay && !selfServe} />
+      <SmsPayLink show={needPay} />
       {link && invoice.status === "open" && (
         <section className="bl-card gx-glass bl-no-print" aria-labelledby="sb-link-h">
           <h2 id="sb-link-h">Pay link</h2>

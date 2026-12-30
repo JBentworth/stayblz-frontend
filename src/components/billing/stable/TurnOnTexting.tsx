@@ -2,14 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ApiError } from "../../../api";
 import { useConfirm } from "../../ui/Confirm";
-import { formatPhoneDisplay } from "../../../notifications/smsAlerts";
 import {
-  SMS_SELF_SERVE_CONSENT,
+  SMS_TEXTING_COPY,
   billingMethodsReturnHref,
-  cleanAreaCode,
-  monthlyFeeLabel,
-  perTextLabel,
+  friendlySmsError,
   smsSelfServeApi,
+  textingIsOn,
   type SmsSelfServeStatus,
 } from "./smsSelfServeApi";
 import "./sms-self-serve.css";
@@ -32,7 +30,7 @@ export function useSmsSelfServe(stableId: string, enabled: boolean) {
       setReady(true);
       return next;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Texting couldn't be loaded.");
+      setError(friendlySmsError(reason, "Texting couldn't be loaded."));
       setReady(true);
       return null;
     }
@@ -48,6 +46,35 @@ export function useSmsSelfServe(stableId: string, enabled: boolean) {
   return { status, error, ready, reload, setStatus };
 }
 
+function TextingSwitch({
+  on,
+  busy,
+  disabled,
+  onToggle,
+}: {
+  on: boolean;
+  busy: boolean;
+  disabled?: boolean;
+  onToggle: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="sms-self-switch"
+      role="switch"
+      aria-checked={on}
+      aria-label="Turn on texting"
+      disabled={busy || disabled}
+      onClick={() => onToggle(!on)}
+    >
+      <span className="sms-self-switch-track" aria-hidden="true">
+        <span className="sms-self-switch-knob" />
+      </span>
+      <span>{busy ? (on ? "Turning off…" : "Turning on…") : on ? "Texting is on" : "Turn on texting"}</span>
+    </button>
+  );
+}
+
 export default function TurnOnTexting({
   stableId,
   role,
@@ -60,51 +87,25 @@ export default function TurnOnTexting({
   onChanged: (next: SmsSelfServeStatus) => void;
 }) {
   const location = useLocation();
-  const [areaCode, setAreaCode] = useState("");
-  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const owner = role === "owner";
   const manager = role === "manager";
   if (!owner && !manager) return null;
-  if (status?.hasNumber) {
-    return (
-      <section className="sms-self gx-glass" aria-labelledby="sms-self-on-h">
-        <p className="sms-self-kicker">Texting</p>
-        <h2 id="sms-self-on-h">Texting is on</h2>
-        <p className="sms-self-number">{formatPhoneDisplay(status.from)}</p>
-        <p>
-          {monthlyFeeLabel(status.monthlyFeeCents)} a month, plus {perTextLabel(status.priceCentsPerSegment)} per text.
-        </p>
-      </section>
-    );
-  }
+  if (textingIsOn(status)) return null;
 
-  const monthly = monthlyFeeLabel(status?.monthlyFeeCents ?? 500);
-  const perText = perTextLabel(status?.priceCentsPerSegment ?? 5);
   const needsCard = !!status?.missing.includes("payment_method");
-  const needsConsent = !status?.hasConsent;
   const returnTo = `${location.pathname}${location.search}`;
   const methodsHref = billingMethodsReturnHref(status?.billingMethodsPath ?? "/billing/methods", returnTo);
 
   async function turnOn() {
     if (!owner || busy) return;
-    const code = cleanAreaCode(areaCode);
-    if (code === null) {
-      setError("Enter a 3-digit US area code, or leave it blank for any US local number.");
-      return;
-    }
-    if (needsConsent && !consent) {
-      setError("Agree to the texting terms to turn this on.");
-      return;
-    }
     setBusy(true);
     setError("");
     try {
       const next = await smsSelfServeApi(stableId).provision({
         accepted: true,
         termsVersion: status?.termsVersion ?? "2026-12-17",
-        ...(code ? { areaCode: code } : {}),
       });
       onChanged(next);
     } catch (reason) {
@@ -112,7 +113,7 @@ export default function TurnOnTexting({
         window.location.assign(methodsHref);
         return;
       }
-      setError(reason instanceof Error ? reason.message : "Texting couldn't be turned on.");
+      setError(friendlySmsError(reason, "Texting couldn't be turned on."));
     } finally {
       setBusy(false);
     }
@@ -122,33 +123,11 @@ export default function TurnOnTexting({
     <section className="sms-self gx-glass" aria-labelledby="sms-self-h">
       <p className="sms-self-kicker">Texting</p>
       <h2 id="sms-self-h">Turn on texting</h2>
-      <p>
-        Your barn gets its own number for {monthly} a month, plus {perText} per text.
-      </p>
+      <p>{SMS_TEXTING_COPY}</p>
       {manager && !owner ? (
-        <p>The owner needs to turn on texting for this barn.</p>
+        <p>The owner needs to turn on texting.</p>
       ) : (
         <>
-          <label className="sms-self-area">
-            <span>Area code (optional)</span>
-            <input
-              inputMode="numeric"
-              autoComplete="tel-area-code"
-              maxLength={3}
-              value={areaCode}
-              onChange={(event) => setAreaCode(event.target.value.replace(/\D/g, "").slice(0, 3))}
-              aria-label="Area code (optional)"
-            />
-          </label>
-          <label className="sms-self-consent">
-            <input
-              type="checkbox"
-              checked={status?.hasConsent || consent}
-              disabled={!!status?.hasConsent}
-              onChange={(event) => setConsent(event.target.checked)}
-            />
-            <span>{SMS_SELF_SERVE_CONSENT}</span>
-          </label>
           {error && (
             <p className="bl-invoice-banner is-error" role="alert">
               {error}
@@ -160,9 +139,7 @@ export default function TurnOnTexting({
                 Add a card
               </Link>
             ) : (
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void turnOn()}>
-                {busy ? "Turning on…" : "Turn on texting"}
-              </button>
+              <TextingSwitch on={false} busy={busy} onToggle={() => void turnOn()} />
             )}
           </div>
         </>
@@ -186,28 +163,25 @@ export function TextingSettings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (role !== "owner" && role !== "manager") return null;
-  if (!status?.hasNumber) {
+  if (!textingIsOn(status)) {
     return <TurnOnTexting stableId={stableId} role={role} status={status} onChanged={onChanged} />;
   }
+  const owner = role === "owner";
   return (
     <section className="sms-self gx-glass" aria-labelledby="sms-settings-h">
       <p className="sms-self-kicker">Texting</p>
       <h2 id="sms-settings-h">Texting</h2>
-      <p className="sms-self-number">{formatPhoneDisplay(status.from)}</p>
-      <p>
-        {monthlyFeeLabel(status.monthlyFeeCents)} a month, plus {perTextLabel(status.priceCentsPerSegment)} per text.
-      </p>
+      <p>{SMS_TEXTING_COPY}</p>
       {error && (
         <p className="bl-invoice-banner is-error" role="alert">
           {error}
         </p>
       )}
-      {role === "owner" && (
-        <button
-          type="button"
-          className="sms-self-off"
-          disabled={busy}
-          onClick={() => {
+      {owner && status?.mode !== "dedicated" ? (
+        <TextingSwitch
+          on
+          busy={busy}
+          onToggle={() => {
             void (async () => {
               const ok = await confirm({
                 title: "Turn off texting?",
@@ -221,15 +195,15 @@ export function TextingSettings({
               try {
                 onChanged(await smsSelfServeApi(stableId).turnOff());
               } catch (reason) {
-                setError(reason instanceof Error ? reason.message : "Texting couldn't be turned off.");
+                setError(friendlySmsError(reason, "Texting couldn't be turned off."));
               } finally {
                 setBusy(false);
               }
             })();
           }}
-        >
-          {busy ? "Turning off…" : "Turn off texting"}
-        </button>
+        />
+      ) : (
+        <p>Texting is on.</p>
       )}
     </section>
   );

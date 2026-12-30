@@ -92,7 +92,7 @@ export type FeatureFlags = {
   reproduction: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
-  /** Barns turn on their own texting number. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
+  /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
 };
 
@@ -336,7 +336,7 @@ function viteStakesUpcomingPastOn() {
   return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
-/** Preview switch for barn self-serve texting numbers. On only when the value is exactly `on`. */
+/** Preview switch for barn texting. On only when the value is exactly `on`. */
 function viteSmsSelfServeNumbersOn() {
   return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
 }

@@ -33,6 +33,24 @@ function tokenFrom(request: Request): string | null {
   return isPayToken(token) ? token : null;
 }
 
+async function loadSmsSelfServe(): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(`${API}/api/features`, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { smsSelfServeNumbers?: unknown };
+    return body?.smsSelfServeNumbers === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function loadPreview(token: string): Promise<PayPreview | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
@@ -66,8 +84,8 @@ export default async function handler(request: Request): Promise<Response> {
   try {
     const token = tokenFrom(request);
     if (!token) return htmlResponse(payShareHtml("", null), false);
-    const preview = await loadPreview(token);
-    return htmlResponse(payShareHtml(token, preview), !!preview?.barnName);
+    const [preview, selfServe] = await Promise.all([loadPreview(token), loadSmsSelfServe()]);
+    return htmlResponse(payShareHtml(token, preview, selfServe), !!preview?.barnName);
   } catch {
     return htmlResponse(payShareHtml("", null), false);
   }

@@ -16,6 +16,7 @@ import { canChargeQuotedTotal, feeAcceptance, parseCardFeeOffer, requestPayQuote
 import type { CardPayload } from "../components/billing/processor/hosted";
 import { cardPayload } from "../components/billing/TestCardFields";
 import { OWNER_INVITE_LINK, paidOwnerInvite, unpaidOwnerInvite } from "./payOwnerInvite";
+import { useFeatures } from "../features/flags";
 import "./landing.css";
 import "./pay-link.css";
 import "../components/billing/billing.css";
@@ -32,6 +33,7 @@ const INVOICE_CHANGED_PAY = "This invoice changed. The new total is shown. Check
 export default function PayLink({ standalone = false }: { standalone?: boolean }) {
   const { token = "" } = useParams();
   const { user, loading, restoring } = useAuth();
+  const redesigned = useFeatures().smsSelfServeNumbers;
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -99,7 +101,15 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   }, [load]);
   useEffect(() => {
     const barn = invoice?.from?.name ?? invoice?.stableName;
-    document.title = barn && invoice?.number ? `${barn} invoice ${invoice.number}` : barn ? `Invoice from ${barn}` : "Pay a bill · Stayblz";
+    document.title = redesigned
+      ? barn && invoice?.number
+        ? `${barn} invoice ${invoice.number}`
+        : barn
+          ? `Invoice from ${barn}`
+          : "Pay a bill · Stayblz"
+      : barn
+        ? `Invoice from ${barn}`
+        : "Pay a bill · Stayblz";
     let robots = document.querySelector('meta[name="robots"]');
     if (!robots) {
       robots = document.createElement("meta");
@@ -110,7 +120,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     return () => {
       document.title = "Stayblz";
     };
-  }, [invoice]);
+  }, [invoice, redesigned]);
   useEffect(() => {
     if (!user || !invoice) return;
     billingApi
@@ -306,7 +316,152 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("") || "S";
-  const body = (
+  const payAside = invoice ? (
+<aside className="bl-pay-box gx-glass bl-no-print" aria-label="Payment">
+  {paid ? (
+    <div className="bl-done" role="status">
+      <span className="bl-done-mark" aria-hidden="true">✓</span>
+      <p>
+        <strong>Paid. Thank you.</strong>
+        <br />
+        {result ? `${money(result.amount)} was paid${testTag(processor)}.` : "This bill is paid."} Keep this page as your receipt, or print it.
+      </p>
+      {user ? <Link className="btn btn-quiet" to="/billing">Go to Billing</Link> : null}
+      {showOwnerInvite ? (
+        <p className="bl-pay-invite bl-no-print">
+          {paidOwnerInvite()}{" "}
+          <Link to="/signup">{OWNER_INVITE_LINK}</Link>
+        </p>
+      ) : null}
+    </div>
+  ) : waiting || (result?.status === "pending" && result.needsAction) ? (
+    <div className="bl-done" role="status">
+      <span className="bl-done-mark" aria-hidden="true">…</span>
+      <p>We're waiting for your bank to confirm the payment. Reload this page in a few minutes to see it marked paid. Please don't pay again in the meantime.</p>
+    </div>
+  ) : result?.status === "processing" || invoice.inFlight ? (
+    <div className="bl-done" role="status">
+      <span className="bl-done-mark" aria-hidden="true">…</span>
+      <p>Your bank payment is on its way. The bill is marked paid when it clears (a few days{processor.live ? "" : "; minutes in test mode"}).</p>
+    </div>
+  ) : !online ? (
+    <div className="bl-done" role="status">
+      <span className="bl-done-mark" aria-hidden="true">!</span>
+      <p>
+        <strong>{invoice.from?.name ?? invoice.stableName ?? "This stable"} can't take card or bank payments through Stayblz right now.</strong>
+        <br />
+        Pay them another way (cash or cheque), or try this link again later.
+      </p>
+    </div>
+  ) : guestBankOnly ? (
+    <div className="bl-done" role="status">
+      <span className="bl-done-mark" aria-hidden="true">!</span>
+      <p>
+        <strong>This bill takes bank payments only, and those can't be made online yet.</strong>
+        <br />
+        Contact the stable to pay another way, or sign in to use a saved bank account.
+      </p>
+    </div>
+  ) : (
+    <form
+      className="bl-checkout"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void pay();
+      }}
+    >
+      {feeOffer ? (
+        <PayCheckoutSummary
+          invoiceCents={invoice.due}
+          dueOn={invoice.dueOn ? `Due ${dateText(invoice.dueOn)}` : ""}
+          offer={feeOffer}
+          quote={quote}
+          method={methodKind}
+          allowBank={offerBank}
+          allowCard={invoice.allowCard}
+          quoting={quoting}
+          onPick={pickMethod}
+        />
+      ) : (
+        <div className="bl-summary">
+          <div>
+            <strong>Amount due</strong>
+            <small>{invoice.dueOn ? `Due ${dateText(invoice.dueOn)}` : ""}</small>
+          </div>
+          <div className="bl-summary-price">
+            <strong>{money(invoice.due)}</strong>
+          </div>
+        </div>
+      )}
+      {user && overview && choice ? (
+        <MethodPicker
+          methods={overview.methods}
+          defaultId={overview.profile?.defaultMethodId}
+          choice={choice}
+          onChange={(next) => {
+            clearQuote();
+            setChoice(next);
+          }}
+          allowCard={invoice.allowCard}
+          allowBank={invoice.allowBank}
+          disabled={busy}
+          errorField={field}
+          fieldsRef={fields}
+          onCardComplete={() => void quoteHostedCard()}
+        />
+      ) : (
+        <CardFields
+          ref={fields}
+          purpose="pay"
+          value={card}
+          onChange={(next) => {
+            clearQuote();
+            setCard(next);
+          }}
+          allowCard={invoice.allowCard}
+          allowBank={offerBank}
+          errorField={field}
+          disabled={busy}
+          onCardComplete={() => void quoteHostedCard()}
+        />
+      )}
+      {error && <p className="bl-error" role="alert">{error}</p>}
+      <button type="submit" className="btn btn-primary" disabled={busy || quoting}>
+        {busy ? "Paying…" : quoting ? "Checking total…" : `Pay ${money(payTotal)}`}
+      </button>
+      <p className="bl-hint">
+        {offerBank && takesBanks(processor) ? "Bank transfers cost the stable less. " : ""}The stable never sees your card number.
+        {guestCardOnly ? " Bank payments on this link need a Stayblz account." : ""}
+        {!user && " No Stayblz account needed."}
+      </p>
+    </form>
+  )}
+</aside>
+  ) : null;
+  const loadState = missing ? (
+    <div className="bl-card gx-glass bl-empty" role="alert">
+      <strong>This pay link isn't active</strong>
+      The bill was paid, cancelled or replaced by a new link. Ask whoever sent it for a new one.
+    </div>
+  ) : !invoice ? (
+    loadError ? (
+      <div className="bl-card gx-glass" role="alert">
+        <p className="bl-error">{loadError}</p>
+        <button type="button" className="btn btn-primary" onClick={() => void load()}>
+          Try again
+        </button>
+      </div>
+    ) : (
+      <p className="bl-muted" role="status">Loading the bill…</p>
+    )
+  ) : null;
+  const invite = showOwnerInvite && !paid ? (
+    <p className="bl-pay-invite bl-no-print">
+      {unpaidOwnerInvite()}{" "}
+      <Link to="/signup">{OWNER_INVITE_LINK}</Link>
+    </p>
+  ) : null;
+  const sheetBody = (
     <div className={`bl-pay-page pay-sheet${paid ? " is-paid" : ""}`}>
       {invoice ? (
         <header className="pay-sheet-card gx-glass pay-sheet-head">
@@ -327,32 +482,16 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         </header>
       )}
       <TestModeNotice />
-      {missing ? (
-        <div className="bl-card gx-glass bl-empty" role="alert">
-          <strong>This pay link isn't active</strong>
-          The bill was paid, cancelled or replaced by a new link. Ask whoever sent it for a new one.
-        </div>
-      ) : !invoice ? (
-        loadError ? (
-          <div className="bl-card gx-glass" role="alert">
-            <p className="bl-error">{loadError}</p>
-            <button type="button" className="btn btn-primary" onClick={() => void load()}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <p className="bl-muted" role="status">Loading the bill…</p>
-        )
-      ) : (
+      {loadState ?? (
         <div className="bl-pay-grid">
           <section className="pay-sheet-card gx-glass" aria-labelledby="pay-due-h">
             <div className="pay-sheet-due">
               <span id="pay-due-h">{paid ? "Amount paid" : "Amount due"}</span>
-              <strong>{money(paid ? invoice.total : invoice.due)}</strong>
-              {invoice.dueOn && !paid ? <span>Due {dateText(invoice.dueOn)}</span> : null}
+              <strong>{money(paid ? invoice!.total : invoice!.due)}</strong>
+              {invoice!.dueOn && !paid ? <span>Due {dateText(invoice!.dueOn)}</span> : null}
             </div>
             <ul className="pay-sheet-lines">
-              {(invoice.lines ?? []).map((line) => (
+              {(invoice!.lines ?? []).map((line) => (
                 <li key={line.id}>
                   <div>
                     <strong>{line.description}</strong>
@@ -365,140 +504,35 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
                 </li>
               ))}
             </ul>
-            <PrintInvoice invoice={invoice} />
+            <PrintInvoice invoice={invoice!} />
           </section>
-          {paid ? <InvoiceView invoice={invoice} actions={<PrintInvoice invoice={invoice} />} /> : null}
-          <aside className="bl-pay-box gx-glass bl-no-print" aria-label="Payment">
-            {paid ? (
-              <div className="bl-done" role="status">
-                <span className="bl-done-mark" aria-hidden="true">✓</span>
-                <p>
-                  <strong>Paid. Thank you.</strong>
-                  <br />
-                  {result ? `${money(result.amount)} was paid${testTag(processor)}.` : "This bill is paid."} Keep this page as your receipt, or print it.
-                </p>
-                {user ? <Link className="btn btn-quiet" to="/billing">Go to Billing</Link> : null}
-                {showOwnerInvite ? (
-                  <p className="bl-pay-invite bl-no-print">
-                    {paidOwnerInvite()}{" "}
-                    <Link to="/signup">{OWNER_INVITE_LINK}</Link>
-                  </p>
-                ) : null}
-              </div>
-            ) : waiting || (result?.status === "pending" && result.needsAction) ? (
-              <div className="bl-done" role="status">
-                <span className="bl-done-mark" aria-hidden="true">…</span>
-                <p>We're waiting for your bank to confirm the payment. Reload this page in a few minutes to see it marked paid. Please don't pay again in the meantime.</p>
-              </div>
-            ) : result?.status === "processing" || invoice.inFlight ? (
-              <div className="bl-done" role="status">
-                <span className="bl-done-mark" aria-hidden="true">…</span>
-                <p>Your bank payment is on its way. The bill is marked paid when it clears (a few days{processor.live ? "" : "; minutes in test mode"}).</p>
-              </div>
-            ) : !online ? (
-              <div className="bl-done" role="status">
-                <span className="bl-done-mark" aria-hidden="true">!</span>
-                <p>
-                  <strong>{invoice.from?.name ?? invoice.stableName ?? "This stable"} can't take card or bank payments through Stayblz right now.</strong>
-                  <br />
-                  Pay them another way (cash or cheque), or try this link again later.
-                </p>
-              </div>
-            ) : guestBankOnly ? (
-              <div className="bl-done" role="status">
-                <span className="bl-done-mark" aria-hidden="true">!</span>
-                <p>
-                  <strong>This bill takes bank payments only, and those can't be made online yet.</strong>
-                  <br />
-                  Contact the stable to pay another way, or sign in to use a saved bank account.
-                </p>
-              </div>
-            ) : (
-              <form
-                className="bl-checkout"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void pay();
-                }}
-              >
-                {feeOffer ? (
-                  <PayCheckoutSummary
-                    invoiceCents={invoice.due}
-                    dueOn={invoice.dueOn ? `Due ${dateText(invoice.dueOn)}` : ""}
-                    offer={feeOffer}
-                    quote={quote}
-                    method={methodKind}
-                    allowBank={offerBank}
-                    allowCard={invoice.allowCard}
-                    quoting={quoting}
-                    onPick={pickMethod}
-                  />
-                ) : (
-                  <div className="bl-summary">
-                    <div>
-                      <strong>Amount due</strong>
-                      <small>{invoice.dueOn ? `Due ${dateText(invoice.dueOn)}` : ""}</small>
-                    </div>
-                    <div className="bl-summary-price">
-                      <strong>{money(invoice.due)}</strong>
-                    </div>
-                  </div>
-                )}
-                {user && overview && choice ? (
-                  <MethodPicker
-                    methods={overview.methods}
-                    defaultId={overview.profile?.defaultMethodId}
-                    choice={choice}
-                    onChange={(next) => {
-                      clearQuote();
-                      setChoice(next);
-                    }}
-                    allowCard={invoice.allowCard}
-                    allowBank={invoice.allowBank}
-                    disabled={busy}
-                    errorField={field}
-                    fieldsRef={fields}
-                    onCardComplete={() => void quoteHostedCard()}
-                  />
-                ) : (
-                  <CardFields
-                    ref={fields}
-                    purpose="pay"
-                    value={card}
-                    onChange={(next) => {
-                      clearQuote();
-                      setCard(next);
-                    }}
-                    allowCard={invoice.allowCard}
-                    allowBank={offerBank}
-                    errorField={field}
-                    disabled={busy}
-                    onCardComplete={() => void quoteHostedCard()}
-                  />
-                )}
-                {error && <p className="bl-error" role="alert">{error}</p>}
-                <button type="submit" className="btn btn-primary" disabled={busy || quoting}>
-                  {busy ? "Paying…" : quoting ? "Checking total…" : `Pay ${money(payTotal)}`}
-                </button>
-                <p className="bl-hint">
-                  {offerBank && takesBanks(processor) ? "Bank transfers cost the stable less. " : ""}The stable never sees your card number.
-                  {guestCardOnly ? " Bank payments on this link need a Stayblz account." : ""}
-                  {!user && " No Stayblz account needed."}
-                </p>
-              </form>
-            )}
-          </aside>
+          {payAside}
         </div>
       )}
-      {showOwnerInvite && !paid ? (
-        <p className="bl-pay-invite bl-no-print">
-          {unpaidOwnerInvite()}{" "}
-          <Link to="/signup">{OWNER_INVITE_LINK}</Link>
-        </p>
-      ) : null}
+      {invite}
       <p className="pay-sheet-foot">Powered by Stayblz</p>
     </div>
   );
+  const classicBody = (
+    <div className="bl-pay-page">
+      <header className="bl-head bl-pay-head">
+        <div>
+          <span className="bl-kicker">PAY A BILL</span>
+          <h1>{invoice ? `${invoice.from?.name ?? invoice.stableName ?? "Your stable"}` : "Pay a bill"}</h1>
+          {invoice && <p>{invoice.number} · secure payment through Stayblz</p>}
+        </div>
+      </header>
+      <TestModeNotice />
+      {loadState ?? (
+        <div className="bl-pay-grid">
+          <InvoiceView invoice={invoice!} actions={<PrintInvoice invoice={invoice!} />} />
+          {payAside}
+        </div>
+      )}
+      {invite}
+    </div>
+  );
+  const body = redesigned ? sheetBody : classicBody;
 
   if (!standalone) return body;
   return (

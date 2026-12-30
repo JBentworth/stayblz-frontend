@@ -30,10 +30,11 @@ export function payShareImageUrl(token: string): string {
     : PAY_SHARE_FALLBACK_IMAGE;
 }
 
-export function payShareTitle(preview: PayPreview | string | null | undefined): string {
+export function payShareTitle(preview: PayPreview | string | null | undefined, selfServe = false): string {
   const parsed = typeof preview === "string" || preview == null ? parsePayPreview({ barnName: preview }) : preview;
   const barn = parsed.barnName;
-  if (barn && parsed.invoiceNumber) return `${barn} invoice ${parsed.invoiceNumber}`;
+  if (selfServe && barn && parsed.invoiceNumber) return `${barn} invoice ${parsed.invoiceNumber}`;
+  if (!selfServe && barn && parsed.invoiceNumber) return `Invoice ${parsed.invoiceNumber} from ${barn}`;
   if (barn) return `Invoice from ${barn}`;
   return "Invoice on Stayblz";
 }
@@ -55,11 +56,11 @@ export function payShareImageAlt(preview: PayPreview | string | null | undefined
   return parsed.barnName ? `Invoice from ${parsed.barnName}` : "Stayblz invoice";
 }
 
-export function buildPayShareMeta(token: string, preview?: PayPreview | string | null): ShareMeta {
+export function buildPayShareMeta(token: string, preview?: PayPreview | string | null, selfServe = false): ShareMeta {
   const safe = isPayToken(token) ? token : "";
   const parsed = typeof preview === "string" || preview == null ? parsePayPreview({ barnName: preview }) : preview;
   return {
-    title: payShareTitle(parsed),
+    title: payShareTitle(parsed, selfServe),
     description: payShareDescription(parsed),
     url: safe ? `https://stayblz-app.com/pay/${safe}` : "https://stayblz-app.com/",
     image: safe ? payShareImageUrl(safe) : PAY_SHARE_FALLBACK_IMAGE,
@@ -82,8 +83,8 @@ export function injectPayShareMeta(html: string, meta: ShareMeta): string {
   return `${robots}${withShare}`;
 }
 
-export function payShareHtml(token: string, preview?: PayPreview | string | null): string {
-  const meta = buildPayShareMeta(token, preview);
+export function payShareHtml(token: string, preview?: PayPreview | string | null, selfServe = false): string {
+  const meta = buildPayShareMeta(token, preview, selfServe);
   const escape = (value: string) =>
     value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return `<!DOCTYPE html>

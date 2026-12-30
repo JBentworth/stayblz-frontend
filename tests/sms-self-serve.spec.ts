@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-// Barn self-serve texting: Turn on texting card, settings, and success. Every API is mocked.
+// Barn texting switch, settings, and invoice send. Every API is mocked.
 
 const STABLE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ID = "i1111111-1111-4111-8111-111111111111";
 const CLIENT = "c1111111-1111-4111-8111-111111111111";
 const ARTIFACTS = "/opt/cursor/artifacts";
+const COPY = "Turn on texting, $5/month plus per-text charges. Texts go out from Stayblz numbers with your barn's name, and replies come to your inbox.";
 
 const invoice = {
   id: ID,
@@ -61,6 +62,7 @@ const overview = {
 
 type Status = {
   smsSelfServeNumbers: boolean;
+  mode: string;
   hasNumber: boolean;
   from: string | null;
   status: string;
@@ -79,6 +81,7 @@ type Status = {
 
 const statusOf = (over: Partial<Status> = {}): Status => ({
   smsSelfServeNumbers: true,
+  mode: "pool",
   hasNumber: false,
   from: null,
   status: "none",
@@ -96,8 +99,18 @@ const statusOf = (over: Partial<Status> = {}): Status => ({
   ...over,
 });
 
-async function mockBarn(page: Page, { role = "owner", status }: { role?: string; status: Status }) {
+const onStatus = () => statusOf({ hasNumber: true, from: null, status: "active", hasConsent: true, missing: [], canProvision: false, canRelease: true });
+
+async function mockBarn(page: Page, { role = "owner", status, sendError }: { role?: string; status: Status; sendError?: { status: number; code: string; error: string } }) {
   const state = { status: { ...status }, posts: [] as unknown[] };
+  await page.unroute("**/api/**");
+  await page.evaluate(() => {
+    for (const store of [sessionStorage, localStorage]) {
+      for (const key of Object.keys(store)) {
+        if (key.startsWith("stayblz.shell.") || key.startsWith("stayblz.stables.")) store.removeItem(key);
+      }
+    }
+  }).catch(() => undefined);
   await page.route("**/api/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
@@ -105,16 +118,20 @@ async function mockBarn(page: Page, { role = "owner", status }: { role?: string;
     if (path === "/api/workspace/billing/sms/number/status" && req.method() === "GET") return route.fulfill({ json: state.status });
     if (path === "/api/workspace/billing/sms/number" && req.method() === "POST") {
       state.posts.push(req.postDataJSON?.() ?? {});
-      state.status = statusOf({ hasNumber: true, from: "+18015550199", status: "active", hasConsent: true, missing: [], canProvision: false, canRelease: true });
-      return route.fulfill({ status: 201, json: { from: "+18015550199", alreadyAssigned: false, monthlyFeeCents: 500, status: "active" } });
+      state.status = onStatus();
+      return route.fulfill({ status: 201, json: { mode: "pool", from: null, alreadyAssigned: false, monthlyFeeCents: 500, status: "active" } });
     }
     if (path === "/api/workspace/billing/sms/number" && req.method() === "DELETE") {
       state.status = statusOf();
-      return route.fulfill({ json: { released: true, from: null, status: "none" } });
+      return route.fulfill({ json: { released: true, from: null, status: "none", mode: "pool" } });
+    }
+    if (path === `/api/workspace/billing/invoices/${ID}/sms` && req.method() === "POST") {
+      if (sendError) return route.fulfill({ status: sendError.status, json: { error: sendError.error, code: sendError.code } });
+      return route.fulfill({ json: { sent: true } });
     }
     if (path === `/api/workspace/billing/invoices/${ID}`) return route.fulfill({ json: { invoice } });
-    if (path === `/api/workspace/billing/clients/${CLIENT}/sms`) return route.fulfill({ json: { phone: "801-555-0144", optedOut: false, from: state.status.from, priceCentsPerSegment: 5, month: null, messages: [] } });
-    if (path === "/api/workspace/billing/sms/usage") return route.fulfill({ json: { sms: true, from: state.status.from, priceCentsPerSegment: 5, month: { messages: 0, segments: 0, billedCents: 0 } } });
+    if (path === `/api/workspace/billing/clients/${CLIENT}/sms`) return route.fulfill({ json: { phone: "801-555-0144", optedOut: false, from: null, priceCentsPerSegment: 5, month: null, messages: [] } });
+    if (path === "/api/workspace/billing/sms/usage") return route.fulfill({ json: { sms: true, from: null, priceCentsPerSegment: 5, month: { messages: 0, segments: 0, billedCents: 0 } } });
     if (path === "/api/workspace/billing/overview") return route.fulfill({ json: { ...overview, role } });
     if (path === "/api/workspace/billing/setup") {
       return route.fulfill({
@@ -146,24 +163,24 @@ async function shot(page: Page, name: string) {
 
 const none: Status = statusOf();
 
-test("owner sees Turn on texting instead of the bare missing-number error", async ({ page }) => {
+test("owner sees the texting switch instead of the bare missing-number error", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await mockBarn(page, { status: none });
   await page.goto(`/workspace/billing/invoices/${ID}`);
   await expect(page.getByRole("heading", { name: "Turn on texting" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(COPY)).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Turn on texting" })).toBeVisible();
+  await expect(page.getByLabel("Area code (optional)")).toHaveCount(0);
   await expect(page.getByText("No dedicated texting number is assigned to this barn yet.")).toHaveCount(0);
-  await expect(page.getByText(/\$5\.00 a month/)).toBeVisible();
-  await expect(page.getByLabel("Area code (optional)")).toBeVisible();
-  await expect(page.getByText(/reply STOP to opt out/i)).toBeVisible();
   await expect(page.getByRole("button", { name: "Send invoice by text" })).toHaveCount(0);
 });
 
 test("manager sees that the owner needs to turn texting on", async ({ page }) => {
   await mockBarn(page, { role: "manager", status: none });
   await page.goto(`/workspace/billing/invoices/${ID}`);
-  await expect(page.getByText("The owner needs to turn on texting for this barn.")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Turn on texting" })).toHaveCount(0);
+  await expect(page.getByText("The owner needs to turn on texting.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("switch", { name: "Turn on texting" })).toHaveCount(0);
 });
 
 test("a missing card sends the owner to add one and come back", async ({ page }) => {
@@ -175,33 +192,57 @@ test("a missing card sends the owner to add one and come back", async ({ page })
   await expect(add).toHaveAttribute("href", /returnTo=/);
 });
 
-test("turning texting on shows the new number and enables Send invoice by text", async ({ page }) => {
+test("turning texting on hides the invoice card and enables Send invoice by text", async ({ page }) => {
   const state = await mockBarn(page, { status: none });
   await page.goto(`/workspace/billing/invoices/${ID}`);
-  await expect(page.getByRole("heading", { name: "Turn on texting" })).toBeVisible({ timeout: 30_000 });
-  await page.getByLabel("Area code (optional)").fill("801");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Turn on texting" }).click();
-  await expect(page.getByRole("heading", { name: "Texting is on" })).toBeVisible();
-  await expect(page.getByText("(801) 555-0199").first()).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Turn on texting" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("switch", { name: "Turn on texting" }).click();
+  await expect(page.getByRole("heading", { name: "Turn on texting" })).toHaveCount(0);
+  await expect(page.getByText("Texting is on.")).toBeVisible();
+  await expect(page.getByText("(801) 555-0199")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send reminder by text" })).toBeVisible();
-  expect(state.posts[0]).toMatchObject({ accepted: true, termsVersion: "2026-12-17", areaCode: "801" });
+  expect(state.posts[0]).toMatchObject({ accepted: true, termsVersion: "2026-12-17" });
+  expect(state.posts[0]).not.toHaveProperty("areaCode");
 });
 
-test("settings shows the number, monthly fee, and Turn off texting", async ({ page }) => {
-  await mockBarn(page, { status: statusOf({ hasNumber: true, from: "+18015550199", status: "active", hasConsent: true, missing: [], canProvision: false, canRelease: true }) });
+test("a pool exhaustion error shows friendly text", async ({ page }) => {
+  await mockBarn(page, { status: none });
+  await page.route("**/api/workspace/billing/sms/number", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    return route.fulfill({ status: 409, json: { error: "SMS_POOL_EXHAUSTED", code: "SMS_POOL_EXHAUSTED" } });
+  });
+  await page.goto(`/workspace/billing/invoices/${ID}`);
+  await page.getByRole("switch", { name: "Turn on texting" }).click();
+  await expect(page.getByRole("alert")).toContainText("Stayblz has no free texting number for this client right now. Try again later.");
+  await expect(page.getByText("SMS_POOL_EXHAUSTED")).toHaveCount(0);
+});
+
+test("a missing payment method on send still shows the add-payment link", async ({ page }) => {
+  await mockBarn(page, {
+    status: onStatus(),
+    sendError: { status: 402, code: "PAYMENT_METHOD_REQUIRED", error: "Add a card or bank account on file before sending a text." },
+  });
+  await page.goto(`/workspace/billing/invoices/${ID}`);
+  await page.getByRole("button", { name: "Send reminder by text" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Send reminder" }).click();
+  await expect(page.getByRole("link", { name: "Add a payment method" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("settings shows the switch, and no barn number", async ({ page }) => {
+  await mockBarn(page, { status: onStatus() });
   await page.goto("/workspace/billing/settings");
   await expect(page.getByRole("heading", { name: "Texting" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("(801) 555-0199")).toBeVisible();
-  await expect(page.getByText(/\$5\.00 a month/)).toBeVisible();
-  await page.getByRole("button", { name: "Turn off texting" }).click();
+  await expect(page.getByRole("switch", { name: "Turn on texting" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText(COPY)).toBeVisible();
+  await expect(page.getByText("(801) 555-0199")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Turn on texting" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("Turn off texting?");
   await page.getByRole("alertdialog").getByRole("button", { name: "Turn off texting" }).click();
   await expect(page.getByRole("heading", { name: "Turn on texting" })).toBeVisible();
 });
 
 test("invoice success and error banners share the same banner style", async ({ page }) => {
-  await mockBarn(page, { status: statusOf({ hasNumber: true, from: "+18015550199", status: "active", hasConsent: true, missing: [], canProvision: false, canRelease: true }) });
+  await mockBarn(page, { status: onStatus() });
   await page.goto(`/workspace/billing/invoices/${ID}`);
   await page.getByRole("button", { name: "Copy pay link" }).click();
   const banner = page.locator(".bl-invoice-banner.is-ok");
@@ -214,30 +255,34 @@ test("invoice success and error banners share the same banner style", async ({ p
   expect(Number.parseFloat(look.pad)).toBeGreaterThan(8);
 });
 
-test("screenshots of texting setup and the pay page", async ({ page }) => {
-  test.setTimeout(240_000);
+test("screenshots of the texting switch and invoice send", async ({ page }) => {
+  test.setTimeout(300_000);
   const widths = [390, 768, 1280, 1440] as const;
   const themes = ["light", "dark"] as const;
   for (const theme of themes) {
     for (const width of widths) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.addInitScript((value) => localStorage.setItem("stayblz.theme", value), theme);
-      await mockBarn(page, { status: none });
-      await page.goto(`/workspace/billing/invoices/${ID}`);
-      await expect(page.getByRole("heading", { name: "Turn on texting" })).toBeVisible({ timeout: 30_000 });
-      await shot(page, `invoice-turn-on-texting-${width}-${theme}`);
 
       await mockBarn(page, { status: none });
+      await page.goto(`/workspace/billing/invoices/${ID}`);
+      await expect(page.getByRole("switch", { name: "Turn on texting" })).toBeVisible({ timeout: 30_000 });
+      await shot(page, `texting-switch-off-${width}-${theme}`);
+
+      await mockBarn(page, { role: "manager", status: none });
+      await page.goto(`/workspace/billing/invoices/${ID}`);
+      await expect(page.getByText("The owner needs to turn on texting.")).toBeVisible({ timeout: 30_000 });
+      await shot(page, `texting-switch-manager-${width}-${theme}`);
+
+      await mockBarn(page, { status: onStatus() });
       await page.goto("/workspace/billing/settings");
-      await expect(page.getByRole("heading", { name: "Turn on texting" })).toBeVisible({ timeout: 30_000 });
-      await shot(page, `settings-texting-${width}-${theme}`);
+      await expect(page.getByRole("switch", { name: "Turn on texting" })).toHaveAttribute("aria-checked", "true", { timeout: 30_000 });
+      await shot(page, `texting-switch-on-${width}-${theme}`);
 
-      await mockBarn(page, { status: none });
+      await mockBarn(page, { status: onStatus() });
       await page.goto(`/workspace/billing/invoices/${ID}`);
-      await page.getByRole("checkbox").check();
-      await page.getByRole("button", { name: "Turn on texting" }).click();
-      await expect(page.getByRole("heading", { name: "Texting is on" })).toBeVisible();
-      await shot(page, `invoice-texting-success-${width}-${theme}`);
+      await expect(page.getByRole("button", { name: "Send reminder by text" })).toBeVisible({ timeout: 30_000 });
+      await shot(page, `invoice-send-${width}-${theme}`);
     }
   }
 });

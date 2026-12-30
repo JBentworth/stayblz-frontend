@@ -133,6 +133,14 @@
 .pay-sheet .bl-pay-box {
   order: 0;
 }
+@media (max-width: 860px) {
+  .pay-sheet .bl-pay-grid {
+    align-items: stretch;
+  }
+  .pay-sheet .bl-pay-grid > * {
+    width: 100%;
+  }
+}
 @media (max-width: 420px) {
   .pay-sheet-head {
     flex-wrap: wrap;
