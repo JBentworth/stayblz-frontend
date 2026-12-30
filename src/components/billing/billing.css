@@ -5,11 +5,29 @@
   gap: var(--gx-gap, 14px);
   min-width: 0;
   max-width: 1180px;
-  padding-bottom: calc(var(--gx-tabbar-space, 0px) + 24px);
+  padding-bottom: calc(var(--gx-tabbar-space, 0px) + 88px);
+  padding-right: 8px;
+}
+@media (max-width: 899px) {
+  .bl-page { padding-right: 72px; }
 }
 .bl-page > * {
   min-width: 0;
 }
+.bl-plans-v2 { display: grid; gap: var(--gx-gap, 14px); padding-bottom: calc(var(--gx-tabbar-space, 0px) + 72px); }
+@media (max-width: 899px) {
+  .bl-method-sheet { max-height: calc(100dvh - var(--gx-tabbar-space, 0px) - 24px); overflow: auto; }
+}
+.bl-usage { display: grid; gap: 8px; margin-top: 12px; }
+.bl-usage-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--gx-text-2); }
+.bl-usage-bar { height: 10px; border-radius: 999px; background: var(--gx-field); overflow: hidden; }
+.bl-usage-bar span { display: block; height: 100%; background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); }
+.bl-usage.is-warn .bl-usage-bar span { background: var(--gx-warn); }
+.bl-usage.is-cap .bl-usage-bar span { background: var(--gx-danger); }
+.bl-cap { display: grid; gap: 12px; }
+.bl-default-note { margin: 0; color: var(--gx-text-2); }
+.bl-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.bl-switch input { width: 44px; height: 24px; accent-color: var(--gx-accent); }
 .bl-head {
   display: flex;
   flex-wrap: wrap;

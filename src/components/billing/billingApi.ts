@@ -367,7 +367,7 @@ export const billingApi = {
       };
     }),
   /** Saving a card with a real processor, step 1: its setup secret for the hosted fields (null for the test processor). */
-  startSetup: (type: "card" | "bank") => api.post<{ clientSecret: string | null }>("/api/billing/methods/setup", { type }),
+  startSetup: (type: "card" | "bank" | "any") => api.post<{ clientSecret: string | null }>("/api/billing/methods/setup", { type }),
   /** After the bank check: how your payment ended (202 again = the bank hasn't answered yet). */
   checkPayment: (id: string, testAction?: "approve" | "fail") =>
     api.post<Paid<{ payment: Payment; invoice: Invoice; paid: boolean }>>(`/api/billing/payments/${id}/check`, testAction ? { testAction } : {}),

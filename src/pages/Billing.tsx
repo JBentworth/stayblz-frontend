@@ -17,6 +17,7 @@ import ConsentHistory, { loadBillingConsents } from "../components/billing/Conse
 import { useFeatures } from "../features/flags";
 import { prefetchRouteData } from "../routeDataPrefetch";
 import StayblzAiPlan from "../ai/StayblzAiPlan";
+import PlanPicker from "../components/billing/PlanPicker";
 import { restoreApplePurchases, usesApplePurchases } from "../lib/appleIap";
 
 const CheckoutDialog = lazy(() => import("../components/billing/CheckoutDialog"));
@@ -139,7 +140,7 @@ export default function Billing() {
                   onPayBill={(invoice) => setPay({ invoice })}
                 />
               )}
-              {section === "plans" && <PlansList data={data} onSubscribe={setCheckout} />}
+              {section === "plans" && (flags.billingPlans ? <PlanPicker /> : <PlansList data={data} onSubscribe={setCheckout} />)}
               {section === "methods" && (
                 <>
                   {back && <p><Link to={back}>Back to your sale</Link></p>}

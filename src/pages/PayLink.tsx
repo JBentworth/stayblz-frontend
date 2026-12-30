@@ -47,6 +47,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const [field, setField] = useState<string>();
   const [result, setResult] = useState<Payment | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const [saveMethod, setSaveMethod] = useState(false);
   const [online, setOnline] = useState(true);
   const [feeOffer, setFeeOffer] = useState<CardFeeOffer | null>(null);
   const [quote, setQuote] = useState<PayQuote | null>(null);
@@ -291,7 +292,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         setChoice({ mode: "saved", id: method.id });
         body = { methodId: method.id, key: key.current };
       } else if (payload) {
-        body = { type: payload.type, token: payload.token, key: key.current };
+        body = { type: payload.type, token: payload.token, key: key.current, ...(user && saveMethod ? { saveMethod: true } : {}) };
       }
       if (!body) throw new FieldsError("Choose a card or bank account.");
       Object.assign(body, feeAcceptance(shownQuote.current));
@@ -438,6 +439,16 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
           disabled={busy}
           onCardComplete={() => void quoteHostedCard()}
         />
+      )}
+      {user ? (
+        <label className="bl-switch">
+          <span>Save this payment method for next time</span>
+          <input type="checkbox" checked={saveMethod} onChange={(e) => setSaveMethod(e.target.checked)} />
+        </label>
+      ) : (
+        <p className="bl-hint">
+          <Link to={`/login?returnTo=${encodeURIComponent(`/pay/${token}`)}`}>Sign in</Link> to save this payment method for next time.
+        </p>
       )}
       {error && <p className="bl-error" role="alert">{error}</p>}
       <button type="submit" className="btn btn-primary" disabled={busy || quoting}>

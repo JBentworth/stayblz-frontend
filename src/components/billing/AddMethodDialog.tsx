@@ -5,6 +5,7 @@ import CardFields, { emptyCard, type FieldsHandle } from "./CardFields";
 import { FieldsError, saveNewMethod } from "./MethodPicker";
 import { takesBanks, useProcessor } from "./processor/processor";
 import TestModeNotice from "./TestModeNotice";
+import { useFeatures } from "../../features/flags";
 import "./billing.css";
 
 /** Add a card or bank account to your account (the processor's own fields; test mode: Stayblz test numbers only). */
@@ -17,6 +18,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
   const [field, setField] = useState<string>();
   const fields = useRef<FieldsHandle>(null);
   const processor = useProcessor();
+  const plansOn = useFeatures().billingPlans;
 
   async function save() {
     if (busy) return;
@@ -36,7 +38,8 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
 
   return (
     <Modal label="Add a payment method" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog bl-method-sheet">
-      <DialogHead kicker="PAYMENT METHODS" title={takesBanks(processor) ? "Add a card or bank account" : "Add a card"} onClose={busy ? undefined : onClose} />
+      <DialogHead kicker="PAYMENT METHODS" title={plansOn ? "Add a payment method" : takesBanks(processor) ? "Add a card or bank account" : "Add a card"} onClose={busy ? undefined : onClose} />
+      {plansOn ? <p className="bl-hint">Apple Pay, Google Pay, Link, cards, and US bank accounts can all be saved here.</p> : null}
       <form
         className="dlg bl-checkout"
         onSubmit={(e) => {

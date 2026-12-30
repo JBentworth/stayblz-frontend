@@ -106,6 +106,12 @@ export type FeatureFlags = {
   smsSelfServeNumbers: boolean;
   /** Ready generated sale-book catalog pages. A missing key stays off. */
   generatedCatalogPages: boolean;
+  /** Stayblz platform plans. A missing key stays off. */
+  billingPlans: boolean;
+  /** Monthly usage meters and caps. A missing key stays off. */
+  usageBilling: boolean;
+  /** Plan paywalls. A missing key stays off. */
+  paywalls: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -164,6 +170,9 @@ const OFF: FeatureFlags = {
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
   generatedCatalogPages: false,
+  billingPlans: false,
+  usageBilling: false,
+  paywalls: false,
 };
 
 function flagOn(value: unknown) {
