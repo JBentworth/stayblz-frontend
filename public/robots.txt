@@ -21,4 +21,34 @@ Disallow: /stallions/manage
 Disallow: /stallions/requests
 Disallow: /stallions/mares
 
+# Meta caches robots.txt for up to a day. Name the preview crawlers so a later
+# fetch sees that /pay/ and the card image are allowed. Pay pages stay noindex.
+User-agent: facebookexternalhit
+Allow: /
+Allow: /api/og/
+Disallow: /api/
+Allow: /pay/
+Disallow: /messages
+Disallow: /team-messages
+Disallow: /paddock
+Disallow: /account
+Disallow: /billing
+Disallow: /workspace
+Disallow: /admin
+Disallow: /administration
+
+User-agent: Facebot
+Allow: /
+Allow: /api/og/
+Disallow: /api/
+Allow: /pay/
+Disallow: /messages
+Disallow: /team-messages
+Disallow: /paddock
+Disallow: /account
+Disallow: /billing
+Disallow: /workspace
+Disallow: /admin
+Disallow: /administration
+
 Sitemap: https://stayblz-app.com/sitemap.xml

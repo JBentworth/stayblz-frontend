@@ -1,3 +1,9 @@
+# Facebook pay link previews
+
+Before this change, main was b12b18968c563aad99a6cd4d78c983f9088bf8ba. After a squash-merge, git revert <squash-sha> restores the previous robots.txt, the uncached preview lookup, and the 60-second pay card image cache. Pay pages stay noindex. No schema or payment change.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.

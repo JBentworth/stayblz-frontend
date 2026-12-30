@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { buildPayShareMeta, injectPayShareMeta, isPayToken, payShareHtml, payShareTitle } from "../src/share/payOg.ts";
+import { loadPayPreview, resetPayPreviewCache } from "../src/share/payPreviewFetch.ts";
 import { parsePayPreview, payStatusLabel, PAY_PREVIEW_MESSAGE_DEFAULT } from "../src/share/payPreview.ts";
 import { payShareDescription } from "../src/share/payOg.ts";
 
@@ -204,8 +205,7 @@ test("pay middleware injects preview tags for every visitor, because iMessage do
   assert.match(source, /"\/pay\/:token"/);
   assert.match(source, /loadPayPreview/);
   assert.match(source, /injectPayShareMeta/);
-  assert.match(source, /parsePayPreview/);
-  assert.match(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}\/preview/);
+  assert.match(readFileSync("src/share/payPreviewFetch.ts", "utf8"), /\/api\/pay\/\$\{encodeURIComponent\(token\)\}\/preview/);
   assert.doesNotMatch(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}`/);
 });
 
@@ -213,7 +213,7 @@ test("the pay card endpoint reads preview only and ignores query text", () => {
   const image = readFileSync("api/og/pay/[token].ts", "utf8");
   const share = readFileSync("api/og/pay-share/[token].ts", "utf8");
   for (const source of [image, share]) {
-    assert.match(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}\/preview/);
+    assert.match(source, /loadPayPreview/);
     assert.doesNotMatch(source, /\/api\/pay\/\$\{encodeURIComponent\(token\)\}`/);
     assert.doesNotMatch(source, /searchParams/);
     assert.match(source, /isPayToken/);
@@ -275,5 +275,33 @@ test("the pay preview image is a 1200 by 630 PNG, and robots allow crawlers to r
   const robots = readFileSync("public/robots.txt", "utf8");
   assert.match(robots, /Allow: \/pay\//);
   assert.match(robots, /Allow: \/api\/og\//);
+  assert.match(robots, /User-agent: facebookexternalhit/);
+  assert.match(robots, /User-agent: Facebot/);
   assert.doesNotMatch(robots, /Disallow: \/pay\//);
+});
+
+test("a pay preview is reused for a minute, and a later rate limit keeps the last good card text", async () => {
+  resetPayPreviewCache();
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(JSON.stringify({ barnName: "Supreme Q Racing", invoiceNumber: "SQR-0006" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ code: "auth_rate_limited" }), { status: 429 });
+  }) as typeof fetch;
+  try {
+    const first = await loadPayPreview(SHORT);
+    const second = await loadPayPreview(SHORT);
+    assert.equal(first?.barnName, "Supreme Q Racing");
+    assert.equal(second?.invoiceNumber, "SQR-0006");
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = original;
+    resetPayPreviewCache();
+  }
 });
