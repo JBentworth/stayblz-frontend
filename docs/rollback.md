@@ -1,3 +1,9 @@
+# Mare profile client share
+
+Before merge, main was 0f1a9765. After a squash-merge, git revert -m 1 <squash-sha> restores the mare **Share with client** dialog with report type, title, typed recipient fields, and Create share. The quick owner update, contact on file, send confirmation, Link only choice, and empty-update guard go away. No schema, flag, or production data change.
+
+Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
+
 # Reproduction client mare in place
 
 Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.

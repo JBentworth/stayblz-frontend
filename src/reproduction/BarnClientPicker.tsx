@@ -19,7 +19,16 @@ export function useBarnClients(stableId: string) {
       .then((body) => {
         if (controller.signal.aborted) return;
         const next = barnClientsFrom(body);
-        setClients((current) => (current.length === next.length && current.every((client, index) => client.id === next[index]?.id && client.name === next[index]?.name) ? current : next));
+        setClients((current) => (
+          current.length === next.length && current.every((client, index) => (
+            client.id === next[index]?.id
+            && client.name === next[index]?.name
+            && (client.email ?? "") === (next[index]?.email ?? "")
+            && (client.phone ?? "") === (next[index]?.phone ?? "")
+          ))
+            ? current
+            : next
+        ));
       })
       .catch(() => {
         if (!controller.signal.aborted) setClients((current) => (current.length ? [] : current));
