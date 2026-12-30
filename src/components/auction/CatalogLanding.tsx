@@ -9,6 +9,7 @@ import {
   catalogHitLine,
   catalogHitPath,
   choicesFromHits,
+  confirmedCatalogHits,
   followCatalogSearch,
   loadRecentCatalogs,
   loadBuiltCatalog,
@@ -55,14 +56,15 @@ export default function CatalogLanding() {
         setChecking(waiting);
         setTrouble(answer.resolveStatus === "error");
       });
-      if (found.resolveStatus !== "error" && !found.results.length && !found.conflict) {
+      const confirmed = confirmedCatalogHits(found.results);
+      if (found.resolveStatus !== "error" && !confirmed.length && !found.conflict) {
         const built = await loadBuiltCatalog(new URLSearchParams({ name }));
         if (built.built) {
           navigate(`/auction/catalog/built?name=${encodeURIComponent(name)}`, { state: { built: built.built } });
           return;
         }
       }
-      setHits(found.results);
+      setHits(confirmed);
       setSuggestions(found.suggestions);
       setConflict(found.conflict);
     } catch (error) {
@@ -156,7 +158,7 @@ export default function CatalogLanding() {
           {recent && recent.length === 0 && <p>Pages you open will be listed here.</p>}
           {recent && recent.length > 0 && (
             <ul className="sc-home-hits">
-              {recent.map((hit) => (
+              {recent.filter((hit) => catalogHitPath(hit, "/auction/catalog/built")).map((hit) => (
                 <li key={`recent-${hit.catalogPageId}:${hit.hip}`}>
                   <Link className="sc-home-hit gx-glass" to={catalogHitPath(hit, "/auction/catalog/built")}>
                     <strong>{hit.displayName}</strong>

@@ -209,7 +209,7 @@ export function HorsePage() {
       <LoadNotice loading={loading && !data} error={error} retry={retry} />
       {data && horse && (
         <div className="rc-profile">
-          <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaled ? String(horse.foaled) : ""} breed={horse.breed} />
+          <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaled ? String(horse.foaled) : ""} breed={horse.breed} catalogPage={horse.catalogPage} racing />
           <section className="panel rc-pedigree-card" aria-label="Pedigree">
             <h2>Pedigree</h2>
             <dl>

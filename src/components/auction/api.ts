@@ -282,6 +282,8 @@ export function saleHipsFrom(body: unknown): { hips: SaleHip[]; page: number; pa
         currency: str(row.currency ?? record(row.result)?.currency),
         buyer: str(row.buyer ?? record(row.result)?.buyer),
         catalog: row.catalog === true,
+        catalogPage: row.catalogPage && typeof row.catalogPage === "object" ? row.catalogPage as SaleHip["catalogPage"] : null,
+        horse_id: str(row.horse_id ?? row.horseId),
         foaling_year: num(row.foaling_year ?? row.foalingYear),
         media: saleMediaFrom(row),
         catalog_page_number: str(row.catalogPageNumber ?? row.catalog_page_number ?? row.pageNumber ?? row.page_number) ?? num(row.catalogPageNumber ?? row.pageNumber),

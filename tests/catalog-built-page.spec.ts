@@ -82,33 +82,30 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
     }
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: profile } });
-    if (path.endsWith("/posts") || path.includes("/catalog-pages") || path.includes("/sales-history")) {
-      return route.fulfill({ json: path.includes("catalog-pages") ? { pages: [], suggested: [] } : path.includes("sales") ? { rows: [] } : { posts: [], next: null } });
+    if (path.endsWith("/posts") || path.includes("/sales-history")) {
+      return route.fulfill({ json: path.includes("sales") ? { rows: [] } : { posts: [], next: null } });
     }
-    if (path === "/api/search/catalog") {
+    if (path.includes("/catalog-pages")) {
       return route.fulfill({
         json: {
-          q: horse.name,
-          results: [{
+          pages: [],
+          suggestions: [{
+            hipIndexId: `hip-${horse.key}`,
             identity: horse.built.identity,
-            note: horse.built.note,
-            displayName: horse.name,
-            hip: horse.built.sales[0]?.hip || "—",
+            status: "confirmed",
+            name: horse.name,
+            hip: horse.built.sales[0]?.hip || "1",
             sale: horse.built.sales[0]?.sale || "Catalog",
             sire: horse.sire,
             dam: horse.dam,
             foalingYear: horse.year,
-            officialCatalogUrl: horse.built.header.source.sourceUrl,
-            source: "catalog",
-            built: horse.built,
-            lines: [
-              { label: "Price", value: horse.built.sales[0]?.price || "", sourceUrl: horse.built.header.source.sourceUrl, fetchedAt: horse.built.header.source.fetchedAt },
-              { label: "Buyer", value: horse.built.sales[0]?.buyer || "", sourceUrl: horse.built.header.source.sourceUrl, fetchedAt: horse.built.header.source.fetchedAt },
-            ].filter((line) => line.value),
+            officialUrl: horse.built.header.source.sourceUrl,
           }],
-          suggestions: [],
         },
       });
+    }
+    if (path.startsWith("/api/catalog-hips/")) {
+      return route.fulfill({ json: path.endsWith("/page") ? { built: horse.built } : { id: `hip-${horse.key}`, hip: horse.built.sales[0]?.hip || "1", sire: horse.sire, dam: horse.dam, purchased: true } });
     }
     return route.fulfill({ json: {} });
   });

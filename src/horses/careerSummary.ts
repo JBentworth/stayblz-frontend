@@ -352,9 +352,15 @@ export function parseCatalogPage(value: unknown): CareerCatalog | null {
   };
 }
 
+/** A catalog link is shown only when the server stored a page flag or an https catalog URL. */
 export function catalogLinked(value: unknown): boolean {
   if (value === true) return true;
-  return !!parseCatalogPage(value);
+  return !!parseCatalogPage(value)?.url;
+}
+
+export function catalogPageUrl(value: unknown): string {
+  if (value === true) return "";
+  return parseCatalogPage(value)?.url ?? "";
 }
 
 function figuresFromSummary(summary: CareerSummary): CareerFigures {
