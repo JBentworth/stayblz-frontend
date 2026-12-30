@@ -4,6 +4,24 @@ Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha
 
 Rollback SHA: `9c1af7a2`.
 
+# Owner shares v2
+
+This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+
+Rollback SHA: `f0dad990`.
+
+# Reproduction share sheet layout
+
+Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores the previous reproduction sheet padding and lets a phone sheet sit under the tab bar again. No schema, flag, or production data change.
+
+Rollback SHA: `0a0417135e4efa8768c80ca3440469df97d3e29b`.
+
+# Messages list layout
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` restores the shorter Messages list card, the overlaid chat-row menu, and the previous filter-chip clip. Chat actions, unread state, and message sending stay. No schema or production data change.
+
+Rollback SHA: `9c1af7a2625cc82d87520fba5ea6a6591a6b3f35`.
+
 # Generated catalog pages and live horse-page fixes
 
 Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. A missing flag stays off. A thin page stays hidden. The Shanghai Tariff recreation follows the printed Hip 2746 PDF. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.

@@ -112,6 +112,8 @@ export type FeatureFlags = {
   foalingAutoBilling: boolean;
   /** Ready generated sale-book catalog pages. A missing key stays off. */
   generatedCatalogPages: boolean;
+  /** Owner share sheet v2. On only when /api/features sends ownerSharesV2 as the exact string "on". */
+  ownerSharesV2: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -173,6 +175,7 @@ const OFF: FeatureFlags = {
   recipFoalingAlerts: false,
   foalingAutoBilling: false,
   generatedCatalogPages: false,
+  ownerSharesV2: false,
 };
 
 function flagOn(value: unknown) {
@@ -297,6 +300,7 @@ function readFlags(body: unknown): FeatureFlags {
     viteStakesUpcomingPastOn();
   next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
+  next.ownerSharesV2 = source.ownerSharesV2 === "on" || source.FEATURE_OWNER_SHARES_V2 === "on";
   return next;
 }
 
