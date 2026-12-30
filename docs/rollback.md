@@ -1,14 +1,26 @@
 # Jameson product feedback
 
-Before merge, main was 0f1a9765. After a squash-merge, git revert `<squash-sha>` removes the Jameson pill, the Chat info toggle, and Administration → Jameson feedback. Companion backend is stayblz-backend branch `cursor/jameson-feedback-60be`. Do not merge until asked.
+Before merge, main was d7e4abfa. After a squash-merge, git revert `<squash-sha>` removes the Jameson pill, the Chat info toggle, and Administration → Jameson feedback. Companion backend is stayblz-backend branch `cursor/jameson-feedback-60be`. Do not merge until asked.
 
-Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
+Rollback SHA: d7e4abfaedb371d9046ef0ce02737fc3bc03a3da.
+
+# Barn Office Expenses & profit tab
+
+Before merge, main was 0f1a9765. After a squash-merge, git revert <squash-sha> restores the **Bank & profitability** tab name, the old bank-page lead, and the raw **Bank linking isn't available right now** error. `/workspace/billing/bank` stays. Payouts, money movement, and `bankLink` are unchanged.
+
+Rollback SHA: 0f1a9765.
 
 # Reproduction client mare in place
 
 Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
 
 Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
+# Barn Office payouts clarity
+
+Before merge, `main` was `b12b18968c563aad99a6cd4d78c983f9088bf8ba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn Office Payouts page, the Stripe Connect readiness heading, and the invoice fee line. No schema, flag, or production data change. Companion backend is stayblz-backend PR #498.
+
+Rollback SHA: `b12b18968c563aad99a6cd4d78c983f9088bf8ba`.
 
 # Barn Office invoice card readiness
 

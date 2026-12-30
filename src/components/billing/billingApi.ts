@@ -105,6 +105,21 @@ export interface Payment {
   stableName?: string | null;
   client?: string;
   kind?: string;
+  /** Present after the payouts backend sends a fee split. Missing on an older API. */
+  breakdown?: {
+    invoiceAmount: number;
+    cardFeePaid: number;
+    processingFee: number | null;
+    stayblzFee: number | null;
+    combinedFee: number | null;
+    barnKeeps: number;
+    refunded: number;
+    disputed: number;
+    remaining: number;
+    splitKnown: boolean;
+  } | null;
+  payoutStatus?: "pending" | "available" | "paid_out" | "offline" | "refunded" | "disputed";
+  availableOn?: string | null;
 }
 export interface Refund {
   id: string;

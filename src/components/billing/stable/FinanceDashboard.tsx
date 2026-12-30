@@ -257,7 +257,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
         <Link className="btn btn-primary" to="/workspace/billing/invoices/new">New invoice</Link>
         <Link className="btn btn-quiet" to="/workspace/billing/invoices?status=open">Record payment</Link>
         <Link className="btn btn-quiet" to="/workspace/billing/clients">Add client</Link>
-        {bankOn ? <Link className="btn btn-quiet" to="/workspace/billing/bank">Bank & profitability</Link> : null}
+        {bankOn ? <Link className="btn btn-quiet" to="/workspace/billing/bank">Expenses & profit</Link> : null}
       </div>
 
       <details className="fd-card gx-glass fd-more">
@@ -274,14 +274,14 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
             <p>{linked ? "Across linked accounts" : data.balance && data.balance.available > 0 ? "Ready to pay out" : "No bank linked yet"}</p>
             {!linked ? (
               bankOn ? (
-                <Link to="/workspace/billing/bank">Connect a bank</Link>
+                <Link to="/workspace/billing/bank">Track expenses</Link>
               ) : null
             ) : null}
           </article>
           <article className="fd-kpi gx-glass">
             <h2>Net profit</h2>
             <strong>{net == null ? "—" : money(net)}</strong>
-            <p>{expense == null ? (bankOn ? "Expenses aren't on file yet. Connect a bank to finish profit." : "Profit needs expenses from a linked bank.") : margin == null ? "No income in this period." : `${margin}% margin`}</p>
+            <p>{expense == null ? (bankOn ? "Expenses aren't on file yet. Open Expenses & profit if you want to track them." : "Profit needs expenses from optional bookkeeping.") : margin == null ? "No income in this period." : `${margin}% margin`}</p>
             {net != null && priorNet != null ? <p>{deltaText(net - priorNet)} vs the previous period</p> : null}
           </article>
         </section>
@@ -299,12 +299,12 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
         <section aria-labelledby="fd-bank">
           <div className="fd-card-head">
             <h2 id="fd-bank">Bank accounts & cash flow</h2>
-            {bankOn && linked ? <Link to="/workspace/billing/bank">Bank & profitability</Link> : null}
+            {bankOn && linked ? <Link to="/workspace/billing/bank">Expenses & profit</Link> : null}
           </div>
           {!bankOn || !linked ? (
             <p>{bankOn
-              ? "Connect a bank to bring cash balances and expenses into this profit view. Stayblz only reads balances and transactions."
-              : "Bank linking isn't available on this account yet. Card, bank-transfer, and recorded cash or cheque payments still show in Collected."}</p>
+              ? "Optional bookkeeping can bring cash balances and expenses into this profit view. Stayblz only reads balances and transactions. Sending money to the bank is on Payouts."
+              : "Optional expense tracking isn't on for this barn yet. Card, bank-transfer, and recorded cash or cheque payments still show in Collected. Sending money to the bank is on Payouts."}</p>
           ) : (
             <>
               {bankNow ? <p>In {money(bankNow.inflow)} · Out {money(bankNow.outflow)} this period</p> : null}

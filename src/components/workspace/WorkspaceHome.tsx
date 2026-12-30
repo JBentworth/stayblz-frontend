@@ -273,7 +273,7 @@ export default function WorkspaceHome({ barn }: { barn: BarnInventory }) {
                 <h3>Barn office</h3>
                 <p>
                   Invoices, client payments, and recording a payment on an open bill.
-                  {flags.bankLink ? " Bank and profitability is on." : ""}
+                  {flags.bankLink ? " Expense and profit tracking is on." : ""}
                   {flags.aiCollections ? " Collections is on." : ""}
                   {flags.sms ? " Texting is on." : ""}
                 </p>

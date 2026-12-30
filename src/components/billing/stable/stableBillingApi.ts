@@ -41,7 +41,19 @@ export interface StableOverviewData {
   stableName: string;
   settings: { mode: string; fees: Record<"card" | "bank" | "keyed" | "reader", Rate>; payoutDelayDays: number };
   merchant: Merchant | null;
-  balance: { available: number; pending: number; gross: number; fees: number; refunds: number; paidOut: number };
+  balance: {
+    available: number;
+    pending: number;
+    gross: number;
+    fees: number;
+    refunds: number;
+    paidOut: number;
+    availableOn?: string | null;
+    firstPayoutWaiting?: boolean | null;
+    processorBalanceKnown?: boolean;
+    processorBalanceFallback?: boolean;
+    breakdown?: import("./payouts").FeeBreakdown | null;
+  };
   invoices: { drafts: number; open: number; openTotal: number; overdue: number; overdueTotal: number; paid30: number };
   charges: { unbilled: number; unbilledTotal: number };
   clients: number;
@@ -136,6 +148,11 @@ export interface Payout {
   arrivesOn: string | null;
   failureMessage: string | null;
   createdAt: string;
+  test?: boolean;
+  coveredKnown?: boolean;
+  payments?: { paymentId: string; invoiceNumber: string | null; amount: number; breakdown?: import("./payouts").FeeBreakdown | null }[];
+  breakdown?: import("./payouts").FeeBreakdown | null;
+  netDeposit?: number;
 }
 export type LineDraft = {
   category: string;
@@ -330,8 +347,9 @@ export function useStableBilling() {
       takePayment: (id: string, body: Record<string, unknown>) => post<{ payment: Payment; invoice: Invoice; paid: boolean }>(`/invoices/${id}/payments`, body),
       refund: (paymentId: string, body: Record<string, unknown>) => post<{ refund: { status: string; amount_cents: number } }>(`/payments/${paymentId}/refund`, body),
       payments: () => get<{ payments: Payment[] }>("/payments"),
-      payouts: () => get<{ balance: StableOverviewData["balance"]; payouts: Payout[] }>("/payouts"),
-      payout: (body: { amountCents?: number; key: string }) => post<{ payout: { status: string; amount_cents: number; arrives_on: string | null } }>("/payouts", body),
+      payouts: () => get<{ balance: StableOverviewData["balance"]; payouts: Payout[]; payments?: Payment[] }>("/payouts"),
+      payout: (body: { amountCents?: number; key: string }) =>
+        post<{ payout: { status: string; amount_cents: number; arrives_on: string | null; failure_message?: string | null; failureMessage?: string | null } }>("/payouts", body),
       exportCsv: (kind: "payments" | "invoices") => downloadCsv(`${BASE}/export.csv?kind=${kind}`, `stayblz-${kind}.csv`, headers),
       collections: (clientId = "") => get<CollectionBoard>(`/collections${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
       collectionDraft: (body: { clientId: string; tone: string }) => post<CollectionDraft>("/collections/draft", body),

@@ -12,7 +12,7 @@ import SentInvoiceEditor from "./SentInvoiceEditor";
 import { canEditSentInvoice, draftSendEditSentence, quietEditBlockedReason } from "./invoiceEdit";
 import { RefundDialog, TakePaymentDialog } from "./PaymentDialogs";
 import PaymentsNotice from "./PaymentsNotice";
-import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } from "./stableBillingApi";
+import { payLink, paymentsReady, useStableBilling, type Merchant } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
@@ -49,7 +49,7 @@ type MailKind = "email" | "remind" | "receipt";
 type SendPick = "invoice" | "reminder";
 
 /** One invoice for the stable: get paid, send or remind, share the pay link, refund, cancel. */
-export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown = merchant !== undefined, role }: { id: string; fees?: Record<string, Rate>; merchant?: Merchant | null; merchantKnown?: boolean; role?: string }) {
+export default function StableInvoiceDetail({ id, merchant, merchantKnown = merchant !== undefined, role }: { id: string; merchant?: Merchant | null; merchantKnown?: boolean; role?: string }) {
   const billing = useStableBilling();
   const flags = useFeatures();
   const texting = usePaidFeature("sms");
@@ -523,7 +523,6 @@ export default function StableInvoiceDetail({ id, fees, merchant, merchantKnown 
       {taking && (
         <TakePaymentDialog
           invoice={invoice}
-          fees={fees}
           startAs={taking}
           cardsOn={cardsOn}
           onClose={() => setTaking(null)}
