@@ -92,6 +92,8 @@ export type FeatureFlags = {
   reproduction: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
+  /** Barn and co-owner email invites. On only when /api/features says invitesByEmail, or VITE_FLAG_INVITES_BY_EMAIL is the exact string "on". */
+  invitesByEmail: boolean;
   /** Horse-page career summary, honest stats, and whole-page public fill. On unless VITE_FLAG_HORSE_CAREER_SUMMARY is exactly "off", or /api/features says off. */
   horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
@@ -147,6 +149,7 @@ const OFF: FeatureFlags = {
   quickbooksImport: false,
   reproduction: false,
   stakesUpcomingPast: false,
+  invitesByEmail: false,
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
 };
@@ -271,6 +274,7 @@ function readFlags(body: unknown): FeatureFlags {
     flagOn(source.stakesUpcomingPast) ||
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
+  next.invitesByEmail = flagOn(source.invitesByEmail) || viteInvitesByEmailOn();
   next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
   return next;
@@ -359,6 +363,11 @@ function viteStakesUpcomingPastOn() {
   return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
+/** Preview switch for barn and co-owner email invites. On only when the value is exactly `on`. */
+function viteInvitesByEmailOn() {
+  return String(import.meta.env.VITE_FLAG_INVITES_BY_EMAIL ?? "").trim() === "on";
+}
+
 /** Preview switch for barn texting. On only when the value is exactly `on`. */
 function viteSmsSelfServeNumbersOn() {
   return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
@@ -395,6 +404,7 @@ function fallbackFlags(): FeatureFlags {
     searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
+    invitesByEmail: viteInvitesByEmailOn(),
     horseCareerSummary: horseCareerSummaryFrom(null),
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
   };

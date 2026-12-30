@@ -1,0 +1,301 @@
+/* Barn email invites, co-owner email invites, and /join invite landing. Glass tokens only. */
+
+.ei-form,
+.ei-pending,
+.ei-owner-email {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ei-form {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+
+.ei-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ei-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ei-field span,
+.ei-label {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--gx-text-2);
+}
+
+.ei-field small,
+.ei-note,
+.ei-muted {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--gx-muted);
+}
+
+.ei-field input,
+.ei-field select,
+.ei-owner-email input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-solid, var(--gx-field));
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.ei-actions,
+.ei-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ei-btn,
+.ei-btn-quiet,
+.ei-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ei-btn {
+  border: 0;
+  color: var(--gx-accent-ink);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+}
+
+.ei-btn:disabled,
+.ei-btn-quiet:disabled,
+.ei-btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ei-btn-quiet {
+  border: 1px solid var(--gx-border-strong);
+  background: transparent;
+  color: var(--gx-text);
+}
+
+.ei-btn-danger {
+  border: 1px solid var(--gx-border-strong);
+  background: transparent;
+  color: var(--gx-danger);
+}
+
+.ei-success,
+.ei-error {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.ei-success { color: var(--gx-accent-text); }
+.ei-error { color: var(--gx-danger); }
+
+.ei-pending-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.ei-pending-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--gx-border-strong);
+  background: var(--gx-field);
+  min-width: 0;
+}
+
+.ei-pending-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ei-pending-who strong,
+.ei-pending-who small {
+  overflow-wrap: anywhere;
+}
+
+.ei-pending-who small {
+  color: var(--gx-muted);
+  font-size: 0.78rem;
+}
+
+.ei-status {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  width: max-content;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ei-owner-email {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--gx-border-strong);
+}
+
+.ei-owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ei-landing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+  gap: 28px;
+  align-items: start;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+}
+
+.ei-hero {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 8px 2px;
+}
+
+.ei-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gx-accent-text);
+}
+
+.ei-hero h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3.4vw, 2.3rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.ei-subject {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+}
+
+.ei-photo {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  object-fit: cover;
+  flex: none;
+  background: var(--gx-field-strong);
+}
+
+.ei-photo-fallback {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  flex: none;
+  background: var(--gx-accent-soft);
+  color: var(--gx-accent-text);
+  font-weight: 800;
+}
+
+.ei-subject strong {
+  display: block;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.ei-subject small {
+  color: var(--gx-muted);
+}
+
+.ei-benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.ei-benefits li {
+  position: relative;
+  padding-left: 24px;
+  color: var(--gx-text-2);
+}
+
+.ei-benefits li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--gx-accent-text);
+  font-weight: 700;
+}
+
+.ei-card {
+  min-width: 0;
+}
+
+.ei-state {
+  display: grid;
+  gap: 12px;
+  padding: clamp(16px, 2.4vw, 24px);
+}
+
+.ei-state h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+
+@media (max-width: 880px) {
+  .ei-landing { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ei-grid { grid-template-columns: minmax(0, 1fr); }
+  .ei-pending-list li { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .ei-btn, .ei-btn-quiet, .ei-btn-danger { min-height: 44px; }
+}

@@ -12,6 +12,9 @@ import AvatarFace from "../components/account/AvatarFace";
 import { useConfirm } from "../components/ui/Confirm";
 import "../components/stable-glass.css";
 import { fmtDate } from "../appTime";
+import { useFeatures } from "../features/flags";
+import BarnEmailInvite from "../invite/BarnEmailInvite";
+import type { BarnInvitation } from "../invite/emailInvites";
 
 const ROLE_LABEL: Record<Stable["role"], string> = {
   owner: "Owner",
@@ -51,9 +54,7 @@ export default function Stables() {
     () => new URLSearchParams(location.hash.slice(1)).get("invite") ?? "",
   );
   const [members, setMembers] = useState<Teammate[]>([]);
-  const [invites, setInvites] = useState<
-    { id: string; email: string; role: string; expires_at: string }[]
-  >([]);
+  const [invites, setInvites] = useState<BarnInvitation[]>([]);
   const [inviteLink, setInviteLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,6 +65,7 @@ export default function Stables() {
   const [leaving, setLeaving] = useState<Stable | null>(null);
   const [leftNotice, setLeftNotice] = useState("");
   const canManage = stableRole === "owner" || stableRole === "manager";
+  const invitesByEmail = useFeatures().invitesByEmail;
   useEffect(() => {
     if (location.hash.includes("invite="))
       history.replaceState(null, "", location.pathname + location.search);
@@ -93,7 +95,7 @@ export default function Stables() {
         ? api
             .get<{ invitations: typeof invites }>(
               "/api/workspaces/invitations",
-              { signal: controller.signal, headers },
+              { signal: controller.signal, headers, cache: "reload" },
             )
             .then((d) => {
               if (!controller.signal.aborted) setInvites(Array.isArray(d.invitations) ? d.invitations : []);
@@ -354,7 +356,18 @@ export default function Stables() {
               );
             })}
           </ul>
-          {canManage && (
+          {canManage && invitesByEmail && active && (
+            <BarnEmailInvite
+              stable={active}
+              canInviteManager={active.role === "owner"}
+              invites={invites}
+              busy={busy}
+              onChanged={() => setVersion((v) => v + 1)}
+              onNotice={setNotice}
+              onError={setError}
+            />
+          )}
+          {canManage && !invitesByEmail && (
             <>
               <h3>Invite a teammate</h3>
               <form onSubmit={invite} className="team-invite">

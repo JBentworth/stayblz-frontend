@@ -1,3 +1,9 @@
+# Invites by email
+
+Before merge, main was `5fc448ce8ab5a2df44d929b5397385bfc3346b98`. After a squash-merge, git revert `<squash-sha>` restores the barn Create invitation form, the Owners search that only finds members, and `/join` without barn or co-owner email-invite landing. Leave `VITE_FLAG_INVITES_BY_EMAIL` off to hide the new screens. Companion backend is stayblz-backend PR #514. No frontend schema.
+
+Rollback SHA: `5fc448ce8ab5a2df44d929b5397385bfc3346b98`.
+
 # Catalog paywall unlock card
 
 A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.
