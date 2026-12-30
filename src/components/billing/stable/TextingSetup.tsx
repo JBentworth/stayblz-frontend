@@ -4,6 +4,7 @@ import { useStableBilling } from "./stableBillingApi";
 import { useLoad } from "../useLoad";
 import { usePaidFeature } from "../PaidFeature";
 import { safeReturnTo } from "../PaidFeature";
+import GlassSelect from "../../stallions/GlassSelect";
 import "./texting-setup.css";
 
 const empty = {
@@ -22,6 +23,12 @@ const empty = {
   postalCode: "",
   website: "",
 };
+
+const STATES = [
+  "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA",
+  "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR",
+  "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
+];
 
 type Form = typeof empty;
 
@@ -45,7 +52,7 @@ export default function TextingSetup() {
   const price = texting.feature?.priceSummary ?? "Stayblz Texting — $29.00 setup, $9.00 per month per barn, $0.05 per text segment";
   const row = registration.data?.registration;
   const status = row?.status ?? "draft";
-  const editing = !["live", "campaign_pending", "brand_pending", "number_pending", "otp_required", "past_due"].includes(status);
+  const editing = !["live", "campaign_pending", "brand_pending", "number_pending", "otp_required", "past_due", "setup_processing"].includes(status);
 
   useEffect(() => {
     if (!row && !overview.data) return;
@@ -71,10 +78,11 @@ export default function TextingSetup() {
     const value = form[name].trim();
     if (name === "ein") return sole || /^\d{9}$/.test(value.replace(/\D/g, "")) || !!row?.einLast4 ? "" : "Enter the 9-digit EIN.";
     if (name === "email") return value.includes("@") ? "" : "Enter an email.";
-    if (name === "state") return /^[A-Za-z]{2}$/.test(value) ? "" : "Use the 2-letter state.";
+    if (name === "state") return STATES.includes(value.toUpperCase()) ? "" : "Choose a US state.";
     if (name === "postalCode") return /^\d{5}(-\d{4})?$/.test(value) ? "" : "Enter a ZIP code.";
     if (name === "website") return "";
     if (name === "entityType") return "";
+    if (name === "mobilePhone") return !sole || value ? "" : "Required.";
     return value ? "" : "Required.";
   }
 
@@ -91,8 +99,9 @@ export default function TextingSetup() {
 
   async function submit() {
     setTouched(true);
-    const names: (keyof Form)[] = ["legalName", "displayName", "firstName", "lastName", "email", "phone", "mobilePhone", "street", "city", "state", "postalCode"];
+    const names: (keyof Form)[] = ["legalName", "displayName", "firstName", "lastName", "email", "phone", "street", "city", "state", "postalCode"];
     if (!sole) names.push("ein");
+    if (sole) names.push("mobilePhone");
     if (names.some((name) => problem(name)) || busy || !checked) return;
     setBusy(true);
     setError("");
@@ -101,7 +110,7 @@ export default function TextingSetup() {
         setBusy(false);
         return;
       }
-      await billing.saveSmsRegistration({ ...form, entityType: sole ? "SOLE_PROPRIETOR" : form.entityType });
+      await billing.saveSmsRegistration({ ...form, entityType: sole ? "SOLE_PROPRIETOR" : form.entityType, mobilePhone: sole ? form.mobilePhone : form.phone });
       await billing.submitSmsRegistration();
       await registration.reload();
       await number.reload();
@@ -118,7 +127,6 @@ export default function TextingSetup() {
       <p className="bl-muted">Each barn registers its own business and sends from its own number. Clients agree before any text is sent.</p>
       <p className="txt-price">{price}</p>
       <p className="txt-status" role="status">{statusLabel(status, row?.rejectionReason, number.data?.from)}</p>
-      {row?.reviewNotes && status !== "campaign_rejected" && status !== "brand_rejected" && <p className="txt-status">{row.reviewNotes}</p>}
       {editing && (
         <>
           <button type="button" className="txt-check" role="checkbox" aria-checked={sole} onClick={() => setSole((on) => !on)}>
@@ -134,10 +142,18 @@ export default function TextingSetup() {
             {field("email", "Contact email")}
             {field("phone", "Business phone")}
             {sole && field("mobilePhone", "Mobile phone for the verification code")}
-            {!sole && field("mobilePhone", "Mobile phone")}
             {field("street", "Street")}
             {field("city", "City")}
-            {field("state", "State")}
+            <div className="txt-field">
+              <GlassSelect
+                portal
+                label="State"
+                value={form.state}
+                onChange={(value) => setForm((current) => ({ ...current, state: value }))}
+                options={[{ value: "", label: "Choose a state" }, ...STATES.map((code) => ({ value: code, label: code }))]}
+              />
+              {touched && problem("state") && <small className="txt-invalid">{problem("state")}</small>}
+            </div>
             {field("postalCode", "ZIP")}
             {field("website", "Website, if the barn has one")}
           </div>
@@ -148,7 +164,7 @@ export default function TextingSetup() {
           )}
           <button type="button" className="txt-check" role="checkbox" aria-checked={checked} onClick={() => setChecked((on) => !on)}>
             <span className="txt-box" aria-hidden="true" />
-            <span>I approve {price}. The setup fee is charged before registration is submitted. Monthly billing starts when texting goes live.</span>
+            <span>I approve the Stayblz Texting price above. The setup fee is charged before registration is submitted. Monthly billing starts when texting goes live.</span>
           </button>
           <button type="button" className="txt-go" disabled={busy || !checked || !texting.hasPaymentMethod} onClick={() => void submit()}>
             {busy ? "Submitting…" : status === "campaign_rejected" || status === "brand_rejected" || status === "cancelled" ? "Fix and resubmit" : "Submit registration"}
@@ -159,6 +175,7 @@ export default function TextingSetup() {
         <>
           <label className="txt-field"><span>Verification code</span><input value={pin} onChange={(event) => setPin(event.target.value)} /></label>
           <button type="button" className="txt-go" disabled={busy} onClick={() => void billing.verifySmsOtp(pin).then(() => registration.reload())}>Verify</button>
+          <button type="button" className="txt-go" disabled={busy} onClick={() => void billing.resendSmsOtp().then(() => registration.reload())}>Resend code</button>
         </>
       )}
       {(status === "live" || status === "past_due") && (
@@ -173,7 +190,8 @@ export default function TextingSetup() {
 function statusLabel(status: string, reason?: string | null, from?: string | null) {
   if (status === "live") return from ? `Texting is on from ${from}.` : "Texting is on.";
   if (status === "past_due") return "The monthly texting payment did not go through. Sending is paused until it is paid.";
-  if (status === "campaign_rejected" || status === "brand_rejected") return reason || "The registration was rejected. Update the details and submit again.";
+  if (status === "setup_processing") return "The setup payment is clearing. Registration continues after the bank payment settles.";
+  if (status === "campaign_rejected" || status === "brand_rejected" || status === "campaign_failed" || status === "number_failed") return reason || "The registration was rejected. Update the details and submit again.";
   if (status === "otp_required") return "Enter the verification code sent to the mobile phone.";
   if (status === "campaign_pending" || status === "brand_pending" || status === "number_pending" || status === "approved") return "Registration is with the carriers. A number is assigned after approval.";
   if (status === "cancelled") return "Texting is cancelled. Monthly billing has stopped.";

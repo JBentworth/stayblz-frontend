@@ -362,6 +362,7 @@ export function useStableBilling() {
       saveSmsRegistration: (body: Record<string, string>) => put<{ registration: unknown }>("/sms/registration", body),
       submitSmsRegistration: () => post<{ registration: unknown }>("/sms/registration/submit", {}),
       verifySmsOtp: (pin: string) => post<{ registration: unknown }>("/sms/registration/otp", { pin }),
+      resendSmsOtp: () => post<{ registration: unknown }>("/sms/registration/otp/resend", {}),
       cancelSmsRegistration: () => post<{ registration: unknown }>("/sms/registration/cancel", {}),
       emailSmsOptIn: (id: string) => post<{ path: string; emailed: boolean }>(`/clients/${id}/sms-opt-in-email`, {}),
       smsOptInLink: (id: string) => post<{ token: string; path: string }>(`/clients/${id}/sms-opt-in-link`, {}),

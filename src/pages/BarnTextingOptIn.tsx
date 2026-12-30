@@ -5,7 +5,7 @@ import { api } from "../api";
 const FALLBACK =
   "I agree to receive invoice and account texts from this barn through Stayblz. Message frequency varies. Message and data rates may apply. Reply STOP to opt out. Reply HELP for help. See the Stayblz Privacy Policy and Terms.";
 
-/** Public barn-text opt-in. The review page shows the flow; a client link records consent. */
+/** Public barn-text opt-in. Reviewers and clients can agree without signing in. */
 export default function BarnTextingOptIn() {
   const { token, stableId } = useParams();
   const [barn, setBarn] = useState("this barn");
@@ -15,6 +15,7 @@ export default function BarnTextingOptIn() {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const canSubmit = Boolean(token || stableId);
 
   useEffect(() => {
     const path = stableId
@@ -32,11 +33,14 @@ export default function BarnTextingOptIn() {
   }, [token, stableId]);
 
   async function submit() {
-    if (!token || !checked || busy) return;
+    if (!canSubmit || !checked || busy) return;
     setBusy(true);
     setError("");
     try {
-      await api.post(`/api/public/barn-texting/${encodeURIComponent(token)}`, { phone, consentAccepted: true });
+      const path = stableId
+        ? `/api/public/barn-texting/barn/${encodeURIComponent(stableId)}`
+        : `/api/public/barn-texting/${encodeURIComponent(token ?? "")}`;
+      await api.post(path, { phone, consentAccepted: true });
       setDone(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The opt-in could not be saved.");
@@ -59,12 +63,12 @@ export default function BarnTextingOptIn() {
       <p>
         <Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms</Link>
       </p>
-      {token ? (
-        <button type="button" disabled={!checked || busy || done} onClick={() => void submit()}>
+      {canSubmit ? (
+        <button type="button" disabled={!checked || busy || done || !phone.trim()} onClick={() => void submit()}>
           {done ? "Opted in" : "Agree to barn texts"}
         </button>
       ) : (
-        <p>This page is the carrier review copy. A barn sends each client their own opt-in link.</p>
+        <p>A barn sends each client their own opt-in link, or clients can use the barn's public opt-in page.</p>
       )}
       {done && <p role="status">You agreed to texts from {barn}. Reply STOP to opt out. Reply HELP for help.</p>}
       {error && <p role="alert">{error}</p>}

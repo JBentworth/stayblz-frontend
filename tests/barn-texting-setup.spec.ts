@@ -38,7 +38,8 @@ async function mock(page: Page, { from = null as string | null, smsStatus = 409 
 test("Send invoice by text opens setup and does not ask for a card when the barn has no number", async ({ page }) => {
   const created = await mock(page, { from: null });
   await page.goto("/workspace/billing/invoices/new");
-  await page.getByLabel("Bill to").selectOption(CLIENT);
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Savannah Canales" }).click();
   await page.getByLabel("Description").fill("Half a hay bill");
   await page.getByLabel("Price ($)").fill("40.00");
   await page.getByRole("button", { name: "Send invoice by text" }).click();
@@ -52,13 +53,19 @@ test("Send invoice by text opens setup and does not ask for a card when the barn
 
 test("a barn owner sees the Stayblz texting price and registration form", async ({ page }) => {
   await mock(page, { from: null });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/billing/texting");
   await expect(page.locator(".txt-price")).toHaveText("Stayblz Texting — $29.00 setup, $9.00 per month per barn, $0.05 per text segment");
+  await expect(page.locator(".txt-price")).toHaveCount(1);
   await expect(page.getByLabel("Legal business name")).toHaveValue("Supreme Q Racing");
+  await expect(page.getByLabel("Mobile phone")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose a state" })).toBeVisible();
   await expect(page.getByText("Save the barn details")).toHaveCount(0);
   await expect(page.getByText("account-alert")).toHaveCount(0);
   await expect(page.getByText("carrier review")).toHaveCount(0);
   await page.screenshot({ path: "/opt/cursor/artifacts/barn-texting-setup.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "/opt/cursor/artifacts/barn-texting-setup-390.png", fullPage: true });
   const submit = page.getByRole("button", { name: "Submit registration" });
   await expect(submit).toBeDisabled();
 });
@@ -82,4 +89,37 @@ test("admin texting page assigns an owned number", async ({ page }) => {
   await page.getByRole("option", { name: "+15055550888" }).click();
   await page.getByRole("button", { name: "Assign number" }).click();
   await expect(page.getByText("Assigned +15055550888.")).toBeVisible();
+});
+
+test("the public barn opt-in page records consent without login", async ({ page }) => {
+  const posts: unknown[] = [];
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === `/api/public/barn-texting/barn/${STABLE}` && req.method() === "GET") {
+      return json({
+        barn: "Supreme Q Racing",
+        consentText: "I agree to receive invoice and account texts from this barn through Stayblz. Message frequency varies. Message and data rates may apply. Reply STOP to opt out. Reply HELP for help. See the Stayblz Privacy Policy and Terms.",
+        privacyPath: "/privacy",
+        termsPath: "/terms",
+      });
+    }
+    if (path === `/api/public/barn-texting/barn/${STABLE}` && req.method() === "POST") {
+      posts.push(req.postDataJSON());
+      return json({ phone: "+15055550100", accepted: true }, 201);
+    }
+    if (path === "/api/auth/me" || path === "/api/auth/session") return json({ error: "Sign in" }, 401);
+    return json({});
+  });
+  await page.goto(`/barn-texting/barn/${STABLE}`);
+  await expect(page.getByRole("heading", { name: "Barn invoice texts" })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("link", { name: "Privacy Policy" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Terms" })).toBeVisible();
+  await page.getByLabel("Mobile number").fill("5055550100");
+  await page.getByRole("checkbox").click();
+  await page.getByRole("button", { name: "Agree to barn texts" }).click();
+  await expect(page.getByText("You agreed to texts from Supreme Q Racing.")).toBeVisible();
+  expect(posts).toEqual([{ phone: "5055550100", consentAccepted: true }]);
 });
