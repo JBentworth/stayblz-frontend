@@ -1,8 +1,18 @@
 # Racing Challenge W-9 submit fixes
 
-Before merge, main was `9c1af7a2625cc82d87520fba5ea6a6591a6b3f35`. After a squash-merge, `git revert <squash-sha>` restores the W-9 form that sent `c_corporation` / `s_corporation` and LLC `C` / `S` / `P`, kept the first 4 TIN digits on paste, showed only the first validation error, and reused the previous signature after a rejected W-9. Main's live e-sign `consentAccepted` payload stays. No backend, schema, or production data change.
+Before merge, main was `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`. After a squash-merge, `git revert <squash-sha>` restores the W-9 form that sent `c_corporation` / `s_corporation` and LLC `C` / `S` / `P`, kept the first 4 TIN digits on paste, showed only the first validation error, and reused the previous signature after a rejected W-9. Main's live e-sign `consentAccepted` payload and horse career summary stay. No backend, schema, or production data change.
 
-Rollback SHA: `9c1af7a2625cc82d87520fba5ea6a6591a6b3f35`.
+Rollback SHA: `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`.
+
+# Catalog paywall unlock card
+
+A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.
+
+# Horse career summary
+
+Before merge, main was d7e4abfa. After a squash-merge, git revert `<squash-sha>` restores the community horse page that counted only listed races, showed 0 starts when the log was empty, and kept racing-only sections on breeding horses. Set `VITE_FLAG_HORSE_CAREER_SUMMARY=off` to keep the new code and restore today's behaviour without a revert.
+
+Rollback SHA: d7e4abfaedb371d9046ef0ce02737fc3bc03a3da.
 
 # Racing Challenge live e-sign consent
 
@@ -32,7 +42,6 @@ Rollback SHA: 5fc448ce8ab5a2df44d929b5397385bfc3346b98.
 Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.
 
 Rollback SHA: `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`.
-
 
 # Barn Office Expenses & profit tab
 

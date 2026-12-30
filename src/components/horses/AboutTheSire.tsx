@@ -3,10 +3,20 @@ import { Link } from "react-router-dom";
 import StallionPricingDisclaimer from "../stallions/StallionPricingDisclaimer";
 import { sireFacts, type SireLookupResult, type SireStallionMatch } from "./sireStallion";
 import { lookupSireStallion } from "./sireStallionLookup";
+import type { HorseSireFacts } from "../../horses/horsePageFacts";
+import { horseCareerSummaryOn } from "../../features/flags";
 import "./about-the-sire.css";
 
 /** Compact stallion facts under the horse-page Details card. Missing listings stay labelled, never invented. */
-export default function AboutTheSire({ sireName, breed = "" }: { sireName: string; breed?: string }) {
+export default function AboutTheSire({
+  sireName,
+  breed = "",
+  facts,
+}: {
+  sireName: string;
+  breed?: string;
+  facts?: HorseSireFacts | null;
+}) {
   const name = sireName.replace(/\s+/g, " ").trim();
   const [state, setState] = useState<{ loading: boolean; error: string; result: SireLookupResult | null }>({
     loading: !!name,
@@ -43,12 +53,12 @@ export default function AboutTheSire({ sireName, breed = "" }: { sireName: strin
       <h2 id="ch-sire-title">About the sire</h2>
       {state.loading ? <p className="cm-muted" role="status">Looking up {name} in Stayblz Stallions…</p> : null}
       {state.error ? <p className="cm-muted">{state.error} The sire name on this page is still {name}.</p> : null}
-      {!state.loading && !state.error && state.result ? <SireBody name={name} result={state.result} /> : null}
+      {!state.loading && !state.error && state.result ? <SireBody name={name} result={state.result} facts={facts} /> : null}
     </section>
   );
 }
 
-function SireBody({ name, result }: { name: string; result: SireLookupResult }) {
+function SireBody({ name, result, facts }: { name: string; result: SireLookupResult; facts?: HorseSireFacts | null }) {
   if (result.matches.length > 1 && !result.stallion) {
     return (
       <div className="ch-sire-body">
@@ -70,8 +80,25 @@ function SireBody({ name, result }: { name: string; result: SireLookupResult }) 
   if (!result.stallion) {
     return (
       <div className="ch-sire-body">
-        <p className="ch-sire-name">{name}</p>
-        <p className="cm-muted">{name} is not listed in Stayblz Stallions yet. His sire, dam, dam sire, race record, earnings, and stud fee are not on file here.</p>
+        {horseCareerSummaryOn() ? (
+          <>
+            <p className="ch-sire-name">Sire: {name}</p>
+            {facts?.studFee ? <p>Stud fee {facts.studFee}</p> : null}
+            {facts?.location ? <p className="cm-muted">{facts.location}</p> : null}
+            {facts?.notableOffspring?.length ? (
+              <ul className="ch-sire-matches">
+                {facts.notableOffspring.map((foal) => (
+                  <li key={foal}>{foal}</li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p className="ch-sire-name">{name}</p>
+            <p className="cm-muted">{name} is not listed in Stayblz Stallions yet. His sire, dam, dam sire, race record, earnings, and stud fee are not on file here.</p>
+          </>
+        )}
       </div>
     );
   }
