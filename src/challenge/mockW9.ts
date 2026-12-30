@@ -3,10 +3,10 @@ import { mockSignatureById } from "./mockSignatures";
 import type { PayoutLedger } from "./types";
 import type { ChallengeW9, ChallengeW9List, W9ReviewRequest, W9SubmitRequest } from "./types";
 import {
-  isW9LlcTaxClass,
-  isW9TaxClassification,
   isW9TinType,
+  normalizeW9LlcTaxClass,
   normalizeW9Status,
+  normalizeW9TaxClassification,
   w9FormError,
   w9OnFile,
 } from "./w9Ui";
@@ -26,7 +26,7 @@ function seed(): ChallengeW9[] {
       legalName: "Lazy E Ranch",
       businessName: "Lazy E Ranch",
       taxClassification: "llc",
-      llcTaxClass: "P",
+      llcTaxClass: "partnership",
       addressLine1: "9600 Lazy E Drive",
       city: "Guthrie",
       state: "OK",
@@ -87,11 +87,13 @@ export function mockAdminW9(status = "pending_review"): ChallengeW9List {
 }
 
 export function mockSubmitW9(body: W9SubmitRequest): { w9: ChallengeW9 } {
+  const taxClassification = normalizeW9TaxClassification(body.taxClassification);
+  const llcTaxClass = normalizeW9LlcTaxClass(body.llcTaxClass);
   const error = w9FormError({
     legalName: body.legalName,
     businessName: body.businessName ?? "",
-    taxClassification: body.taxClassification,
-    llcTaxClass: body.llcTaxClass ?? "",
+    taxClassification,
+    llcTaxClass,
     addressLine1: body.addressLine1,
     city: body.city,
     state: body.state,
@@ -100,11 +102,11 @@ export function mockSubmitW9(body: W9SubmitRequest): { w9: ChallengeW9 } {
     tinLast4: body.tinLast4,
   });
   if (error) throw new ChallengeApiError(400, error, "invalid_w9");
-  if (!isW9TaxClassification(body.taxClassification) || !isW9TinType(body.tinType)) {
+  if (!taxClassification || !isW9TinType(body.tinType)) {
     throw new ChallengeApiError(400, "W-9 tax classification or TIN type is invalid.", "invalid_w9");
   }
-  if (body.taxClassification === "llc" && !isW9LlcTaxClass(body.llcTaxClass)) {
-    throw new ChallengeApiError(400, "llcTaxClass must be C, S, or P.", "invalid_w9");
+  if (taxClassification === "llc" && !llcTaxClass) {
+    throw new ChallengeApiError(400, "llcTaxClass must be c_corp, s_corp, or partnership.", "invalid_w9");
   }
   const signatureId = String(body.signatureId ?? "").trim();
   if (!signatureId) throw new ChallengeApiError(400, "Sign the W-9 certification before submitting.", "invalid_signature");
@@ -118,8 +120,8 @@ export function mockSubmitW9(body: W9SubmitRequest): { w9: ChallengeW9 } {
     claimantUserId: MOCK_USER,
     legalName: body.legalName.trim(),
     businessName: body.businessName?.trim() || null,
-    taxClassification: body.taxClassification,
-    llcTaxClass: body.taxClassification === "llc" ? body.llcTaxClass ?? null : null,
+    taxClassification,
+    llcTaxClass: taxClassification === "llc" ? llcTaxClass || null : null,
     addressLine1: body.addressLine1.trim(),
     city: body.city.trim(),
     state: body.state.trim().toUpperCase(),

@@ -39,6 +39,7 @@ import {
   parseYearPoolSummary,
 } from "./parse";
 import { mySlotsFromLiveRead } from "./mySlots";
+import { toBackendW9Submit } from "./w9Ui";
 import { challengeHorseProfilePath, challengeLeaderboardPath, challengePoolSummaryPath } from "./query";
 import { currentQuarterId, isQuarterId, resolveActiveQuarter, yearFromQuarter } from "./quarter";
 import type {
@@ -484,7 +485,8 @@ export async function fetchMyW9(signal?: AbortSignal): Promise<ChallengeW9 | nul
 }
 
 export async function submitChallengeW9(body: W9SubmitRequest, signal?: AbortSignal): Promise<ChallengeW9> {
-  const payload = challengeUsesMock() ? mockSubmitW9(body) : await writeLive("/api/challenge/w9", body, signal);
+  const request = toBackendW9Submit(body);
+  const payload = challengeUsesMock() ? mockSubmitW9(request) : await writeLive("/api/challenge/w9", request, signal);
   const w9 = parseChallengeW9Result(payload);
   if (!w9) throw new Error("The W-9 could not be saved.");
   return w9;

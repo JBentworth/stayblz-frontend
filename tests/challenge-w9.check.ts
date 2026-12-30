@@ -5,7 +5,19 @@ import { mockPayoutLedger } from "../src/challenge/mockStage3.ts";
 import { mockSubmitSignature, resetMockSignatures } from "../src/challenge/mockSignatures.ts";
 import { mockAdminW9, mockMyW9, mockReviewW9, mockSubmitW9, resetMockW9 } from "../src/challenge/mockW9.ts";
 import { parseChallengeW9, parseChallengeW9Me } from "../src/challenge/parse.ts";
-import { tinLast4Error, w9FormError, w9HoldRequired, w9Pill } from "../src/challenge/w9Ui.ts";
+import {
+  maskTinLast4,
+  normalizeW9LlcTaxClass,
+  normalizeW9TaxClassification,
+  tinLast4Error,
+  tinLast4FromInput,
+  toBackendW9Submit,
+  w9FormError,
+  w9FormErrors,
+  w9HoldRequired,
+  w9Pill,
+  w9SignatureIsFresh,
+} from "../src/challenge/w9Ui.ts";
 
 test("W-9 pills hold payouts until the form is verified", () => {
   assert.deepEqual(w9Pill("not_started"), { text: "Held · W-9 required", tone: "warn" });
@@ -32,6 +44,99 @@ test("W-9 form accepts last 4 TIN digits and rejects a full SSN", () => {
       tinLast4: "6789",
     }),
     "",
+  );
+});
+
+test("W-9 classification mapping sends backend c_corp, s_corp, and LLC classes", () => {
+  assert.equal(normalizeW9TaxClassification("c_corporation"), "c_corp");
+  assert.equal(normalizeW9TaxClassification("s_corporation"), "s_corp");
+  assert.equal(normalizeW9TaxClassification("c_corp"), "c_corp");
+  assert.equal(normalizeW9LlcTaxClass("C"), "c_corp");
+  assert.equal(normalizeW9LlcTaxClass("S"), "s_corp");
+  assert.equal(normalizeW9LlcTaxClass("P"), "partnership");
+  assert.deepEqual(
+    toBackendW9Submit({
+      legalName: "Jason Berry",
+      taxClassification: "c_corporation",
+      addressLine1: "100 Main",
+      city: "Ada",
+      state: "OK",
+      postalCode: "74820",
+      tinType: "ssn",
+      tinLast4: "6789",
+      signatureId: "sig-1",
+    }),
+    {
+      legalName: "Jason Berry",
+      taxClassification: "c_corp",
+      llcTaxClass: undefined,
+      addressLine1: "100 Main",
+      city: "Ada",
+      state: "OK",
+      postalCode: "74820",
+      tinType: "ssn",
+      tinLast4: "6789",
+      signatureId: "sig-1",
+    },
+  );
+  assert.equal(
+    toBackendW9Submit({
+      taxClassification: "llc",
+      llcTaxClass: "S",
+    }).llcTaxClass,
+    "s_corp",
+  );
+});
+
+test("TIN paste keeps the last 4 digits and masks the display", () => {
+  assert.equal(tinLast4FromInput("123-45-6789"), "6789");
+  assert.equal(tinLast4FromInput("123456789"), "6789");
+  assert.equal(tinLast4FromInput("12-3456789"), "6789");
+  assert.equal(tinLast4FromInput("6789"), "6789");
+  assert.equal(maskTinLast4("6789", "ssn"), "***-**-6789");
+  assert.equal(maskTinLast4("6789", "ein"), "**-***6789");
+});
+
+test("W-9 form lists every validation error and enforces DB length limits", () => {
+  const errors = w9FormErrors({
+    legalName: "A".repeat(256),
+    businessName: "B".repeat(256),
+    taxClassification: "",
+    llcTaxClass: "",
+    addressLine1: "C".repeat(256),
+    city: "D".repeat(129),
+    state: "",
+    postalCode: "",
+    tinType: "",
+    tinLast4: "",
+  });
+  assert.ok(errors.length > 1);
+  assert.ok(errors.some((item) => /Legal name must be 255/.test(item)));
+  assert.ok(errors.some((item) => /Business name must be 255/.test(item)));
+  assert.ok(errors.some((item) => /Address must be 255/.test(item)));
+  assert.ok(errors.some((item) => /City must be 128/.test(item)));
+  assert.ok(errors.some((item) => /tax classification/.test(item)));
+  assert.ok(errors.some((item) => /ZIP/.test(item)));
+});
+
+test("rejected W-9 requires a signature created after the rejection", () => {
+  assert.equal(
+    w9SignatureIsFresh({
+      signatureId: "sig-old",
+      signedAt: "2026-12-20T12:00:00.000Z",
+      rejectedSignatureId: "sig-old",
+      rejectedAt: "2026-12-21T12:00:00.000Z",
+    }),
+    false,
+  );
+  assert.equal(
+    w9SignatureIsFresh({
+      signatureId: "sig-new",
+      signedAt: "2026-12-22T12:00:00.000Z",
+      rejectedSignatureId: "sig-old",
+      rejectedAt: "2026-12-21T12:00:00.000Z",
+    }),
+    true,
   );
 });
 
@@ -106,6 +211,22 @@ test("W-9 parsers keep last 4 and drop incomplete TIN rows", () => {
   });
   assert.equal(parsed?.tinLast4, "4412");
   assert.equal(parsed?.state, "OK");
+  assert.equal(parsed?.llcTaxClass, "s_corp");
+  const backend = parseChallengeW9({
+    id: "w9-3",
+    userId: "user-1",
+    legalName: "Jason Berry",
+    taxClassification: "c_corporation",
+    addressLine1: "100 Main",
+    city: "Ada",
+    state: "ok",
+    postalCode: "74820",
+    tinType: "ssn",
+    tinLast4: "4412",
+    status: "submitted",
+  });
+  assert.equal(backend?.taxClassification, "c_corp");
+  assert.equal(backend?.claimantUserId, "user-1");
   assert.equal(parseChallengeW9({ id: "w9-2", legalName: "Jason Berry", taxClassification: "individual", tinType: "ssn", tinLast4: "123456789" }), null);
   assert.equal(parseChallengeW9Me({ w9: null }), null);
 });

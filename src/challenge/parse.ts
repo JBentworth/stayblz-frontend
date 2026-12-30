@@ -40,7 +40,7 @@ import type { ChallengeBreed } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 import { MAX_STALLION_SLOTS } from "./stallionCap";
 import { isSignatureDocumentType, isSignatureMethod } from "./signatureUi";
-import { isW9LlcTaxClass, isW9TaxClassification, isW9TinType, normalizeW9Status } from "./w9Ui";
+import { isW9TinType, normalizeW9LlcTaxClass, normalizeW9Status, normalizeW9TaxClassification } from "./w9Ui";
 import type { ChallengeSignature, ChallengeSignatureList, ChallengeW9, ChallengeW9List } from "./types";
 
 function rec(value: unknown): Record<string, unknown> {
@@ -659,20 +659,20 @@ export function parseChallengeW9(value: unknown): ChallengeW9 | null {
   const row = rec(value);
   const id = str(row.id);
   const legalName = str(row.legalName ?? row.legal_name);
-  const taxClassification = str(row.taxClassification ?? row.tax_classification);
+  const taxClassification = normalizeW9TaxClassification(str(row.taxClassification ?? row.tax_classification));
   const tinType = str(row.tinType ?? row.tin_type);
   const tinLast4 = str(row.tinLast4 ?? row.tin_last4);
-  if (!id || !legalName || !isW9TaxClassification(taxClassification) || !isW9TinType(tinType) || !/^\d{4}$/.test(tinLast4)) {
+  if (!id || !legalName || !taxClassification || !isW9TinType(tinType) || !/^\d{4}$/.test(tinLast4)) {
     return null;
   }
-  const llcRaw = str(row.llcTaxClass ?? row.llc_tax_class);
+  const llcTaxClass = normalizeW9LlcTaxClass(str(row.llcTaxClass ?? row.llc_tax_class));
   return {
     id,
-    claimantUserId: str(row.claimantUserId ?? row.claimant_user_id),
+    claimantUserId: str(row.claimantUserId ?? row.claimant_user_id ?? row.userId ?? row.user_id),
     legalName,
     businessName: str(row.businessName ?? row.business_name) || null,
     taxClassification,
-    llcTaxClass: isW9LlcTaxClass(llcRaw) ? llcRaw : null,
+    llcTaxClass: llcTaxClass || null,
     addressLine1: str(row.addressLine1 ?? row.address_line1),
     city: str(row.city),
     state: str(row.state).toUpperCase(),

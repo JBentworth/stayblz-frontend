@@ -99,7 +99,13 @@ test("payout readiness checklist and W-9 submission hold awards until review", a
   await readiness.locator("label").filter({ hasText: /^State/ }).locator("select").selectOption("OK");
   await readiness.getByLabel("ZIP code").fill("74820");
   await readiness.getByLabel("TIN type").selectOption("ssn");
-  await readiness.getByLabel("Last 4 digits of SSN or EIN").fill("6789");
+  await readiness.getByLabel("Last 4 digits of SSN or EIN").evaluate((node, value) => {
+    const input = node as HTMLInputElement;
+    const data = new DataTransfer();
+    data.setData("text", value);
+    input.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+  }, "123-45-6789");
+  await expect(readiness.getByLabel("Last 4 digits of SSN or EIN")).toHaveValue("***-**-6789");
   await readiness.getByLabel("Signer legal name").fill("Jason Berry");
   await readiness.getByRole("button", { name: "Type signature" }).click();
   await readiness.getByLabel("Type legal name").fill("Jason Berry");
@@ -120,6 +126,86 @@ test("payout readiness checklist and W-9 submission hold awards until review", a
   await expect(queue.getByText("Jason Berry")).toHaveCount(0);
   await queue.getByRole("button", { name: "Verified" }).click();
   await expect(queue.getByText("Jason Berry")).toBeVisible();
+});
+
+async function fillCompleteW9(page: Page, classification: "individual" | "llc" = "individual") {
+  const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
+  await readiness.getByLabel("Legal name", { exact: true }).fill("Jason Berry");
+  await readiness.getByLabel("Tax classification").selectOption(classification);
+  if (classification === "llc") await readiness.getByLabel("LLC tax class").selectOption("c_corp");
+  await readiness.getByLabel("Address line 1").fill("100 Main Street");
+  await readiness.getByLabel("City").fill("Ada");
+  await readiness.locator("label").filter({ hasText: /^State/ }).locator("select").selectOption("OK");
+  await readiness.getByLabel("ZIP code").fill("74820");
+  await readiness.getByLabel("TIN type").selectOption("ssn");
+  await readiness.getByLabel("Last 4 digits of SSN or EIN").fill("6789");
+}
+
+async function signW9(page: Page) {
+  const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
+  await readiness.getByLabel("Signer legal name").fill("Jason Berry");
+  await readiness.getByRole("button", { name: "Type signature" }).click();
+  await readiness.getByLabel("Type legal name").fill("Jason Berry");
+  await readiness.getByLabel(/ESIGN Act and UETA/).check();
+  await readiness.getByRole("button", { name: "Sign document" }).click();
+  await expect(readiness.getByLabel("Signed confirmation receipt")).toBeVisible();
+}
+
+test("LLC W-9 submit stores the backend C corporation class", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/challenge/payouts");
+  const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
+  await fillCompleteW9(page, "llc");
+  await signW9(page);
+  await readiness.getByRole("button", { name: "Submit W-9" }).click();
+  await expect(readiness.getByText(/pending review/)).toBeVisible();
+  await page.getByRole("button", { name: "Show admin review" }).click();
+  const queue = page.getByRole("region", { name: "Admin W-9 review" });
+  await expect(queue.getByText("Jason Berry")).toBeVisible();
+  await expect(queue.getByText(/LLC/)).toBeVisible();
+});
+
+test("rejected W-9 requires a new signature before resubmit", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/challenge/payouts");
+  const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
+  await fillCompleteW9(page);
+  await signW9(page);
+  await readiness.getByRole("button", { name: "Submit W-9" }).click();
+  await expect(readiness.getByText(/pending review/)).toBeVisible();
+  await page.getByRole("button", { name: "Show admin review" }).click();
+  const queue = page.getByRole("region", { name: "Admin W-9 review" });
+  const card = queue.locator(".sq-verify-card", { hasText: "Jason Berry" });
+  await card.getByLabel("Audit notes").fill("Name does not match the signed certification.");
+  await card.getByRole("button", { name: "Reject" }).click();
+  await expect(queue.getByText("Jason Berry")).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide admin review" }).click();
+  await expect(readiness.getByText("This W-9 was rejected.")).toBeVisible();
+  await expect(readiness.getByLabel("Signed confirmation receipt")).toHaveCount(0);
+  await fillCompleteW9(page);
+  await readiness.getByRole("button", { name: "Submit W-9" }).click();
+  await expect(readiness.getByText("Sign the W-9 certification before submitting.")).toBeVisible();
+  await signW9(page);
+  await readiness.getByRole("button", { name: "Submit W-9" }).click();
+  await expect(readiness.getByText(/pending review/)).toBeVisible();
+});
+
+test("W-9 sign waits for a complete form and lists every validation error", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/challenge/payouts");
+  const readiness = page.getByRole("region", { name: "Payout Readiness and W-9 Tax Form" });
+  await readiness.getByLabel("Signer legal name").fill("Jason Berry");
+  await readiness.getByRole("button", { name: "Type signature" }).click();
+  await readiness.getByLabel("Type legal name").fill("Jason Berry");
+  await readiness.getByLabel(/ESIGN Act and UETA/).check();
+  await readiness.getByRole("button", { name: "Sign document" }).click();
+  await expect(readiness.getByText("Enter the legal name shown on the W-9.")).toBeVisible();
+  await expect(readiness.getByText("Choose a tax classification.")).toBeVisible();
+  await expect(readiness.getByText("Enter the address line.")).toBeVisible();
+  await expect(readiness.getByLabel("Signed confirmation receipt")).toHaveCount(0);
 });
 
 test("W-9 readiness pills stay fully visible at 390", async ({ page }) => {
