@@ -201,16 +201,18 @@ export default function ChatSidebar({
                 onKeyDown={(e) => e.key === "Escape" && setQuery("")}
               />
             </label>
-            <div className="mx-filters" role="group" aria-label="Filter chats">
-              {tabs.map((t) => (
-                <button key={t.key} type="button" aria-pressed={filter === t.key} onClick={() => setFilter(t.key)}>
-                  {t.label}
-                  {!!t.count && <span className="mx-chip-count">{t.count}</span>}
+            <div className="mx-filters-wrap">
+              <div className="mx-filters" role="group" aria-label="Filter chats">
+                {tabs.map((t) => (
+                  <button key={t.key} type="button" aria-pressed={filter === t.key} onClick={() => setFilter(t.key)}>
+                    {t.label}
+                    {!!t.count && <span className="mx-chip-count">{t.count}</span>}
+                  </button>
+                ))}
+                <button type="button" className="mx-filter-add" aria-label="New folder" title="New folder" onClick={() => onNewFolder()}>
+                  <PlusIcon size={14} />
                 </button>
-              ))}
-              <button type="button" className="mx-filter-add" aria-label="New folder" title="New folder" onClick={() => onNewFolder()}>
-                <PlusIcon size={14} />
-              </button>
+              </div>
             </div>
           </div>
           {notice}
