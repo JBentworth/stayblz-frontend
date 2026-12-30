@@ -39,7 +39,8 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const [loadError, setLoadError] = useState("");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [choice, setChoice] = useState<MethodChoice | null>(null);
-  const [card, setCard] = useState<CardValue>(emptyCard());
+  const [card, setCard] = useState<CardValue>(emptyCard("bank"));
+  const methodTouched = useRef(false);
   const [busy, setBusy] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [error, setError] = useState("");
@@ -90,7 +91,18 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       setInvoice(r.invoice);
       setMissing(false);
       setLoadError("");
-      setCard((c) => (r.invoice.allowCard ? c : { ...c, kind: "bank" }));
+      setCard((c) => {
+        if (methodTouched.current) {
+          if (c.kind === "bank" && !r.invoice.allowBank && r.invoice.allowCard) return { ...c, kind: "card" };
+          if (c.kind === "card" && !r.invoice.allowCard && r.invoice.allowBank) return { ...c, kind: "bank" };
+          return c;
+        }
+        const provider =
+          r.processor && typeof r.processor === "object" && "provider" in r.processor ? String((r.processor as { provider?: string }).provider ?? "") : "test";
+        const bankOk = r.invoice.allowBank && (!!user || provider === "test" || provider === "");
+        if (bankOk) return { ...c, kind: "bank" };
+        return { ...c, kind: r.invoice.allowCard ? "card" : "bank" };
+      });
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setMissing(true);
       else setLoadError(e instanceof Error ? e.message : "This bill couldn't be loaded.");
@@ -227,6 +239,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   }
 
   function pickMethod(next: PayMethodKind) {
+    methodTouched.current = true;
     clearQuote();
     if (user && choice) {
       if (next === "bank") {
@@ -415,6 +428,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
           purpose="pay"
           value={card}
           onChange={(next) => {
+            methodTouched.current = true;
             clearQuote();
             setCard(next);
           }}

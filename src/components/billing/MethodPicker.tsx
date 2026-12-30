@@ -8,8 +8,8 @@ export type MethodChoice = { mode: "saved"; id: string } | { mode: "new"; value:
 
 export const initialChoice = (methods: Method[], defaultId: string | null | undefined, allow: { card: boolean; bank: boolean } = { card: true, bank: true }): MethodChoice => {
   const usable = methods.filter((m) => (m.type === "card" ? allow.card : allow.bank));
-  const preferred = usable.find((m) => m.id === defaultId) ?? usable[0];
-  return preferred ? { mode: "saved", id: preferred.id } : { mode: "new", value: emptyCard(allow.card ? "card" : "bank") };
+  const preferred = usable.find((m) => m.id === defaultId) ?? usable.find((m) => m.type === "bank") ?? usable[0];
+  return preferred ? { mode: "saved", id: preferred.id } : { mode: "new", value: emptyCard(allow.bank ? "bank" : "card") };
 };
 
 /** Plain words about what to fix in the card form; `field` = which field to mark. */
@@ -92,7 +92,7 @@ export default function MethodPicker({
             type="radio"
             name="bl-method"
             checked={choice.mode === "new"}
-            onChange={() => onChange({ mode: "new", value: emptyCard(allowCard ? "card" : "bank") })}
+            onChange={() => onChange({ mode: "new", value: emptyCard(allowBank ? "bank" : "card") })}
           />
           <span className="bl-pick-main">
             <strong>{`${usable.length ? "Use a new" : "Add a"} ${addable}`}</strong>

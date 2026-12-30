@@ -86,6 +86,12 @@ test("the public pay page shows the barn, amount due, lines, Pay, and Stayblz fo
   await expect(page.getByText("$680.00").first()).toBeVisible();
   await expect(page.getByText("Board")).toBeVisible();
   await expect(page.getByRole("button", { name: /Pay \$680\.00/ })).toBeVisible();
+  const payWith = page.getByRole("radiogroup", { name: "Pay with" });
+  await expect(payWith.getByRole("radio").nth(0)).toHaveAttribute("aria-label", "Bank account (ACH)");
+  await expect(page.getByRole("radio", { name: "Bank account (ACH)" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Lowest fee")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Card" })).toHaveAttribute("aria-checked", "false");
+  await shot(page, "pay-page-ach-390");
   await expect(page.locator(".pay-sheet-chip")).toHaveText("Due");
   await expect(page.getByText("Powered by Stayblz")).toBeVisible();
   await expect(page.getByText("PAY A BILL")).toHaveCount(0);
@@ -122,6 +128,8 @@ test("flag off keeps the previous pay page", async ({ page }) => {
   await expect(page.getByText("PAY A BILL", { exact: true })).toBeVisible();
   await expect(page.locator(".pay-sheet")).toHaveCount(0);
   await expect(page).toHaveTitle(/Invoice from Supreme Q Racing/);
+  await expect(page.getByRole("radio", { name: "Bank account (ACH)" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Lowest fee")).toBeVisible();
 });
 
 test("screenshots of the unpaid and paid pay page", async ({ page }) => {
@@ -143,6 +151,7 @@ test("screenshots of the unpaid and paid pay page", async ({ page }) => {
       await mockPay(page);
       await page.goto(`/pay/${TOKEN}`);
       await expect(page.getByRole("heading", { name: "Supreme Q Racing" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Bank account (ACH)" })).toHaveAttribute("aria-checked", "true");
       await shot(page, `pay-page-unpaid-${width}-${theme}`);
       await mockPay(page, { paid: true });
       await page.goto(`/pay/${TOKEN}`);
