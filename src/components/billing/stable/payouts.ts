@@ -158,8 +158,11 @@ export function breakdownFromBalance(balance: PayoutBalance): FeeBreakdown | nul
   };
 }
 
-export function breakdownLines(breakdown: FeeBreakdown, opts: { barnGets?: number; barnGetsLabel?: string } = {}): BreakdownLine[] {
-  const lines: BreakdownLine[] = [{ key: "invoice", label: "Invoice payments", amount: breakdown.invoiceAmount, tone: "in" }];
+export function breakdownLines(
+  breakdown: FeeBreakdown,
+  opts: { barnGets?: number; barnGetsLabel?: string; hideInvoice?: boolean } = {},
+): BreakdownLine[] {
+  const lines: BreakdownLine[] = opts.hideInvoice ? [] : [{ key: "invoice", label: "Invoice payments", amount: breakdown.invoiceAmount, tone: "in" }];
   if (breakdown.cardFeePaid > 0) lines.push({ key: "card", label: "Card fee paid by client", amount: breakdown.cardFeePaid, tone: "in" });
   const processing = breakdown.splitKnown
     ? Math.max(0, breakdown.processingFee ?? 0) + Math.max(0, breakdown.stayblzFee ?? 0)

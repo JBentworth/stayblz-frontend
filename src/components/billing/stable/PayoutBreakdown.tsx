@@ -7,13 +7,15 @@ export default function PayoutBreakdown({
   barnGets,
   barnGetsLabel,
   compact = false,
+  hideInvoice = false,
 }: {
   breakdown: FeeBreakdown;
   barnGets?: number;
   barnGetsLabel?: string;
   compact?: boolean;
+  hideInvoice?: boolean;
 }) {
-  const lines = breakdownLines(breakdown, { barnGets, barnGetsLabel });
+  const lines = breakdownLines(breakdown, { barnGets, barnGetsLabel, hideInvoice });
   return (
     <dl className={`bl-payout-break${compact ? " is-compact" : ""}`}>
       {lines.map((line) => (

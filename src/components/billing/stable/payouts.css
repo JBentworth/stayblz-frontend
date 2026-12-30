@@ -20,8 +20,7 @@
   display: grid;
   gap: 10px;
 }
-.bl-payout-alltime > summary,
-.bl-payout-fees > summary {
+.bl-payout-alltime > summary {
   cursor: pointer;
   font-weight: 750;
   color: var(--gx-text);
@@ -32,18 +31,10 @@
   gap: 12px;
   list-style: none;
 }
-.bl-payout-alltime > summary::-webkit-details-marker,
-.bl-payout-fees > summary::-webkit-details-marker {
+.bl-payout-alltime > summary::-webkit-details-marker {
   display: none;
 }
-.bl-payout-fees > summary {
-  font-weight: 650;
-  font-size: 14px;
-  color: var(--gx-text-2);
-  min-height: 36px;
-}
-.bl-payout-alltime[open] > summary .bl-payout-chevron,
-.bl-payout-fees[open] > summary .bl-payout-chevron {
+.bl-payout-alltime[open] > summary .bl-payout-chevron {
   transform: rotate(0deg);
 }
 .bl-payout-deposit {
@@ -57,10 +48,6 @@
 .bl-payout-deposit strong {
   font-variant-numeric: tabular-nums;
   color: var(--gx-text);
-}
-.bl-payout-fees {
-  display: grid;
-  gap: 8px;
 }
 .bl-payout-alltime[open] > summary {
   margin-bottom: 4px;
@@ -203,9 +190,16 @@
 }
 @media (min-width: 901px) {
   .bl-payout-break,
-  .bl-payout-covered,
   .bl-payout-row {
     max-width: calc(100% - 72px);
+  }
+  .bl-payout-row:has(.bl-payout-covered) {
+    max-width: none;
+  }
+  .bl-payout-covered,
+  .bl-payout-covered .bl-payout-break {
+    width: 100%;
+    max-width: none;
   }
 }
 @media (max-width: 420px) {

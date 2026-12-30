@@ -2,7 +2,9 @@
 
 - 2026-12-29: Merged `origin/main` `f67fd1c7` (#535) into the Barn Office sent-invoice edit branch. Conflicts were `PaymentDialogs.tsx` and `StableInvoiceDetail.tsx`. Invoice email, the More menu, cash-first payment dialog, and card-readiness stay. **Edit** stays a visible invoice action, not inside More. Draft send still names the email address and says the invoice can be edited later while unpaid. Charge a card still refreshes the invoice and quote on `409 invoice_changed`. Do not merge until asked. Rollback SHA: `f67fd1c7f83a13187d49d7a98d789194d50293e7`.
 
-- 2026-12-29: Payout breakdowns on #548 show one combined **Processing fee** (processing plus Stayblz) and no separate Stayblz fee line. That line stays behind **Fee details** on an expanded payout. Setup fee terms are unchanged.
+- 2026-12-29: Final #548 cleanup. Charge a card keeps the cardholder total and client card-fee disclosure, without the barn Stayblz-fee sentence. Refunds say the processing fee isn't returned. An expanded payout lists the payments, then the fee lines and **Deposit**, with no nested Fee details toggle. Payout rows use the short bank name. Setup fee terms, admin pages, nominations, and the unmounted Overview fee card stay. Do not merge until asked.
+
+- 2026-12-29: Payout breakdowns on #548 show one combined **Processing fee** (processing plus Stayblz) and no separate Stayblz fee line. Setup fee terms are unchanged.
 
 - 2026-12-29: Barn-facing fees on #548 stay behind a click. Recent payout payments show the invoice amount and status only. An expanded payout lists the payments and deposit, with fee lines behind **Fee details**. **All-time totals** has a chevron. Barn invoice payments show the amount applied to the invoice and drop the card-fee note; print, PDF, and the client pay page still show the charged total. Refund still uses the charged amount and says so. Overview recent payments use the invoice amount when a card fee is present. Setup fee terms and client disclosures stay. Do not merge until asked.
 

@@ -18,6 +18,7 @@ import {
   payoutFailedNotice,
   payoutStatusLabel,
   processorUnknown,
+  shortBankName,
   timingNote,
   type PayoutPayment,
   type PayoutRow,
@@ -274,11 +275,14 @@ function PayoutItem({
   const failed = payout.status === "failed";
   const net = payout.netDeposit ?? payout.amount;
   const breakdown = payout.breakdown ?? null;
+  const bank = payout.destination.bankName ? shortBankName(payout.destination.bankName) : "Bank";
+  const listed = (payout.payments ?? []).reduce((sum, row) => sum + (row.breakdown?.invoiceAmount ?? row.amount), 0);
+  const hideInvoice = !!breakdown && listed === breakdown.invoiceAmount;
   const head = (
     <>
       <span className="bl-list-main">
         <strong>
-          {dateText(payout.createdAt)} · {payout.destination.bankName ?? "Bank"} •••• {payout.destination.last4 ?? "----"}
+          {dateText(payout.createdAt)} · {bank} •••• {payout.destination.last4 ?? "----"}
         </strong>
         <small className={failed ? "bl-payout-fail" : undefined}>{payoutStatusLabel(payout)}</small>
       </span>
@@ -316,18 +320,13 @@ function PayoutItem({
                 );
               })}
             </ul>
-            <p className="bl-payout-deposit">
-              Deposit <strong>{money(net)}</strong>
-            </p>
             {breakdown ? (
-              <details className="bl-payout-fees">
-                <summary>
-                  Fee details
-                  <Chevron open={false} />
-                </summary>
-                <PayoutBreakdown breakdown={breakdown} barnGets={net} barnGetsLabel="You get" />
-              </details>
-            ) : null}
+              <PayoutBreakdown breakdown={breakdown} barnGets={net} barnGetsLabel="Deposit" hideInvoice={hideInvoice} />
+            ) : (
+              <p className="bl-payout-deposit">
+                Deposit <strong>{money(net)}</strong>
+              </p>
+            )}
           </div>
         ) : null}
       </div>

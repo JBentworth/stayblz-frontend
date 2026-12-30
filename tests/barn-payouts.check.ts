@@ -53,6 +53,14 @@ test("a known split lists invoice, client card fee, one processing fee, and what
   );
 });
 
+test("an expanded payout can hide invoice payments when the listed invoices already add up", () => {
+  const lines = breakdownLines(split, { barnGets: 960, barnGetsLabel: "Deposit", hideInvoice: true });
+  assert.deepEqual(
+    lines.map((line) => line.label),
+    ["Card fee paid by client", "Processing fee", "Deposit"],
+  );
+});
+
 test("an unknown split uses one processing fee line and does not invent a Stayblz split", () => {
   const lines = breakdownLines({ ...split, splitKnown: false, processingFee: null, stayblzFee: null, combinedFee: 70 });
   assert.deepEqual(

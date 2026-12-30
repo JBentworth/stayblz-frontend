@@ -5,26 +5,18 @@ import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import { cardPayload } from "../TestCardFields";
 import { testTag, useProcessor } from "../processor/processor";
 import TestModeNotice from "../TestModeNotice";
-import { centsToInput, clientCardFee, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
+import { centsToInput, clientCardFee, methodLabel, money, newKey, offlineLabel, parseDollars, unknownOutcome, type Invoice, type Payment } from "../billingApi";
 import CardFeeLines from "../CardFeeLines";
 import { feeAcceptance, feeQuoteActive, requestPayQuote, type PayQuote } from "../cardFeeQuote";
-import { useStableBilling, type Rate } from "./stableBillingApi";
+import { useStableBilling } from "./stableBillingApi";
 import { useConfirm } from "../../ui/Confirm";
 import { ApiError } from "../../../api";
 
 const INVOICE_CHANGED_PAY = "This invoice changed. The new total is shown. Check it and try again.";
 
-const feeOf = (r: Rate | undefined, amount: number) => {
-  if (!r) return 0;
-  let v = Math.floor((amount * r.bps + 5000) / 10000) + r.fixed;
-  if (r.cap) v = Math.min(v, r.cap);
-  return Math.max(0, Math.min(v, amount));
-};
-
 /** Take a payment for an invoice: a card read out over the phone, the card reader, or money received another way. */
 export function TakePaymentDialog({
   invoice,
-  fees,
   startAs = "offline",
   cardsOn = true,
   onClose,
@@ -32,7 +24,6 @@ export function TakePaymentDialog({
   onInvoiceChanged,
 }: {
   invoice: Invoice;
-  fees: Record<string, Rate> | undefined;
   /** Check and cash come first. Card is used when the trainer taps Charge a card. */
   startAs?: "keyed" | "offline";
   /** False until this barn finishes payments setup. Card choices stay off then. */
@@ -62,7 +53,6 @@ export function TakePaymentDialog({
   const shownQuote = useRef<PayQuote | null>(null);
   // The simulated reader is the test processor's; a real reader pairs through the processor's own kit (not built yet).
   const readerAvailable = processor.provider === "test";
-  const fee = how === "offline" ? 0 : feeOf(fees?.[how], live.due);
   const chargeTotal = feeQuoteActive(quote) && quote ? quote.totalCents : live.due;
 
   async function refreshChangedInvoice() {
@@ -262,7 +252,6 @@ export function TakePaymentDialog({
           <p className="bl-hint">
             The cardholder is authorizing {money(chargeTotal)}
             {feeQuoteActive(quote) && quote ? ` (${money(quote.invoiceCents)} invoice + ${money(quote.cardFeeCents)} card processing fee)` : ""}.
-            Stayblz fee {fees?.[how] ? `(${percent(fees[how].bps)}${fees[how].fixed ? ` + ${money(fees[how].fixed)}` : ""})` : ""}: {money(fee)} · you get {money(live.due - fee)}.
           </p>
         )}
         {error && <p className="bl-error" role="alert">{error}</p>}
@@ -287,7 +276,7 @@ const REASONS = [
   ["other", "Other"],
 ] as const;
 
-/** Refund all or part of a payment. Card/bank money goes back to the client; Stayblz's fee isn't returned. */
+/** Refund all or part of a payment. Card/bank money goes back to the client; the processing fee isn't returned. */
 export function RefundDialog({
   payment,
   refund,
@@ -361,8 +350,8 @@ export function RefundDialog({
           {payment.channel === "offline"
             ? "This only records that you gave money back outside Stayblz."
             : chargedFee
-              ? `The client was charged ${money(payment.amount)}, including a ${money(chargedFee.fee)} card fee on the ${money(chargedFee.invoiceAmount)} invoice. Refunds go back to the card or bank. It comes out of your balance; Stayblz's fee isn't returned. This can't be undone.`
-              : "The money goes back to the client's card or bank in a few days. It comes out of your balance; Stayblz's fee isn't returned. This can't be undone."}
+              ? `The client was charged ${money(payment.amount)}, including a ${money(chargedFee.fee)} card fee on the ${money(chargedFee.invoiceAmount)} invoice. The money goes back to the client's card or bank in a few days. It comes out of your balance; the processing fee isn't returned. This can't be undone.`
+              : "The money goes back to the client's card or bank in a few days. It comes out of your balance; the processing fee isn't returned. This can't be undone."}
         </p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="dlg-actions">
