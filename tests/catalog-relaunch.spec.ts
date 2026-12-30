@@ -345,7 +345,7 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(ok.locator(".sc-title")).toHaveCSS("text-align", "center");
     const prov = ok.locator(".sc-section-prov").first();
     await expect(prov).toBeVisible();
-    await expect(prov.locator("a")).toHaveCount(0);
+    await expect(prov.locator("a")).toHaveCount(1);
     const sources = await ok.locator("#catalog-sources").innerText();
     expect(sources).toContain("Dec 9, 2026");
     expect(sources).not.toContain("Dec 14");
@@ -377,7 +377,7 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(plain.locator(".sc-built-block strong, .sc-hang strong, .sc-foal strong")).toHaveCount(0);
     const noteWeight = await plain.locator(".sc-sheet-note").evaluate((el) => Number(getComputedStyle(el).fontWeight));
     expect(noteWeight).toBeLessThan(700);
-    await expect(plain.locator(".sc-official a")).toHaveCount(0);
+    await expect(plain.locator(".sc-official a")).toHaveCount(1);
     await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
     await expect(plain.getByText("HANSEN").first()).toBeVisible();
     await expect(plain.getByRole("heading", { name: "Sources" })).toBeVisible();
@@ -389,8 +389,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(blocked).toHaveAttribute("data-status", "blocked");
     await expect(blocked.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
     await expect(blocked.getByText("Two catalogs disagree on this page. See the official catalog.")).toBeVisible();
-    await expect(blocked.getByRole("link", { name: "December Digital · Hip 659" })).toHaveCount(0);
-    await expect(blocked.getByRole("link", { name: "Other sale · Hip 2" })).toHaveCount(0);
+    await expect(blocked.getByRole("link", { name: "December Digital · Hip 659" })).toBeVisible();
+    await expect(blocked.getByRole("link", { name: "Other sale · Hip 2" })).toBeVisible();
     await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
     await expect(blocked.locator(".sc-ped")).toHaveCount(0);
     await expect(blocked.getByText("HANSEN")).toHaveCount(0);
@@ -424,7 +424,7 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(printed).toBeVisible();
   await expect(printed.getByText("current as of December 9, 2026")).toBeVisible();
   await expect(printed.getByText("Anonymity, 1st dam, December Digital, Hip 659")).toBeVisible();
-  await expect(printed.getByRole("link")).toHaveCount(0);
+  await expect(printed.getByRole("link")).toHaveCount(1);
   await page.emulateMedia({ media: "screen" });
 
   for (const width of widths) {
@@ -494,7 +494,8 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Hip 12" })).toBeVisible();
   await expect(page.getByText("Dash For Cash x Easy Date")).toBeVisible();
   await expect(page.getByText("Heritage Place")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Official catalog" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Official catalog" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Heritage Place" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Fasig-Tipton" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");

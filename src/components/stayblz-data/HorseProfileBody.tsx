@@ -23,6 +23,7 @@ import { Table, clock } from "./formfavUi";
 import { morningLineLabel } from "./runnerSheet";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
 import HorseCatalogLink from "../../share/HorseCatalogLink";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import "./horse-profile.css";
 
 export type { HorseCardFacts };
@@ -312,13 +313,13 @@ export default function HorseProfileBody({
               ))}
           </ul>
         ) : (
-          <p className="hp-note">{loading ? "Checking entries…" : "No upcoming entry on file"}</p>
+          loading ? <StayblzBriefLoader compact compactLabel="Checking entries…" /> : <p className="hp-note">No upcoming entry on file</p>
         )}
       </section>
 
       <section className="hp-section" aria-labelledby="hp-history">
         <h3 id="hp-history">Race history</h3>
-        {loading && !history ? <p className="hp-note" role="status">Checking stored races…</p> : null}
+        {loading && !history ? <StayblzBriefLoader compact compactLabel="Checking stored races…" /> : null}
         {!loading && past.length === 0 ? <p className="hp-note">No past races on file yet.</p> : null}
         {past.length ? (
           <ol className="hp-races">
@@ -367,10 +368,17 @@ export default function HorseProfileBody({
       {windowStarts.length ? (
         <section className="hp-section" aria-labelledby="hp-window">
           <h3 id="hp-window">Starts and entries</h3>
-          <Table
-            head={["Date", "Track", "Race", "Fin", "Jockey", "Trainer"]}
-            rows={windowStarts.map((start, index) => windowRow(start, index, onRace))}
-          />
+          <ul className="hp-start-cards">
+            {windowStarts.map((start, index) => (
+              <StartCard key={`${start.date}-${start.slug}-${start.raceNumber}-${index}`} start={start} onRace={onRace} />
+            ))}
+          </ul>
+          <div className="hp-start-table">
+            <Table
+              head={["Date", "Track", "Race", "Fin", "Jockey", "Trainer"]}
+              rows={windowStarts.map((start, index) => windowRow(start, index, onRace))}
+            />
+          </div>
         </section>
       ) : null}
 
@@ -455,6 +463,37 @@ function EntryRow({
   );
 }
 
+function startFinish(start: HorseStart): string {
+  if (start.scratched) return "SCR";
+  if (start.status === "final") return start.position ? ordinal(start.position) : "—";
+  if (start.status === "abandoned") return "Off";
+  return "Entered";
+}
+
+function StartCard({ start, onRace }: { start: HorseStart; onRace: (where: RaceWhere) => void }) {
+  const where = whereOf(start);
+  const post = clock(start.startTime);
+  const finish = startFinish(start);
+  return (
+    <li className={`hp-start${start.scratched ? " is-scratched" : ""}`}>
+      <div className="hp-start-top">
+        <p className="hp-start-when">
+          {[start.date ? shortDay(start.date) : "", start.track ?? start.slug].filter(Boolean).join(" · ")}
+        </p>
+        <span className={`hp-start-fin${finish === "Entered" ? " is-entered" : ""}`}>{finish}</span>
+      </div>
+      {where ? (
+        <button type="button" className="cm-link hp-start-race" onClick={() => onRace(where)}>
+          R{start.raceNumber}
+          {post ? ` · ${post}` : ""}
+        </button>
+      ) : null}
+      {start.jockey ? <p>Jockey {start.jockey}</p> : null}
+      {start.trainer ? <p>Trainer {start.trainer}</p> : null}
+    </li>
+  );
+}
+
 function windowRow(start: HorseStart, index: number, onRace: (where: RaceWhere) => void) {
   const where = whereOf(start);
   return {
@@ -471,7 +510,7 @@ function windowRow(start: HorseStart, index: number, onRace: (where: RaceWhere) 
       ) : (
         "—"
       ),
-      start.scratched ? "SCR" : start.status === "final" ? (start.position ? ordinal(start.position) : "—") : start.status === "abandoned" ? "Off" : "Entered",
+      startFinish(start),
       start.jockey ?? "—",
       start.trainer ?? "—",
     ],

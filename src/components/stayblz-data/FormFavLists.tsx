@@ -423,7 +423,7 @@ export function HorseDialog({
   return (
     <DetailShell label={horse?.name ?? trimmed} onClose={onClose}>
       <div className="hp-modal-body">
-        {!horse && !error ? <p className="sd-muted" role="status">Loading {trimmed}…</p> : null}
+        {!horse && !error ? <StayblzBriefLoader compact compactLabel={`Loading ${trimmed}…`} /> : null}
         <HorseProfileBody name={trimmed} code={code} horse={horse} card={card} extra={extra} onRace={onRace} />
       </div>
     </DetailShell>

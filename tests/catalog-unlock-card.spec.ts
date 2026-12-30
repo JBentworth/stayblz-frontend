@@ -76,6 +76,50 @@ async function mock(page: Page, mode: "free" | "pay" | "fail") {
   });
 }
 
+test("with the paywall off, a catalog hip opens free with the official link", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("stayblz.theme", "light");
+    localStorage.setItem("stayblz.session", "1");
+  });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") {
+      return json({ user: { id: ME, username: "jason", displayName: "Jason Berry", role: "member" }, passSeconds: 3600 });
+    }
+    if (path === "/api/features") return json({ catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false });
+    if (path === `/api/catalog-hips/${HIP}`) {
+      return json({
+        id: HIP, hip: "616", sire: "Dialed In", dam: "Reggae Queen", saleName: "December Digital Sale 2026", year: 2014, title: "Truge",
+        officialCatalogUrl: "https://digital.fasigtipton.com/sales/entry/8566/truge",
+      });
+    }
+    if (path === `/api/catalog-hips/${HIP}/page`) {
+      return json({
+        state: "page",
+        charged: false,
+        page: {
+          id: HIP, hip: "616", title: "Truge", saleName: "December Digital Sale 2026",
+          consignor: "Greenfield Farms, Agent III",
+          officialCatalogUrl: "https://digital.fasigtipton.com/sales/entry/8566/truge",
+          sireParagraph: "By DIALED IN.", dams: [],
+          pedigree: { subject: "Truge", sire: { name: "Dialed In" }, dam: { name: "Reggae Queen" } },
+        },
+      });
+    }
+    if (path === "/api/workspaces") return json({ stables: [] });
+    if (path === "/api/updates") return json({ updates: [], pinned: [], hasMore: false });
+    if (path.startsWith("/api/messages")) return json({ conversations: [], personal: 0, alerts: [], alertsUnread: 0 });
+    return json({});
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/auction/catalog/hip/${HIP}`);
+  await expect(page.getByRole("heading", { name: "Truge" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Unlock|Buy/ })).toHaveCount(0);
+  await expect(page.getByText("Buy this catalog page")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Official catalog|Source/ }).first()).toBeVisible();
+});
+
 test("a free catalog page opens without a purchase card", async ({ page }) => {
   await mock(page, "free");
   await page.setViewportSize({ width: 390, height: 844 });

@@ -254,7 +254,8 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/auction/catalog/hip/${HIP}?horse=${HORSE}`);
   await expect(page.getByRole("heading", { name: "This catalog page didn't open" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Official catalog" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Official catalog" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Source" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
@@ -316,7 +317,8 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   script.pageMiss = true;
   await page.getByRole("button", { name: "Pay $15.89" }).click();
   await expect(page.getByText("No charge. This catalog page didn't open.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Official catalog" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Official catalog" })).toBeVisible();
   await fullPageShot(page, "catalog-lookup-not-found-390.png");
   await page.setViewportSize({ width: 1280, height: 900 });
   await fullPageShot(page, "catalog-lookup-not-found-1280.png");

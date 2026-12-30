@@ -296,26 +296,26 @@ export default function CatalogLookupPage() {
       )}
 
       {waited === "long" && (phase === "loading" || phase === "finding") && (
-        <CatalogGiveUp message="This catalog page is taking too long to open." onRetry={() => setAttempt((n) => n + 1)} />
+        <CatalogGiveUp message="This catalog page is taking too long to open." officialUrl={hip?.officialCatalogUrl || ""} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "failed" && failure.withheld && <HipOnFile hip={hip} />}
+      {phase === "failed" && failure.withheld && <HipOnFile hip={hip} onRetry={() => setAttempt((n) => n + 1)} />}
 
       {phase === "failed" && !failure.withheld && (
-        <CatalogGiveUp message={failure.message || "This catalog page didn't open."} onRetry={() => setAttempt((n) => n + 1)} />
+        <CatalogGiveUp message={failure.message || "This catalog page didn't open."} officialUrl={failure.officialUrl || hip?.officialCatalogUrl || ""} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "ready" && built && <StayblzCatalogSheet built={built} sire={hip?.sire || ""} dam={hip?.dam || ""} links={false} />}
+      {phase === "ready" && built && <StayblzCatalogSheet built={built} sire={hip?.sire || ""} dam={hip?.dam || ""} />}
 
       {phase === "ready" && page && (
         <>
-          {kept && (
+          {kept && flags.catalogPaywall && (
             <section className="sc-kept gx-glass" aria-label="My purchases">
               <h2>My purchases</h2>
               <p>Yours to keep. {page.saleName} · Hip {page.hip}</p>
             </section>
           )}
-          <SaleCatalogSheet page={page} example={false} onShare={() => undefined} links={false} />
+          <SaleCatalogSheet page={page} example={false} onShare={() => undefined} />
         </>
       )}
 
@@ -341,7 +341,7 @@ export default function CatalogLookupPage() {
   );
 }
 
-function HipOnFile({ hip }: { hip: CatalogSuggestion | null }) {
+function HipOnFile({ hip, onRetry }: { hip: CatalogSuggestion | null; onRetry: () => void }) {
   const title = hip?.horseName || (hip?.hip && hip.hip !== "—" ? `Hip ${hip.hip}` : "Catalog page");
   const where = [hip?.saleName, hip?.year].filter(Boolean).join(" · ");
   return (
@@ -354,6 +354,10 @@ function HipOnFile({ hip }: { hip: CatalogSuggestion | null }) {
         {hip?.hip && hip.hip !== "—" ? <p><strong>Hip {hip.hip}</strong></p> : null}
         {where ? <p>{where}</p> : null}
         {!hip && <p>This catalog page is not on file yet.</p>}
+        {hip?.officialCatalogUrl ? (
+          <p><a className="sc-hit" href={hip.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a></p>
+        ) : null}
+        <button type="button" className="sc-tap" onClick={onRetry}>Try again</button>
       </div>
     </section>
   );
