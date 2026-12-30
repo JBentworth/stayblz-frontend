@@ -17,6 +17,7 @@ const omahaBeach = {
   dam: "Blenheim Palace",
   foalingYear: 2022,
   matchReason: "sire_dam",
+  identity: "exact",
   officialCatalogUrl: "https://www.fasigtipton.com/catalogs/2023/1023/155.pdf",
 };
 
@@ -39,7 +40,25 @@ test("an index hit with an empty catalog page id is kept and opens that hip", as
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: profile } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
-    if (path.includes("/catalog-pages")) return route.fulfill({ json: { pages: [], suggested: [] } });
+    if (path.includes("/catalog-pages")) {
+      return route.fulfill({
+        json: {
+          pages: [],
+          suggestions: [{
+            hipIndexId: HIP,
+            identity: "exact",
+            status: "confirmed",
+            name: omahaBeach.displayName,
+            hip: omahaBeach.hip,
+            sale: omahaBeach.sale,
+            sire: omahaBeach.sire,
+            dam: omahaBeach.dam,
+            foalingYear: omahaBeach.foalingYear,
+            officialUrl: omahaBeach.officialCatalogUrl,
+          }],
+        },
+      });
+    }
     if (path.includes("/sales-history")) return route.fulfill({ json: { rows: [] } });
     if (path === "/api/search/catalog") return route.fulfill({ json: { q: "Omaha Beach", results: [omahaBeach], suggestions: [] } });
     if (path === `/api/catalog-hips/${HIP}`) {
@@ -74,7 +93,7 @@ test("an index hit with an empty catalog page id is kept and opens that hip", as
   await expect(catalog.getByText("Hip 155")).toBeVisible();
   await expect(catalog.getByText("Omaha Beach x Blenheim Palace").first()).toBeVisible();
   const link = catalog.getByRole("link", { name: "Open catalog page" });
-  await expect(link).toHaveAttribute("href", `/auction/catalog/hip/${HIP}`);
+  await expect(link).toHaveAttribute("href", `/auction/catalog/hip/${HIP}?horse=${HORSE}`);
   await link.click();
   await expect(page.getByText("Dark Bay or Brown Filly")).toBeVisible();
   await expect(page.getByRole("heading", { name: "We couldn't open this catalog page" })).toHaveCount(0);

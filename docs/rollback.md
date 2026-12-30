@@ -1,8 +1,20 @@
 # New member notifications
 
-Before merge, main was `0a041713`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
+Before merge, main was `39ca8370`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
 
-Rollback SHA: `0a041713`.
+Rollback SHA: `39ca8370`.
+
+# Generated catalog pages and live horse-page fixes
+
+Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. A missing flag stays off. A thin page stays hidden. The Shanghai Tariff recreation follows the printed Hip 2746 PDF. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.
+
+Rollback SHA: 8431f81e.
+
+# Confirmed sale catalogs only
+
+Horse profiles, My Horses, and search now show a sale catalog only when the server already confirmed a page. Reverting restores live profile lookup, the **Checking sale catalogs…** spinner, and possible-match cards. Catalog search misses go back to **Nothing matched**.
+
+Rollback SHA: 8431f81e.
 
 # App Store readiness
 

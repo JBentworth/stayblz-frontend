@@ -106,6 +106,8 @@ export type FeatureFlags = {
   smsSelfServeNumbers: boolean;
   /** New-member notifications, the New on Stayblz list, and the New members setting. Off unless /api/features says newMemberNotifications. */
   newMemberNotifications: boolean;
+  /** Ready generated sale-book catalog pages. A missing key stays off. */
+  generatedCatalogPages: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -164,6 +166,7 @@ const OFF: FeatureFlags = {
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
   newMemberNotifications: false,
+  generatedCatalogPages: false,
 };
 
 function flagOn(value: unknown) {

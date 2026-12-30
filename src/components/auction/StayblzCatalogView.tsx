@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { api } from "../../api";
 import { useAuth } from "../../auth";
 import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import Brand from "../Brand";
@@ -581,6 +582,7 @@ export default function StayblzCatalogRoute() {
           sire={params.get("sire") || ""}
           dam={params.get("dam") || ""}
           year={params.get("year") || ""}
+          horseId={horseId}
           signedIn={!!user}
           from={from}
         />
@@ -604,11 +606,20 @@ export default function StayblzCatalogRoute() {
   );
 }
 
+function confirmedPaywallHit(hits: CatalogSearchHit[], year: string): CatalogSearchHit | null {
+  const confirmed = hits.filter((hit) => hit.identity === "exact");
+  const pool = confirmed.length ? confirmed : hits;
+  const yearHits = year ? pool.filter((hit) => !hit.foalingYear || hit.foalingYear === year || hit.saleDate.startsWith(year)) : pool;
+  const ranked = [...(yearHits.length ? yearHits : pool)].sort((a, b) => (b.saleDate || "").localeCompare(a.saleDate || ""));
+  return ranked[0] ?? null;
+}
+
 function CatalogPaywallCard({
   name,
   sire,
   dam,
   year,
+  horseId,
   signedIn,
   from,
 }: {
@@ -616,6 +627,7 @@ function CatalogPaywallCard({
   sire: string;
   dam: string;
   year: string;
+  horseId: string;
   signedIn: boolean;
   from: string;
 }) {
@@ -625,16 +637,47 @@ function CatalogPaywallCard({
   useEffect(() => {
     const controller = new AbortController();
     setLooking(true);
-    void followCatalogSearch({ name, sire, dam, year }, controller.signal, (found) => {
-      if (controller.signal.aborted) return;
-      if (found.resolveStatus === "pending") return;
-      setHit(found.results[0] ?? null);
-      setLooking(false);
-    }).catch(() => {
+    void (async () => {
+      let confirmed: CatalogSearchHit | null = null;
+      if (horseId) {
+        try {
+          const body = await api.get<unknown>(`/api/community/horses/${encodeURIComponent(horseId)}`, { signal: controller.signal });
+          const horse = body && typeof body === "object" ? (body as { horse?: Record<string, unknown> }).horse : null;
+          const catalog = horse?.catalog && typeof horse.catalog === "object" ? horse.catalog as Record<string, unknown> : null;
+          const sale = typeof catalog?.sale === "string" ? catalog.sale : "";
+          const hip = catalog?.hip != null ? String(catalog.hip) : "";
+          if (sale || hip) {
+            confirmed = {
+              catalogPageId: "",
+              horseId,
+              displayName: name,
+              hip: hip || "—",
+              sale,
+              saleDate: "",
+              sire,
+              dam,
+              matchReason: "name",
+              source: "stayblz",
+              identity: "exact",
+            };
+          }
+        } catch {
+          /* The search match below is the fallback when the horse page is not readable. */
+        }
+      }
+      await followCatalogSearch({ name, sire, dam, year }, controller.signal, (found) => {
+        if (controller.signal.aborted) return;
+        if (found.resolveStatus === "pending") return;
+        const searched = confirmedPaywallHit(found.results, year);
+        if (confirmed && searched && confirmed.hip !== "—" && searched.hip === confirmed.hip) setHit({ ...searched, sale: confirmed.sale || searched.sale, hip: confirmed.hip });
+        else setHit(confirmed ?? searched);
+        setLooking(false);
+      });
+    })().catch(() => {
       if (!controller.signal.aborted) setLooking(false);
     });
     return () => controller.abort();
-  }, [name, sire, dam, year]);
+  }, [name, sire, dam, year, horseId]);
 
   const sale = hit?.sale || "";
   const hip = hit?.hip && hit.hip !== "—" ? hit.hip : "";
