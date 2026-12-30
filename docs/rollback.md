@@ -4,6 +4,12 @@ Before merge, the already-paid branch was 51298153. After a squash-merge, git re
 
 Rollback SHA: 512981531f7f4f1b16bc2003ab69971bf83646db.
 
+# Reproduction client mare in place
+
+Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
 # Foaling Billing already-paid days
 
 Before merge, main was c39874aa. After a squash-merge, git revert `<squash-sha>` restores Foaling Billing without **Already paid through…**, without the check-in paid-through question, and with Bill Days always posting today. Cards stop showing **Paid through** or **Billed through**. Older backends that omit `canSettle` already hide the settle controls. No frontend schema change. Companion backend is stayblz-backend PR #504.
