@@ -9,11 +9,12 @@ import { useStableApi, useWorkspace } from "../workspace";
 import type { InventoryItem } from "../types";
 import { inventoryVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import { inventoryLinkLabel } from "../inventory/inventoryLinkLabel";
+import { barnStatusTone, extraBarnStatusFilters, matchesBarnStatusFilter } from "../inventory/barnHorseStatus";
 import "../components/community/community-glass.css";
 import "../components/stable-glass.css";
 import "../inventory/link-my-horses.css";
 
-type Filter = "all" | "active" | "retired" | "client" | "stable";
+type Filter = string;
 
 const FILTER_KEY = "stayblz.inventory.filter";
 
@@ -47,14 +48,7 @@ const SEX: Record<string, HorseSex> = {
 };
 
 function toneOf(status: string): HorseStatus {
-  const key = status.trim().toLowerCase();
-  if (key === "in training" || key === "training") return "training";
-  if (key === "resting") return "resting";
-  if (key === "injured") return "injured";
-  if (key === "retired") return "retired";
-  if (key === "for sale" || key === "for_sale") return "for_sale";
-  if (key === "breeding") return "breeding";
-  return "racing";
+  return barnStatusTone(status);
 }
 
 function asHorse(item: InventoryItem): Horse {
@@ -107,7 +101,8 @@ export default function InventoryCards({
   const [query, setQuery] = useState("");
   const [params, setParams] = useSearchParams();
   const requested = params.get("filter");
-  const filter: Filter = FILTERS.some((item) => item.id === requested) ? (requested as Filter) : "all";
+  const filterChoices = [...FILTERS, ...extraBarnStatusFilters(items ?? [])];
+  const filter: Filter = filterChoices.some((item) => item.id === requested) ? (requested as Filter) : "all";
   const [editing, setEditing] = useState<InventoryItem | "new" | null>(null);
   const canEdit = stable?.role === "owner" || stable?.role === "manager";
 
@@ -153,8 +148,7 @@ export default function InventoryCards({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (items ?? []).filter((item) => {
-      if (filter === "active" && item.status.trim().toLowerCase() !== "active") return false;
-      if (filter === "retired" && item.status.trim().toLowerCase() !== "retired") return false;
+      if (!matchesBarnStatusFilter(item.status, filter)) return false;
       if (filter === "client" && item.ownership !== "client") return false;
       if (filter === "stable" && item.ownership === "client") return false;
       if (!q) return true;
@@ -203,7 +197,7 @@ export default function InventoryCards({
       </div>
       {linkNotice ? <p className="inv-link-notice" role="status">{linkNotice}</p> : null}
       <div className="sg-filter-row" role="group" aria-label="Filter horses">
-        {FILTERS.map((item) => (
+        {filterChoices.map((item) => (
           <button key={item.id} type="button" className="sg-filter-chip" aria-pressed={filter === item.id} onClick={() => choose(item.id)}>
             {item.label}
           </button>

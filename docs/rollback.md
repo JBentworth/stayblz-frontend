@@ -6,6 +6,12 @@ The #535 revert also restores the pay link note that treated a missing overview 
 
 The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.
 
+# Barn horse custom statuses
+
+Before merge, main was b12b1896. After a squash-merge, git revert <squash-sha> restores the Add a horse and Edit horse Status list to Active, In training, Resting, For sale, and Retired, with no Breeding option and no way to add a barn status. Horses cards lose the extra status filter chips. Tracking statuses stay unchanged. No schema, flag, or production data change.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
 # Barn Office invoice email
 
 Before merge, main was 805d7259814ba836d623201f1a80612522e847f2. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Email invoice, Email reminder, or Resend receipt, and restores Collections send without a confirm step or `confirm: true`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #489.

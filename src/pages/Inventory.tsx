@@ -16,6 +16,7 @@ import { fmtDay } from "../appTime";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
 import { inventoryLinkLabel } from "../inventory/inventoryLinkLabel";
+import { barnStatusChip } from "../inventory/barnHorseStatus";
 import "../inventory/link-my-horses.css";
 
 type Whose = "all" | "stable" | "client";
@@ -25,16 +26,7 @@ const isTeamClient = (i: InventoryItem) => isClient(i) && !!i.clientUserId;
 const photoOf = (i: InventoryItem) => (i.photoVersion ? stablePhotoUrl(i.id, i.photoVersion) : null);
 
 function statusChip(status: string): string {
-  switch (status) {
-    case "Active":
-    case "In training":
-      return "chip green";
-    case "Resting":
-    case "For sale":
-      return "chip amber";
-    default:
-      return "chip grey";
-  }
+  return barnStatusChip(status);
 }
 
 const usd = new Intl.NumberFormat("en-US", {
