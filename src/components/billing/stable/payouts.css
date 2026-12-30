@@ -190,16 +190,9 @@
 }
 @media (min-width: 901px) {
   .bl-payout-break,
+  .bl-payout-covered,
   .bl-payout-row {
     max-width: calc(100% - 72px);
-  }
-  .bl-payout-row:has(.bl-payout-covered) {
-    max-width: none;
-  }
-  .bl-payout-covered,
-  .bl-payout-covered .bl-payout-break {
-    width: 100%;
-    max-width: none;
   }
 }
 @media (max-width: 420px) {
