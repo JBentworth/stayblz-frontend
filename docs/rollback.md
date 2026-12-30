@@ -1,8 +1,12 @@
 # Horsemen's Hub and groups
 
-Before merge, main was `8431f81e`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migration `202701070007`. No frontend schema.
+Before merge, main was `0a041713`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migration `202701070007`. No frontend schema.
 
-Rollback SHA: `8431f81e`.
+Rollback SHA: `0a041713`.
+
+# App Store readiness
+
+Before merge, this branch started from account-deletion commit `fc5525fa`. After a squash-merge, git revert `<squash-sha>` removes Sign in with Apple, Apple purchase buttons, Report controls, `/admin/reports`, the privacy manifest, and the listing draft. Website Stripe checkout is unchanged. Companion backend is stayblz-backend branch `cursor/ios-app-store-ready-8d2d`.
 
 # Catalog paywall unlock card
 
@@ -35,7 +39,6 @@ This branch includes the #502 move. After a squash-merge, git revert <squash-sha
 Before this change, main was 5fc448ce. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
 
 Rollback SHA: 5fc448ce8ab5a2df44d929b5397385bfc3346b98.
-
 
 # Jameson product-feedback assistant
 

@@ -8,6 +8,62 @@ export interface ComplianceSection {
   paragraphs: string[];
 }
 
+/** Signed-in deletion copy. Used on /delete-account only when `accountDeletion` is on. */
+export const deleteAccountInApp: ComplianceSection[] = [
+  {
+    id: "who",
+    heading: "Who this page is for",
+    paragraphs: [
+      "This page is for Stayblz, the racing ledger at https://stayblz-app.com, operated by Stayblz LLC. It explains how to delete a Stayblz account and the personal data associated with that account.",
+      "You can read this page without signing in. Google Play and the Apple App Store use it as the public account-deletion page for the Stayblz app. Only the signed-in account owner can start deletion of that account.",
+    ],
+  },
+  {
+    id: "how-to-request",
+    heading: "How to delete your account",
+    paragraphs: [
+      "Sign in to Stayblz, open Account, then Delete account. Review what will be deleted and what is kept, type DELETE, and confirm with your current password or a sign-in from the last 15 minutes. Google sign-in and passkey users who do not use a password can sign in again and finish deletion within 15 minutes.",
+      "Deletion finishes in that same request. There is no 30-day wait for the signed-in path. After deletion you are signed out, and signing in again with that account fails.",
+      "If you cannot sign in, including a suspended account, email Stayblz LLC at jason@stayblz.com from the email address registered on that Stayblz account. Use a subject such as “Delete my Stayblz account”. A superadmin account cannot be deleted from the app.",
+    ],
+  },
+  {
+    id: "what-we-delete",
+    heading: "What we delete",
+    paragraphs: [
+      "Stayblz LLC deletes or anonymizes the personal data tied to that account, including: the profile (name, email, phone, country, city, organisation, bio, racing and community roles, marketing opt-in, and avatar); Google link and passkeys; follows, watchlist, racing notes and preferences, push tokens, notification settings, and blocks; and every session.",
+      "Horses that belong only to this account, with no accepted co-owner and no pending or active caretaker, are removed with their own records. Marketplace listings stay, with the seller shown as Deleted user. Chat messages stay in the other person's thread. The sender label becomes Deleted user. The message text is kept because the other person already received it.",
+    ],
+  },
+  {
+    id: "what-we-keep",
+    heading: "What we keep",
+    paragraphs: [
+      "Stayblz LLC keeps billing, invoices, payments, refunds, payouts, ledger, and tax records. Invoice snapshots stay. Saved payment-method holder names are cleared and the methods are marked removed. Account activity logs stay, with the closed account id on those rows.",
+      "Shared barns, partnerships, horses with a co-owner, and horses in someone else's care stay. Other people's messages, posts that others commented on, and care records on a kept horse also stay. If this person is the only owner of a barn that still has other active members, Stayblz hands the barn to a remaining manager, or to a remaining member if there is no manager.",
+    ],
+  },
+  {
+    id: "timeframe",
+    heading: "How long deletion takes",
+    paragraphs: [
+      "Signed-in deletion finishes in the same request. Active, trialing, past-due, and incomplete Stayblz plans are canceled immediately so the closed account is not charged again.",
+      "If a payment is still pending or processing, or a barn payout is still in progress, deletion waits until that finishes. If a shared barn has other members but none can take ownership, deletion stops and asks the person to hand the barn over first.",
+    ],
+  },
+  {
+    id: "related",
+    heading: "Privacy, terms and help",
+    paragraphs: [
+      "How Stayblz LLC handles personal data is in the Privacy Notice. The rules for using Stayblz are in the Terms of Service. Short answers about accounts are in Help & FAQ. For any other question, email jason@stayblz.com or open the Support page.",
+    ],
+  },
+];
+
+export function deleteAccountSections(accountDeletion: boolean): ComplianceSection[] {
+  return accountDeletion ? deleteAccountInApp : deleteAccount;
+}
+
 export const deleteAccount: ComplianceSection[] = [
   {
     id: "who",

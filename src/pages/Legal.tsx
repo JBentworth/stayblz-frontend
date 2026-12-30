@@ -7,6 +7,7 @@ import PublicFooter from "../components/PublicFooter";
 import BackButton from "../components/ui/BackButton";
 import LegalDocs, { legalDocs, type LegalKind } from "../components/legal/LegalDocs";
 import { TERMS_UPDATED } from "../content/legal";
+import { useFeatures } from "../features/flags";
 import "./landing.css";
 import "./faq.css";
 import "./legal.css";
@@ -21,7 +22,8 @@ const titles: Record<LegalKind, string> = {
 export default function Legal({ kind }: { kind: LegalKind }) {
   const pageRef = usePublicMotion();
   const { user } = useAuth();
-  const docs = legalDocs(kind);
+  const flags = useFeatures();
+  const docs = legalDocs(kind, flags.accountDeletion);
   const title = titles[kind];
   // In-app links like /terms#marketplace (Marketplace rules) open at that section, not the top of the page.
   const { hash } = useLocation();
