@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { useFeatureGate } from "../features/flags";
 import { horsemenApi, type GroupPage } from "../horsemen/api";
 import { HorsemenGate, Segmented, groupStatus } from "../horsemen/ui";
+import Modal from "../components/Modal";
+import DialogHead from "../components/ui/DialogHead";
 import PageLoading from "../components/ui/PageLoading";
 import "../horsemen/horsemen.css";
 
@@ -14,6 +16,7 @@ export default function HorsemenGroup() {
   const [post, setPost] = useState("");
   const [tab, setTab] = useState<"notes" | "members" | "meetings" | "dues">("notes");
   const [announce, setAnnounce] = useState("");
+  const [announceOpen, setAnnounceOpen] = useState(false);
   const [callError, setCallError] = useState("");
 
   const load = () => {
@@ -53,7 +56,9 @@ export default function HorsemenGroup() {
               <p className="hh-lead">{group.about || group.description || "A horsemen's group."}</p>
               {group.kind === "association" && (group.contactEmail || group.contactPhone || group.website) && (
                 <p className="hh-contact">
-                  {[group.contactEmail, group.contactPhone, group.website].filter(Boolean).map((item) => <span key={item}>{item}</span>)}
+                  {group.contactEmail && <a href={`mailto:${group.contactEmail}`}><MailIcon />{group.contactEmail}</a>}
+                  {group.contactPhone && <a href={`tel:${group.contactPhone}`}><PhoneIcon />{group.contactPhone}</a>}
+                  {websiteHref(group.website) && <a href={websiteHref(group.website)} target="_blank" rel="noreferrer"><LinkIcon />{group.website}</a>}
                 </p>
               )}
               <p className="hh-muted">{[group.region, group.track, `${group.memberCount} members`].filter(Boolean).join(" · ")}</p>
@@ -81,7 +86,7 @@ export default function HorsemenGroup() {
                   <button type="button" className="btn btn-quiet" onClick={() => horsemenApi.leave(id).then(load)}>Leave group</button>
                 )}
               </div>
-              {member && group.conversationId && <p className="hh-muted" style={{ marginTop: 8 }}>Chat opens in Stayblz Chat. A video call uses Stayblz Paddock and holds up to 12 people.</p>}
+              {member && group.conversationId && <p className="hh-muted" style={{ marginTop: 8 }}>Chat opens in Stayblz Chat. A video call uses Stayblz Paddock. Up to 12 on camera.</p>}
               {callError && <p className="hh-error">{callError}</p>}
               {(page.announcements ?? []).length > 0 && (
                 <div className="hh-list" style={{ marginTop: 14 }}>
@@ -89,7 +94,7 @@ export default function HorsemenGroup() {
                     <article className="hh-announce" key={item.id}>
                       <strong>Announcement</strong>
                       <p>{item.body}</p>
-                      <span className="hh-meta">{item.authorName}</span>
+                      <span className="hh-meta">{item.authorName} · {dayLabel(item.createdAt)}</span>
                     </article>
                   ))}
                 </div>
@@ -127,29 +132,33 @@ export default function HorsemenGroup() {
                 />
 
                 {tab === "notes" && manager && group.kind === "association" && (
-                  <form className="hh-card gx-glass hh-form" onSubmit={(event: FormEvent) => {
-                    event.preventDefault();
-                    horsemenApi.announce(id, announce).then(() => { setAnnounce(""); load(); });
-                  }}>
-                    <h2>Announcement</h2>
-                    <label className="hh-field">Message<textarea value={announce} onChange={(event) => setAnnounce(event.target.value)} rows={3} maxLength={2000} /></label>
-                    <button type="submit" className="btn btn-quiet">Post announcement</button>
-                  </form>
+                  <div className="hh-actions">
+                    <button type="button" className="btn btn-quiet" onClick={() => setAnnounceOpen(true)}>New announcement</button>
+                  </div>
                 )}
 
                 {tab === "dues" && page.dues && (
                   <section className="hh-card gx-glass">
                     <h2>Dues</h2>
-                    <p className="hh-lead">{page.dues.amountCents == null ? "No dues amount is set." : `${money(page.dues.amountCents)} ${page.dues.interval === "monthly" ? "each month" : "each year"}`}</p>
-                    <p className="hh-muted">{page.dues.paid ? "You are marked paid for this period." : "You are not marked paid for this period."}</p>
+                    <p className="hh-lead">{duesSummary(page.dues)}</p>
                     <p className="hh-muted">{page.dues.onlinePayNote}</p>
                     {page.dues.members && (
                       <div className="hh-list" style={{ marginTop: 12 }}>
                         {page.dues.members.map((person) => (
-                          <label className="hh-switch-row" key={person.id}>
-                            <span>{person.name}</span>
-                            <input type="checkbox" checked={person.paid} onChange={(event) => horsemenApi.markDues(id, person.id, event.target.checked).then(load)} />
-                          </label>
+                          <div className="hh-dues-row" key={person.id}>
+                            <div>
+                              <strong>{person.name}</strong>
+                              <span className="hh-meta">{person.amountCents == null ? "No amount set" : money(person.amountCents)}</span>
+                            </div>
+                            <span className={`hh-status ${person.status === "paid" ? "is-joined" : person.status === "overdue" ? "is-waiting" : "is-private"}`}>
+                              {duesChip(person)}
+                            </span>
+                            {manager && (
+                              <button type="button" className="btn btn-quiet" onClick={() => horsemenApi.markDues(id, person.id, !person.paid).then(load)}>
+                                {person.paid ? "Undo" : "Mark paid"}
+                              </button>
+                            )}
+                          </div>
                         ))}
                       </div>
                     )}
@@ -256,6 +265,18 @@ export default function HorsemenGroup() {
                 )}
               </>
             )}
+            {announceOpen && (
+              <Modal label="New announcement" onClose={() => setAnnounceOpen(false)} className="modal-sm gx-layer">
+                <DialogHead kicker="Association" title="New announcement" onClose={() => setAnnounceOpen(false)} />
+                <form className="hh-form" onSubmit={(event: FormEvent) => {
+                  event.preventDefault();
+                  horsemenApi.announce(id, announce).then(() => { setAnnounce(""); setAnnounceOpen(false); load(); });
+                }}>
+                  <label className="hh-field">Message<textarea value={announce} onChange={(event) => setAnnounce(event.target.value)} rows={4} maxLength={2000} /></label>
+                  <button type="submit" className="btn btn-primary">Post announcement</button>
+                </form>
+              </Modal>
+            )}
           </>
         )}
       </div>
@@ -265,6 +286,55 @@ export default function HorsemenGroup() {
 
 function money(cents: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+}
+
+function shortMoney(cents: number) {
+  return cents % 100 === 0 ? `$${cents / 100}` : money(cents);
+}
+
+function dayLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date not set";
+  return date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+}
+
+function duesChip(person: { paid: boolean; paidAt?: string | null; status?: string }) {
+  if (person.paid || person.status === "paid") {
+    if (!person.paidAt) return "Paid";
+    const date = new Date(person.paidAt);
+    if (Number.isNaN(date.getTime())) return "Paid";
+    return `Paid ${date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+  }
+  if (person.status === "overdue") return "Overdue";
+  return "Unpaid";
+}
+
+function duesSummary(dues: NonNullable<GroupPage["dues"]>) {
+  if (dues.amountCents == null) return "No dues amount is set.";
+  const pace = dues.interval === "monthly" ? "month" : "year";
+  if (dues.memberCount == null || dues.paidCount == null || dues.outstandingCents == null) {
+    return `${shortMoney(dues.amountCents)}/${pace}`;
+  }
+  return `${shortMoney(dues.amountCents)}/${pace} · ${dues.paidCount} of ${dues.memberCount} paid · ${shortMoney(dues.outstandingCents)} outstanding`;
+}
+
+function websiteHref(value?: string) {
+  const text = (value ?? "").trim();
+  if (!text) return "";
+  if (/^https?:\/\//i.test(text)) return text;
+  return `https://${text}`;
+}
+
+function MailIcon() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>;
+}
+
+function PhoneIcon() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z" /></svg>;
+}
+
+function LinkIcon() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" /><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" /></svg>;
 }
 
 function whenLabel(value: string) {

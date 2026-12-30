@@ -5,7 +5,7 @@ import { useAuth } from "../../auth";
 import Brand from "../Brand";
 import BackButton from "../ui/BackButton";
 import { useDraft } from "../ui/useDraft";
-import { callStartKey, meetingLink, PADDOCK_NAME } from "./brand";
+import { callStartKey, MAX_PEOPLE, meetingLink, PADDOCK_NAME } from "./brand";
 import { PaddockCall, passKey, peerKey } from "./engine/call";
 import { isIOS } from "../../install/installState";
 import { canShareScreen, LocalMedia, problemText } from "./engine/media";
@@ -410,6 +410,7 @@ export default function GreenRoom({ code }: { code: string }) {
                   ? `${listNames(names, live.count)} ${live.count === 1 ? "is" : "are"} in the call.`
                   : `${live.count} ${live.count === 1 ? "person is" : "people are"} in the call.`}
               {live.full && <strong> The room is full right now.</strong>}
+              {" "}Up to {MAX_PEOPLE} on camera.
             </span>
           </p>
 

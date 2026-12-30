@@ -47,9 +47,15 @@ export type GroupPage = {
     interval: "annual" | "monthly" | null;
     period: string;
     paid: boolean;
+    paidAt?: string | null;
+    status?: "paid" | "unpaid" | "overdue";
+    dueOn?: string;
+    paidCount?: number;
+    memberCount?: number;
+    outstandingCents?: number;
     onlinePay: boolean;
     onlinePayNote: string;
-    members?: { id: string; name: string; paid: boolean }[];
+    members?: { id: string; name: string; paid: boolean; paidAt?: string | null; status?: "paid" | "unpaid" | "overdue"; amountCents?: number | null }[];
   } | null;
   polls: {
     id: string;

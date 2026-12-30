@@ -78,7 +78,7 @@ export default function InfoTab({ view, call }: { view: CallView; call: PaddockC
       <section className="pd-section">
         <h3>Good to know</h3>
         <ul className="pd-facts">
-          <li>Free. A room holds {view.maxPeople} people; video gets lighter as it fills so everyone keeps up.</li>
+          <li>Free. Up to {view.maxPeople} on camera. Video gets lighter as the room fills so everyone keeps up.</li>
           <li>Nothing is recorded. Chat disappears when the call ends.</li>
           <li>Presenting a browser tab can share its sound too: handy for watching a race replay together.</li>
           <li>People in the call can see each other's internet (IP) address, because the call is direct.</li>

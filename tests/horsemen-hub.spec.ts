@@ -101,10 +101,18 @@ async function mock(page: Page, hubOn: boolean) {
             amountCents: 7500,
             interval: "annual",
             period: "2026",
+            dueOn: "2026-01-31",
             paid: false,
+            status: "overdue",
+            paidCount: 1,
+            memberCount: 2,
+            outstandingCents: 7500,
             onlinePay: false,
             onlinePayNote: "Dues are recorded when an admin marks them paid. Online pay links are not set up for associations yet.",
-            members: [{ id: member.id, name: "Ada Owner", paid: false }, { id: "22222222-2222-4222-8222-222222222222", name: "Rita Rider", paid: true }],
+            members: [
+              { id: member.id, name: "Ada Owner", paid: false, status: "overdue", amountCents: 7500 },
+              { id: "22222222-2222-4222-8222-222222222222", name: "Rita Rider", paid: true, paidAt: "2026-12-12T18:00:00.000Z", status: "paid", amountCents: 7500 },
+            ],
           },
         },
       });
@@ -185,18 +193,25 @@ for (const theme of ["light", "dark"] as const) {
       await page.screenshot({ path: `${shots}/horsemen-groups-${theme}-${width}-v2.png` });
       await page.goto(`/horsemen/groups/${groupId}`);
       await expect(page.getByRole("heading", { name: "Mountain West HBPA." })).toBeVisible({ timeout: 20_000 });
-      await page.screenshot({ path: `${shots}/horsemen-group-${theme}-${width}-v3.png` });
+      await page.screenshot({ path: `${shots}/horsemen-group-${theme}-${width}-v6.png` });
+      await page.getByText("Who is pointing maidens at the August meet?").evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: `${shots}/horsemen-group-note-${theme}-${width}-v6.png` });
       await page.goto(`/horsemen/groups/${associationId}`);
       await expect(page.getByRole("heading", { name: "WABRA." })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByText("Annual meeting is in March.")).toBeVisible();
-      await expect(page.getByText("office@example.test")).toBeVisible();
-      await page.getByText("Annual meeting is in March.").evaluate((node) => node.scrollIntoView({ block: "center" }));
-      await page.screenshot({ path: `${shots}/horsemen-association-${theme}-${width}-v2.png` });
+      await expect(page.getByRole("link", { name: "office@example.test" })).toBeVisible();
+      await expect(page.getByText("Up to 12 on camera.")).toBeVisible();
+      await page.screenshot({ path: `${shots}/horsemen-association-${theme}-${width}-v6.png` });
+      await page.getByRole("button", { name: "New announcement" }).click();
+      await expect(page.getByRole("heading", { name: "New announcement" })).toBeVisible();
+      await page.screenshot({ path: `${shots}/horsemen-announce-${theme}-${width}-v6.png` });
+      await page.getByRole("button", { name: "Close" }).click();
       await page.getByRole("radio", { name: "Dues" }).click();
-      await expect(page.getByText("$75.00 each year")).toBeVisible();
-      await expect(page.getByText("Rita Rider")).toBeVisible();
+      await expect(page.getByText("$75/year · 1 of 2 paid · $75 outstanding")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Mark paid" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
       await page.getByText("Rita Rider").evaluate((node) => node.scrollIntoView({ block: "center" }));
-      await page.screenshot({ path: `${shots}/horsemen-dues-${theme}-${width}-v2.png` });
+      await page.screenshot({ path: `${shots}/horsemen-dues-${theme}-${width}-v6.png` });
     });
   }
 }
