@@ -1,6 +1,6 @@
 # Horsemen's Hub and groups
 
-Before merge, main was `0a041713`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migration `202701070007`. No frontend schema.
+Before merge, main was `0a041713`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migration `202701070007`. No frontend schema.
 
 Rollback SHA: `0a041713`.
 

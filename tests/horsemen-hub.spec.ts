@@ -61,7 +61,7 @@ async function mock(page: Page, hubOn: boolean) {
         json: {
           horses: [
             { id: "h1", name: "Night Watch", breed: "Thoroughbred", sex: "gelding", sexBand: "Colt/Gelding", foaledYear: 2023, ageBand: "3YO", stateBred: "WY", trainer: "Ada Owner", ownerId: member.id, ownerName: "Ada Owner", region: "Mountain West", track: "Wyoming Downs", condition: "Maiden", readiness: "race_ready", surface: "dirt", distance: "sprint", claimingPrice: "", mine: true },
-            { id: "h2", name: "Bluegrass Star", breed: "Thoroughbred", sex: "filly", sexBand: "Filly/Mare", foaledYear: 2024, ageBand: "2YO", stateBred: "KY", trainer: "Boone Farm", ownerId: "33333333-3333-4333-8333-333333333333", ownerName: "Boone Farm", region: "Kentucky", track: "Keeneland", condition: "Allowance", readiness: "thirty_days", surface: "turf", distance: "route", claimingPrice: "", mine: false },
+            { id: "h2", name: "Bluegrass Star", breed: "Thoroughbred", sex: "filly", sexBand: "Filly/Mare", foaledYear: 2024, ageBand: "2YO", stateBred: "KY", trainer: "Boone Farm", ownerId: "33333333-3333-4333-8333-333333333333", ownerName: "Boone Farm", region: "Kentucky", track: "Keeneland", condition: "Allowance", readiness: "thirty_days", surface: "turf", distance: "route", claimingPrice: "5000", mine: false },
           ],
           regions: ["Mountain West", "Kentucky"],
           conditions: ["Maiden", "Allowance"],
@@ -93,22 +93,28 @@ test("the hub stays hidden while the flag is off", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Horsemen/ })).toHaveCount(0);
 });
 
-test("horsemen can find a group, open it, and see the chat link", async ({ page }) => {
+test("horsemen can browse horses, open a group, and reach chat", async ({ page }) => {
   await mock(page, true);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/horsemen");
   await expect(page.getByRole("heading", { name: "Horsemen's Hub." })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("link", { name: /Mountain West HBPA/ }).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Regional horse inventory" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Night Watch/ })).toBeVisible();
-  await page.getByRole("button", { name: "Kentucky", exact: true }).first().click();
-  await expect(page.getByRole("link", { name: /Kentucky breeders/ })).toBeVisible();
-  await page.getByRole("button", { name: "Kentucky", exact: true }).nth(1).click();
-  await expect(page.getByRole("link", { name: /Bluegrass Star/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Night Watch/ })).toHaveCount(0);
-  await page.getByRole("link", { name: /Mountain West HBPA/ }).first().click();
+  await expect(page.getByRole("link", { name: /Browse horses/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /My groups/ })).toBeVisible();
+  await page.getByRole("link", { name: /Browse horses/ }).click();
+  await expect(page.getByRole("heading", { name: "Browse horses." })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Night Watch")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Contact" })).toBeVisible();
+  await page.getByRole("button", { name: "Kentucky", exact: true }).click();
+  await expect(page.getByText("Bluegrass Star")).toBeVisible();
+  await expect(page.getByText("Night Watch")).toHaveCount(0);
+  await page.getByRole("button", { name: "More filters" }).click();
+  await expect(page.getByRole("button", { name: "Maiden", exact: true })).toBeVisible();
+  await page.goto("/horsemen/groups");
+  await expect(page.getByRole("heading", { name: "My groups." })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Create group" })).toBeVisible();
+  await page.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Mountain West HBPA." })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("link", { name: "Open group chat" })).toHaveAttribute("href", `/messages/${chatId}`);
+  await expect(page.getByRole("link", { name: "Open chat" })).toHaveAttribute("href", `/messages/${chatId}`);
   await expect(page.getByText("Who is pointing maidens at the August meet?")).toBeVisible();
   await page.getByRole("button", { name: "Members" }).click();
   await expect(page.getByText("Rita Rider")).toBeVisible();
@@ -120,6 +126,7 @@ test("horsemen can find a group, open it, and see the chat link", async ({ page 
 for (const theme of ["light", "dark"] as const) {
   for (const width of [390, 1280] as const) {
     test(`hub looks right in ${theme} at ${width}px`, async ({ page }) => {
+      test.setTimeout(60_000);
       mkdirSync(shots, { recursive: true });
       await page.addInitScript((value) => localStorage.setItem("stayblz.theme", value), theme);
       await mock(page, true);
@@ -127,6 +134,12 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/horsemen");
       await expect(page.getByRole("heading", { name: "Horsemen's Hub." })).toBeVisible({ timeout: 20_000 });
       await page.screenshot({ path: `${shots}/horsemen-hub-${theme}-${width}.png`, fullPage: true });
+      await page.goto("/horsemen/horses");
+      await expect(page.getByRole("heading", { name: "Browse horses." })).toBeVisible({ timeout: 20_000 });
+      await page.screenshot({ path: `${shots}/horsemen-horses-${theme}-${width}.png`, fullPage: true });
+      await page.goto("/horsemen/groups");
+      await expect(page.getByRole("heading", { name: "My groups." })).toBeVisible({ timeout: 20_000 });
+      await page.screenshot({ path: `${shots}/horsemen-groups-${theme}-${width}.png`, fullPage: true });
       await page.goto(`/horsemen/groups/${groupId}`);
       await expect(page.getByRole("heading", { name: "Mountain West HBPA." })).toBeVisible({ timeout: 20_000 });
       await page.screenshot({ path: `${shots}/horsemen-group-${theme}-${width}.png`, fullPage: true });

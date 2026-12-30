@@ -30,6 +30,8 @@ test("a page inside a section lights that section only", () => {
     ["/account/horses/1/care", "/account/horses"],
     ["/community/people/1", "/community"],
     ["/community/posts/1", "/community"],
+    ["/horsemen/horses", "/horsemen"],
+    ["/horsemen/groups", "/horsemen"],
     ["/horsemen/groups/1", "/horsemen"],
     ["/p/abc", "/community"],
     ["/auctions/some-sale", "/auctions"],

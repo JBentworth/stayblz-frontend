@@ -35,6 +35,8 @@ const Dashboard = page(() => import("./pages/Dashboard"));
 const Messages = page(() => import("./pages/Messages"));
 const Feeds = page(() => import("./pages/Feeds"));
 const HorsemenHub = page(() => import("./pages/HorsemenHub"));
+const HorsemenHorses = page(() => import("./pages/HorsemenHorses"));
+const HorsemenGroups = page(() => import("./pages/HorsemenGroups"));
 const HorsemenGroup = page(() => import("./pages/HorsemenGroup"));
 const Updates = page(() => import("./pages/Updates"));
 const UpdatePost = page(() => import("./pages/UpdatePost"));
@@ -152,7 +154,10 @@ function preloadActiveRoute(pathname: string) {
 
 registerRoutePrefetch((path) => path === "/stayblz-data" || path.startsWith("/stayblz-data/"), () => StayblzData.preload());
 registerRoutePrefetch((path) => path === "/community" || path.startsWith("/community/"), () => Feeds.preload());
-registerRoutePrefetch((path) => path === "/horsemen" || path.startsWith("/horsemen/"), () => HorsemenHub.preload());
+registerRoutePrefetch((path) => path === "/horsemen", () => HorsemenHub.preload());
+registerRoutePrefetch((path) => path === "/horsemen/horses", () => HorsemenHorses.preload());
+registerRoutePrefetch((path) => path === "/horsemen/groups", () => HorsemenGroups.preload());
+registerRoutePrefetch((path) => path.startsWith("/horsemen/groups/"), () => HorsemenGroup.preload());
 registerRoutePrefetch((path) => path.startsWith("/messages") || path.startsWith("/team-messages"), () => Messages.preload());
 registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.preload());
 registerRoutePrefetch((path) => path.startsWith("/auctions"), () => Auctions.preload());
@@ -492,6 +497,8 @@ export default function App() {
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/horsemen" element={<HorsemenHub />} />
+        <Route path="/horsemen/horses" element={<HorsemenHorses />} />
+        <Route path="/horsemen/groups" element={<HorsemenGroups />} />
         <Route path="/horsemen/groups/:id" element={<HorsemenGroup />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />
