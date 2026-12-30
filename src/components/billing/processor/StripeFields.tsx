@@ -467,6 +467,37 @@ export default StripeFields;
  * HOSTED_ACTIONS.stripe: the payer's bank wants a check (3-D Secure) for a payment the API started. Stripe shows the
  * bank's own window. Its answer isn't trusted here: the dialog then asks the API, which asks Stripe how it ended.
  */
+/** Guest ACH on a pay link: Stripe collects the bank against the PaymentIntent the API started. */
+export async function collectGuestBankPayment(
+  config: ProcessorConfig,
+  clientSecret: string,
+  holderName: string,
+  email: string,
+): Promise<{ error?: string }> {
+  const key = usableKey(config);
+  if (!key) return { error: WORDS.unavailable };
+  if (!holderName.trim()) return { error: "Enter the name on the bank account." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return { error: "Enter the email for this bank account." };
+  if (!CHECK_SECRET.test(clientSecret) || !clientSecret.startsWith("pi_")) return { error: "Bank pay isn't ready for this bill. Try again." };
+  const stripe = await stripeFor(key);
+  if (!stripe) return { error: WORDS.failed };
+  const collected = await stripe.collectBankAccountForPayment({
+    clientSecret,
+    params: {
+      payment_method_type: "us_bank_account",
+      payment_method_data: { billing_details: { name: holderName.trim(), email: email.trim(), address: { country: "US" } } },
+    },
+  });
+  if (collected.error) return { error: collected.error.message || "The bank account wasn't connected. Try again." };
+  const pending = collected.paymentIntent;
+  if (!pending || pending.status === "requires_payment_method") return { error: "The bank account wasn't connected. Try again." };
+  if (pending.status === "requires_confirmation") {
+    const confirmed = await stripe.confirmUsBankAccountPayment(clientSecret);
+    if (confirmed.error) return { error: confirmed.error.message || "The bank payment wasn't confirmed. Try again." };
+  }
+  return {};
+}
+
 export async function finishStripeCheck(config: ProcessorConfig, clientSecret: string): Promise<void> {
   const key = usableKey(config);
   if (!key || !CHECK_SECRET.test(clientSecret)) throw new Error("Stripe isn't ready for this check.");
