@@ -51,8 +51,10 @@ export default function HorsemenGroup() {
               </div>
               <h1>{group.name}<span>.</span></h1>
               <p className="hh-lead">{group.about || group.description || "A horsemen's group."}</p>
-              {group.kind === "association" && (
-                <p className="hh-muted">{[group.contactEmail, group.contactPhone, group.website].filter(Boolean).join(" · ")}</p>
+              {group.kind === "association" && (group.contactEmail || group.contactPhone || group.website) && (
+                <p className="hh-contact">
+                  {[group.contactEmail, group.contactPhone, group.website].filter(Boolean).map((item) => <span key={item}>{item}</span>)}
+                </p>
               )}
               <p className="hh-muted">{[group.region, group.track, `${group.memberCount} members`].filter(Boolean).join(" · ")}</p>
               <div className="hh-actions" style={{ marginTop: 14 }}>
@@ -138,7 +140,7 @@ export default function HorsemenGroup() {
                 {tab === "dues" && page.dues && (
                   <section className="hh-card gx-glass">
                     <h2>Dues</h2>
-                    <p className="hh-lead">{page.dues.amountCents == null ? "No dues amount is set." : `${(page.dues.amountCents / 100).toFixed(2)} ${page.dues.interval === "monthly" ? "each month" : "each year"}`}</p>
+                    <p className="hh-lead">{page.dues.amountCents == null ? "No dues amount is set." : `${money(page.dues.amountCents)} ${page.dues.interval === "monthly" ? "each month" : "each year"}`}</p>
                     <p className="hh-muted">{page.dues.paid ? "You are marked paid for this period." : "You are not marked paid for this period."}</p>
                     <p className="hh-muted">{page.dues.onlinePayNote}</p>
                     {page.dues.members && (
@@ -225,7 +227,7 @@ export default function HorsemenGroup() {
                         <div className="hh-row" key={event.id}>
                           <div>
                             <strong>{event.title}</strong>
-                            <span className="hh-meta">{new Date(event.startsAt).toLocaleString()}{event.location ? ` · ${event.location}` : ""}</span>
+                            <span className="hh-meta">{whenLabel(event.startsAt)}{event.location ? ` · ${event.location}` : ""}</span>
                             {event.callCode && flags.horsemenVideo && <Link className="btn btn-quiet" to={`/paddock/${event.callCode}`}>Join call</Link>}
                           </div>
                         </div>
@@ -259,6 +261,16 @@ export default function HorsemenGroup() {
       </div>
     </HorsemenGate>
   );
+}
+
+function money(cents: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+}
+
+function whenLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Time not set";
+  return date.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function MeetingForm({ groupId, onSaved }: { groupId: string; onSaved: () => void }) {

@@ -4,6 +4,7 @@
   gap: var(--gx-gap, 14px);
   min-width: 0;
   color: var(--gx-text);
+  padding-bottom: 72px;
 }
 .hh h1, .hh h2, .hh p { margin: 0; }
 .hh-hero, .hh-card, .hh-entry, .hh-horse {
@@ -29,6 +30,15 @@
 }
 .hh-lead { color: var(--gx-text-2); font-size: 0.95rem; }
 .hh-muted { color: var(--gx-muted); font-size: 0.82rem; }
+.hh-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
 .hh-back {
   color: var(--gx-accent-text);
   text-decoration: none;
@@ -258,6 +268,7 @@
   justify-items: start;
 }
 @media (max-width: 900px) {
+  .hh { padding-bottom: calc(var(--gx-tabbar-space, 86px) + 72px); }
   .hh-entries, .hh-horses { grid-template-columns: 1fr; }
   .hh-chips { flex-wrap: wrap; overflow: visible; }
   .hh-chip, .hh-seg button, .hh .btn-primary, .hh .btn-quiet { min-height: 44px; }

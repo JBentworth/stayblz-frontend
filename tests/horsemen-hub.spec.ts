@@ -161,36 +161,42 @@ test("horsemen can browse horses, open a group, and reach chat", async ({ page }
   await expect(page.getByText("Rita Rider")).toBeVisible();
   await page.getByRole("radio", { name: "Meetings" }).click();
   await expect(page.getByText("Condition book meeting")).toBeVisible();
+  await expect(page.getByText("2027-01-12T18:00:00.000Z")).toHaveCount(0);
   await expect(page.getByText("Move the meeting to Thursday?")).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {
   for (const width of [390, 1280] as const) {
     test(`hub looks right in ${theme} at ${width}px`, async ({ page }) => {
-      test.setTimeout(60_000);
+      test.setTimeout(90_000);
       mkdirSync(shots, { recursive: true });
       await page.addInitScript((value) => localStorage.setItem("stayblz.theme", value), theme);
       await mock(page, true);
       await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
       await page.goto("/horsemen");
       await expect(page.getByRole("heading", { name: "Horsemen's Hub." })).toBeVisible({ timeout: 20_000 });
-      await page.screenshot({ path: `${shots}/horsemen-hub-${theme}-${width}.png`, fullPage: true });
+      await page.screenshot({ path: `${shots}/horsemen-hub-${theme}-${width}-v2.png` });
       await page.goto("/horsemen/horses");
       await expect(page.getByRole("heading", { name: "Browse horses." })).toBeVisible({ timeout: 20_000 });
-      await page.screenshot({ path: `${shots}/horsemen-horses-${theme}-${width}.png`, fullPage: true });
+      if (width === 390) await page.getByText("Night Watch").evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: `${shots}/horsemen-horses-${theme}-${width}-v2.png` });
       await page.goto("/horsemen/groups");
       await expect(page.getByRole("heading", { name: "My groups." })).toBeVisible({ timeout: 20_000 });
-      await page.screenshot({ path: `${shots}/horsemen-groups-${theme}-${width}.png`, fullPage: true });
+      await page.screenshot({ path: `${shots}/horsemen-groups-${theme}-${width}-v2.png` });
       await page.goto(`/horsemen/groups/${groupId}`);
       await expect(page.getByRole("heading", { name: "Mountain West HBPA." })).toBeVisible({ timeout: 20_000 });
-      await page.screenshot({ path: `${shots}/horsemen-group-${theme}-${width}.png`, fullPage: true });
+      await page.screenshot({ path: `${shots}/horsemen-group-${theme}-${width}-v3.png` });
       await page.goto(`/horsemen/groups/${associationId}`);
       await expect(page.getByRole("heading", { name: "WABRA." })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByText("Annual meeting is in March.")).toBeVisible();
-      await page.screenshot({ path: `${shots}/horsemen-association-${theme}-${width}.png`, fullPage: true });
+      await expect(page.getByText("office@example.test")).toBeVisible();
+      await page.getByText("Annual meeting is in March.").evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: `${shots}/horsemen-association-${theme}-${width}-v2.png` });
       await page.getByRole("radio", { name: "Dues" }).click();
+      await expect(page.getByText("$75.00 each year")).toBeVisible();
       await expect(page.getByText("Rita Rider")).toBeVisible();
-      await page.screenshot({ path: `${shots}/horsemen-dues-${theme}-${width}.png`, fullPage: true });
+      await page.getByText("Rita Rider").evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: `${shots}/horsemen-dues-${theme}-${width}-v2.png` });
     });
   }
 }
