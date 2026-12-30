@@ -4,14 +4,13 @@
  * invoice viewed. Query strings cannot supply the drawn text.
  */
 import { isPayToken } from "../../../src/share/payOg.js";
-import { parsePayPreview, type PayPreview } from "../../../src/share/payPreview.js";
+import { loadPayPreview } from "../../../src/share/payPreviewFetch.js";
 import { renderPayCardPng } from "../_lib/renderPayCard.js";
 
 export const config = {
   runtime: "edge",
 };
 
-const API = "https://api.stayblz-app.com";
 const SITE = "https://stayblz-app.com";
 const FALLBACK = "/images/og-pay.png";
 
@@ -33,23 +32,6 @@ function tokenFrom(request: Request): string | null {
     return null;
   }
   return isPayToken(token) ? token : null;
-}
-
-async function loadPreview(token: string): Promise<PayPreview | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
-  try {
-    const response = await fetch(`${API}/api/pay/${encodeURIComponent(token)}/preview`, {
-      signal: controller.signal,
-      headers: { accept: "application/json" },
-    });
-    if (!response.ok) return null;
-    return parsePayPreview(await response.json());
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 async function fallback(): Promise<Response> {
@@ -85,7 +67,7 @@ export default async function handler(request: Request): Promise<Response> {
   const token = tokenFrom(request);
   if (!token) return fallback();
   try {
-    const preview = await loadPreview(token);
+    const preview = await loadPayPreview(token);
     if (!preview?.barnName) return fallback();
     const png = await renderPayCardPng(preview);
     return new Response(png, {
@@ -93,8 +75,8 @@ export default async function handler(request: Request): Promise<Response> {
       headers: {
         "content-type": "image/png",
         "content-length": String(png.byteLength),
-        "cache-control": "public, max-age=60, s-maxage=60",
-        "cdn-cache-control": "public, s-maxage=60",
+        "cache-control": "public, max-age=300, s-maxage=300, stale-while-revalidate=600",
+        "cdn-cache-control": "public, s-maxage=300, stale-while-revalidate=600",
         "x-robots-tag": "noindex, nofollow",
         "x-stayblz-og": "pay",
       },

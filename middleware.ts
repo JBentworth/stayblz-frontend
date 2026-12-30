@@ -16,7 +16,7 @@ import {
   previewHorseFromShareId,
 } from "./src/share/horseOg.js";
 import { buildPayShareMeta, injectPayShareMeta, isPayToken } from "./src/share/payOg.js";
-import { parsePayPreview, type PayPreview } from "./src/share/payPreview.js";
+import { loadPayPreview } from "./src/share/payPreviewFetch.js";
 
 export const config = {
   matcher: ["/p/:id", "/p/:id/", "/h/:id", "/h/:id/", "/tv/workouts/:id", "/tv/workouts/:id/", "/pay/:token", "/pay/:token/"],
@@ -77,25 +77,6 @@ async function loadWorkout(id: string) {
     if (!response.ok) return null;
     const body = await response.json() as { workout?: unknown };
     return parseWorkout(body.workout);
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function loadPayPreview(token: string): Promise<PayPreview | null> {
-  if (!isPayToken(token)) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2500);
-  try {
-    const response = await fetch(`${API}/api/pay/${encodeURIComponent(token)}/preview`, {
-      signal: controller.signal,
-      headers: { accept: "application/json" },
-    });
-    if (!response.ok) return null;
-    const preview = parsePayPreview(await response.json());
-    return preview.barnName ? preview : null;
   } catch {
     return null;
   } finally {
@@ -169,7 +150,7 @@ export default async function middleware(request: Request): Promise<Response> {
     try {
       const shell = await loadShell(request);
       if (!shell) return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
-      const preview = await loadPayPreview(token);
+      const preview = isPayToken(token) ? await loadPayPreview(token) : null;
       const meta = buildPayShareMeta(token, preview);
       return payHtmlResponse(injectPayShareMeta(shell, meta), !!preview?.barnName);
     } catch {
