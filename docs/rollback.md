@@ -1,3 +1,7 @@
+# App Store readiness
+
+Before merge, this branch started from account-deletion commit `fc5525fa`. After a squash-merge, git revert `<squash-sha>` removes Sign in with Apple, Apple purchase buttons, Report controls, `/admin/reports`, the privacy manifest, and the listing draft. Website Stripe checkout is unchanged. Companion backend is stayblz-backend branch `cursor/ios-app-store-ready-8d2d`.
+
 # Jameson product-feedback assistant
 
 Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.

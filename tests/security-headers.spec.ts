@@ -103,12 +103,12 @@ test("the CSP lets in Stripe's card fields and nothing else new", () => {
   const googleGis = "https://accounts.google.com/gsi/";
   const plaidConnect = ["https://cdn.plaid.com", "https://production.plaid.com", "https://sandbox.plaid.com"];
   // The page talks to its own /api, Stripe, X's official embed, Google Identity Services, and Plaid Link.
-  expect(csp.get("connect-src")).toEqual(["'self'", "https://api.stripe.com", "https://js.stripe.com", "https://syndication.twitter.com", "https://cdn.syndication.twimg.com", googleGis, ...plaidConnect]);
-  // Stripe.js, X's widgets.js, Google's sign-in script, and Plaid Link.
-  expect(csp.get("script-src")).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/=]+'$/), ...stripeScript, "https://platform.twitter.com", "https://accounts.google.com/gsi/client", "https://cdn.plaid.com"]);
+  expect(csp.get("connect-src")).toEqual(["'self'", "https://api.stripe.com", "https://js.stripe.com", "https://syndication.twitter.com", "https://cdn.syndication.twimg.com", googleGis, "https://appleid.apple.com", ...plaidConnect]);
+  // Stripe.js, X's widgets.js, Google's sign-in script, Apple's sign-in script, and Plaid Link.
+  expect(csp.get("script-src")).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/=]+'$/), ...stripeScript, "https://platform.twitter.com", "https://accounts.google.com/gsi/client", "https://appleid.cdn-apple.com", "https://cdn.plaid.com"]);
   expect(csp.get("style-src")).toEqual(["'self'", "'unsafe-inline'", "https://accounts.google.com/gsi/style"]);
   // Stripe's card fields, YouTube, X's embed frame, Google's sign-in frame, and Plaid Link.
-  expect(csp.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://www.youtube.com", ...stripeScript, "https://hooks.stripe.com", "https://platform.twitter.com", "https://syndication.twitter.com", googleGis, "https://cdn.plaid.com"]);
+  expect(csp.get("frame-src")).toEqual(["https://www.youtube-nocookie.com", "https://www.youtube.com", ...stripeScript, "https://hooks.stripe.com", "https://platform.twitter.com", "https://syndication.twitter.com", googleGis, "https://appleid.apple.com", "https://cdn.plaid.com"]);
   // Stripe's own pictures, and the bank's check posting back to Stripe.
   expect(csp.get("img-src")?.filter((s) => s.includes("stripe"))).toEqual(["https://*.stripe.com"]);
   expect(csp.get("form-action")).toEqual(["'self'", "https://hooks.stripe.com"]);

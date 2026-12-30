@@ -94,6 +94,12 @@ export type FeatureFlags = {
   stakesUpcomingPast: boolean;
   /** Signed-in account deletion. On only when /api/features sends accountDeletion true. A missing key stays off. */
   accountDeletion: boolean;
+  /** Content reports. On only when /api/features sends reports true. A missing key stays off. */
+  reports: boolean;
+  /** Sign in with Apple. On only when /api/features sends appleSignIn true. A missing key stays off. */
+  appleSignIn: boolean;
+  /** Apple in-app purchases. On only when /api/features sends appleIap true. A missing key stays off. */
+  appleIap: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -146,6 +152,9 @@ const OFF: FeatureFlags = {
   reproduction: false,
   stakesUpcomingPast: false,
   accountDeletion: false,
+  reports: false,
+  appleSignIn: false,
+  appleIap: false,
 };
 
 function flagOn(value: unknown) {
