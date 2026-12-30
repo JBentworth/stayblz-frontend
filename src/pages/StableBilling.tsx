@@ -177,27 +177,36 @@ export default function StableBilling() {
 
   const data = overview.data;
   const invoiceDetail = /^\/workspace\/billing\/invoices\/(?!new$).+/.test(pathname);
+  const newInvoice = pathname.startsWith("/workspace/billing/invoices/new");
+  const clientDetail = /^\/workspace\/billing\/clients\/.+/.test(pathname);
+  const compactHead = invoiceDetail || newInvoice || clientDetail;
   const hideHeaderActions =
     pathname === "/workspace/billing" ||
     pathname === "/workspace/billing/" ||
     pathname === "/workspace/billing/invoices" ||
-    pathname.startsWith("/workspace/billing/invoices/new");
+    newInvoice;
   return (
-    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}`}>
+    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}${compactHead ? " is-compact-head" : ""}`}>
       <header className="bl-head">
         <div>
           <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BARN OFFICE</span>
           <h1>{barnOfficeTitle(pathname)}</h1>
-          {!invoiceDetail && (
+          {!compactHead && (
             <p>
               {barnOfficeLead(pathname)} Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.
             </p>
           )}
         </div>
-        {invoiceDetail ? (
+        {invoiceDetail || newInvoice ? (
           <div className="bl-head-actions">
             <Link className="btn btn-quiet" to="/workspace/billing/invoices">
               All invoices
+            </Link>
+          </div>
+        ) : clientDetail ? (
+          <div className="bl-head-actions">
+            <Link className="btn btn-quiet" to="/workspace/billing/clients">
+              All clients
             </Link>
           </div>
         ) : !hideHeaderActions ? (
@@ -212,7 +221,7 @@ export default function StableBilling() {
         ) : null}
       </header>
       <SectionNav label="Billing sections" links={sections} />
-      {flags.barnAssistant && !invoiceDetail && pathname !== "/workspace/billing" && pathname !== "/workspace/billing/" && pathname !== "/workspace/billing/invoices" ? (
+      {flags.barnAssistant && !compactHead && pathname !== "/workspace/billing" && pathname !== "/workspace/billing/" && pathname !== "/workspace/billing/invoices" ? (
         <div className="anna-help">
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna
