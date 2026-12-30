@@ -420,7 +420,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
           onPick={pickMethod}
         />
       ) : (
-        <div className="bl-summary">
+        <div className="bl-summary bl-pay-amount">
           <div>
             <strong>Amount due</strong>
             <small>{invoice.dueOn ? `Due ${dateText(invoice.dueOn)}` : ""}</small>
@@ -449,7 +449,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       ) : (
         <>
           {processor.provider === "stripe" && offerBank && invoice.allowCard ? (
-            <div className="bl-seg" role="radiogroup" aria-label="Pay with">
+            <div className="bl-seg bl-pay-methods" role="radiogroup" aria-label="Pay with">
               <button
                 type="button"
                 role="radio"

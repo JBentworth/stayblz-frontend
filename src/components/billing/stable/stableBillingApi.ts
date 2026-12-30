@@ -229,6 +229,7 @@ export interface ReminderDraft {
   clientId: string;
   clientName: string;
   invoiceIds: string[];
+  invoiceId?: string | null;
   tone: "friendly" | "firm" | "final";
   channel: "email" | "sms" | "in_app";
   subject: string;
@@ -237,16 +238,49 @@ export interface ReminderDraft {
   usedModel: boolean;
   createdAt: string;
 }
+export interface ReminderRule {
+  slot: number;
+  enabled: boolean;
+  offsetDays: number;
+  tone: "friendly" | "firm" | "final";
+  sendMode: "review" | "automatic";
+  subject: string;
+  body: string;
+}
 export interface ReminderSettings {
   enabled: boolean;
   defaultTone: "friendly" | "firm" | "final";
   cadenceDays: number[];
   quietStartHour: number;
   quietEndHour: number;
+  rules: ReminderRule[];
+}
+export interface ReminderActivity {
+  id: string;
+  invoiceId: string;
+  kind: string;
+  channel: string;
+  body: string;
+  createdAt: string;
+}
+export interface ReminderInvoiceRow {
+  id: string;
+  number: string | null;
+  clientId: string;
+  clientName: string;
+  amountCents: number;
+  dueOn: string | null;
+  status: string;
+  chip: string;
+  viewed: boolean;
+  paid: boolean;
+  draftId: string | null;
+  history: ReminderActivity[];
 }
 export interface ReminderBoard {
   settings: ReminderSettings;
   drafts: ReminderDraft[];
+  invoices: ReminderInvoiceRow[];
   sms: boolean;
 }
 
@@ -392,6 +426,7 @@ export function useStableBilling() {
       reminders: () => get<ReminderBoard>("/reminders"),
       reminderSettings: (body: Partial<ReminderSettings>) => put<{ settings: ReminderSettings }>("/reminders/settings", body),
       reminderGenerate: () => post<{ created: ReminderDraft[]; skipped: string | null }>("/reminders/generate", {}),
+      reminderDraftInvoice: (invoiceId: string) => post<{ draft: ReminderDraft }>(`/reminders/invoices/${encodeURIComponent(invoiceId)}/draft`, {}),
       reminderUpdate: (id: string, body: { body?: string; subject?: string; channel?: string; tone?: string }) =>
         put<{ draft: ReminderDraft }>(`/reminders/${encodeURIComponent(id)}`, body),
       reminderDismiss: (id: string) => post<{ dismissed: true }>(`/reminders/${encodeURIComponent(id)}/dismiss`, {}),

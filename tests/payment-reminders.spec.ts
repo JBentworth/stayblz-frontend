@@ -4,18 +4,40 @@ import { mkdirSync } from "node:fs";
 const stable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ARTIFACTS = "/opt/cursor/artifacts";
 
+const rules = [
+  { slot: 1, enabled: true, offsetDays: -3, tone: "friendly", sendMode: "review", subject: "[Amount] due soon", body: "Hi [Client name], [Amount] is due [Due date]. Pay: [Pay link]" },
+  { slot: 2, enabled: true, offsetDays: 0, tone: "firm", sendMode: "review", subject: "[Amount] due today", body: "Hi [Client name], [Amount] is due today." },
+  { slot: 3, enabled: false, offsetDays: 7, tone: "final", sendMode: "review", subject: "[Amount] is past due", body: "Hi [Client name], [Amount] is past due." },
+];
+
 const draft = {
   id: "r1111111-1111-4111-8111-111111111111",
   clientId: "ada",
   clientName: "Ada Owens",
   invoiceIds: ["i1"],
+  invoiceId: "i1",
   tone: "firm",
   channel: "email",
   subject: "$1,000.00 open",
-  body: "Ada Owens — This balance is still open.\n$1,000.00 is still open.",
+  body: "Hi Ada Owens, $1,000.00 was due 2026-12-23. Pay: https://stayblz-app.com/pay/example",
   status: "pending",
-  usedModel: true,
+  usedModel: false,
   createdAt: "2026-12-30T12:00:00Z",
+};
+
+const invoice = {
+  id: "i1",
+  number: "A-1",
+  clientId: "ada",
+  clientName: "Ada Owens",
+  amountCents: 100000,
+  dueOn: "2026-12-23",
+  status: "open",
+  chip: "Overdue 7 days",
+  viewed: false,
+  paid: false,
+  draftId: draft.id,
+  history: [{ id: "h1", invoiceId: "i1", kind: "drafted", channel: "email", body: draft.body, createdAt: "2026-12-30T12:00:00Z" }],
 };
 
 async function mockBarn(page: Page) {
@@ -45,11 +67,16 @@ async function mockBarn(page: Page) {
     if (path === "/api/workspace/billing/reminders") {
       return route.fulfill({
         json: {
-          settings: { enabled: true, defaultTone: "firm", cadenceDays: [-3, 0, 7, 14, 30], quietStartHour: 20, quietEndHour: 8 },
+          settings: { enabled: true, defaultTone: "firm", cadenceDays: [-3, 0, 7], quietStartHour: 20, quietEndHour: 8, rules },
           drafts: [draft],
+          invoices: [invoice],
           sms: true,
         },
       });
+    }
+    if (path === "/api/workspace/billing/reminders/invoices/i1/draft") return route.fulfill({ json: { draft } });
+    if (path === "/api/workspace/billing/reminders/settings") {
+      return route.fulfill({ json: { settings: { enabled: true, defaultTone: "firm", cadenceDays: [-3, 0, 7], quietStartHour: 20, quietEndHour: 8, rules } } });
     }
     return route.fulfill({ status: 200, json: {} });
   });
@@ -60,19 +87,50 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${ARTIFACTS}/${name}.png`, fullPage: true, animations: "disabled" });
 }
 
-test("barn reminders wait for review at 390 and 1280", async ({ page }) => {
+test("barn reminders list, batch, preview, and settings at 390 and 1280", async ({ page }) => {
+  test.setTimeout(90_000);
   await mockBarn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/billing/invoices?reminders=1");
-  await expect(page.getByRole("heading", { name: "Review before anything is sent" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Suggestions on" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Default tone" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Schedule" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Due date" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ada Owens" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Review and send" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Invoices to remind" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: /Ada Owens/ })).toBeVisible();
+  await expect(page.getByText("$1,000.00")).toBeVisible();
+  await expect(page.getByText("Overdue 7 days")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send reminder", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Send reminder", exact: true }).scrollIntoViewIfNeeded();
   await shot(page, "payment-reminders-390");
+
+  await page.getByRole("checkbox", { name: "Select Ada Owens" }).check();
+  await expect(page.getByRole("button", { name: "Send reminder (1)" })).toBeVisible();
+  await shot(page, "payment-reminders-batch-390");
+
+  await page.getByRole("button", { name: "Send reminder", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Reminder for Ada Owens" })).toBeVisible();
+  await expect(page.getByText("Pay: https://stayblz-app.com/pay/example")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Email" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
+  await shot(page, "payment-reminders-preview-390");
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Reminder settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Reminder settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Draft reminders automatically" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Draft for me to review" }).first()).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Send automatically" }).first()).toBeVisible();
+  await expect(page.getByText("Merge fields: [Client name], [Amount], [Due date], [Pay link].").first()).toBeVisible();
+  await shot(page, "payment-reminders-settings-390");
+  await page.getByRole("button", { name: "Close" }).click();
+
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.getByRole("button", { name: "Reminders", exact: true })).toBeVisible();
   await shot(page, "payment-reminders-1280");
+  await page.getByRole("checkbox", { name: "Select Ada Owens" }).check();
+  await shot(page, "payment-reminders-batch-1280");
+  await page.getByRole("button", { name: "Send reminder", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Reminder for Ada Owens" })).toBeVisible();
+  await shot(page, "payment-reminders-preview-1280");
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Reminder settings" }).click();
+  await shot(page, "payment-reminders-settings-1280");
 });

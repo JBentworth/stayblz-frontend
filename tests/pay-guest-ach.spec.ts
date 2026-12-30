@@ -74,6 +74,7 @@ test("guest pay links lead with ACH when guest bank pay is on", async ({ page })
   await expect(payWith.getByRole("radio").nth(0)).toHaveAttribute("aria-label", "Bank account (ACH)");
   await expect(page.getByRole("radio", { name: "Bank account (ACH)" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("Lowest fee")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay $680.00" })).toBeVisible();
   await expect(page.getByLabel("Name on the account")).toHaveValue("Saul Mendoza");
   await expect(page.getByText("Bank payments on this link need a Stayblz account.")).toHaveCount(0);
   await shot(page, "pay-guest-ach-390");
