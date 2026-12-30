@@ -140,6 +140,7 @@ test("a race-data horse shows career stats, a verified photo, and race clips", a
   await expect(frame).toHaveAttribute("src", /youtube-nocookie\.com\/embed\/abcdefghijk/);
   await expect(frame).toHaveAttribute("src", /start=12/);
   await expect(frame).toHaveAttribute("src", /end=96/);
+  await expect(frame).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");
   await page.getByRole("button", { name: "Close video" }).click();
   await expect(page.locator(".ph-player iframe")).toHaveCount(0);
 
@@ -562,7 +563,7 @@ test("a missing payment method sends the signed-in search to billing methods", a
   await page.goto(`/h/${ID}`);
   await page.getByRole("button", { name: "Search full career" }).click();
   await expect(page).toHaveURL(new RegExp(`/billing/methods\\?returnTo=${encodeURIComponent(`/h/${ID}`)}`));
-  await expect(page.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My bills & plans", exact: true })).toBeVisible();
 });
 
 test("a successful career search updates the race history table in place", async ({ page }) => {

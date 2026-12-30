@@ -414,6 +414,7 @@ export default function PublicHorseHistory({
             title={playingRace.video.title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
           />
           <button type="button" className="ph-quiet ph-video-close" onClick={() => setPlaying(null)}>
             Close video

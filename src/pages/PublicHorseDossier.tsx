@@ -389,6 +389,7 @@ function RaceTable({ races, upcoming = false }: { races: HorseHistoryRace[]; upc
             title={races.find((race) => race.id === playing)?.video?.title || "Race replay"}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
           />
         </div>
       ) : null}

@@ -417,6 +417,7 @@ export default function HorseProfileBody({
                         title={race.video.title}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
                       />
                       <button type="button" className="hp-quiet" onClick={() => setPlaying(null)}>
                         Close video
