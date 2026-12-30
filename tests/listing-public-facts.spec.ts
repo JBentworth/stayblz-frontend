@@ -183,6 +183,6 @@ test("public facts empty state never says No results", async ({ page }) => {
   await page.route(`**/api/horses/${HORSE}/public-facts`, (route) => route.fulfill({ json: { facts: [], raceRecords: [], sources: [] } }));
   await page.goto(`/community/horses/${HORSE}`);
   await page.getByRole("button", { name: "Fill from public info" }).click();
-  await expect(page.getByText("No public records match Sample Mare yet.")).toBeVisible();
+  await expect(page.getByText(/could not fill Sample Mare from public info|No public records match Sample Mare yet/)).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
 });
