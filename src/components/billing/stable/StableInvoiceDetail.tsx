@@ -5,7 +5,7 @@ import { useConfirm } from "../../ui/Confirm";
 import Modal from "../../Modal";
 import InvoiceView from "../InvoiceView";
 import PrintInvoice from "../PrintInvoice";
-import { dateText, money, type Invoice, type Payment } from "../billingApi";
+import { dateText, invoiceIsOverdue, money, type Invoice, type Payment } from "../billingApi";
 import { useLoad } from "../useLoad";
 import InvoiceEditor from "./InvoiceEditor";
 import SentInvoiceEditor from "./SentInvoiceEditor";
@@ -16,7 +16,7 @@ import { payLink, paymentsReady, useStableBilling, type Merchant, type Rate } fr
 import { useFeatures } from "../../../features/flags";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
-import { fmtDateTime, zoneDateInput } from "../../../appTime";
+import { fmtDateTime } from "../../../appTime";
 import { invoiceMailError, invoiceRecipient, mailDelivered } from "./invoiceEmail";
 
 const EVENT_WORDS: Record<string, string> = {
@@ -43,7 +43,7 @@ const DISPUTE_WORDS: Record<string, string> = {
 };
 const NO_PHONE_NOTE = "This client has no phone number, so a text cannot be sent.";
 const disputeOpen = (p: Payment) => p.dispute?.status === "needs_response" || p.dispute?.status === "under_review" || p.dispute?.status === "lost";
-const overdue = (invoice: Invoice) => invoice.status === "open" && !!invoice.dueOn && invoice.dueOn < zoneDateInput();
+const overdue = (invoice: Invoice) => invoiceIsOverdue(invoice);
 
 type MailKind = "email" | "remind" | "receipt";
 type SendPick = "invoice" | "reminder";

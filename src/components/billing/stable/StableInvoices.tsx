@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { dateText, invoiceStatusLabel, money, type Invoice } from "../billingApi";
+import { dateText, invoiceIsOverdue, invoiceStatusLabel, money, type Invoice } from "../billingApi";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
@@ -65,7 +65,9 @@ export default function StableInvoices() {
       try {
         const page = await billing.invoices(filter, "", before ?? "");
         if (mine !== generation.current) return;
-        setInvoices((old) => (before ? [...(old ?? []), ...page.invoices] : page.invoices));
+        // The overdue filter is applied on the server with the UTC date. Drop invoices that are still Due in Mountain Time.
+        const rows = filter === "overdue" ? page.invoices.filter((row) => invoiceIsOverdue(row)) : page.invoices;
+        setInvoices((old) => (before ? [...(old ?? []), ...rows] : rows));
         const cursor = page.nextBefore ?? page.invoices[page.invoices.length - 1]?.createdAt ?? null;
         const hasMore = page.hasMore ?? page.invoices.length === 100;
         setMore(hasMore && !!cursor);
@@ -88,16 +90,17 @@ export default function StableInvoices() {
     Promise.all([
       billing.overview().then((body) => body.invoices),
       billing.invoices().then((page) => page),
+      billing.invoices("open").then((page) => page),
       billing.invoices("paid").then((page) => page),
       billing.invoices("void").then((page) => page),
     ])
-      .then(([summary, all, paid, cancelled]) => {
+      .then(([summary, all, open, paid, cancelled]) => {
         if (gone) return;
         setCounts({
           "": all.hasMore ? all.invoices.length : all.invoices.length,
           draft: summary?.drafts ?? all.invoices.filter((row) => row.status === "draft").length,
           open: summary?.open ?? all.invoices.filter((row) => row.status === "open").length,
-          overdue: summary?.overdue ?? 0,
+          overdue: open.invoices.filter((row) => invoiceIsOverdue(row)).length,
           paid: paid.hasMore ? paid.invoices.length : paid.invoices.length,
           void: cancelled.hasMore ? cancelled.invoices.length : cancelled.invoices.length,
         });

@@ -5,13 +5,19 @@ import { errorText } from "../../community/api";
 import Modal from "../../Modal";
 import DialogHead from "../../ui/DialogHead";
 import { useConfirm } from "../../ui/Confirm";
-import { dateText, money, percent } from "../billingApi";
+import { dateText, invoiceOverdueCents, money, percent, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
 import InviteClientModal from "./InviteClientModal";
 import { inviteWhen, memberChatId, memberProfilePath } from "./clientStayblz";
 import { useStableBilling, type Client, type HorseOwners, type StayblzInvite } from "./stableBillingApi";
 import QuickbooksImportLink from "./QuickbooksImportLink";
+
+/** Prefer Mountain Time overdue from open invoices. Fall back to the client payload if that list is not in yet. */
+function clientOverdue(client: Client, invoices: Invoice[] | null) {
+  if (!invoices) return client.overdue ?? 0;
+  return invoiceOverdueCents(invoices.filter((invoice) => invoice.clientId === client.id));
+}
 
 /** Clients (owners you bill), what each owes, and who owns what share of each horse. */
 export default function StableClients() {
@@ -20,6 +26,7 @@ export default function StableClients() {
   const [archived, setArchived] = useState(false);
   const clients = useLoad(() => billing.clients(archived).then((r) => r.clients), [billing, archived]);
   const horses = useLoad(() => billing.horses().then((r) => r.horses), [billing]);
+  const openInvoices = useLoad(() => billing.invoices("open").then((r) => r.invoices), [billing]);
   const navigate = useNavigate();
   const [editing, setEditing] = useState<Client | "new" | null>(null);
   const [inviting, setInviting] = useState<Client | null>(null);
@@ -83,6 +90,7 @@ export default function StableClients() {
               const member = c.stayblzMember;
               const pending = !member && c.stayblzInvite?.status === "pending";
               const invitedOn = pending ? inviteWhen(c.stayblzInvite) : "";
+              const overdue = clientOverdue(c, openInvoices.data);
               return (
               <li key={c.id} className="bl-client-row">
                 <span className="bl-list-main">
@@ -107,7 +115,7 @@ export default function StableClients() {
                 </span>
                 <span className="bl-amount">
                   {c.owed ? `${money(c.owed)} owed` : "Nothing owed"}
-                  {c.overdue ? <small className="bl-error"> · {money(c.overdue)} overdue</small> : null}
+                  {overdue ? <small className="bl-error"> · {money(overdue)} overdue</small> : null}
                 </span>
                 <span className="bl-actions">
                   <Link className="btn btn-quiet" to={`/workspace/billing/invoices/new?clientId=${c.id}`}>

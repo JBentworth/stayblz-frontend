@@ -1,4 +1,4 @@
-import type { Invoice } from "../billingApi";
+import { invoiceIsOverdue, type Invoice } from "../billingApi";
 import type { Client, StableOverviewData } from "./stableBillingApi";
 import { daysLate } from "./financeMath";
 
@@ -56,7 +56,7 @@ export function followUpRows(invoices: Invoice[], clients: Client[], today: stri
     };
     row.open += invoice.due;
     row.invoices += 1;
-    if (invoice.dueOn && invoice.dueOn < today) {
+    if (invoice.dueOn && invoiceIsOverdue(invoice, today)) {
       row.overdue += invoice.due;
       if (!row.oldestDue || invoice.dueOn < row.oldestDue) row.oldestDue = invoice.dueOn;
       row.days = Math.max(row.days, daysLate(invoice.dueOn, today));

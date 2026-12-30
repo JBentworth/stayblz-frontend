@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useConfirm } from "../../ui/Confirm";
-import { categoryLabel, dateText, invoiceStatusLabel, money, percent, type Invoice } from "../billingApi";
+import { categoryLabel, dateText, invoiceOverdueCents, invoiceStatusLabel, money, percent, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
 import { horsesOnClientPage, invoicesNeedLines } from "./invoiceClient";
@@ -75,6 +75,9 @@ export default function ClientDetail({ id }: { id: string }) {
   const { client, horses, invoices, charges, totals } = page.data;
   const waiting = charges.reduce((n, c) => n + c.amount, 0);
   const issuedCount = invoices.filter((i) => i.status !== "draft" && i.status !== "void").length;
+  // GET /clients/:id totals.overdue uses the UTC calendar day. Derive it from the invoices on this page
+  // so the red overdue line matches the Due / Overdue badge, which uses Mountain Time.
+  const overdue = invoiceOverdueCents(invoices);
   const invoicesWithLines = invoices.map((invoice) => ({ ...invoice, lines: invoice.lines ?? invoiceLines[invoice.id] }));
   const clientHorses = horsesOnClientPage(horses, invoicesWithLines);
 
@@ -83,7 +86,6 @@ export default function ClientDetail({ id }: { id: string }) {
       <section className="bl-card gx-glass" aria-labelledby="sb-client-h">
         <div className="bl-card-head">
           <div>
-            <span className="bl-kicker">CLIENT</span>
             <h2 id="sb-client-h">
               {client.name} {client.archived && <span className="bl-pill">Archived</span>}
             </h2>
@@ -104,11 +106,11 @@ export default function ClientDetail({ id }: { id: string }) {
         </p>
         {client.notes && <p className="bl-memo">{client.notes}</p>}
       </section>
-      <section className="bl-stats" aria-label="Account">
-        <div className={`bl-stat${totals.overdue ? " is-warn" : ""}`}>
+      <section className="bl-stats is-fill" aria-label="Account">
+        <div className={`bl-stat${overdue ? " is-warn" : ""}`}>
           <span>Still owes</span>
           <strong>{money(totals.owed)}</strong>
-          <small>{totals.overdue ? `${money(totals.overdue)} overdue` : "Nothing overdue"}</small>
+          <small>{overdue ? `${money(overdue)} overdue` : "Nothing overdue"}</small>
         </div>
         <div className="bl-stat">
           <span>Paid so far</span>
