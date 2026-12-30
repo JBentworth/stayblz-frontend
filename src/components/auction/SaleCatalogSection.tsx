@@ -18,6 +18,7 @@ import {
   dismissCatalogHip,
   dollars,
   followCatalogSearch,
+  followCatalogSearchQuietly,
   loadHorseCatalog,
   unlinkCatalogHip,
   type CatalogQuery,
@@ -216,6 +217,7 @@ function CatalogAutoFind({
   const [actionError, setActionError] = useState("");
   const [acting, setActing] = useState("");
   const searchAbort = useRef<AbortController | null>(null);
+  const lastQuery = useRef<CatalogQuery>({ name, sire, dam });
 
   useEffect(() => {
     const next: Record<string, CatalogSuggestion["status"]> = {};
@@ -223,44 +225,75 @@ function CatalogAutoFind({
     setStatusById(next);
   }, [saved]);
 
-  async function search(next: CatalogQuery, signal?: AbortSignal) {
+  function beginSearch(next: CatalogQuery) {
+    searchAbort.current?.abort();
+    const controller = new AbortController();
+    searchAbort.current = controller;
+    lastQuery.current = next;
+    void search(next, controller.signal);
+  }
+
+  async function search(next: CatalogQuery, signal: AbortSignal) {
     const text = [next.name, next.sire, next.dam].map((part) => part?.trim() ?? "").join("");
     if (text.length < 2) {
       setHits([]);
       setSuggestions([]);
+      setTrouble(false);
       return;
     }
     setBusy(true);
     setChecking(true);
     setTrouble(false);
     setAlerted("");
+    const query = { ...next, year, breed: catalogSearchBreed(breed) };
+    const settle = (found: { results: CatalogSearchHit[]; suggestions: string[]; resolveStatus: string }) => {
+      if (signal.aborted) return;
+      if (found.resolveStatus === "pending") {
+        setChecking(true);
+        return;
+      }
+      setChecking(false);
+      if (found.resolveStatus === "error") {
+        setTrouble(true);
+        return;
+      }
+      setTrouble(false);
+      setHits(found.results);
+      setSuggestions(found.suggestions);
+    };
     try {
-      await followCatalogSearch({ ...next, year, breed: catalogSearchBreed(breed) }, signal, (found) => {
-        if (signal?.aborted) return;
-        const waiting = found.resolveStatus === "pending" || found.resolveStatus === "error";
-        setChecking(waiting);
-        setTrouble(found.resolveStatus === "error");
-        if (waiting) return;
-        setHits(found.results);
-        setSuggestions(found.suggestions);
-      });
+      const found = await followCatalogSearch(query, signal, settle);
+      if (signal.aborted) return;
+      if (found.resolveStatus === "error") {
+        setChecking(false);
+        setTrouble(true);
+        return;
+      }
+      if (found.results.length === 0 && found.resolveStatus !== "off") {
+        void followCatalogSearchQuietly(query, signal, (later) => {
+          if (signal.aborted) return;
+          if (later.resolveStatus === "pending" || later.resolveStatus === "error") return;
+          if (later.results.length === 0) return;
+          setTrouble(false);
+          setHits(later.results);
+          setSuggestions(later.suggestions);
+        }).catch(() => undefined);
+      }
     } catch {
-      if (signal?.aborted) return;
-      setChecking(true);
+      if (signal.aborted) return;
+      setChecking(false);
       setTrouble(true);
     } finally {
-      if (!signal?.aborted) setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
   }
 
   useEffect(() => {
-    const controller = new AbortController();
-    searchAbort.current = controller;
-    void search({ name, sire, dam }, controller.signal);
-    return () => controller.abort();
+    beginSearch({ name, sire, dam });
+    return () => searchAbort.current?.abort();
     // Looks up this horse as soon as the profile shows the card.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, sire, dam, year, breed]);
+  }, [horseId, name, sire, dam, year, breed]);
 
   async function watch() {
     const q = (manual ? draftName : name).trim() || [sire, dam].filter(Boolean).join(" x ");
@@ -306,13 +339,13 @@ function CatalogAutoFind({
   const closeNames = manual ? closeCatalogNames(suggestions, [draftName, draftSire, draftDam]) : [];
   return (
     <div className="sc-auto">
-      {(checking || trouble || (busy && hits === null)) && <p role="status">Checking sale catalogs…</p>}
-      {trouble && <button type="button" className="sc-tap" onClick={() => {
-        searchAbort.current?.abort();
-        const next = new AbortController();
-        searchAbort.current = next;
-        void search({ name: manual ? draftName : name, sire: manual ? draftSire : sire, dam: manual ? draftDam : dam }, next.signal);
-      }}>Try again</button>}
+      {(checking || (busy && hits === null && !trouble)) && <p role="status">Checking sale catalogs…</p>}
+      {trouble && !checking && (
+        <>
+          <p className="form-error" role="alert">Sale catalogs could not be checked.</p>
+          <button type="button" className="sc-tap" onClick={() => beginSearch(lastQuery.current)}>Try again</button>
+        </>
+      )}
       {actionError ? <p className="form-error" role="alert">{actionError}</p> : null}
       {best && (
         <div className="sc-find-list-wrap">
@@ -389,7 +422,7 @@ function CatalogAutoFind({
           className="sc-find-form"
           onSubmit={(event) => {
             event.preventDefault();
-            void search({ name: draftName, sire: draftSire, dam: draftDam });
+            beginSearch({ name: draftName, sire: draftSire, dam: draftDam });
           }}
         >
           <label className="sc-find-field">
@@ -409,7 +442,7 @@ function CatalogAutoFind({
             <div className="sc-find-links">
               <p>Close names, not confirmed as this horse.</p>
               {closeNames.map((item) => (
-                <button key={item} type="button" className="sc-tap is-quiet" onClick={() => { setDraftName(item); void search({ name: item }); }}>{item}</button>
+                <button key={item} type="button" className="sc-tap is-quiet" onClick={() => { setDraftName(item); beginSearch({ name: item }); }}>{item}</button>
               ))}
             </div>
           )}
