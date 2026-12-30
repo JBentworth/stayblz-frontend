@@ -118,6 +118,7 @@ const CatalogPage = page(() => import("./components/auction/CatalogPage"));
 const SaleCatalogRoute = page(() => import("./components/auction/SaleCatalogPage"));
 const CatalogLookupRoute = page(() => import("./components/auction/CatalogLookupPage"));
 const StayblzCatalogRoute = page(() => import("./components/auction/StayblzCatalogView"));
+const GeneratedCatalogRoute = page(() => import("./components/auction/GeneratedCatalogRoute"));
 const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 const HipAiPaywallAdmin = page(() => import("./pages/admin/HipAiPaywallAdmin"));
 const AiUsageAdmin = page(() => import("./pages/admin/AiUsageAdmin"));
@@ -418,6 +419,7 @@ export default function App() {
         <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
+        <Route path="/auction/catalog/horse/:horseId" element={<GeneratedCatalogRoute />} />
         <Route path="/nominations/*" element={<NominationsSignedOut />} />
         <Route path="/admin/nominations" element={<NominationsSignedOut />} />
         <Route path="*" element={<SignedOutFallback />} />
@@ -581,6 +583,7 @@ export default function App() {
         <Route path="/auctions/*" element={<Auctions />} />
         <Route path="/auction/hips/:id" element={<CatalogPage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
+        <Route path="/auction/catalog/horse/:horseId" element={<GeneratedCatalogRoute />} />
         <Route path="/sale-catalogs" element={<Navigate to="/auction/catalog/built" replace />} />
         <Route path="/auction/catalog/hip/:hipId" element={<CatalogLookupRoute />} />
         <Route path="/auction/catalog/:horseId/:pageId" element={<SaleCatalogRoute />} />

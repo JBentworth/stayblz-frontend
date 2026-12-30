@@ -820,6 +820,7 @@ const FIXTURE_HITS: CatalogSearchHit[] = [
     dam: "Blenheim Palace",
     matchReason: "sire_dam",
     source: "stayblz",
+    identity: "exact",
   },
 ];
 
@@ -1045,7 +1046,16 @@ export function catalogHitPath(hit: CatalogSearchHit, from = "/"): string {
   const id = hip || page;
   if (id) return `/auction/catalog/hip/${encodeURIComponent(id)}`;
   if (hit.built) return catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, from);
-  return "/auction/catalog/built";
+  return "";
+}
+
+/** Search and profile links show a catalog only when the server marked the page as this horse. */
+export function catalogHitConfirmed(hit: CatalogSearchHit): boolean {
+  return hit.identity === "exact" && !!catalogHitPath(hit);
+}
+
+export function confirmedCatalogHits(hits: CatalogSearchHit[]): CatalogSearchHit[] {
+  return hits.filter(catalogHitConfirmed);
 }
 
 export function catalogHitLine(hit: CatalogSearchHit): string {
@@ -1251,6 +1261,7 @@ export interface CatalogSuggestion {
   cardFeeCents: number | null;
   purchased: boolean;
   canConfirm: boolean;
+  identity?: "exact" | "suggested";
 }
 
 export interface UnlockQuote {
@@ -1382,7 +1393,15 @@ function suggestionFrom(value: unknown, canConfirm: boolean, needsBoth = true): 
     cardFeeCents: centsOf(bag.cardFeeCents ?? bag.card_fee_cents),
     purchased: bag.purchased === true,
     canConfirm: bag.canConfirm === true || bag.can_confirm === true || canConfirm,
+    identity: bag.identity === "exact" ? "exact" : bag.identity === "suggested" ? "suggested" : undefined,
   };
+}
+
+/** Stored catalog-pages rows that the server already confirmed, or marked identity exact. */
+export function confirmedCatalogSuggestion(item: CatalogSuggestion): boolean {
+  if (item.status === "dismissed") return false;
+  if (!item.id && !/^https?:\/\//i.test(item.officialCatalogUrl)) return false;
+  return item.status === "confirmed" || item.identity === "exact";
 }
 
 export function suggestionsFrom(body: unknown): CatalogSuggestion[] {
@@ -1456,12 +1475,9 @@ export async function loadHorseCatalog(
     const body = await api.get<unknown>(`/api/horses/${encodeURIComponent(horseId)}/catalog-pages`, { signal });
     const pages = newest(pagesFrom(body));
     const suggested = suggestionsFrom(body);
-    if (pages.length || suggested.length) return { pages, suggested, example: false };
-    if (auctionExamplesEnabled()) return { pages: [fixtureCatalogPage()], suggested: [], example: true };
-    return { pages: [], suggested: [], example: false };
+    return { pages, suggested, example: false };
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (auctionExamplesEnabled() && auctionMissing(error)) return { pages: [fixtureCatalogPage()], suggested: [], example: true };
     return { pages: [], suggested: [], example: false };
   }
 }

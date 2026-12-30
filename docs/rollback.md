@@ -1,8 +1,20 @@
 # Horsemen's Hub and groups
 
-Before merge, main was `0a041713`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migrations `202701070007` and `202701080002`. Group video also needs `FEATURE_HORSEMEN_VIDEO=on`. No frontend schema.
+Before merge, main was `39ca8370`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migrations `202701070007` and `202701080002`. Group video also needs `FEATURE_HORSEMEN_VIDEO=on`. No frontend schema.
 
-Rollback SHA: `0a041713`.
+Rollback SHA: `39ca8370`.
+
+# Generated catalog pages and live horse-page fixes
+
+Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. A missing flag stays off. A thin page stays hidden. The Shanghai Tariff recreation follows the printed Hip 2746 PDF. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.
+
+Rollback SHA: 8431f81e.
+
+# Confirmed sale catalogs only
+
+Horse profiles, My Horses, and search now show a sale catalog only when the server already confirmed a page. Reverting restores live profile lookup, the **Checking sale catalogs…** spinner, and possible-match cards. Catalog search misses go back to **Nothing matched**.
+
+Rollback SHA: 8431f81e.
 
 # App Store readiness
 

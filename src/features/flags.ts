@@ -108,6 +108,8 @@ export type FeatureFlags = {
   horsemenHub: boolean;
   /** Group video calls. On only when the hub is on and /api/features sends horsemenVideo true. */
   horsemenVideo: boolean;
+  /** Ready generated sale-book catalog pages. A missing key stays off. */
+  generatedCatalogPages: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -167,6 +169,7 @@ const OFF: FeatureFlags = {
   smsSelfServeNumbers: false,
   horsemenHub: false,
   horsemenVideo: false,
+  generatedCatalogPages: false,
 };
 
 function flagOn(value: unknown) {
@@ -424,6 +427,7 @@ function fallbackFlags(): FeatureFlags {
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
     horsemenHub: viteHorsemenHubOn(),
     horsemenVideo: false,
+    generatedCatalogPages: false,
   };
 }
 
