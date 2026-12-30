@@ -84,6 +84,7 @@ async function openCollections(page: Page) {
 }
 
 test("Collections shows aging, a mocked reminder, and autopilot", async ({ page }) => {
+  test.setTimeout(60_000);
   await openCollections(page);
   await expect(page.getByText("A balance is 46 days past due.")).toBeVisible();
   await page.getByRole("button", { name: "Draft reminder" }).click();

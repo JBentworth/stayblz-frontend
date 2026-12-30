@@ -214,6 +214,7 @@ test("note to invoice shows the line price and saves a draft without sending", a
   await page.goto("/ai?tool=note-to-invoice");
   await expect(page).toHaveURL(/\/workspace\/billing\/invoices\/new/);
   await expect(page.getByRole("heading", { name: "Draft from a note" })).toBeVisible();
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel(/Note to the client/).fill("Thank you");
   await page.getByRole("textbox", { name: "Working note" }).fill("Board for one day");
   await expect(page.getByLabel(/Note to the client/)).toHaveValue("Thank you");
@@ -227,8 +228,8 @@ test("note to invoice shows the line price and saves a draft without sending", a
   await expect(page.locator("input[value='Board']")).toBeVisible();
   await expect(page.locator("input[value='95.00']")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("");
-  await page.getByLabel("Bill to").click();
-  await page.getByRole("option", { name: /Sample Client/ }).click();
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Sample Client" }).click();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(JSON.stringify(posts[0].body)).not.toContain("send");
@@ -380,13 +381,14 @@ test("a workspace name change while the invoice loads does not reset the form", 
   await page.goto("/workspace/billing/invoices/new?from=note");
   await expect(page.getByRole("button", { name: /Current context, (LG Racing \/ )?Supreme Q Racing/ })).toBeVisible();
   await page.getByRole("textbox", { name: "Working note" }).fill("Keep this note");
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel(/Note to the client/).fill("Keep this memo");
-  await page.getByLabel("Bill to").click();
-  await page.getByRole("option", { name: /Sample Client/ }).click();
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Sample Client" }).click();
   await expect(page.getByRole("button", { name: "Current context, Supreme Q Racing" })).toBeVisible({ timeout: 8000 });
   await expect(page.getByRole("textbox", { name: "Working note" })).toHaveValue("Keep this note");
   await expect(page.getByLabel(/Note to the client/)).toHaveValue("Keep this memo");
-  await expect(page.getByLabel("Bill to")).toContainText("Sample Client");
+  await expect(page.getByRole("combobox", { name: "Bill to" })).toHaveValue("Sample Client");
 });
 
 test("a plain new invoice stays collapsed, and ?from=note still opens the draft after that visit", async ({ page }) => {
@@ -447,6 +449,7 @@ test("a new invoice keeps the note draft collapsed and does not write the workin
   await expect(page.getByRole("button", { name: "Draft from a note" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Draft from a note" })).toHaveCount(0);
   await page.getByRole("button", { name: "Draft from a note" }).click();
+  await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel(/Note to the client/).fill("Please pay by Friday");
   await page.getByRole("textbox", { name: "Working note" }).fill("Rough barn note");
   await expect(page.getByLabel(/Note to the client/)).toHaveValue("Please pay by Friday");

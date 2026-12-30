@@ -1216,7 +1216,8 @@
   flex-basis: 100%;
   margin: 0;
 }
-.bl-page.is-invoice-detail .bl-head h1 {
+.bl-page.is-invoice-detail .bl-head h1,
+.bl-page.is-compact-head .bl-head h1 {
   font-size: clamp(22px, 4vw, 28px);
 }
 .bl-invoice-payments li .btn {
@@ -1444,7 +1445,7 @@ details.bl-card summary {
 .bl-line-row {
   display: grid;
   gap: 8px 10px;
-  grid-template-columns: minmax(130px, 1fr) minmax(180px, 2fr) minmax(120px, 1fr) 80px 110px 110px auto auto;
+  grid-template-columns: minmax(12.5rem, 1.3fr) minmax(180px, 2fr) minmax(140px, 1.1fr) 80px 110px 110px auto auto;
   align-items: end;
   padding: 10px;
   border-radius: 12px;
@@ -2183,13 +2184,16 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   }
 }
 @media (max-width: 640px) {
-  .bl-page.is-invoice-detail {
+  .bl-page.is-invoice-detail,
+  .bl-page.is-compact-head {
     gap: 10px;
   }
-  .bl-page.is-invoice-detail .bl-head {
+  .bl-page.is-invoice-detail .bl-head,
+  .bl-page.is-compact-head .bl-head {
     align-items: center;
   }
-  .bl-page.is-invoice-detail .section-nav {
+  .bl-page.is-invoice-detail .section-nav,
+  .bl-page.is-compact-head .section-nav {
     margin-bottom: 0;
   }
   .bl-invoice-actions .btn {
@@ -2455,6 +2459,9 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   body:has(.ai-orb) .bl-page section[aria-labelledby="sb-owners-h"] .bl-list {
     padding-bottom: 72px;
   }
+  body:has(.ai-orb) .bl-page .bl-stats .bl-stat:nth-child(even) {
+    padding-right: 80px;
+  }
 }
 
 /* SB-083: "Send invoice by text" when the client has no phone number. */
@@ -2472,4 +2479,102 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
 }
 .bl-send-pick .btn {
   width: 100%;
+}
+
+/* New invoice: searchable pickers, stable payment row, full Type labels. */
+.bl-input-with .bl-search-picker {
+  flex: 1;
+  min-width: 0;
+}
+.bl-search-picker {
+  position: relative;
+  min-width: 0;
+}
+.bl-search-picker input {
+  width: 100%;
+}
+.bl-search-picker-list {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  min-width: 100%;
+  width: max(100%, 16rem);
+  max-width: min(22rem, calc(100vw - 32px));
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-strong, #fff);
+  background-color: #fff;
+  box-shadow: var(--gx-shadow, 0 10px 30px rgba(15, 23, 42, 0.12));
+}
+.gx-shell[data-theme="dark"] .bl-search-picker-list {
+  background-color: #12202b;
+}
+.bl-search-picker-list button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-search-picker-list button small,
+.bl-search-picker-empty,
+.bl-search-picker-group {
+  color: var(--gx-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.bl-search-picker-group {
+  padding: 8px 10px 2px;
+  font-weight: 700;
+}
+.bl-search-picker-list button.is-active,
+.bl-search-picker-list button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--gx-accent) 12%, transparent);
+}
+.bl-search-picker-empty {
+  padding: 10px;
+}
+.bl-pay-wait,
+.bl-pay-notice {
+  min-height: 42px;
+}
+.bl-pay-notice.is-quiet {
+  min-height: 0;
+}
+.bl-more-toggle {
+  justify-self: start;
+  width: auto;
+}
+.bl-invoice-save .btn-primary {
+  min-width: 9.5rem;
+}
+.bl-client-archive {
+  margin: 4px 0 0;
+}
+.bl-client-archive .bl-link {
+  color: var(--gx-muted);
+  font-weight: 550;
+}
+.bl-line-row .bl-field select {
+  min-width: 0;
+}
+.bl-client-archive {
+  margin-top: 12px;
+}
+.bl-field .bl-hint {
+  font-weight: 500;
+  min-height: 2.6em;
 }
