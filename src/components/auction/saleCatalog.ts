@@ -1274,7 +1274,7 @@ export interface UnlockQuote {
 
 export type HipPageResult =
   | { ok: true; page: SaleCatalogPage | null; built: StayblzBuiltPage | null }
-  | { ok: false; pending?: boolean; withheld?: boolean; officialUrl?: string; waitMs?: number; message: string; charged: boolean };
+  | { ok: false; preview?: boolean; priceCents?: number | null; cardFeeCents?: number | null; pending?: boolean; withheld?: boolean; officialUrl?: string; waitMs?: number; message: string; charged: boolean };
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
 
@@ -1534,11 +1534,35 @@ export function unlockQuoteFrom(body: unknown): UnlockQuote | null {
   };
 }
 
-export async function unlockCatalogHip(id: string): Promise<UnlockQuote> {
-  const body = await api.post<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/unlock`, {});
+export type UnlockStart =
+  | { kind: "quote"; quote: UnlockQuote }
+  | { kind: "page" }
+  | { kind: "unavailable"; message: string; officialUrl: string };
+
+function unlockIdempotencyKey(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `catalog-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+}
+
+export async function unlockCatalogHip(id: string): Promise<UnlockStart> {
+  const body = await api.post<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/unlock`, { idempotencyKey: unlockIdempotencyKey() });
+  const bag = record(body);
+  const state = str(bag?.state).toLowerCase();
+  if (state === "page") return { kind: "page" };
+  if (state === "unavailable") {
+    const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
+    return {
+      kind: "unavailable",
+      message: warnings || "This catalog page can't be unlocked right now. Nothing was charged.",
+      officialUrl: safeHttp(bag?.officialUrl ?? bag?.officialCatalogUrl ?? bag?.official_url) ?? "",
+    };
+  }
   const quote = unlockQuoteFrom(body);
-  if (!quote) throw new Error("Stayblz could not start this unlock.");
-  return quote;
+  if (!quote) throw new Error("This catalog page can't be unlocked right now. Nothing was charged.");
+  return { kind: "quote", quote };
 }
 
 /** Optional pause while a test-mode payment authorizes. A missing route is not an error. */
@@ -1558,6 +1582,16 @@ export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Pro
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal, timeoutMs: 40_000 });
     const bag = record(body);
     const state = str(bag?.state).toLowerCase();
+    if (state === "preview") {
+      return {
+        ok: false,
+        preview: true,
+        priceCents: centsOf(bag?.priceCents ?? bag?.price_cents),
+        cardFeeCents: centsOf(bag?.cardFeeCents ?? bag?.card_fee_cents ?? bag?.feeCents ?? bag?.fee_cents),
+        message: "",
+        charged: false,
+      };
+    }
     if (state === "unavailable") {
       const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
       return {

@@ -17,7 +17,8 @@ function stripeFor(key: string) {
 }
 
 function realQuote(quote: UnlockQuote) {
-  return quote.publishableKey.startsWith("pk_") && quote.clientSecret.startsWith("cs_");
+  const secret = quote.clientSecret;
+  return quote.publishableKey.startsWith("pk_") && (secret.startsWith("pi_") || secret.startsWith("cs_"));
 }
 
 /** Bottom-sheet unlock. Card numbers stay in Stripe. A mock quote (no publishable key) still shows the price, the fee, and Pay. */

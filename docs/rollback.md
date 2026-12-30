@@ -1,3 +1,7 @@
+# Catalog unlock start
+
+This branch reads the catalog page before showing Unlock. A free page opens. A chargeable preview starts checkout. After a squash-merge, git revert `<squash-sha>` restores the previous unlock click, which showed "Stayblz could not start this unlock" when the API did not return a quote. Pair with the backend catalog unlock start change.
+
 # Owner shares v2
 
 This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
