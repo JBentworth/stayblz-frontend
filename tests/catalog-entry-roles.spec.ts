@@ -191,10 +191,11 @@ async function install(page: Page, who: "visitor" | "member" | "owner", breeding
       return fulfill(route, catalogHit(catalogName));
     }
     if (/^\/api\/catalog-hips\/[^/]+$/.test(path)) {
-      return fulfill(route, { id: "page-1", hip: "659", saleName: "December Digital Sale 2026", purchased: true, sire: "Tapit", dam: "Stormy Sunday" });
+      const tapit = path.includes("page-tapit");
+      return fulfill(route, { id: tapit ? "page-tapit" : "page-1", hip: "659", saleName: "December Digital Sale 2026", purchased: true, sire: tapit ? "Pulpit" : "Tapit", dam: tapit ? "Tap Your Heels" : "Stormy Sunday" });
     }
     if (/^\/api\/catalog-hips\/[^/]+\/page$/.test(path)) {
-      return fulfill(route, { built: builtFor(catalogName) });
+      return fulfill(route, { built: builtFor(path.includes("page-tapit") ? "Tapit" : catalogName) });
     }
     if (path === `/api/community/horses/${HORSE}`) return fulfill(route, { horse: horseJson(HORSE, "Anonymity", { mine: who === "owner", granted: false }) });
     if (path === `/api/community/horses/${SIRE}`) return fulfill(route, { horse: horseJson(SIRE, "Tapit", { mine: false, granted: false }) });
@@ -275,8 +276,26 @@ async function install(page: Page, who: "visitor" | "member" | "owner", breeding
         }],
       });
     }
-    if (path.includes("/posts") || path.includes("/catalog-pages") || path.includes("horse-invites") || path.includes("/sales-history")) {
-      return fulfill(route, path.includes("invites") ? { invites: [] } : path.includes("catalog") ? { pages: [], suggested: [] } : path.includes("sales") ? { rows: [] } : { posts: [], next: null });
+    if (path.includes("/catalog-pages")) {
+      const tapit = path.includes(SIRE);
+      return fulfill(route, {
+        pages: [],
+        suggestions: [{
+          hipIndexId: tapit ? "page-tapit" : "page-1",
+          identity: "exact",
+          status: "confirmed",
+          name: tapit ? "Tapit" : "Anonymity",
+          hip: "659",
+          sale: "December Digital Sale 2026",
+          sire: tapit ? "Pulpit" : "Tapit",
+          dam: tapit ? "Tap Your Heels" : "Stormy Sunday",
+          foalingYear: tapit ? 2001 : 2014,
+          officialUrl: builtFor(tapit ? "Tapit" : "Anonymity").header.source.sourceUrl,
+        }],
+      });
+    }
+    if (path.includes("/posts") || path.includes("horse-invites") || path.includes("/sales-history")) {
+      return fulfill(route, path.includes("invites") ? { invites: [] } : path.includes("sales") ? { rows: [] } : { posts: [], next: null });
     }
     if (path.includes("/search")) return fulfill(route, { people: [], horses: [] });
     return fulfill(route, {});
@@ -366,7 +385,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await sire.click();
   await expect(page.locator("h1").filter({ hasText: "Tapit" })).toBeVisible();
   await page.getByRole("link", { name: "Open catalog page" }).click();
-  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-1/);
+  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-tapit/);
   await expect(page.locator(".sc-title h1")).toHaveText("Tapit");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/community/horses/${SIRE}$`));

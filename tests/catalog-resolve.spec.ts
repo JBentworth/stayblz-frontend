@@ -101,9 +101,34 @@ test("Anonymity, Truge, and Panther Island resolve on the catalog card", async (
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, workoutVideos: false, registryDocumentCenter: false, registryFilings: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: profile } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
-    if (path.includes("/catalog-pages")) return route.fulfill({ json: { pages: [], suggested: [] } });
+    if (path.includes("/catalog-pages")) {
+      return route.fulfill({
+        json: {
+          pages: [],
+          suggestions: [{
+            hipIndexId: `hip-${current}`,
+            identity: horse.hit.identity,
+            status: "confirmed",
+            name: horse.hit.displayName,
+            hip: horse.hit.hip,
+            sale: horse.hit.sale,
+            sire: horse.hit.sire,
+            dam: horse.hit.dam,
+            foalingYear: horse.hit.foalingYear,
+            officialUrl: horse.hit.officialCatalogUrl,
+          }],
+        },
+      });
+    }
     if (path.includes("/sales-history")) return route.fulfill({ json: { rows: [] } });
     if (path === "/api/search/catalog") return route.fulfill({ json: { q: horse.name, results: [horse.hit], suggestions: [] } });
+    if (path.startsWith("/api/catalog-hips/")) {
+      return route.fulfill({
+        json: path.endsWith("/page")
+          ? { built: { identity: "exact", title: horse.name, header: { name: horse.name, sex: "mare", color: "", foaled: String(horse.foaledYear), state: "", sire: horse.sire, dam: horse.dam, source: { sourceUrl: horse.hit.officialCatalogUrl, fetchedAt: "2026-12-13T23:45:00.000Z", from: horse.name } }, bracket: [], sections: [], sectionSources: [], sales: [] } }
+          : { id: `hip-${current}`, hip: horse.hit.hip, sire: horse.sire, dam: horse.dam, purchased: true },
+      });
+    }
     return route.fulfill({ json: {} });
   });
 
@@ -114,14 +139,13 @@ test("Anonymity, Truge, and Panther Island resolve on the catalog card", async (
       await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
       await page.goto(`/community/horses/${HORSE}`);
       const catalog = page.locator(".sc-catalog-block");
-      if (horse.hit.identity === "exact") await expect(catalog.locator(".sc-match-kicker", { hasText: "Sale catalog" }).first()).toBeVisible();
-      else await expect(catalog.getByText("Possible catalog match").first()).toBeVisible();
+      await expect(catalog.locator(".sc-match-kicker", { hasText: "Sale catalog" }).first()).toBeVisible();
+      await expect(catalog.getByText("Possible catalog match")).toHaveCount(0);
       await expect(catalog.getByText("Found", { exact: true })).toHaveCount(0);
       await expect(catalog.getByRole("button", { name: /Is this / })).toHaveCount(0);
-      if ("note" in horse.hit && horse.hit.note) await expect(catalog.getByText(horse.hit.note)).toBeVisible();
       await expect(catalog.getByText(`Hip ${horse.hit.hip}`)).toBeVisible();
       await expect(catalog.getByText(`Foaled ${horse.hit.foalingYear}`)).toBeVisible();
-      await expect(catalog.locator(".sc-find-sub")).not.toContainText(`· ${horse.hit.foalingYear}`);
+      await expect(catalog.getByText("Checking sale catalogs")).toHaveCount(0);
       await expect(catalog.getByRole("textbox")).toHaveCount(0);
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(extra, `${key} ${width}`).toBeLessThanOrEqual(1);

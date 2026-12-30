@@ -89,6 +89,8 @@ export type Horse = {
   mine: boolean;
   /** True when this horse has a Stayblz catalog page. Absent means no link. A catalog object with url is the sale page. */
   catalog?: boolean | { url?: string; sale?: string; hip?: string | number; book?: string; session?: string } | null;
+  /** Present while generated catalog pages are on. Show the page only when ready is true. */
+  catalogPage?: { ready?: boolean; url?: string | null; kind?: "official_recreation" | "stayblz_generated" | null } | null;
   /** Optional career payload. Absent means fall back to the race log and stats. */
   careerSummary?: unknown;
   seasons?: unknown;

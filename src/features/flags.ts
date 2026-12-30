@@ -106,6 +106,8 @@ export type FeatureFlags = {
   smsSelfServeNumbers: boolean;
   /** Delete a pregnancy record. On only when /api/features sends pregnancyDelete exactly "on". */
   pregnancyDelete: boolean;
+  /** Ready generated sale-book catalog pages. A missing key stays off. */
+  generatedCatalogPages: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -164,6 +166,7 @@ const OFF: FeatureFlags = {
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
   pregnancyDelete: false,
+  generatedCatalogPages: false,
 };
 
 function flagOn(value: unknown) {
