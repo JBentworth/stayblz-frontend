@@ -1099,3 +1099,9 @@ To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the
 To remove the change, revert this pull request. The card address stays `/api/og/post/:id/:imageId`.
 
 This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.
+
+# Stall rentals
+
+Before merge, `main` was `f0dad99034dc3c306d6d72b061f87f136a5eb173`. After a squash-merge, `git revert -m 1 <squash-sha>` removes `/stall-rentals` and the Stall rentals links. The page stays hidden unless `GET /api/features` sends `stallRentals: true` or `on`. A missing key stays off. If the stall rental routes are missing, the page shows an error and a Try again button. If the migration is not applied, the page says stall rentals aren't ready yet. Companion backend is stayblz-backend PR #195.
+
+Rollback SHA: `f0dad99034dc3c306d6d72b061f87f136a5eb173`.

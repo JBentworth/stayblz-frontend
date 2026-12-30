@@ -56,7 +56,7 @@ export type FeatureFlags = {
   googleSignIn: boolean;
   /** Device passkeys. On only when /api/features sends passkeys true. A missing key stays off. */
   passkeys: boolean;
-  /** Stall rentals. On only when /api/features sends stallRentals true. Backend PR #195 sets that only when FEATURE_STALL_RENTALS is exactly on. A missing key stays off. */
+  /** Stall rentals. On only when GET /api/features sends stallRentals true or "on". A missing key stays off. */
   stallRentals: boolean;
   /** Claim Game track trainers. On only when /api/features sends claimGameTrackTrainers true. A missing key stays off. */
   claimGameTrackTrainers: boolean;
@@ -272,9 +272,7 @@ function readFlags(body: unknown): FeatureFlags {
     source.NOMINATIONS_BULK_VERIFY === "on";
   next.nominationsHub = source.nominationsHub === true || source.FEATURE_NOMINATIONS_HUB === "on";
   next.nominationMail = source.nominationMail === true;
-  next.stallRentals =
-    flagOn(source.stallRentals) ||
-    flagOn(source.FEATURE_STALL_RENTALS);
+  next.stallRentals = flagOn(source.stallRentals);
   next.alertSettings = flagOn(source.alertSettings) || viteAlertSettingsOn();
   next.auctionCatalogReadable = flagOn(source.auctionCatalogReadable) || viteAuctionCatalogReadableOn();
   next.auctionListReadable = flagOn(source.auctionListReadable) || viteAuctionListReadableOn();

@@ -149,6 +149,17 @@ test("stall rentals stay hidden unless the server flag is on", async ({ page }) 
   await expect(page.getByRole("heading", { name: "This page isn't on the card" })).toBeVisible();
 });
 
+test("stall rentals ignore a client-only flag name", async ({ page }) => {
+  await mockApp(page, { flag: false });
+  await page.route("**/api/features", async (route) => {
+    await route.fulfill({ json: { FEATURE_STALL_RENTALS: true, stallRentals: false } });
+  });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: "Stall rentals" })).toHaveCount(0);
+  await page.goto("/stall-rentals");
+  await expect(page.getByRole("heading", { name: "This page isn't on the card" })).toBeVisible();
+});
+
 test("landlord and renter see the same ledger and can record a payment", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await mockApp(page, { user: jason });
@@ -225,6 +236,39 @@ test("stall rental links show only when the flag is on", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Stall rentals" })).toHaveCount(0);
   await page.goto("/account");
   await expect(page.getByRole("link", { name: "Stall rentals" })).toHaveCount(0);
+});
+
+async function headerClear(page: Page) {
+  return page.evaluate(() => {
+    const header = document.querySelector(".gx-header");
+    const edge = header ? header.getBoundingClientRect().bottom : 0;
+    const nodes = [...document.querySelectorAll<HTMLElement>(".sr-page h1, .sr-page h2, .sr-page h3, .sr-page p, .sr-page button, .sr-page .sr-chip, .sr-page .sr-rental, .sr-page .sr-card, .sr-page .sr-detail, .sr-page .sr-line")];
+    return nodes.flatMap((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.height < 2 || rect.bottom <= edge || rect.top >= edge + 12) return [];
+      if (rect.top >= edge - 0.5) return [];
+      return [`${(el.textContent || el.className).trim().slice(0, 40)} top=${Math.round(rect.top)} bottom=${Math.round(rect.bottom)} edge=${Math.round(edge)}`];
+    });
+  });
+}
+
+test("scrolled stall rental cards stay clear of the sticky header", async ({ page }) => {
+  for (const width of [390, 768, 1280, 1440]) {
+    const height = width <= 390 ? 844 : width === 768 ? 1024 : 900;
+    await page.setViewportSize({ width, height });
+    await mockApp(page, { user: jason });
+    await page.goto("/stall-rentals?view=landlord&rental=" + RENTAL);
+    await expect(page.getByRole("heading", { name: "Ledger" })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(250);
+    expect(await headerClear(page), `landlord ${width}`).toEqual([]);
+    await mockApp(page, { user: canales });
+    await page.goto("/stall-rentals?view=renter&rental=" + RENTAL);
+    await expect(page.getByRole("heading", { name: "Landlord: Jason Berry" })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(250);
+    expect(await headerClear(page), `renter ${width}`).toEqual([]);
+  }
 });
 
 test("stall rental screens fit phone and desktop", async ({ page }) => {

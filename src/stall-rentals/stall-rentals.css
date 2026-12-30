@@ -8,12 +8,18 @@ html:has(.sr-page) {
   top: 0;
   left: 0;
   right: 0;
-  height: calc(var(--sr-header-edge, calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px))) + 1px);
-  background-color: var(--gx-bg-solid, #f7f9fc);
-  background-image: var(--gx-bg-gradient, none);
-  background-attachment: fixed;
+  height: calc(var(--sr-header-edge, calc(var(--gx-header-h, 64px) + env(safe-area-inset-top, 0px))) + 2px);
+  background: var(--gx-bg, #eef2f9);
   z-index: 39;
   pointer-events: none;
+}
+.sr-page .gx-glass,
+.sr-rental.gx-glass,
+.gx-main:has(.sr-page) > .gx-footer.gx-glass {
+  background: var(--gx-surface-solid, #fff);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 .gx-shell:has(.sr-page) .gx-header {
   background: var(--gx-surface-solid, #fff);
