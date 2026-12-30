@@ -172,6 +172,29 @@ export default function AccountNotifications() {
 
             {flags.sms && <SmsAlertSettings accountOn={settings.enabled} disabled={busy} />}
 
+            {flags.ownerSharesV2 && (
+              <section className="panel account-profile acct-section" aria-labelledby="nt-owner-shares">
+                <h2 id="nt-owner-shares">Owner shares</h2>
+                <label className="acct-toggle">
+                  <input
+                    type="checkbox"
+                    checked={settings.ownerShareViews !== false}
+                    disabled={busy}
+                    onChange={(e) =>
+                      void save({
+                        ownerShareViews: e.target.checked,
+                        categories: { owner_share_views: e.target.checked ? "all" : "off" },
+                      })
+                    }
+                  />
+                  <span>
+                    Owner share views
+                    <small>When an owner first opens a mare update, Stayblz tells the barn. Several first views of the same share group into one alert.</small>
+                  </span>
+                </label>
+              </section>
+            )}
+
             {flags.tvAlerts && (
               <section className="panel account-profile acct-section" aria-labelledby="nt-tv">
                 <h2 id="nt-tv">Stayblz TV</h2>
