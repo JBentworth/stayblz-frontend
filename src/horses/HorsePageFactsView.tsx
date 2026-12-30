@@ -1,5 +1,5 @@
 import { StayblzLoading } from "../components/StartupLoader";
-import type { HorsePageFacts, PedigreeNode } from "./horsePageFacts";
+import { plainHorseWord, type HorsePageFacts, type PedigreeNode } from "./horsePageFacts";
 import "./career-record.css";
 
 function dash(value: string | null | undefined): string {
@@ -20,9 +20,9 @@ export function HorseDetailsGrid({
   onFill?: () => void;
 }) {
   const identity = facts.identity;
-  const rows: Array<[string, string]> = [
+  const rows: Array<[string, string]> = ([
     ["Colour", identity?.color || fallback.find(([k]) => k === "Colour")?.[1] || ""],
-    ["Sex", identity?.sex || fallback.find(([k]) => k === "Sex")?.[1] || ""],
+    ["Sex", plainHorseWord(identity?.sex) || fallback.find(([k]) => k === "Sex")?.[1] || ""],
     ["Foaled", identity?.foalDate || fallback.find(([k]) => k === "Age")?.[1] || ""],
     ["Breeder", identity?.breeder || ""],
     ["Bred in", identity?.bredIn || fallback.find(([k]) => k === "Foaling state")?.[1] || ""],
@@ -35,7 +35,7 @@ export function HorseDetailsGrid({
     ["Trainer", fallback.find(([k]) => k === "Trainer")?.[1] || ""],
     ["Location", fallback.find(([k]) => k === "Location")?.[1] || ""],
     ["In foal", facts.inFoalStatus || fallback.find(([k]) => k === "In foal to")?.[1] || ""],
-  ];
+  ] as Array<[string, string]>).filter(([label, value]) => label !== "In foal" || !!value);
 
   return (
     <section className="hc-block cm-card gx-glass" id="horse-details" aria-labelledby="hc-details-title">

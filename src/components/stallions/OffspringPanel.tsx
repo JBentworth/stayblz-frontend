@@ -77,7 +77,7 @@ export function TopTable({ horses, caption }: { horses: TopHorse[]; caption: str
                 <Link to={`/racing/horses/${h.id}`}>{h.name}</Link>
                 <HorsePedigreeLine horse={h} />
                 {h.foaled && <small> {h.foaled}</small>}
-                <CatalogEntry show={h.catalog} horse={{ name: h.name, sire: h.sire, dam: h.dam, year: h.foaled }} from={loc.pathname} />
+                <CatalogEntry show={h.catalog} horse={{ name: h.name, sire: h.sire, dam: h.dam, year: h.foaled, horseId: h.id }} racing from={loc.pathname} />
               </th>
               <td>
                 {h.dam || "–"}
