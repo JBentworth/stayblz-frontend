@@ -1545,6 +1545,15 @@ a.sc-entry-name {
   }
 }
 
+.sc-example-note { margin: 0 0 8px; font-weight: 750; }
+.sc-catalog-compare { display: grid; gap: 16px; }
+.sc-printed-page { padding: 16px; }
+.sc-printed-canvas { width: 100%; height: auto; background: #fff; }
+.sc-printed-text { white-space: pre-wrap; font: inherit; margin: 0; }
+@media (min-width: 1100px) {
+  .sc-catalog-compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
 /* Stayblz sheet: body size, full contrast, straight brackets, one Back control. */
 .sc-built .sc-paper {
   font-size: 15px;

@@ -306,15 +306,67 @@ function parsePeople(value: unknown): HistoryPerson[] {
     .filter((row): row is HistoryPerson => !!row);
 }
 
-export function parseInFoalStatus(value: unknown): string {
-  if (typeof value === "string") return asText(value, 120);
+const IN_FOAL_WORDS: Record<string, string> = {
+  not_mated: "Not bred",
+  notmated: "Not bred",
+  not_bred: "Not bred",
+  barren: "Barren",
+  slipped: "Slipped",
+  aborted: "Slipped",
+  in_foal: "In foal",
+  infoal: "In foal",
+  pregnant: "In foal",
+  foaled: "Foaled",
+  maiden: "Maiden",
+};
+
+const UNKNOWN_WORDS = new Set(["", "unknown", "n/a", "na", "none", "not_recorded", "not recorded", "—", "-"]);
+
+/** Plain words for a stored in-foal enum. Unknown stays empty so the row can hide. */
+export function plainInFoalStatus(value: unknown): string {
+  if (typeof value === "string") {
+    const raw = asText(value, 120);
+    const key = raw.toLowerCase().replace(/[\s-]+/g, "_");
+    if (UNKNOWN_WORDS.has(key) || UNKNOWN_WORDS.has(raw.toLowerCase())) return "";
+    if (IN_FOAL_WORDS[key]) return IN_FOAL_WORDS[key];
+    if (/^[a-z]+(?:_[a-z]+)+$/.test(raw)) return "";
+    return raw;
+  }
   const row = asRecord(value);
   if (!row) return "";
-  const status = asText(row.status ?? row.label ?? row.value, 80);
+  const status = plainInFoalStatus(row.status ?? row.label ?? row.value);
   const to = asText(row.inFoalTo ?? row.stallion ?? row.sire, 80);
-  if (status && to) return `${status} · in foal to ${to}`;
+  if (status && to) return status === "In foal" ? `In foal to ${to}` : `${status} · in foal to ${to}`;
   if (to) return `In foal to ${to}`;
   return status;
+}
+
+export function parseInFoalStatus(value: unknown): string {
+  return plainInFoalStatus(value);
+}
+
+const SEX_WORDS: Record<string, string> = {
+  c: "Colt",
+  colt: "Colt",
+  f: "Filly",
+  filly: "Filly",
+  m: "Mare",
+  mare: "Mare",
+  h: "Stallion",
+  stallion: "Stallion",
+  g: "Gelding",
+  gelding: "Gelding",
+  r: "Ridgling",
+  ridgling: "Ridgling",
+};
+
+export function plainHorseWord(value: unknown): string {
+  const raw = asText(value, 40);
+  if (!raw || UNKNOWN_WORDS.has(raw.toLowerCase())) return "";
+  const key = raw.toLowerCase().replace(/[\s-]+/g, "_");
+  if (SEX_WORDS[key]) return SEX_WORDS[key];
+  if (/^[a-z]+(?:_[a-z]+)+$/.test(raw)) return "";
+  return raw;
 }
 
 export function parseHorsePageFacts(horse: Record<string, unknown> | null | undefined): HorsePageFacts {
@@ -344,10 +396,11 @@ export function normalizeCommunityHorse<T extends Record<string, unknown>>(horse
   if (!sireObj) return horse;
   const identity = asRecord(horse.identity);
   const pedigree = asRecord(horse.pedigree);
-  const name = asText(sireObj.name ?? identity?.sire ?? pedigree?.sire, 80);
+  const stored = asText(horse.sireName ?? horse.sire_name, 80);
+  const name = asText(sireObj.name ?? sireObj.sire ?? identity?.sire ?? pedigree?.sire ?? stored, 80);
   return {
     ...horse,
-    sire: name,
+    sire: name || stored,
     sireFacts: horse.sireFacts ?? sireObj,
   };
 }

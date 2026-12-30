@@ -573,7 +573,8 @@ export function LightCatalog({
                     <span className="lc-hip-actions">
                       <CatalogEntry
                         show={hip.catalog}
-                        horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }}
+                        catalogPage={hip.catalogPage}
+                        horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year, horseId: hip.horse_id || undefined }}
                         from={`/auctions/${saleId}`}
                         label={`Hip ${textOf(hip.hip) || "—"}`}
                       />

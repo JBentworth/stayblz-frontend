@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
+import { catalogPageReady, generatedCatalogPath } from "../../horses/generatedCatalog";
 import { showDate } from "./format";
 import { ResultBadge } from "./parts";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
@@ -17,6 +18,8 @@ type CatalogState = { pages: SaleCatalogPage[]; suggested: CatalogSuggestion[] }
 /** Sale catalog on a horse profile. Shown only after the server stored a confirmed page. */
 export default function SaleCatalogSection({
   horseId,
+  catalogPage,
+  racing = false,
 }: {
   horseId: string;
   horseName?: string;
@@ -25,13 +28,16 @@ export default function SaleCatalogSection({
   year?: string;
   breed?: string;
   mine?: boolean;
+  catalogPage?: unknown;
+  racing?: boolean;
 }) {
   const flags = useFeatures();
-  const on = catalogScreensOn(flags);
+  const generated = flags.generatedCatalogPages;
+  const on = catalogScreensOn(flags) || generated;
   const [state, setState] = useState<CatalogState | null>(null);
 
   useEffect(() => {
-    if (!on) {
+    if (!on || generated) {
       setState(null);
       return;
     }
@@ -45,7 +51,19 @@ export default function SaleCatalogSection({
         if (!controller.signal.aborted) setState({ pages: [], suggested: [] });
       });
     return () => controller.abort();
-  }, [horseId, on]);
+  }, [horseId, on, generated]);
+
+  if (generated) {
+    if (!catalogPageReady(catalogPage)) return null;
+    return (
+      <section className="sc-catalog-block cm-card gx-glass" id="sale-catalog-lookup" aria-labelledby="sc-section-title">
+        <div className="sc-section-head">
+          <h2 id="sc-section-title" className="rc-section-title">Sale catalog</h2>
+        </div>
+        <Link className="sc-tap sc-open" to={generatedCatalogPath(horseId, `/community/horses/${horseId}`, racing)}>View catalog page</Link>
+      </section>
+    );
+  }
 
   if (!on || !state) return null;
   const pages = Array.isArray(state.pages) ? state.pages : [];

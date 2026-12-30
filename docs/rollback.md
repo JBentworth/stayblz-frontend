@@ -1,3 +1,9 @@
+# Generated catalog pages and live horse-page fixes
+
+Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.
+
+Rollback SHA: 8431f81e.
+
 # Confirmed sale catalogs only
 
 Horse profiles, My Horses, and search now show a sale catalog only when the server already confirmed a page. Reverting restores live profile lookup, the **Checking sale catalogs…** spinner, and possible-match cards. Catalog search misses go back to **Nothing matched**.

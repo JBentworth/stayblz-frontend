@@ -53,7 +53,6 @@ export function CareerRecordCard({
   mine: boolean;
   onRetry: () => void;
 }) {
-  const catalogHref = view.catalog?.url ? "#sale-catalog" : "";
   const years = yearsRacedLabel(view.firstYear, view.lastYear);
   const peak =
     view.figures.peakFigure == null
@@ -84,11 +83,6 @@ export function CareerRecordCard({
               <Link className="cm-btn cm-btn-primary" to={`/account/horses?edit=${horseId}&tab=records`}>
                 Add race record
               </Link>
-            ) : null}
-            {catalogHref ? (
-              <a className="cm-btn" href={catalogHref}>
-                View catalog page
-              </a>
             ) : null}
             <button type="button" className="cm-btn" onClick={onRetry}>
               Try again
@@ -345,7 +339,7 @@ export function CatalogViewCard({ view }: { view: CareerView }) {
   return (
     <section className="hc-catalog-card cm-card gx-glass" id="sale-catalog" aria-labelledby="hc-catalog-title">
       <p className="hc-kicker">Sale catalog</p>
-      <h2 id="hc-catalog-title">View catalog page</h2>
+      <h2 id="hc-catalog-title">{view.catalog.sale || "Sale catalog"}</h2>
       {bits.length ? <p className="hc-sub">{bits.join(" · ")}</p> : null}
       <a className="cm-btn cm-btn-primary" href={view.catalog.url} target="_blank" rel="noreferrer">
         View catalog page

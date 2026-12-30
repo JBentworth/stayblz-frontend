@@ -9,7 +9,8 @@ import {
   honestStatLabels,
   racingOnlyHidden,
 } from "../src/horses/careerSummary.ts";
-import { parseFillReport, parseHorsePageFacts, parsePedigreeFacts } from "../src/horses/horsePageFacts.ts";
+import { normalizeCommunityHorse, parseFillReport, parseHorsePageFacts, parsePedigreeFacts, plainInFoalStatus } from "../src/horses/horsePageFacts.ts";
+import { formatHorsePedigree } from "../src/horses/horsePedigree.ts";
 import { parsePublicFacts } from "../src/horses/publicFactsParse.ts";
 
 test("unknown stats stay a dash, and a real zero stays zero", () => {
@@ -165,7 +166,7 @@ test("backend 515 payload uses peakFigureSource, dollar sale prices, and role ge
   });
   assert.equal(facts.sire?.name, "Shanghai Bobby");
   assert.equal(facts.pedigree?.tree?.sire?.sire?.name, "Harlan's Holiday");
-  assert.equal(facts.inFoalStatus, "not_mated");
+  assert.equal(facts.inFoalStatus, "Not bred");
   assert.equal(facts.produce[0]?.notes, "Died as a weanling.");
 });
 
@@ -187,4 +188,24 @@ test("pedigree generations build a readable tree", () => {
   assert.equal(facts.identity?.color, "Bay");
   assert.equal(facts.produce[0]?.name, "First Foal");
   assert.equal(facts.trainers[0]?.name, "Todd Pletcher");
+});
+
+test("a sire object with no name keeps the stored sire string", () => {
+  const horse = normalizeCommunityHorse({
+    name: "Many Ambitions",
+    sire: { studFee: "", location: "Kentucky" },
+    sireName: "Into Mischief",
+    dam: "Ambitioness",
+    identity: { sire: "Into Mischief" },
+  });
+  assert.equal(horse.sire, "Into Mischief");
+  assert.equal(formatHorsePedigree(horse), "Into Mischief x Ambitioness");
+  assert.equal(formatHorsePedigree({ sire: { name: "Into Mischief" }, dam: "Ambitioness" }), "Into Mischief x Ambitioness");
+});
+
+test("in-foal enums become plain words and unknown stays empty", () => {
+  assert.equal(plainInFoalStatus("not_mated"), "Not bred");
+  assert.equal(plainInFoalStatus({ status: "not_mated" }), "Not bred");
+  assert.equal(plainInFoalStatus("unknown"), "");
+  assert.equal(plainInFoalStatus({ status: "in_foal", inFoalTo: "Gun Runner" }), "In foal to Gun Runner");
 });

@@ -126,6 +126,8 @@ export interface SaleHip {
   buyer?: string | null;
   /** True only when this hip has a Stayblz catalog page. */
   catalog?: boolean;
+  catalogPage?: { ready?: boolean; url?: string | null; kind?: "official_recreation" | "stayblz_generated" | null } | null;
+  horse_id?: string | null;
   foaling_year?: number | null;
   media?: HipMedia[];
   catalog_page_number?: string | number | null;
