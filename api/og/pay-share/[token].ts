@@ -63,8 +63,12 @@ function htmlResponse(html: string, hit: boolean): Response {
 }
 
 export default async function handler(request: Request): Promise<Response> {
-  const token = tokenFrom(request);
-  if (!token) return htmlResponse(payShareHtml("", null), false);
-  const preview = await loadPreview(token);
-  return htmlResponse(payShareHtml(token, preview), !!preview?.barnName);
+  try {
+    const token = tokenFrom(request);
+    if (!token) return htmlResponse(payShareHtml("", null), false);
+    const preview = await loadPreview(token);
+    return htmlResponse(payShareHtml(token, preview), !!preview?.barnName);
+  } catch {
+    return htmlResponse(payShareHtml("", null), false);
+  }
 }

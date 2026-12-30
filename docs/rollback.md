@@ -1,3 +1,9 @@
+# Barn self-serve texting numbers and pay page
+
+Before this change, main was b12b1896. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.

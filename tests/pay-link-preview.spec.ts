@@ -83,14 +83,16 @@ test("a short pay link opens the bill and keeps the glass pay page on a phone", 
   });
   expect(dueLook.image).toMatch(/linear-gradient/);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
-  await expect(page).toHaveTitle(/Invoice from Bishop Racing LLC/);
+  await expect(page).toHaveTitle(/Bishop Racing LLC invoice BR-0010/);
+  await expect(page.getByText("Powered by Stayblz")).toBeVisible();
+  await expect(page.locator("#pay-due-h")).toHaveText("Amount due");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   const payBox = page.getByRole("complementary", { name: "Payment" });
-  const invoiceCard = page.locator(".bl-invoice");
+  const due = page.locator("#pay-due-h");
   const payTop = await payBox.evaluate((el) => el.getBoundingClientRect().top);
-  const invoiceTop = await invoiceCard.evaluate((el) => el.getBoundingClientRect().top);
-  expect(payTop).toBeLessThan(invoiceTop);
+  const dueTop = await due.evaluate((el) => el.getBoundingClientRect().top);
+  expect(dueTop).toBeLessThan(payTop);
 });
 
 test("a legacy 64-character pay link still opens the same bill", async ({ page }) => {

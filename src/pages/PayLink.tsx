@@ -17,6 +17,7 @@ import type { CardPayload } from "../components/billing/processor/hosted";
 import { cardPayload } from "../components/billing/TestCardFields";
 import { OWNER_INVITE_LINK, paidOwnerInvite, unpaidOwnerInvite } from "./payOwnerInvite";
 import "./landing.css";
+import "./pay-link.css";
 import "../components/billing/billing.css";
 // Signed-out pay links do not load the app shell, so pull in the glass tokens.
 import "../components/layout-glass.css";
@@ -98,7 +99,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   }, [load]);
   useEffect(() => {
     const barn = invoice?.from?.name ?? invoice?.stableName;
-    document.title = barn ? `Invoice from ${barn}` : "Pay a bill · Stayblz";
+    document.title = barn && invoice?.number ? `${barn} invoice ${invoice.number}` : barn ? `Invoice from ${barn}` : "Pay a bill · Stayblz";
     let robots = document.querySelector('meta[name="robots"]');
     if (!robots) {
       robots = document.createElement("meta");
@@ -298,15 +299,33 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     }
   }
 
+  const barnName = invoice?.from?.name ?? invoice?.stableName ?? "Your barn";
+  const barnMark = barnName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "S";
   const body = (
-    <div className="bl-pay-page">
-      <header className="bl-head bl-pay-head">
-        <div>
-          <span className="bl-kicker">PAY A BILL</span>
-          <h1>{invoice ? `${invoice.from?.name ?? invoice.stableName ?? "Your stable"}` : "Pay a bill"}</h1>
-          {invoice && <p>{invoice.number} · secure payment through Stayblz</p>}
-        </div>
-      </header>
+    <div className={`bl-pay-page pay-sheet${paid ? " is-paid" : ""}`}>
+      {invoice ? (
+        <header className="pay-sheet-card gx-glass pay-sheet-head">
+          <div className="pay-sheet-brand">
+            <span className="pay-sheet-mark" aria-hidden="true">{barnMark}</span>
+            <div>
+              <h1>{barnName}</h1>
+              <p>{invoice.number ?? "Invoice"}</p>
+            </div>
+          </div>
+          <span className={`pay-sheet-chip${paid ? " is-paid" : ""}`}>{paid ? "Paid" : "Due"}</span>
+        </header>
+      ) : (
+        <header className="bl-head bl-pay-head">
+          <div>
+            <h1>Pay a bill</h1>
+          </div>
+        </header>
+      )}
       <TestModeNotice />
       {missing ? (
         <div className="bl-card gx-glass bl-empty" role="alert">
@@ -326,7 +345,29 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         )
       ) : (
         <div className="bl-pay-grid">
-          <InvoiceView invoice={invoice} actions={<PrintInvoice invoice={invoice} />} />
+          <section className="pay-sheet-card gx-glass" aria-labelledby="pay-due-h">
+            <div className="pay-sheet-due">
+              <span id="pay-due-h">{paid ? "Amount paid" : "Amount due"}</span>
+              <strong>{money(paid ? invoice.total : invoice.due)}</strong>
+              {invoice.dueOn && !paid ? <span>Due {dateText(invoice.dueOn)}</span> : null}
+            </div>
+            <ul className="pay-sheet-lines">
+              {(invoice.lines ?? []).map((line) => (
+                <li key={line.id}>
+                  <div>
+                    <strong>{line.description}</strong>
+                    <small>
+                      {line.quantity} × {money(line.unit)}
+                      {line.horseName ? ` · ${line.horseName}` : ""}
+                    </small>
+                  </div>
+                  <span className="num">{money(line.amount)}</span>
+                </li>
+              ))}
+            </ul>
+            <PrintInvoice invoice={invoice} />
+          </section>
+          {paid ? <InvoiceView invoice={invoice} actions={<PrintInvoice invoice={invoice} />} /> : null}
           <aside className="bl-pay-box gx-glass bl-no-print" aria-label="Payment">
             {paid ? (
               <div className="bl-done" role="status">
@@ -455,6 +496,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
           <Link to="/signup">{OWNER_INVITE_LINK}</Link>
         </p>
       ) : null}
+      <p className="pay-sheet-foot">Powered by Stayblz</p>
     </div>
   );
 

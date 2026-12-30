@@ -33,7 +33,7 @@ export function payShareImageUrl(token: string): string {
 export function payShareTitle(preview: PayPreview | string | null | undefined): string {
   const parsed = typeof preview === "string" || preview == null ? parsePayPreview({ barnName: preview }) : preview;
   const barn = parsed.barnName;
-  if (barn && parsed.invoiceNumber) return `Invoice ${parsed.invoiceNumber} from ${barn}`;
+  if (barn && parsed.invoiceNumber) return `${barn} invoice ${parsed.invoiceNumber}`;
   if (barn) return `Invoice from ${barn}`;
   return "Invoice on Stayblz";
 }

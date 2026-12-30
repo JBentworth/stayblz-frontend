@@ -89,7 +89,7 @@ test("the pay preview title names the barn and keeps the client and lines out", 
   assert.equal(preview.amountDueCents, 116000);
   assert.equal("billTo" in preview, false);
   const meta = buildPayShareMeta(SHORT, preview);
-  assert.equal(meta.title, "Invoice BR-0010 from Bishop Racing LLC");
+  assert.equal(meta.title, "Bishop Racing LLC invoice BR-0010");
   assert.equal(meta.description, "$1,160.00 due Jun 1, 2027.");
   assert.equal(meta.image, `https://stayblz-app.com/api/og/pay/${SHORT}`);
   assert.equal(meta.url, `https://stayblz-app.com/pay/${SHORT}`);
@@ -189,7 +189,7 @@ test("the frontend crawler rewrite and middleware both point at the personalized
   assert.match(share, /property="og:image" content="https:\/\/stayblz-app.com\/api\/og\/pay\/k7Qm2nX9pL4vR8wY3tZ1uA"/);
   assert.match(share, /property="og:url" content="https:\/\/stayblz-app.com\/pay\/k7Qm2nX9pL4vR8wY3tZ1uA"/);
   assert.match(share, /name="robots" content="noindex, nofollow"/);
-  assert.match(share, /Invoice SQR-0003 from Supreme Q Racing/);
+  assert.match(share, /Supreme Q Racing invoice SQR-0003/);
   assert.doesNotMatch(share, /api\.stayblz-app\.com\/api\/share\/pay/);
 });
 
