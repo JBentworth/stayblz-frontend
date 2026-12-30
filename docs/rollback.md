@@ -1,3 +1,9 @@
+# Invites by email
+
+Before merge, main was `5fc448ce8ab5a2df44d929b5397385bfc3346b98`. After a squash-merge, git revert `<squash-sha>` restores the barn Create invitation form, the Owners search that only finds members, and `/join` without barn or co-owner email-invite landing. Leave `VITE_FLAG_INVITES_BY_EMAIL` off to hide the new screens. Companion backend is stayblz-backend PR #514. No frontend schema.
+
+Rollback SHA: `5fc448ce8ab5a2df44d929b5397385bfc3346b98`.
+
 # Jameson product-feedback assistant
 
 Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.

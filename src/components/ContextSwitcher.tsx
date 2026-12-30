@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import type { AppContextChoice } from "../nav/appContext";
+import { api } from "../api";
+import { useFeatures } from "../features/flags";
 
 type Box = { top: number; left: number; width: number; maxHeight: number };
 
@@ -24,6 +26,25 @@ export default function ContextSwitcher({
   const menu = useRef<HTMLUListElement>(null);
   const listId = useId();
   const [box, setBox] = useState<Box | null>(null);
+  const invitesByEmail = useFeatures().invitesByEmail;
+  const [pendingBarnInvites, setPendingBarnInvites] = useState(0);
+
+  useEffect(() => {
+    if (!casual || !invitesByEmail) {
+      setPendingBarnInvites(0);
+      return;
+    }
+    const controller = new AbortController();
+    api
+      .get<{ invitations: unknown[] }>("/api/workspaces/my-invitations", { signal: controller.signal, background: true })
+      .then((body) => {
+        if (!controller.signal.aborted) setPendingBarnInvites(Array.isArray(body.invitations) ? body.invitations.length : 0);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPendingBarnInvites(0);
+      });
+    return () => controller.abort();
+  }, [casual, invitesByEmail]);
 
   function place() {
     const el = button.current;
@@ -66,7 +87,9 @@ export default function ContextSwitcher({
     return (
       <div className="gx-context gx-context-casual">
         <span className="gx-stable-kicker">Personal</span>
-        <Link className="gx-stable-join" to="/stables">Create or join a barn</Link>
+        <Link className="gx-stable-join" to="/stables">
+          {pendingBarnInvites ? "Open your barn invite" : "Create or join a barn"}
+        </Link>
       </div>
     );
   }

@@ -92,6 +92,8 @@ export type FeatureFlags = {
   reproduction: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
+  /** Barn and co-owner email invites. On only when /api/features says invitesByEmail, or VITE_FLAG_INVITES_BY_EMAIL is the exact string "on". */
+  invitesByEmail: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -143,6 +145,7 @@ const OFF: FeatureFlags = {
   quickbooksImport: false,
   reproduction: false,
   stakesUpcomingPast: false,
+  invitesByEmail: false,
 };
 
 function flagOn(value: unknown) {
@@ -265,6 +268,7 @@ function readFlags(body: unknown): FeatureFlags {
     flagOn(source.stakesUpcomingPast) ||
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
+  next.invitesByEmail = flagOn(source.invitesByEmail) || viteInvitesByEmailOn();
   return next;
 }
 
@@ -332,6 +336,11 @@ function viteStakesUpcomingPastOn() {
   return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
+/** Preview switch for barn and co-owner email invites. On only when the value is exactly `on`. */
+function viteInvitesByEmailOn() {
+  return String(import.meta.env.VITE_FLAG_INVITES_BY_EMAIL ?? "").trim() === "on";
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
@@ -363,6 +372,7 @@ function fallbackFlags(): FeatureFlags {
     searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
+    invitesByEmail: viteInvitesByEmailOn(),
   };
 }
 

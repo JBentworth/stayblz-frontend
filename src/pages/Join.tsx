@@ -5,6 +5,9 @@ import AuthForm from "../components/auth/AuthForm";
 import { allowedDestination } from "../authDestination";
 import { fetchInvitePreview, joinRef, JOIN_START, rememberJoinRef, type InvitePreview } from "../invite/memberInvite";
 import InviteSheet from "../invite/InviteSheet";
+import InviteLanding from "../invite/InviteLanding";
+import { readEmailInvite } from "../invite/emailInvites";
+import { useFeatureGate } from "../features/flags";
 import "../invite/invite.css";
 
 const BULLETS = [
@@ -19,6 +22,21 @@ const BULLETS = [
  * After signup the new member lands on /join/start.
  */
 export default function Join() {
+  const location = useLocation();
+  const emailInvite = readEmailInvite(location.search);
+  const gate = useFeatureGate();
+  if (emailInvite && !gate.settled) {
+    return (
+      <AuthLayout className="mi-join-page">
+        <p className="mi-free" role="status">Opening your invite…</p>
+      </AuthLayout>
+    );
+  }
+  if (emailInvite && gate.flags.invitesByEmail) return <InviteLanding invite={emailInvite} signedIn={false} />;
+  return <MemberJoin />;
+}
+
+function MemberJoin() {
   const location = useLocation();
   const ref = joinRef(location.search);
   const [mode, setMode] = useState<"login" | "signup">("signup");
@@ -84,9 +102,19 @@ export default function Join() {
 /** Signed in and opening /join: don't trap them. */
 export function JoinSignedIn() {
   const location = useLocation();
+  const emailInvite = readEmailInvite(location.search);
+  const gate = useFeatureGate();
   const state = location.state as { destination?: unknown } | null;
   const next = allowedDestination(state?.destination) ? (state!.destination as string) : "/dashboard";
   const [inviteOpen, setInviteOpen] = useState(false);
+  if (emailInvite && !gate.settled) {
+    return (
+      <AuthLayout className="mi-join-page">
+        <p className="mi-free" role="status">Opening your invite…</p>
+      </AuthLayout>
+    );
+  }
+  if (emailInvite && gate.flags.invitesByEmail) return <InviteLanding invite={emailInvite} signedIn={true} />;
   return (
     <AuthLayout className="mi-join-page">
       <section className="au-solo gx-glass mi-already" aria-labelledby="join-title" data-testid="join-signed-in">

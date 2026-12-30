@@ -10,6 +10,9 @@ import StableExitDialog from "../components/StableExitDialog";
 import { useConfirm } from "../components/ui/Confirm";
 import "../components/stable-glass.css";
 import { fmtDate } from "../appTime";
+import { useFeatures } from "../features/flags";
+import BarnEmailInvite from "../invite/BarnEmailInvite";
+import type { BarnInvitation } from "../invite/emailInvites";
 export default function Stables() {
   const {
     active,
@@ -32,9 +35,7 @@ export default function Stables() {
     () => new URLSearchParams(location.hash.slice(1)).get("invite") ?? "",
   );
   const [members, setMembers] = useState<Teammate[]>([]);
-  const [invites, setInvites] = useState<
-    { id: string; email: string; role: string; expires_at: string }[]
-  >([]);
+  const [invites, setInvites] = useState<BarnInvitation[]>([]);
   const [inviteLink, setInviteLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,6 +46,7 @@ export default function Stables() {
   const [leaving, setLeaving] = useState<Stable | null>(null);
   const [leftNotice, setLeftNotice] = useState("");
   const canManage = stableRole === "owner" || stableRole === "manager";
+  const invitesByEmail = useFeatures().invitesByEmail;
   useEffect(() => {
     if (location.hash.includes("invite="))
       history.replaceState(null, "", location.pathname + location.search);
@@ -324,7 +326,18 @@ export default function Stables() {
               </li>
             ))}
           </ul>
-          {canManage && (
+          {canManage && invitesByEmail && active && (
+            <BarnEmailInvite
+              stable={active}
+              canInviteManager={active.role === "owner"}
+              invites={invites}
+              busy={busy}
+              onChanged={() => setVersion((v) => v + 1)}
+              onNotice={setNotice}
+              onError={setError}
+            />
+          )}
+          {canManage && !invitesByEmail && (
             <>
               <h3>Invite a teammate</h3>
               <form onSubmit={invite} className="team-invite">

@@ -170,6 +170,9 @@ export type HorseOwner = {
   status?: "accepted" | "pending";
   /** Basis points: 5000 = 50%. */
   shareBps?: number | null;
+  email?: string | null;
+  inviteId?: string;
+  kind?: "member" | "email";
 };
 export type HorseInvite = {
   horse: { id: string; name: string; breed: string; coverImageId: string | null };
@@ -381,6 +384,16 @@ export const community = {
     api.get<{ owners: HorseOwner[]; role: HorseRole; requireApproval: boolean }>(`${BASE}/horses/${horseId}/owners`),
   inviteOwner: (horseId: string, accountId: string, shareBps?: number | null) =>
     api.post<{ owners: HorseOwner[] }>(`${BASE}/horses/${horseId}/owners`, { accountId, shareBps: shareBps ?? null }),
+  inviteOwnerByEmail: (horseId: string, input: { email: string; phone?: string | null; shareBps?: number | null }) =>
+    api.post<{ invited: true; delivery?: { email: string; text: string } }>(`${BASE}/horses/${horseId}/owners/email`, {
+      email: input.email,
+      phone: input.phone ?? null,
+      shareBps: input.shareBps ?? null,
+    }),
+  cancelOwnerEmailInvite: (horseId: string, inviteId: string) =>
+    api.post<{ owners: HorseOwner[] }>(`${BASE}/horses/${horseId}/owner-invites/${inviteId}/cancel`, {}),
+  resendOwnerEmailInvite: (horseId: string, inviteId: string) =>
+    api.post<{ invited: true; delivery?: { email: string; text: string } }>(`${BASE}/horses/${horseId}/owner-invites/${inviteId}/resend`, {}),
   setOwnerShare: (horseId: string, accountId: string, shareBps: number | null) =>
     api.patch<{ owners: HorseOwner[] }>(`${BASE}/horses/${horseId}/owners/${accountId}`, { shareBps }),
   /** The lead owner removes a co-owner or cancels an invite; with your own id, you leave. */

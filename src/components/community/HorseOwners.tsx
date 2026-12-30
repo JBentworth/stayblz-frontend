@@ -17,6 +17,9 @@ import {
 } from "./api";
 import { Avatar, Icon } from "./ui";
 import { fmt } from "../../appTime";
+import { useFeatures } from "../../features/flags";
+import { normalizeInviteEmail } from "../../invite/emailInvites";
+import "../../invite/email-invites.css";
 
 /**
  * Owners of a horse (horse editor → Owners). The lead owner (who added the horse) invites members to co-own it,
@@ -34,6 +37,7 @@ export default function HorseOwners({
   onLeft: (id: string) => void;
 }) {
   const confirm = useConfirm();
+  const invitesByEmail = useFeatures().invitesByEmail;
   const lead = horse.role === "lead";
   const [owners, setOwners] = useState<HorseOwner[] | null>(null);
   const [approval, setApproval] = useState(!!horse.requireApproval);
@@ -144,13 +148,21 @@ export default function HorseOwners({
         ) : (
           <ul className="cm-owner-list">
             {owners.map((o) => (
-              <li key={o.id} className={o.status === "pending" ? "is-pending" : undefined}>
-                <Avatar id={o.id} name={o.name} size={36} />
+              <li key={o.inviteId || o.id} className={o.status === "pending" ? "is-pending" : undefined}>
+                <Avatar id={o.id} name={o.kind === "email" ? o.email || o.name : o.name} size={36} />
                 <span className="cm-owner-name">
-                  <strong>{o.name}{o.me && <span className="cm-muted"> (you)</span>}</strong>
-                  <small>{o.lead ? "Lead owner" : o.status === "pending" ? "Invited · waiting for an answer" : "Co-owner"}</small>
+                  <strong>{o.kind === "email" ? o.email || o.name : o.name}{o.me && <span className="cm-muted"> (you)</span>}</strong>
+                  <small>
+                    {o.lead
+                      ? "Lead owner"
+                      : o.kind === "email"
+                        ? "Invited · email"
+                        : o.status === "pending"
+                          ? "Invited · waiting for an answer"
+                          : "Co-owner"}
+                  </small>
                 </span>
-                {lead ? (
+                {lead && o.kind !== "email" ? (
                   <ShareInput
                     value={o.shareBps ?? null}
                     label={`${o.name}'s share`}
@@ -162,7 +174,41 @@ export default function HorseOwners({
                 ) : (
                   o.shareBps != null && <span className="cm-tag is-muted">{pct(o.shareBps)}</span>
                 )}
-                {!o.lead && (lead || o.me) && (
+                {invitesByEmail && lead && o.kind === "email" && o.inviteId && (
+                  <span className="ei-owner-actions">
+                    <button
+                      type="button"
+                      className="cm-btn cm-btn-sm cm-btn-ghost"
+                      disabled={!!busy}
+                      onClick={() =>
+                        void run(
+                          `resend-${o.inviteId}`,
+                          async () => {
+                            await community.resendOwnerEmailInvite(horse.id, o.inviteId!);
+                          },
+                          "The invitation couldn't be resent.",
+                        )
+                      }
+                    >
+                      Resend
+                    </button>
+                    <button
+                      type="button"
+                      className="cm-btn cm-btn-sm cm-btn-ghost"
+                      disabled={!!busy}
+                      onClick={() =>
+                        void run(
+                          `cancel-${o.inviteId}`,
+                          async () => updateOwners((await community.cancelOwnerEmailInvite(horse.id, o.inviteId!)).owners),
+                          "The invitation couldn't be cancelled.",
+                        )
+                      }
+                    >
+                      Cancel
+                    </button>
+                  </span>
+                )}
+                {!o.lead && o.kind !== "email" && (lead || o.me) && (
                   <button
                     type="button"
                     className="cm-icon-btn cm-danger"
@@ -182,9 +228,21 @@ export default function HorseOwners({
           <InviteOwner
             exclude={owners.map((o) => o.id)}
             busy={busy === "invite"}
+            emailInvites={invitesByEmail}
             onInvite={(id, bps) =>
               run("invite", async () => updateOwners((await community.inviteOwner(horse.id, id, bps)).owners), "The invitation couldn't be sent.")
             }
+            onEmailInvite={(email, bps) =>
+              run(
+                "invite",
+                async () => {
+                  await community.inviteOwnerByEmail(horse.id, { email, shareBps: bps });
+                  updateOwners((await community.owners(horse.id)).owners);
+                },
+                "The invitation couldn't be sent.",
+              )
+            }
+            onEmailError={(message) => setError(message)}
           />
         )}
       </fieldset>
@@ -356,11 +414,27 @@ function ShareInput({ value, label, disabled, onSave }: { value: number | null; 
 }
 
 /** Find a member by name and invite them to co-own the horse. */
-function InviteOwner({ exclude, busy, onInvite }: { exclude: string[]; busy: boolean; onInvite: (id: string, bps: number | null) => Promise<void> }) {
+function InviteOwner({
+  exclude,
+  busy,
+  emailInvites,
+  onInvite,
+  onEmailInvite,
+  onEmailError,
+}: {
+  exclude: string[];
+  busy: boolean;
+  emailInvites: boolean;
+  onInvite: (id: string, bps: number | null) => Promise<void>;
+  onEmailInvite: (email: string, bps: number | null) => Promise<void>;
+  onEmailError: (message: string) => void;
+}) {
   const [q, setQ] = useState("");
   const [found, setFound] = useState<{ id: string; name: string; headline: string }[] | null>(null);
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const [share, setShare] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailNotice, setEmailNotice] = useState("");
 
   useEffect(() => {
     const text = q.trim();
@@ -409,7 +483,44 @@ function InviteOwner({ exclude, busy, onInvite }: { exclude: string[]; busy: boo
       )}
       {!picked && found && (
         <ul className="cm-owner-results" aria-label="Members">
-          {found.length === 0 && <li className="cm-muted">No members found by that name.</li>}
+          {found.length === 0 && !emailInvites && <li className="cm-muted">No members found by that name.</li>}
+          {found.length === 0 && emailInvites && (
+            <li className="ei-owner-email">
+              <strong>Invite {q.trim()} by email</strong>
+              <p className="cm-muted">They don't need a Stayblz account yet. We'll email them a link to join and co-own this horse.</p>
+              <label className="cm-field">
+                <span>Email</span>
+                <input type="email" value={email} autoComplete="email" placeholder="jason@example.com" onChange={(e) => setEmail(e.target.value)} />
+              </label>
+              <label className="cm-field">
+                <span>Their share (optional)</span>
+                <span className="cm-input-addon cm-owner-share">
+                  <input inputMode="decimal" value={share} placeholder="50" onChange={(e) => setShare(e.target.value)} />
+                  <b>%</b>
+                </span>
+              </label>
+              <p className="cm-muted">Only owners see shares.</p>
+              <button
+                type="button"
+                className="cm-btn cm-btn-primary"
+                disabled={busy || !shareOk}
+                onClick={() => {
+                  const clean = normalizeInviteEmail(email);
+                  if (!clean) return onEmailError("Enter a valid email address.");
+                  void onEmailInvite(clean, shareBps).then(() => {
+                    setEmail("");
+                    setShare("");
+                    setQ("");
+                    setFound(null);
+                    setEmailNotice(`Invite sent to ${clean}.`);
+                  });
+                }}
+              >
+                {busy ? "Sending…" : "Send invite"}
+              </button>
+              {emailNotice && <p className="cm-muted" role="status">{emailNotice}</p>}
+            </li>
+          )}
           {found.map((p) => (
             <li key={p.id}>
               <button type="button" disabled={taken.has(p.id)} onClick={() => setPicked({ id: p.id, name: p.name })}>

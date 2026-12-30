@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { api } from "../api";
+import { useFeatures } from "../features/flags";
 
 type StableChoice = { id: string; name: string };
 type Box = { top: number; left: number; width: number; maxHeight: number };
@@ -39,6 +41,25 @@ export default function StableSwitcher({
   const listId = useId();
   const [box, setBox] = useState<Box | null>(null);
   const name = active?.name ?? "";
+  const invitesByEmail = useFeatures().invitesByEmail;
+  const [pendingBarnInvites, setPendingBarnInvites] = useState(0);
+
+  useEffect(() => {
+    if (!invitesByEmail || stables.length > 0) {
+      setPendingBarnInvites(0);
+      return;
+    }
+    const controller = new AbortController();
+    api
+      .get<{ invitations: unknown[] }>("/api/workspaces/my-invitations", { signal: controller.signal, background: true })
+      .then((body) => {
+        if (!controller.signal.aborted) setPendingBarnInvites(Array.isArray(body.invitations) ? body.invitations.length : 0);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPendingBarnInvites(0);
+      });
+    return () => controller.abort();
+  }, [invitesByEmail, stables.length]);
 
   function place() {
     const el = button.current;
@@ -114,7 +135,15 @@ export default function StableSwitcher({
       <div className="gx-stable-switch" onClick={(event) => event.stopPropagation()}>
         <div className="gx-stable-full">
           <p className="gx-stable-only-name">{name || "No stable yet"}</p>
-          <p className="gx-stable-only-note">{stables.length === 0 ? "You are not in a stable yet." : "Only one stable so far."}</p>
+          <p className="gx-stable-only-note">
+            {stables.length === 0
+              ? pendingBarnInvites
+                ? pendingBarnInvites === 1
+                  ? "You have a barn invite waiting."
+                  : `You have ${pendingBarnInvites} barn invites waiting.`
+                : "You are not in a stable yet."
+              : "Only one stable so far."}
+          </p>
           {loadError ? (
             <>
               <p className="gx-stable-only-note">{loadError}</p>

@@ -1,6 +1,7 @@
 import { isAppPath } from "./appPaths";
 import { isPPDestination } from "./components/pps/catalog";
 import { isHorseShareId } from "./share/horseShareId";
+import { isJoinInviteDestination } from "./invite/emailInvites";
 
 /**
  * Pages we may send people to after they sign in (never an outside address).
@@ -27,6 +28,7 @@ export const allowedDestination = (value: unknown): value is string => {
   if (/^\/invite\/client\/[A-Za-z0-9._~-]{8,120}$/.test(path)) return true;
   if (/^\/handoff\/[0-9a-f]{64}$/.test(path)) return true;
   if (/^\/pay\/(?:[0-9a-f]{64}|[A-Za-z0-9_-]{22})$/.test(path)) return true;
+  if (path === "/join" && isJoinInviteDestination(value)) return true;
   return isPPDestination(path);
 };
 
