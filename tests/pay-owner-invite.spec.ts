@@ -105,6 +105,7 @@ async function mockPay(page: Page, opts: { signedIn?: boolean; paid?: boolean } 
 
 async function fillCard(page: Page) {
   const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4242 4242 4242 4242");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");

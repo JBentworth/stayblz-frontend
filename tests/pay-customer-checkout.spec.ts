@@ -113,6 +113,7 @@ async function openCheckout(page: Page, mode: Mode) {
 }
 
 async function fillCard(box: ReturnType<Page["getByRole"]>, number: string) {
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill(number);
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
