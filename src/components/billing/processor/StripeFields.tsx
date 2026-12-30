@@ -5,6 +5,7 @@ import { ApiError } from "../../../api";
 import { useTheme, type Theme } from "../../../theme";
 import type { CollectContext, CollectResult, HostedFieldsProps, FieldsHandle } from "./hosted";
 import type { ProcessorConfig } from "./processor";
+import { lastKnownFeatures } from "../../../features/flags";
 
 /**
  * Stripe's own card fields (its Payment Element) for every Stayblz card form (registered in hosted.ts).
@@ -13,7 +14,7 @@ import type { ProcessorConfig } from "./processor";
  *   purpose "save": Stripe checks the card for later use (a SetupIntent the API starts), then the id is saved.
  *   purpose "pay":  Stripe turns the card into an id used once, for this bill only.
  * A card uses the Payment Element. A US bank account uses Financial Connections (collectBankAccountForSetup).
- * Apple Pay, Google Pay and Link stay off.
+ * Apple Pay, Google Pay and Link turn on when platform plans are on.
  * Stripe.js loads only when a card form is shown, from js.stripe.com (allowed in vercel.json's CSP).
  */
 
@@ -215,15 +216,18 @@ const fontsHere = (): CustomFontSource[] =>
     ? ["400", "500", "600", "700"].map((weight) => ({ family: "Archivo", src: `url(${window.location.origin}/fonts/archivo-latin.woff2)`, weight, display: "swap" }))
     : [];
 
-const ELEMENT_OPTIONS: StripePaymentElementOptions = {
-  layout: "tabs",
-  // The name comes from Stayblz's own "Name on the card" field.
-  fields: { billingDetails: { name: "never" } },
-  // Apple Pay and Google Pay need the site registered with Stripe and the page's payment permission; Link isn't offered.
-  wallets: { applePay: "never", googlePay: "never", link: "never" },
-};
+function elementOptions(): StripePaymentElementOptions {
+  const walletsOn = lastKnownFeatures()?.billingPlans === true;
+  return {
+    layout: "tabs",
+    fields: { billingDetails: { name: "never" } },
+    wallets: walletsOn ? { applePay: "auto", googlePay: "auto", link: "auto" } : { applePay: "never", googlePay: "never", link: "never" },
+  };
+}
 /** A card used once is never kept, so Stripe's "allow future charges" wording would be wrong. */
-const PAY_ONCE_OPTIONS: StripePaymentElementOptions = { ...ELEMENT_OPTIONS, terms: { card: "never" } };
+function payOnceOptions(): StripePaymentElementOptions {
+  return { ...elementOptions(), terms: { card: "never" } };
+}
 
 /** Stripe's test cards (test keys only; any future expiry, any security code and any ZIP code). */
 const TEST_CARDS = [
@@ -303,14 +307,14 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
         const elements = stripe.elements({
           mode: "setup",
           currency: "usd",
-          allowedPaymentMethodTypes: ["card"],
+          ...(lastKnownFeatures()?.billingPlans ? { allowedPaymentMethodTypes: ["card", "us_bank_account"] } : { allowedPaymentMethodTypes: ["card"] }),
           // Lets a one-time payment ("pay") turn the card into an id without saving it.
           paymentMethodCreation: "manual",
           appearance: appearanceFor(holder.current, theme),
           fonts: fontsHere(),
           locale: "en",
         });
-        element = elements.create("payment", purpose === "pay" ? PAY_ONCE_OPTIONS : ELEMENT_OPTIONS);
+        element = elements.create("payment", purpose === "pay" ? payOnceOptions() : elementOptions());
         element.on("ready", () => {
           if (!gone) setStatus("ready");
         });

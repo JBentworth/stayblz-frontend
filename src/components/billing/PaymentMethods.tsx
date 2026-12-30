@@ -7,6 +7,7 @@ import AddMethodDialog from "./AddMethodDialog";
 import { billingApi, methodLabel, type Overview } from "./billingApi";
 import { PAID_FEATURE_TITLES, safeReturnTo } from "./PaidFeature";
 import { takesBanks, useProcessor } from "./processor/processor";
+import { useFeatures } from "../../features/flags";
 
 /** Saved cards and bank accounts, billing details, and autopay for stables that bill you. */
 export default function PaymentMethods({ data, onChanged, notify }: { data: Overview; onChanged: () => void; notify: (t: string) => void }) {
@@ -17,6 +18,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
   const returnTo = rawReturn === "/ai" || rawReturn?.startsWith("/ai?") ? "/billing?stayblzAi=1" : rawReturn;
   const featureTitle = PAID_FEATURE_TITLES[params.get("feature") ?? ""] || (returnTo?.startsWith("/claim-game") ? "Claim Game" : returnTo?.startsWith("/ai") || returnTo?.startsWith("/billing") ? "Stayblz AI" : "");
   const banks = takesBanks(useProcessor());
+  const plansOn = useFeatures().billingPlans;
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -62,11 +64,18 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
           </p>
         ) : null}
         <div className="bl-card-head">
-          <h2 id="bl-methods-title">{banks ? "Cards and bank accounts" : "Cards"}</h2>
+          <h2 id="bl-methods-title">{plansOn ? "Payment methods" : banks ? "Cards and bank accounts" : "Cards"}</h2>
           <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-            Add
+            {plansOn ? "Add a payment method" : "Add"}
           </button>
         </div>
+        {plansOn ? (
+          <p className="bl-default-note">
+            {defaultId
+              ? "The method marked Default pays plans and bills unless you pick another."
+              : "Save a card, Apple Pay, Google Pay, Link, or a US bank account. The first one becomes the default."}
+          </p>
+        ) : null}
         {error && <p className="bl-error" role="alert">{error}</p>}
         {data.methods.length === 0 ? (
           <div className="bl-empty">
@@ -129,7 +138,7 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
             {data.billers.map((b) => {
               const on = data.autopay.find((a) => a.stableId === b.stableId);
               return (
-                <AutopayRow key={b.stableId} stable={b} current={on?.methodId ?? null} data={data} busy={busy === b.stableId} disabled={!!busy}
+                <AutopayRow key={b.stableId} stable={b} current={on?.methodId ?? null} data={data} busy={busy === b.stableId} disabled={!!busy} switchUi={plansOn}
                   onSave={async (methodId) => {
                     const method = data.methods.find((item) => item.id === methodId);
                     const last4 = method?.last4 ?? "••••";
@@ -233,8 +242,9 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
           onClose={() => setAdding(false)}
           onAdded={() => {
             setAdding(false);
-            notify("Saved.");
+            notify("Saved. Autopay is ready to switch on below.");
             onChanged();
+            window.setTimeout(() => document.getElementById("autopay")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
           }}
         />
       )}
@@ -250,6 +260,7 @@ function AutopayRow({
   disabled,
   onSave,
   onOff,
+  switchUi,
 }: {
   stable: { stableId: string; stableName: string };
   current: string | null;
@@ -258,6 +269,7 @@ function AutopayRow({
   disabled: boolean;
   onSave: (methodId: string) => void;
   onOff: () => void;
+  switchUi?: boolean;
 }) {
   const [methodId, setMethodId] = useState(current ?? data.profile?.defaultMethodId ?? data.methods[0]?.id ?? "");
   return (
@@ -266,6 +278,19 @@ function AutopayRow({
         <strong>{stable.stableName}</strong>
         <small>{current ? `On · ${methodLabel(data.methods.find((m) => m.id === current))}` : "Off"}</small>
       </span>
+      {switchUi ? (
+        <label className="bl-switch">
+          <span>{current ? "Autopay on" : "Autopay off"}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={!!current}
+            disabled={disabled || data.methods.length === 0}
+            onChange={() => (current ? onOff() : onSave(methodId))}
+          />
+          <span className="bl-switch-ui" aria-hidden="true" />
+        </label>
+      ) : null}
       {data.methods.length > 0 ? (
         <span className="bl-actions">
           <label className="bl-field">
@@ -278,13 +303,17 @@ function AutopayRow({
               ))}
             </select>
           </label>
-          <button type="button" className="btn btn-primary" disabled={disabled || !methodId || methodId === current} onClick={() => onSave(methodId)}>
-            {busy ? "Saving…" : current ? "Change" : "Turn on"}
-          </button>
-          {current && (
-            <button type="button" className="btn btn-quiet" disabled={disabled} onClick={onOff}>
-              Turn off
-            </button>
+          {switchUi ? null : (
+            <>
+              <button type="button" className="btn btn-primary" disabled={disabled || !methodId || methodId === current} onClick={() => onSave(methodId)}>
+                {busy ? "Saving…" : current ? "Change" : "Turn on"}
+              </button>
+              {current && (
+                <button type="button" className="btn btn-quiet" disabled={disabled} onClick={onOff}>
+                  Turn off
+                </button>
+              )}
+            </>
           )}
         </span>
       ) : (

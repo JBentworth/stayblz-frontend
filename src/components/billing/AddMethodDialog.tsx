@@ -5,6 +5,7 @@ import CardFields, { emptyCard, type FieldsHandle } from "./CardFields";
 import { FieldsError, saveNewMethod } from "./MethodPicker";
 import { takesBanks, useProcessor } from "./processor/processor";
 import TestModeNotice from "./TestModeNotice";
+import { useFeatures } from "../../features/flags";
 import "./billing.css";
 
 /** Add a card or bank account to your account (the processor's own fields; test mode: Stayblz test numbers only). */
@@ -17,6 +18,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
   const [field, setField] = useState<string>();
   const fields = useRef<FieldsHandle>(null);
   const processor = useProcessor();
+  const plansOn = useFeatures().billingPlans;
 
   async function save() {
     if (busy) return;
@@ -36,7 +38,8 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
 
   return (
     <Modal label="Add a payment method" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog bl-method-sheet">
-      <DialogHead kicker="PAYMENT METHODS" title={takesBanks(processor) ? "Add a card or bank account" : "Add a card"} onClose={busy ? undefined : onClose} />
+      <DialogHead kicker="PAYMENT METHODS" title={plansOn ? "Add a payment method" : takesBanks(processor) ? "Add a card or bank account" : "Add a card"} onClose={busy ? undefined : onClose} />
+      {plansOn ? <p className="bl-hint">Apple Pay, Google Pay, Link, cards, and US bank accounts can all be saved here.</p> : null}
       <form
         className="dlg bl-checkout"
         onSubmit={(e) => {
@@ -45,7 +48,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
         }}
       >
         <TestModeNotice compact />
-        {processor.provider === "stripe" && takesBanks(processor) && (
+        {processor.provider === "stripe" && takesBanks(processor) && !plansOn && (
           <div className="bl-seg bl-pay-kind" role="group" aria-label="Payment method">
             <button type="button" aria-pressed={kind === "card"} className={kind === "card" ? "is-on" : ""} onClick={() => setKind("card")}>
               Card
@@ -55,7 +58,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
             </button>
           </div>
         )}
-        <CardFields ref={fields} value={value} onChange={setValue} errorField={field} disabled={busy} allowCard={processor.provider === "stripe" ? kind === "card" : true} allowBank={processor.provider === "stripe" ? kind === "bank" : true} />
+        <CardFields ref={fields} value={value} onChange={setValue} errorField={field} disabled={busy} allowCard={processor.provider === "stripe" ? (plansOn ? true : kind === "card") : true} allowBank={processor.provider === "stripe" ? (plansOn ? true : kind === "bank") : true} />
         <button type="button" className={`btn btn-quiet${makeDefault ? " is-on" : ""}`} aria-pressed={makeDefault} disabled={busy || first} onClick={() => setMakeDefault((on) => !on)}>
           {makeDefault ? "Default for plans and bills" : "Use for plans and bills by default"}
         </button>

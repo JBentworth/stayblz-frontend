@@ -106,6 +106,12 @@ export type FeatureFlags = {
   smsSelfServeNumbers: boolean;
   /** Ready generated sale-book catalog pages. A missing key stays off. */
   generatedCatalogPages: boolean;
+  /** Stayblz platform plans. A missing key stays off. */
+  billingPlans: boolean;
+  /** Monthly usage meters and caps. A missing key stays off. */
+  usageBilling: boolean;
+  /** Plan paywalls. A missing key stays off. */
+  paywalls: boolean;
   /** Owner share sheet v2. On only when /api/features sends ownerSharesV2 as the exact string "on". */
   ownerSharesV2: boolean;
 };
@@ -166,6 +172,9 @@ const OFF: FeatureFlags = {
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
   generatedCatalogPages: false,
+  billingPlans: false,
+  usageBilling: false,
+  paywalls: false,
   ownerSharesV2: false,
 };
 
