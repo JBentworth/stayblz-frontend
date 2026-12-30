@@ -421,6 +421,7 @@ function MareDetailBody({ horseId }: { horseId: string }) {
         stableId={stableId}
         horseId={horseId}
         horseName={mare.horseName}
+        clientName={mare.clientName}
         checks={data.checks}
         media={allMedia}
         pregnancy={data.pregnancy}

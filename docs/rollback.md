@@ -1,3 +1,9 @@
+# Owner shares v2
+
+This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+
+Rollback SHA: `f0dad990`.
+
 # Reproduction share sheet layout
 
 Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores the previous reproduction sheet padding and lets a phone sheet sit under the tab bar again. No schema, flag, or production data change.
@@ -242,12 +248,6 @@ Rollback SHA: bd4156034b4ae72e32f28b0da60751657daa8271.
 This pull request holds the dashboard Invite card, the one Notifications page, and the unified context switcher. Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Invite card, notification pages, Stable workspace menu, Inventory label, and dashboard Latest information card. Old `/inventory`, `/workspace`, `/tracker`, `/workspace/virtual`, `/settings/notifications`, and `/account/registry-memberships` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
 
 Rollback SHA: a2c0523ed0bee17bff7a97c6c61e602cd7ceec62.
-
-# Barn View hub
-
-Before merge, `main` was `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`. After a squash-merge, `git revert -m 1 <squash-sha>` removes `/barn-view`, `/workspace/barn-view`, the spare-phone camera page, and the Barn View badges on horse pages. Barn View stays hidden unless `/api/features` sends `barnView` or `VITE_ENABLE_BARN_VIEW` is exactly `on`. If the Barn View routes are missing or the migration is not applied, the hub says Barn View is not switched on yet. Companion backend is stayblz-backend PR #473. Foaling Watch on Reproduction from PR #460 is a separate camera flow and is not removed by this revert.
-
-Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
 
 # Barn Office QuickBooks and Google Sheets invoice migration
 
@@ -1106,8 +1106,8 @@ To remove the change, revert this pull request. The card address stays `/api/og/
 
 This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.
 
-# Barn View hub
+# Barn texting server flag
 
-Before merge, `main` was `f0dad99034dc3c306d6d72b061f87f136a5eb173`. After a squash-merge, `git revert -m 1 <squash-sha>` removes `/barn-view`, `/workspace/barn-view`, the spare-phone camera page, and the Barn View badges on horse pages. Barn View stays hidden unless `/api/features` sends `barnView` true or `on`. There is no Vite switch. If the Barn View routes are missing or the migration is not applied, the hub says Barn View is not switched on yet. Companion backend is stayblz-backend PR #473. Foaling Watch on Reproduction from PR #460 is a separate camera flow and is not removed by this revert.
+Before this change, main was 921c0d5e. After a squash-merge, git revert <squash-sha> restores the Vite switch for barn texting. Texting then turns on only when `/api/features` sends `smsSelfServeNumbers: true`. ACH stays the default payment method. No frontend schema.
 
-Rollback SHA: `f0dad99034dc3c306d6d72b061f87f136a5eb173`.
+Rollback SHA: 921c0d5eac92191f5d531c75c0386c536bd6b5bf.
