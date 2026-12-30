@@ -4,6 +4,7 @@ import { dateText, invoiceStatusLabel, money, type Invoice } from "../billingApi
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 import Collections from "./Collections";
+import PaymentReminders from "./PaymentReminders";
 import AiLaunch from "../../../ai/AiLaunch";
 import QuickbooksImportLink from "./QuickbooksImportLink";
 import {
@@ -25,6 +26,7 @@ export default function StableInvoices() {
   const flags = useFeatures();
   const [params, setParams] = useSearchParams();
   const collections = flags.aiCollections && params.get("collections") === "1";
+  const reminders = flags.aiPaymentReminders && params.get("reminders") === "1";
   const filter = parseInvoiceFilter(params.get("status"));
   const query = params.get("q") ?? "";
   const sort = parseInvoiceSort(params.get("sort"), filter);
@@ -36,12 +38,13 @@ export default function StableInvoices() {
   const [loadingMore, setLoadingMore] = useState(false);
   const generation = useRef(0);
 
-  const setListParams = (next: { status?: InvoiceFilterId; q?: string; sort?: InvoiceSortId; collections?: boolean }) => {
+  const setListParams = (next: { status?: InvoiceFilterId; q?: string; sort?: InvoiceSortId; collections?: boolean; reminders?: boolean }) => {
     const copy = new URLSearchParams(params);
     const status = next.status ?? filter;
     const q = next.q ?? query;
     const nextSort = next.sort ?? sort;
-    const showCollections = next.collections ?? collections;
+    const showCollections = next.collections ?? (next.reminders ? false : collections);
+    const showReminders = next.reminders ?? (next.collections ? false : reminders);
     if (status) copy.set("status", status);
     else copy.delete("status");
     if (q.trim()) copy.set("q", q);
@@ -50,6 +53,8 @@ export default function StableInvoices() {
     else copy.delete("sort");
     if (showCollections) copy.set("collections", "1");
     else copy.delete("collections");
+    if (showReminders) copy.set("reminders", "1");
+    else copy.delete("reminders");
     setParams(copy, { replace: true });
   };
 
@@ -119,7 +124,7 @@ export default function StableInvoices() {
 
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-inv-h">
-      <div className="bl-inv-tools">
+      {!collections && !reminders ? <div className="bl-inv-tools">
         <label className="bl-field">
           <span className="sr-only">Search invoices</span>
           <input
@@ -140,7 +145,7 @@ export default function StableInvoices() {
         <Link className="btn btn-primary" to="/workspace/billing/invoices/new">
           New invoice
         </Link>
-      </div>
+      </div> : null}
       <div className="bl-chips" role="group" aria-label="Show">
         {INVOICE_FILTERS.map((f) => {
           const count = counts[f.id];
@@ -148,22 +153,28 @@ export default function StableInvoices() {
             <button
               key={f.id || "all"}
               type="button"
-              aria-pressed={!collections && filter === f.id}
-              onClick={() => setListParams({ status: f.id, collections: false })}
+              aria-pressed={!collections && !reminders && filter === f.id}
+              onClick={() => setListParams({ status: f.id, collections: false, reminders: false })}
             >
               {f.label}{typeof count === "number" ? ` (${count})` : ""}
             </button>
           );
         })}
         {flags.aiCollections && (
-          <button type="button" aria-pressed={collections} onClick={() => setListParams({ collections: true })}>
+          <button type="button" aria-pressed={collections} onClick={() => setListParams({ collections: true, reminders: false })}>
             Collections
+          </button>
+        )}
+        {flags.aiPaymentReminders && (
+          <button type="button" aria-pressed={reminders} onClick={() => setListParams({ reminders: true, collections: false })}>
+            Reminders
           </button>
         )}
       </div>
       <h2 id="sb-inv-h" className="sr-only">Invoices</h2>
       {collections && flags.aiCollections ? <Collections /> : null}
-      {!collections && error && (
+      {reminders && flags.aiPaymentReminders ? <PaymentReminders /> : null}
+      {!collections && !reminders && error && (
         <p className="bl-error" role="alert">
           {error}{" "}
           <button type="button" className="bl-link" onClick={() => void load()}>
@@ -171,15 +182,15 @@ export default function StableInvoices() {
           </button>
         </p>
       )}
-      {!collections && !invoices && !error && <p className="bl-muted" role="status">Loading invoices…</p>}
-      {!collections && invoices && visible.length === 0 && (
+      {!collections && !reminders && !invoices && !error && <p className="bl-muted" role="status">Loading invoices…</p>}
+      {!collections && !reminders && invoices && visible.length === 0 && (
         <div className="bl-empty">
           <strong>{empty.title}</strong>
           {empty.detail}{" "}
           {!filter && !query.trim() ? (
             <Link className="btn btn-primary" to="/workspace/billing/invoices/new">New invoice</Link>
           ) : (
-            <button type="button" className="bl-link" onClick={() => setListParams({ status: "", q: "", collections: false })}>
+            <button type="button" className="bl-link" onClick={() => setListParams({ status: "", q: "", collections: false, reminders: false })}>
               Show all invoices
             </button>
           )}
@@ -190,7 +201,7 @@ export default function StableInvoices() {
           ) : null}
         </div>
       )}
-      {!collections && visible.length > 0 && (
+      {!collections && !reminders && visible.length > 0 && (
         <div className="bl-table-wrap bl-invoices-wrap">
           <table className="bl-table bl-invoices">
             <caption className="sr-only">Invoices</caption>
@@ -234,22 +245,24 @@ export default function StableInvoices() {
           </table>
         </div>
       )}
-      {!collections && more && (
+      {!collections && !reminders && more && (
         <div className="bl-actions">
           <button type="button" className="btn btn-quiet" disabled={loadingMore} onClick={() => void load(nextBefore ?? undefined)}>
             {loadingMore ? "Loading…" : "Show older invoices"}
           </button>
         </div>
       )}
-      {!collections && query.trim() && more ? (
+      {!collections && !reminders && query.trim() && more ? (
         <p className="bl-muted">Search looks through invoices loaded so far. Show older invoices to search more.</p>
       ) : null}
+      {!collections && !reminders ? (
       <div className="bl-actions">
         <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
           Export (CSV)
         </button>
         <AiLaunch tool="note-to-invoice" label="Draft from a note" prefill={{ source: "barn-office" }} />
       </div>
+      ) : null}
       {flags.barnAssistant ? (
         <div className="anna-help">
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>

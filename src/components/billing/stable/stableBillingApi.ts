@@ -224,6 +224,31 @@ export interface CollectionDraft {
   sms: boolean;
   clientId: string;
 }
+export interface ReminderDraft {
+  id: string;
+  clientId: string;
+  clientName: string;
+  invoiceIds: string[];
+  tone: "friendly" | "firm" | "final";
+  channel: "email" | "sms" | "in_app";
+  subject: string;
+  body: string;
+  status: "pending" | "sent" | "dismissed";
+  usedModel: boolean;
+  createdAt: string;
+}
+export interface ReminderSettings {
+  enabled: boolean;
+  defaultTone: "friendly" | "firm" | "final";
+  cadenceDays: number[];
+  quietStartHour: number;
+  quietEndHour: number;
+}
+export interface ReminderBoard {
+  settings: ReminderSettings;
+  drafts: ReminderDraft[];
+  sms: boolean;
+}
 
 export interface AnnaOffer {
   monthlyCents: number;
@@ -364,6 +389,13 @@ export function useStableBilling() {
       collectionTask: (body: { clientId: string; on: string; body: string }) => post<{ ok: true }>("/collections/task", body),
       collectionAsk: (body: { question: string }) => post<{ answer: string }>("/collections/ask", body),
       collectionSettings: (body: CollectionSettings) => put<{ settings: CollectionSettings & { sms: boolean } }>("/collections/settings", body),
+      reminders: () => get<ReminderBoard>("/reminders"),
+      reminderSettings: (body: Partial<ReminderSettings>) => put<{ settings: ReminderSettings }>("/reminders/settings", body),
+      reminderGenerate: () => post<{ created: ReminderDraft[]; skipped: string | null }>("/reminders/generate", {}),
+      reminderUpdate: (id: string, body: { body?: string; subject?: string; channel?: string; tone?: string }) =>
+        put<{ draft: ReminderDraft }>(`/reminders/${encodeURIComponent(id)}`, body),
+      reminderDismiss: (id: string) => post<{ dismissed: true }>(`/reminders/${encodeURIComponent(id)}/dismiss`, {}),
+      reminderSend: (id: string) => post<{ sent: boolean; delivered?: boolean; channel: string; deliveryNote?: string }>(`/reminders/${encodeURIComponent(id)}/send`, { confirm: true }),
       annaStatus: () => get<AnnaStatus>("/assistant"),
       annaChat: (body: { message: string; threadId?: string | null }) => post<AnnaTurn>("/assistant/chat", body),
       annaConfirm: (id: string) => post<{ ok: true; kind: string; result: unknown }>(`/assistant/actions/${id}/confirm`, {}),

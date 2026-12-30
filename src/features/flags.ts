@@ -94,6 +94,8 @@ export type FeatureFlags = {
   stakesUpcomingPast: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
+  /** Suggested AI payment reminders. On only when /api/features sends aiPaymentReminders true. */
+  aiPaymentReminders: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -146,6 +148,7 @@ const OFF: FeatureFlags = {
   reproduction: false,
   stakesUpcomingPast: false,
   smsSelfServeNumbers: false,
+  aiPaymentReminders: false,
 };
 
 function flagOn(value: unknown) {

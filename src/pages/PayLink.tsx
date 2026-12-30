@@ -34,6 +34,9 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const { token = "" } = useParams();
   const { user, loading, restoring } = useAuth();
   const redesigned = useFeatures().smsSelfServeNumbers;
+  const [guestAch, setGuestAch] = useState(false);
+  const [guestBankName, setGuestBankName] = useState("");
+  const [guestBankEmail, setGuestBankEmail] = useState("");
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -58,7 +61,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const feeOffered = !!feeOffer;
   // Guests cannot start Stripe bank setup: POST /api/billing/methods/setup needs a signed-in account,
   // and public pay links have no guest bank endpoint yet. The test processor can still take a bank here.
-  const guestBank = processor.provider === "test";
+  const guestBank = processor.provider === "test" || guestAch;
   const offerBank = invoice ? invoice.allowBank && (!!user || guestBank) : false;
   const guestCardOnly = !user && !!invoice && invoice.allowCard && invoice.allowBank && !guestBank;
   const guestBankOnly = !user && !!invoice && !invoice.allowCard && invoice.allowBank && !guestBank;
@@ -70,6 +73,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     if (user && choice?.mode === "new") return choice.value.kind;
     return card.kind;
   })();
+  const guestStripeBank = !user && processor.provider === "stripe" && guestAch && methodKind === "bank" && offerBank;
   const payTotal = invoice ? checkoutTotalCents({ invoiceCents: invoice.due, offer: feeOffer, quote, method: methodKind }) : 0;
   const paid = !!invoice && (invoice.status === "paid" || result?.status === "succeeded");
   // Signed-in members already have an account. Wait for the session check so the invite does not flash.
@@ -77,18 +81,21 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ invoice: Invoice; canPayOnline?: boolean; processor?: unknown; cardFee?: unknown }>(`/api/pay/${encodeURIComponent(token)}`);
+      const r = await api.get<{ invoice: Invoice; canPayOnline?: boolean; processor?: unknown; cardFee?: unknown; guestAch?: boolean }>(`/api/pay/${encodeURIComponent(token)}`);
       if (!r.invoice) {
         setMissing(true);
         setInvoice(null);
         return;
       }
       rememberProcessor(r.processor);
+      setGuestAch(r.guestAch === true);
       setOnline(r.canPayOnline !== false);
       setFeeOffer(parseCardFeeOffer(r.cardFee));
       setQuote(null);
       shownQuote.current = null;
       setInvoice(r.invoice);
+      setGuestBankName((current) => current || r.invoice.billTo?.name || "");
+      setGuestBankEmail((current) => current || r.invoice.billTo?.email || "");
       setMissing(false);
       setLoadError("");
       setCard((c) => {
@@ -99,7 +106,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
         }
         const provider =
           r.processor && typeof r.processor === "object" && "provider" in r.processor ? String((r.processor as { provider?: string }).provider ?? "") : "test";
-        const bankOk = r.invoice.allowBank && (!!user || provider === "test" || provider === "");
+        const bankOk = r.invoice.allowBank && (!!user || provider === "test" || provider === "" || r.guestAch === true);
         if (bankOk) return { ...c, kind: "bank" };
         return { ...c, kind: r.invoice.allowCard ? "card" : "bank" };
       });
@@ -264,6 +271,23 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
     setBusy(true);
     try {
       let payload: CardPayload | null = null;
+      if (guestStripeBank) {
+        const started = await api.post<{ payment: Payment; invoice: Invoice | null; paid: boolean; action?: PaymentAction }>(
+          `/api/pay/${encodeURIComponent(token)}/bank`,
+          { key: key.current },
+        );
+        if (!started.action?.clientSecret) throw new FieldsError("Bank pay isn't ready for this bill. Try again.");
+        const { collectGuestBankPayment } = await import("../components/billing/processor/StripeFields");
+        const collected = await collectGuestBankPayment(processor, started.action.clientSecret, guestBankName || invoice.billTo?.name || "", guestBankEmail || invoice.billTo?.email || "");
+        if (collected.error) throw new FieldsError(collected.error);
+        const checked = await api.post<{ payment: Payment; invoice: Invoice | null; paid: boolean; action?: PaymentAction }>(
+          `/api/pay/${encodeURIComponent(token)}/payments/${started.action.paymentId}/check`,
+          {},
+        );
+        setResult(checked.payment);
+        if (checked.invoice) setInvoice(checked.invoice);
+        return;
+      }
       if (user && choice?.mode === "saved") {
         body = { methodId: choice.id, key: key.current };
         const method = overview?.methods.find((item) => item.id === choice.id);
@@ -423,21 +447,64 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
           onCardComplete={() => void quoteHostedCard()}
         />
       ) : (
-        <CardFields
-          ref={fields}
-          purpose="pay"
-          value={card}
-          onChange={(next) => {
-            methodTouched.current = true;
-            clearQuote();
-            setCard(next);
-          }}
-          allowCard={invoice.allowCard}
-          allowBank={offerBank}
-          errorField={field}
-          disabled={busy}
-          onCardComplete={() => void quoteHostedCard()}
-        />
+        <>
+          {processor.provider === "stripe" && offerBank && invoice.allowCard ? (
+            <div className="bl-seg" role="radiogroup" aria-label="Pay with">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={card.kind === "bank"}
+                aria-label="Bank account (ACH)"
+                className={card.kind === "bank" ? "is-on" : ""}
+                onClick={() => pickMethod("bank")}
+                disabled={busy}
+              >
+                Bank account (ACH)
+                <small className="bl-seg-note">Lowest fee</small>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={card.kind === "card"}
+                aria-label="Card"
+                className={card.kind === "card" ? "is-on" : ""}
+                onClick={() => pickMethod("card")}
+                disabled={busy}
+              >
+                Card
+              </button>
+            </div>
+          ) : null}
+          {guestStripeBank ? (
+            <div className="bl-card-fields bl-bank-setup">
+              <p className="bl-hint">Connect a US bank account for ACH. Stripe confirms the account. Stayblz stores the bank name and last 4 digits only.</p>
+              <label className="bl-field">
+                <span>Name on the account</span>
+                <input autoComplete="name" value={guestBankName} maxLength={120} disabled={busy} onChange={(e) => setGuestBankName(e.target.value)} />
+              </label>
+              <label className="bl-field">
+                <span>Email</span>
+                <input type="email" autoComplete="email" value={guestBankEmail} maxLength={120} disabled={busy} onChange={(e) => setGuestBankEmail(e.target.value)} />
+              </label>
+            </div>
+          ) : (
+            <CardFields
+              ref={fields}
+              purpose="pay"
+              value={card}
+              onChange={(next) => {
+                methodTouched.current = true;
+                clearQuote();
+                setCard(next);
+              }}
+              allowCard={invoice.allowCard}
+              allowBank={processor.provider === "stripe" ? false : offerBank}
+              errorField={field}
+              disabled={busy}
+              onCardComplete={() => void quoteHostedCard()}
+            />
+          )}
+        </>
       )}
       {error && <p className="bl-error" role="alert">{error}</p>}
       <button type="submit" className="btn btn-primary" disabled={busy || quoting}>
