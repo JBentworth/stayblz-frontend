@@ -203,11 +203,10 @@ test("preview cards name the barn, and the fallback reads as a barn update", () 
 });
 
 test("the join card promises horse-owner features Stayblz already offers", () => {
-  const copy = shareJoinCopy("repro_update", "Supreme Q Racing", "Silver Lining");
-  assert.equal(copy.title, "Follow Silver Lining and get race alerts");
-  assert.match(copy.line, /Stayblz TV/);
-  assert.match(copy.line, /Supreme Q Racing/);
-  assert.doesNotMatch(`${copy.title} ${copy.line}`, /barn news|receipt|invoice/i);
+  const copy = shareJoinCopy("repro_update", "Supreme Q Racing");
+  assert.equal(copy.title, "Keep your horses in one place");
+  assert.equal(copy.line, "Supreme Q Racing uses Stayblz. Join free to follow your horses and get race alerts.");
+  assert.doesNotMatch(`${copy.title} ${copy.line}`, /Silver Lining|barn news|receipt|invoice|this report/i);
 });
 
 test("optional barn logo, sent date, and mare photo stay hidden until the report returns them", () => {

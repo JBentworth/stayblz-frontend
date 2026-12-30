@@ -37,6 +37,15 @@ export function publicShareExtras(report: PublicReport): PublicShareExtras {
   };
 }
 
+/** Quiet identity line. Omits the mare name when the report title already has it. */
+export function mareIdentityLine(title: string, mare: { name: string; breed: string; color: string }): string {
+  const namedInTitle = title.toLowerCase().includes(mare.name.toLowerCase());
+  return [namedInTitle ? "" : mare.name, mare.breed, mare.color]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function barnInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "B";

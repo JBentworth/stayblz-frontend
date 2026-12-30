@@ -116,8 +116,14 @@
 }
 .rs-identity {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 14px;
+}
+.rs-mare-line {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 14px;
+  line-height: 1.4;
 }
 .rs-mare-photo {
   flex: none;
@@ -137,10 +143,7 @@
 }
 .rs-fact {
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--gx-field);
-  border: 1px solid var(--gx-border);
+  padding: 2px 0;
 }
 .rs-fact dt {
   margin: 0;
@@ -184,10 +187,7 @@
   list-style: none;
 }
 .rs-check {
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid var(--gx-border);
-  background: var(--gx-field);
+  padding: 0;
 }
 .rs-check-title {
   margin: 0 0 10px;
@@ -237,8 +237,5 @@
   }
   .rs-facts {
     grid-template-columns: 1fr;
-  }
-  .rs-identity {
-    flex-direction: column;
   }
 }

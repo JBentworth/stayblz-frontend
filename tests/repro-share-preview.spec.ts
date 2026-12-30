@@ -58,11 +58,14 @@ test("a signed-out reproduction share shows the barn, labeled fields, and a join
   await expect(page.locator(".rs-barn")).toHaveText("Supreme Q Racing");
   await expect(page.locator(".rs-kind")).toHaveCount(0);
   await expect(page.getByText("Mare", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".rs-mare-line")).toHaveText("Thoroughbred · Bay");
   await expect(page.getByText("Heartbeat confirmed this morning. She is eating well and staying on her usual turnout.")).toBeVisible();
   await expect(page.getByText("Stallion")).toBeVisible();
   await expect(page.getByText("Into Mischief").first()).toBeVisible();
   await expect(page.getByText("Expected foaling")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Follow Silver Lining and get race alerts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Keep your horses in one place" })).toBeVisible();
+  await expect(page.getByText("Supreme Q Racing uses Stayblz. Join free to follow your horses and get race alerts.")).toBeVisible();
+  await expect(page.getByText("Follow Silver Lining")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Join free" })).toHaveAttribute(
     "href",
     "/join?utm_source=repro_share&utm_medium=share&utm_campaign=repro_update",

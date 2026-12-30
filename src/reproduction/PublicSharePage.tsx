@@ -13,7 +13,7 @@ import { isSchemaPending } from "./errors";
 import { showDay, showWhen } from "./format";
 import { CHECK_LABEL, METHOD_LABEL, PREG_LABEL, PREGNANCY_STATE_LABEL, SHARE_LABEL } from "./labels";
 import { actualStallionName } from "./stallionName";
-import { barnInitials, publicShareExtras } from "./publicShareView";
+import { barnInitials, mareIdentityLine, publicShareExtras } from "./publicShareView";
 import type { PublicReport } from "./types";
 import "./repro-share.css";
 import "../pages/landing.css";
@@ -151,18 +151,16 @@ export default function PublicSharePage() {
               <p className="rs-kind">{SHARE_LABEL[report.reportType]}</p>
             )}
             <h1>{report.title}</h1>
-            <div className="rs-identity">
-              {extras?.marePhotoUrl ? (
-                <img className="rs-mare-photo" src={extras.marePhotoUrl} alt={report.mare.name} />
-              ) : null}
-              <dl className="rs-facts">
-                {report.title.toLowerCase().includes(report.mare.name.toLowerCase()) ? null : (
-                  <Fact label="Mare" value={report.mare.name} />
-                )}
-                <Fact label="Breed" value={report.mare.breed} />
-                <Fact label="Color" value={report.mare.color} />
-              </dl>
-            </div>
+            {mareIdentityLine(report.title, report.mare) || extras?.marePhotoUrl ? (
+              <div className="rs-identity">
+                {extras?.marePhotoUrl ? (
+                  <img className="rs-mare-photo" src={extras.marePhotoUrl} alt={report.mare.name} />
+                ) : null}
+                {mareIdentityLine(report.title, report.mare) ? (
+                  <p className="rs-mare-line">{mareIdentityLine(report.title, report.mare)}</p>
+                ) : null}
+              </div>
+            ) : null}
             {report.customNote ? (
               <section className="rs-note">
                 <h2>Barn note</h2>
@@ -244,7 +242,7 @@ export default function PublicSharePage() {
           </>
         ) : null}
       </article>
-      {!user ? <ShareJoinInvite kind="repro_update" barnName={report?.stableName} horseName={report?.mare.name} /> : null}
+      {!user ? <ShareJoinInvite kind="repro_update" barnName={report?.stableName} /> : null}
       <ShareRecipientFooter />
     </div>
   );

@@ -25,24 +25,23 @@ export type ShareJoinCopy = {
   action: string;
 };
 
-/** Horse-owner benefits Stayblz already offers: following horses, race alerts, Stayblz TV. */
-export function shareJoinCopy(kind: ShareJoinKind, barnName?: string | null, horseName?: string | null): ShareJoinCopy {
+/** Owner invitation. Benefits match the /join page: follow horses and get race alerts. */
+export function shareJoinCopy(kind: ShareJoinKind, barnName?: string | null): ShareJoinCopy {
   const barn = barnName?.trim() || "";
-  const horse = horseName?.trim() || "";
   if (kind === "repro_update") {
     return {
       kicker: "For horse owners",
-      title: horse ? `Follow ${horse} and get race alerts` : "Follow your horses and get race alerts",
+      title: "Keep your horses in one place",
       line: barn
-        ? `Free live racing on Stayblz TV. From ${barn}.`
-        : "Free live racing on Stayblz TV.",
+        ? `${barn} uses Stayblz. Join free to follow your horses and get race alerts.`
+        : "Join free to follow your horses and get race alerts.",
       action: "Join free",
     };
   }
   return {
     kicker: "For horse owners",
-    title: "Follow your horses and get race alerts",
-    line: "Free live racing on Stayblz TV.",
+    title: "Keep your horses in one place",
+    line: "Join free to follow your horses and get race alerts.",
     action: "Join free",
   };
 }

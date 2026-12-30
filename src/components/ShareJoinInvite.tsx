@@ -6,13 +6,11 @@ import "./share-join.css";
 export default function ShareJoinInvite({
   kind,
   barnName,
-  horseName,
 }: {
   kind: ShareJoinKind;
   barnName?: string | null;
-  horseName?: string | null;
 }) {
-  const copy = shareJoinCopy(kind, barnName, horseName);
+  const copy = shareJoinCopy(kind, barnName);
   return (
     <aside className="sj-invite gx-glass" aria-label="Join Stayblz">
       <p className="sj-kicker">{copy.kicker}</p>
