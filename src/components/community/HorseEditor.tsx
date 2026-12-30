@@ -32,6 +32,8 @@ import { horseFieldDomId } from "./horseField";
 import FoalingStatePicker from "./FoalingStatePicker";
 import { foalingStateLabel } from "./foalingStates";
 import PublicFactsFill from "../../horses/PublicFactsFill";
+import { careerView, honestStatLabels } from "../../horses/careerSummary";
+import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import HorseAiFill from "../../horses/HorseAiFill";
 import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
 import { foalingStateCode, sexCode, yearFrom, type PublicProfile } from "../../horses/publicProfile";
@@ -124,6 +126,8 @@ export default function HorseEditor({
   onRemoved: (id: string) => void;
 }) {
   const confirm = useConfirm();
+  const flags = useFeatures();
+  const careerOn = horseCareerSummaryOn(flags);
   const [id, setId] = useState(horseId);
   const [horse, setHorse] = useState<HorseDetail | null>(null);
   const [tab, setTab] = useState<Tab>(horseId ? startTab : "details");
@@ -250,9 +254,9 @@ export default function HorseEditor({
             {horse ? (
               <div className="cm-ed-meta">
                 <StatusBadge status={horse.status} />
-                <span>{horse.stats?.starts ?? 0} starts</span>
-                <span>{horse.stats?.wins ?? 0} wins</span>
-                <span className="is-money">{money(horse.stats?.earningsCents ?? 0)}</span>
+                <span>{careerOn ? honestStatLabels(careerView(horse, true)).starts : `${horse.stats?.starts ?? 0} starts`}</span>
+                <span>{careerOn ? `${honestStatLabels(careerView(horse, true)).wins} wins` : `${horse.stats?.wins ?? 0} wins`}</span>
+                <span className="is-money">{careerOn ? honestStatLabels(careerView(horse, true)).earnings : money(horse.stats?.earningsCents ?? 0)}</span>
               </div>
             ) : (
               !id && <p className="cm-ed-sub">Start with the basics. Photos and race records come next.</p>
@@ -968,14 +972,17 @@ function RecordsPanel({ horse, onChange }: { horse: HorseDetail; onChange: (h: H
   }
 
   const s = horse.stats;
+  const careerOn = horseCareerSummaryOn();
+  const labels = honestStatLabels(careerView(horse, careerOn));
+  const figures = careerView(horse, careerOn).figures;
   return (
     <div className="cm-ed-panel">
       <dl className="cm-ed-stats">
-        <div><dt>Starts</dt><dd>{s.starts}</dd></div>
-        <div><dt>1st</dt><dd className="is-gold">{s.wins}</dd></div>
-        <div><dt>2nd</dt><dd>{s.places}</dd></div>
-        <div><dt>3rd</dt><dd>{s.shows}</dd></div>
-        <div className="is-wide"><dt>Earnings</dt><dd className="is-money">{money(s.earningsCents)}</dd></div>
+        <div><dt>Starts</dt><dd>{careerOn ? labels.starts : s.starts}</dd></div>
+        <div><dt>1st</dt><dd className="is-gold">{careerOn ? (figures.wins ?? "—") : s.wins}</dd></div>
+        <div><dt>2nd</dt><dd>{careerOn ? (figures.seconds ?? "—") : s.places}</dd></div>
+        <div><dt>3rd</dt><dd>{careerOn ? (figures.thirds ?? "—") : s.shows}</dd></div>
+        <div className="is-wide"><dt>Earnings</dt><dd className="is-money">{careerOn ? labels.earnings : money(s.earningsCents)}</dd></div>
       </dl>
       {error && <p className="cm-error" role="alert">{error}</p>}
       {notice && <p className="cm-muted cm-ed-locked" role="status">{notice}</p>}
