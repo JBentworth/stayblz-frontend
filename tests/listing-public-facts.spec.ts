@@ -170,7 +170,8 @@ test("listing and public-facts screens fit phone and desktop", async ({ page }) 
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto(`/community/horses/${HORSE}`);
     await expect(page.getByRole("button", { name: "Fill from public info" })).toBeVisible();
-    await expect(page.getByText("No catalog page found yet")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sale catalog" })).toHaveCount(0);
+    await expect(page.getByText("Checking sale catalogs")).toHaveCount(0);
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(extra, `profile ${width}`).toBeLessThanOrEqual(1);
     await mkdir(ART, { recursive: true });

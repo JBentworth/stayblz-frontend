@@ -52,8 +52,8 @@ test("a failed features check is a retry, and several search hits name the breed
           resolveStatus: "ready",
           suggestions: [],
           results: [
-            { catalogPageId: "tb-hip", displayName: "Shared Name", hip: "1", sale: "Keeneland", sire: "Tapit", dam: "Stormy Sunday", foalingYear: 2014, breed: "TB", source: "index", matchReason: "name" },
-            { catalogPageId: "qh-hip", displayName: "Shared Name", hip: "2", sale: "Heritage Place", sire: "Dash For Cash", dam: "Easy Date", foalingYear: 2018, breed: "QH", source: "index", matchReason: "name" },
+            { catalogPageId: "tb-hip", displayName: "Shared Name", hip: "1", sale: "Keeneland", sire: "Tapit", dam: "Stormy Sunday", foalingYear: 2014, breed: "TB", source: "index", matchReason: "name", identity: "exact" },
+            { catalogPageId: "qh-hip", displayName: "Shared Name", hip: "2", sale: "Heritage Place", sire: "Dash For Cash", dam: "Easy Date", foalingYear: 2018, breed: "QH", source: "index", matchReason: "name", identity: "exact" },
           ],
         },
       });

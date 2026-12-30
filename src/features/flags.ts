@@ -110,6 +110,8 @@ export type FeatureFlags = {
   recipFoalingAlerts: boolean;
   /** Recording a foaling writes a Barn Office charge. On when /api/features sends foalingAutoBilling true. A missing key stays off. */
   foalingAutoBilling: boolean;
+  /** Ready generated sale-book catalog pages. A missing key stays off. */
+  generatedCatalogPages: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -170,6 +172,7 @@ const OFF: FeatureFlags = {
   foalRaceUpdates: false,
   recipFoalingAlerts: false,
   foalingAutoBilling: false,
+  generatedCatalogPages: false,
 };
 
 function flagOn(value: unknown) {

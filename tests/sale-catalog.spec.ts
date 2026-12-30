@@ -172,8 +172,10 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
   for (const width of widths) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
     await page.goto(`/racing/horses/${HORSE}`);
-    await expect(page.getByRole("region", { name: "Sale catalog" })).toBeVisible();
-    await expect(page.getByText("Hip 155")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Alpha Fixture" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sale catalog" })).toHaveCount(0);
+    await expect(page.getByText("Checking sale catalogs")).toHaveCount(0);
+    await expect(page.getByText("didn't open")).toHaveCount(0);
     await noOverflow(page);
     if (width === 390) {
       const record = page.getByRole("heading", { name: "Record on Stayblz" });
@@ -336,6 +338,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
             sire: "Omaha Beach",
             dam: "Blenheim Palace",
             matchReason: "sire_dam",
+            identity: "exact",
           }],
           suggestions: [],
         },

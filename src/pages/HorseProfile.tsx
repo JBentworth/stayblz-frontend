@@ -149,7 +149,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   useEffect(() => {
     if (!careerOn || !horse) return;
     const view = careerView(horse, true);
-    if (view.kind !== "pending") return;
+    if (view.kind !== "pending" && view.kind !== "unknown") return;
     const started = Date.now();
     const timer = window.setInterval(() => {
       if (Date.now() - started > CAREER_POLL_LIMIT_MS) {
@@ -414,11 +414,19 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         </div>
         {ownerActions && (
           <div className="cm-horse-hero-catalog" id="sale-catalog">
-            {careerOn && career.catalog ? <CatalogViewCard view={career} /> : null}
-            {!(careerOn && career.catalog) && (
+            {flags.generatedCatalogPages ? (
               <SectionBoundary label="Sale catalog">
-                <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} mine={horse.mine} />
+                <SaleCatalogSection horseId={horse.id} catalogPage={horse.catalogPage} />
               </SectionBoundary>
+            ) : (
+              <>
+                {careerOn && career.catalog?.url ? <CatalogViewCard view={career} /> : null}
+                {!(careerOn && career.catalog?.url) && (
+                  <SectionBoundary label="Sale catalog">
+                    <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaledYear ? String(horse.foaledYear) : ""} breed={horse.breed} mine={horse.mine} />
+                  </SectionBoundary>
+                )}
+              </>
             )}
           </div>
         )}

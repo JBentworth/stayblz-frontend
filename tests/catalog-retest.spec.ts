@@ -117,8 +117,26 @@ async function install(page: Page, mode: "page" | "recent" | "drop" | "note") {
     }
     if (path === "/api/catalog/built") return route.fulfill({ json: { built: builtPage() } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
-    if (path.includes("/catalog-pages") || path.includes("/sales-history")) {
-      return route.fulfill({ json: path.includes("sales") ? { rows: [] } : { pages: [], suggested: [] } });
+    if (path.includes("/sales-history")) return route.fulfill({ json: { rows: [] } });
+    if (path.includes("/catalog-pages")) {
+      if (mode === "drop") return route.fulfill({ json: { pages: [], suggested: [] } });
+      return route.fulfill({
+        json: {
+          pages: [],
+          suggestions: [{
+            hipIndexId: HIP,
+            identity: "exact",
+            status: "confirmed",
+            name: exactHit.displayName,
+            hip: exactHit.hip,
+            sale: exactHit.sale,
+            sire: exactHit.sire,
+            dam: exactHit.dam,
+            foalingYear: exactHit.foalingYear,
+            officialUrl: exactHit.officialCatalogUrl,
+          }],
+        },
+      });
     }
     return route.fulfill({ json: {} });
   });
@@ -130,7 +148,7 @@ test("exact catalog hits open our generated page by id", async ({ page }) => {
   await page.goto(`/community/horses/${HORSE}`);
   const open = page.getByRole("link", { name: "Open catalog page" });
   await expect(open).toBeVisible();
-  await expect(open).toHaveAttribute("href", `/auction/catalog/hip/${HIP}`);
+  await expect(open).toHaveAttribute("href", `/auction/catalog/hip/${HIP}?horse=${HORSE}`);
   await expect(open).not.toHaveAttribute("href", new RegExp(encodeURIComponent(OFFICIAL)));
 
   await page.getByRole("button", { name: "Open search" }).click();
@@ -193,13 +211,14 @@ test("recent catalog pages stay in last-opened order", async ({ page }) => {
   await page.screenshot({ path: `${ART}/catalog-retest-recent-1280.png`, animations: "disabled" });
 });
 
-test("a dropped catalog search keeps checking instead of an empty match", async ({ page }) => {
+test("a profile with no confirmed catalog renders no catalog section", async ({ page }) => {
   await install(page, "drop");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
-  const catalog = page.locator(".sc-catalog-block");
-  await expect(catalog.getByText("Checking sale catalogs…")).toBeVisible();
-  await expect(catalog.getByText("No catalog page found yet")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Perfect Sting", exact: true })).toBeVisible();
+  await expect(page.locator(".sc-catalog-block")).toHaveCount(0);
+  await expect(page.getByText("Checking sale catalogs")).toHaveCount(0);
+  await expect(page.getByText("didn't open")).toHaveCount(0);
   await page.screenshot({ path: `${ART}/catalog-retest-checking-390.png`, animations: "disabled" });
 });
 
