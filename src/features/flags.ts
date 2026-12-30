@@ -92,6 +92,8 @@ export type FeatureFlags = {
   reproduction: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
+  /** Horse-page career summary, honest stats, and whole-page public fill. On unless VITE_FLAG_HORSE_CAREER_SUMMARY is exactly "off", or /api/features says off. */
+  horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
   /** Suggested AI payment reminders. On only when /api/features sends aiPaymentReminders true. */
@@ -147,6 +149,7 @@ const OFF: FeatureFlags = {
   quickbooksImport: false,
   reproduction: false,
   stakesUpcomingPast: false,
+  horseCareerSummary: true,
   smsSelfServeNumbers: false,
   aiPaymentReminders: false,
 };
@@ -271,8 +274,28 @@ function readFlags(body: unknown): FeatureFlags {
     flagOn(source.stakesUpcomingPast) ||
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
+  next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
   return next;
+}
+
+/** Career summary stays on unless the Vite flag or /api/features is exactly off. */
+export function horseCareerSummaryFrom(source?: Record<string, unknown> | null): boolean {
+  if (viteHorseCareerSummaryOff()) return false;
+  if (!source) return true;
+  const value = source.horseCareerSummary ?? source.FEATURE_HORSE_CAREER_SUMMARY;
+  if (value === false || value === "off") return false;
+  return true;
+}
+
+export function horseCareerSummaryOn(flags?: Pick<FeatureFlags, "horseCareerSummary"> | null): boolean {
+  if (viteHorseCareerSummaryOff()) return false;
+  if (flags && flags.horseCareerSummary === false) return false;
+  return true;
+}
+
+function viteHorseCareerSummaryOff() {
+  return String(import.meta.env.VITE_FLAG_HORSE_CAREER_SUMMARY ?? "").trim().toLowerCase() === "off";
 }
 
 /** Local or preview switch. A missing value stays off, same as the other flags. */
@@ -375,6 +398,7 @@ function fallbackFlags(): FeatureFlags {
     searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
+    horseCareerSummary: horseCareerSummaryFrom(null),
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
   };
 }

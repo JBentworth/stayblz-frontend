@@ -79,6 +79,16 @@ export type PublicFactsAnswer = {
   raceHistory: PublicRaceRow[];
   referenceLinks: PublicReferenceLink[];
   suggestedBio: string;
+  status: string;
+  reason: string;
+  liveWebSkipped: boolean;
+  liveWebNote: string;
+  seasonSummary: string;
+  fillSummary: string;
+  report?: unknown;
+  filled?: unknown;
+  skipped?: unknown;
+  kept?: unknown;
 };
 
 const SEX_LABELS: Record<PublicFactSex, string> = {
@@ -376,6 +386,25 @@ export function parsePublicFacts(body: unknown, horse: PublicFactHorse): PublicF
   for (const source of profile.sources) {
     if (!sources.includes(source)) sources.push(source);
   }
+  const root = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+  const nested = root.result && typeof root.result === "object" && !Array.isArray(root.result) ? (root.result as Record<string, unknown>) : root;
+  const status = String(nested.status ?? root.status ?? "").trim();
+  const reason = String(nested.reason ?? nested.statusReason ?? root.reason ?? root.statusReason ?? "").trim();
+  const liveWebSkipped = nested.liveWebSkipped === true || root.liveWebSkipped === true;
+  const liveWebNote = String(nested.liveWebNote ?? root.liveWebNote ?? "").trim();
+  const seasonRaw = nested.seasonSummary ?? root.seasonSummary;
+  const seasonSummary = typeof seasonRaw === "string" ? seasonRaw.trim() : "";
+  if (seasonSummary && !seen.has("careerRecord")) {
+    fields.push({
+      id: "season-summary",
+      field: "careerRecord",
+      label: "Season summary",
+      value: seasonSummary,
+      source: "Public record",
+      current: "",
+      blank: true,
+    });
+  }
   return {
     fields,
     records,
@@ -383,6 +412,16 @@ export function parsePublicFacts(body: unknown, horse: PublicFactHorse): PublicF
     raceHistory: profile.raceHistory,
     referenceLinks: profile.referenceLinks,
     suggestedBio: profile.suggestedBio,
+    status,
+    reason,
+    liveWebSkipped,
+    liveWebNote,
+    seasonSummary,
+    fillSummary: String(nested.summary ?? root.summary ?? "").trim(),
+    report: nested.report ?? root.report ?? nested.fieldsReport ?? root.fieldsReport,
+    filled: nested.filled ?? root.filled,
+    skipped: nested.skipped ?? root.skipped,
+    kept: nested.kept ?? root.kept,
   };
 }
 
