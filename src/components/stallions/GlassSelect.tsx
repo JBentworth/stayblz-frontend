@@ -157,6 +157,7 @@ export default function GlassSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
+        aria-label={label || undefined}
         disabled={disabled}
         onClick={() => setOpen((next) => !next)}
       >

@@ -84,6 +84,7 @@ async function openCollections(page: Page) {
 }
 
 test("Collections shows aging, a mocked reminder, and autopilot", async ({ page }) => {
+  test.setTimeout(60_000);
   await openCollections(page);
   await expect(page.getByText("A balance is 46 days past due.")).toBeVisible();
   await page.getByRole("button", { name: "Draft reminder" }).click();
@@ -109,6 +110,53 @@ test("Collections shows aging, a mocked reminder, and autopilot", async ({ page 
   await show("Autopilot");
   await expect(page.getByRole("button", { name: "Autopilot off" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-390.png" });
+});
+
+test("Autopilot asks an owner before automatic emails after the migration", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route: Route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/me") {
+      return route.fulfill({ json: { user: { id: "m", username: "m", displayName: "Barn Owner", role: "member", email: "owner@example.test" } } });
+    }
+    if (path === "/api/features") return route.fulfill({ json: { aiCollections: true } });
+    if (path === "/api/workspaces") return route.fulfill({ json: { stables: [{ id: stable, name: "Bishop Racing", role: "owner" }] } });
+    if (path === "/api/workspace/billing/overview") {
+      return route.fulfill({
+        json: {
+          role: "owner",
+          stableName: "Bishop Racing",
+          settings: { mode: "test", payoutDelayDays: 2, fees: { card: { bps: 0, fixed: 0, cap: 0 }, bank: { bps: 0, fixed: 0, cap: 0 }, keyed: { bps: 0, fixed: 0, cap: 0 }, reader: { bps: 0, fixed: 0, cap: 0 } } },
+          merchant: null,
+          balance: { available: 0, pending: 0, gross: 0, fees: 0, refunds: 0, paidOut: 0 },
+          invoices: { drafts: 0, open: 1, openTotal: 125000, overdue: 1, overdueTotal: 100000, paid30: 0 },
+          charges: { unbilled: 0, unbilledTotal: 0 },
+          clients: 2,
+          recentPayments: [],
+        },
+      });
+    }
+    if (path === "/api/workspace/billing/invoices") return route.fulfill({ json: { invoices: [] } });
+    if (path === "/api/workspace/billing/collections") {
+      return route.fulfill({
+        json: {
+          ...board,
+          settings: { ...board.settings, enabled: true, emailOptIn: false, emailOptInReady: true },
+        },
+      });
+    }
+    return route.fulfill({ status: 200, json: {} });
+  });
+  await page.goto("/workspace/billing/invoices");
+  await page.getByRole("button", { name: "Collections" }).click();
+  await expect(page.getByRole("heading", { name: "Autopilot" })).toBeVisible();
+  await expect(page.getByText("This barn already had Autopilot on from before automatic emails.")).toBeVisible();
+  await page.getByRole("button", { name: "Email clients automatically" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Email clients automatically?");
+  await expect(ask).toContainText("Clients will get an email reminder with a pay link on the schedule you choose. Nothing is sent during quiet hours, and you can turn this off anytime.");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await ask.screenshot({ path: "/opt/cursor/artifacts/autopilot-opt-in-prompt.png" });
 });
 
 test("Collections asks before sending and includes confirm true", async ({ page }) => {

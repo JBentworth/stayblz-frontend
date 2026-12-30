@@ -87,3 +87,46 @@ test("billing pages name Barn office and My bills and plans", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
   await expect(page.getByRole("link", { name: "My bills & plans" })).toBeVisible();
 });
+
+test("Barn office and the sidebar name the same barn when saved context and active stable disagree", async ({ page }) => {
+  const lg = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const canales = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  await mock(page, [
+    { id: lg, name: "LG Racing / Supreme Q Racing", role: "owner" },
+    { id: canales, name: "Canales Racing Stayblz", role: "owner" },
+  ]);
+  await page.addInitScript(({ userId, lgId, canalesId }) => {
+    localStorage.setItem(`stayblz.context.${userId}`, lgId);
+    localStorage.setItem(`stayblz.stable.${userId}`, canalesId);
+  }, { userId: member.id, lgId: lg, canalesId: canales });
+  await page.route("**/api/workspace/billing/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/workspace/billing/overview") {
+      return route.fulfill({
+        json: {
+          role: "owner",
+          stableName: "Canales Racing Stayblz",
+          settings: { mode: "test", payoutDelayDays: 0, fees: {} },
+          merchant: null,
+          balance: { available: 0, pending: 0 },
+          invoices: { drafts: 0, open: 0, openTotal: 0, overdue: 0, overdueTotal: 0, paid30: 0 },
+          charges: { unbilled: 0, unbilledTotal: 0 },
+          clients: 0,
+          recentPayments: [],
+        },
+      });
+    }
+    if (path === "/api/workspace/billing/setup") {
+      return route.fulfill({ json: { merchant: null, suggested: { legalName: "", statementName: "", invoicePrefix: "INV" } } });
+    }
+    if (path === "/api/workspace/billing/clients") return route.fulfill({ json: { clients: [] } });
+    if (path === "/api/workspace/billing/invoices") return route.fulfill({ json: { invoices: [] } });
+    if (path === "/api/workspace/billing/payments") return route.fulfill({ json: { payments: [] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/workspace/billing");
+  await expect(page.getByRole("button", { name: /Current context, Canales Racing Stayblz/ })).toBeVisible();
+  await expect(page.getByText("CANALES RACING STAYBLZ · BILLING")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Current context, LG Racing/ })).toHaveCount(0);
+});

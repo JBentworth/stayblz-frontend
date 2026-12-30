@@ -252,8 +252,7 @@ test("changing qty can keep the original line total, and an unchanged total says
 test("a kept line keeps its horse even when that horse is missing from the loaded list", async ({ page }) => {
   const { puts } = await openInvoice(page, { horses: [] });
   await page.getByRole("button", { name: "Edit" }).click();
-  const horse = page.locator(".bl-line-row select").nth(1);
-  await expect(horse).toHaveValue("hrs11111-1111-4111-8111-111111111111");
+  const horse = page.getByRole("button", { name: "Horse" });
   await expect(horse).toContainText("Night Owl");
   await page.getByRole("button", { name: "Save changes" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Save changes" }).click();

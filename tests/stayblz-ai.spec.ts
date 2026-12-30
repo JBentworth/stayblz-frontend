@@ -259,9 +259,9 @@ test("drafted invoice lines keep the backend category instead of Training / day 
   await page.getByRole("button", { name: "Add lines" }).click();
   const types = page.getByLabel("Type");
   await expect(types).toHaveCount(3);
-  await expect(types.nth(0)).toHaveValue("board");
-  await expect(types.nth(1)).toHaveValue("other");
-  await expect(types.nth(2)).toHaveValue("credit");
+  await expect(types.nth(0)).toContainText("Board");
+  await expect(types.nth(1)).toContainText("Other");
+  await expect(types.nth(2)).toContainText("Credit");
   await expect(page.locator(".bl-line-row").nth(2).getByLabel("Credit ($)")).toHaveValue("25.00");
 });
 
@@ -379,7 +379,7 @@ test("a workspace name change while the invoice loads does not reset the form", 
   await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ json: { bills: [], merchant: null } }));
   await page.route("**/api/workspace/billing/horses", (route) => route.fulfill({ json: { horses: [] } }));
   await page.goto("/workspace/billing/invoices/new?from=note");
-  await expect(page.getByRole("button", { name: "Current context, LG Racing / Supreme Q Racing" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Current context, (LG Racing \/ )?Supreme Q Racing/ })).toBeVisible();
   await page.getByRole("textbox", { name: "Working note" }).fill("Keep this note");
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByLabel(/Note to the client/).fill("Keep this memo");

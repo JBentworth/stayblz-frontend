@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useConfirm } from "../../ui/Confirm";
 import { CHARGE_CATEGORIES, categoryLabel, centsToInput, money, parseDollars, percent, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
-import { lineAmount } from "./InvoiceEditor";
+import GlassSelect from "../../stallions/GlassSelect";
+import { GlassCheck, lineAmount } from "./InvoiceEditor";
 import { invoiceEditErrorMessage, isInvoiceChanged, sentInvoiceSaveConfirm, unitCentsForKeptTotal } from "./invoiceEdit";
 import { useStableBilling, type HorseOwners, type LineDraft } from "./stableBillingApi";
 
@@ -226,16 +227,17 @@ export default function SentInvoiceEditor({
             const p = parsed[i];
             return (
               <div className="bl-line-row" key={r.key}>
-                <label className="bl-field">
-                  <span>Type</span>
-                  <select value={r.category} onChange={(e) => setRow(r.key, { category: e.target.value })}>
-                    {CHARGE_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {categoryLabel[c]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="bl-field">
+                  <GlassSelect
+                    portal
+                    menuClassName="bl-glass-menu"
+                    label="Type"
+                    value={r.category}
+                    disabled={busy}
+                    onChange={(category) => setRow(r.key, { category })}
+                    options={CHARGE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
+                  />
+                </div>
                 <label className="bl-field bl-line-desc-field">
                   <span>Description</span>
                   <input
@@ -245,27 +247,24 @@ export default function SentInvoiceEditor({
                     placeholder={r.category === "training" ? "Day rate, November" : ""}
                   />
                 </label>
-                <label className="bl-field">
-                  <span className="ld-label">
-                    Horse <em>Optional</em>
-                  </span>
-                  <select
+                <div className="bl-field">
+                  <GlassSelect
+                    portal
+                    menuClassName="bl-glass-menu"
+                    label="Horse"
                     value={r.horseId}
-                    onChange={(e) => {
-                      const horseId = e.target.value;
+                    disabled={busy}
+                    onChange={(horseId) => {
                       const named = horseList.find((h) => h.id === horseId);
                       setRow(r.key, { horseId, horseName: named?.name ?? (horseId ? r.horseName : "") });
                     }}
-                  >
-                    <option value="">{horses.data && horseList.length === 0 && !r.horseId ? "No horses yet" : "—"}</option>
-                    {r.horseId && !horseList.some((h) => h.id === r.horseId) && <option value={r.horseId}>{r.horseName || "Saved horse"}</option>}
-                    {horseList.map((h) => (
-                      <option key={h.id} value={h.id}>
-                        {h.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    options={[
+                      { value: "", label: horses.data && horseList.length === 0 && !r.horseId ? "No horses yet" : "Optional" },
+                      ...(r.horseId && !horseList.some((h) => h.id === r.horseId) ? [{ value: r.horseId, label: r.horseName || "Saved horse" }] : []),
+                      ...horseList.map((h) => ({ value: h.id, label: h.name })),
+                    ]}
+                  />
+                </div>
                 <label className="bl-field bl-line-qty">
                   <span>Qty</span>
                   <input inputMode="decimal" value={r.quantity} onChange={(e) => setRow(r.key, { quantity: e.target.value.replace(/[^\d.]/g, "") })} />
@@ -279,10 +278,7 @@ export default function SentInvoiceEditor({
                   <strong>{money(p.amount)}</strong>
                   {r.shareBps ? <small>{percent(r.shareBps)} share</small> : null}
                 </div>
-                <label className="bl-check bl-line-tax">
-                  <input type="checkbox" checked={r.taxable} onChange={(e) => setRow(r.key, { taxable: e.target.checked })} />
-                  <span>Taxed</span>
-                </label>
+                <GlassCheck checked={r.taxable} disabled={busy} label="Taxed" onChange={(taxable) => setRow(r.key, { taxable })} />
                 <button
                   type="button"
                   className="btn btn-quiet bl-line-remove"

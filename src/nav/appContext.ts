@@ -68,3 +68,13 @@ export function defaultContextId(racingRole: string | undefined, stables: Stable
   if (!racingRole || BARN_ROLES.has(racingRole.trim()) || racingRole.trim() === "fan") return stables[0].id;
   return stables[0].id;
 }
+
+/**
+ * The sidebar and Barn office must name the same barn. Personal stays personal.
+ * Any other saved context follows the workspace's active stable, which is what billing requests use.
+ */
+export function alignedContextId(saved: string, activeStableId: string | null, stables: Stable[]): string {
+  if (saved === "personal") return "personal";
+  if (activeStableId && stables.some((stable) => stable.id === activeStableId)) return activeStableId;
+  return defaultContextId(undefined, stables, saved);
+}

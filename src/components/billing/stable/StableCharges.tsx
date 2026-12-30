@@ -159,7 +159,7 @@ function ChargeDialog({ charge, horses, clients, onClose, onSaved }: { charge?: 
     description: charge?.description ?? "",
     quantity: String(charge?.quantity ?? 1),
     price: charge ? centsToInput(Math.abs(charge.unit)) : "",
-    serviceOn: charge?.serviceOn ?? today(),
+    serviceOn: (charge?.serviceOn ?? today()).slice(0, 10),
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

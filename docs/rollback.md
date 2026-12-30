@@ -66,6 +66,10 @@ Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: 6a376589.
 
+# Barn office business sync
+
+Before merge, main was the then-current Barn Office. After a squash-merge, git revert restores the previous sidebar barn mismatch, native invoice selects, and Collections Autopilot without the automatic-email opt-in prompt. No schema, flag, or production data change. Companion backend is stayblz-backend PR #497.
+
 # Barn Office invoice detail
 
 Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the previous invoice detail actions, card-first Take a payment dialog, Cheque wording on that dialog, and the Refunds card. No schema or production data change.

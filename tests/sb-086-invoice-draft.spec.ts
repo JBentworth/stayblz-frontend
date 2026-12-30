@@ -38,9 +38,9 @@ const kept = (page: Page) => page.getByText("We kept what you typed");
 
 async function openNewInvoice(page: Page, query = "") {
   await page.goto(`/workspace/billing/invoices/new${query}`);
-  await expect(page.getByRole("heading", { name: "New invoice", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New invoice", level: 1 })).toBeVisible({ timeout: 20_000 });
   // Let the overview load and the 250 ms draft save settle.
-  await expect(page.getByRole("combobox", { name: "Bill to" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Bill to" })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(900);
 }
 

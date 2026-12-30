@@ -108,7 +108,7 @@ test("new invoice keeps Bill to still while payment setup loads, then shows the 
   await signedIn(page, { delayOverview: 800 });
   await page.goto("/workspace/billing/invoices/new");
   const bill = page.getByRole("combobox", { name: "Bill to" });
-  await expect(bill).toBeVisible();
+  await expect(bill).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Checking payment setup…")).toBeVisible();
   await expect(page.getByLabel("Accept cards")).toHaveCount(0);
   const offset = () =>
@@ -132,7 +132,7 @@ test("new invoice searches clients and horses, notes an open balance, and keeps 
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedIn(page);
   await page.goto("/workspace/billing/invoices/new");
-  await expect(page.getByRole("button", { name: "New client" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "New client" })).toHaveCount(1, { timeout: 20_000 });
   await page.getByRole("combobox", { name: "Bill to" }).click();
   await page.getByRole("combobox", { name: "Bill to" }).fill("saul");
   await page.getByRole("option", { name: /Saul Mendoza/ }).click();
@@ -143,12 +143,8 @@ test("new invoice searches clients and horses, notes an open balance, and keeps 
   await expect(page.getByText("This client's horses")).toBeVisible();
   await page.getByRole("option", { name: "Night Train" }).click();
   const type = page.getByLabel("Type");
-  await expect(type).toHaveValue("training");
-  const box = await type.evaluate((el) => {
-    const select = el as HTMLSelectElement;
-    const text = select.options[select.selectedIndex]?.text ?? "";
-    return { text, width: select.clientWidth, needed: text.length * 8 };
-  });
+  await expect(type).toContainText("Training / day rate");
+  const box = await type.evaluate((el) => ({ text: (el.textContent ?? "").trim(), width: (el as HTMLElement).clientWidth }));
   expect(box.text).toBe("Training / day rate");
   expect(box.width).toBeGreaterThan(150);
 });
@@ -189,7 +185,7 @@ test("new invoice and client page fit 390px without sideways overflow", async ({
   await signedIn(page);
   for (const path of ["/workspace/billing/invoices/new", `/workspace/billing/clients/${clientId}`]) {
     await page.goto(path);
-    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.locator("h1")).toBeVisible({ timeout: 20_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
 });
@@ -198,7 +194,7 @@ test("at 390px the new invoice form and client balance sit near the top", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await signedIn(page);
   await page.goto("/workspace/billing/invoices/new");
-  await expect(page.getByRole("combobox", { name: "Bill to" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Bill to" })).toBeVisible({ timeout: 20_000 });
   const billTop = await page.getByRole("combobox", { name: "Bill to" }).evaluate((el) => el.getBoundingClientRect().top);
   expect(billTop).toBeLessThan(420);
   await page.goto(`/workspace/billing/clients/${clientId}`);

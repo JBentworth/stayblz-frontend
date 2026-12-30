@@ -113,11 +113,20 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${artifacts}/${name}.png`, fullPage: true });
 }
 
+async function openSetupChecklist(page: Page) {
+  const details = page.locator("details").filter({ hasText: "Setup checklist" });
+  await details.waitFor();
+  if (!(await details.evaluate((node) => (node as HTMLDetailsElement).open))) {
+    await details.locator("summary").click();
+  }
+  await expect(details).toHaveJSProperty("open", true);
+}
+
 test("overview and payouts show Connected and payouts enabled", async ({ page }) => {
   await signedIn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist").click();
+  await openSetupChecklist(page);
   await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await expect(page.getByText("Payouts go to Barn Bank •••• 6789")).toBeVisible();
@@ -135,7 +144,7 @@ test("overview and payouts show Connected and payouts enabled", async ({ page })
 test("overview and payouts show pending verification with Finish onboarding", async ({ page }) => {
   await signedIn(page, { merchant: merchant(supreme, { status: "pending", charges_enabled: false, payouts_enabled: false, payout: {}, requirements: ["Add a bank account"] }) });
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist").click();
+  await openSetupChecklist(page);
   await expect(page.getByText("Setup incomplete or pending verification")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeVisible();
   await expect(page.getByText("Add a bank account")).toBeVisible();
@@ -144,6 +153,7 @@ test("overview and payouts show pending verification with Finish onboarding", as
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "sb063-overview-pending-390");
   await page.goto("/workspace/billing/payouts");
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Setup incomplete or pending verification")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeVisible();
   await shot(page, "sb063-payouts-pending-390");
@@ -155,11 +165,12 @@ test("overview and payouts show Not connected with Connect Stripe", async ({ pag
   await signedIn(page, { merchant: null });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist").click();
+  await openSetupChecklist(page);
   await expect(page.getByText("Not connected", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Connect Stripe" })).toHaveAttribute("href", "/workspace/billing/settings");
   await shot(page, "sb063-overview-disconnected-1280");
   await page.goto("/workspace/billing/payouts");
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Not connected", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Connect Stripe" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -169,14 +180,14 @@ test("overview and payouts show Not connected with Connect Stripe", async ({ pag
 test("a failed setup status read falls back or stays honest", async ({ page }) => {
   await signedIn(page, { setupStatus: 503, merchant: merchant(supreme) });
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist").click();
+  await openSetupChecklist(page);
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await expect(page.getByText(/billing overview for this barn/)).toBeVisible();
 
   await signedIn(page, { setupStatus: 503, merchant: null });
   await page.route("**/api/workspace/billing/overview", (route) => route.fulfill({ status: 503, json: { error: "Books unavailable." } }));
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist").click();
+  await openSetupChecklist(page);
   const card = page.locator(".bl-connect");
   await expect(card.getByText("Status unavailable")).toBeVisible();
   await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -191,10 +202,11 @@ test("switching barns does not reuse the other barn's Connect status", async ({ 
     ],
   });
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist").click();
+  await openSetupChecklist(page);
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await page.getByRole("button", { name: "Current context, Supreme Q Racing" }).click();
   await page.getByRole("option", { name: "LG Racing" }).click();
+  await openSetupChecklist(page);
   await expect(page.getByText("Setup incomplete or pending verification")).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toHaveCount(0);
 });

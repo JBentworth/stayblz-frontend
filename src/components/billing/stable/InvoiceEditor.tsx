@@ -15,7 +15,35 @@ import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
 import NoteDraft, { clearNoteDraft } from "../../../ai/NoteDraft";
+import GlassSelect from "../../stallions/GlassSelect";
 import { draftSendConfirmMessage } from "./invoiceEdit";
+
+export function GlassCheck({
+  checked,
+  disabled,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="bl-glass-check"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="bl-glass-check-box" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -309,16 +337,17 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
             const p = parsed[i];
             return (
               <div className="bl-line-row" key={r.key}>
-                <label className="bl-field">
-                  <span>Type</span>
-                  <select value={r.category} onChange={(e) => setRow(r.key, { category: e.target.value })}>
-                    {CHARGE_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {categoryLabel[c]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="bl-field">
+                  <GlassSelect
+                    portal
+                    menuClassName="bl-glass-menu"
+                    label="Type"
+                    value={r.category}
+                    disabled={busy}
+                    onChange={(category) => setRow(r.key, { category })}
+                    options={CHARGE_CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
+                  />
+                </div>
                 <label className="bl-field bl-line-desc-field">
                   <span>Description</span>
                   <input value={r.description} maxLength={200} onChange={(e) => setRow(r.key, { description: e.target.value })} placeholder={r.category === "training" ? "Day rate, November" : ""} />
@@ -356,12 +385,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                   <strong>{money(p.amount)}</strong>
                   {r.shareBps && <small>{percent(r.shareBps)} share</small>}
                 </div>
-                {showMore ? (
-                  <label className="bl-check bl-line-tax">
-                    <input type="checkbox" checked={r.taxable} onChange={(e) => setRow(r.key, { taxable: e.target.checked })} />
-                    <span>Taxed</span>
-                  </label>
-                ) : null}
+                {showMore ? <GlassCheck checked={r.taxable} disabled={busy} label="Taxed" onChange={(taxable) => setRow(r.key, { taxable })} /> : null}
                 <button
                   type="button"
                   className="btn btn-quiet bl-line-remove"
@@ -396,30 +420,24 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           ) : null}
           {overviewKnown ? (
             <>
-              <label className="bl-check">
-                <input
-                  type="checkbox"
-                  checked={form.allowCard}
-                  onChange={(e) => {
-                    setPayTouched(true);
-                    set({ allowCard: e.target.checked });
-                  }}
-                  disabled={busy}
-                />
-                <span>Accept cards</span>
-              </label>
-              <label className="bl-check">
-                <input
-                  type="checkbox"
-                  checked={form.allowBank}
-                  onChange={(e) => {
-                    setPayTouched(true);
-                    set({ allowBank: e.target.checked });
-                  }}
-                  disabled={busy}
-                />
-                <span>Accept bank transfer (lowest fee)</span>
-              </label>
+              <GlassCheck
+                checked={form.allowCard}
+                disabled={busy}
+                label="Accept cards"
+                onChange={(allowCard) => {
+                  setPayTouched(true);
+                  set({ allowCard });
+                }}
+              />
+              <GlassCheck
+                checked={form.allowBank}
+                disabled={busy}
+                label="Accept bank transfer (lowest fee)"
+                onChange={(allowBank) => {
+                  setPayTouched(true);
+                  set({ allowBank });
+                }}
+              />
             </>
           ) : (
             <p className="bl-hint bl-pay-wait">Checking how clients can pay…</p>
