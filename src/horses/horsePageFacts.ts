@@ -397,10 +397,12 @@ export function normalizeCommunityHorse<T extends Record<string, unknown>>(horse
   const identity = asRecord(horse.identity);
   const pedigree = asRecord(horse.pedigree);
   const stored = asText(horse.sireName ?? horse.sire_name, 80);
-  const name = asText(sireObj.name ?? sireObj.sire ?? identity?.sire ?? pedigree?.sire ?? stored, 80);
+  const objectName = asText(sireObj.name, 80);
+  const fallback = asText(identity?.sire ?? pedigree?.sire, 80);
+  const name = objectName || stored || fallback;
   return {
     ...horse,
-    sire: name || stored,
+    sire: name,
     sireFacts: horse.sireFacts ?? sireObj,
   };
 }

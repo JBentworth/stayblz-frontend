@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { catalogPageReady, parseGeneratedCatalogAnswer } from "../src/horses/generatedCatalog.ts";
+import { catalogPageComplete, catalogPageReady, parseGeneratedCatalogAnswer, parseGeneratedCatalogPage } from "../src/horses/generatedCatalog.ts";
+
+const recreation = JSON.parse(readFileSync("tests/fixtures/shanghai-k326-2746.json", "utf8"));
 
 test("a catalog page link needs catalogPage.ready", () => {
   assert.equal(catalogPageReady({ ready: true, url: "/api/horses/1/catalog-page", kind: "official_recreation" }), true);
@@ -8,23 +11,33 @@ test("a catalog page link needs catalogPage.ready", () => {
   assert.equal(catalogPageReady(null), false);
 });
 
-test("a ready catalog answer keeps sale-book lines", () => {
-  const answer = parseGeneratedCatalogAnswer({
-    ready: true,
+test("a thin catalog page is incomplete and does not parse as ready", () => {
+  const thin = parseGeneratedCatalogPage({
     kind: "stayblz_generated",
-    version: 2,
-    example: true,
-    page: {
-      kind: "stayblz_generated",
-      identity: { name: "Many Ambitions", sire: "Into Mischief", dam: "Ambitioness", foalYear: 2018 },
-      header: { name: "Many Ambitions", sex: "Mare", color: "Bay", foaled: "2018", consignor: "", sale: "", hip: "", barn: "", printed: ["Many Ambitions"] },
-      bracket: [{ role: "sire", name: "Into Mischief", year: "" }, { role: "dam", name: "Ambitioness", year: "" }],
-      sections: [{ id: "sire", label: "Sire", lines: [{ text: "By INTO MISCHIEF.", kind: "lead", indent: 0, spans: [{ text: "By INTO MISCHIEF.", bold: true, italic: false }], source: { kind: "database", label: "Stayblz horse record", url: null } }] }],
-      officialUrl: null,
-      printedText: "By INTO MISCHIEF.",
-      emphasisKnown: true,
-    },
+    identity: { name: "Many Ambitions", sire: "Many Rivers", dam: "Ambitioness", foalYear: 2019 },
+    header: { name: "Many Ambitions", sex: "Gelding", color: "", foaled: "2019", consignor: "", sale: "", hip: "", barn: "", printed: [] },
+    bracket: [{ role: "sire", name: "Many Rivers", year: "" }, { role: "dam", name: "Ambitioness", year: "" }],
+    sections: [
+      { id: "dam-1", label: "1st dam", lines: [{ text: "Ambitioness.", kind: "lead", indent: 0, spans: [{ text: "Ambitioness.", bold: false, italic: false }], source: { kind: "database", label: "Stayblz horse record", url: null } }] },
+    ],
+    officialUrl: null,
+    printedText: "",
+    emphasisKnown: true,
   });
-  assert.equal(answer?.example, true);
-  assert.equal(answer?.page.sections[0]?.lines[0]?.spans[0]?.bold, true);
+  assert.equal(thin ? catalogPageComplete(thin) : false, false);
+  assert.equal(parseGeneratedCatalogAnswer({ ready: true, kind: "stayblz_generated", version: 1, page: thin }), null);
+});
+
+test("the Shanghai Tariff recreation keeps the printed Hip 2746 lines", () => {
+  const page = parseGeneratedCatalogPage(recreation);
+  assert.ok(page);
+  assert.equal(catalogPageComplete(page), true);
+  assert.match(page.printedText, /By SHANGHAI BOBBY \(2010\)/);
+  assert.match(page.printedText, /4 champions/);
+  assert.match(page.printedText, /STARRY PURSUIT/);
+  assert.match(page.printedText, /AFRASHAD/);
+  assert.match(page.printedText, /2026 f\. by Tapit Trice/);
+  assert.equal(page.bracket.find((row) => row.role === "sds")?.name, "Orientate");
+  assert.equal(page.bracket.find((row) => row.role === "dsd")?.name, "Mudville");
+  assert.equal(page.sections.some((section) => section.id === "dam-3"), false);
 });

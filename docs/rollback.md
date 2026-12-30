@@ -1,6 +1,6 @@
 # Generated catalog pages and live horse-page fixes
 
-Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.
+Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. A thin page stays hidden. The Shanghai Tariff recreation follows the printed Hip 2746 PDF. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.
 
 Rollback SHA: 8431f81e.
 

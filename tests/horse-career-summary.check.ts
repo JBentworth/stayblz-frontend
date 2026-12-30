@@ -190,17 +190,19 @@ test("pedigree generations build a readable tree", () => {
   assert.equal(facts.trainers[0]?.name, "Todd Pletcher");
 });
 
-test("a sire object with no name keeps the stored sire string", () => {
+test("a sire object with no name keeps Many Ambitions' stored sire", () => {
   const horse = normalizeCommunityHorse({
     name: "Many Ambitions",
-    sire: { studFee: "", location: "Kentucky" },
-    sireName: "Into Mischief",
+    sex: "gelding",
+    foaledYear: 2019,
+    sire: { studFee: "", location: "" },
+    sireName: "Many Rivers",
     dam: "Ambitioness",
     identity: { sire: "Into Mischief" },
   });
-  assert.equal(horse.sire, "Into Mischief");
-  assert.equal(formatHorsePedigree(horse), "Into Mischief x Ambitioness");
-  assert.equal(formatHorsePedigree({ sire: { name: "Into Mischief" }, dam: "Ambitioness" }), "Into Mischief x Ambitioness");
+  assert.equal(horse.sire, "Many Rivers");
+  assert.equal(formatHorsePedigree(horse), "Many Rivers x Ambitioness");
+  assert.notEqual(horse.sire, "Into Mischief");
 });
 
 test("in-foal enums become plain words and unknown stays empty", () => {

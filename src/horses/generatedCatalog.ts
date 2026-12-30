@@ -78,6 +78,21 @@ export function catalogPageReady(value: unknown): boolean {
   return parseCatalogPageField(value)?.ready === true;
 }
 
+function sectionText(page: GeneratedCatalogPage, id: string): string {
+  return page.sections.find((section) => section.id === id)?.lines.map((line) => line.text).join(" ") ?? "";
+}
+
+/** A thin page is incomplete: no sire paragraph, a one-line first dam, or no race record. */
+export function catalogPageComplete(page: GeneratedCatalogPage): boolean {
+  const sire = sectionText(page, "sire");
+  const dam = page.sections.find((section) => section.id === "dam-1");
+  const race = `${sectionText(page, "race")} ${page.sections.flatMap((section) => section.lines.map((line) => line.text)).join(" ")}`;
+  const sireOk = sire.length >= 80 && /\bby\b/i.test(sire);
+  const damOk = !!dam && dam.lines.length >= 2 && dam.lines.some((line) => line.kind === "entry" || line.indent > 0);
+  const raceOk = /race record|unraced/i.test(race);
+  return sireOk && damOk && raceOk;
+}
+
 export function generatedCatalogPath(horseId: string, from: string, racing = false): string {
   const query = new URLSearchParams();
   if (from) query.set("from", from);
@@ -95,8 +110,8 @@ export function catalogPageApiPath(horseId: string, racing = false, field?: Cata
 
 function parseSpan(value: unknown): CatalogSpan | null {
   const row = record(value);
-  const spanText = text(row?.text, 2000);
-  if (!spanText) return null;
+  const spanText = typeof row?.text === "string" ? row.text.slice(0, 2000) : "";
+  if (!spanText.trim()) return null;
   return { text: spanText, bold: row?.bold === true, italic: row?.italic === true };
 }
 
@@ -177,7 +192,7 @@ export function parseGeneratedCatalogAnswer(body: unknown): GeneratedCatalogAnsw
   if (!row || row.ready !== true) return null;
   const page = parseGeneratedCatalogPage(row.page);
   const kind = kindOf(row.kind) ?? page?.kind ?? null;
-  if (!page || !kind) return null;
+  if (!page || !kind || !catalogPageComplete(page)) return null;
   return {
     ready: true,
     kind,
