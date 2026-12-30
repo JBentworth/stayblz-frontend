@@ -653,6 +653,20 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
                   list.patch(id, { photo });
                   setToast(photo ? "Group photo updated." : "Group photo removed.");
                 }}
+                onJameson={(enabled) => {
+                  const id = thread.thread!.id;
+                  void chatApi
+                    .setJameson(id, enabled)
+                    .then((saved) => {
+                      thread.setThread((old) =>
+                        old && old.id === id
+                          ? { ...old, jamesonEnabled: saved.jamesonEnabled, canToggleJameson: saved.conversation?.canToggleJameson ?? old.canToggleJameson }
+                          : old,
+                      );
+                      setToast(saved.jamesonEnabled ? "Jameson is on for this chat." : "Jameson is off for this chat.");
+                    })
+                    .catch((reason) => setToast(reason instanceof Error ? reason.message : "Jameson could not be saved."));
+                }}
                 onSearch={() => {
                   if (narrowInfo()) toggleInfo(false);
                   setSearchSignal((n) => n + 1);

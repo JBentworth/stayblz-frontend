@@ -1,3 +1,9 @@
+# Jameson product-feedback assistant
+
+Before merge, main was `0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.
+
+Rollback SHA: `0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f`.
+
 # Reproduction client mare in place
 
 Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
