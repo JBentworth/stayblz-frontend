@@ -24,6 +24,7 @@ import {
   catalogHitLine,
   catalogHitPath,
   catalogReasonLabel,
+  confirmedCatalogHits,
   followCatalogSearch,
   type CatalogResolve,
   type CatalogSearchHit,
@@ -121,9 +122,9 @@ export function useQuickSearch(query: string, enabled: boolean) {
               setCatalogStatus(found.resolveStatus === "pending" ? "pending" : found.resolveStatus === "miss" ? "miss" : "ready");
               if (!reported) {
                 reported = true;
-                finish({ catalog: found.results });
+                finish({ catalog: confirmedCatalogHits(found.results) });
               } else {
-                setResults((prev) => (prev ? { ...prev, catalog: found.results } : prev));
+                setResults((prev) => (prev ? { ...prev, catalog: confirmedCatalogHits(found.results) } : prev));
               }
             });
           } catch {
@@ -213,7 +214,6 @@ export function SearchSuggestions({
   items,
   loading,
   failed,
-  catalogStatus = "",
   entriesPending = false,
   entriesFailed = false,
   active,
@@ -394,12 +394,9 @@ export function SearchSuggestions({
         </div>
       )}
 
-      {(catalog.length > 0 || catalogStatus === "pending") && (
+      {catalog.length > 0 && (
         <div className="gx-suggest-group" role="group" aria-label="Sale catalogs">
           <div className="gx-suggest-head"><Icon.Horse /> Sale catalogs</div>
-          {catalogStatus === "pending" && (
-            <p className="gx-suggest-pending" role="status">Checking sale catalogs…</p>
-          )}
           {catalog.map((hit) => {
             const i = indexOf("catalog", `${hit.catalogPageId}:${hit.matchReason}`);
             return (

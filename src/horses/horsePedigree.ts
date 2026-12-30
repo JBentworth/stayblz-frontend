@@ -30,6 +30,10 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function cleanName(value: unknown): string {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const row = value as Record<string, unknown>;
+    return cleanName(row.name ?? row.sire ?? row.sireName ?? row.sire_name);
+  }
   if (typeof value !== "string") return "";
   const text = value.replace(/\s+/g, " ").trim();
   if (!text || EMPTY_MARKERS.has(text.toLowerCase())) return "";
