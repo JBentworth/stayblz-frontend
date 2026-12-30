@@ -303,6 +303,125 @@ test("foaling billing schema_pending asks staff to apply the reproduction migrat
   await expect(page.getByText(/Foaling board stays are not on this database yet/)).toBeVisible();
 });
 
+test("check-in can add a client mare and continue to the client step", async ({ page }) => {
+  await mockFoaling(page, "owner", true);
+  const newId = "cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd";
+  const inventoryPosts: Record<string, unknown>[] = [];
+  const enrollPosts: Record<string, unknown>[] = [];
+  let inventory = [{
+    id: horseId,
+    horseName: "Silver Mare",
+    sex: "Mare",
+    breed: "Quarter Horse",
+    status: "Breeding",
+    ownership: "client",
+    clientName: "Riley Client",
+    billingClientId: clientId,
+    saddlecloth: 12,
+  }];
+  let maresNow = [mare];
+  await page.route("**/api/inventory", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      inventoryPosts.push(body);
+      inventory = [...inventory, {
+        id: newId,
+        horseName: String(body.horseName),
+        sex: "Mare",
+        breed: "Thoroughbred",
+        status: "Breeding",
+        ownership: "client",
+        clientName: String(body.clientName ?? ""),
+        billingClientId: String(body.billingClientId ?? ""),
+        saddlecloth: 0,
+      }];
+      return route.fulfill({ status: 201, json: { item: { id: newId, ...body } } });
+    }
+    return route.fulfill({ json: { items: inventory } });
+  });
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      enrollPosts.push(body);
+      maresNow = [...maresNow, { ...mare, id: "mare-new", memberHorseId: newId, horseName: "Molly", clientName: "Riley Client", billingClientId: clientId }];
+      return route.fulfill({ status: 201, json: { mare: maresNow.at(-1) } });
+    }
+    return route.fulfill({ json: { mares: maresNow } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  const sheet = page.getByRole("dialog", { name: "Check In Client Mare" });
+  await expect(sheet.getByRole("button", { name: "Add a client mare" })).toBeVisible();
+  await sheet.getByLabel("Find a mare").fill("Molly");
+  await expect(sheet.getByRole("button", { name: "Add Molly as a client mare" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Add Molly as a client mare" }).click();
+  await expect(sheet.getByLabel("Mare name")).toHaveValue("Molly");
+  await expect(sheet.getByLabel("Or type a client name")).toHaveCount(0);
+  await sheet.getByLabel("Barn Office client").selectOption(clientId);
+  await sheet.getByRole("button", { name: "Save client mare" }).click();
+  await expect(sheet.getByText("Step 2 of 3")).toBeVisible();
+  await expect(sheet.getByText("Who is the client, and where is Molly staying?")).toBeVisible();
+  await expect(sheet.getByLabel("Barn Office client")).toHaveValue(clientId);
+  expect(inventoryPosts).toHaveLength(1);
+  expect(inventoryPosts[0]).toMatchObject({ horseName: "Molly", ownership: "client", billingClientId: clientId, age: 0, saddlecloth: 0 });
+  expect(enrollPosts[0]).toMatchObject({ memberHorseId: newId, ownership: "client", billingClientId: clientId });
+  await sheet.getByRole("button", { name: "Back" }).click();
+  await expect(sheet.getByRole("button", { name: /Molly/ })).toBeVisible();
+});
+
+test("closing check-in after a mare is created does not create a second horse", async ({ page }) => {
+  await mockFoaling(page, "owner", true);
+  const newId = "efefefef-efef-4efe-8efe-efefefefefef";
+  let inventoryPosts = 0;
+  let enrollAttempts = 0;
+  await page.route("**/api/inventory", async (route) => {
+    if (route.request().method() === "POST") {
+      inventoryPosts += 1;
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 201, json: { item: { id: newId, ...body } } });
+    }
+    return route.fulfill({
+      json: {
+        items: [{
+          id: horseId,
+          horseName: "Silver Mare",
+          sex: "Mare",
+          status: "Breeding",
+          ownership: "client",
+          clientName: "Riley Client",
+          billingClientId: clientId,
+        }],
+      },
+    });
+  });
+  await page.route("**/api/workspace/reproduction/mares", async (route) => {
+    if (route.request().method() === "POST") {
+      enrollAttempts += 1;
+      if (enrollAttempts === 1) return route.fulfill({ status: 500, json: { error: "Enrollment failed." } });
+      return route.fulfill({ status: 201, json: { mare: { ...mare, memberHorseId: newId, horseName: "Molly" } } });
+    }
+    return route.fulfill({ json: { mares: [mare] } });
+  });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  const sheet = page.getByRole("dialog", { name: "Check In Client Mare" });
+  await sheet.getByRole("button", { name: "Add a client mare" }).click();
+  await sheet.getByLabel("Mare name").fill("Molly");
+  await sheet.getByLabel("Barn Office client").selectOption(clientId);
+  await sheet.getByRole("button", { name: "Save client mare" }).click();
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  const again = page.getByRole("dialog", { name: "Check In Client Mare" });
+  await expect(again.getByText("This mare is already in inventory. Save again to enroll her.")).toBeVisible();
+  await again.getByRole("button", { name: "Enroll mare" }).click();
+  await expect(again.getByText("Step 2 of 3")).toBeVisible();
+  await expect(again.getByLabel("Barn Office client")).toHaveValue(clientId);
+  expect(inventoryPosts).toBe(1);
+  expect(enrollAttempts).toBe(2);
+});
+
 test("members cannot log foaling board charges", async ({ page }) => {
   await mockFoaling(page, "member");
   await page.goto("/workspace/reproduction?tab=foaling-billing");

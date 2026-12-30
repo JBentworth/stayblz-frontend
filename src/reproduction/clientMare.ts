@@ -79,8 +79,15 @@ export function unenrolledInventoryMares<T extends InventoryMare>(barn: T[], enr
   return enrollableMares(barn, enrolledIds, true);
 }
 
-export function clientMareDraftError(draft: Pick<ClientMareDraft, "horseName" | "clientName" | "billingClientId">): string {
+export function clientMareDraftError(
+  draft: Pick<ClientMareDraft, "horseName" | "clientName" | "billingClientId">,
+  options: { requireBillingClient?: boolean } = {},
+): string {
   if (!draft.horseName.trim()) return "Enter the mare's name.";
+  if (options.requireBillingClient) {
+    if (!draft.billingClientId) return "Choose the Barn Office client who will be billed.";
+    return "";
+  }
   if (!draft.billingClientId && !draft.clientName.trim()) return "Choose a Barn Office client, or type the client's name.";
   return "";
 }
