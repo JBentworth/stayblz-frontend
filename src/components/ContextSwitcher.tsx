@@ -24,6 +24,7 @@ export default function ContextSwitcher({
   const menu = useRef<HTMLUListElement>(null);
   const listId = useId();
   const [box, setBox] = useState<Box | null>(null);
+  const dark = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
 
   function place() {
     const el = button.current;
@@ -48,7 +49,10 @@ export default function ContextSwitcher({
       setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", onKey);
@@ -97,7 +101,8 @@ export default function ContextSwitcher({
             <ul
               ref={menu}
               id={listId}
-              className="gx-stable-menu gx-glass gx-context-menu"
+              className="gx-stable-menu gx-layer gx-context-menu"
+              data-theme={dark ? "dark" : "light"}
               role="listbox"
               aria-label="Personal, business, and partnerships"
               style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
@@ -106,21 +111,25 @@ export default function ContextSwitcher({
                 <li key={group.label} className="gx-context-group">
                   <span className="gx-stable-kicker">{group.label}</span>
                   <ul>
-                    {group.items.map((choice) => (
+                    {group.items.map((choice) => {
+                      const selected = choice.id === activeId;
+                      return (
                       <li key={choice.id}>
                         <button
                           type="button"
                           role="option"
-                          aria-selected={choice.id === activeId}
+                          aria-selected={selected}
                           onClick={() => {
                             onSelect(choice.id);
                             setOpen(false);
                           }}
                         >
-                          {choice.label}
+                          <span className="gx-context-check" aria-hidden="true">{selected ? "✓" : ""}</span>
+                          <span className="gx-context-label">{choice.label}</span>
                         </button>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </li>
               ))}

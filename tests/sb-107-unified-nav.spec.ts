@@ -32,7 +32,7 @@ test("casual members see Personal only, with no barn billing clutter", async ({ 
   await expect(nav.getByText("Personal", { exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Create or join a barn" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Barn office" })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Horses", exact: true })).toHaveAttribute("href", "/account/horses");
+  await expect(nav.getByRole("link", { name: "My horses", exact: true })).toHaveAttribute("href", "/account/horses");
   await expect(nav.getByRole("link", { name: "Barn office" })).toHaveCount(0);
 });
 
@@ -50,7 +50,8 @@ test("the context switcher opens barn nav and old inventory URLs still work", as
   await expect(page.getByRole("option", { name: "Oak Partnership" })).toBeVisible();
   await page.getByRole("option", { name: "Supreme Q Racing" }).click();
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: "Horses", exact: true })).toHaveAttribute("href", "/inventory");
+  await expect(nav.getByRole("link", { name: "Barn horses", exact: true })).toHaveAttribute("href", "/inventory");
+  await expect(nav.getByRole("link", { name: "My horses", exact: true })).toHaveAttribute("href", "/account/horses");
   await expect(nav.getByRole("link", { name: "Barn office" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Reproduction" })).toBeVisible();
   await page.goto("/workspace");

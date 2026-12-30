@@ -100,6 +100,8 @@ export type FeatureFlags = {
   appleSignIn: boolean;
   /** Apple in-app purchases. On only when /api/features sends appleIap true. A missing key stays off. */
   appleIap: boolean;
+  /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
+  smsSelfServeNumbers: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -155,6 +157,7 @@ const OFF: FeatureFlags = {
   reports: false,
   appleSignIn: false,
   appleIap: false,
+  smsSelfServeNumbers: false,
 };
 
 function flagOn(value: unknown) {
@@ -277,6 +280,7 @@ function readFlags(body: unknown): FeatureFlags {
     flagOn(source.stakesUpcomingPast) ||
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
+  next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
   return next;
 }
 
@@ -344,6 +348,11 @@ function viteStakesUpcomingPastOn() {
   return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
+/** Preview switch for barn texting. On only when the value is exactly `on`. */
+function viteSmsSelfServeNumbersOn() {
+  return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
@@ -375,6 +384,7 @@ function fallbackFlags(): FeatureFlags {
     searchUpcomingEntries1223: viteSearchUpcomingEntries1223On(),
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
+    smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
   };
 }
 
