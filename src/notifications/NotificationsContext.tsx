@@ -169,32 +169,34 @@ function openOptions(url: string) {
 
 function appKind(a: ChatAlert): AppAlert["kind"] {
   if (a.kind === "billing") return "billing";
-  if (isRacingAlert(a.kind) || a.kind === "horse" || a.kind === "member" || a.kind === "new_member" || a.kind === "new_members") return "racing";
+  if (isRacingAlert(a.kind) || a.kind === "horse" || a.kind === "member" || a.kind === "new_member_join") return "racing";
   return isServerWordedAlert(a.kind) ? "alert" : "chat";
 }
 
 function chatAppAlert(a: ChatAlert, previews: boolean, categories?: NotificationCategory[], newMembersOn = newMemberNotificationsOn()): AppAlert {
   const view = viewOf(a, previews);
-  const members = newMembersOn && isNewMemberAlert(a) ? membersFromAlert(a) : [];
-  const batch = members.length > 1 || isBatchNewMemberAlert(a);
+  const joinAlert = newMembersOn && isNewMemberAlert(a);
+  const members = joinAlert ? membersFromAlert(a) : [];
+  const batch = joinAlert && (members.length > 1 || isBatchNewMemberAlert(a));
   const person = members[0];
+  const batchCount = a.count > 1 ? a.count : members.length;
   return {
     id: `${a.id}:${a.at}`,
     chatAlertId: a.id,
     alertKind: a.kind,
     kind: appKind(a),
     label: categories?.find((c) => c.key === a.category)?.label,
-    title: members.length
+    title: joinAlert
       ? batch
-        ? a.title && /^\d+\s+new members joined/i.test(a.title)
-          ? a.title
-          : batchTitle(a.count > 1 ? a.count : members.length)
+        ? /\d+\s+new members joined/i.test(a.body || "")
+          ? a.body.replace(/\s+Stayblz\.?$/i, "")
+          : batchTitle(batchCount || 2)
         : person
           ? joinedTitle(person.name)
           : view.title
       : view.title,
-    body: members.length ? (batch ? "See who joined and connect or follow." : "Connect or follow to keep up.") : view.body,
-    url: members.length ? (batch ? NEW_MEMBERS_LIST_PATH : person ? `/community/people/${person.id}` : view.url) : view.url,
+    body: joinAlert ? (batch ? "See who joined and connect or follow." : "Connect or follow to keep up.") : view.body,
+    url: joinAlert ? (batch ? NEW_MEMBERS_LIST_PATH : person ? `/community/people/${person.id}` : view.url) : view.url,
     image: view.image,
     badge: view.badge,
     fromId: a.actorId,
@@ -204,7 +206,7 @@ function chatAppAlert(a: ChatAlert, previews: boolean, categories?: Notification
     read: a.read,
     newMember: person ?? null,
     newMembers: members,
-    newMemberBatch: batch && members.length > 0,
+    newMemberBatch: batch,
     count: a.count,
   };
 }

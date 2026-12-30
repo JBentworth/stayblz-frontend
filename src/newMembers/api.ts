@@ -33,7 +33,11 @@ async function withConnectState(members: NewMember[], signal?: AbortSignal): Pro
           : incoming.has(member.id)
             ? "incoming"
             : "none";
-      return { ...member, friendStatus };
+      return {
+        ...member,
+        friendStatus,
+        canConnect: friendStatus === "none" || friendStatus === "incoming",
+      };
     });
   } catch {
     return members;
@@ -42,10 +46,8 @@ async function withConnectState(members: NewMember[], signal?: AbortSignal): Pro
 
 /** Latest joins for the New on Stayblz card and list. */
 export async function loadNewMembers(limit = 8, signal?: AbortSignal): Promise<NewMember[]> {
-  const dedicated =
-    (await readList(`/api/community/new-members?limit=${limit}`, signal)) ??
-    (await readList(`/api/notifications/new-members?limit=${limit}`, signal));
-  if (dedicated) return withConnectState(dedicated.slice(0, limit), signal);
+  const dedicated = await readList("/api/community/new-members", signal);
+  if (dedicated) return withPublicLines(dedicated.slice(0, limit), signal);
   const page = await community.people({ sort: "new", page: 1 }, signal);
   const mapped = page.people
     .filter((person) => !person.me)
@@ -63,6 +65,21 @@ export async function loadNewMembers(limit = 8, signal?: AbortSignal): Promise<N
   return withConnectState(mapped, signal);
 }
 
+async function withPublicLines(members: NewMember[], signal?: AbortSignal): Promise<NewMember[]> {
+  if (!members.length) return members;
+  try {
+    const page = await community.people({ sort: "new", page: 1 }, signal);
+    const byId = new Map(page.people.map((person) => [person.id, person]));
+    return members.map((member) => {
+      const person = byId.get(member.id);
+      if (!person) return member;
+      return { ...member, headline: member.headline ?? (person.headline || null) };
+    });
+  } catch {
+    return members;
+  }
+}
+
 export async function loadMemberState(id: string, fallback: NewMember, signal?: AbortSignal): Promise<NewMember> {
   let next = { ...fallback };
   try {
@@ -78,7 +95,12 @@ export async function loadMemberState(id: string, fallback: NewMember, signal?: 
     /* Keep the alert's own facts. */
   }
   const [filled] = await withConnectState([next], signal);
-  return filled ?? next;
+  const ready = filled ?? next;
+  return {
+    ...ready,
+    canConnect: ready.friendStatus === "none" || ready.friendStatus === "incoming",
+    canFollow: !ready.isFollowing,
+  };
 }
 
 export async function connectMember(id: string, status: FriendStatus): Promise<FriendStatus> {

@@ -486,6 +486,7 @@ export default function App() {
         <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
+        <Route path="/community/new-members" element={<NewOnStayblzPage />} />
         <Route path="/community/new" element={<NewOnStayblzPage />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />

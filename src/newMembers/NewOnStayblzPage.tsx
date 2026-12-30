@@ -3,7 +3,7 @@ import { useFeatures } from "../features/flags";
 import NewOnStayblzList from "./NewOnStayblzList";
 import "./new-members.css";
 
-/** /community/new — the New on Stayblz list. Hidden when the flag is off. */
+/** /community/new-members — the New on Stayblz list. Hidden when the flag is off. */
 export default function NewOnStayblzPage() {
   const flags = useFeatures();
   if (!flags.newMemberNotifications) {

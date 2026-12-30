@@ -53,10 +53,25 @@ test("recent list accepts members, items, people, or a bare array", () => {
   assert.equal(parseNewMemberList([{ id: "d", name: "D" }])[0]?.name, "D");
 });
 
+test("backend PR 518 list rows read nested connect and follow state", () => {
+  const member = parseNewMember({
+    id: "m1",
+    name: "Nina New",
+    joinedAt: "2026-12-30T04:00:00Z",
+    connect: { status: "outgoing", canConnect: false },
+    follow: { isFollowing: true, followsYou: false, canFollow: false },
+  });
+  assert.equal(member?.friendStatus, "outgoing");
+  assert.equal(member?.isFollowing, true);
+  assert.equal(member?.canConnect, false);
+  assert.equal(member?.canFollow, false);
+});
+
 test("single and batched alerts are recognised from kind, title, or count", () => {
-  assert.equal(isNewMemberAlert({ kind: "member", title: "Ava Example just joined Stayblz" }), true);
-  assert.equal(isBatchNewMemberAlert({ kind: "new_members", title: "3 new members joined", count: 3 }), true);
-  assert.equal(isBatchNewMemberAlert({ kind: "member", title: "Ava Example just joined Stayblz", count: 1 }), false);
+  assert.equal(isNewMemberAlert({ kind: "new_member_join", title: "New member", body: "Ava Example just joined Stayblz" }), true);
+  assert.equal(isNewMemberAlert({ kind: "member", title: "New member", body: "Ava Example just joined Stayblz" }), false);
+  assert.equal(isBatchNewMemberAlert({ kind: "new_member_join", title: "New members", body: "3 new members joined Stayblz", link: "/community/new-members" }), true);
+  assert.equal(isBatchNewMemberAlert({ kind: "new_member_join", title: "New member", body: "Ava Example just joined Stayblz", link: "/community/people/m1" }), false);
   assert.equal(joinedTitle("Ava Example"), "Ava Example just joined Stayblz");
   assert.equal(batchTitle(3), "3 new members joined");
 });
@@ -65,9 +80,12 @@ test("alert members fall back to the actor when the payload has no list", () => 
   const members = membersFromAlert({
     actorId: "m1",
     actorName: "Ava Example",
-    title: "Ava Example just joined Stayblz",
+    title: "New member",
+    body: "Ava Example just joined Stayblz",
+    link: "/community/people/m1",
   });
   assert.equal(members[0]?.id, "m1");
+  assert.equal(members[0]?.name, "Ava Example");
   assert.equal(membersFromAlert({ members: [{ id: "m2", name: "Ben Example" }, { id: "m3", name: "Cara Example" }] }).length, 2);
 });
 
@@ -88,6 +106,7 @@ test("the feature stays behind the Vite and API flags, and is wired into the mai
   assert.match(flags, /newMemberNotifications/);
   assert.match(flags, /VITE_FLAG_NEW_MEMBER_NOTIFICATIONS/);
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /path="\/community\/new-members"/);
   assert.match(app, /path="\/community\/new"/);
   const dash = readFileSync(new URL("../src/pages/Dashboard.tsx", import.meta.url), "utf8");
   assert.match(dash, /NewOnStayblzCard/);

@@ -5,31 +5,16 @@
  *
  * GET /api/features → { newMemberNotifications: true }
  *
- * GET /api/community/new-members?limit=8
- *   { members: NewMember[] }
- * Fallback if that route is missing:
- *   GET /api/notifications/new-members
- *   GET /api/community/people?sort=new&page=1
+ * GET /api/community/new-members  (backend PR #518)
+ *   { members: [{ id, name, joinedAt, connect: { status, canConnect }, follow: { isFollowing, followsYou, canFollow }, actions }] }
+ * Role or barn is not on that list. The page fills a public headline from the community person when it can.
  *
- * NewMember:
- *   {
- *     id, name,
- *     role?: string | null,          // shown only when public
- *     barn?: string | null,          // shown only when public
- *     headline?: string | null,
- *     isFollowing?: boolean,
- *     friendStatus?: "none" | "outgoing" | "incoming" | "friends",
- *     joinedAt?: string | null
- *   }
- *
- * Alerts (bell + toast), kind "member" | "new_member" | "new_members":
- *   single: title "<Name> just joined Stayblz", actorId / member
- *   batch:  title "3 new members joined", count, members[]
- *   link:   /community/people/:id  or  /community/new
+ * Alerts, kind "new_member_join":
+ *   single: title "New member", body "<Name> just joined Stayblz", link /community/people/:id
+ *   batch:  title "New members", body "N new members joined Stayblz", link /community/new-members
  *
  * Settings:
- *   category key "new_members" with level all | bell | off
- *   optional settings.newMembersInApp / settings.newMembersPush
+ *   category key "new_member_joins" with level all | bell | off
  */
 
 export type FriendStatus = "none" | "outgoing" | "incoming" | "friends";
@@ -43,11 +28,13 @@ export type NewMember = {
   isFollowing: boolean;
   friendStatus: FriendStatus;
   joinedAt: string | null;
+  canConnect: boolean;
+  canFollow: boolean;
 };
 
-export const NEW_MEMBERS_CATEGORY = "new_members";
-export const NEW_MEMBERS_LIST_PATH = "/community/new";
-export const NEW_MEMBER_KINDS = ["member", "new_member", "new_members"] as const;
+export const NEW_MEMBERS_CATEGORY = "new_member_joins";
+export const NEW_MEMBERS_LIST_PATH = "/community/new-members";
+export const NEW_MEMBER_KINDS = ["new_member_join"] as const;
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -84,15 +71,21 @@ export function parseNewMember(value: unknown): NewMember | null {
   const barnPublic = row.barnPublic !== false && row.publicBarn !== false;
   const role = rolePublic ? text(row.role) ?? text(row.racingRole) ?? text(row.communityRole) : null;
   const barn = barnPublic ? text(row.barn) ?? text(row.barnName) ?? text(row.organisation) ?? text(row.stableName) : null;
+  const connect = asRecord(row.connect);
+  const follow = asRecord(row.follow);
+  const friendStatus = friendStatusOf(connect?.status ?? row.friendStatus ?? row.connectStatus ?? row.connection ?? row.status);
+  const isFollowing = flag(follow?.isFollowing) || flag(row.isFollowing) || flag(row.following);
   return {
     id,
     name,
     role,
     barn,
     headline: text(row.headline),
-    isFollowing: flag(row.isFollowing) || flag(row.following),
-    friendStatus: friendStatusOf(row.friendStatus ?? row.connectStatus ?? row.connection ?? row.status),
+    isFollowing,
+    friendStatus,
     joinedAt: text(row.joinedAt) ?? text(row.createdAt),
+    canConnect: connect ? connect.canConnect !== false : friendStatus === "none" || friendStatus === "incoming",
+    canFollow: follow ? follow.canFollow !== false : !isFollowing,
   };
 }
 
@@ -121,23 +114,28 @@ export function parseNewMemberList(body: unknown): NewMember[] {
 }
 
 export function isNewMemberKind(kind: string | null | undefined) {
-  return kind === "member" || kind === "new_member" || kind === "new_members";
+  return kind === "new_member_join";
 }
 
 export function isBatchNewMemberAlert(alert: {
   kind?: string | null;
   alertKind?: string | null;
   title?: string | null;
+  body?: string | null;
+  url?: string | null;
+  link?: string | null;
   count?: number;
   members?: unknown;
   newMemberBatch?: boolean;
 }) {
   if (alert.newMemberBatch) return true;
   const kind = alert.alertKind ?? alert.kind ?? "";
-  if (kind === "new_members") return true;
+  const link = String(alert.url ?? alert.link ?? "");
+  if (link.includes("/community/new-members") || link.endsWith("/community/new")) return true;
   if (Array.isArray(alert.members) && alert.members.length > 1) return true;
   if (typeof alert.count === "number" && alert.count > 1 && isNewMemberKind(kind)) return true;
-  return /^\d+\s+new members joined/i.test(String(alert.title ?? "").trim());
+  const words = `${alert.title ?? ""} ${alert.body ?? ""}`;
+  return /\d+\s+new members joined/i.test(words);
 }
 
 export function isNewMemberAlert(alert: {
@@ -147,10 +145,11 @@ export function isNewMemberAlert(alert: {
   body?: string | null;
 }) {
   const kind = alert.alertKind ?? alert.kind ?? "";
+  if (kind === "member") return false;
   if (isNewMemberKind(kind)) return true;
   const title = String(alert.title ?? "");
   const body = String(alert.body ?? "");
-  return /just joined Stayblz/i.test(title) || /just joined Stayblz/i.test(body) || /^\d+\s+new members joined/i.test(title);
+  return /just joined Stayblz/i.test(title) || /just joined Stayblz/i.test(body) || /\d+\s+new members joined/i.test(`${title} ${body}`);
 }
 
 export function membersFromAlert(alert: {
@@ -159,6 +158,9 @@ export function membersFromAlert(alert: {
   fromId?: string | null;
   fromName?: string | null;
   title?: string | null;
+  body?: string | null;
+  url?: string | null;
+  link?: string | null;
   member?: unknown;
   members?: unknown;
   payload?: unknown;
@@ -172,9 +174,16 @@ export function membersFromAlert(alert: {
   if (listed.length) return listed;
   const one = parseNewMember(alert.member ?? payload?.member ?? payload);
   if (one) return [one];
-  const id = text(alert.actorId) ?? text(alert.fromId);
+  const link = text(alert.url) ?? text(alert.link) ?? "";
+  const fromLink = /\/community\/people\/([^/?#]+)/.exec(link)?.[1] ?? null;
+  const id = text(alert.actorId) ?? text(alert.fromId) ?? fromLink;
+  const nameFromBody = String(alert.body ?? "").replace(/\s+just joined Stayblz\.?$/i, "").trim();
   const nameFromTitle = String(alert.title ?? "").replace(/\s+just joined Stayblz\.?$/i, "").trim();
-  const name = text(alert.actorName) ?? text(alert.fromName) ?? (nameFromTitle && nameFromTitle !== alert.title ? nameFromTitle : null);
+  const name =
+    text(alert.actorName) ??
+    text(alert.fromName) ??
+    (nameFromBody && nameFromBody !== alert.body ? nameFromBody : null) ??
+    (nameFromTitle && nameFromTitle !== alert.title ? nameFromTitle : null);
   if (id && name) {
     return [{
       id,
@@ -185,6 +194,8 @@ export function membersFromAlert(alert: {
       isFollowing: false,
       friendStatus: "none",
       joinedAt: null,
+      canConnect: true,
+      canFollow: true,
     }];
   }
   return [];

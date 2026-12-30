@@ -103,6 +103,8 @@ export default function MemberProfile() {
                       isFollowing: person.isFollowing,
                       friendStatus: "none",
                       joinedAt: person.joinedAt,
+                      canConnect: true,
+                      canFollow: !person.isFollowing,
                     }}
                     onChange={(next) => {
                       setPerson((p) => (p ? { ...p, isFollowing: next.isFollowing } : p));

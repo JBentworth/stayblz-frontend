@@ -47,7 +47,7 @@ export default function NewMemberActions({
   };
 
   async function connect() {
-    if (connectBusy || state.friendStatus === "outgoing" || state.friendStatus === "friends") return;
+    if (connectBusy || !state.canConnect || state.friendStatus === "outgoing" || state.friendStatus === "friends") return;
     const previous = state.friendStatus;
     const optimistic: FriendStatus = previous === "incoming" ? "friends" : "outgoing";
     apply({ friendStatus: optimistic });
@@ -65,7 +65,7 @@ export default function NewMemberActions({
   }
 
   async function follow() {
-    if (followBusy || state.isFollowing) return;
+    if (followBusy || state.isFollowing || !state.canFollow) return;
     apply({ isFollowing: true });
     setFollowBusy(true);
     setError("");
@@ -86,7 +86,7 @@ export default function NewMemberActions({
       <button
         type="button"
         className={`nm-btn${connectDone ? " is-done" : " is-primary"}`}
-        disabled={connectBusy || connectDone}
+        disabled={connectBusy || connectDone || !state.canConnect}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -98,7 +98,7 @@ export default function NewMemberActions({
       <button
         type="button"
         className={`nm-btn${state.isFollowing ? " is-done" : ""}`}
-        disabled={followBusy || state.isFollowing}
+        disabled={followBusy || state.isFollowing || !state.canFollow}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();

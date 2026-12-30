@@ -21,36 +21,48 @@ const joins = [
   { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3", name: "Cara Example", role: null, barn: "Sample Barn", isFollowing: false, friendStatus: "none", joinedAt: "2026-12-28T18:00:00Z" },
 ];
 
+const listed = (row: (typeof joins)[number], following: boolean, status: string) => ({
+  id: row.id,
+  name: row.name,
+  joinedAt: row.joinedAt,
+  connect: { status, canConnect: status === "none" || status === "incoming" },
+  follow: { isFollowing: following, followsYou: false, canFollow: !following },
+  actions: [
+    { type: "connect", method: "POST", path: `/api/messages/people/friends/${row.id}/request` },
+    { type: "follow", method: "POST", path: `/api/community/people/${row.id}/follow` },
+  ],
+});
+
 const singleAlert = {
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1",
-  kind: "member",
+  kind: "new_member_join",
   chatKind: null,
   chatId: null,
   messageId: null,
   stableId: null,
   actorId: joins[0].id,
   actorName: joins[0].name,
-  title: "Ava Example just joined Stayblz",
+  title: "New member",
   group: false,
-  body: "Connect or follow to keep up.",
+  body: "Ava Example just joined Stayblz",
   emoji: null,
   attachment: null,
   count: 1,
-  category: "new_members",
+  category: "new_member_joins",
+  link: `/community/people/${joins[0].id}`,
   at: new Date().toISOString(),
   read: false,
-  member: joins[0],
 };
 
 const batchAlert = {
   ...singleAlert,
   id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2",
-  kind: "new_members",
   actorId: null,
   actorName: "Stayblz",
-  title: "3 new members joined",
+  title: "New members",
+  body: "3 new members joined Stayblz",
   count: 3,
-  members: joins,
+  link: "/community/new-members",
 };
 
 async function mock(page: Page, { flag = true, alerts = [singleAlert, batchAlert], empty = false }: { flag?: boolean; alerts?: unknown[]; empty?: boolean } = {}) {
@@ -73,7 +85,7 @@ async function mock(page: Page, { flag = true, alerts = [singleAlert, batchAlert
         return route.fulfill({
           json: {
             settings: { enabled: true, chatMessages: true, chatRequests: true, chatMentions: true, chatReactions: true, paddockCalls: true, previews: true, sound: false, promptedAt: "2099-01-01T00:00:00Z", devices: 0 },
-            categories: [{ key: "new_members", label: "New members", description: "", level: "all", default: "all", min: "off", ownSwitches: false }],
+            categories: [{ key: "new_member_joins", label: "New members", description: "", level: "all", default: "all", min: "off", ownSwitches: false }],
             push: { available: false, publicKey: null },
           },
         });
@@ -81,15 +93,19 @@ async function mock(page: Page, { flag = true, alerts = [singleAlert, batchAlert
       return route.fulfill({
         json: {
           settings: { enabled: true, chatMessages: true, chatRequests: true, chatMentions: true, chatReactions: true, paddockCalls: true, previews: true, sound: false, promptedAt: "2099-01-01T00:00:00Z", devices: 0 },
-          categories: [{ key: "new_members", label: "New members", description: "When someone joins Stayblz.", level: "all", default: "all", min: "off", ownSwitches: false }],
+          categories: [{ key: "new_member_joins", label: "New members", description: "When someone joins Stayblz.", level: "all", default: "all", min: "off", ownSwitches: false }],
           push: { available: false, publicKey: null },
         },
       });
     }
     if (path === "/api/notifications/alerts") return route.fulfill({ json: { items: alerts, unread: alerts.length } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, requests: 0, team: 0, alerts, alertsUnread: alerts.length } });
-    if (path === "/api/community/new-members" || path === "/api/notifications/new-members") {
-      return route.fulfill({ json: { members: empty ? [] : joins.map((row) => ({ ...row, isFollowing: follows.has(row.id), friendStatus: friends.get(row.id) })) } });
+    if (path === "/api/community/new-members") {
+      return route.fulfill({
+        json: {
+          members: empty ? [] : joins.map((row) => listed(row, follows.has(row.id), friends.get(row.id) ?? "none")),
+        },
+      });
     }
     if (path === "/api/community/me") {
       return route.fulfill({ json: { person: { id: member.id, name: member.displayName, headline: "", me: true, horses: 0, starts: 0, wins: 0, earningsCents: 0, followers: 0, followingCount: 0, posts: 0, isFollowing: false, followsYou: false, inventoryOpen: true, lastActive: null, joinedAt: null }, settings: {} } });
@@ -114,7 +130,7 @@ async function mock(page: Page, { flag = true, alerts = [singleAlert, batchAlert
       });
     }
     if (path === "/api/community/people") {
-      return route.fulfill({ json: { people: empty ? [] : joins.map((row) => ({ ...row, headline: row.role, me: false, horses: 0, starts: 0, wins: 0, earningsCents: null, followers: 0, followingCount: 0, posts: 0, isFollowing: follows.has(row.id), followsYou: false, inventoryOpen: true, lastActive: null })), page: 1, hasNext: false } });
+      return route.fulfill({ json: { people: empty ? [] : joins.map((row) => ({ ...row, headline: [row.role, row.barn].filter(Boolean).join(" · "), me: false, horses: 0, starts: 0, wins: 0, earningsCents: null, followers: 0, followingCount: 0, posts: 0, isFollowing: follows.has(row.id), followsYou: false, inventoryOpen: true, lastActive: null })), page: 1, hasNext: false } });
     }
     if (path === "/api/messages/people/friends") {
       return route.fulfill({
@@ -206,7 +222,7 @@ test("notification list and toast offer Connect and Follow, and a batch opens th
 
 test("empty new members list says so", async ({ page }) => {
   await mock(page, { empty: true, alerts: [] });
-  await page.goto("/community/new");
+  await page.goto("/community/new-members");
   await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible();
   await expect(page.getByText("No new members to show yet.")).toBeVisible();
 });
@@ -228,7 +244,7 @@ for (const width of [390, 768, 1280, 1440] as const) {
     await expect(page.getByText("Ava Example just joined Stayblz")).toBeVisible();
     await markExample(page);
     await page.screenshot({ path: `${shots}/new-members-bell-${width}.png` });
-    await page.goto("/community/new");
+    await page.goto("/community/new-members");
     await expect(page.getByText("Ava Example")).toBeVisible();
     await markExample(page);
     await page.screenshot({ path: `${shots}/new-members-list-${width}.png`, fullPage: true });

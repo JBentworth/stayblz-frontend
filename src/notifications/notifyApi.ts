@@ -64,8 +64,7 @@ export type ChatAlertKind =
   | "horse"
   // Someone new just joined Stayblz (words written by the server). Older servers send this to admins only.
   | "member"
-  | "new_member"
-  | "new_members"
+  | "new_member_join"
   // Everything else (backend lib/notify.ts): stables, Community, Stallions, Marketplace, account security, Paddock missed
   // calls and invitations, Stayblz news. Words, link and category come from the server, so new kinds need no app change.
   | "call"

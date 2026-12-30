@@ -258,7 +258,7 @@ export default function AccountNotifications() {
 
             <CategorySettings
               categories={withGrowthCategories(n.categories)
-                .filter((category) => !(flags.newMemberNotifications && category.key === "new_members"))
+                .filter((category) => !(flags.newMemberNotifications && (category.key === "new_member_joins" || category.key === "new_members")))
                 .map((category) => {
                 const fromServer = n.categories.some((item) => item.key === category.key);
                 return !fromServer && picked[category.key] ? { ...category, level: picked[category.key] } : category;
