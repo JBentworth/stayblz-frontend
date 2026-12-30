@@ -210,8 +210,25 @@ async function aiUnavailableBody(res: Response): Promise<boolean> {
   }
 }
 
+/** A 503 that is a settled billing answer, not a restarting server. */
+async function payoutBalanceUnavailableBody(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return false;
+    const bag = data as Record<string, unknown>;
+    const code = String(bag.code ?? "").toLowerCase();
+    if (code === "payout_balance_unavailable") return true;
+    const details = bag.details;
+    const nested = details && typeof details === "object" ? String((details as Record<string, unknown>).code ?? "").toLowerCase() : "";
+    return nested === "payout_balance_unavailable";
+  } catch {
+    return false;
+  }
+}
+
 async function settledUnavailable(res: Response): Promise<boolean> {
-  return (await schemaPendingBody(res)) || (await aiUnavailableBody(res));
+  return (await schemaPendingBody(res)) || (await aiUnavailableBody(res)) || (await payoutBalanceUnavailableBody(res));
 }
 
 function pause(ms: number, signal?: AbortSignal | null) {

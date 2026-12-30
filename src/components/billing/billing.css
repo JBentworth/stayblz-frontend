@@ -1054,6 +1054,12 @@
   flex-basis: 100%;
   color: var(--gx-muted);
 }
+.bl-invoice-payout a {
+  color: var(--gx-accent-text);
+}
+.bl-print-only {
+  display: none;
+}
 .bl-pay-status.is-failed {
   color: var(--gx-danger);
 }
@@ -1449,8 +1455,13 @@ details.bl-card summary {
     :is(.gx-sidebar, .gx-header, .gx-tabbar, .gx-pagebar, .gx-footer, .gx-ambient, .gx-grid, .section-nav, .pg-header),
   :is(.bl-page, .bl-pay-page):has(.bl-invoice) > :not(.bl-invoice, :has(.bl-invoice)),
   .bl-no-print,
+  .bl-barn-fee-break,
+  .bl-payout-break,
   .bl-invoice-actions {
     display: none !important;
+  }
+  .bl-invoice .bl-print-only {
+    display: revert !important;
   }
   /* Everything around the invoice becomes a plain block: the app's full-height grids print as blank pages. */
   :root:has(.bl-invoice),

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { channelLabel, dateText, methodLabel, money, offlineLabel, percent } from "../billingApi";
+import { channelLabel, clientCardFee, dateText, methodLabel, money, offlineLabel, percent } from "../billingApi";
 import type { StableOverviewData } from "./stableBillingApi";
 
 const rateText = (r: { bps: number; fixed: number; cap: number }) =>
@@ -66,7 +66,9 @@ export default function StableOverview({ data }: { data: StableOverviewData }) {
             <p className="bl-muted">No payments yet.</p>
           ) : (
             <ul className="bl-list">
-              {data.recentPayments.map((p) => (
+              {data.recentPayments.map((p) => {
+                const fee = p.status === "succeeded" && p.channel !== "offline" ? clientCardFee(p) : null;
+                return (
                 <li key={p.id}>
                   <span className="bl-list-main">
                     <Link to={`/workspace/billing/invoices/${p.invoiceId}`}>
@@ -77,9 +79,10 @@ export default function StableOverview({ data }: { data: StableOverviewData }) {
                       {p.status === "succeeded" ? "Paid" : p.status === "processing" ? "Clearing" : p.status === "failed" ? "Failed" : "Pending"}
                     </small>
                   </span>
-                  <span className="bl-amount">{money(p.amount)}</span>
+                  <span className="bl-amount">{money(fee ? fee.invoiceAmount : p.amount)}</span>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>

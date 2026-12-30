@@ -166,7 +166,7 @@ test("a hung Connect check leaves Checking and can fall back", async ({ page }) 
   await page.goto("/workspace/billing");
   await expect(page.getByRole("heading", { name: "Still due" })).toBeVisible({ timeout: 10_000 });
   await page.getByText("Setup checklist").click();
-  await expect(page.getByRole("heading", { name: "Stripe Connect & Payout Readiness" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 12_000 });
 });
 
