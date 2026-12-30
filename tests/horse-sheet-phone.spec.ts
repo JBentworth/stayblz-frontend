@@ -106,7 +106,7 @@ async function mock(page: Page) {
       return route.fulfill({
         json: {
           runner: { name: "Cyber Courage", sex: "Gelding", sire: "Cyber Monday", dam: "Tinys Courage" },
-          career: { totalStarts: 6, totalWins: 3, winRate: 0.5, placeRate: 0.83 },
+          career: { totalStarts: 6, wins: 3, seconds: 2, thirds: 0, winRate: 0.5, placeRate: 5 / 6 },
         },
       });
     }
@@ -130,6 +130,10 @@ for (const width of [390, 768, 1440]) {
     const dialog = await openSheet(page);
     await expect(dialog.getByText("Turf Paradise").first()).toBeVisible();
     await expect(dialog.getByText("Brandon Mendez Guevara").first()).toBeVisible();
+    await expect(dialog.getByText("6 starts · 3-2-0 · 50% win · 83% place")).toBeVisible();
+    await expect(dialog.locator(".hp-stats").getByText("3", { exact: true })).toBeVisible();
+    await expect(dialog.locator(".hp-stats div").filter({ hasText: "Top 3" })).toContainText("5");
+    await expect(dialog.getByText("————")).toHaveCount(0);
     await expect(dialog.getByText("Jesus Torres-Casas").first()).toBeVisible();
     if (width < 768) {
       await expect(dialog.locator(".hp-start-cards")).toBeVisible();

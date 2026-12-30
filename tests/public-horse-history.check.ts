@@ -119,6 +119,12 @@ test("header stats prefer career figures and hide empty zeros", () => {
   assert.equal(career.starts, "18");
   assert.equal(career.wins, "4");
   assert.equal(career.earnings, "$180,000");
+  const split = resolveHeaderStats(
+    { starts: 0, wins: 0, earnings: null, statsWindow: "none", careerStats: null },
+    parseHorseHistory({ careerStats: { starts: 6, wins: 3, places: 2, shows: 0, earningsUsd: 65039 } }),
+  );
+  assert.equal(split.wins, "3");
+  assert.equal(split.places, "5");
 });
 
 test("entered races stay out of the past-race log, and claim career beats a short stored window", () => {

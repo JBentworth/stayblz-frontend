@@ -676,9 +676,15 @@ export function RunnerStatsView({ id }: { id: number }) {
             .join(" · ")}
         </p>
         <p className="sd-facts">
-          {n(c.totalStarts)} starts · {n(c.wins)}-{n(c.seconds)}-{n(c.thirds)} · {pct(c.winRate as number | null)} win ·{" "}
-          {pct(c.placeRate as number | null)} place
-          {typeof r.lastRaceDate === "string" && ` · last start ${dateLabel(r.lastRaceDate, "short")}`}
+          {[
+            `${n(c.totalStarts)} starts`,
+            typeof c.wins === "number" && typeof c.seconds === "number" && typeof c.thirds === "number" ? `${c.wins}-${c.seconds}-${c.thirds}` : "",
+            `${pct(c.winRate as number | null)} win`,
+            `${pct(c.placeRate as number | null)} place`,
+            typeof r.lastRaceDate === "string" ? `last start ${dateLabel(r.lastRaceDate, "short")}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
       </header>
       <Facts
