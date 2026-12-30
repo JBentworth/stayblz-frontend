@@ -15,19 +15,24 @@ export function catalogBuiltPath(horse: CatalogHorseRef, from: string): string {
   return `/auction/catalog/built?${query}`;
 }
 
-/** Renders nothing when this horse has no Stayblz catalog page. */
+/** Renders nothing when this horse has no confirmed catalog page. */
 export function CatalogEntry({
   show,
   horse,
   from,
   label = "Catalog page",
+  href = "",
 }: {
   show?: boolean;
   horse: CatalogHorseRef;
   from: string;
   label?: string;
+  href?: string;
 }) {
   const flags = useFeatures();
   if (!show || !horse.name || !catalogScreensOn(flags)) return null;
+  if (/^https?:\/\//i.test(href)) {
+    return <a className="sc-catalog-entry" href={href} target="_blank" rel="noreferrer">{label}</a>;
+  }
   return <Link className="sc-catalog-entry" to={catalogBuiltPath(horse, from)}>{label}</Link>;
 }

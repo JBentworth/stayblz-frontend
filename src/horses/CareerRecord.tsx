@@ -53,6 +53,7 @@ export function CareerRecordCard({
   mine: boolean;
   onRetry: () => void;
 }) {
+  const catalogHref = view.catalog?.url ? "#sale-catalog" : "";
   const years = yearsRacedLabel(view.firstYear, view.lastYear);
   const peak =
     view.figures.peakFigure == null
@@ -84,9 +85,11 @@ export function CareerRecordCard({
                 Add race record
               </Link>
             ) : null}
-            <a className="cm-btn" href="#sale-catalog">
-              Find catalog page
-            </a>
+            {catalogHref ? (
+              <a className="cm-btn" href={catalogHref}>
+                View catalog page
+              </a>
+            ) : null}
             <button type="button" className="cm-btn" onClick={onRetry}>
               Try again
             </button>
@@ -332,7 +335,7 @@ export function SalesHistory({ view }: { view: CareerView }) {
 }
 
 export function CatalogViewCard({ view }: { view: CareerView }) {
-  if (!view.catalog) return null;
+  if (!view.catalog?.url) return null;
   const bits = [
     view.catalog.sale,
     view.catalog.hip ? `Hip ${view.catalog.hip}` : "",
@@ -344,13 +347,9 @@ export function CatalogViewCard({ view }: { view: CareerView }) {
       <p className="hc-kicker">Sale catalog</p>
       <h2 id="hc-catalog-title">View catalog page</h2>
       {bits.length ? <p className="hc-sub">{bits.join(" · ")}</p> : null}
-      {view.catalog.url ? (
-        <a className="cm-btn cm-btn-primary" href={view.catalog.url} target="_blank" rel="noreferrer">
-          View catalog page
-        </a>
-      ) : (
-        <p className="hc-note">The catalog page link is not on file yet.</p>
-      )}
+      <a className="cm-btn cm-btn-primary" href={view.catalog.url} target="_blank" rel="noreferrer">
+        View catalog page
+      </a>
     </section>
   );
 }
