@@ -15,11 +15,10 @@ import {
 import { payShareTitle } from "../src/share/payOg.ts";
 import { parsePayPreview } from "../src/share/payPreview.ts";
 
-test("self-serve texting reads the backend boolean and the exact Vite switch", () => {
+test("self-serve texting turns on only from the /api/features boolean", () => {
   const flags = readFileSync("src/features/flags.ts", "utf8");
   assert.match(flags, /smsSelfServeNumbers === true/);
-  assert.match(flags, /VITE_FLAG_SMS_SELF_SERVE_NUMBERS/);
-  assert.match(flags, /trim\(\) === "on"/);
+  assert.doesNotMatch(flags, /VITE_FLAG_SMS_SELF_SERVE_NUMBERS/);
 });
 
 test("the self-serve client matches backend PR 503 paths and pool shapes", () => {

@@ -310,6 +310,55 @@ export type Share = {
   active: boolean;
   sharePath: string;
   createdAt: string;
+  recipients?: ShareRecipient[];
+};
+
+export type ShareRecipientSource = "owner" | "co_owner" | "billed_client" | "manual";
+
+export type ShareRecipient = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  source?: ShareRecipientSource | string;
+  ownershipPercent?: number | null;
+  sendEmail?: boolean;
+  sendSms?: boolean;
+  deliveryStatus?: string;
+  emailStatus?: string;
+  smsStatus?: string;
+  firstViewedAt?: string | null;
+  lastViewedAt?: string | null;
+  viewCount?: number;
+  lastRemindedAt?: string | null;
+  sentAt?: string | null;
+};
+
+export type ShareSectionId =
+  | "foaling_countdown"
+  | "mare_checks"
+  | "ultrasounds"
+  | "vet_visits"
+  | "farrier_visits"
+  | "care_log"
+  | "photos"
+  | "notes"
+  | "race_results";
+
+export type ShareSection = {
+  id: ShareSectionId | string;
+  label: string;
+  available: boolean;
+  selected?: boolean;
+  items?: { id: string; label: string }[];
+};
+
+export type ShareCompose = {
+  summary: string;
+  autoUpdateOwners: boolean;
+  example?: boolean;
+  recipients: ShareRecipient[];
+  sections: ShareSection[];
 };
 
 export type TimingRecommendation = {
