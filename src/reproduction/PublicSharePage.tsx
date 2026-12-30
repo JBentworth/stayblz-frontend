@@ -91,7 +91,10 @@ export default function PublicSharePage() {
             {report.pregnancy ? (
               <section className="rp-share-section">
                 <h2>Pregnancy / expected foaling</h2>
-                <p>{PREGNANCY_STATE_LABEL[report.pregnancy.status]} · Sire {actualStallionName(report.pregnancy.stallionName) || "—"}</p>
+                <p>
+                  {PREGNANCY_STATE_LABEL[report.pregnancy.status]} · Sire {actualStallionName(report.pregnancy.stallionName) || "—"}
+                  {report.pregnancy.donorMareName ? ` · Donor mare ${report.pregnancy.donorMareName}` : ""}
+                </p>
                 <p className="rp-muted">
                   Conception {showDay(report.pregnancy.conceptionDate)} · Expected foaling {showDay(report.pregnancy.expectedFoalingDate)} · Foal watch {showDay(report.pregnancy.foalWatchStartDate)}
                 </p>

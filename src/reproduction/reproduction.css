@@ -1243,3 +1243,63 @@
 .rp-icsi-error .rp-btn {
   min-height: 44px;
 }
+
+.fb-add-recip {
+  width: 100%;
+  min-height: 48px;
+}
+.fb-recip {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--gx-accent-soft);
+  border: 1px solid var(--gx-border);
+}
+.fb-recip-cross {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--gx-text);
+  overflow-wrap: anywhere;
+}
+.fb-recip-due {
+  margin: 0;
+  font-weight: 700;
+  color: var(--gx-text-2);
+}
+.fb-recip-actions {
+  display: grid;
+  gap: 8px;
+}
+.fb-recip-actions .rp-btn,
+.fb-card > .rp-btn {
+  width: 100%;
+  min-height: 48px;
+}
+.fb-recip-fields {
+  display: grid;
+  gap: 12px;
+}
+.fb-recip-date-label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.fb-choice .rp-btn {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-block: 10px;
+}
+.fb-choice .rp-btn small {
+  display: block;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.86;
+}
+.fb-recip-fields .rp-stallion-list {
+  z-index: 4;
+}

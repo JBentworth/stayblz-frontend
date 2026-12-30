@@ -94,16 +94,45 @@ const presets = [
   { id: "custom_service", label: "Custom Service", category: "other", unitCents: null, description: "", custom: true },
 ];
 
+const recipStayId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const recipHorseId = "99999999-9999-4999-8999-999999999999";
+const donorHorseId = "88888888-8888-4888-8888-888888888888";
+
+const recipStay = {
+  ...stay,
+  id: recipStayId,
+  memberHorseId: recipHorseId,
+  reproMareId: null,
+  horseName: "Recip Star",
+  collarNumber: "573",
+  clientName: "Riley Client",
+  isRecip: true,
+  carryingLabel: "Carrying: Dash Ta Fame x Typed Donor",
+  carrying: {
+    pregnancyId: "preg-recip",
+    sireName: "Dash Ta Fame",
+    stallionId: null,
+    donorMareName: "Typed Donor",
+    donorHorseId: null,
+    conceptionDate: "2026-03-03",
+    transferDate: null,
+    expectedFoalingDate: "2027-02-06",
+  },
+};
+
 async function mockFoaling(page: Page, role = "owner", startEmpty = false, options: {
   canSettle?: boolean;
+  canCheckInRecip?: boolean;
   stay?: typeof stay & { settleFloor?: string | null };
+  extraStays?: Array<Record<string, unknown>>;
   conflictSettle?: boolean;
+  recipConflict?: { status: number; code: string; error: string };
 } = {}) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await mockWorkspace(page, role);
   const posted: { path: string; body: Record<string, unknown> }[] = [];
   const boardStay = options.stay ?? stay;
-  let stays = startEmpty ? [] as Array<typeof boardStay> : [boardStay];
+  let stays = startEmpty ? [] as Array<Record<string, unknown>> : [boardStay as Record<string, unknown>, ...(options.extraStays ?? [])];
   let charges = [{
     id: "chg-board",
     horseId,
@@ -141,6 +170,13 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false, optio
           clientName: "Riley Client",
           billingClientId: clientId,
           saddlecloth: 12,
+        }, {
+          id: donorHorseId,
+          horseName: "Barn Donor",
+          sex: "Mare",
+          breed: "Quarter Horse",
+          status: "Breeding",
+          ownership: "stable",
         }],
       });
     }
@@ -169,7 +205,13 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false, optio
     if (path === "/api/workspace/billing/clients") return json({ clients: [{ id: clientId, name: "Riley Client" }] });
     if (path === "/api/workspace/reproduction/billing/clients") return json({ clients: [{ id: clientId, name: "Riley Client" }] });
     if (path === "/api/workspace/reproduction/foaling-billing/overview") {
-      return json({ stays, charges, presets, ...(options.canSettle ? { canSettle: true } : {}) });
+      return json({
+        stays,
+        charges,
+        presets,
+        ...(options.canSettle ? { canSettle: true } : {}),
+        ...(options.canCheckInRecip ? { canCheckInRecip: true } : {}),
+      });
     }
     if (path === "/api/workspace/reproduction/foaling-billing/charges") {
       const horse = url.searchParams.get("memberHorseId");
@@ -259,6 +301,53 @@ async function mockFoaling(page: Page, role = "owner", startEmpty = false, optio
         unbilledThrough: leftoverDays ? today : null,
       }];
       return json({ stay: stays[0], days: throughDate ? boardStay.unbilledDays : 0 });
+    }
+    if (path === "/api/workspace/reproduction/foaling-billing/recips" && method === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      posted.push({ path: "recips", body });
+      if (options.recipConflict) {
+        return json({ error: options.recipConflict.error, code: options.recipConflict.code }, options.recipConflict.status);
+      }
+      const nextStay = {
+        ...recipStay,
+        horseName: String(body.horseName ?? body.tagNumber ?? recipStay.horseName),
+        arrivedOn: String(body.arrivedOn ?? recipStay.arrivedOn),
+        dayRateCents: Number(body.dayRateCents ?? recipStay.dayRateCents),
+        billedThrough: typeof body.settledThrough === "string" ? body.settledThrough : null,
+        carryingLabel: `Carrying: ${String(body.sireName ?? "")} x ${String(body.donorMareName ?? "")}`,
+        carrying: {
+          ...recipStay.carrying,
+          sireName: String(body.sireName ?? ""),
+          donorMareName: String(body.donorMareName ?? ""),
+          donorHorseId: typeof body.donorHorseId === "string" ? body.donorHorseId : null,
+          expectedFoalingDate: typeof body.expectedFoalingDate === "string" ? body.expectedFoalingDate : recipStay.carrying.expectedFoalingDate,
+          conceptionDate: typeof body.conceptionDate === "string" ? body.conceptionDate : recipStay.carrying.conceptionDate,
+          transferDate: typeof body.transferDate === "string" ? body.transferDate : null,
+        },
+      };
+      stays = [nextStay as typeof boardStay, ...stays.filter((item) => item.id !== nextStay.id)];
+      return json({ stay: nextStay, createdStay: true }, 201);
+    }
+    if (path === `/api/workspace/reproduction/foaling-billing/stays/${recipStayId}/recip` && method === "PATCH") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      posted.push({ path: "recip-patch", body });
+      stays = stays.map((item) => item.id === recipStayId ? {
+        ...item,
+        carryingLabel: `Carrying: ${String(body.sireName ?? "")} x ${String(body.donorMareName ?? "")}`,
+        carrying: {
+          ...recipStay.carrying,
+          ...(item as typeof recipStay).carrying,
+          sireName: String(body.sireName ?? recipStay.carrying.sireName),
+          donorMareName: String(body.donorMareName ?? recipStay.carrying.donorMareName),
+          expectedFoalingDate: typeof body.expectedFoalingDate === "string" ? body.expectedFoalingDate : recipStay.carrying.expectedFoalingDate,
+        },
+      } : item);
+      return json({ stay: stays.find((item) => item.id === recipStayId) });
+    }
+    if (path === `/api/workspace/reproduction/foaling-billing/stays/${recipStayId}/recip` && method === "DELETE") {
+      posted.push({ path: "recip-undo", body: {} });
+      stays = stays.map((item) => item.id === recipStayId ? { ...item, isRecip: false, carryingLabel: null, carrying: null } : item);
+      return json({ stay: stays.find((item) => item.id === recipStayId) });
     }
     if (path === "/api/workspace/reproduction/foaling-billing/services" && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -503,4 +592,107 @@ test("a settle conflict reloads the board", async ({ page }) => {
   const sheet = page.getByRole("dialog", { name: "Already paid through for Grant Me a Wish" });
   await sheet.getByRole("button", { name: "Save paid-through date" }).click();
   await expect(page.getByText("This stay changed somewhere else. The board was reloaded.")).toBeVisible();
+});
+
+test("older backends hide recip mare check-in", async ({ page }) => {
+  await mockFoaling(page);
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  const sheet = page.getByRole("dialog", { name: "Check In Client Mare" });
+  await expect(sheet.getByRole("button", { name: "Add a recip mare" })).toHaveCount(0);
+  await expect(page.getByText("Recip", { exact: true })).toHaveCount(0);
+});
+
+test("staff can add a recip mare and see the foal she is carrying", async ({ page }) => {
+  const posted = await mockFoaling(page, "owner", true, { canCheckInRecip: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  await page.getByRole("dialog", { name: "Check In Client Mare" }).getByRole("button", { name: "Add a recip mare" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add a recip mare" });
+  await sheet.getByLabel("Recip mare name or tag").fill("Recip Star");
+  await sheet.getByRole("button", { name: "Next: who owns the foal" }).click();
+  await sheet.getByLabel("Barn Office client").selectOption(clientId);
+  await sheet.getByRole("button", { name: "Next: set the daily rate" }).click();
+  await sheet.getByRole("button", { name: "Next: the foal she is carrying" }).click();
+  await sheet.getByLabel("Sire").fill("Dash Ta Fame");
+  await sheet.getByLabel("Donor mare").fill("Typed Donor");
+  await sheet.getByRole("button", { name: /Due date/ }).click();
+  await sheet.getByLabel("Due date").fill("2027-02-06");
+  await sheet.getByRole("button", { name: "Check in recip mare" }).click();
+  await expect.poll(() => posted.find((call) => call.path === "recips")?.body).toMatchObject({
+    horseName: "Recip Star",
+    billingClientId: clientId,
+    sireName: "Dash Ta Fame",
+    donorMareName: "Typed Donor",
+    donorHorseId: null,
+    expectedFoalingDate: "2027-02-06",
+  });
+  const body = posted.find((call) => call.path === "recips")?.body ?? {};
+  expect(typeof body.idempotencyKey).toBe("string");
+  expect(String(body.idempotencyKey).length).toBeGreaterThan(8);
+  await expect(page.getByRole("heading", { name: "Recip Star" })).toBeVisible();
+  await expect(page.getByText("Recip", { exact: true })).toBeVisible();
+  await expect(page.getByText("Carrying: Dash Ta Fame x Typed Donor")).toBeVisible();
+  await expect(page.getByText("Due Feb 6, 2027")).toBeVisible();
+});
+
+test("picking an existing mare can mark her as a recip", async ({ page }) => {
+  await mockFoaling(page, "owner", true, { canCheckInRecip: true });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  const sheet = page.getByRole("dialog", { name: "Check In Client Mare" });
+  await sheet.getByRole("button", { name: /Silver Mare/ }).click();
+  await expect(sheet.getByRole("button", { name: "She is a recip carrying a foal" })).toBeVisible();
+  await sheet.getByRole("button", { name: "She is a recip carrying a foal" }).click();
+  await expect(page.getByRole("dialog", { name: "Check in Silver Mare as a recip" })).toBeVisible();
+});
+
+test("a recip card can edit the cross and undo with confirmation", async ({ page }) => {
+  const posted = await mockFoaling(page, "owner", false, { canCheckInRecip: true, extraStays: [recipStay] });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("heading", { name: "Recip Star" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Carrying: Dash Ta Fame x Typed Donor")).toBeVisible();
+  await page.getByRole("button", { name: "Edit the foal she is carrying" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit the foal Recip Star is carrying" });
+  await edit.getByLabel("Sire").fill("New Sire");
+  await edit.getByRole("button", { name: "Save foal details" }).click();
+  await expect.poll(() => posted.find((call) => call.path === "recip-patch")?.body).toMatchObject({
+    sireName: "New Sire",
+    donorMareName: "Typed Donor",
+  });
+  const patch = posted.find((call) => call.path === "recip-patch")?.body ?? {};
+  expect(patch.expectedFoalingDate).toBeUndefined();
+  expect(patch.conceptionDate).toBeUndefined();
+  expect(patch.transferDate).toBeUndefined();
+  await page.getByRole("button", { name: "Undo recip" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Undo recip" }).click();
+  await expect.poll(() => posted.some((call) => call.path === "recip-undo")).toBe(true);
+  await expect(page.getByText("Recip Star is no longer listed as a recip.")).toBeVisible();
+});
+
+test("recip reuse and conflict errors tell staff what to do", async ({ page }) => {
+  await mockFoaling(page, "owner", true, {
+    canCheckInRecip: true,
+    recipConflict: {
+      status: 409,
+      code: "recip_reuse_required",
+      error: "That recip was checked out earlier. Choose her from the barn list to use her again.",
+    },
+  });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await page.getByRole("button", { name: "+ Check In Client Mare" }).click();
+  await page.getByRole("dialog", { name: "Check In Client Mare" }).getByRole("button", { name: "Add a recip mare" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add a recip mare" });
+  await sheet.getByLabel("Recip mare name or tag").fill("Recip Star");
+  await sheet.getByRole("button", { name: "Next: who owns the foal" }).click();
+  await sheet.getByLabel("Barn Office client").selectOption(clientId);
+  await sheet.getByRole("button", { name: "Next: set the daily rate" }).click();
+  await sheet.getByRole("button", { name: "Next: the foal she is carrying" }).click();
+  await sheet.getByLabel("Sire").fill("Dash Ta Fame");
+  await sheet.getByLabel("Donor mare").fill("Typed Donor");
+  await sheet.getByLabel("Due date").fill("2027-02-06");
+  await sheet.getByRole("button", { name: "Check in recip mare" }).click();
+  await expect(sheet.getByRole("alert")).toHaveText(/Choose her from the barn list/);
+  await expect(sheet.getByRole("button", { name: "Choose her from the barn list" })).toBeVisible();
 });

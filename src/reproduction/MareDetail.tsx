@@ -22,6 +22,7 @@ import {
   mareInFoalTo,
 } from "./dates";
 import { reproError } from "./errors";
+import { pregnancyDonorName } from "./foalingRecipRules";
 import {
   boolSelect,
   fromLocalInput,
@@ -840,8 +841,10 @@ function PregnancyCard({
         </button>
       </div>
       <p>{stallion ? `In foal to ${stallion}` : "Stallion not set yet"}</p>
+      {pregnancyDonorName(pregnancy) ? <p>Donor mare {pregnancyDonorName(pregnancy)}</p> : null}
       <p className="rp-muted">Breed date(s) {breedDates.length ? formatDays(breedDates) : "—"}</p>
       <p className="rp-muted">Conception date {formatDay(conception) || showDay(conception)}</p>
+      {pregnancy.transferDate ? <p className="rp-muted">Transfer date {formatDay(pregnancy.transferDate) || showDay(pregnancy.transferDate)}</p> : null}
       <p>Expected foaling {formatDay(due) || showDay(due)} · Foal watch {showDay(pregnancy.foalWatchStartDate)}</p>
       {editing ? (
         <div className="rp-fields">

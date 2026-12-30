@@ -31,8 +31,6 @@ import {
   parseOverview,
   parseSettleResult,
   settleDateError,
-  settleEarliestDate,
-  settleLatestDate,
   settlePreviewText,
   settleQuickPicks,
   settleToast,
@@ -45,6 +43,10 @@ import {
   type FoalingStay,
 } from "./foalingBillingRules";
 import { isMareSex, showDay } from "./format";
+import { donorMaresFrom } from "./foalingRecipRules";
+import FoalingPaidThroughFields from "./FoalingPaidThroughFields";
+import FoalingRecipCheckIn from "./FoalingRecipCheckIn";
+import { FoalingRecipActions, FoalingRecipBanner, FoalingRecipEditSheet } from "./FoalingRecipCard";
 import ReproSheet from "./ReproSheet";
 import SchemaNotice from "./SchemaNotice";
 import type { Mare } from "./types";
@@ -53,6 +55,10 @@ import type { BarnClient } from "./service";
 
 type Sheet =
   | { kind: "check-in" }
+  | { kind: "recip-new" }
+  | { kind: "recip-mare"; mare: CheckInMare }
+  | { kind: "recip-stay"; stay: FoalingStay }
+  | { kind: "recip-edit"; stay: FoalingStay }
   | { kind: "service"; stay: FoalingStay }
   | { kind: "bill"; stay: FoalingStay }
   | { kind: "settle"; stay: FoalingStay }
@@ -79,6 +85,7 @@ export default function FoalingBilling({
   const [charges, setCharges] = useState<FoalingCharge[]>([]);
   const [presets, setPresets] = useState<FoalingPreset[]>([]);
   const [canSettle, setCanSettle] = useState(false);
+  const [canCheckInRecip, setCanCheckInRecip] = useState(false);
   const [clients, setClients] = useState<BarnClient[]>([]);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [toast, setToast] = useState("");
@@ -103,6 +110,7 @@ export default function FoalingBilling({
         setCharges(overview.charges);
         setPresets(overview.presets);
         setCanSettle(overview.canSettle);
+        setCanCheckInRecip(overview.canCheckInRecip);
         setClients(clientBody.clients ?? []);
       })
       .catch((reason) => {
@@ -134,6 +142,10 @@ export default function FoalingBilling({
         photoFor: (horseId, version) => (version ? stablePhotoUrl(horseId, version) : null),
       }),
     [barn, mares, stays],
+  );
+  const donorMares = useMemo(
+    () => donorMaresFrom({ barn, mares, isMare: isMareSex }),
+    [barn, mares],
   );
   const visibleCharges = charges.filter((charge) => chargeHorse === "all" || charge.horseId === chargeHorse);
   const chargeMares = useMemo(() => {
@@ -215,6 +227,7 @@ export default function FoalingBilling({
                         {stay.collarNumber ? <span>Collar #{stay.collarNumber}</span> : null}
                         <span className="fb-client">{stay.clientName || "No client yet"}</span>
                       </p>
+                      {canCheckInRecip ? <FoalingRecipBanner stay={stay} /> : null}
                     </div>
                     <span className={`rp-pill ${stay.unbilledDays > 0 ? "is-warn" : "is-ok"}`}>
                       {unbilledPillLabel(stay, foalingMoney)}
@@ -250,6 +263,25 @@ export default function FoalingBilling({
                       Already paid through…
                     </button>
                   ) : null}
+                  <FoalingRecipActions
+                    stay={stay}
+                    canCheckInRecip={canCheckInRecip}
+                    busy={busy}
+                    onEdit={() => setSheet({ kind: "recip-edit", stay })}
+                    onMark={() => setSheet({ kind: "recip-stay", stay })}
+                    onUndo={async () => {
+                      setBusy(true);
+                      try {
+                        await api.undoFoalingRecip(stay.id);
+                        setToast(`${stay.horseName} is no longer listed as a recip.`);
+                        load();
+                      } catch (reason) {
+                        setError(reproError(reason, "The recip mark couldn't be undone just now."));
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
                 </li>
               ))}
             </ul>
@@ -308,8 +340,11 @@ export default function FoalingBilling({
           clients={clients}
           today={today}
           canSettle={canSettle}
+          canCheckInRecip={canCheckInRecip}
           busy={busy}
           onClose={() => setSheet(null)}
+          onAddRecip={() => setSheet({ kind: "recip-new" })}
+          onMarkRecip={(mare) => setSheet({ kind: "recip-mare", mare })}
           onSave={async (body) => {
             setBusy(true);
             try {
@@ -318,6 +353,66 @@ export default function FoalingBilling({
               await api.startFoalingStay(payload);
               setSheet(null);
               setToast(`${String(body.horseName ?? "Mare")} is checked in for foaling board.`);
+              load();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+      {sheet?.kind === "recip-new" || sheet?.kind === "recip-mare" || sheet?.kind === "recip-stay" ? (
+        <FoalingRecipCheckIn
+          mode={
+            sheet.kind === "recip-mare"
+              ? { kind: "mare", mare: sheet.mare }
+              : sheet.kind === "recip-stay"
+                ? { kind: "stay", stay: sheet.stay }
+                : { kind: "new" }
+          }
+          mares={checkInMares}
+          donorMares={donorMares}
+          clients={clients}
+          today={today}
+          canSettle={canSettle}
+          busy={busy}
+          onClose={() => setSheet(sheet.kind === "recip-stay" ? null : { kind: "check-in" })}
+          onPickFromBarn={() => setSheet({ kind: "check-in" })}
+          onSave={async (body) => {
+            setBusy(true);
+            try {
+              await api.checkInFoalingRecip(body);
+              const name = String(
+                sheet.kind === "recip-stay"
+                  ? sheet.stay.horseName
+                  : sheet.kind === "recip-mare"
+                    ? sheet.mare.horseName
+                    : body.horseName ?? body.tagNumber ?? "Recip mare",
+              );
+              setSheet(null);
+              setToast(
+                sheet.kind === "recip-stay"
+                  ? `${name} is marked as a recip.`
+                  : `${name} is checked in as a recip.`,
+              );
+              load();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      ) : null}
+      {sheet?.kind === "recip-edit" ? (
+        <FoalingRecipEditSheet
+          stay={sheet.stay}
+          donorMares={donorMares}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onSave={async (body) => {
+            setBusy(true);
+            try {
+              await api.patchFoalingRecip(sheet.stay.id, body);
+              setSheet(null);
+              setToast(`Saved the foal ${sheet.stay.horseName} is carrying.`);
               load();
             } finally {
               setBusy(false);
@@ -436,21 +531,28 @@ function CheckInSheet({
   clients,
   today,
   canSettle,
+  canCheckInRecip,
   busy,
   onClose,
+  onAddRecip,
+  onMarkRecip,
   onSave,
 }: {
   mares: CheckInMare[];
   clients: BarnClient[];
   today: string;
   canSettle: boolean;
+  canCheckInRecip: boolean;
   busy: boolean;
   onClose: () => void;
+  onAddRecip: () => void;
+  onMarkRecip: (mare: CheckInMare) => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const [step, setStep] = useState(1);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<CheckInMare | null>(null);
+  const [askRecip, setAskRecip] = useState(false);
   const [billingClientId, setBillingClientId] = useState("");
   const [locationName, setLocationName] = useState(FOALING_LOCATION_DEFAULT);
   const [arrivedOn, setArrivedOn] = useState(today);
@@ -476,16 +578,56 @@ function CheckInSheet({
   const pickMare = (mare: CheckInMare) => {
     setPicked(mare);
     setBillingClientId(mare.billingClientId ?? "");
-    setStep(2);
+    setAskRecip(canCheckInRecip);
+    setStep(canCheckInRecip ? 1 : 2);
     setError("");
   };
 
   return (
     <ReproSheet title="Check In Client Mare" onClose={onClose} wide>
       <p className="fb-step">Step {step} of {totalSteps}</p>
-      {step === 1 ? (
+      {step === 1 && askRecip && picked ? (
+        <>
+          <p className="fb-help">Is {picked.horseName} carrying her own foal, or is she a recip carrying another mare’s foal?</p>
+          <div className="fb-choice" role="group" aria-label="Is she a recip">
+            <button
+              type="button"
+              className="rp-btn is-primary"
+              onClick={() => {
+                setAskRecip(false);
+                setStep(2);
+                setError("");
+              }}
+            >
+              She is carrying her own foal
+            </button>
+            <button type="button" className="rp-btn" onClick={() => onMarkRecip(picked)}>
+              She is a recip carrying a foal
+            </button>
+          </div>
+          <div className="rp-actions">
+            <button
+              type="button"
+              className="rp-btn"
+              onClick={() => {
+                setAskRecip(false);
+                setPicked(null);
+                setError("");
+              }}
+            >
+              Back
+            </button>
+          </div>
+        </>
+      ) : null}
+      {step === 1 && !askRecip ? (
         <>
           <p className="fb-help">First, pick the mare who just arrived. Client mares are listed first.</p>
+          {canCheckInRecip ? (
+            <button type="button" className="rp-btn is-primary fb-add-recip" onClick={onAddRecip}>
+              Add a recip mare
+            </button>
+          ) : null}
           <div className="rp-field">
             <label htmlFor="fb-mare-search">Find a mare</label>
             <input
@@ -542,7 +684,20 @@ function CheckInSheet({
             <input id="fb-arrived" type="date" value={arrivedOn} onChange={(e) => setArrivedOn(e.target.value)} />
           </div>
           <div className="rp-actions">
-            <button type="button" className="rp-btn" onClick={() => setStep(1)}>Back</button>
+            <button
+              type="button"
+              className="rp-btn"
+              onClick={() => {
+                if (canCheckInRecip && picked) {
+                  setAskRecip(true);
+                  setStep(1);
+                  return;
+                }
+                setStep(1);
+              }}
+            >
+              Back
+            </button>
             <button
               type="button"
               className="rp-btn is-primary"
@@ -664,7 +819,7 @@ function CheckInSheet({
             </button>
           </div>
           {alreadyPaid === "yes" ? (
-            <PaidThroughFields
+            <FoalingPaidThroughFields
               stay={draftStay}
               today={today}
               value={settledThrough}
@@ -821,50 +976,6 @@ function ServiceSheet({
   );
 }
 
-function PaidThroughFields({
-  stay,
-  today,
-  value,
-  picks,
-  onChange,
-}: {
-  stay: Pick<FoalingStay, "arrivedOn" | "settleFloor">;
-  today: string;
-  value: string;
-  picks: Array<{ id: string; label: string; date: string }>;
-  onChange: (day: string) => void;
-}) {
-  const earliest = settleEarliestDate(stay);
-  const latest = settleLatestDate(today);
-  return (
-    <>
-      <div className="fb-rates" role="group" aria-label="Paid-through quick picks">
-        {picks.map((pick) => (
-          <button
-            key={pick.id}
-            type="button"
-            className={`rp-chip${value === pick.date ? " is-on" : ""}`}
-            onClick={() => onChange(pick.date)}
-          >
-            {pick.label}
-          </button>
-        ))}
-      </div>
-      <div className="rp-field">
-        <label htmlFor="fb-paid-through">Or pick a custom date</label>
-        <input
-          id="fb-paid-through"
-          type="date"
-          value={value}
-          min={earliest}
-          max={latest}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </div>
-    </>
-  );
-}
-
 function SettleSheet({
   stay,
   today,
@@ -895,7 +1006,7 @@ function SettleSheet({
       {stay.settleFloor ? (
         <p className="rp-muted">Days already billed in Stayblz go through {showDay(stay.settleFloor)}. The date can't go before that.</p>
       ) : null}
-      <PaidThroughFields stay={stay} today={today} value={throughDate} picks={picks} onChange={setThroughDate} />
+      <FoalingPaidThroughFields stay={stay} today={today} value={throughDate} picks={picks} onChange={setThroughDate} />
       {preview ? <p className="fb-preview">{preview}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="rp-actions">

@@ -18,6 +18,7 @@ import MareProfileDrawer, { type MareDrawerTarget } from "./MareProfileDrawer";
 import { MarePhotosProvider, useMarePhotos } from "./MarePhotos";
 import MareThumb from "./MareThumb";
 import { displayMareId, recipForPregnancy, recipForReminder } from "./recipLabel";
+import { showPregnancyDonor } from "./foalingRecipRules";
 import { recipSubjectId } from "./marePhotoStore";
 import LinkMyHorsesPicker from "../inventory/LinkMyHorsesPicker";
 import { enrollableMares } from "./enrollMares";
@@ -1207,7 +1208,7 @@ function FoalingView({
                 <div className="rp-mare-card-body">
                   <button type="button" className="rp-mare-name" onClick={() => onViewMare(mareId, recip)}>{mareName}</button>
                   <p className="rp-muted">
-                    {preg.donorHorseId && preg.donorHorseId !== preg.carryingHorseId ? `Genetic dam ${names.get(preg.donorHorseId) ?? "donor"} · ` : ""}
+                    {showPregnancyDonor(preg, names) ? `Genetic dam ${showPregnancyDonor(preg, names)} · ` : ""}
                     {actualStallionName(preg.stallionName) ? `In foal to ${actualStallionName(preg.stallionName)}` : "Stallion not set yet"} · {PREGNANCY_STATE_LABEL[preg.status]}
                   </p>
                   {recip ? <span className="rp-pill is-recip">{recip.badge}</span> : null}
@@ -1268,6 +1269,9 @@ function PregnancyDetail({
   return (
     <section className="rp-card gx-glass">
       <h2>Foal watch · {names.get(detail.pregnancy.carryingHorseId) ?? "Mare"}</h2>
+      {showPregnancyDonor(detail.pregnancy, names) ? (
+        <p>Donor mare {showPregnancyDonor(detail.pregnancy, names)}{actualStallionName(detail.pregnancy.stallionName) ? ` · Sire ${actualStallionName(detail.pregnancy.stallionName)}` : ""}</p>
+      ) : null}
       <div className="rp-fields">
         <div className="rp-field"><label htmlFor="rp-udder">Udder score</label><input id="rp-udder" value={udderScore} onChange={(e) => setUdderScore(e.target.value)} /></div>
         <div className="rp-field"><label><input type="checkbox" checked={waxing} onChange={(e) => setWaxing(e.target.checked)} /> Waxing</label></div>
