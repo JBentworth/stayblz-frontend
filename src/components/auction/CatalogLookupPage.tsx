@@ -66,13 +66,6 @@ export default function CatalogLookupPage() {
 
   useEffect(() => {
     if (!ready || failed || !catalogScreensOn(flags)) return;
-    // The paywall needs the hip price. Every other page can open before that preview answers.
-    if (flags.catalogPaywall && hip === null && !hipError) return;
-    const paywalled = flags.catalogPaywall && hip != null && !hip.purchased;
-    if (paywalled) {
-      setPhase("preview");
-      return;
-    }
     const controller = new AbortController();
     let stopped = false;
     let short = 0;
@@ -94,6 +87,13 @@ export default function CatalogLookupPage() {
               setBuilt(result.built);
               setKept(!!hip?.purchased);
               setPhase("ready");
+              return;
+            }
+            if (result.preview) {
+              if (result.priceCents != null) {
+                setHip((current) => current ? { ...current, priceCents: result.priceCents ?? current.priceCents, cardFeeCents: result.cardFeeCents ?? current.cardFeeCents } : current);
+              }
+              setPhase("preview");
               return;
             }
             if (result.pending) {
@@ -125,8 +125,11 @@ export default function CatalogLookupPage() {
       controller.abort();
     };
     // A free page must not restart when the hip preview arrives, or a "building" answer is dropped.
-    // A paywalled page waits for that preview, so those facts are dependencies only then.
-  }, [ready, failed, flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hipId, attempt, flags.catalogPaywall ? hip : null, flags.catalogPaywall ? hipError : ""]);
+  }, [ready, failed, flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hipId, attempt]);
+
+  useEffect(() => {
+    if (hip?.purchased) setKept(true);
+  }, [hip?.purchased]);
 
   async function openSheet() {
     setPayError("");
@@ -138,10 +141,19 @@ export default function CatalogLookupPage() {
         return;
       }
       const next = await unlockCatalogHip(hipId);
-      setQuote(next);
+      if (next.kind === "page") {
+        await finishPaid();
+        return;
+      }
+      if (next.kind === "unavailable") {
+        setFailure({ message: next.message, afterPay: false, withheld: true, officialUrl: next.officialUrl });
+        setPhase("failed");
+        return;
+      }
+      setQuote(next.quote);
       setSheet(true);
     } catch (error) {
-      setPayError(error instanceof Error ? error.message : "Stayblz could not start this unlock.");
+      setPayError(error instanceof Error ? error.message : "This catalog page can't be unlocked right now. Nothing was charged.");
     }
   }
 

@@ -60,6 +60,8 @@ const script = {
   pageMiss: false,
   holdSettle: false,
   holdPage: false,
+  freePage: false,
+  purchased: false,
 };
 
 function releaseSettle() {
@@ -155,16 +157,36 @@ async function mockApi(page: Page) {
       return route.fulfill({ json: { ...preview, status: script.status, purchased: false } });
     }
     if (path === `/api/catalog-hips/${HIP}/unlock` && request.method() === "POST") {
-      return route.fulfill({ json: { clientSecret: "mock_cs_test", publishableKey: "", priceCents: 1500, currency: "usd", cardFeeCents: 89 } });
+      return route.fulfill({ json: { state: "quote", clientSecret: "mock_cs_test", publishableKey: "", priceCents: 1500, currency: "usd", cardFeeCents: 89 } });
     }
     if (path === `/api/catalog-hips/${HIP}/settle` && request.method() === "POST") {
       await waitUntil(() => script.holdSettle, settleWaiters);
+      script.purchased = true;
       return route.fulfill({ json: { ok: true } });
     }
     if (path === `/api/catalog-hips/${HIP}/page`) {
       await waitUntil(() => script.holdPage, pageWaiters);
-      if (script.pageMiss) return route.fulfill({ status: 404, json: { error: "That catalog page was not found.", officialCatalogUrl: OFFICIAL, charged: false } });
-      return route.fulfill({ json: { page: parsed } });
+      if (script.pageMiss && (!script.paywall || script.purchased)) return route.fulfill({ status: 404, json: { error: "That catalog page was not found.", officialCatalogUrl: OFFICIAL, charged: false } });
+      if (script.paywall && !script.freePage && !script.purchased) {
+        return route.fulfill({
+          json: {
+            state: "preview",
+            preview: true,
+            sale: preview.saleName,
+            hip: "155",
+            sire: preview.sire,
+            dam: preview.dam,
+            foalingYear: 2022,
+            officialUrl: OFFICIAL,
+            priceCents: 1500,
+            feeCents: 89,
+            cardFeeCents: 89,
+            totalCents: 1589,
+            currency: "USD",
+          },
+        });
+      }
+      return route.fulfill({ json: { state: "page", page: parsed, charged: false } });
     }
     if (path === "/api/search/catalog") {
       const q = new URL(request.url()).searchParams.get("q") ?? "";
@@ -262,6 +284,8 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   script.pageMiss = false;
   script.holdSettle = false;
   script.holdPage = false;
+  script.purchased = false;
+  script.freePage = false;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/auction/catalog/hip/${HIP}?horse=${HORSE}`);
   await expect(page.getByRole("button", { name: "Unlock catalog page · $15" })).toBeVisible();
@@ -273,12 +297,17 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await noOverflow(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await noOverflow(page);
+  await fullPageShot(page, "catalog-lookup-unlock-1440.png");
 
   script.holdSettle = true;
   script.holdPage = true;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Unlock catalog page · $15" }).click();
   await expect(page.getByRole("dialog", { name: "Unlock catalog page" })).toBeVisible();
+  await fullPageShot(page, "catalog-lookup-checkout-390.png");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fullPageShot(page, "catalog-lookup-checkout-1440.png");
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText("Card fee", { exact: true })).toBeVisible();
   await expect(page.getByText("$0.89", { exact: true })).toBeVisible();
   await expect(page.locator(".is-total")).toContainText("$15.89");
@@ -302,6 +331,7 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   script.pageMiss = true;
   script.holdSettle = false;
   script.holdPage = false;
+  script.purchased = false;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/auction/catalog/hip/${HIP}?horse=${HORSE}`);
   await page.getByRole("button", { name: "Unlock catalog page · $15" }).click();
@@ -344,4 +374,17 @@ test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) 
   await expect(page.getByRole("button", { name: "Alert me when it's added" })).toBeVisible();
   await expect(page.getByText("Try sire and dam, e.g. Omaha Beach Blenheim Palace")).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
+
+  script.paywall = true;
+  script.freePage = true;
+  script.pageMiss = false;
+  script.purchased = false;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/auction/catalog/hip/${HIP}?horse=${HORSE}`);
+  await expect(page.getByText("By OMAHA BEACH.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Unlock catalog page/ })).toHaveCount(0);
+  await expect(page.getByText("Stayblz could not start this unlock.")).toHaveCount(0);
+  await fullPageShot(page, "catalog-lookup-free-page-390.png");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fullPageShot(page, "catalog-lookup-free-page-1440.png");
 });

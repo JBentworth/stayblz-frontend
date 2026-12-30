@@ -1,3 +1,7 @@
+# Catalog unlock start
+
+This branch reads the catalog page before showing Unlock. A free page opens. A chargeable preview starts checkout. After a squash-merge, git revert `<squash-sha>` restores the previous unlock click, which showed "Stayblz could not start this unlock" when the API did not return a quote. Pair with the backend catalog unlock start change.
+
 # Horse sheet phone layout
 
 Before merge, main was `60e2e619` and production was Vercel deployment `dpl_Fi1bDTUCbP7YihoZiH48bmsQurvq`. After a squash-merge, git revert `<squash-sha>` restores the Starts and entries table on phones, the close button that can cover the horse name, and the career line that prints dashes when win-place-show counts are missing. No schema, flag, or production data change.
