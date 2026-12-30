@@ -92,6 +92,14 @@ export type FeatureFlags = {
   reproduction: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
+  /** Signed-in account deletion. On only when /api/features sends accountDeletion true. A missing key stays off. */
+  accountDeletion: boolean;
+  /** Content reports. On only when /api/features sends reports true. A missing key stays off. */
+  reports: boolean;
+  /** Sign in with Apple. On only when /api/features sends appleSignIn true. A missing key stays off. */
+  appleSignIn: boolean;
+  /** Apple in-app purchases. On only when /api/features sends appleIap true. A missing key stays off. */
+  appleIap: boolean;
   /** Horse-page career summary, honest stats, and whole-page public fill. On unless VITE_FLAG_HORSE_CAREER_SUMMARY is exactly "off", or /api/features says off. */
   horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
@@ -149,6 +157,10 @@ const OFF: FeatureFlags = {
   quickbooksImport: false,
   reproduction: false,
   stakesUpcomingPast: false,
+  accountDeletion: false,
+  reports: false,
+  appleSignIn: false,
+  appleIap: false,
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
   generatedCatalogPages: false,

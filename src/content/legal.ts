@@ -206,3 +206,29 @@ export const privacy: LegalSection[] = [
     ],
   },
 ];
+
+const TERMS_CLOSE_IN_APP =
+  "You can stop using Stayblz at any time. When you are signed in, open Account, then Delete account, type DELETE, and confirm with your password or a sign-in from the last 15 minutes. If you cannot sign in, email Stayblz LLC at jason@stayblz.com from the address on the account, or follow the steps at https://stayblz-app.com/delete-account. Terms that by their nature should survive, including ownership, prohibited copying and automation, disclaimers, and limits of liability, continue after your access ends.";
+
+const PRIVACY_DELETE_IN_APP =
+  "To delete your Stayblz account while signed in, open Account, then Delete account. The public steps are at https://stayblz-app.com/delete-account. If you cannot sign in, email Stayblz LLC at jason@stayblz.com. Contact us at the same address to get a copy of your data.";
+
+/** Terms sections. When signed-in deletion is on, the close-account sentence matches that path. */
+export function termsForAccountDeletion(accountDeletion: boolean): LegalSection[] {
+  if (!accountDeletion) return terms;
+  return terms.map((section) =>
+    section.id === "enforcement"
+      ? { ...section, paragraphs: section.paragraphs.map((paragraph) => (paragraph.startsWith("You can stop using Stayblz") ? TERMS_CLOSE_IN_APP : paragraph)) }
+      : section,
+  );
+}
+
+/** Privacy sections. When signed-in deletion is on, Your choices matches that path. */
+export function privacyForAccountDeletion(accountDeletion: boolean): LegalSection[] {
+  if (!accountDeletion) return privacy;
+  return privacy.map((section) =>
+    section.id === "your-choices"
+      ? { ...section, paragraphs: [section.paragraphs[0], PRIVACY_DELETE_IN_APP] }
+      : section,
+  );
+}

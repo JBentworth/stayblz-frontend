@@ -17,6 +17,7 @@ import ConsentHistory, { loadBillingConsents } from "../components/billing/Conse
 import { useFeatures } from "../features/flags";
 import { prefetchRouteData } from "../routeDataPrefetch";
 import StayblzAiPlan from "../ai/StayblzAiPlan";
+import { restoreApplePurchases, usesApplePurchases } from "../lib/appleIap";
 
 const CheckoutDialog = lazy(() => import("../components/billing/CheckoutDialog"));
 const PayDialog = lazy(() => import("../components/billing/PayDialog"));
@@ -90,6 +91,21 @@ export default function Billing() {
       </header>
       <SectionNav label="Billing sections" links={SECTIONS} />
       <TestModeNotice />
+      {usesApplePurchases() && (
+        <p>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              void restoreApplePurchases()
+                .then(() => setNotice("Purchases restored."))
+                .catch((reason) => setError(reason instanceof Error ? reason.message : "Purchases could not be restored."));
+            }}
+          >
+            Restore purchases
+          </button>
+        </p>
+      )}
       {flags.barnAssistant ? <OwnerAnna /> : null}
       {section === "" || section === "plans" ? <StayblzAiPlan /> : null}
       {notice && (

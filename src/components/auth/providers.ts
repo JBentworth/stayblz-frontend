@@ -2,7 +2,7 @@ import { api } from "../../api";
 import { loadFeatures } from "../../features/flags";
 
 /** What GET /api/features says is actually turned on. A missing key or a failed request stays off. */
-export type AuthProviders = { google: boolean; passkeys: boolean };
+export type AuthProviders = { google: boolean; passkeys: boolean; apple: boolean };
 
 /**
  * Sign-in options from the same features route the rest of Stayblz uses.
@@ -10,7 +10,7 @@ export type AuthProviders = { google: boolean; passkeys: boolean };
  */
 export async function loadAuthProviders(): Promise<AuthProviders> {
   const flags = await loadFeatures();
-  return { google: flags.googleSignIn, passkeys: flags.passkeys };
+  return { google: flags.googleSignIn, passkeys: flags.passkeys, apple: flags.appleSignIn };
 }
 
 const CLIENT_ID = /^[0-9A-Za-z_-]+(?:\.[0-9A-Za-z_-]+)*\.apps\.googleusercontent\.com$/;

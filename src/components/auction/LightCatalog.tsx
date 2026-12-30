@@ -335,6 +335,14 @@ export function LightCatalog({
     if (!open) return;
     setHipPayBusy(true);
     try {
+      const { buyAppleProduct, usesApplePurchases } = await import("../../lib/appleIap");
+      if (usesApplePurchases()) {
+        await buyAppleProduct("hip_ai_pack10");
+        await unlockHipAi(open.id, saleId);
+        setHipOffer(null);
+        await analyzeOpenHip();
+        return;
+      }
       const started = await startHipAiCheckout("pack");
       setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for 10 hips", savedWhere: "wall" });
     } catch (reason) {
@@ -348,6 +356,13 @@ export function LightCatalog({
     if (!open) return;
     setHipPayBusy(true);
     try {
+      const { buyAppleProduct, usesApplePurchases } = await import("../../lib/appleIap");
+      if (usesApplePurchases()) {
+        await buyAppleProduct("hip_ai_month");
+        setHipOffer(null);
+        await analyzeOpenHip();
+        return;
+      }
       const started = await startHipAiCheckout("month_pass");
       setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for the monthly pass", savedWhere: "wall" });
     } catch (reason) {
