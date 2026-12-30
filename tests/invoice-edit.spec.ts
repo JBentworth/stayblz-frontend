@@ -286,8 +286,9 @@ test("a brand-new invoice send confirmation says it can be edited later while un
     return route.fulfill({ status: 200, json: {} });
   });
   await page.goto("/workspace/billing/invoices/new");
-  await expect(page.locator("#sb-edit-h")).toBeVisible({ timeout: 20_000 });
-  await page.getByLabel("Bill to").selectOption(CLIENT);
+  await expect(page.getByRole("heading", { name: "New invoice", level: 1 })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: /Savannah Canales/ }).click();
   await page.getByLabel("Description").fill("1/2 Hay Split");
   await page.getByLabel("Price ($)").fill("3139.20");
   await page.getByRole("button", { name: "Save and send" }).click();

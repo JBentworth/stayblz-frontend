@@ -105,6 +105,12 @@ Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
 
+# Barn Office new invoice and client page
+
+Before merge, main was b9196479. After a squash-merge, git revert <squash-sha> restores the unsearchable new-invoice pickers, the payment-setup layout jump, the hidden usual due date, and the client page that put texting above the balance and hid horses that were only billed. Invoice editor, client page, and related tests only. No schema, flag, or production data change.
+
+Rollback SHA: b91964792961d2cdcc021ee1cb69370de228394e.
+
 # SB-122 signed-out marketplace
 
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the marketplace race where a signed-out 401 can hide the public listings, and the public header button border and logo spark on `/marketplace`. No schema or production data change.
