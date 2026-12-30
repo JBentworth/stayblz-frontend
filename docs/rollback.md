@@ -1,8 +1,14 @@
 # New member notifications
 
-Before merge, main was `39ca8370`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
+Before merge, main was `179781df`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
 
-Rollback SHA: `39ca8370`.
+Rollback SHA: `179781df`.
+
+# Messages list layout
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` restores the shorter Messages list card, the overlaid chat-row menu, and the previous filter-chip clip. Chat actions, unread state, and message sending stay. No schema or production data change.
+
+Rollback SHA: `9c1af7a2625cc82d87520fba5ea6a6591a6b3f35`.
 
 # Generated catalog pages and live horse-page fixes
 
