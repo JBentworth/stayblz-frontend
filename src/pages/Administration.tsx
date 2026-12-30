@@ -122,6 +122,14 @@ export default function Administration() {
         </Link>
       </section>
 
+      <section className="panel team-card" aria-labelledby="admin-sms">
+        <h2 id="admin-sms">Barn texting numbers</h2>
+        <p>Assign a Stayblz Telnyx number to a barn. Owners can also turn texting on from Barn office.</p>
+        <Link className="btn btn-primary" to="/admin/sms">
+          Open texting numbers
+        </Link>
+      </section>
+
       <section className="panel team-card" aria-labelledby="admin-ai-usage">
         <h2 id="admin-ai-usage">Stayblz AI usage</h2>
         <p>Runs and accounts per feature this month, repeat accounts, and follow-on counts. Members do not see this.</p>

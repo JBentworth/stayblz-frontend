@@ -8,7 +8,7 @@ import { horsesOnClientPage, invoicesNeedLines } from "./invoiceClient";
 import { useStableBilling } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
-import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import SmsNotice, { SmsPayLink, smsBlock, smsNeedsNumber } from "./SmsNotice";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 
 /**
@@ -104,6 +104,65 @@ export default function ClientDetail({ id }: { id: string }) {
         </p>
         {client.notes && <p className="bl-memo">{client.notes}</p>}
       </section>
+      {flags.sms && (
+        <section className="bl-card gx-glass" aria-labelledby="sb-sms-h">
+          <div className="bl-card-head">
+            <h2 id="sb-sms-h">Text client {texts.data?.optedOut && <span className="bl-pill">Opted out</span>}</h2>
+          </div>
+          <SmsNotice />
+          <PaidFeatureRecord feature={texting.feature} />
+          {!client.phone && <p>Add a phone number before texting this client.</p>}
+          {texts.data?.optedOut && <p>This client replied STOP to this barn's number. Texts stay off until they reply START.</p>}
+          <button type="button" className="btn" onClick={() => void billing.emailSmsOptIn(client.id).then((saved) => setNotice(saved.emailed ? "Opt-in email sent." : "Opt-in link ready. Email is not connected, so copy the link from the client.")).catch((caught) => setError(caught instanceof Error ? caught.message : "The opt-in email could not be sent."))}>
+            Email opt-in link
+          </button>
+          <SmsPayLink show={needPay} />
+          <form
+            className="bl-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!text.trim() || texts.data?.optedOut) return;
+              setSending(true);
+              setNeedPay(false);
+              setError("");
+              void texting.ensure().then((ok) => (ok ? billing.sendClientSms(client.id, text.trim()) : null))
+                .then((sent) => {
+                  if (!sent) return;
+                  setText("");
+                  setNotice("Text sent.");
+                  void texts.reload();
+                })
+                .catch((caught) => {
+                  if (smsNeedsNumber(caught)) {
+                    navigate(`/workspace/billing/texting?returnTo=${encodeURIComponent(`/workspace/billing/clients/${id}`)}`);
+                    return;
+                  }
+                  if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
+                  setError(caught instanceof Error ? caught.message : "The text could not be sent.");
+                })
+                .finally(() => setSending(false));
+            }}
+          >
+            <label className="bl-field">
+              <span>Message</span>
+              <textarea value={text} onChange={(event) => setText(event.target.value)} rows={3} />
+            </label>
+            <button type="submit" className="btn btn-primary" disabled={sending || !client.phone || texts.data?.optedOut || !text.trim()}>
+              {sending ? "Sending…" : "Send text"}
+            </button>
+          </form>
+          {texts.data && texts.data.messages.length > 0 && (
+            <ul className="bl-list">
+              {texts.data.messages.map((row) => (
+                <li key={row.id}>
+                  <strong>{row.direction === "inbound" ? "Them" : "You"}</strong> {row.body}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section className="bl-stats" aria-label="Account">
         <div className={`bl-stat${totals.overdue ? " is-warn" : ""}`}>
           <span>Still owes</span>

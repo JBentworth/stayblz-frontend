@@ -44,6 +44,9 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
   const [result, setResult] = useState<Payment | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [online, setOnline] = useState(true);
+  const [textOptIn, setTextOptIn] = useState<{ barn: string; phone: string; optedIn: boolean; consentText: string } | null>(null);
+  const [textChecked, setTextChecked] = useState(false);
+  const [textPhone, setTextPhone] = useState("");
   const [feeOffer, setFeeOffer] = useState<CardFeeOffer | null>(null);
   const [quote, setQuote] = useState<PayQuote | null>(null);
   const shownQuote = useRef<PayQuote | null>(null);
@@ -73,7 +76,7 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ invoice: Invoice; canPayOnline?: boolean; processor?: unknown; cardFee?: unknown }>(`/api/pay/${encodeURIComponent(token)}`);
+      const r = await api.get<{ invoice: Invoice; canPayOnline?: boolean; processor?: unknown; cardFee?: unknown; textOptIn?: { barn: string; phone: string; optedIn: boolean; consentText: string } | null }>(`/api/pay/${encodeURIComponent(token)}`);
       if (!r.invoice) {
         setMissing(true);
         setInvoice(null);
@@ -85,6 +88,8 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       setQuote(null);
       shownQuote.current = null;
       setInvoice(r.invoice);
+      setTextOptIn(r.textOptIn ?? null);
+      setTextPhone(r.textOptIn?.phone ?? "");
       setMissing(false);
       setLoadError("");
       setCard((c) => (r.invoice.allowCard ? c : { ...c, kind: "bank" }));
@@ -327,6 +332,20 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
       ) : (
         <div className="bl-pay-grid">
           <InvoiceView invoice={invoice} actions={<PrintInvoice invoice={invoice} />} />
+          {textOptIn && !textOptIn.optedIn && (
+            <section className="bl-card gx-glass" aria-label="Invoice texts">
+              <h2>Invoice texts from {textOptIn.barn}</h2>
+              <p>Optional. Paying does not sign you up for texts.</p>
+              <label>Mobile number<input value={textPhone} onChange={(event) => setTextPhone(event.target.value)} /></label>
+              <button type="button" role="checkbox" aria-checked={textChecked} onClick={() => setTextChecked((on) => !on)}>
+                {textChecked ? "Agreed" : "Not agreed"} · {textOptIn.consentText}
+              </button>
+              <p><Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms</Link></p>
+              <button type="button" disabled={!textChecked} onClick={() => void api.post(`/api/pay/${encodeURIComponent(token)}/text-opt-in`, { phone: textPhone, consentAccepted: true }).then(() => setTextOptIn({ ...textOptIn, optedIn: true }))}>
+                Agree to invoice texts
+              </button>
+            </section>
+          )}
           <aside className="bl-pay-box gx-glass bl-no-print" aria-label="Payment">
             {paid ? (
               <div className="bl-done" role="status">

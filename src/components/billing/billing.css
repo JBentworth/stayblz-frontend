@@ -2142,6 +2142,12 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     -webkit-mask-image: none;
     mask-image: none;
   }
+  .bl-page.is-invoice-detail .section-nav,
+  .bl-page.is-compact-head .section-nav {
+    display: flex;
+    overflow-x: auto;
+    grid-template-columns: none;
+  }
   .bl-page .section-nav a {
     min-width: 0;
     min-height: 44px;

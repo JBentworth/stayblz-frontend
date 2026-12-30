@@ -1,3 +1,16 @@
+- 2026-12-29: Texting setup uses a two-column form, prefills the barn name, validates inline, and hides the EIN for a sole proprietor. Privacy and Terms now include barn text terms. A barn with no website can use `/barn-texting/barn/:stableId`. Do not merge until asked.
+
+- 2026-12-29: Barn texting setup collects each barn's registration details, shows the Stayblz price of $29 setup, $9 per month, and $0.05 per segment, and offers client opt-in by email and on the pay page. Do not merge until asked.
+
+- 2026-12-29: Barn texting setup now shows pending carrier approval, keeps the Stayblz alert number off the admin list, and publishes the client opt-in at `/barn-texting`. Do not merge until asked.
+
+- 2026-12-29: Merged `origin/main` `fbc6b96` into the barn texting setup branch. Conflicts were `PROJECT_NOTES.md` and `src/components/billing/stable/StableInvoiceDetail.tsx`. Invoice detail keeps main's confirm, reminder label, and get-paid actions. A missing barn number still opens Barn office → Texting. Every PROJECT_NOTES.md entry from both sides was kept. Do not merge until asked.
+
+- 2026-12-29: Barn texting setup (branch `cursor/barn-texting-setup-645c`, from `origin/main` `9843a0d`). **Send invoice by text** opens Barn office → Texting when the barn has no number, and keeps the invoice draft. The card warning shows only for `PAYMENT_METHOD_REQUIRED`. Owners approve Stayblz Texting at $0.05 per segment and turn texting on; admins assign an owned number at `/admin/sms`. A text failure after the invoice is sent opens that same invoice. Checks: `npx tsc -b`, `npm run test:unit`, Playwright `tests/barn-texting-setup.spec.ts`, `tests/sb-083-mobile-invoice.spec.ts`, `tests/paid-feature-consent.spec.ts`. Do not merge until asked.
+- 2026-12-30: Texting setup hides the mobile phone unless the barn is a sole proprietor, uses a glass state picker, shows the Stayblz price once, and keeps internal carrier review notes off the pending screen. The public barn opt-in page records consent without login. Merged `origin/main` `d7e4abf` and kept invoice email, invoice edit, short pay links, and searchable pickers. Do not merge until asked.
+
+- 2026-12-30: Texting setup offers a monthly payment retry when a barn is past due, and cancel asks for Stayblz Texting approval again. Public opt-in wording names the barn. Do not merge until asked.
+
 - 2026-12-29: Merged `origin/main` `b12b1896` into the Reproduction client mare branch. Conflicts were `PROJECT_NOTES.md` and `docs/rollback.md`; every entry from both sides was kept. Client mare add-in-place, unenrolled inventory mares in the carrying picker, and the HorseEditor numeric age/saddlecloth fix stay. Main's sent-invoice **Edit** from #541 stays. Do not merge until asked. Rollback SHA: `b12b18968c563aad99a6cd4d78c983f9088bf8ba`.
 
 - 2026-12-29: Merged `origin/main` `1e4590ea` into the Reproduction client mare branch. Conflicts were `PROJECT_NOTES.md` and `docs/rollback.md`; every entry from both sides was kept. Client mare add-in-place, unenrolled inventory mares in the carrying picker, and the HorseEditor numeric age/saddlecloth fix stay. Main's invoice email, pay-link cards, and quiet barn invite stay. Do not merge until asked. Rollback SHA: `1e4590ea3662629eeadf8e3a808ee9af698b2602`.
@@ -65,6 +78,7 @@
 
 
 - 2026-12-29: Drafted invoice lines keep the backend `category` (`training`, `board`, `vet`, `farrier`, `transport`, `race_fees`, `jockey`, `supplies`, `breeding`, `sale`, `other`, `credit`). An unknown type becomes Other. Credit is applied because the invoice editor already treats Credit as a signed amount. Do not merge until asked. Rollback SHA: `9843a0d7f596302efa8c1ce24348cfc92c146981`.
+
 
 - 2026-12-29: SB-123 follow-up. A failed **Draft from a note** run keeps the working note, leaves existing invoice lines alone, and shows the failure next to **Add lines** so the member can retry. A 503 `ai_unavailable` is a settled Stayblz AI answer (`{ error, code }`), not a down server, so it no longer starts the health probe that can mark Stayblz unreachable. The unsaved note and its error stay in memory under the same account and stable draft key as the invoice, including a failure that arrives after a remount, and clear on a successful draft, save, discard, or Cancel. A plain new invoice stays collapsed; `?from=note` still opens the draft. Generic 5xx responses use the friendly text, not the raw server `error`. The workspace label changing from a cached barn name to the loaded name does not reset the invoice form. The new-invoice panel posts `{ note, source: "barn-office" }`, the same body the old invoices launcher sent. On Barn Office screens up to 640px, **Ask Anna** scrolls with the page instead of sticking over invoices and clients. Desktop is unchanged. At 360px the horse **Owners** button keeps the same orb clearance as client rows. Do not merge until asked. Rollback SHA: `3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34`.
 
