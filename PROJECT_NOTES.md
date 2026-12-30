@@ -1,5 +1,7 @@
 - 2026-12-30: Merged `origin/main` `921c0d5e` into the platform billing branch. Conflicts were `PROJECT_NOTES.md`, `docs/rollback.md`, `.github/workflows/checks.yml`, and `src/features/flags.ts`; both sides were kept, including owner shares v2 and the plan picker. Do not merge until asked.
 
+- 2026-12-30: Phone billing layout (branch `cursor/platform-billing-plans-2696`). Billing cards and the test-mode banner use the full content width. Section tabs are one row: Overview, Plans, Methods, Receipts. Plans shows the page title. Usage rows put the label and remaining count on one line, with the bar underneath. Checks: `npx tsc -b`, Playwright `tests/platform-billing.spec.ts`. Do not merge.
+
 - 2026-12-30: Phone billing clearance (branch `cursor/platform-billing-plans-2696`). Plan and payment-method pages keep extra bottom space above the tab bar and the AI button. 390 screenshots are viewport captures after scrolling the meter and payment card clear of the tab bar. `npm run billing:e2e:stripe-test` calls the backend Stripe test script. Do not merge.
 
 - 2026-12-30: Plan picker follow-up (branch `cursor/platform-billing-plans-2696`). Autopay is a visible switch. The add-method sheet at 390px keeps Save card reachable. Guest pay links offer “Save this payment method for next time” and send a signed-out person to sign in. Checks: `npx tsc -b`, Playwright `tests/platform-billing.spec.ts` and `tests/stripe-fields.spec.ts`. Needs backend `cursor/platform-billing-plans-2696`. Do not merge until asked.
