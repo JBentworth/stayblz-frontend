@@ -131,6 +131,12 @@ export default function CatalogLookupPage() {
   async function openSheet() {
     setPayError("");
     try {
+      const { buyAppleProduct, usesApplePurchases } = await import("../../lib/appleIap");
+      if (usesApplePurchases()) {
+        await buyAppleProduct("catalog_page", hipId);
+        await finishPaid();
+        return;
+      }
       const next = await unlockCatalogHip(hipId);
       setQuote(next);
       setSheet(true);
