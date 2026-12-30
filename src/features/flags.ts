@@ -108,6 +108,8 @@ export type FeatureFlags = {
   generatedCatalogPages: boolean;
   /** Owner share sheet v2. On only when /api/features sends ownerSharesV2 as the exact string "on". */
   ownerSharesV2: boolean;
+  /** Catalog breeding facts and Add to foaling list. A missing key stays off. */
+  catalogBreedingStatus: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -167,6 +169,7 @@ const OFF: FeatureFlags = {
   smsSelfServeNumbers: false,
   generatedCatalogPages: false,
   ownerSharesV2: false,
+  catalogBreedingStatus: false,
 };
 
 function flagOn(value: unknown) {

@@ -6,7 +6,7 @@ import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import CatalogCheckout from "./CatalogCheckout";
 import { CatalogGiveUp, CatalogWait } from "./CatalogStatus";
 import { SaleCatalogSheet } from "./SaleCatalogPage";
-import { StayblzCatalogSheet } from "./StayblzCatalogView";
+import { StayblzCatalogFacts } from "./StayblzCatalogFacts";
 import {
   dollars,
   fetchCatalogHipPage,
@@ -305,7 +305,7 @@ export default function CatalogLookupPage() {
         <CatalogGiveUp message={failure.message || "This catalog page didn't open."} officialUrl={failure.officialUrl || hip?.officialCatalogUrl || ""} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "ready" && built && <StayblzCatalogSheet built={built} sire={hip?.sire || ""} dam={hip?.dam || ""} />}
+      {phase === "ready" && built && <StayblzCatalogFacts built={built} />}
 
       {phase === "ready" && page && (
         <>

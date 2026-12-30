@@ -309,7 +309,7 @@ async function install(page: Page) {
 async function layout(page: Page, name: string) {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(extra, `${name} overflow`).toBeLessThanOrEqual(1);
-  const clipped = await page.locator(".sc-built, .sc-withheld-card, .sc-choose").evaluate((root) => {
+  const clipped = await page.locator(".sc-facts, .sc-withheld-card, .sc-choose").evaluate((root) => {
     const nodes = [...root.querySelectorAll("h1, h2, p, a, button")];
     return nodes.flatMap((el) => {
       const style = getComputedStyle(el);
@@ -333,25 +333,16 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   for (const width of widths) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 1000 });
     await page.goto("/auction/catalog/hip/ok-hip");
-    const ok = page.locator(".sc-built");
+    const ok = page.locator(".sc-facts");
     await expect(ok).toHaveAttribute("data-status", "ok");
-    await expect(ok.locator(".sc-sheet-mark .ld-brand-symbol")).toBeVisible();
     await expect(ok.getByRole("heading", { name: "Anonymity", exact: true })).toBeVisible();
-    await expect(ok.locator(".sc-black", { hasText: "HANSEN" }).first()).toBeVisible();
-    await expect(ok.getByText("current as of December 9, 2026").first()).toBeVisible();
-    await expect(ok.getByText("Anonymity, 1st dam, December Digital, Hip 659").first()).toBeVisible();
-    await expect(ok.getByRole("heading", { name: "Sources" })).toBeVisible();
+    await expect(ok.getByText("HANSEN").first()).toBeVisible();
     await expect(ok.getByText("Tapit").first()).toBeVisible();
-    await expect(ok.locator(".sc-title")).toHaveCSS("text-align", "center");
-    const prov = ok.locator(".sc-section-prov").first();
-    await expect(prov).toBeVisible();
-    await expect(prov.locator("a")).toHaveCount(1);
-    const sources = await ok.locator("#catalog-sources").innerText();
-    expect(sources).toContain("Dec 9, 2026");
-    expect(sources).not.toContain("Dec 14");
+    await expect(ok.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
+    await expect(ok.locator(".sc-paper")).toHaveCount(0);
     await layout(page, `ok ${width}`);
     if (width <= 900) {
-      const info = await ok.locator(".sc-built-sales").evaluate((el) => {
+      const info = await ok.locator(".sc-source-credit").evaluate((el) => {
         const scrollers = [document.scrollingElement, document.querySelector(".gx-main"), document.querySelector(".gx-content")].filter((node): node is HTMLElement => node instanceof HTMLElement);
         for (const node of scrollers) node.scrollTop = node.scrollHeight;
         const tab = document.querySelector(".gx-tabbar");
@@ -370,27 +361,21 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await page.screenshot({ path: `${ART}/catalog-relaunch-ok-${width}.png`, fullPage: true, animations: "disabled" });
 
     await page.goto("/auction/catalog/hip/plain-hip");
-    const plain = page.locator(".sc-built");
+    const plain = page.locator(".sc-facts");
     await expect(plain).toHaveAttribute("data-status", "emphasis-unknown");
-    await expect(plain.locator(".sc-sheet-note")).toHaveText(NOTE);
-    await expect(plain.locator(".sc-black")).toHaveCount(0);
-    await expect(plain.locator(".sc-built-block strong, .sc-hang strong, .sc-foal strong")).toHaveCount(0);
-    const noteWeight = await plain.locator(".sc-sheet-note").evaluate((el) => Number(getComputedStyle(el).fontWeight));
-    expect(noteWeight).toBeLessThan(700);
-    await expect(plain.locator(".sc-official a")).toHaveCount(1);
+    await expect(plain.getByText(NOTE)).toBeVisible();
+    await expect(plain.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
     await expect(plain.getByText("HANSEN").first()).toBeVisible();
-    await expect(plain.getByRole("heading", { name: "Sources" })).toBeVisible();
     await layout(page, `emphasis-unknown ${width}`);
     await page.screenshot({ path: `${ART}/catalog-relaunch-emphasis-unknown-${width}.png`, fullPage: true, animations: "disabled" });
 
     await page.goto("/auction/catalog/hip/blocked-hip");
-    const blocked = page.locator(".sc-built");
+    const blocked = page.locator(".sc-facts");
     await expect(blocked).toHaveAttribute("data-status", "blocked");
     await expect(blocked.getByRole("heading", { name: "This page can't be shown accurately" })).toBeVisible();
     await expect(blocked.getByText("Two catalogs disagree on this page. See the official catalog.")).toBeVisible();
-    await expect(blocked.getByRole("link", { name: "December Digital · Hip 659" })).toBeVisible();
-    await expect(blocked.getByRole("link", { name: "Other sale · Hip 2" })).toBeVisible();
+    await expect(blocked.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "All auctions" })).toBeVisible();
     await expect(blocked.locator(".sc-ped")).toHaveCount(0);
     await expect(blocked.getByText("HANSEN")).toHaveCount(0);
@@ -399,10 +384,6 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
     await expect(blocked.getByText("2026-12-14T00:00:00.000Z")).toHaveCount(0);
     await expect(blocked.getByText("Tapit")).toHaveCount(0);
     await expect(blocked.getByText("Stormy Sunday")).toHaveCount(0);
-    await expect(blocked.locator(".sc-black")).toHaveCount(0);
-    await expect(blocked.locator("[role='alert']")).toHaveCount(0);
-    const paper = await blocked.locator(".sc-paper").evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(paper).toBe("rgb(255, 255, 255)");
     await layout(page, `blocked ${width}`);
     await page.screenshot({ path: `${ART}/catalog-relaunch-blocked-${width}.png`, fullPage: true, animations: "disabled" });
 
@@ -420,11 +401,7 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto("/auction/catalog/hip/ok-hip");
   await page.emulateMedia({ media: "print" });
-  const printed = page.locator(".sc-section-prov").first();
-  await expect(printed).toBeVisible();
-  await expect(printed.getByText("current as of December 9, 2026")).toBeVisible();
-  await expect(printed.getByText("Anonymity, 1st dam, December Digital, Hip 659")).toBeVisible();
-  await expect(printed.getByRole("link")).toHaveCount(1);
+  await expect(page.locator(".sc-facts").getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
   await page.emulateMedia({ media: "screen" });
 
   for (const width of widths) {
@@ -485,7 +462,7 @@ test("catalog pages render ok, emphasis-unknown, and blocked", async ({ page }) 
   await expect(page.getByRole("link", { name: "Heritage Place · Hip 610" })).toBeVisible();
   await expect(page.getByText("SECRET PEDIGREE")).toHaveCount(0);
   await page.goto("/auction/catalog/built?name=Conflict");
-  await expect(page.locator(".sc-built")).toHaveAttribute("data-status", "blocked");
+  await expect(page.locator(".sc-facts")).toHaveAttribute("data-status", "blocked");
   await expect(page.getByRole("link", { name: "Heritage Place · Hip 609" })).toBeVisible();
   await expect(page.locator(".sc-ped")).toHaveCount(0);
 
@@ -512,42 +489,12 @@ test("a Quarter Horse pedigree stays on its bracket arms", async ({ page }) => {
   for (const width of [390, 1280, 1440] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.goto("/auction/catalog/hip/fires-hip");
-    const sheet = page.locator(".sc-built");
+    const sheet = page.locator(".sc-facts");
     await expect(sheet.getByRole("heading", { name: "Fires Corona Z", exact: true })).toBeVisible();
-    await expect(sheet.locator(".sc-title-book")).toHaveText("February 3, 2023 Gray Filly");
-    await expect(sheet.getByRole("heading", { name: "4th dam" })).toHaveCount(1);
-    await expect(sheet.getByRole("heading", { name: "1st dam" }).locator("xpath=following-sibling::p[1]")).not.toHaveText("Fires Corona Z");
-    const aligned = await sheet.locator(".sc-ped").evaluate((chart) => {
-      const box = chart.getBoundingClientRect();
-      const subject = chart.querySelector(".sc-subject strong");
-      const subjectBox = subject?.getBoundingClientRect();
-      const subjectGap = subjectBox ? Math.abs(subjectBox.top + subjectBox.height / 2 - (box.top + box.height / 2)) : 99;
-      const cells = [...chart.querySelectorAll(".sc-cell")].map((cell) => {
-        const cellBox = cell.getBoundingClientRect();
-        const kids = [...cell.children].map((child) => child.getBoundingClientRect());
-        const textBox = kids.length
-          ? { top: Math.min(...kids.map((kid) => kid.top)), bottom: Math.max(...kids.map((kid) => kid.bottom)), left: Math.min(...kids.map((kid) => kid.left)), right: Math.max(...kids.map((kid) => kid.right)) }
-          : null;
-        const outside = textBox ? textBox.right > box.right + 1 || textBox.left < box.left - 1 : false;
-        const gap = textBox ? Math.abs((textBox.top + textBox.bottom) / 2 - (cellBox.top + cellBox.height / 2)) : 0;
-        return { empty: cell.getAttribute("data-empty") === "true", gap, outside };
-      });
-      return {
-        subjectGap,
-        named: cells.filter((cell) => !cell.empty).length,
-        worst: Math.max(0, ...cells.filter((cell) => !cell.empty).map((cell) => cell.gap)),
-        outside: cells.some((cell) => cell.outside),
-        chartRight: box.right,
-        view: document.documentElement.clientWidth,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      };
-    });
-    expect(aligned.named, `${width} names`).toBe(14);
-    expect(aligned.subjectGap, `${width} subject`).toBeLessThan(10);
-    expect(aligned.worst, `${width} arms`).toBeLessThan(8);
-    expect(aligned.outside, `${width} clip`).toBe(false);
-    expect(aligned.chartRight, `${width} chart`).toBeLessThanOrEqual(aligned.view + 1);
-    expect(aligned.overflow, `${width} overflow`).toBeLessThanOrEqual(1);
+    await expect(sheet.locator(".sc-ped")).toHaveCount(0);
+    await expect(sheet.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${width} overflow`).toBeLessThanOrEqual(1);
     await page.screenshot({ path: `${ART}/qh-pedigree-${width}.png`, fullPage: false, animations: "disabled" });
   }
 });

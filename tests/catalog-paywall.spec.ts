@@ -78,7 +78,7 @@ test("a signed-out visitor is asked to sign in", async ({ page }) => {
 test("the horse owner opens the catalog page without a paywall", async ({ page }) => {
   await mock(page, "owner");
   await page.goto("/auction/catalog/built?name=Anonymity&sire=Tapit&dam=Stormy%20Sunday&horseId=22222222-2222-4222-8222-222222222222");
-  await expect(page.locator(".sc-built").getByRole("heading", { name: "Anonymity" })).toBeVisible();
+  await expect(page.locator(".sc-facts").getByRole("heading", { name: "Anonymity" })).toBeVisible();
   await expect(page.getByText("didn't open")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
 });
