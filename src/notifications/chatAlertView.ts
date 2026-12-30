@@ -54,6 +54,13 @@ export function viewOf(a: ChatAlert, previews: boolean): AlertView {
       url: a.link && /^\/[A-Za-z0-9]/.test(a.link) ? a.link : "/account/horses",
       badge: "🐎",
     };
+  if (a.kind === "owner_share_view" || a.category === "owner_share_views")
+    return {
+      title: a.title || "Owner share views",
+      body: maskSecrets(a.body || (a.count > 1 ? `${a.count} owners viewed a mare update` : `${a.actorName || "An owner"} viewed a mare update`)),
+      url: sitePath(a.link) ?? "/workspace/reproduction",
+      badge: "👁",
+    };
   if (a.kind === "member")
     return {
       title: a.title || "New member",
@@ -121,6 +128,7 @@ const CATEGORY_BADGE: Record<string, string> = {
   marketplace: "🏷",
   news: "📣",
   admin: "👋",
+  owner_share_views: "👁",
 };
 /** Where a category's alerts go when one has no link of its own. */
 const CATEGORY_HOME: Record<string, string> = {
@@ -136,6 +144,7 @@ const CATEGORY_HOME: Record<string, string> = {
   stallions: "/stallions/requests",
   marketplace: "/marketplace",
   news: "/updates",
+  owner_share_views: "/workspace/reproduction",
 };
 const sitePath = (link: string | null | undefined) => (link && /^\/[A-Za-z0-9]/.test(link) && !link.startsWith("//") ? link : null);
 
@@ -156,6 +165,7 @@ function serverWorded(a: ChatAlert): AlertView {
 export function allowedBy(settings: NotificationSettings, kind: ChatAlertKind, category?: string, categories?: NotificationCategory[] | null) {
   if (!settings.enabled) return false;
   if (kind === "call") return settings.paddockCalls !== false;
+  if (kind === "owner_share_view" || category === "owner_share_views") return settings.ownerShareViews !== false;
   if (isServerWordedAlert(kind)) {
     const level = categories?.find((c) => c.key === category)?.level;
     return level ? level === "all" : true; // older servers: racing and billing always, as before
