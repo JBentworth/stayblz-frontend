@@ -15,6 +15,7 @@ import StableClients from "../components/billing/stable/StableClients";
 import ClientDetail from "../components/billing/stable/ClientDetail";
 import StablePayouts from "../components/billing/stable/StablePayouts";
 import StableSetup from "../components/billing/stable/StableSetup";
+import { TextingSettings, useSmsSelfServe } from "../components/billing/stable/TurnOnTexting";
 import BankProfit from "../components/billing/stable/BankProfit";
 import QuickbooksImport from "../components/billing/stable/QuickbooksImport";
 import QuickbooksImportEntry from "../components/billing/stable/QuickbooksImportEntry";
@@ -90,6 +91,14 @@ function barnOfficeLead(pathname: string) {
   if (pathname.startsWith("/workspace/billing/bank")) return "";
   if (pathname.startsWith("/workspace/billing/import")) return "Bring open invoices over from QuickBooks or Google Sheets.";
   return "See who owes you, what's overdue, and what to do next.";
+}
+
+function SettingsTexting({ role, stableId }: { role: string; stableId: string }) {
+  const { flags } = useFeatureGate();
+  const on = flags.sms && flags.smsSelfServeNumbers;
+  const texting = useSmsSelfServe(stableId, on);
+  if (!on || !texting.ready) return null;
+  return <TextingSettings stableId={stableId} role={role} status={texting.status} onChanged={texting.setStatus} />;
 }
 
 function ImportRoute() {
@@ -268,7 +277,15 @@ export default function StableBilling() {
             </>
           }
         />
-        <Route path="settings" element={<StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />} />
+        <Route
+          path="settings"
+          element={
+            <>
+              <SettingsTexting role={active?.role ?? "member"} stableId={active?.id ?? ""} />
+              <StableSetup role={active?.role ?? "member"} onSaved={() => void overview.reload()} />
+            </>
+          }
+        />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : flagsReady ? null : <Route path="bank" element={<p className="bl-muted" role="status">Loading Barn Office…</p>} />}

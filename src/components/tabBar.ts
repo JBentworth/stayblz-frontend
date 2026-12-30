@@ -5,6 +5,7 @@ export type TabId =
   | "entries"
   | "claim"
   | "horses"
+  | "barnHorses"
   | "nominations"
   | "feeds"
   | "market"
@@ -27,6 +28,7 @@ export type TabDestination = {
   admin?: boolean;
   team?: boolean;
   nominations?: boolean;
+  barn?: boolean;
 };
 
 export const TAB_DESTINATIONS: TabDestination[] = [
@@ -34,6 +36,7 @@ export const TAB_DESTINATIONS: TabDestination[] = [
   { id: "entries", to: "/stayblz-data", label: "Entries", name: "Entries & Results" },
   { id: "claim", to: "/claim-game", label: "Claim", name: "Claim Game" },
   { id: "horses", to: "/account/horses", label: "Horses", name: "My horses" },
+  { id: "barnHorses", to: "/inventory", label: "Barn", name: "Barn horses", barn: true },
   { id: "nominations", to: "/nominations", label: "Stakes", name: "Nominations", nominations: true },
   { id: "feeds", to: "/community", label: "Community", name: "Community" },
   { id: "market", to: "/marketplace", label: "Market", name: "Marketplace" },
@@ -61,11 +64,12 @@ function announceTabs() {
   window.dispatchEvent(new Event(TAB_EVENT));
 }
 
-export function allowedTabs(opts: { admin: boolean; team: boolean; nominations: boolean }) {
+export function allowedTabs(opts: { admin: boolean; team: boolean; nominations: boolean; barn?: boolean }) {
   return TAB_DESTINATIONS.filter((tab) => {
     if (tab.admin && !opts.admin) return false;
     if (tab.team && !opts.team && !opts.admin) return false;
     if (tab.nominations && !opts.nominations) return false;
+    if (tab.barn && !opts.barn) return false;
     return true;
   });
 }

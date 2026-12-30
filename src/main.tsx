@@ -18,6 +18,7 @@ import { startViewportWatch } from './viewport';
 import { stripUpdateCacheBustParam, watchDeployedBuild, watchStaleBuild } from './staleBuild';
 import { armAvatarLookups } from './components/account/avatars';
 import { afterShellIdle } from './shellIdle';
+import { startEdgeWidgetWatch } from './hideEdgeWidgets';
 
 // After a cache-busting update reload, keep the address bar clean.
 stripUpdateCacheBustParam();
@@ -29,6 +30,8 @@ startViewportWatch();
 watchStaleBuild();
 // Open tabs keep preloaded page files; a later /sw.js check offers Reload when a new build is live.
 watchDeployedBuild();
+// Third-party edge tabs (for example a clipped AMPLI… widget) must not cover the app.
+startEdgeWidgetWatch();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
