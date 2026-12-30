@@ -6,7 +6,7 @@ import { useStableBilling, type Merchant } from "./stableBillingApi";
 import type { ProcessorConfig } from "../processor/processor";
 import { billingSetupVisitKey, peekVisit, rememberVisit } from "../../../visitCache";
 
-/** Give a slow Stripe Connect check a short ceiling so the card never sits on Checking…. */
+/** Give a slow payments setup check a short ceiling so the card never sits on Checking…. */
 export const CONNECT_SETUP_TIMEOUT_MS = 5_000;
 
 type SetupPayload = {
@@ -16,7 +16,7 @@ type SetupPayload = {
   needsNewSetup?: boolean;
 };
 
-/** Barn-scoped Stripe Connect and payout readiness. Reads GET /setup for the stable in the sidebar. */
+/** Barn-scoped payments and payout readiness. Reads GET /setup for the stable in the sidebar. */
 export default function ConnectReadinessCard({
   role,
   fallbackMerchant = null,
@@ -55,7 +55,7 @@ export default function ConnectReadinessCard({
       })
       .catch((err) => {
         if (!live || controller.signal.aborted) return;
-        setSetupError(err instanceof Error ? err.message : "Stripe Connect and payout readiness couldn't be checked.");
+        setSetupError(err instanceof Error ? err.message : "Payments and payouts couldn't be checked.");
       });
     return () => {
       live = false;
@@ -91,7 +91,7 @@ export default function ConnectReadinessCard({
   return (
     <section className="bl-card gx-glass bl-connect" aria-labelledby="sb-connect-h">
       <div className="bl-card-head">
-        <h2 id="sb-connect-h">Stripe Connect & Payout Readiness</h2>
+        <h2 id="sb-connect-h">Payments and payouts</h2>
         {status ? (
           <span className={`bl-pill ${status.kind === "ready" ? "is-ok" : status.kind === "pending" ? "is-warn" : "is-danger"}`}>{status.badge}</span>
         ) : failed ? (
@@ -102,12 +102,12 @@ export default function ConnectReadinessCard({
       </div>
       {checking ? (
         <p className="bl-muted" role="status">
-          Checking Stripe Connect and payout readiness for this barn…
+          Checking payments and payouts for this barn…
         </p>
       ) : failed ? (
         <>
           <p className="bl-error" role="alert">
-            {setupError || "Stripe Connect and payout readiness couldn't be checked."} This barn's connection isn't assumed from a failed status read.
+            {setupError || "Payments and payouts couldn't be checked."} This barn's connection isn't assumed from a failed status read.
           </p>
           <div className="bl-actions">
             <button type="button" className="btn btn-primary" onClick={() => setReloadTick((n) => n + 1)}>
@@ -164,7 +164,7 @@ export default function ConnectReadinessCard({
         </>
       ) : (
         <p className="bl-muted" role="status">
-          Checking Stripe Connect and payout readiness for this barn…
+          Checking payments and payouts for this barn…
         </p>
       )}
     </section>

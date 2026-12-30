@@ -127,14 +127,14 @@ test("overview and payouts show Connected and payouts enabled", async ({ page })
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/workspace/billing");
   await openSetupChecklist(page);
-  await expect(page.getByRole("heading", { name: "Stripe Connect & Payout Readiness" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
-  await expect(page.getByText(/payouts to the barn bank are enabled/i)).toBeVisible();
+  await expect(page.getByText("Payouts go to Barn Bank •••• 6789")).toBeVisible();
   await shot(page, "sb063-overview-connected-1280");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "sb063-overview-connected-390");
   await page.goto("/workspace/billing/payouts");
-  await expect(page.getByRole("heading", { name: "Stripe Connect & Payout Readiness" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await shot(page, "sb063-payouts-connected-390");
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -153,6 +153,7 @@ test("overview and payouts show pending verification with Finish onboarding", as
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "sb063-overview-pending-390");
   await page.goto("/workspace/billing/payouts");
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Setup incomplete or pending verification")).toBeVisible();
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeVisible();
   await shot(page, "sb063-payouts-pending-390");
@@ -169,6 +170,7 @@ test("overview and payouts show Not connected with Connect Stripe", async ({ pag
   await expect(page.getByRole("link", { name: "Connect Stripe" })).toHaveAttribute("href", "/workspace/billing/settings");
   await shot(page, "sb063-overview-disconnected-1280");
   await page.goto("/workspace/billing/payouts");
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Not connected", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Connect Stripe" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
