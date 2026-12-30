@@ -5,13 +5,14 @@
  * The finished card is a JPEG. It stays on the edge runtime, where this build of
  * @vercel/og actually finishes. The CDN stores it because the response includes
  * s-maxage; max-age alone left every Facebook scrape as a cache MISS.
+ * Drawing helpers live in api/_og so Vercel does not publish them as routes.
  */
 import React from "react";
 import { ImageResponse } from "@vercel/og";
 import { framedImageType, FRAME_HEIGHT, FRAME_WIDTH, POST_ID_SAFE } from "../../../../src/share/frame.js";
-import { LOGO_PNG } from "../../logo.js";
-import { pngToJpeg } from "../../jpeg.js";
-import { renderFramedPng } from "../../renderCard.js";
+import { LOGO_PNG } from "../../../_og/logo.js";
+import { pngToJpeg } from "../../../_og/jpeg.js";
+import { renderFramedPng } from "../../../_og/renderCard.js";
 
 export const config = {
   runtime: "edge",

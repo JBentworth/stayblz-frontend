@@ -488,7 +488,8 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Claim Game",
     "Racing Challenge",
     "MY BARN",
-    "Horses",
+    "Barn horses",
+    "My horses",
     "Virtual Stayblz & notes",
     "BREEDING & SALES",
     "Stallions",
@@ -507,11 +508,11 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     "Notifications",
   ];
   const sharedWithBarnOffice = [
-    ...shared.slice(0, shared.indexOf("Horses") + 1),
+    ...shared.slice(0, shared.indexOf("My horses") + 1),
     "Barn office",
     "Chat",
     "Barn team",
-    ...shared.slice(shared.indexOf("Horses") + 1),
+    ...shared.slice(shared.indexOf("My horses") + 1),
   ];
 
   await page.setViewportSize({ width: 1440, height: 1200 });
@@ -531,14 +532,15 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
     }),
   );
   await page.goto("/dashboard");
-  await expect.poll(main).toEqual([...shared.slice(0, shared.indexOf("Horses") + 1), "Chat", "Barn team", ...shared.slice(shared.indexOf("Horses") + 1)]);
+  await expect.poll(main).toEqual([...shared.slice(0, shared.indexOf("My horses") + 1), "Chat", "Barn team", ...shared.slice(shared.indexOf("My horses") + 1)]);
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Barn office" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Horses", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Barn horses", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "My horses", exact: true })).toBeVisible();
 
   const asUser = (user: Record<string, unknown>, tail: string[]) => {
     return page.route("**/api/auth/me", (route) => route.fulfill({ json: { user } })).then(async () => {
       await page.goto("/dashboard");
-      await expect.poll(main).toEqual([...shared.slice(0, shared.indexOf("Horses") + 1), "Chat", "Barn team", ...shared.slice(shared.indexOf("Horses") + 1), ...tail]);
+      await expect.poll(main).toEqual([...shared.slice(0, shared.indexOf("My horses") + 1), "Chat", "Barn team", ...shared.slice(shared.indexOf("My horses") + 1), ...tail]);
     });
   };
   await asUser(
@@ -560,10 +562,10 @@ test("Stable workspace is the first menu item, above Feeds, for every role", asy
   const menu = page.getByRole("dialog", { name: "Navigation" });
   await expect(menu).toBeVisible();
   await expect.poll(() => labelsIn(menu.getByRole("navigation", { name: "Main" }))).toEqual([
-    ...shared.slice(0, shared.indexOf("Horses") + 1),
+    ...shared.slice(0, shared.indexOf("My horses") + 1),
     "Chat",
     "Barn team",
-    ...shared.slice(shared.indexOf("Horses") + 1),
+    ...shared.slice(shared.indexOf("My horses") + 1),
     "Admin",
     "Team tasks",
     "Publish racing",
@@ -673,7 +675,7 @@ test("dashboard works across widths, themes, mobile navigation and reduced motio
       await page.getByRole("button", { name: "Open menu" }).click();
       const menu = page.getByRole("dialog", { name: "Navigation" });
       await expect(menu).toBeVisible();
-      await menu.getByRole("link", { name: "Horses", exact: true }).click();
+      await menu.getByRole("link", { name: "Barn horses", exact: true }).click();
       await expect(menu).toHaveCount(0);
       await expect(
         page.getByRole("heading", { name: "Horses", exact: true }),

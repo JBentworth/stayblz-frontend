@@ -120,6 +120,7 @@ test("subscribe: a test card is turned into a token in the browser; the card num
   const dialog = page.getByRole("dialog", { name: "Subscribe to Stallion Showcase" });
   await expect(dialog.getByText(/then \$19\.00\/month on the same day each month until you cancel/)).toBeVisible();
   // A real-looking card that isn't a test card: refused here, nothing sent.
+  await dialog.getByRole("radio", { name: "Card", exact: true }).click();
   await dialog.getByLabel("Card number").fill("4111 1111 1111 1111");
   await dialog.getByLabel("Expiry").fill("1234");
   await dialog.getByLabel("Security code").fill("123");
@@ -235,6 +236,7 @@ test("pay link, signed out: see the bill and pay it with a test card; declines s
   await expect(page.getByText("Day rate, November")).toBeVisible();
   await expect(page.getByText("50%")).toBeVisible();
   const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4000 0000 0000 0002");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
@@ -486,6 +488,7 @@ test("pay link: a card whose bank wants a check (3-D Secure) is confirmed, then 
   });
   await page.goto(`/pay/${token}`);
   const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4242 4242 4242 4242");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
@@ -544,5 +547,6 @@ test("the test-mode notice shows once the server says it's the test processor, a
   });
   await page.goto(`/pay/${token}`);
   await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Payment" }).getByLabel("Card number")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Payment" }).getByRole("radio", { name: "Bank account (ACH)" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("complementary", { name: "Payment" }).getByText("Lowest fee")).toBeVisible();
 });

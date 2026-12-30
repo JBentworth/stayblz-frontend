@@ -44,7 +44,7 @@ export default function PayDialog({
   const processor = useProcessor();
   const allow = { card: invoice.allowCard, bank: invoice.allowBank };
   const methodKind: PayMethodKind = (() => {
-    if (!choice) return "card";
+    if (!choice) return invoice.allowBank ? "bank" : "card";
     if (choice.mode === "new") return choice.value.kind;
     const saved = overview?.methods.find((item) => item.id === choice.id);
     return saved?.type === "bank" ? "bank" : "card";

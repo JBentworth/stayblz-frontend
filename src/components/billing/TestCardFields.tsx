@@ -95,14 +95,30 @@ const TestCardFields = forwardRef<FieldsHandle, TestCardFieldsProps>(function Te
     <div className="bl-card-fields">
       {allowBank && allowCard && (
         <div className="bl-seg" role="radiogroup" aria-label="Pay with">
-          {(["card", "bank"] as const).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={value.kind === k} className={value.kind === k ? "is-on" : ""} onClick={() => set({ kind: k })} disabled={disabled}>
-              {k === "card" ? "Card" : "Bank account (ACH)"}
+          {(["bank", "card"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={(allowBank && value.kind === "bank" ? "bank" : "card") === k}
+              aria-label={k === "card" ? "Card" : "Bank account (ACH)"}
+              className={(allowBank && value.kind === "bank" ? "bank" : "card") === k ? "is-on" : ""}
+              onClick={() => set({ kind: k })}
+              disabled={disabled}
+            >
+              {k === "card" ? (
+                "Card"
+              ) : (
+                <>
+                  Bank account (ACH)
+                  <small className="bl-seg-note">Lowest fee</small>
+                </>
+              )}
             </button>
           ))}
         </div>
       )}
-      {value.kind === "card" ? (
+      {allowCard && !(allowBank && value.kind === "bank") ? (
         <>
           <label className="bl-field">
             <span>Card number</span>
