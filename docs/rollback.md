@@ -1,3 +1,9 @@
+# Owner shares v2
+
+This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+
+Rollback SHA: `f0dad990`.
+
 # Reproduction share sheet layout
 
 Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores the previous reproduction sheet padding and lets a phone sheet sit under the tab bar again. No schema, flag, or production data change.
@@ -1105,3 +1111,7 @@ This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), s
 Before merge, main was `f0dad990`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
 
 Rollback SHA: `f0dad990`.
+
+Before merge, main was `921c0d5e`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
+
+Rollback SHA: `921c0d5e`.
