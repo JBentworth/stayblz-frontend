@@ -1,3 +1,9 @@
+# Checked open
+
+Before merge, main was `6cbfd66c365231aeb48c0c5392a5955fa7606cc2`. Checked open stays hidden unless `/api/features` sends `pregnancyCheckedOpen` true. The Check timeline can add a Pregnant or Open result. Open asks for confirmation, then the mare leaves the foaling list and appears under Open mares with Start breeding. Needs backend #549 and migration `202701080004`. Papers live fixes, horse sheet settled splits, and the Papers card stay. Do not change Quezon's live record.
+
+Rollback SHA: `6cbfd66c365231aeb48c0c5392a5955fa7606cc2`.
+
 # Papers live fixes
 
 Before merge, main was `4012760d8ecfdd03fdda03b68868f14b50518a74`. After a squash-merge, git revert `<squash-sha>` restores the previous My horses spacing, career-summary requests, and horse page first-load handling. Horse sheet settled splits from #592 stay. No schema, flag, or production data change.

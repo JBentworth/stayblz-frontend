@@ -636,7 +636,7 @@ export function foalingMasterSchedule(input: {
   const seen = new Set<string>();
 
   for (const preg of input.pregnancies) {
-    if (preg.status === "lost") continue;
+    if (preg.status === "lost" || preg.status === "open") continue;
     const mare = mares.get(preg.carryingHorseId);
     const dueDate = pregnancyExpected(preg, mare);
     const foaledAt = calendarDay(preg.foaledAt) || calendarDay(mare?.foaledAt);

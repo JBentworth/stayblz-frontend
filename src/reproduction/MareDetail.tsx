@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../workspace";
+import { useFeatures } from "../features/flags";
 import { useBarnInventory } from "../barnInventory";
 import { useReproApi } from "./api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -147,7 +148,14 @@ function MareDetailBody({ horseId }: { horseId: string }) {
   const { active } = useWorkspace();
   const stableId = active?.id ?? "";
   const staff = active?.role === "owner" || active?.role === "manager";
+  const flags = useFeatures();
   const api = useReproApi(stableId);
+  const [openCheck, setOpenCheck] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [checkDay, setCheckDay] = useState(todayDay());
+  const [checkResult, setCheckResult] = useState<"pregnant" | "open">("pregnant");
+  const [checkNotes, setCheckNotes] = useState("");
+  const [checkVet, setCheckVet] = useState("");
   const photos = useMarePhotos();
   const [data, setData] = useState<MareDetailData | null>(null);
   const [error, setError] = useState("");
@@ -196,6 +204,28 @@ function MareDetailBody({ horseId }: { horseId: string }) {
   if (!data) return <p>Loading mare…</p>;
 
   const mare = data.mare;
+
+  const saveTimelineCheck = async (result: "pregnant" | "open") => {
+    setBusy(true);
+    try {
+      await api.createCheck({
+        ...emptyCheck(),
+        memberHorseId: horseId,
+        checkType: "pregnancy_check",
+        checkedAt: `${checkDay || todayDay()}T12:00:00.000Z`,
+        pregnancyStatus: result,
+        notes: checkNotes,
+        providerName: checkVet,
+      });
+      setConfirmOpen(false);
+      setOpenCheck(false);
+      reload();
+    } catch (reason) {
+      setError(reproError(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const saveCheck = async () => {
     setBusy(true);
@@ -359,8 +389,31 @@ function MareDetailBody({ horseId }: { horseId: string }) {
         </section>
       ) : null}
 
+      {flags.pregnancyCheckedOpen && (data.pregnancyHistory ?? []).some((row) => row.status === "open") ? (
+        <section className="rp-card gx-glass">
+          <h2>Pregnancy history</h2>
+          <ul className="rp-list">
+            {(data.pregnancyHistory ?? []).filter((row) => row.status === "open").map((row) => (
+              <li key={row.id} className="rp-row">
+                <p>
+                  Bred to {row.stallionName || "stallion not set"} {formatDay(row.conceptionDate) || showDay(row.conceptionDate)}
+                  {" — "}checked open {formatDay(row.updatedAt) || showDay(row.updatedAt)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="rp-card gx-glass">
-        <h2>Check timeline</h2>
+        <div className="rp-actions">
+          <h2>Check timeline</h2>
+          {flags.pregnancyCheckedOpen && data.pregnancy ? (
+            <button type="button" className="rp-btn is-primary" onClick={() => { setCheckDay(todayDay()); setCheckResult("pregnant"); setCheckNotes(""); setCheckVet(""); setOpenCheck(true); }}>
+              Add check
+            </button>
+          ) : null}
+        </div>
         <ul className="rp-list">
           {data.checks.map((check) => (
             <li key={check.id} className="rp-row">
@@ -400,6 +453,62 @@ function MareDetailBody({ horseId }: { horseId: string }) {
           ))}
         </ul>
       </section>
+
+      {openCheck ? (
+        <ReproSheet title="Add check" onClose={() => setOpenCheck(false)}>
+          <div className="rp-fields">
+            <div className="rp-field">
+              <label htmlFor="rp-open-day">Date</label>
+              <input id="rp-open-day" type="date" value={checkDay} onChange={(e) => setCheckDay(e.target.value)} />
+            </div>
+            <div className="rp-field">
+              <label htmlFor="rp-open-result">Result</label>
+              <select id="rp-open-result" value={checkResult} onChange={(e) => setCheckResult(e.target.value as "pregnant" | "open")}>
+                <option value="pregnant">Pregnant</option>
+                <option value="open">Open</option>
+              </select>
+            </div>
+            <div className="rp-field">
+              <label htmlFor="rp-open-vet">Vet</label>
+              <input id="rp-open-vet" value={checkVet} onChange={(e) => setCheckVet(e.target.value)} />
+            </div>
+            <div className="rp-field is-wide">
+              <label htmlFor="rp-open-notes">Notes</label>
+              <textarea id="rp-open-notes" value={checkNotes} onChange={(e) => setCheckNotes(e.target.value)} />
+            </div>
+          </div>
+          <div className="rp-actions">
+            <button
+              type="button"
+              className="rp-btn is-primary"
+              disabled={busy}
+              onClick={() => {
+                if (checkResult === "open") {
+                  setConfirmOpen(true);
+                  return;
+                }
+                void saveTimelineCheck("pregnant");
+              }}
+            >
+              Save check
+            </button>
+          </div>
+        </ReproSheet>
+      ) : null}
+
+      {confirmOpen ? (
+        <ReproSheet title={`Mark ${mare.horseName} open?`} onClose={() => setConfirmOpen(false)}>
+          <p>
+            This closes the pregnancy to {data.pregnancy?.stallionName || "the stallion"} and removes her from the foaling list and foal watch.
+          </p>
+          <div className="rp-actions">
+            <button type="button" className="rp-btn" onClick={() => setConfirmOpen(false)}>Cancel</button>
+            <button type="button" className="rp-btn is-primary" disabled={busy} onClick={() => void saveTimelineCheck("open")}>
+              Mark open
+            </button>
+          </div>
+        </ReproSheet>
+      ) : null}
 
       {data.pregnancy ? (
         <PregnancyCard
