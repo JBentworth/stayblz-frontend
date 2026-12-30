@@ -30,10 +30,19 @@ html:has(.sr-page) {
 .sr-page {
   display: grid;
   gap: 14px;
+  width: 100%;
   min-width: 0;
-  max-width: 980px;
-  padding-right: 72px;
+  max-width: none;
   padding-bottom: calc(120px + var(--gx-tabbar-space, 0px));
+}
+.sr-card,
+.sr-empty,
+.sr-detail,
+.sr-rental,
+.sr-list {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
 }
 .sr-page > * { min-width: 0; }
 .sr-head h1 {
@@ -117,7 +126,6 @@ html:has(.sr-page) {
 .sr-rental {
   display: grid;
   gap: 8px;
-  width: 100%;
   text-align: left;
   padding: 14px 16px;
   border-radius: 18px;
@@ -278,7 +286,6 @@ html.dark .sr-error, [data-theme="dark"] .sr-error { color: #fda29b; }
 }
 @media (min-width: 881px) {
   .sr-page {
-    padding-right: 72px;
     padding-bottom: 96px;
   }
 }

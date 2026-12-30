@@ -271,6 +271,36 @@ test("scrolled stall rental cards stay clear of the sticky header", async ({ pag
   }
 });
 
+async function cardWidths(page: Page) {
+  return page.evaluate(() => {
+    const footer = document.querySelector(".gx-footer")!.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>(".sr-card, .sr-empty, .sr-rental, .sr-detail")].map((el) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        name: el.className,
+        left: Math.round(rect.left),
+        right: Math.round(rect.right),
+        footerLeft: Math.round(footer.left),
+        footerRight: Math.round(footer.right),
+      };
+    }).filter((row) => Math.abs(row.left - row.footerLeft) > 1 || Math.abs(row.right - row.footerRight) > 1);
+  });
+}
+
+test("stall rental cards span the same width as the footer", async ({ page }) => {
+  for (const width of [390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width <= 390 ? 844 : width === 768 ? 1024 : 900 });
+    await mockApp(page, { user: jason });
+    await page.goto("/stall-rentals?view=landlord&rental=" + RENTAL);
+    await expect(page.getByRole("heading", { name: "Ledger" })).toBeVisible();
+    expect(await cardWidths(page), `landlord ${width}`).toEqual([]);
+    await mockApp(page, { user: canales });
+    await page.goto("/stall-rentals?view=renter&rental=" + RENTAL);
+    await expect(page.getByRole("heading", { name: "Landlord: Jason Berry" })).toBeVisible();
+    expect(await cardWidths(page), `renter ${width}`).toEqual([]);
+  }
+});
+
 test("stall rental screens fit phone and desktop", async ({ page }) => {
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width <= 390 ? 844 : width === 768 ? 1024 : 900 });
