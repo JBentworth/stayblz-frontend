@@ -1105,3 +1105,9 @@ To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the
 To remove the change, revert this pull request. The card address stays `/api/og/post/:id/:imageId`.
 
 This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.
+
+# Barn texting server flag
+
+Before this change, main was 921c0d5e. After a squash-merge, git revert <squash-sha> restores the Vite switch for barn texting. Texting then turns on only when `/api/features` sends `smsSelfServeNumbers: true`. ACH stays the default payment method. No frontend schema.
+
+Rollback SHA: 921c0d5eac92191f5d531c75c0386c536bd6b5bf.
