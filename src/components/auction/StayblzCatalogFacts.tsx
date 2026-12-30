@@ -14,6 +14,16 @@ function asOfSource(value: string | undefined) {
   return year ? `as of ${year} source` : "";
 }
 
+function profileHref(value: string | undefined) {
+  const path = (value ?? "").trim();
+  return path.startsWith("/") ? path : "";
+}
+
+function profileName(value: string | undefined) {
+  const text = (value ?? "").trim();
+  return text.startsWith("/") ? "" : text;
+}
+
 function showDay(value: string) {
   return formatDay(value) || value;
 }
@@ -23,8 +33,10 @@ export function StayblzCatalogFacts({ built }: { built: StayblzBuiltPage }) {
   const hip = sale?.hip || built.breedingStatus?.hip || "";
   const company = built.breedingStatus?.source?.split(",")[0] || "Fasig-Tipton";
   const official = built.breedingStatus?.officialUrl || built.officialCatalogUrl || sale?.sourceUrl || built.header.source?.sourceUrl || built.sections.find((section) => section.source?.sourceUrl)?.source.sourceUrl || "";
-  const sire = built.bracket.find((row) => row.role === "sire")?.name || built.header.sire || built.profiles?.sire || "";
-  const dam = built.bracket.find((row) => row.role === "dam")?.name || built.header.dam || built.profiles?.dam || "";
+  const sire = built.bracket.find((row) => row.role === "sire")?.name || built.header.sire || profileName(built.profiles?.sire);
+  const dam = built.bracket.find((row) => row.role === "dam")?.name || built.header.dam || profileName(built.profiles?.dam);
+  const sireHref = profileHref(built.profiles?.sire);
+  const damHref = profileHref(built.profiles?.dam);
   const facts = [
     hip ? ["Hip", hip] : null,
     sale?.sale ? ["Sale", sale.sale] : null,
@@ -58,12 +70,15 @@ export function StayblzCatalogFacts({ built }: { built: StayblzBuiltPage }) {
         <p className="sc-kicker">Sale catalog</p>
         <h1>{built.header.name || built.title}</h1>
         <dl className="sc-fact-list">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
+          {facts.map(([label, value]) => {
+            const href = label === "Sire" ? sireHref : label === "Dam" ? damHref : "";
+            return (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{href ? <Link to={href}>{value}</Link> : value}</dd>
+              </div>
+            );
+          })}
         </dl>
         {built.note ? <p className="sc-fact-note">{built.note.replace(/\s*\b\d{4}-\d{2}-\d{2}T[0-9:.Z+-]*/g, " ").replace(/\s+/g, " ").trim()}</p> : null}
         {built.sales.slice(1).map((row) => (
