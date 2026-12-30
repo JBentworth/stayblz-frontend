@@ -116,6 +116,7 @@ const StayblzCatalogRoute = page(() => import("./components/auction/StayblzCatal
 const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 const HipAiPaywallAdmin = page(() => import("./pages/admin/HipAiPaywallAdmin"));
 const AiUsageAdmin = page(() => import("./pages/admin/AiUsageAdmin"));
+const JamesonAdmin = page(() => import("./pages/admin/JamesonAdmin"));
 const AccountPayment = page(() => import("./pages/account/AccountPayment"));
 const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
@@ -678,6 +679,7 @@ export default function App() {
             <Route path="/admin/auction" element={canUse(user, "superadmin") ? <AuctionAdmin /> : <StatusPage kind="not-found" />} />
             <Route path="/admin/hip-ai-paywall" element={<HipAiPaywallAdmin />} />
             <Route path="/admin/ai-usage" element={<AiUsageAdmin />} />
+            <Route path="/admin/jameson" element={<JamesonAdmin />} />
             <Route path="/admin/nominations" element={<NominationsOn><NominationsAdmin /></NominationsOn>} />
             <Route path="/admin/nominations/forms/:raceId" element={<PayOn><NominationFormEditor /></PayOn>} />
           </>

@@ -86,6 +86,8 @@ export async function fakeServer(page: Page, unread = { personal: 0, requests: 0
       kind: "group",
       participants: ["Bo Burke", "Cy Cole"],
       direct: null,
+      jamesonEnabled: false,
+      canToggleJameson: true,
       members: [
         { id: me.id, name: me.displayName, me: true, pending: false, admin: true },
         { id: "bo", name: "Bo Burke", me: false, pending: false },
@@ -248,6 +250,11 @@ export async function fakeServer(page: Page, unread = { personal: 0, requests: 0
       if (rest === "search") {
         const q = (url.searchParams.get("q") ?? "").toLowerCase();
         return json({ messages: thread.messages.filter((m) => m.body.toLowerCase().includes(q)).reverse() });
+      }
+      if (rest === "jameson" && req.method() === "POST") {
+        thread.jamesonEnabled = body.enabled === true;
+        thread.canToggleJameson = true;
+        return json({ jamesonEnabled: thread.jamesonEnabled, conversation: thread });
       }
       if (rest === "settings") {
         if ("pinned" in body) thread.pinned = body.pinned;

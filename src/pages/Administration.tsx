@@ -130,6 +130,14 @@ export default function Administration() {
         </Link>
       </section>
 
+      <section className="panel team-card" aria-labelledby="admin-jameson">
+        <h2 id="admin-jameson">Jameson feedback</h2>
+        <p>Customer messages from chats where Jameson is on, with status and a confirmed progress post.</p>
+        <Link className="btn btn-primary" to="/admin/jameson">
+          Open Jameson feedback
+        </Link>
+      </section>
+
       <section className="panel team-card" aria-labelledby="admin-stallions">
         <h2 id="admin-stallions">Stallions</h2>
         <p>Unclaimed listings from public farm information, claims waiting for review, and roster import.</p>
