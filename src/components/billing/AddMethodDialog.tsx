@@ -48,7 +48,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
         }}
       >
         <TestModeNotice compact />
-        {processor.provider === "stripe" && takesBanks(processor) && (
+        {processor.provider === "stripe" && takesBanks(processor) && !plansOn && (
           <div className="bl-seg bl-pay-kind" role="group" aria-label="Payment method">
             <button type="button" aria-pressed={kind === "card"} className={kind === "card" ? "is-on" : ""} onClick={() => setKind("card")}>
               Card
@@ -58,7 +58,7 @@ export default function AddMethodDialog({ onClose, onAdded, first }: { onClose: 
             </button>
           </div>
         )}
-        <CardFields ref={fields} value={value} onChange={setValue} errorField={field} disabled={busy} allowCard={processor.provider === "stripe" ? kind === "card" : true} allowBank={processor.provider === "stripe" ? kind === "bank" : true} />
+        <CardFields ref={fields} value={value} onChange={setValue} errorField={field} disabled={busy} allowCard={processor.provider === "stripe" ? (plansOn ? true : kind === "card") : true} allowBank={processor.provider === "stripe" ? (plansOn ? true : kind === "bank") : true} />
         <button type="button" className={`btn btn-quiet${makeDefault ? " is-on" : ""}`} aria-pressed={makeDefault} disabled={busy || first} onClick={() => setMakeDefault((on) => !on)}>
           {makeDefault ? "Default for plans and bills" : "Use for plans and bills by default"}
         </button>

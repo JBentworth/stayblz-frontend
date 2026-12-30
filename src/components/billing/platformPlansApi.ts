@@ -44,7 +44,7 @@ export type PlanStatus = {
 export const platformPlansApi = {
   status: () => api.get<PlanStatus>("/api/plans/status"),
   checkout: (body: { plan: PlanKey; interval: "month" | "year"; confirm?: boolean }) =>
-    api.post<{ free?: boolean; url?: string | null }>("/api/plans/checkout", body),
+    api.post<{ free?: boolean; url?: string | null; changed?: boolean }>("/api/plans/checkout", body),
   portal: () => api.post<{ url: string }>("/api/plans/portal", {}),
   dismiss: () => api.post<{ ok: true }>("/api/plans/prompt/dismiss", {}),
 };

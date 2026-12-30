@@ -5,6 +5,7 @@ import { ApiError } from "../../../api";
 import { useTheme, type Theme } from "../../../theme";
 import type { CollectContext, CollectResult, HostedFieldsProps, FieldsHandle } from "./hosted";
 import type { ProcessorConfig } from "./processor";
+import { lastKnownFeatures } from "../../../features/flags";
 
 /**
  * Stripe's own card fields (its Payment Element) for every Stayblz card form (registered in hosted.ts).
@@ -216,7 +217,7 @@ const fontsHere = (): CustomFontSource[] =>
     : [];
 
 function elementOptions(): StripePaymentElementOptions {
-  const walletsOn = typeof sessionStorage !== "undefined" && sessionStorage.getItem("stayblz.features.last")?.includes('"billingPlans":true');
+  const walletsOn = lastKnownFeatures()?.billingPlans === true;
   return {
     layout: "tabs",
     fields: { billingDetails: { name: "never" } },
@@ -306,7 +307,7 @@ const StripeFields = forwardRef<FieldsHandle, HostedFieldsProps>(function Stripe
         const elements = stripe.elements({
           mode: "setup",
           currency: "usd",
-          allowedPaymentMethodTypes: ["card"],
+          ...(lastKnownFeatures()?.billingPlans ? { allowedPaymentMethodTypes: ["card", "us_bank_account"] } : { allowedPaymentMethodTypes: ["card"] }),
           // Lets a one-time payment ("pay") turn the card into an id without saving it.
           paymentMethodCreation: "manual",
           appearance: appearanceFor(holder.current, theme),

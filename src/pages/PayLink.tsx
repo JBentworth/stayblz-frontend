@@ -440,16 +440,23 @@ export default function PayLink({ standalone = false }: { standalone?: boolean }
           onCardComplete={() => void quoteHostedCard()}
         />
       )}
-      {user ? (
-        <label className="bl-switch">
-          <span>Save this payment method for next time</span>
-          <input type="checkbox" checked={saveMethod} onChange={(e) => setSaveMethod(e.target.checked)} />
-        </label>
-      ) : (
+      <label className="bl-switch">
+        <span>Save this payment method for next time</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={saveMethod}
+          onChange={(e) => {
+            setSaveMethod(e.target.checked);
+            if (e.target.checked && !user) window.location.assign(`/login?returnTo=${encodeURIComponent(`/pay/${token}`)}`);
+          }}
+        />
+      </label>
+      {!user && saveMethod ? (
         <p className="bl-hint">
-          <Link to={`/login?returnTo=${encodeURIComponent(`/pay/${token}`)}`}>Sign in</Link> to save this payment method for next time.
+          <Link to={`/login?returnTo=${encodeURIComponent(`/pay/${token}`)}`}>Sign in or create an account</Link> to keep this payment method.
         </p>
-      )}
+      ) : null}
       {error && <p className="bl-error" role="alert">{error}</p>}
       <button type="submit" className="btn btn-primary" disabled={busy || quoting}>
         {busy ? "Paying…" : quoting ? "Checking total…" : `Pay ${money(payTotal)}`}

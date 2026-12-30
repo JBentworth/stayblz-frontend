@@ -242,8 +242,9 @@ export default function PaymentMethods({ data, onChanged, notify }: { data: Over
           onClose={() => setAdding(false)}
           onAdded={() => {
             setAdding(false);
-            notify("Saved.");
+            notify("Saved. Autopay is ready to switch on below.");
             onChanged();
+            window.setTimeout(() => document.getElementById("autopay")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
           }}
         />
       )}
@@ -287,6 +288,7 @@ function AutopayRow({
             disabled={disabled || data.methods.length === 0}
             onChange={() => (current ? onOff() : onSave(methodId))}
           />
+          <span className="bl-switch-ui" aria-hidden="true" />
         </label>
       ) : null}
       {data.methods.length > 0 ? (

@@ -79,9 +79,9 @@ async function mock(page: Page, planStatus = status()) {
   });
 }
 
-async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string, fullPage = false) {
   await mkdir(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}`, fullPage: false, animations: "disabled" });
+  await page.screenshot({ path: `${SHOTS}/${name}`, fullPage, animations: "disabled" });
 }
 
 test("plan picker, usage meter, and payment methods at 1280 and 390", async ({ page }) => {
@@ -97,6 +97,7 @@ test("plan picker, usage meter, and payment methods at 1280 and 390", async ({ p
   await page.goto("/billing/methods");
   await expect(page.getByRole("heading", { name: "Payment methods" })).toBeVisible();
   await expect(page.getByText("Default", { exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /Autopay/ })).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
   await shot(page, "payment-methods-1280.png");
   await page.getByRole("button", { name: "Add a payment method" }).click();
@@ -112,8 +113,13 @@ test("plan picker, usage meter, and payment methods at 1280 and 390", async ({ p
   await page.goto("/billing/methods");
   await expect(page.getByRole("heading", { name: "Payment methods" })).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
-  await shot(page, "payment-methods-390.png");
+  await expect(page.getByText("Default", { exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: /Autopay/ })).toBeVisible();
+  await shot(page, "payment-methods-390.png", true);
   await page.getByRole("button", { name: "Add a payment method" }).click();
+  await expect(page.getByLabel("Name on the card")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save card" })).toBeVisible();
+  await page.getByRole("button", { name: "Save card" }).scrollIntoViewIfNeeded();
   await shot(page, "add-card-sheet-390.png");
 });
 
