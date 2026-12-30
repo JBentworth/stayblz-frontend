@@ -8,6 +8,18 @@ import {
   type PublicFactsAnswer,
 } from "./publicFacts";
 import type { PublicFactField } from "./publicFactsParse";
+import { parseFillReport } from "./horsePageFacts";
+import { horseCareerSummaryOn } from "../features/flags";
+import { community } from "../components/community/api";
+
+async function communityHorse(id: string): Promise<HorseDetail | null> {
+  try {
+    const body = await community.horse(id);
+    return body.horse;
+  } catch {
+    return null;
+  }
+}
 
 const ABOUT_NOTE = new Set<PublicFactField>(["breeder", "owner", "jockey", "careerRecord", "careerEarnings", "peakSpeedFigure"]);
 
@@ -23,9 +35,11 @@ import "./publicFacts.css";
 export default function PublicFactsFill({
   horse,
   onSaved,
+  onBusy,
 }: {
   horse: HorseDetail;
   onSaved: (horse: HorseDetail) => void;
+  onBusy?: (busy: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,6 +53,7 @@ export default function PublicFactsFill({
     answer && !answer.fields.length && !answer.records.length && !answer.raceHistory.length && !answer.referenceLinks.length && !answer.suggestedBio,
   );
   const panelRef = useRef<HTMLElement>(null);
+  const careerOn = horseCareerSummaryOn();
 
   useEffect(() => {
     if (!open) return;
@@ -49,17 +64,25 @@ export default function PublicFactsFill({
     if (busy) return;
     setOpen(true);
     setBusy(true);
+    onBusy?.(true);
     setError("");
     setNote("");
     try {
       const next = await loadPublicFacts(horse);
       setAnswer(next);
       setPicks(defaultPublicFactPicks(next, horse));
+      if (careerOn) {
+        const report = parseFillReport(next);
+        if (report.summary) setNote(report.summary);
+        const fresh = await communityHorse(horse.id);
+        if (fresh) onSaved(fresh);
+      }
     } catch (reason) {
       setAnswer(null);
       setError(publicFactsError(reason));
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   }
 
@@ -75,7 +98,16 @@ export default function PublicFactsFill({
         return;
       }
       onSaved(result.horse);
-      setNote(result.pending ? "Sent to the other owners. It shows once one of them accepts it." : "Selected public info was saved.");
+      let summary = result.pending ? "Sent to the other owners. It shows once one of them accepts it." : "Selected public info was saved.";
+      if (careerOn) {
+        const report = parseFillReport(answer);
+        if (report.summary) summary = report.summary;
+        else if (answer.fillSummary) summary = answer.fillSummary;
+        else if (result.saved) summary = `Filled ${result.saved} field${result.saved === 1 ? "" : "s"} from public info.`;
+        const fresh = await communityHorse(horse.id);
+        if (fresh) onSaved(fresh);
+      }
+      setNote(summary);
       setOpen(false);
       setAnswer(null);
     } catch (reason) {
@@ -94,7 +126,10 @@ export default function PublicFactsFill({
       <button type="button" className="cm-btn pf-open" onClick={() => void lookup()} disabled={busy}>
         {busy ? "Looking up public info…" : "Fill from public info"}
       </button>
-      {note && !open ? <p className="pf-note" role="status">{note}</p> : null}
+      {note && !open ? <p className="pf-note hc-fill-summary" role="status">{note}</p> : null}
+      {careerOn && answer && !empty && (answer.reason || answer.liveWebNote) ? (
+        <p className="pf-note" role="status">{answer.reason || answer.liveWebNote}</p>
+      ) : null}
       {open ? (
         <section ref={panelRef} className="pf-panel gx-glass" aria-labelledby="pf-fill-title">
           <div className="pf-head">
@@ -106,8 +141,20 @@ export default function PublicFactsFill({
           {error ? <p className="pf-error" role="alert">{error}</p> : null}
           {empty ? (
             <div className="pf-empty">
-              <p>No public records match {horse.name} yet.</p>
-              <p>Stayblz looks at stored race, sale, and pedigree pages. Add the details yourself, or try again after a public page is on file.</p>
+              {careerOn ? (
+                <>
+                  <p>{answer?.reason || answer?.liveWebNote || (answer?.liveWebSkipped ? "The live web lookup was skipped." : `Stayblz could not fill ${horse.name} from public info.`)}</p>
+                  <p>Add the details yourself, or try the lookup again.</p>
+                  <button type="button" className="cm-btn" onClick={() => void lookup()}>
+                    Try again
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>No public records match {horse.name} yet.</p>
+                  <p>Stayblz looks at stored race, sale, and pedigree pages. Add the details yourself, or try again after a public page is on file.</p>
+                </>
+              )}
             </div>
           ) : null}
           {answer && !empty ? (

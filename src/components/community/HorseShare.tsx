@@ -20,6 +20,8 @@ import {
   type Post,
 } from "./api";
 import { Avatar, FollowButton, Icon, StatusBadge } from "./ui";
+import { careerView, honestStatLabels } from "../../horses/careerSummary";
+import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { usDistance } from "../stayblz-data/usDistance";
 
@@ -256,9 +258,15 @@ export function HorseViewer({
 }
 
 export function HorseInfo({ horse }: { horse: HorseDetail }) {
+  const flags = useFeatures();
+  const careerOn = horseCareerSummaryOn(flags);
+  const career = careerView(horse, careerOn);
+  const labels = honestStatLabels(career);
   const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const s = horse.stats;
-  const winRate = s.starts ? Math.round((s.wins / s.starts) * 100) : 0;
+  const startsForRate = careerOn ? career.figures.starts : s.starts;
+  const winsForRate = careerOn ? career.figures.wins : s.wins;
+  const winRate = startsForRate ? Math.round(((winsForRate ?? 0) / startsForRate) * 100) : 0;
   const facts = (
     [
       ["Breed", horse.breed],
@@ -283,10 +291,10 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       </header>
 
       <dl className="cm-hv-stats">
-        <div><dt>Starts</dt><dd>{s.starts}</dd></div>
-        <div><dt>W-P-S</dt><dd>{s.wins}-{s.places}-{s.shows}</dd></div>
-        <div><dt>Win rate</dt><dd>{s.starts ? `${winRate}%` : "—"}</dd></div>
-        <div><dt>Earnings</dt><dd className={s.earningsCents === null ? "is-hidden" : undefined}>{money(s.earningsCents, true)}</dd></div>
+        <div><dt>Starts</dt><dd>{careerOn ? labels.starts : s.starts}</dd></div>
+        <div><dt>W-P-S</dt><dd>{careerOn ? labels.record : `${s.wins}-${s.places}-${s.shows}`}</dd></div>
+        <div><dt>Win rate</dt><dd>{startsForRate ? `${winRate}%` : "—"}</dd></div>
+        <div><dt>Earnings</dt><dd className={!careerOn && s.earningsCents === null ? "is-hidden" : undefined}>{careerOn ? labels.earnings : money(s.earningsCents, true)}</dd></div>
       </dl>
 
       {!horse.owner.me && (
