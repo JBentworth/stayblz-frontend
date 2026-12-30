@@ -140,6 +140,10 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.getByText("————")).toHaveCount(0);
     if (width < 768) {
       await expect(dialog.locator(".sd-rate-cards").first()).toBeVisible();
+      await expect(dialog.locator(".sd-rate-figures").first()).toContainText("1 start");
+      await expect(dialog.locator(".sd-rate-figures").first()).toContainText("1 win");
+      await expect(dialog.getByText("1 starts")).toHaveCount(0);
+      await expect(dialog.getByText("1 wins")).toHaveCount(0);
       await expect(dialog.locator(".sd-rate-table").first()).toBeHidden();
       const split = await dialog.locator(".sd-rate-name, .sd-rate-figures span").evaluateAll((nodes) =>
         nodes.some((node) => node.scrollWidth > node.clientWidth + 1),

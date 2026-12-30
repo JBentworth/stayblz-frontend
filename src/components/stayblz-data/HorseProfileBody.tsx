@@ -20,7 +20,7 @@ import { displayDistance, displaySex, formatSales, registeredPedigreeName, resol
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
-import { Table, clock } from "./formfavUi";
+import { Table, clock, countWord } from "./formfavUi";
 import { morningLineLabel } from "./runnerSheet";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
 import HorseCatalogLink from "../../share/HorseCatalogLink";
@@ -189,7 +189,7 @@ export default function HorseProfileBody({
             </p>
           ) : (
             <p className="hp-facts">
-              Last 30 days in the US &amp; Canada: {horse.starts} starts · {horse.wins} wins · {horse.places} top 3
+              Last 30 days in the US &amp; Canada: {countWord(horse.starts, "start", "starts")} · {countWord(horse.wins, "win", "wins")} · {horse.places} top 3
             </p>
           )
         ) : null}

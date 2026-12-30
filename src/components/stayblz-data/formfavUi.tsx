@@ -61,6 +61,8 @@ export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedA
 
 export const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`);
 export const n = (v: unknown) => (typeof v === "number" ? v.toLocaleString() : "—");
+/** Singular only for exactly 1. Zero and 2 or more stay plural. */
+export const countWord = (count: unknown, one: string, many: string) => `${n(count)} ${count === 1 ? one : many}`;
 export const text = (v: unknown) => (typeof v === "string" && v ? v : "—");
 export const label = (v: string | null | undefined) =>
   v
@@ -146,7 +148,7 @@ export function Bar({ value }: { value: number | null }) {
   );
 }
 
-export type RateSplitRow = { key: string; name: ReactNode; cells: ReactNode[] };
+export type RateSplitRow = { key: string; name: ReactNode; cells: ReactNode[]; counts?: [unknown, unknown] };
 
 /** Phone cards for a starts/wins/win/place split. From 768px the same rows stay a table. */
 export function RateSplit({
@@ -166,8 +168,8 @@ export function RateSplit({
           <li key={row.key} className="sd-rate-card">
             <p className="sd-rate-name">{row.name}</p>
             <p className="sd-rate-figures">
-              <span>{row.cells[0]} starts</span>
-              <span>{row.cells[1]} wins</span>
+              <span>{countWord(row.counts?.[0], "start", "starts")}</span>
+              <span>{countWord(row.counts?.[1], "win", "wins")}</span>
               <span>{row.cells[2]} win</span>
               <span>{row.cells[3]} place</span>
             </p>

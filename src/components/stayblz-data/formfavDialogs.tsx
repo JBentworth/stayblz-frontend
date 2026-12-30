@@ -6,7 +6,7 @@ import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode,
 import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, RateSplit, Table, clock, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -660,7 +660,7 @@ export type SheetCareer = { starts: number; wins: number; seconds: number; third
 
 function careerBits(starts: number, wins: number, seconds: number, thirds: number, winRate: number | null, placeRate: number | null) {
   return [
-    `${n(starts)} ${starts === 1 ? "start" : "starts"}`,
+    countWord(starts, "start", "starts"),
     `${wins}-${seconds}-${thirds}`,
     winRate == null ? "" : `${pct(winRate)} win`,
     placeRate == null ? "" : `${pct(placeRate)} place`,
@@ -701,7 +701,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
                   sheetCareer.starts ? sheetTop3 / sheetCareer.starts : null,
                 )
               : [
-                  `${n(c.totalStarts)} ${c.totalStarts === 1 ? "start" : "starts"}`,
+                  countWord(c.totalStarts, "start", "starts"),
                   typeof c.wins === "number" && typeof c.seconds === "number" && typeof c.thirds === "number" ? `${c.wins}-${c.seconds}-${c.thirds}` : "",
                   `${pct(c.winRate as number | null)} win`,
                   `${pct(c.placeRate as number | null)} place`,
@@ -712,7 +712,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
             .join(" · ")}
         </p>
         {useSheet && formStarts != null && sheetCareer && formStarts < sheetCareer.starts ? (
-          <p className="sd-muted">Distance and track splits below cover {formStarts} {formStarts === 1 ? "start" : "starts"} from Stayblz Racing Data.</p>
+          <p className="sd-muted">Distance and track splits below cover {countWord(formStarts, "start", "starts")} from Stayblz Racing Data.</p>
         ) : null}
       </header>
       <Facts
@@ -733,6 +733,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           key: `${d.distanceMeters}-${i}`,
           name: typeof d.distanceMeters === "number" ? fromMetres(d.distanceMeters) || "—" : "—",
           cells: rateCols(d),
+          counts: [d.totalStarts, d.wins],
         }))}
         empty="Not enough data."
       />
@@ -741,7 +742,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           <h3>Tracks</h3>
           <RateSplit
             label="Track"
-            rows={data.venues.map((v, i) => ({ key: `${v.venue}-${i}`, name: text(v.venue), cells: rateCols(v) }))}
+            rows={data.venues.map((v, i) => ({ key: `${v.venue}-${i}`, name: text(v.venue), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}
@@ -750,7 +751,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           <h3>Track conditions</h3>
           <RateSplit
             label="Condition"
-            rows={data.conditions.map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v) }))}
+            rows={data.conditions.map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}
@@ -759,7 +760,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           <h3>Jockeys</h3>
           <RateSplit
             label="Jockey"
-            rows={data.jockeys.map((v, i) => ({ key: `${v.jockeyName}-${i}`, name: text(v.jockeyName), cells: rateCols(v) }))}
+            rows={data.jockeys.map((v, i) => ({ key: `${v.jockeyName}-${i}`, name: text(v.jockeyName), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}
