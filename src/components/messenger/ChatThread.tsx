@@ -333,6 +333,11 @@ export default function ChatThread({
       setReply(null);
       setEditing({ id: m.id, body: m.body });
     } else if (action === "unsend") void askUnsend(m);
+    else if (action === "report") {
+      void import("../../api").then(({ api }) =>
+        api.post("/api/reports", { targetType: "message", targetId: m.id, reason: "other", note: "" }).catch(() => undefined),
+      );
+    }
   }
 
   /**

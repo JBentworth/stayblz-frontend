@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import SectionNav from "../../components/SectionNav";
 import { useAuth } from "../../auth";
 import { roleLabel } from "../../components/account/roles";
+import { useFeatures } from "../../features/flags";
 import "../../components/account/account.css";
 
 const links = [
@@ -15,6 +16,8 @@ const links = [
 /** Shared heading and section bar for the three account pages. */
 export default function AccountHeader({ title, intro }: { title: string; intro: string }) {
   const { user } = useAuth();
+  const flags = useFeatures();
+  const deleteTo = flags.accountDeletion ? "/account/delete" : "/delete-account";
   return (
     <>
       <header className="page-head">
@@ -34,7 +37,7 @@ export default function AccountHeader({ title, intro }: { title: string; intro: 
         <Link to="/support">Support</Link>
         <Link to="/terms">Terms of Service</Link>
         <Link to="/privacy">Privacy Notice</Link>
-        <Link to="/delete-account">Delete account</Link>
+        <Link to={deleteTo}>Delete account</Link>
       </p>
     </>
   );
