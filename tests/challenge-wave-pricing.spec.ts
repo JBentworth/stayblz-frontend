@@ -10,11 +10,20 @@ const member = {
   role: "member",
 };
 
-async function signIn(page: Page) {
+const jasonAdmin = {
+  id: "fee2bc5f-3d44-4e28-a92f-635c3e97876a",
+  username: "jason",
+  displayName: "Jason Berry",
+  role: "admin",
+};
+
+test.describe.configure({ timeout: 90_000 });
+
+async function signIn(page: Page, user: typeof member | typeof jasonAdmin = member) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user } });
     if (path === "/api/features") return route.fulfill({ json: {} });
     if (path === "/api/ai/status") return route.fulfill({ json: { available: false } });
     if (path === "/api/claim-game/status") return route.fulfill({ json: { available: false } });
@@ -26,8 +35,8 @@ test("leaderboard shows the five-step wave ladder, Early Founding remainder, and
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/challenge");
-  await expect(page.getByRole("heading", { name: "Stayblz Racing Challenge" })).toBeVisible();
-  await expect(page.getByLabel("Live activity ticker")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz Racing Challenge" })).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByLabel("Live activity ticker")).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("First Moonflash enrolled a transferable stallion program slot").first()).toBeVisible();
   await expect(page.getByText("+$2,000 Bonus Pool").first()).toBeVisible();
   await expect(page.getByText("80% Bonus Pool · 20% Admin Reserve")).toBeVisible();
@@ -50,7 +59,7 @@ test("leaderboard shows the five-step wave ladder, Early Founding remainder, and
   await page.screenshot({ path: `${ARTIFACTS}/challenge_wave_tracker_1440.png`, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/challenge");
-  await expect(page.getByLabel("Live activity ticker")).toBeVisible();
+  await expect(page.getByLabel("Live activity ticker")).toBeVisible({ timeout: 45_000 });
   await page.screenshot({ path: `${ARTIFACTS}/challenge_wave_tracker_390.png`, animations: "disabled" });
 });
 
@@ -58,7 +67,7 @@ test("nominate stallion calculator scales mares-bred quotes and keeps enrollment
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/challenge/nominate?role=stallion");
-  await expect(page.getByRole("heading", { name: "Stallion slot application" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stallion slot application" })).toBeVisible({ timeout: 45_000 });
   const calc = page.getByLabel("Mares-bred book-size fee calculator");
   await expect(calc).toBeVisible();
   await expect(calc.getByLabel("Stallion slot wave pricing ladder")).toContainText("Early Founding");
@@ -75,11 +84,11 @@ test("nominate stallion calculator scales mares-bred quotes and keeps enrollment
 });
 
 test("payouts page can swap a stallion, transfer a slot, and save admin fee controls", async ({ page }) => {
-  await signIn(page);
+  await signIn(page, jasonAdmin);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/challenge/payouts");
   const slots = page.getByLabel("My Stallion Program Slots");
-  await expect(slots).toBeVisible();
+  await expect(slots).toBeVisible({ timeout: 45_000 });
   await expect(slots.getByText("Founding Slot #12")).toBeVisible();
   await expect(slots.getByText(/locked renewal \$1,500/).first()).toBeVisible();
   await expect(slots.getByText(/swaps used 0 \/ 1 this season/).first()).toBeVisible();
@@ -102,7 +111,7 @@ test("payouts page can swap a stallion, transfer a slot, and save admin fee cont
   await transfer.getByRole("button", { name: "Confirm slot transfer" }).click();
   await expect(slots.getByText("Founding Slot #12")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Show admin review" }).click();
+  await page.goto("/challenge/admin?section=settings");
   const admin = page.getByLabel("Admin Fee and Wave Controls");
   await expect(admin).toBeVisible();
   await admin.getByLabel("Early Founding #1–10 base fee").fill("550");

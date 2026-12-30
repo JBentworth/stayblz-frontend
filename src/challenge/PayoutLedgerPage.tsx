@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import ChallengeSubnav from "./ChallengeSubnav";
 import { useAuth } from "../auth";
-import { canUse } from "../components/account/roles";
+import { canOpenChallengeAdmin } from "./adminAccess";
 import { fetchChallengeConfig, fetchMySlots, fetchNominationCatalog, fetchPayoutLedger, isAbortError } from "./api";
 import { foundingStallionSlots, stallionsAreUncapped } from "./foundingSlots";
 import { poolSplitCopy } from "./poolSplit";
-import AdminFeeControls from "./AdminFeeControls";
-import AdminVerificationReview from "./AdminVerificationReview";
-import AdminW9Review from "./AdminW9Review";
 import MyStallionSlots from "./MyStallionSlots";
 import { challengeUsesMock } from "./config";
 import { moneyExact, ordinal } from "./format";
@@ -28,8 +26,8 @@ function cardOwnership(statuses: OwnershipStatus[]): OwnershipStatus {
 
 export default function PayoutLedgerPage() {
   const { user } = useAuth();
-  const isAdmin = canUse(user, "admin");
   const mockMode = challengeUsesMock();
+  const adminConsole = canOpenChallengeAdmin(user);
   const [ledger, setLedger] = useState<PayoutLedger | null>(null);
   const [catalog, setCatalog] = useState<NominationCatalog | null>(null);
   const [config, setConfig] = useState<ChallengeConfig | null>(null);
@@ -38,10 +36,7 @@ export default function PayoutLedgerPage() {
   const [showTrainer, setShowTrainer] = useState(false);
   const [showJockey, setShowJockey] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-
-  const adminVisible = isAdmin || (mockMode && showAdmin);
 
   const reload = () => setReloadKey((value) => value + 1);
 
@@ -119,10 +114,10 @@ export default function PayoutLedgerPage() {
           <button type="button" className="sq-primary" onClick={() => setVerifyOpen(true)}>
             Verify ownership / role
           </button>
-          {mockMode && !isAdmin ? (
-            <button type="button" className={`sq-choice${showAdmin ? " is-on" : ""}`} onClick={() => setShowAdmin((value) => !value)}>
-              {showAdmin ? "Hide admin review" : "Show admin review"}
-            </button>
+          {adminConsole ? (
+            <Link className="sq-choice" to="/challenge/admin">
+              Challenge admin
+            </Link>
           ) : null}
         </div>
       </header>
@@ -201,14 +196,6 @@ export default function PayoutLedgerPage() {
           </ol>
         </div>
       ) : null}
-      {adminVisible ? (
-        <div className="sq-payout-admin">
-          <AdminFeeControls onSaved={reload} />
-          <AdminVerificationReview onReviewed={reload} />
-          <AdminW9Review onReviewed={reload} />
-        </div>
-      ) : null}
-
       <OwnershipVerifyPanel
         open={verifyOpen}
         ledger={ledger}

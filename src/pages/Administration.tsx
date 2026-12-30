@@ -9,6 +9,7 @@ import ClaimsQueue, { EvidenceQueue, TransfersQueue } from "../care/ClaimsQueue"
 import BreedingAgentQueue from "../components/stallions/BreedingAgentQueue";
 import { useFeatures } from "../features/flags";
 import AccountsPanel, { type AccountRow } from "./admin/AccountsPanel";
+import { canOpenChallengeAdmin } from "../challenge/adminAccess";
 
 type Load<T> = { data: T | null; loading: boolean; error: string };
 type StableRow = { id: string; name: string; created_at: string };
@@ -103,6 +104,16 @@ export default function Administration() {
         {flags.transfers && <TransfersQueue />}
         {(flags.breedConfirmation || flags.registryFilings) && <EvidenceQueue />}
       </div>
+
+      {canOpenChallengeAdmin(user) && (
+        <section className="panel team-card" aria-labelledby="admin-challenge">
+          <h2 id="admin-challenge">Racing Challenge</h2>
+          <p>Program settings, slots, nominations, verification, results sync, and payouts for the Supreme Q Racing Challenge.</p>
+          <Link className="btn btn-primary" to="/challenge/admin">
+            Open Challenge admin
+          </Link>
+        </section>
+      )}
 
       {flags.nominationsCalendar && (
         <section className="panel team-card" aria-labelledby="admin-nominations">

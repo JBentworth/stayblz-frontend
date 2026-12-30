@@ -1,3 +1,9 @@
+# Racing Challenge admin console
+
+Before merge, main was `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`. After a squash-merge, `git revert <squash-sha>` removes `/challenge/admin` and puts Admin Fee & Wave Controls, Admin verification review, and Admin W-9 review back on `/challenge/payouts`. No production schema change. Stripe stays test mode only.
+
+Rollback SHA: `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`.
+
 # Catalog paywall unlock card
 
 A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.
@@ -15,6 +21,7 @@ Before merge, main was 288e62d0. After a squash-merge, git revert <squash-sha> r
 Rollback SHA: 288e62d0.
 
 # Barn team layout and workspace switch
+
 
 Before merge, main was `23323e61fe13ee9a29d10c9c3afa1582a0a36a16`. After a squash-merge, `git revert <squash-sha>` restores the translucent sticky header, the previous footer padding, the bare Barn team member and invitation rows, the single Horses nav item, and the Personal switch that bounced back to the barn on `/inventory`. Invitation create/revoke and the members API are unchanged.
 

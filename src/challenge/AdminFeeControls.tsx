@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchChallengeConfig, isAbortError, patchAdminFeeConfig } from "./api";
-import type { AdminFeeConfigPatch, ChallengeConfig } from "./types";
+import type { AdminFeeConfigPatch, ChallengeBreed, ChallengeConfig } from "./types";
 
 const FIELDS: Array<{ key: keyof AdminFeeConfigPatch; label: string; step?: string }> = [
   { key: "earlyFoundingFee", label: "Early Founding #1–10 base fee" },
@@ -38,7 +38,7 @@ function valuesFrom(config: ChallengeConfig): Record<string, string> {
   };
 }
 
-export default function AdminFeeControls({ onSaved }: { onSaved?: () => void }) {
+export default function AdminFeeControls({ onSaved, breed }: { onSaved?: () => void; breed?: ChallengeBreed }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -46,7 +46,7 @@ export default function AdminFeeControls({ onSaved }: { onSaved?: () => void }) 
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchChallengeConfig(controller.signal)
+    fetchChallengeConfig(controller.signal, breed)
       .then((config) => {
         if (!controller.signal.aborted) setValues(valuesFrom(config));
       })
@@ -55,7 +55,7 @@ export default function AdminFeeControls({ onSaved }: { onSaved?: () => void }) 
         setError(reason instanceof Error ? reason.message : "Fee controls could not be loaded.");
       });
     return () => controller.abort();
-  }, []);
+  }, [breed]);
 
   const save = async () => {
     setBusy(true);
@@ -78,7 +78,7 @@ export default function AdminFeeControls({ onSaved }: { onSaved?: () => void }) 
       return;
     }
     try {
-      const next = await patchAdminFeeConfig(patch);
+      const next = await patchAdminFeeConfig(patch, undefined, breed);
       setValues(valuesFrom(next));
       setSaved("Fee and wave controls saved.");
       onSaved?.();

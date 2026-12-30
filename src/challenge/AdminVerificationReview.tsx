@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { fetchAdminVerifications, isAbortError, reviewOwnershipVerification } from "./api";
 import { ownershipPill } from "./ownershipUi";
-import type { OwnershipVerification } from "./types";
+import type { ChallengeBreed, OwnershipVerification } from "./types";
 import { OWNERSHIP_ROLE_LABELS, PROOF_DOCUMENT_LABELS } from "./types";
 
-export default function AdminVerificationReview({ onReviewed }: { onReviewed: () => void }) {
+export default function AdminVerificationReview({ onReviewed, breed }: { onReviewed: () => void; breed?: ChallengeBreed }) {
   const [rows, setRows] = useState<OwnershipVerification[]>([]);
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -12,7 +12,7 @@ export default function AdminVerificationReview({ onReviewed }: { onReviewed: ()
   const [filter, setFilter] = useState<"pending_verification" | "verified" | "rejected">("pending_verification");
 
   const load = (signal?: AbortSignal) => {
-    fetchAdminVerifications(filter, signal)
+    fetchAdminVerifications(filter, signal, breed)
       .then((next) => {
         if (!signal?.aborted) setRows(next.verifications);
       })
@@ -27,7 +27,7 @@ export default function AdminVerificationReview({ onReviewed }: { onReviewed: ()
     setError("");
     load(controller.signal);
     return () => controller.abort();
-  }, [filter]);
+  }, [filter, breed]);
 
   const review = async (id: string, decision: "verified" | "rejected") => {
     const reviewNotes = (notes[id] ?? "").trim();

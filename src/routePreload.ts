@@ -7,6 +7,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "/stayblz-data": () => import("./pages/StayblzData"),
   "/claim-game": () => import("./claim-game/ClaimGamePage"),
   "/challenge": () => import("./challenge/LeaderboardPage"),
+  "/challenge/admin": () => import("./challenge/AdminConsolePage"),
   "/ai": () => import("./ai/AiPage"),
   "/account/horses": () => import("./pages/MyHorses"),
   "/marketplace": () => import("./pages/Marketplace"),
