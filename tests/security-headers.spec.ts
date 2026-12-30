@@ -40,8 +40,8 @@ test("every page is sent with the protective headers", () => {
   // for Apple Pay and Google Pay (Billing's card fields keep wallets off). Card numbers still stay inside Stripe's frame.
   expect(h["permissions-policy"]).toContain("camera=(self)");
   expect(h["permissions-policy"]).toContain('payment=(self "https://js.stripe.com" "https://*.stripe.com")');
-  // Stayblz talks to its own /api, Stripe for the catalog Payment Element, X's embed, Google Identity Services, and Plaid Link.
-  expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com https:\/\/syndication\.twitter\.com https:\/\/cdn\.syndication\.twimg\.com https:\/\/accounts\.google\.com\/gsi\/ https:\/\/cdn\.plaid\.com https:\/\/production\.plaid\.com https:\/\/sandbox\.plaid\.com(;|$)/);
+  // Stayblz talks to its own /api, Stripe for the catalog Payment Element, X's embed, Google Identity Services, Apple sign-in, and Plaid Link.
+  expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/api\.stripe\.com https:\/\/js\.stripe\.com https:\/\/syndication\.twitter\.com https:\/\/cdn\.syndication\.twimg\.com https:\/\/accounts\.google\.com\/gsi\/ https:\/\/appleid\.apple\.com https:\/\/cdn\.plaid\.com https:\/\/production\.plaid\.com https:\/\/sandbox\.plaid\.com(;|$)/);
   expect(h["content-security-policy"]).toContain("https://js.stripe.com");
   expect(h["content-security-policy"]).not.toMatch(/connect-src[^;]*\*/);
   // Stallion roster photos are rehosted on this project's public Storage bucket.
@@ -125,7 +125,7 @@ test("the API is reached only through the same-origin /api proxy", () => {
   // The framed share card is a function on this project. It is not proxied.
   expect(rewrite?.source).toBe("/api/((?!og/).*)");
   const spa = config().rewrites.find((r: { destination?: string }) => r.destination === "/index.html");
-  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|media/|pdf\\.worker\\.min\\.mjs).*)");
+  expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|media/|\\.well-known/|pdf\\.worker\\.min\\.mjs).*)");
 });
 
 function sourceFiles(dir: string): string[] {
