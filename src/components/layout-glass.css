@@ -317,9 +317,30 @@ html[data-theme="dark"] .gx-layer,
   min-height: var(--gx-header-h);
   padding: 0 12px 0 14px;
   border-radius: var(--gx-radius);
+  /* Opaque so page content and buttons cannot show through while scrolling. */
+  background: var(--gx-surface-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   transition: background-color 0.25s ease, box-shadow 0.25s ease;
 }
-.gx-header.is-scrolled { background: var(--gx-surface-strong); }
+.gx-header.gx-glass,
+.gx-header.gx-glass.is-scrolled {
+  background: var(--gx-surface-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.gx-header.is-scrolled { background: var(--gx-surface-solid); }
+/* Cover the sticky gap so scrolled buttons and text cannot show above the header. */
+.gx-header::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--gx-gap));
+  height: var(--gx-gap);
+  background: var(--gx-bg);
+  pointer-events: none;
+}
 /* Entries & Results: keep the sticky header above the page heading while Stats scrolls. */
 .gx-shell:has(.cm.sd) .gx-header,
 .gx-shell:has(.cm.sd) .gx-header.is-scrolled {
@@ -944,12 +965,35 @@ html[data-theme="dark"] .gx-layer,
   font-size: 0.9rem;
   font-weight: 600;
   text-align: left;
-  padding: 0 12px;
+  padding: 8px 12px;
   cursor: pointer;
 }
 .gx-stable-menu button[aria-selected="true"] { background: var(--gx-accent-soft); }
 .gx-stable-menu button:hover { background: var(--gx-hover); }
-.gx-stable-menu.gx-context-menu { z-index: 160; }
+.gx-stable-menu.gx-context-menu {
+  z-index: 220;
+  background: var(--gx-surface-solid, #ffffff);
+  border: 1px solid var(--gx-border-strong);
+  box-shadow: var(--gx-shadow-lg, 0 30px 60px -20px rgba(30, 41, 59, 0.28));
+}
+.gx-context-menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  white-space: normal;
+}
+.gx-context-check {
+  flex: none;
+  width: 1rem;
+  color: var(--gx-accent-text);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.gx-context-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
 .is-collapsed .gx-sidebar .gx-stable-switch { padding: 2px 0 6px; display: flex; justify-content: center; }
 .is-collapsed .gx-sidebar .gx-stable-full,
 .is-collapsed .gx-sidebar .gx-stable-kicker,
@@ -1156,13 +1200,17 @@ html[data-theme="dark"] .gx-layer,
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px 20px;
-  padding: 14px 20px;
+  /* Keep the last links clear of the Stayblz AI orb in the bottom-right corner. */
+  padding: 14px 80px 18px 20px;
   border-radius: 16px;
   font-size: 0.78rem;
   color: var(--gx-muted);
   box-shadow: inset 0 1px 0 var(--gx-highlight);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
-.gx-footer-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.gx-footer-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
 .gx-footer-brand b { color: var(--gx-text); letter-spacing: 0.2em; font-size: 0.74rem; }
 .gx-footer-brand em {
   font-style: normal;
@@ -1173,7 +1221,14 @@ html[data-theme="dark"] .gx-layer,
   color: var(--gx-warn);
   background: color-mix(in srgb, var(--gx-warn) 12%, transparent);
 }
-.gx-footer-links { display: flex; flex-wrap: wrap; gap: 4px; }
+.gx-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-end;
+}
 .gx-footer-links a {
   display: inline-flex;
   align-items: center;
@@ -1437,7 +1492,7 @@ html {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-    padding: 10px 12px 12px;
+    padding: 10px 72px 16px 12px;
     max-width: 100%;
   }
   .gx-footer-brand { flex: none; gap: 8px; }
@@ -1446,6 +1501,7 @@ html {
     width: 100%;
     flex-wrap: wrap;
     min-width: 0;
+    justify-content: flex-start;
   }
   .gx-footer-links a {
     min-height: 44px;
@@ -1568,6 +1624,18 @@ html {
 @media print {
   .gx-ambient, .gx-header, .gx-sidebar, .gx-tabbar, .gx-tabbar-safe, .gx-footer, .gx-progress { display: none !important; }
   .gx-shell { display: block; padding: 0; background: #fff; }
+}
+
+/* Third-party or debug tabs that dock to the viewport edge (Amplitude / AMPLI…). */
+[data-stayblz-hidden-widget="edge"],
+[id*="amplitude" i],
+[class*="amplitude" i],
+[id^="ampli" i],
+[class*="ampli-" i],
+iframe[src*="amplitude" i] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* ==========================================================================

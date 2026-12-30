@@ -104,7 +104,7 @@ test("regular users create a stable, manage horses, and lose write controls in m
   await expect(page.getByLabel("Active stable")).toHaveValue(stableId);
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Horses", exact: true })
+    .getByRole("link", { name: "Barn horses", exact: true })
     .click();
   await page.getByRole("button", { name: "Add horse", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add a horse" });
@@ -120,8 +120,8 @@ test("regular users create a stable, manage horses, and lose write controls in m
     return route.fulfill({ json: { items: [] } });
   });
   const menu = page.getByRole("navigation", { name: "Main" });
-  await menu.getByRole("button", { name: /Current stable/ }).click();
-  await page.getByRole("option", { name: "Other stable" }).click();
+  await menu.getByRole("button", { name: /Current context/ }).click();
+  await page.getByRole("option", { name: "Other stable", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Add horse", exact: true }),
   ).toHaveCount(0);
