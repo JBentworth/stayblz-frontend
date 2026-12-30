@@ -73,7 +73,7 @@ export type FoalingBillPreview = {
   cents: number;
 };
 
-export const MANY_UNBILLED_DAYS = 14;
+export const MANY_UNBILLED_DAYS = 45;
 
 export type FoalingBillResult = {
   billed: boolean;
@@ -315,8 +315,14 @@ export function settleToast(throughDate: string | null, leftoverDays: number, le
   return `Marked paid through ${fmtDay(throughDate)}. ${leftoverWords(leftoverDays, leftoverCents, money)}`;
 }
 
-export function coveredThroughLabel(stay: Pick<FoalingStay, "billedThrough">): string {
-  return stay.billedThrough ? `Paid through ${fmtDay(stay.billedThrough)}` : "";
+export function coveredThroughFieldLabel(
+  stay: Pick<FoalingStay, "billedThrough" | "settleFloor">,
+  canSettle: boolean,
+): "Paid through" | "Billed through" | "" {
+  if (!stay.billedThrough) return "";
+  if (!canSettle || stay.settleFloor === stay.billedThrough) return "Billed through";
+  if (!stay.settleFloor || stay.billedThrough > stay.settleFloor) return "Paid through";
+  return "Billed through";
 }
 
 export function defaultSettleDate(stay: Pick<FoalingStay, "arrivedOn" | "billedThrough" | "settleFloor">, today: string): string {

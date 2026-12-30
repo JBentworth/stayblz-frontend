@@ -404,10 +404,23 @@ const longStay = {
 };
 
 test("older backends hide already-paid controls", async ({ page }) => {
-  await mockFoaling(page, "owner", false, { stay: longStay });
+  await mockFoaling(page, "owner", false, { stay: { ...longStay, billedThrough: "2026-11-30" } });
   await page.goto("/workspace/reproduction?tab=foaling-billing");
   await expect(page.getByRole("heading", { name: "Grant Me a Wish" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Already paid through…" })).toHaveCount(0);
+  await expect(page.getByText("Billed through", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paid through", { exact: true })).toHaveCount(0);
+});
+
+test("a stay billed in Stayblz says billed through, not paid through", async ({ page }) => {
+  await mockFoaling(page, "owner", false, {
+    canSettle: true,
+    stay: { ...longStay, billedThrough: "2026-11-30", settleFloor: "2026-11-30", unbilledDays: 29, unbilledBoardCents: 43500 },
+  });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("heading", { name: "Grant Me a Wish" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Billed through", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paid through", { exact: true })).toHaveCount(0);
 });
 
 test("staff can mark outside payments as already paid through a date", async ({ page }) => {
@@ -430,6 +443,18 @@ test("staff can mark outside payments as already paid through a date", async ({ 
   });
   await expect(page.getByText(/Marked paid through/)).toBeVisible();
   await expect(page.getByText("Paid through", { exact: true })).toBeVisible();
+});
+
+test("bill sheet hides the already-paid prompt for a normal monthly balance", async ({ page }) => {
+  await mockFoaling(page, "owner", false, {
+    canSettle: true,
+    stay: { ...longStay, unbilledDays: 30, unbilledBoardCents: 45000 },
+  });
+  await page.goto("/workspace/reproduction?tab=foaling-billing");
+  await expect(page.getByRole("button", { name: "Bill Days" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Bill Days" }).click();
+  const bill = page.getByRole("dialog", { name: "Bill days for Grant Me a Wish" });
+  await expect(bill.getByRole("button", { name: "Already paid through…" })).toHaveCount(0);
 });
 
 test("bill sheet offers already paid when many days are unbilled, and can bill through last month", async ({ page }) => {

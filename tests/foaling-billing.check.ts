@@ -11,6 +11,7 @@ import {
   inclusiveFoalingDays,
   leftoverAfterPaidThrough,
   parseOverview,
+  coveredThroughFieldLabel,
   settleDateError,
   settlePreviewText,
   settleQuickPicks,
@@ -81,6 +82,10 @@ test("overview canSettle and settleFloor parse from the backend", () => {
   assert.equal(overview.canSettle, true);
   assert.equal(overview.stays[0]?.billedThrough, "2026-11-30");
   assert.equal(overview.stays[0]?.settleFloor, "2026-10-31");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: "2026-10-31" }, true), "Paid through");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: "2026-11-30" }, true), "Billed through");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: null }, true), "Paid through");
+  assert.equal(coveredThroughFieldLabel({ billedThrough: "2026-11-30", settleFloor: null }, false), "Billed through");
 });
 
 test("paid-through preview uses inclusive days and plain words", () => {

@@ -16,6 +16,7 @@ import {
   chargeStatusLabel,
   checkInMaresFrom,
   centsToDollarInput,
+  coveredThroughFieldLabel,
   defaultSettleDate,
   departToast,
   dollarsToCents,
@@ -223,7 +224,9 @@ export default function FoalingBilling({
                     <div><dt>Location</dt><dd>{stay.locationName || FOALING_LOCATION_DEFAULT}</dd></div>
                     <div><dt>Arrived</dt><dd>{showDay(stay.arrivedOn)}</dd></div>
                     <div><dt>Daily rate</dt><dd>{foalingMoney(stay.dayRateCents)}/day</dd></div>
-                    {stay.billedThrough ? <div><dt>Paid through</dt><dd>{showDay(stay.billedThrough)}</dd></div> : null}
+                    {coveredThroughFieldLabel(stay, canSettle) ? (
+                      <div><dt>{coveredThroughFieldLabel(stay, canSettle)}</dt><dd>{showDay(stay.billedThrough)}</dd></div>
+                    ) : null}
                   </dl>
                   {stay.notes ? <p className="fb-note">{stay.notes}</p> : null}
                   <div className="fb-actions">
@@ -881,13 +884,14 @@ function SettleSheet({
   const problem = settleDateError(stay, throughDate, today);
   const preview = !problem ? settlePreviewText(stay, throughDate, today, foalingMoney) : "";
   const canClear = !!stay.billedThrough && !stay.settleFloor;
+  const coveredLabel = coveredThroughFieldLabel(stay, true);
 
   return (
     <ReproSheet title={`Already paid through for ${stay.horseName}`} onClose={onClose}>
       <p className="fb-help">
         Use this when her owner already paid outside Stayblz. Stayblz will mark those days paid and will not create a charge.
       </p>
-      {stay.billedThrough ? <p className="rp-muted">Currently paid through {showDay(stay.billedThrough)}.</p> : null}
+      {coveredLabel ? <p className="rp-muted">Currently {coveredLabel.toLowerCase()} {showDay(stay.billedThrough)}.</p> : null}
       {stay.settleFloor ? (
         <p className="rp-muted">Days already billed in Stayblz go through {showDay(stay.settleFloor)}. The date can't go before that.</p>
       ) : null}
@@ -954,7 +958,7 @@ function BillSheet({
   const [error, setError] = useState("");
   const preview = billPreviewThrough(stay, throughDate, today);
   const dayWord = preview.days === 1 ? "1 day" : `${preview.days} days`;
-  const manyDays = stay.unbilledDays >= MANY_UNBILLED_DAYS;
+  const manyDays = stay.unbilledDays > MANY_UNBILLED_DAYS;
 
   return (
     <ReproSheet title={`Bill days for ${stay.horseName}`} onClose={onClose}>
