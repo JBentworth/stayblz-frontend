@@ -13,6 +13,7 @@ import {
   mockTransferSlot,
 } from "./mockWave";
 import { mockMySignatures, mockSubmitSignature } from "./mockSignatures";
+import { toLiveChallengeSignatureBody } from "./signatureLive";
 import { mockAdminVerifications, mockMyVerifications, mockReviewVerification, mockSubmitVerification } from "./mockVerification";
 import { mockAdminW9, mockMyW9, mockReviewW9, mockSubmitW9 } from "./mockW9";
 import { mockPoolShouldFail, mockPoolShouldHang } from "./mockSeason";
@@ -473,7 +474,9 @@ export async function submitChallengeSignature(
   body: ChallengeSignatureSubmitRequest,
   signal?: AbortSignal,
 ): Promise<ChallengeSignature> {
-  const payload = challengeUsesMock() ? mockSubmitSignature(body) : await writeLive("/api/challenge/signatures", body, signal);
+  const payload = challengeUsesMock()
+    ? mockSubmitSignature(body)
+    : await writeLive("/api/challenge/signatures", toLiveChallengeSignatureBody(body), signal);
   const signature = parseChallengeSignatureResult(payload);
   if (!signature) throw new Error("The electronic signature could not be saved.");
   return signature;
