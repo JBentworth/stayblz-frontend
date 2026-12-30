@@ -79,18 +79,14 @@ test("alert settings shows category toggles, quiet hours, and the SMS opt-in", a
   await mock(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/settings/notifications");
-  await expect(page.getByRole("heading", { name: "Alert settings" })).toBeVisible({ timeout: 15000 });
+  await expect(page).toHaveURL(/\/account\/notifications/);
+  await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText("Live racing")).toBeVisible();
   await expect(page.getByText("Your week on Stayblz")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Text message" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Mobile number" })).toBeEnabled();
-  await expect(page.getByRole("checkbox", { name: /I agree to receive Stayblz alert texts/ })).not.toBeChecked();
-  await expect(page.getByText(/HELP for help/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Privacy Policy" }).first()).toHaveAttribute("href", "/privacy");
-  await expect(page.getByRole("link", { name: "Terms of Service" }).first()).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("heading", { name: "Text message" })).toHaveCount(0);
   await expect(page.getByRole("switch", { name: "Live racing" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("switch", { name: "Email" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("button", { name: "Turn on alerts" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Push" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
@@ -120,8 +116,8 @@ test("Maybe later closes the prompt, and a denied permission does not ask again"
   await page.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Want an alert when Daybreak runs?" })).toHaveCount(0);
   await page.goto("/settings/notifications");
-  await expect(page.getByText("How to turn on alerts")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Turn on alerts" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Push" })).toHaveAttribute("aria-checked", "false");
 });
 
 test("push-first sheet keeps push primary and the registered horse name", async ({ page }) => {

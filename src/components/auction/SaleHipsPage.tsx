@@ -198,6 +198,7 @@ export default function SaleHipsPage() {
           catalogHydrating={catalogHydrating}
           onNeedCatalog={needCatalog}
           initialQuery={q}
+          initialHipId={params.get("hip") ?? ""}
           onQueryChange={(next) => {
             setParams((current) => {
               const copy = new URLSearchParams(current);

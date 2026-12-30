@@ -97,12 +97,16 @@ tr:has(.gx-towel) { min-height: 44px; }
   --gx-highlight: rgba(255, 255, 255, 0.9);
   --gx-text: #0b1324;
   --gx-text-2: #334155;
-  --gx-muted: #64748b;
+  --gx-muted: #5b6b80;
   --gx-accent: #0d9f74;
   --gx-accent-2: #3b6cf6;
   --gx-accent-3: #8b5cf6;
   --gx-accent-ink: #ffffff;
   --gx-accent-soft: rgba(13, 159, 116, 0.12);
+  /* The accents as small text: the same teal and blue, one step deeper on the
+     light theme so labels and links stay readable on frosted white (about 5:1). */
+  --gx-accent-text: #0b7d5c;
+  --gx-accent-2-text: #2b57d9;
   --gx-danger: #e11d48;
   --gx-warn: #d97706;
   --gx-shadow: 0 10px 30px -12px rgba(30, 41, 59, 0.18), 0 2px 6px -2px rgba(30, 41, 59, 0.06);
@@ -144,6 +148,8 @@ html[data-theme="dark"] .gx-layer,
   --gx-accent-3: #d8b866;
   --gx-accent-ink: #062016;
   --gx-accent-soft: rgba(95, 227, 169, 0.14);
+  --gx-accent-text: #5fe3a9;
+  --gx-accent-2-text: #43c6c0;
   --gx-danger: #fb7185;
   --gx-warn: #f2c94c;
   --gx-shadow: 0 14px 40px -16px rgba(0, 12, 6, 0.75), 0 2px 8px -2px rgba(0, 12, 6, 0.45);
@@ -153,6 +159,23 @@ html[data-theme="dark"] .gx-layer,
   --gx-orb-c: rgba(216, 184, 102, 0.08);
   --gx-grid-line: rgba(220, 255, 235, 0.035);
   color-scheme: dark;
+}
+
+/* The older pages and shared parts (section bars, racing tables, reports) were
+   written with --ws-* colours that only the retired cream theme defined, so
+   inside the glass frame their hairlines vanished and active tabs got black
+   underlines. They take the glass colours here, in both themes. */
+.gx-shell,
+.gx-drawer,
+.gx-layer {
+  --ws-bg: var(--gx-bg-solid);
+  --ws-paper: var(--gx-surface-solid);
+  --ws-soft: var(--surface-2);
+  --ws-line: var(--gx-border-strong);
+  --ws-ink: var(--gx-text);
+  --ws-muted: var(--gx-muted);
+  --ws-green: var(--gold-ink);
+  --ws-gold: var(--gx-accent);
 }
 
 /* ---------- Shell grid ---------- */
@@ -294,9 +317,30 @@ html[data-theme="dark"] .gx-layer,
   min-height: var(--gx-header-h);
   padding: 0 12px 0 14px;
   border-radius: var(--gx-radius);
+  /* Opaque so page content and buttons cannot show through while scrolling. */
+  background: var(--gx-surface-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   transition: background-color 0.25s ease, box-shadow 0.25s ease;
 }
-.gx-header.is-scrolled { background: var(--gx-surface-strong); }
+.gx-header.gx-glass,
+.gx-header.gx-glass.is-scrolled {
+  background: var(--gx-surface-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.gx-header.is-scrolled { background: var(--gx-surface-solid); }
+/* Cover the sticky gap so scrolled buttons and text cannot show above the header. */
+.gx-header::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--gx-gap));
+  height: var(--gx-gap);
+  background: var(--gx-bg);
+  pointer-events: none;
+}
 /* Entries & Results: keep the sticky header above the page heading while Stats scrolls. */
 .gx-shell:has(.cm.sd) .gx-header,
 .gx-shell:has(.cm.sd) .gx-header.is-scrolled {
@@ -833,6 +877,13 @@ html[data-theme="dark"] .gx-layer,
 .gx-stable-select .st-glass-menu button[aria-selected="true"] {
   background: var(--gx-accent-soft);
 }
+.gx-context { padding: 4px 6px 10px; min-width: 0; }
+.gx-context-casual { display: flex; flex-direction: column; gap: 4px; }
+.gx-context-btn { width: 100%; }
+.gx-context-menu { display: flex; flex-direction: column; gap: 8px; }
+.gx-context-group { list-style: none; }
+.gx-context-group > ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.gx-context-menu .gx-stable-kicker { display: block; padding: 4px 10px 0; }
 .gx-stable-switch { padding: 4px 6px 8px; min-width: 0; }
 .gx-stable-full { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .gx-stable-kicker {
@@ -914,11 +965,35 @@ html[data-theme="dark"] .gx-layer,
   font-size: 0.9rem;
   font-weight: 600;
   text-align: left;
-  padding: 0 12px;
+  padding: 8px 12px;
   cursor: pointer;
 }
 .gx-stable-menu button[aria-selected="true"] { background: var(--gx-accent-soft); }
 .gx-stable-menu button:hover { background: var(--gx-hover); }
+.gx-stable-menu.gx-context-menu {
+  z-index: 220;
+  background: var(--gx-surface-solid, #ffffff);
+  border: 1px solid var(--gx-border-strong);
+  box-shadow: var(--gx-shadow-lg, 0 30px 60px -20px rgba(30, 41, 59, 0.28));
+}
+.gx-context-menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  white-space: normal;
+}
+.gx-context-check {
+  flex: none;
+  width: 1rem;
+  color: var(--gx-accent-text);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.gx-context-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
 .is-collapsed .gx-sidebar .gx-stable-switch { padding: 2px 0 6px; display: flex; justify-content: center; }
 .is-collapsed .gx-sidebar .gx-stable-full,
 .is-collapsed .gx-sidebar .gx-stable-kicker,
@@ -1125,13 +1200,17 @@ html[data-theme="dark"] .gx-layer,
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px 20px;
-  padding: 14px 20px;
+  /* Keep the last links clear of the Stayblz AI orb in the bottom-right corner. */
+  padding: 14px 80px 18px 20px;
   border-radius: 16px;
   font-size: 0.78rem;
   color: var(--gx-muted);
   box-shadow: inset 0 1px 0 var(--gx-highlight);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
-.gx-footer-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.gx-footer-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
 .gx-footer-brand b { color: var(--gx-text); letter-spacing: 0.2em; font-size: 0.74rem; }
 .gx-footer-brand em {
   font-style: normal;
@@ -1142,7 +1221,14 @@ html[data-theme="dark"] .gx-layer,
   color: var(--gx-warn);
   background: color-mix(in srgb, var(--gx-warn) 12%, transparent);
 }
-.gx-footer-links { display: flex; flex-wrap: wrap; gap: 4px; }
+.gx-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-end;
+}
 .gx-footer-links a {
   display: inline-flex;
   align-items: center;
@@ -1403,7 +1489,7 @@ html {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-    padding: 10px 12px 12px;
+    padding: 10px 72px 16px 12px;
     max-width: 100%;
   }
   .gx-footer-brand { flex: none; gap: 8px; }
@@ -1412,6 +1498,7 @@ html {
     width: 100%;
     flex-wrap: wrap;
     min-width: 0;
+    justify-content: flex-start;
   }
   .gx-footer-links a {
     min-height: 44px;
@@ -1534,6 +1621,18 @@ html {
 @media print {
   .gx-ambient, .gx-header, .gx-sidebar, .gx-tabbar, .gx-tabbar-safe, .gx-footer, .gx-progress { display: none !important; }
   .gx-shell { display: block; padding: 0; background: #fff; }
+}
+
+/* Third-party or debug tabs that dock to the viewport edge (Amplitude / AMPLI…). */
+[data-stayblz-hidden-widget="edge"],
+[id*="amplitude" i],
+[class*="amplitude" i],
+[id^="ampli" i],
+[class*="ampli-" i],
+iframe[src*="amplitude" i] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* ==========================================================================

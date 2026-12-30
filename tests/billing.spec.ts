@@ -81,7 +81,7 @@ test("Billing is in the Support menu; the old Subscription address opens Plans w
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Billing", exact: true }).click();
   await expect(page).toHaveURL(/\/billing$/);
-  await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My bills & plans", level: 1 })).toBeVisible();
   await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your plans" })).toBeVisible();
   await expect(page.getByText("STAYBLZ TV is free for every member.")).toBeVisible();
@@ -120,6 +120,7 @@ test("subscribe: a test card is turned into a token in the browser; the card num
   const dialog = page.getByRole("dialog", { name: "Subscribe to Stallion Showcase" });
   await expect(dialog.getByText(/then \$19\.00\/month on the same day each month until you cancel/)).toBeVisible();
   // A real-looking card that isn't a test card: refused here, nothing sent.
+  await dialog.getByRole("radio", { name: "Card", exact: true }).click();
   await dialog.getByLabel("Card number").fill("4111 1111 1111 1111");
   await dialog.getByLabel("Expiry").fill("1234");
   await dialog.getByLabel("Security code").fill("123");
@@ -235,6 +236,7 @@ test("pay link, signed out: see the bill and pay it with a test card; declines s
   await expect(page.getByText("Day rate, November")).toBeVisible();
   await expect(page.getByText("50%")).toBeVisible();
   const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4000 0000 0000 0002");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
@@ -280,10 +282,16 @@ test("Barn office: members are told it's for owners and managers; a manager sees
   });
   await page.goto("/workspace/billing");
   await expect(page.getByText(/is for its owner and managers/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Billing sections" })).toHaveCount(0);
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Barn office" })).toHaveCount(0);
   role = "manager";
+  await page.evaluate(() => {
+    sessionStorage.clear();
+    localStorage.removeItem("stayblz.stables.m");
+  });
   await page.reload();
+  await expect(page.getByRole("navigation", { name: "Billing sections" })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
   // Clients is the second tab, right after Overview (user, 2026-12-01).
   await expect(page.getByRole("navigation", { name: "Billing sections" }).getByRole("link")).toHaveText([
@@ -294,8 +302,9 @@ test("Barn office: members are told it's for owners and managers; a manager sees
     "Payouts",
     "Settings",
   ]);
-  await expect(page.getByText("$1,105.43")).toBeVisible();
-  await expect(page.getByText(/1 overdue \(\$593\.00\)/)).toBeVisible();
+  await expect(page.getByText("$593.00").first()).toBeVisible();
+  await expect(page.getByText(/1 overdue invoice/)).toBeVisible();
+  await page.getByText("Money in, profit, and bank").click();
   await expect(page.getByRole("heading", { name: "Net profit" })).toBeVisible();
 });
 
@@ -335,7 +344,8 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
     },
   });
   await page.goto("/workspace/billing/invoices/new");
-  await page.getByLabel("Bill to").selectOption("c1");
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Eve Evans" }).click();
   await page.getByLabel("Description").fill("Day rate, December");
   await page.getByLabel("Qty").fill("31");
   await page.getByLabel("Price ($)").fill("95.50");
@@ -347,7 +357,7 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
   await expect(page).toHaveURL(new RegExp(`/workspace/billing/invoices/${invoice().id}$`));
   expect(sent).toBe(true);
   expect(saved).toMatchObject({ clientId: "c1", lines: [{ category: "training", description: "Day rate, December", quantity: 31, unitCents: 9550 }] });
-  await expect(page.getByRole("button", { name: "Take a payment" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record check or cash" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Pay link" })).toHaveValue(/\/pay\/c{64}$/);
 });
 
@@ -403,7 +413,7 @@ test("phone 320px dark: Billing fits, sections scroll inside, and the menu has B
   await signedIn(page, { theme: "dark", handle: (p, r) => (p === "/api/billing/overview" ? (r.fulfill({ json: overview({ methods: [CARD] }) }), true) : false) });
   for (const path of ["/billing", "/billing/plans", "/billing/methods"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My bills & plans", level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
   await page.getByRole("button", { name: "Open menu" }).click();
@@ -478,6 +488,7 @@ test("pay link: a card whose bank wants a check (3-D Secure) is confirmed, then 
   });
   await page.goto(`/pay/${token}`);
   const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4242 4242 4242 4242");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
@@ -536,5 +547,6 @@ test("the test-mode notice shows once the server says it's the test processor, a
   });
   await page.goto(`/pay/${token}`);
   await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Payment" }).getByLabel("Card number")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Payment" }).getByRole("radio", { name: "Bank account (ACH)" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("complementary", { name: "Payment" }).getByText("Lowest fee")).toBeVisible();
 });

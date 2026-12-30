@@ -1137,3 +1137,8 @@
     transform: none !important;
   }
 }
+
+/* Touch screens: the shared chips (Updates filters, racing Upcoming/Past and Who switches) get a full finger-sized target. */
+@media (pointer: coarse) {
+  .up-chip { min-height: 44px; }
+}

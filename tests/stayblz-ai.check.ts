@@ -26,11 +26,27 @@ test("invoice lines read unitPriceCents and stallion matches stay structured", (
   const invoice = parseResult({ lines: [{ description: "Board", quantity: 2, unitPriceCents: 9500 }] });
   assert.equal(invoice?.lines[0]?.unitCents, 9500);
   assert.equal(invoice?.lines[0]?.lineCents, 19000);
+  assert.equal(invoice?.lines[0]?.category, "other");
   const matched = parseResult({
     matches: [{ stallionId: "s1", stallionName: "Sample Sire", farm: "Sample Farm", studFee: "$5,000", fitScore: 82, reasoning: ["Same nick"] }],
   });
   assert.equal(matched?.matches[0]?.name, "Sample Sire");
   assert.equal(matched?.matches[0]?.stallionId, "s1");
+});
+
+test("drafted invoice lines keep a known category and map unknown types to other", () => {
+  const invoice = parseResult({
+    items: [
+      { description: "Board", quantity: 1, unitPriceCents: 9500, category: "board" },
+      { description: "Grooming", quantity: 1, unitPriceCents: 2000, category: "grooming" },
+      { description: "Refund", quantity: 1, unitPriceCents: -2500, category: "credit" },
+    ],
+  });
+  assert.equal(invoice?.lines[0]?.category, "board");
+  assert.equal(invoice?.lines[1]?.category, "other");
+  assert.equal(invoice?.lines[2]?.category, "credit");
+  assert.equal(invoice?.lines[2]?.unitCents, 2500);
+  assert.equal(invoice?.lines[2]?.price, "25.00");
 });
 
 test("a result with no text is not invented", () => {

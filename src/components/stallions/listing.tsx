@@ -69,12 +69,21 @@ export function farmLabel(s: Pick<StallionCard, "farm" | "farmContact">) {
 }
 
 /** Phone, email, website and location. Empty fields are skipped. Nothing renders when all are empty. */
-export function FarmContactList({ contact, className = "st-contact" }: { contact?: FarmContact | null; className?: string }) {
+export function FarmContactList({
+  contact,
+  className = "st-contact",
+  hideLocation = false,
+}: {
+  contact?: FarmContact | null;
+  className?: string;
+  /** Stallion profiles already show where he stands, so a bare farm location is omitted there. */
+  hideLocation?: boolean;
+}) {
   if (!contact) return null;
   const web = safeWeb(contact.website);
   const phone = contact.phone?.trim() ?? "";
   const email = contact.email?.trim() ?? "";
-  const location = contact.location?.trim() ?? "";
+  const location = hideLocation ? "" : (contact.location?.trim() ?? "");
   const socials = farmSocials(contact);
   if (!phone && !email && !web && !location && !socials.length) return null;
   return (

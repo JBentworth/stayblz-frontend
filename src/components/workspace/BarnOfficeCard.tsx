@@ -155,7 +155,7 @@ export default function BarnOfficeCard() {
             <strong>{invoices ? invoices.drafts : "—"}</strong>
           </Link>
           {flags.quickbooksImport ? (
-            <Link className="bo-kpi" to={OFFICE}>
+            <Link className="bo-kpi" to="/workspace/billing/import">
               <span className="bo-kpi-label">QuickBooks</span>
               <strong className="bo-chip">Import</strong>
             </Link>
@@ -201,7 +201,7 @@ export default function BarnOfficeCard() {
               <small>Chat & voice billing</small>
             </Link>
             {flags.quickbooksImport ? (
-              <Link className="bo-tile" to={OFFICE}>
+              <Link className="bo-tile" to="/workspace/billing/import">
                 <Icon>
                   <path d="M4 7h16v12H4z" />
                   <path d="M8 7V5h8v2" />
@@ -211,7 +211,7 @@ export default function BarnOfficeCard() {
                 <small>Import in minutes</small>
               </Link>
             ) : null}
-            <Link className="bo-tile" to={OFFICE}>
+            <Link className="bo-tile" to="/workspace/billing/settings">
               <Icon>
                 <rect x="4" y="5" width="16" height="15" rx="2" />
                 <path d="M8 3v4M16 3v4M4 10h16" />

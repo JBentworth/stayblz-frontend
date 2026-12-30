@@ -155,7 +155,7 @@
   cursor: default;
 }
 .st-page a {
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
 }
 .st-page a.cm-btn-primary,
 .st-page a.cm-btn-primary:hover {
@@ -670,15 +670,15 @@
   gap: 6px;
 }
 .st-card-body {
-  padding: 12px 14px 6px;
+  padding: 14px 14px 8px;
   display: grid;
-  gap: 4px;
+  gap: 8px;
   flex: 1;
 }
 .st-card-title {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: 14px;
   align-items: baseline;
 }
 .st-card-title h3 {
@@ -2581,4 +2581,20 @@ a.st-mate-cta {
 .st-breed-note a {
   font-weight: 700;
   color: inherit;
+}
+
+/* Readable small accent text (docs/glass-guide.md). `.st-page a` painted every tab link green; tabs keep their own colours. */
+.st-kicker,
+.st-breed-mark,
+.st-tab-cta,
+.st-tag.is-ok {
+  color: var(--gx-accent-text);
+}
+.st-page a.st-tab { color: var(--gx-text-2); }
+.st-page a.st-tab:hover,
+.st-page a.st-tab.is-on { color: var(--gx-text); }
+.st-page a.st-tab.st-tab-cta { color: var(--gx-accent-text); }
+.st-tag.is-warn { color: color-mix(in srgb, var(--gx-warn) 68%, var(--gx-text)); }
+@media (pointer: coarse) {
+  .st-tab { min-height: 44px; }
 }

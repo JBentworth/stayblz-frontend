@@ -90,6 +90,7 @@ export function LightCatalog({
   catalogComplete = true,
   catalogHydrating = false,
   initialQuery = "",
+  initialHipId = "",
   onQueryChange,
   onNeedCatalog,
 }: {
@@ -101,6 +102,7 @@ export function LightCatalog({
   catalogComplete?: boolean;
   catalogHydrating?: boolean;
   initialQuery?: string;
+  initialHipId?: string;
   onQueryChange?: (query: string) => void;
   onNeedCatalog?: (need: number | "all") => void;
 }) {
@@ -121,6 +123,8 @@ export function LightCatalog({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState<CatalogSort>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
+  const [focusAnalyze, setFocusAnalyze] = useState(false);
+  const openedQueryHip = useRef("");
   const [openMedia, setOpenMedia] = useState<HipMedia[]>([]);
   const [openDetail, setOpenDetail] = useState<HipDetail | null>(null);
   const [catalogPage, setCatalogPage] = useState<CatalogPageReady>({ text: "", pageNumber: "", bytes: null });
@@ -194,6 +198,7 @@ export function LightCatalog({
       setAnalysisPending("");
       setAnalysisLocked(false);
       setAnalysis(null);
+      setFocusAnalyze(false);
       return;
     }
     setOpenMedia(open.media ?? []);
@@ -304,6 +309,23 @@ export function LightCatalog({
     setPageSize(next);
     writeCatalogPageSize(next);
   }
+
+  useEffect(() => {
+    const wanted = initialHipId.trim();
+    if (!wanted || openedQueryHip.current === wanted) return;
+    const hip = hips.find((row) => row.id === wanted);
+    if (!hip) return;
+    openedQueryHip.current = wanted;
+    setOpen(hip);
+    setFocusAnalyze(true);
+  }, [hips, initialHipId]);
+
+  useEffect(() => {
+    if (!open || !focusAnalyze) return;
+    const node = catalogRef.current?.querySelector(".lc-hip-analyze") ?? document.querySelector(".lc-hip-analyze");
+    node?.scrollIntoView({ block: "center" });
+    setFocusAnalyze(false);
+  }, [focusAnalyze, open]);
 
   const coveringSire = (open ? coveringSireOf(open) : "") || textOf(openDetail?.in_foal_to);
   const originalPdf = textOf(open?.catalog_url) || textOf(openDetail?.source_url);

@@ -9,7 +9,7 @@ import type { CommandResult } from "./commands";
 import Composer from "./Composer";
 import { fileProblem, stageFile, type StagedFile } from "./files";
 import { buildTimeline, mentionPattern, muteLabel, presenceLabel, presenceOf, toMs } from "./format";
-import { ArrowLeftIcon, Avatar, ChevronIcon, CloseIcon, DownIcon, InfoIcon, MuteIcon, PinIcon, VideoIcon } from "./icons";
+import { ArrowLeftIcon, Avatar, ChevronIcon, CloseIcon, DownIcon, InfoIcon, JamesonSparkleIcon, MuteIcon, PinIcon, VideoIcon } from "./icons";
 import MediaViewer, { mediaItems } from "./MediaViewer";
 import { MessageSheet, PinnedDialog, ReactionsDialog, type SheetAction } from "./MessageDialogs";
 import MessageRow, { type RowHandlers, type Who } from "./MessageRow";
@@ -481,7 +481,15 @@ export default function ChatThread({
         <button type="button" className="mx-thread-who" onClick={onInfo} aria-label={head ? `${head.title}: chat info` : "Chat info"} disabled={!thread}>
           {head && <ChatAvatar c={head} size="md" presence={head.kind === "direct" ? (other ? presenceOf(other) : undefined) : null} />}
           <span className="mx-thread-title">
-            <span className="mx-thread-name">{head?.title ?? "Loading…"}</span>
+            <span className="mx-thread-name">
+              <span className="mx-thread-name-text">{head?.title ?? "Loading…"}</span>
+              {head?.jamesonEnabled ? (
+                <span className="mx-jameson-pill" title="Jameson is on">
+                  <JamesonSparkleIcon size={10} />
+                  Jameson
+                </span>
+              ) : null}
+            </span>
             <span className={`mx-thread-sub${typingNames.length ? " is-typing" : ""}`}>
               {state.syncTrouble ? (
                 <span className="mx-sync" role="status">

@@ -11,6 +11,7 @@ import "../../care/care.css";
 import { useConfirm } from "../ui/Confirm";
 import { isEarningsNote } from "./earningsNote";
 import { displayBreed } from "../../displayBreed";
+import { horseSharePath } from "../../share/horseProfile";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
@@ -33,6 +34,8 @@ import {
 } from "./api";
 import { HorseShareBlock } from "./HorseShare";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { careerView, catalogLinked, honestStatLabels } from "../../horses/careerSummary";
+import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import { formatHorsePedigree } from "../../horses/horsePedigree";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
@@ -224,11 +227,19 @@ export function HorseCard({
   /** First cards on a page load their cover immediately; later cards stay lazy. */
   eagerPhoto?: boolean;
 }) {
+  const flags = useFeatures();
+  const careerOn = horseCareerSummaryOn(flags);
+  const career = careerView(horse, careerOn);
+  const labels = honestStatLabels(career);
   const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
   const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
   const canEdit = !!showOwnerTools && !!onEdit;
-  const href = profileTo || `/community/horses/${horse.id}`;
+  const ownerContext = Boolean(profileTo || showOwnerTools);
+  const publicHref = horse.raceData?.name && horse.raceData.code
+    ? horseSharePath(horse.raceData.code, horse.raceData.name, horse.trainer, { breed: horse.breed, sire: horse.sire, dam: horse.dam, damSire: horse.damSire })
+    : `/community/horses/${horse.id}?view=public`;
+  const href = profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
   return (
     <article className="cm-horse gx-glass">
@@ -277,7 +288,7 @@ export function HorseCard({
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
-        <CatalogEntry show={horse.catalog} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear }} from="/account/horses" />
+        <CatalogEntry show={catalogLinked(horse.catalog)} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear, horseId: horse.id }} from="/account/horses" />
         {careHref && (
           <Link className="cm-btn cm-horse-care" to={careHref}>Care</Link>
         )}
@@ -297,9 +308,9 @@ export function HorseCard({
         )}
         {!(trainer && !(horse.stats?.starts) && !(horse.stats?.wins) && horse.stats?.earningsCents == null) && (
           <dl className="cm-horse-stats">
-            <div><dt>Starts</dt><dd>{horse.stats?.starts ?? 0}</dd></div>
-            <div><dt>Wins</dt><dd>{horse.stats?.wins ?? 0}</dd></div>
-            <div><dt>Earnings</dt><dd className={horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
+            <div><dt>Starts</dt><dd>{careerOn ? labels.starts : (horse.stats?.starts ?? 0)}</dd></div>
+            <div><dt>Wins</dt><dd>{careerOn ? labels.wins : (horse.stats?.wins ?? 0)}</dd></div>
+            <div><dt>Earnings</dt><dd className={!careerOn && horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{careerOn ? labels.earnings : money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
           </dl>
         )}
       </div>
@@ -550,7 +561,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           <p className="cm-muted">This horse isn't available.</p>
         )
       ) : p.horse && (
-        <Link to={`/community/horses/${p.horse.id}`} className="cm-horse-chip">
+        <Link to={`/community/horses/${p.horse.id}?view=public`} className="cm-horse-chip">
           {p.horse.coverImageId ? <img src={horseImageUrl(p.horse.coverImageId)} alt="" /> : <span className="cm-horse-chip-icon"><Icon.Horse /></span>}
           <span>
             <strong>{p.horse.name}</strong>

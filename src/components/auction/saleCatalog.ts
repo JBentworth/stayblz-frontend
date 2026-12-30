@@ -1717,7 +1717,15 @@ function conflictBuilt(body: unknown): StayblzBuiltPage | undefined {
   });
 }
 
-export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<{ built: StayblzBuiltPage | null; missing: boolean; error: string; choose: CatalogChoice[] }> {
+export type BuiltCatalogResult = {
+  built: StayblzBuiltPage | null;
+  missing: boolean;
+  error: string;
+  choose: CatalogChoice[];
+  paywall: boolean;
+};
+
+export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<BuiltCatalogResult> {
   const deadline = Date.now() + 15_000;
   for (;;) {
     let body: unknown;
@@ -1725,6 +1733,8 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
       body = await api.get<unknown>(`/api/catalog/built?${query}`, { signal, timeoutMs: 12_000 });
     } catch (error) {
       if (signal?.aborted) throw error;
+      const paywall = error instanceof ApiError && (error.code === "catalog_paywall" || error.status === 403 && /catalog_paywall|from its sale/i.test(error.message));
+      if (paywall) return { built: null, missing: false, error: "", choose: [], paywall: true };
       const timedOut = error instanceof ApiError && error.code === "timeout";
       const missing = error instanceof ApiError && (error.status === 404 || error.details.code === "catalog_not_on_file");
       return {
@@ -1732,21 +1742,22 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
         missing,
         error: missing ? "" : timedOut ? "This catalog page is taking too long to open." : error instanceof Error && error.message ? error.message : "This catalog page could not be loaded.",
         choose: [],
+        paywall: false,
       };
     }
     const choose = catalogChoicesFrom(body);
-    if (choose.length > 1) return { built: null, missing: false, error: "", choose };
+    if (choose.length > 1) return { built: null, missing: false, error: "", choose, paywall: false };
     const conflict = conflictBuilt(body);
-    if (conflict) return { built: conflict, missing: false, error: "", choose: [] };
+    if (conflict) return { built: conflict, missing: false, error: "", choose: [], paywall: false };
     const built = builtFrom(record(body)?.built ?? body);
-    if (built) return { built, missing: false, error: "", choose: [] };
+    if (built) return { built, missing: false, error: "", choose: [], paywall: false };
     const wait = pendingWait(body);
     if (wait != null && Date.now() + wait < deadline) {
       await waitFor(wait, signal);
       continue;
     }
-    if (wait != null) return { built: null, missing: false, error: "This catalog page is taking too long to open.", choose: [] };
-    return { built: null, missing: true, error: "", choose: [] };
+    if (wait != null) return { built: null, missing: false, error: "This catalog page is taking too long to open.", choose: [], paywall: false };
+    return { built: null, missing: true, error: "", choose: [], paywall: false };
   }
 }
 

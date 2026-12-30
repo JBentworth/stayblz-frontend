@@ -109,6 +109,8 @@ export function useChatApi(mode: ChatMode) {
       addMembers: (id: string, ids: string[]) => client.post<{ added: number }>(`${at(id)}/members`, { ids }),
       removeMember: (id: string, member: string) => client.post<{ ok: true }>(`${at(id)}/members/${encodeURIComponent(member)}/remove`, {}),
       leave: (id: string) => client.post<{ ok: true }>(`${at(id)}/leave`, {}),
+      setJameson: (id: string, enabled: boolean) =>
+        client.post<{ jamesonEnabled: boolean; conversation: ThreadResponse["conversation"] | null }>(`${at(id)}/jameson`, { enabled }),
       accept: (id: string) => client.post<{ ok: true }>(`${at(id)}/accept`, {}),
       /** Personal: by account email. Team: by teammate id. */
       startDirect: (to: string) => client.post<ThreadResponse>(`${base}/direct`, mode === "team" ? { memberId: to } : { email: to }),

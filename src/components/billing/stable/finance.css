@@ -1,6 +1,37 @@
 .fd { display: grid; gap: 14px; min-width: 0; }
+.fd-start, .fd-owed, .fd-next {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 18px;
+  display: grid;
+  gap: 8px;
+}
+.fd-start h2, .fd-next h2 { margin: 0; font-size: 1.2rem; }
+.fd-owed .fd-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.fd-owed strong {
+  font-size: clamp(1.8rem, 5vw, 2.4rem);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.fd-owed p, .fd-start p, .fd-next p { margin: 0; color: var(--gx-text-2, var(--gx-muted)); }
+.fd-more { gap: 12px; }
+.fd-more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fd-more h2 { margin: 8px 0 0; }
+a.fd-kpi { text-decoration: none; color: inherit; }
 .fd-periods, .fd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.fd-periods button, .fd-actions .btn {
+.fd-periods button, .fd-actions .btn:not(.btn-primary) {
   min-height: 44px;
   padding: 0 14px;
   border-radius: 999px;

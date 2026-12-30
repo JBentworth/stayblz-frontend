@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { isInstalledApp } from "../../pwa";
 import { InstallButton } from "../../install/InstallGuide";
 import { useNotifications } from "../../notifications/NotificationsContext";
@@ -8,23 +8,39 @@ import { withGrowthCategories } from "../../notifications/GrowthAlertRows";
 import CategorySettings from "../../notifications/CategorySettings";
 import SmsAlertSettings from "../../notifications/SmsAlertSettings";
 import { useFeatures } from "../../features/flags";
+import AlertSettingsSections from "../../alerts/AlertSettingsSections";
+import { alertsApi } from "../../alerts/alertsApi";
+import { AlertHost, useTvAlertToggle } from "../../tv/tvAlerts";
+import PreferencesPanel from "../../components/my-racing/PreferencesPanel";
 import "../../notifications/notifications.css";
+import "../../alerts/alert-settings.css";
 import AccountHeader from "./AccountNav";
 
 const message = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
 /**
- * Notification settings: the account switch, this device (browser permission + alerts when closed), Stayblz Chat and
- * Paddock switches, and one choice per category for everything else (listed by the server, so new features appear here).
+ * One grouped Notifications page: account switch, this device, racing alert categories, chat, quiet hours,
+ * and text alerts when SMS is connected. Old /settings/notifications URLs land here.
  */
 export default function AccountNotifications() {
   const n = useNotifications();
   const flags = useFeatures();
+  const tvAlerts = useTvAlertToggle();
+  const [params] = useSearchParams();
   const { settings, permission, pushState } = n;
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<Record<string, AlertLevel>>({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const askedPush = useRef(false);
+
+  useEffect(() => {
+    if (!flags.alertSettings || params.get("enable") !== "push" || askedPush.current) return;
+    askedPush.current = true;
+    void n.enable().then((answer) => {
+      if (answer === "granted") void alertsApi.pushOptIn("enable-push").catch(() => undefined);
+    }).catch(() => undefined);
+  }, [flags.alertSettings, n, params]);
 
   async function run(work: () => Promise<unknown>, done?: string) {
     if (busy) return;
@@ -67,8 +83,9 @@ export default function AccountNotifications() {
 
   return (
     <>
+      <AlertHost />
       <AccountHeader title="Notifications" intro="What Stayblz tells you about, and how. Only things that are yours or that you're part of." />
-      <div className="acct-sections nt-settings">
+      <div className="acct-sections nt-settings as-page">
         {n.loadError && (
           <p className="form-error" role="alert">
             {n.loadError}{" "}
@@ -78,10 +95,12 @@ export default function AccountNotifications() {
           </p>
         )}
         {!settings && !n.loadError && <p role="status">Loading your settings…</p>}
+        <AlertSettingsSections onNotice={setNotice} onError={setError} />
+        <PreferencesPanel />
         {settings && (
           <>
             <section className="panel account-profile acct-section" aria-labelledby="nt-main">
-              <h2 id="nt-main">Notifications</h2>
+              <h2 id="nt-main">Account switch</h2>
               <label className="acct-toggle">
                 <input
                   type="checkbox"
@@ -143,13 +162,28 @@ export default function AccountNotifications() {
                 </button>
                 {settings.devices > 0 && (
                   <small>
-                    {settings.devices} {settings.devices === 1 ? "device gets" : "devices get"} alerts when Stayblz is closed.
+                    {pushState === "on"
+                      ? `${settings.devices} ${settings.devices === 1 ? "device gets" : "devices get"} alerts when Stayblz is closed.`
+                      : `${settings.devices} ${settings.devices === 1 ? "other device gets" : "devices get"} alerts when Stayblz is closed. This device is off.`}
                   </small>
                 )}
               </div>
             </section>
 
             {flags.sms && <SmsAlertSettings accountOn={settings.enabled} disabled={busy} />}
+
+            {flags.tvAlerts && (
+              <section className="panel account-profile acct-section" aria-labelledby="nt-tv">
+                <h2 id="nt-tv">Stayblz TV</h2>
+                <label className="acct-toggle">
+                  <input type="checkbox" checked={tvAlerts.enabled} onChange={(event) => void tvAlerts.setEnabled(event.target.checked)} />
+                  <span>
+                    TV alerts
+                    <small>Bells on Stayblz TV and horse pages. Turn this off to pause every TV alert.</small>
+                  </span>
+                </label>
+              </section>
+            )}
 
             <section className="panel account-profile acct-section" aria-labelledby="nt-chat">
               <h2 id="nt-chat">Stayblz Chat</h2>

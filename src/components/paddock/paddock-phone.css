@@ -410,3 +410,72 @@
     aspect-ratio: auto;
   }
 }
+
+/* Paddock home on small phones (≤ 420px): the crest sits beside the name and the words run full width under
+   both; the week's arrows move under the days, so each day keeps a usable width (it was 21px at 320px). */
+@media (max-width: 420px) {
+  .pd-hero-brand {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+  }
+  .pd-hero-brand > div {
+    display: contents;
+  }
+  .pd-hero-brand .pd-crest {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+  .pd-hero-brand h1 {
+    font-size: 26px;
+  }
+  .pd-hero-brand p {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    font-size: 15px;
+  }
+  .pd-week {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    row-gap: 6px;
+  }
+  .pd-week ol {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .pd-week > .pd-icon-btn:first-child {
+    justify-self: start;
+  }
+  .pd-week > .pd-icon-btn:last-child {
+    justify-self: end;
+  }
+}
+
+/* Touch screens: the quiet buttons, text buttons and the "How calls work" line are finger-sized (44px). */
+@media (pointer: coarse) {
+  :is(.pd-home, .pd-green, .pd-left, .pd-guest-page) :is(.pd-btn.is-quiet, .pd-link-btn) {
+    min-height: 44px;
+  }
+  .pd-about > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* A call fills the window. Since the tab bar and the Stayblz AI orb are portalled to <body> (#501, so iPhone
+   Safari keeps them pinned), they draw above everything inside the app frame — including the call, where they sat
+   on the microphone, camera and Leave buttons. They step aside while a call is on screen (the mini window is
+   .pd-mini, so they come back as soon as you leave the call page). */
+body:has(.pd-room) :is(.gx-tabbar, .gx-tabbar-safe, .ai-orb, .ai-ask, .ai-orb-bubble),
+body:has(.pd-room) .gx-shell.has-tabbar::after {
+  display: none;
+}
+
+/* The mini call window and the Stayblz AI orb both live in the bottom-right corner; the orb (lifted above the tab
+   bar in #501) landed on the window's Leave button. While the window is in that corner, the orb steps aside. */
+body:has(.pd-mini.is-br) :is(.ai-orb, .ai-ask, .ai-orb-bubble) {
+  display: none;
+}

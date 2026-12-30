@@ -41,7 +41,7 @@ test("active charges and payouts are Connected and payouts enabled", () => {
   assert.equal(status.kind, "ready");
   assert.equal(status.badge, "Connected & payouts enabled");
   assert.equal(status.action, null);
-  assert.match(status.detail, /payouts to the barn bank are enabled/i);
+  assert.equal(status.detail, "Payouts go to Barn Bank •••• 6789");
   assert.equal(payoutsReady(merchant()), true);
 });
 

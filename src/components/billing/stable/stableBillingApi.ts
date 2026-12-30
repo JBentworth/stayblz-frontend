@@ -41,7 +41,19 @@ export interface StableOverviewData {
   stableName: string;
   settings: { mode: string; fees: Record<"card" | "bank" | "keyed" | "reader", Rate>; payoutDelayDays: number };
   merchant: Merchant | null;
-  balance: { available: number; pending: number; gross: number; fees: number; refunds: number; paidOut: number };
+  balance: {
+    available: number;
+    pending: number;
+    gross: number;
+    fees: number;
+    refunds: number;
+    paidOut: number;
+    availableOn?: string | null;
+    firstPayoutWaiting?: boolean | null;
+    processorBalanceKnown?: boolean;
+    processorBalanceFallback?: boolean;
+    breakdown?: import("./payouts").FeeBreakdown | null;
+  };
   invoices: { drafts: number; open: number; openTotal: number; overdue: number; overdueTotal: number; paid30: number };
   charges: { unbilled: number; unbilledTotal: number };
   clients: number;
@@ -136,6 +148,11 @@ export interface Payout {
   arrivesOn: string | null;
   failureMessage: string | null;
   createdAt: string;
+  test?: boolean;
+  coveredKnown?: boolean;
+  payments?: { paymentId: string; invoiceNumber: string | null; amount: number; breakdown?: import("./payouts").FeeBreakdown | null }[];
+  breakdown?: import("./payouts").FeeBreakdown | null;
+  netDeposit?: number;
 }
 export type LineDraft = {
   category: string;
@@ -280,12 +297,17 @@ export function useStableBilling() {
       stableId,
       overview: (signal?: AbortSignal) => get<StableOverviewData>("/overview", signal),
       setup: (options?: { signal?: AbortSignal; timeoutMs?: number }) =>
-        get<{ merchant: Merchant | null; suggested: { legalName: string; statementName: string; invoicePrefix: string }; processor?: ProcessorConfig; needsNewSetup?: boolean }>(
-          "/setup",
-          options?.signal,
-          options?.timeoutMs,
-        ),
+        get<{
+          merchant: Merchant | null;
+          suggested: { legalName: string; statementName: string; invoicePrefix: string };
+          processor?: ProcessorConfig;
+          needsNewSetup?: boolean;
+          /** Present only after the preview-message backend is deployed. */
+          payPreviewMessage?: string;
+        }>("/setup", options?.signal, options?.timeoutMs),
       saveSetup: (body: Record<string, unknown>) => put<{ ok: true }>("/setup", body),
+      savePayPreviewMessage: (payPreviewMessage: string) =>
+        patch<{ ok: true; payPreviewMessage: string }>("/setup", { payPreviewMessage }),
       /** The processor's own onboarding page for the owner (null = nothing to do, e.g. the test processor). */
       onboarding: () => post<{ url: string | null }>("/setup/onboarding", {}),
       /** Ask the processor whether payments are switched on now. */
@@ -316,18 +338,23 @@ export function useStableBilling() {
       invoice: (id: string, signal?: AbortSignal) => get<{ invoice: Invoice }>(`/invoices/${id}`, signal),
       createInvoice: (body: Record<string, unknown>) => post<{ invoice: Invoice }>("/invoices", body),
       saveInvoice: (id: string, body: Record<string, unknown>) => put<{ invoice: Invoice }>(`/invoices/${id}`, body),
-      sendInvoice: (id: string) => post<{ invoice: Invoice }>(`/invoices/${id}/send`),
+      sendInvoice: (id: string) => post<{ invoice: Invoice; delivered?: boolean; deliveryNote?: string; emailActions?: Invoice["emailActions"] }>(`/invoices/${id}/send`),
+      emailInvoice: (id: string) => post<{ invoice: Invoice; delivered?: boolean; deliveryNote?: string; emailActions?: Invoice["emailActions"] }>(`/invoices/${id}/email`, { confirm: true }),
+      remindInvoice: (id: string) => post<{ invoice: Invoice; delivered?: boolean; deliveryNote?: string; emailActions?: Invoice["emailActions"] }>(`/invoices/${id}/remind`, { confirm: true }),
+      resendReceipt: (id: string) => post<{ invoice: Invoice; delivered?: boolean; deliveryNote?: string; emailActions?: Invoice["emailActions"] }>(`/invoices/${id}/receipt`, { confirm: true }),
       voidInvoice: (id: string) => post<{ invoice?: Invoice; deleted?: boolean }>(`/invoices/${id}/void`),
       newLink: (id: string) => post<{ payToken: string }>(`/invoices/${id}/link`),
       takePayment: (id: string, body: Record<string, unknown>) => post<{ payment: Payment; invoice: Invoice; paid: boolean }>(`/invoices/${id}/payments`, body),
       refund: (paymentId: string, body: Record<string, unknown>) => post<{ refund: { status: string; amount_cents: number } }>(`/payments/${paymentId}/refund`, body),
       payments: () => get<{ payments: Payment[] }>("/payments"),
-      payouts: () => get<{ balance: StableOverviewData["balance"]; payouts: Payout[] }>("/payouts"),
-      payout: (body: { amountCents?: number; key: string }) => post<{ payout: { status: string; amount_cents: number; arrives_on: string | null } }>("/payouts", body),
+      payouts: () => get<{ balance: StableOverviewData["balance"]; payouts: Payout[]; payments?: Payment[] }>("/payouts"),
+      payout: (body: { amountCents?: number; key: string }) =>
+        post<{ payout: { status: string; amount_cents: number; arrives_on: string | null; failure_message?: string | null; failureMessage?: string | null } }>("/payouts", body),
       exportCsv: (kind: "payments" | "invoices") => downloadCsv(`${BASE}/export.csv?kind=${kind}`, `stayblz-${kind}.csv`, headers),
       collections: (clientId = "") => get<CollectionBoard>(`/collections${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
       collectionDraft: (body: { clientId: string; tone: string }) => post<CollectionDraft>("/collections/draft", body),
-      collectionSend: (body: { clientId: string; body: string; channel?: "email" | "sms" }) => post<{ sent: boolean; channel: string; sms: boolean }>("/collections/send", body),
+      collectionSend: (body: { clientId: string; body: string; channel?: "email" | "sms"; confirm: true }) =>
+        post<{ sent: boolean; delivered?: boolean; channel: string; deliveryNote?: string; sms: boolean }>("/collections/send", body),
       smsUsage: () => get<SmsUsage>("/sms/usage"),
       clientSms: (id: string) => get<ClientSms>(`/clients/${id}/sms`),
       sendClientSms: (id: string, body: string) => post<{ id: string; billedCents: number }>(`/clients/${id}/sms`, { body }),
@@ -364,6 +391,20 @@ export function useStableBilling() {
             headers?: unknown[];
             mapping?: Record<string, unknown>;
           };
+          reconciliation?: {
+            fileTotalCents?: number | null;
+            importTotalCents?: number;
+            skippedTotalCents?: number;
+            matches?: boolean | null;
+          };
+          previewInvoices?: {
+            clientName?: string;
+            invoiceNumber?: string;
+            issueDate?: string | null;
+            dueDate?: string | null;
+            openBalanceCents?: number;
+            status?: string;
+          }[];
         }>("/quickbooks/preview", body),
       quickbooksImport: (batchId: string) =>
         post<{ ok: true; alreadyImported: boolean; skipped?: string[]; conflicts?: string[] }>("/quickbooks/import", { batchId, confirm: true }),

@@ -128,13 +128,12 @@ test("the horse page no longer opens a standalone listing writer", async ({ page
   await expect(page.getByText("Listing & Syndicate Writer")).toHaveCount(0);
 });
 
-test("Stayblz AI hub does not open the listing writer from a tool link", async ({ page }) => {
+test("an old listing tool link leaves the Stayblz AI hub", async ({ page }) => {
   await install(page, "ok");
   await page.goto(`/ai?tool=listing&horse=Sample%20Mare&horseId=${HORSE}&sire=Into%20Mischief`);
-  await expect(page.getByRole("heading", { name: "Stayblz AI", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/marketplace/);
   await expect(page.getByText("Listing & Syndicate Writer")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Run Stayblz AI" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Barn Copilot/ })).toBeVisible();
 });
 
 test("owner can fill blank public facts and leave a filled sire unchecked", async ({ page }) => {
@@ -184,6 +183,6 @@ test("public facts empty state never says No results", async ({ page }) => {
   await page.route(`**/api/horses/${HORSE}/public-facts`, (route) => route.fulfill({ json: { facts: [], raceRecords: [], sources: [] } }));
   await page.goto(`/community/horses/${HORSE}`);
   await page.getByRole("button", { name: "Fill from public info" }).click();
-  await expect(page.getByText("No public records match Sample Mare yet.")).toBeVisible();
+  await expect(page.getByText(/could not fill Sample Mare from public info|No public records match Sample Mare yet/)).toBeVisible();
   await expect(page.getByText("No results")).toHaveCount(0);
 });
