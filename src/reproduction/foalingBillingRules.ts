@@ -1,4 +1,5 @@
 import { API_BASE } from "../api";
+import { fmtDay } from "../appTime";
 import { barnClientsFrom, type BarnClient } from "./service";
 
 export const FOALING_LOCATION_DEFAULT = "Wyoming Ranch";
@@ -15,6 +16,7 @@ export type FoalingStay = {
   departedOn: string | null;
   dayRateCents: number;
   billedThrough: string | null;
+  settleFloor: string | null;
   notes: string;
   active: boolean;
   unbilledDays: number;
@@ -56,7 +58,22 @@ export type FoalingOverview = {
   stays: FoalingStay[];
   charges: FoalingCharge[];
   presets: FoalingPreset[];
+  canSettle: boolean;
 };
+
+export type FoalingSettleResult = {
+  stay: FoalingStay | null;
+  days: number;
+};
+
+export type FoalingBillPreview = {
+  start: string | null;
+  end: string | null;
+  days: number;
+  cents: number;
+};
+
+export const MANY_UNBILLED_DAYS = 14;
 
 export type FoalingBillResult = {
   billed: boolean;
@@ -186,6 +203,146 @@ export function departToast(name: string, billed: boolean, days: number, cents: 
   return `${name} is checked out.`;
 }
 
+export function addFoalingDays(day: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return "";
+  return new Date(Date.UTC(+match[1], +match[2] - 1, +match[3] + days)).toISOString().slice(0, 10);
+}
+
+export function inclusiveFoalingDays(start: string | null | undefined, end: string | null | undefined): number {
+  if (!start || !end || end < start) return 0;
+  return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
+export function endOfLastMonth(today: string): string {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(today);
+  if (!match) return "";
+  return new Date(Date.UTC(+match[1], +match[2] - 1, 0)).toISOString().slice(0, 10);
+}
+
+export function endOfThisMonth(today: string): string {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(today);
+  if (!match) return "";
+  return new Date(Date.UTC(+match[1], +match[2], 0)).toISOString().slice(0, 10);
+}
+
+export function settleLatestDate(today: string): string {
+  return addFoalingDays(today, 366);
+}
+
+export function settleEarliestDate(stay: Pick<FoalingStay, "arrivedOn" | "settleFloor">): string {
+  if (stay.settleFloor && stay.settleFloor > stay.arrivedOn) return stay.settleFloor;
+  return stay.arrivedOn;
+}
+
+export function firstUnbilledDay(stay: Pick<FoalingStay, "arrivedOn" | "billedThrough">): string {
+  return stay.billedThrough ? addFoalingDays(stay.billedThrough, 1) : stay.arrivedOn;
+}
+
+export function foalingDayShort(day: string): string {
+  return fmtDay(day, { month: "short", day: "numeric" }) || day;
+}
+
+export function foalingDayRange(start: string, end: string): string {
+  if (start === end) return foalingDayShort(start);
+  return `${foalingDayShort(start)} – ${foalingDayShort(end)}`;
+}
+
+export function leftoverAfterPaidThrough(
+  stay: Pick<FoalingStay, "arrivedOn" | "dayRateCents">,
+  throughDate: string | null,
+  today: string,
+): FoalingBillPreview {
+  const start = throughDate ? addFoalingDays(throughDate, 1) : stay.arrivedOn;
+  const days = inclusiveFoalingDays(start, today);
+  return { start: days ? start : null, end: days ? today : null, days, cents: days * stay.dayRateCents };
+}
+
+export function billPreviewThrough(
+  stay: Pick<FoalingStay, "arrivedOn" | "billedThrough" | "dayRateCents" | "departedOn">,
+  throughDate: string,
+  today: string,
+): FoalingBillPreview {
+  const start = firstUnbilledDay(stay);
+  const cap = stay.departedOn && stay.departedOn < today ? stay.departedOn : today;
+  const end = throughDate < cap ? throughDate : cap;
+  const days = inclusiveFoalingDays(start, end);
+  return { start: days ? start : null, end: days ? end : null, days, cents: days * stay.dayRateCents };
+}
+
+export function settleDateError(
+  stay: Pick<FoalingStay, "arrivedOn" | "settleFloor">,
+  throughDate: string | null,
+  today: string,
+): string {
+  if (throughDate == null) {
+    return stay.settleFloor ? "Days already billed in Stayblz can't be cleared." : "";
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(throughDate)) return "Pick the date she is paid through.";
+  if (throughDate < stay.arrivedOn) return "The paid-through date can't be before she arrived.";
+  if (stay.settleFloor && throughDate < stay.settleFloor) {
+    return `Days already billed in Stayblz go through ${fmtDay(stay.settleFloor)}.`;
+  }
+  if (throughDate > settleLatestDate(today)) return "Pick a date within the next year.";
+  return "";
+}
+
+function leftoverWords(days: number, cents: number, money: (value: number) => string): string {
+  if (days <= 0) return "Nothing left to bill.";
+  const dayWord = days === 1 ? "1 day" : `${days} days`;
+  return `${dayWord} (${money(cents)}) left to bill.`;
+}
+
+export function settlePreviewText(
+  stay: Pick<FoalingStay, "arrivedOn" | "billedThrough" | "dayRateCents">,
+  throughDate: string | null,
+  today: string,
+  money: (value: number) => string,
+): string {
+  const leftover = leftoverAfterPaidThrough(stay, throughDate, today);
+  const left = leftoverWords(leftover.days, leftover.cents, money);
+  if (throughDate == null) return `Paid-through date cleared. ${left} No charge is created.`;
+  if (stay.billedThrough && throughDate < stay.billedThrough) {
+    return `Paid through moved back to ${foalingDayShort(throughDate)}. ${left} No charge is created.`;
+  }
+  const from = stay.billedThrough && stay.billedThrough >= stay.arrivedOn ? addFoalingDays(stay.billedThrough, 1) : stay.arrivedOn;
+  const markedFrom = from > throughDate ? stay.arrivedOn : from;
+  return `${foalingDayRange(markedFrom, throughDate)} marked paid. ${left} No charge is created.`;
+}
+
+export function settleToast(throughDate: string | null, leftoverDays: number, leftoverCents: number, money: (value: number) => string): string {
+  if (throughDate == null) return `Paid-through date cleared. ${leftoverWords(leftoverDays, leftoverCents, money)}`;
+  return `Marked paid through ${fmtDay(throughDate)}. ${leftoverWords(leftoverDays, leftoverCents, money)}`;
+}
+
+export function coveredThroughLabel(stay: Pick<FoalingStay, "billedThrough">): string {
+  return stay.billedThrough ? `Paid through ${fmtDay(stay.billedThrough)}` : "";
+}
+
+export function defaultSettleDate(stay: Pick<FoalingStay, "arrivedOn" | "billedThrough" | "settleFloor">, today: string): string {
+  const earliest = settleEarliestDate(stay);
+  const latest = settleLatestDate(today);
+  const lastMonth = endOfLastMonth(today);
+  const candidates = [stay.billedThrough, lastMonth, today].filter((day): day is string => !!day);
+  for (const day of candidates) {
+    if (day >= earliest && day <= latest) return day;
+  }
+  return earliest <= latest ? earliest : latest;
+}
+
+export function settleQuickPicks(
+  stay: Pick<FoalingStay, "arrivedOn" | "settleFloor">,
+  today: string,
+): Array<{ id: string; label: string; date: string }> {
+  const earliest = settleEarliestDate(stay);
+  const latest = settleLatestDate(today);
+  const picks = [
+    { id: "last-month", label: "End of last month", date: endOfLastMonth(today) },
+    { id: "this-month", label: "End of this month", date: endOfThisMonth(today) },
+  ];
+  return picks.filter((pick) => pick.date && pick.date >= earliest && pick.date <= latest);
+}
+
 export function parseStay(row: unknown): FoalingStay | null {
   const bag = asRecord(row);
   if (!bag || typeof bag.id !== "string") return null;
@@ -206,6 +363,7 @@ export function parseStay(row: unknown): FoalingStay | null {
     departedOn,
     dayRateCents,
     billedThrough: asDayOrNull(bag.billedThrough ?? bag.billed_through),
+    settleFloor: asDayOrNull(bag.settleFloor ?? bag.settle_floor),
     notes: asText(bag.notes),
     active: bag.active === false ? false : departedOn == null,
     unbilledDays,
@@ -258,7 +416,15 @@ export function parseOverview(body: unknown): FoalingOverview {
   const stays = (Array.isArray(bag?.stays) ? bag.stays : []).map(parseStay).filter((row): row is FoalingStay => !!row);
   const charges = (Array.isArray(bag?.charges) ? bag.charges : []).map(parseCharge).filter((row): row is FoalingCharge => !!row);
   const presets = (Array.isArray(bag?.presets) ? bag.presets : []).map(parsePreset).filter((row): row is FoalingPreset => !!row);
-  return { stays, charges, presets: presets.length ? presets : DEFAULT_FOALING_PRESETS };
+  return { stays, charges, presets: presets.length ? presets : DEFAULT_FOALING_PRESETS, canSettle: bag?.canSettle === true };
+}
+
+export function parseSettleResult(body: unknown): FoalingSettleResult {
+  const bag = asRecord(body);
+  return {
+    stay: parseStay(bag?.stay),
+    days: asInt(bag?.days),
+  };
 }
 
 export function parseBillResult(body: unknown): FoalingBillResult {

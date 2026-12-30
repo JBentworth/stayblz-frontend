@@ -1,3 +1,9 @@
+# Foaling Billing already-paid days
+
+Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores Foaling Billing without **Already paid through…**, without the check-in paid-through question, and with Bill Days always posting today. Cards stop showing **Paid through**. Older backends that omit `canSettle` already hide the settle controls. No frontend schema change. Companion backend settle route is required for the new buttons.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
