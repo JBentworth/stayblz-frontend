@@ -1,8 +1,14 @@
 # New member notifications
 
-Before merge, main was `288e62d0671fc308601e70b717a52c77be4cf95b`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications` or `VITE_FLAG_NEW_MEMBER_NOTIFICATIONS` is on. No frontend schema.
+Before merge, main was `9c1af7a2`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications` or `VITE_FLAG_NEW_MEMBER_NOTIFICATIONS` is on. Needs stayblz-backend PR #518. No frontend schema.
 
-Rollback SHA: `288e62d0671fc308601e70b717a52c77be4cf95b`.
+Rollback SHA: `9c1af7a2`.
+
+# Racing Challenge live e-sign consent
+
+Before merge, main was 288e62d0. After a squash-merge, git revert <squash-sha> restores the live Challenge signature POST that sent `esignConsent` / `signerLegalName` / `stallion_enrollment` and the receipt parser that ignored `consentAccepted` / `signerName` / `stallion_agreement`. Nomination, W-9, and mock Challenge data stay. No schema or production data change.
+
+Rollback SHA: 288e62d0.
 
 # Barn team layout and workspace switch
 
