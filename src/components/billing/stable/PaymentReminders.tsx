@@ -175,7 +175,7 @@ export default function PaymentReminders() {
       </section>
 
       {settingsOpen ? (
-        <Modal label="Reminder settings" className="rem-sheet" onClose={() => setSettingsOpen(false)}>
+        <Modal label="Reminder settings" className="rem-sheet gx-layer" onClose={() => setSettingsOpen(false)}>
           <DialogHead title="Reminder settings" onClose={() => setSettingsOpen(false)} />
           <div className="rem-sheet-body">
             <button
@@ -276,7 +276,7 @@ export default function PaymentReminders() {
       ) : null}
 
       {preview ? (
-        <Modal label={`Reminder for ${preview.clientName}`} className="rem-sheet" onClose={() => setPreview(null)}>
+        <Modal label={`Reminder for ${preview.clientName}`} className="rem-sheet gx-layer" onClose={() => setPreview(null)}>
           <DialogHead title={preview.clientName} kicker={previewInvoice ? money(previewInvoice.amountCents) : "Reminder"} onClose={() => setPreview(null)} />
           <div className="rem-sheet-body">
             {previewInvoice ? <span className={`rem-chip${previewInvoice.chip.startsWith("Overdue") ? " is-overdue" : " is-upcoming"}`}>{previewInvoice.chip}</span> : null}
@@ -368,7 +368,7 @@ export default function PaymentReminders() {
       ) : null}
 
       {batchOpen ? (
-        <Modal label="Send reminders" className="rem-sheet" onClose={() => setBatchOpen(false)}>
+        <Modal label="Send reminders" className="rem-sheet gx-layer" onClose={() => setBatchOpen(false)}>
           <DialogHead title="Send reminders" onClose={() => setBatchOpen(false)} />
           <div className="rem-sheet-body">
             <p className="rem-lead">{selected.length} invoice{selected.length === 1 ? "" : "s"} selected. Each message is drafted first. Nothing is sent until you confirm.</p>
