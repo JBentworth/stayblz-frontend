@@ -1,3 +1,9 @@
+# Foal race updates, recipient foaling watch, and Barn Office foaling charges
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` removes the My horses Race updates card, the recipient donor picker, and the Barn Office billed note on a recorded foaling. Needs the matching backend branch.
+
+Rollback SHA: `9c1af7a2`.
+
 # Owner shares v2
 
 This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
