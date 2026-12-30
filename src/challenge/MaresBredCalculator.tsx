@@ -10,12 +10,16 @@ export default function MaresBredCalculator({
   filled,
   config,
   onChange,
+  priceError,
+  onRetryPrice,
 }: {
   maresBred: number;
   quote: PricingQuote | null;
   filled: number;
   config: ChallengeConfig | null;
   onChange: (mares: number) => void;
+  priceError?: string;
+  onRetryPrice?: () => void;
 }) {
   const book = bookSizeFromMares(maresBred);
   const fees: WaveFeeConfig = waveFeesFromConfig(config);
@@ -49,7 +53,16 @@ export default function MaresBredCalculator({
           aria-label="Mares bred per year"
         />
       </label>
-      {quote ? (
+      {priceError ? (
+        <div className="sq-error" role="alert">
+          <p>{priceError}</p>
+          {onRetryPrice ? (
+            <button type="button" onClick={onRetryPrice}>
+              Try again
+            </button>
+          ) : null}
+        </div>
+      ) : quote && quote.amount > 0 ? (
         <div className="sq-quote-box">
           <p>
             Live quote {money(quote.amount)} · {quote.waveLabel} · slot #{quote.slotNumber}

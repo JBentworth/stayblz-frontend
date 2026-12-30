@@ -35,7 +35,7 @@ import type {
 } from "./types";
 import { ACTIVITY_KINDS, breedFromLabel, isChallengeBreed, isChallengeDivision, isOwnershipRole, isOwnershipStatus, isProofDocumentType, isYtdPeriod, YTD_PERIOD } from "./types";
 import type { ChallengeActivityKind } from "./types";
-import { DEFAULT_WAVE_FEES, earlyFoundingSlotsLeft, isSlotWaveId, waveForFilledCount, waveLabel, type SlotWaveId } from "./wavePricing";
+import { DEFAULT_WAVE_FEES, bookSizeFromMares, earlyFoundingSlotsLeft, isSlotWaveId, waveForFilledCount, waveLabel, type BookSizeId, type SlotWaveId } from "./wavePricing";
 import type { ChallengeBreed } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 import { MAX_STALLION_SLOTS } from "./stallionCap";
@@ -736,25 +736,83 @@ export function parseActivityFeed(body: unknown): ChallengeActivityFeed {
   };
 }
 
+export const PRICING_QUOTE_LOAD_ERROR = "Couldn't load price, try again";
+
+function optionalNum(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
+}
+
+function firstOptionalNum(...values: unknown[]): number | undefined {
+  for (const value of values) {
+    const next = optionalNum(value);
+    if (next != null) return next;
+  }
+  return undefined;
+}
+
+function parseBookSize(value: unknown, maresBred: number): BookSizeId {
+  if (value === "small" || value === "commercial" || value === "mid") return value;
+  return bookSizeFromMares(maresBred);
+}
+
+function scheduleBookMultiplier(bookSize: BookSizeId, src: Record<string, unknown>, schedule: Record<string, unknown>): number | undefined {
+  if (bookSize === "small") return firstOptionalNum(src.smallBookMultiplier, src.small_book_multiplier, schedule.smallBookMultiplier, schedule.small_book_multiplier);
+  if (bookSize === "commercial") {
+    return firstOptionalNum(src.commercialBookMultiplier, src.commercial_book_multiplier, schedule.commercialBookMultiplier, schedule.commercial_book_multiplier);
+  }
+  return firstOptionalNum(src.midBookMultiplier, src.mid_book_multiplier, schedule.midBookMultiplier, schedule.mid_book_multiplier);
+}
+
+export function pricingQuoteHasPrice(quote: Pick<PricingQuote, "amount"> | null | undefined): boolean {
+  return Boolean(quote && Number.isFinite(quote.amount) && quote.amount > 0);
+}
+
 export function parsePricingQuote(body: unknown): PricingQuote {
   const src = rec(body);
+  const schedule = rec(src.feeSchedule ?? src.fee_schedule);
+  const maresBred = num(src.maresBred ?? src.mares_bred ?? src.maresBredPerYear ?? src.mares_bred_per_year, 40);
   const slotNumber = num(src.slotNumber ?? src.slot_number, 1);
-  const wave = parseWaveId(src.wave ?? src.currentWave, Math.max(0, slotNumber - 1));
-  const bookSize = src.bookSize === "small" || src.bookSize === "commercial" || src.bookSize === "mid" ? src.bookSize : "mid";
+  const wave = parseWaveId(src.wave ?? src.waveTier ?? src.wave_tier ?? src.currentWave ?? src.current_wave, Math.max(0, slotNumber - 1));
+  const bookSize = parseBookSize(src.bookSize ?? src.book_size, maresBred);
+  const bookMultiplier = firstOptionalNum(src.bookMultiplier, src.book_multiplier, scheduleBookMultiplier(bookSize, src, schedule)) ?? 1;
+  const listedBaseFee = firstOptionalNum(src.waveBaseFee, src.wave_base_fee, src.baseFee, src.base_fee);
+  const listedAmount = firstOptionalNum(src.annualFee, src.annual_fee, src.amount, src.fee, src.quote);
+  const computedAmount =
+    listedBaseFee != null && listedBaseFee > 0 && bookMultiplier > 0 ? Math.round(listedBaseFee * bookMultiplier) : undefined;
+  const amount = listedAmount ?? computedAmount ?? 0;
+  const baseFee = listedBaseFee ?? (bookMultiplier > 0 && amount > 0 ? Math.round(amount / bookMultiplier) : 0);
+  const foundingRenewalLock = bool(
+    src.foundingRenewalLock ?? src.founding_renewal_lock ?? src.isFoundingSlot ?? src.is_founding_slot,
+    wave === "early_founding" || wave === "founding_tier2" || wave === "founding_tier3",
+  );
+  const lockedRenewalFee =
+    firstOptionalNum(src.lockedRenewalFee, src.locked_renewal_fee) ?? (foundingRenewalLock ? amount : 0);
+  const openWaveFee = firstOptionalNum(src.openWaveFee, src.open_wave_fee, schedule.openWaveFee, schedule.open_wave_fee);
+  const openWaveAmount =
+    firstOptionalNum(src.openWaveAmount, src.open_wave_amount) ??
+    (openWaveFee != null && openWaveFee > 0 ? Math.round(openWaveFee * bookMultiplier) : 0);
+  const renewalSavings =
+    firstOptionalNum(src.renewalSavings, src.renewal_savings) ??
+    (foundingRenewalLock ? Math.max(0, openWaveAmount - amount) : 0);
+  if (!pricingQuoteHasPrice({ amount })) {
+    throw new Error(PRICING_QUOTE_LOAD_ERROR);
+  }
   return {
     role: "stallion",
-    maresBred: num(src.maresBred ?? src.mares_bred, 40),
+    maresBred,
     slotNumber,
     wave,
     waveLabel: str(src.waveLabel ?? src.wave_label, waveLabel(wave)),
     bookSize,
-    bookMultiplier: num(src.bookMultiplier ?? src.book_multiplier, 1),
-    baseFee: num(src.baseFee ?? src.base_fee),
-    amount: num(src.amount ?? src.fee ?? src.quote),
-    foundingRenewalLock: bool(src.foundingRenewalLock ?? src.founding_renewal_lock, wave === "early_founding" || wave === "founding_tier2" || wave === "founding_tier3"),
-    lockedRenewalFee: num(src.lockedRenewalFee ?? src.locked_renewal_fee, num(src.amount)),
-    openWaveAmount: num(src.openWaveAmount ?? src.open_wave_amount),
-    renewalSavings: num(src.renewalSavings ?? src.renewal_savings),
+    bookMultiplier,
+    baseFee,
+    amount,
+    foundingRenewalLock,
+    lockedRenewalFee,
+    openWaveAmount,
+    renewalSavings,
     earlyFoundingSlotsLeft: num(src.earlyFoundingSlotsLeft ?? src.early_founding_slots_left, earlyFoundingSlotsLeft(Math.max(0, slotNumber - 1))),
   };
 }

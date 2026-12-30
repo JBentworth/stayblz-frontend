@@ -13,6 +13,7 @@ import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
 import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
 import { NOMINATION_AGREEMENT_VERSION, STALLION_ENROLLMENT_VERSION, type ChallengeSignatureDraft } from "./signatureUi";
+import { PRICING_QUOTE_LOAD_ERROR, pricingQuoteHasPrice } from "./parse";
 import { DEFAULT_MARES_BRED, foundingFillPct, foundingSlotsClaimed, quoteStallionFee, waveFeesFromConfig, waveLabel } from "./wavePricing";
 import type { PricingQuote } from "./types";
 import { US_STATES, isExcludedState, stateExcludedMessage } from "./states";
@@ -68,6 +69,8 @@ export default function NominationPage() {
   const [maresBred, setMaresBred] = useState(DEFAULT_MARES_BRED);
   const [pickQuery, setPickQuery] = useState("");
   const [quote, setQuote] = useState<PricingQuote | null>(null);
+  const [quoteError, setQuoteError] = useState("");
+  const [quoteNonce, setQuoteNonce] = useState(0);
 
   const fees = config ?? MOCK_FEES;
   const picks = barnHorses;
@@ -199,26 +202,42 @@ export default function NominationPage() {
     ...localQuote,
     waveLabel: waveLabel(localQuote.wave),
   };
+  const stallionPriceReady = kind !== "stallion_slot" || (pricingQuoteHasPrice(quote) && !quoteError);
+  const stallionPriceLabel = stallionPriceReady ? money(liveQuote.amount) : quoteError ? quoteError : "Calculating…";
   const offspringFeeReady = Boolean((horseId || horseName.trim()) && ageCategory);
   const cartTotal = useMemo(() => {
-    if (kind === "stallion_slot") return liveQuote.amount;
+    if (kind === "stallion_slot") return stallionPriceReady ? liveQuote.amount : 0;
     if (!ageCategory || !(horseId || horseName.trim())) return 0;
     return nominationFee(ageCategory, fees) + (autoPay ? fees.quarterlySustainingFee : 0);
-  }, [kind, ageCategory, autoPay, fees, liveQuote.amount, horseId, horseName]);
+  }, [kind, ageCategory, autoPay, fees, liveQuote.amount, horseId, horseName, stallionPriceReady]);
 
   useEffect(() => {
-    if (kind !== "stallion_slot") return;
+    if (kind !== "stallion_slot") {
+      setQuoteError("");
+      return;
+    }
     const controller = new AbortController();
+    setQuote(null);
+    setQuoteError("");
     fetchPricingQuote(maresBred, controller.signal)
       .then((next) => {
-        if (!controller.signal.aborted) setQuote(next);
+        if (controller.signal.aborted) return;
+        if (!pricingQuoteHasPrice(next)) {
+          setQuote(null);
+          setQuoteError(PRICING_QUOTE_LOAD_ERROR);
+          return;
+        }
+        setQuote(next);
       })
       .catch((reason) => {
         if (isAbortError(reason, controller.signal)) return;
         setQuote(null);
+        setQuoteError(PRICING_QUOTE_LOAD_ERROR);
       });
     return () => controller.abort();
-  }, [kind, maresBred, filledSlots]);
+  }, [kind, maresBred, filledSlots, quoteNonce]);
+
+  const retryPricingQuote = () => setQuoteNonce((value) => value + 1);
 
   const pickHorse = (id: string) => {
     const pick = picks.find((horse) => horse.horseId === id);
@@ -260,6 +279,10 @@ export default function NominationPage() {
       setError(stateExcludedMessage(participantState));
       return;
     }
+    if (kind === "stallion_slot" && !stallionPriceReady) {
+      setError(quoteError || PRICING_QUOTE_LOAD_ERROR);
+      return;
+    }
     setStep(3);
   };
 
@@ -289,6 +312,11 @@ export default function NominationPage() {
     }
     if (kind === "offspring" && !ageCategory) {
       setError("Select a horse and age category before submitting.");
+      setBusy(false);
+      return;
+    }
+    if (kind === "stallion_slot" && !stallionPriceReady) {
+      setError(quoteError || PRICING_QUOTE_LOAD_ERROR);
       setBusy(false);
       return;
     }
@@ -330,6 +358,10 @@ export default function NominationPage() {
   };
 
   const handoff = () => {
+    if (kind === "stallion_slot" && result && !(result.amount > 0)) {
+      setError(PRICING_QUOTE_LOAD_ERROR);
+      return;
+    }
     if (result?.checkoutUrl) {
       window.location.assign(result.checkoutUrl);
       return;
@@ -423,7 +455,7 @@ export default function NominationPage() {
               Offspring nomination
             </button>
             <button type="button" className={`sq-choice${kind === "stallion_slot" ? " is-on" : ""}`} onClick={() => setKind("stallion_slot")}>
-              Stallion slot · {money(liveQuote.amount)}
+              Stallion slot · {stallionPriceLabel}
             </button>
           </div>
           <button type="button" className="sq-primary" onClick={() => setStep(1)}>
@@ -454,10 +486,12 @@ export default function NominationPage() {
               </label>
               <MaresBredCalculator
                 maresBred={maresBred}
-                quote={liveQuote}
+                quote={stallionPriceReady ? liveQuote : null}
                 filled={filledSlots}
                 config={config}
                 onChange={setMaresBred}
+                priceError={quoteError}
+                onRetryPrice={retryPricingQuote}
               />
             </>
           ) : (
@@ -466,7 +500,7 @@ export default function NominationPage() {
                 <div className="sq-empty-sire" role="status">
                   <p>No stallions enrolled yet — enroll your stallion first or check back once stallion slots open.</p>
                   <button type="button" className="sq-primary" onClick={switchToStallion}>
-                    Switch to Enroll a Stallion ({money(liveQuote.amount)})
+                    Switch to Enroll a Stallion ({stallionPriceLabel})
                   </button>
                 </div>
               ) : null}
@@ -663,7 +697,9 @@ export default function NominationPage() {
           <h2>Nomination cart</h2>
           {kind === "stallion_slot" ? (
             <p>
-              {liveQuote.waveLabel} stallion program slot {money(liveQuote.amount)}
+              {stallionPriceReady
+                ? `${liveQuote.waveLabel} stallion program slot ${money(liveQuote.amount)}`
+                : quoteError || "Calculating the live stallion-slot quote…"}
             </p>
           ) : (
             <>
@@ -677,7 +713,17 @@ export default function NominationPage() {
               </label>
             </>
           )}
-          <p className="sq-cart-total">Due now {money(cartTotal)}</p>
+          {kind === "stallion_slot" && quoteError ? (
+            <div className="sq-error" role="alert">
+              <button type="button" onClick={retryPricingQuote}>
+                Try again
+              </button>
+            </div>
+          ) : kind === "stallion_slot" && !stallionPriceReady ? (
+            <p className="sq-pool-sub">Calculating the live stallion-slot quote…</p>
+          ) : (
+            <p className="sq-cart-total">Due now {money(cartTotal)}</p>
+          )}
           <label>
             Participant state
             <select
@@ -713,7 +759,7 @@ export default function NominationPage() {
               type="button"
               className="sq-primary"
               onClick={goToSign}
-              disabled={busy || !complianceReady || isExcludedState(participantState, excludedStates)}
+              disabled={busy || !complianceReady || isExcludedState(participantState, excludedStates) || (kind === "stallion_slot" && !stallionPriceReady)}
             >
               Continue to e-sign
             </button>
@@ -736,7 +782,12 @@ export default function NominationPage() {
             <button type="button" className="sq-choice" onClick={() => setStep(2)}>
               Back
             </button>
-            <button type="button" className="sq-primary" disabled={busy || !signature} onClick={() => void submit()}>
+            <button
+              type="button"
+              className="sq-primary"
+              disabled={busy || !signature || (kind === "stallion_slot" && !stallionPriceReady)}
+              onClick={() => void submit()}
+            >
               {busy ? "Submitting…" : "Submit nomination"}
             </button>
           </div>
@@ -765,10 +816,15 @@ export default function NominationPage() {
                 ? "Continue to Stripe test Checkout."
                 : "Checkout URL was empty."}
           </p>
-          {result?.checkoutUrl ? (
+          {result?.checkoutUrl && (kind !== "stallion_slot" || result.amount > 0) ? (
             <button type="button" className="sq-primary" onClick={handoff}>
               Continue to checkout
             </button>
+          ) : null}
+          {kind === "stallion_slot" && result && !(result.amount > 0) ? (
+            <p className="sq-error" role="alert">
+              {PRICING_QUOTE_LOAD_ERROR}
+            </p>
           ) : null}
         </section>
       ) : null}
@@ -795,7 +851,9 @@ export default function NominationPage() {
               {liveQuote.earlyFoundingSlotsLeft} Early Founding slots left · enrollment stays open after {foundingStallionSlots(config, slots)}
             </p>
             <p className="sq-pool-sub">
-              {waveLabel(liveQuote.wave)} entry {money(liveQuote.amount)} for this book size
+              {stallionPriceReady
+                ? `${waveLabel(liveQuote.wave)} entry ${money(liveQuote.amount)} for this book size`
+                : quoteError || "Calculating the live stallion-slot quote…"}
             </p>
             {waitlistNote ? <p className="sq-pool-sub">{waitlistNote}</p> : null}
           </div>
@@ -804,7 +862,9 @@ export default function NominationPage() {
           <h2>Live fee summary</h2>
           <p>
             {kind === "stallion_slot"
-              ? `${liveQuote.waveLabel} transferable stallion program slot ${money(liveQuote.amount)}`
+              ? stallionPriceReady
+                ? `${liveQuote.waveLabel} transferable stallion program slot ${money(liveQuote.amount)}`
+                : quoteError || "Calculating the live stallion-slot quote…"
               : offspringFeeReady && ageCategory
                 ? `${ageCategoryLabel(ageCategory)} ${money(nominationFee(ageCategory, fees))}`
                 : FEE_PROMPT}
@@ -815,7 +875,15 @@ export default function NominationPage() {
               {autoPay ? " · auto-pay on" : " · auto-pay off"}
             </p>
           ) : null}
-          {kind === "stallion_slot" || offspringFeeReady ? (
+          {kind === "stallion_slot" && quoteError ? (
+            <div className="sq-error" role="alert">
+              <button type="button" onClick={retryPricingQuote}>
+                Try again
+              </button>
+            </div>
+          ) : kind === "stallion_slot" && !stallionPriceReady ? (
+            <p className="sq-pool-sub">Calculating the live stallion-slot quote…</p>
+          ) : kind === "stallion_slot" || offspringFeeReady ? (
             <p className="sq-cart-total">Due now {money(cartTotal)}</p>
           ) : null}
           <p className="sq-pool-sub">Official rules {rulesVersion}</p>
