@@ -98,6 +98,10 @@ test("client mare draft needs a name and a client", () => {
   assert.equal(clientMareDraftError({ horseName: "", clientName: "Riley", billingClientId: "" }), "Enter the mare's name.");
   assert.equal(clientMareDraftError({ horseName: "Daisy", clientName: "", billingClientId: "" }), "Choose a Barn Office client, or type the client's name.");
   assert.equal(clientMareDraftError({ horseName: "Daisy", clientName: "", billingClientId: "c1" }), "");
+  assert.equal(
+    clientMareDraftError({ horseName: "Daisy", clientName: "Riley Client", billingClientId: "" }, { requireBillingClient: true }),
+    "Choose the Barn Office client who will be billed.",
+  );
 });
 
 test("HorseEditor billing and team-member saves keep numeric age and saddlecloth", () => {

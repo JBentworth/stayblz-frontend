@@ -12,12 +12,23 @@ import { reproError } from "./errors";
 import type { BarnClient } from "./service";
 import type { useReproApi } from "./api";
 
+export type SavedClientMare = {
+  horseId: string;
+  horseName: string;
+  billingClientId: string;
+  clientName: string;
+};
+
 export default function AddClientMare({
   id,
   clients,
   stableName,
   api,
   createdHorseId,
+  initialName = "",
+  initialClientName = "",
+  initialBillingClientId = "",
+  requireBillingClient = false,
   onCreated,
   onSaved,
   onCancel,
@@ -27,14 +38,18 @@ export default function AddClientMare({
   stableName: string;
   api: ReturnType<typeof useReproApi>;
   createdHorseId: string;
-  onCreated: (horseId: string) => void;
-  onSaved: (horseId: string) => void | Promise<void>;
+  initialName?: string;
+  initialClientName?: string;
+  initialBillingClientId?: string;
+  requireBillingClient?: boolean;
+  onCreated: (horseId: string, draft: Omit<SavedClientMare, "horseId">) => void;
+  onSaved: (saved: SavedClientMare) => void | Promise<void>;
   onCancel?: () => void;
 }) {
   const stableApi = useStableApi();
-  const [horseName, setHorseName] = useState("");
-  const [billingClientId, setBillingClientId] = useState("");
-  const [clientName, setClientName] = useState("");
+  const [horseName, setHorseName] = useState(initialName);
+  const [billingClientId, setBillingClientId] = useState(initialBillingClientId);
+  const [clientName, setClientName] = useState(initialClientName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -47,7 +62,7 @@ export default function AddClientMare({
       stableName,
       acquiredAt: zoneDateInput(),
     };
-    const problem = clientMareDraftError(draft);
+    const problem = clientMareDraftError(draft, { requireBillingClient: requireBillingClient && clients.length > 0 });
     if (problem) {
       setError(problem);
       return;
@@ -60,10 +75,19 @@ export default function AddClientMare({
         const created = await stableApi.post<unknown>("/api/inventory", clientMareInventoryBody(draft));
         horseId = inventoryItemId(created);
         if (!horseId) throw new Error("The mare was saved, but her record id was missing. Try again.");
-        onCreated(horseId);
+        onCreated(horseId, {
+          horseName: horseName.trim() || initialName.trim(),
+          billingClientId,
+          clientName: clientName.trim(),
+        });
       }
       await api.enroll(clientMareEnrollBody({ memberHorseId: horseId, billingClientId, clientName }));
-      await onSaved(horseId);
+      await onSaved({
+        horseId,
+        horseName: horseName.trim() || initialName.trim(),
+        billingClientId,
+        clientName: clientName.trim(),
+      });
     } catch (reason) {
       setError(reproError(reason, "The client mare couldn't be saved. Try again."));
     } finally {
@@ -90,20 +114,44 @@ export default function AddClientMare({
             onChange={(event) => setHorseName(event.target.value)}
           />
         </div>
-        <BarnClientPicker
-          id={`${id}-client`}
-          clients={clients}
-          billingClientId={billingClientId}
-          clientName={clientName}
-          onPick={(nextId, name) => {
-            setBillingClientId(nextId);
-            setClientName(name);
-          }}
-          onName={(name) => {
-            setClientName(name);
-            setBillingClientId("");
-          }}
-        />
+        {requireBillingClient && clients.length ? (
+          <div className="rp-field">
+            <label htmlFor={`${id}-client`}>Barn Office client</label>
+            <select
+              id={`${id}-client`}
+              value={billingClientId}
+              disabled={busy}
+              onChange={(event) => {
+                const next = event.target.value;
+                const found = clients.find((client) => client.id === next);
+                setBillingClientId(next);
+                setClientName(found?.name ?? "");
+              }}
+            >
+              <option value="">Choose a Barn Office client</option>
+              {clients.map((client) => (
+                <option key={client.id} value={client.id}>
+                  {client.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <BarnClientPicker
+            id={`${id}-client`}
+            clients={clients}
+            billingClientId={billingClientId}
+            clientName={clientName}
+            onPick={(nextId, name) => {
+              setBillingClientId(nextId);
+              setClientName(name);
+            }}
+            onName={(name) => {
+              setClientName(name);
+              setBillingClientId("");
+            }}
+          />
+        )}
       </div>
       {error ? <p className="rp-add-mare-error" role="alert">{error}</p> : null}
       <div className="rp-add-mare-actions">

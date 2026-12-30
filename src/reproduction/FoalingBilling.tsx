@@ -34,6 +34,8 @@ import SchemaNotice from "./SchemaNotice";
 import type { Mare } from "./types";
 import type { BarnHorse } from "../barnInventory";
 import type { BarnClient } from "./service";
+import { useWorkspace } from "../workspace";
+import AddClientMare, { type SavedClientMare } from "./AddClientMare";
 
 type Sheet =
   | { kind: "check-in" }
@@ -47,13 +49,17 @@ export default function FoalingBilling({
   staff,
   mares,
   barn,
+  onHorsesChanged,
 }: {
   stableId: string;
   staff: boolean;
   mares: Mare[];
   barn: BarnHorse[];
+  onHorsesChanged?: () => void;
 }) {
   const api = useReproApi(stableId);
+  const { active } = useWorkspace();
+  const [pendingMare, setPendingMare] = useState<SavedClientMare | null>(null);
   const today = zoneDateInput();
   const [schema, setSchema] = useState(false);
   const [error, setError] = useState("");
@@ -277,6 +283,11 @@ export default function FoalingBilling({
           clients={clients}
           today={today}
           busy={busy}
+          api={api}
+          stableName={active?.name ?? ""}
+          pendingMare={pendingMare}
+          onPendingMare={setPendingMare}
+          onHorsesChanged={onHorsesChanged}
           onClose={() => setSheet(null)}
           onSave={async (body) => {
             setBusy(true);
@@ -369,6 +380,11 @@ function CheckInSheet({
   clients,
   today,
   busy,
+  api,
+  stableName,
+  pendingMare,
+  onPendingMare,
+  onHorsesChanged,
   onClose,
   onSave,
 }: {
@@ -376,12 +392,19 @@ function CheckInSheet({
   clients: BarnClient[];
   today: string;
   busy: boolean;
+  api: ReturnType<typeof useReproApi>;
+  stableName: string;
+  pendingMare: SavedClientMare | null;
+  onPendingMare: (mare: SavedClientMare | null) => void;
+  onHorsesChanged?: () => void;
   onClose: () => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
 }) {
   const [step, setStep] = useState(1);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<CheckInMare | null>(null);
+  const [adding, setAdding] = useState(!!pendingMare);
+  const [addName, setAddName] = useState(pendingMare?.horseName ?? "");
   const [billingClientId, setBillingClientId] = useState("");
   const [locationName, setLocationName] = useState(FOALING_LOCATION_DEFAULT);
   const [arrivedOn, setArrivedOn] = useState(today);
@@ -416,7 +439,69 @@ function CheckInSheet({
               autoComplete="off"
             />
           </div>
-          {visible.length === 0 ? <p className="rp-muted">No mares match that search, or every mare is already checked in.</p> : null}
+          <button
+            type="button"
+            className="rp-link-horses"
+            onClick={() => {
+              setAddName(query.trim());
+              setAdding(true);
+            }}
+          >
+            Add a client mare
+          </button>
+          {adding ? (
+            <AddClientMare
+              id="fb-checkin-new"
+              clients={clients}
+              stableName={stableName}
+              api={api}
+              createdHorseId={pendingMare?.horseId ?? ""}
+              initialName={pendingMare?.horseName || addName}
+              initialClientName={pendingMare?.clientName ?? ""}
+              initialBillingClientId={pendingMare?.billingClientId ?? ""}
+              requireBillingClient
+              onCreated={(horseId, draft) => {
+                onPendingMare({ horseId, ...draft });
+                onHorsesChanged?.();
+              }}
+              onSaved={(saved) => {
+                onPendingMare(null);
+                setAdding(false);
+                onHorsesChanged?.();
+                pickMare({
+                  memberHorseId: saved.horseId,
+                  horseName: saved.horseName,
+                  collarNumber: null,
+                  clientName: saved.clientName,
+                  billingClientId: saved.billingClientId || null,
+                  ownership: "client",
+                  reproMareId: null,
+                  photoUrl: null,
+                });
+              }}
+              onCancel={() => setAdding(false)}
+            />
+          ) : null}
+          {visible.length === 0 ? (
+            <p className="rp-muted">
+              No mares match that search, or every mare is already checked in.
+              {query.trim() ? (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="rp-link-horses"
+                    onClick={() => {
+                      setAddName(query.trim());
+                      setAdding(true);
+                    }}
+                  >
+                    Add {query.trim()} as a client mare
+                  </button>
+                </>
+              ) : null}
+            </p>
+          ) : null}
           <ul className="fb-pick-list">
             {visible.map((mare) => (
               <li key={mare.memberHorseId}>

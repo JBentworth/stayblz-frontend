@@ -1,3 +1,9 @@
+# Foaling Billing check-in add client mare
+
+Before merge, main was 0f1a9765. After a squash-merge, git revert `<squash-sha>` restores Check In Client Mare step 1 with search only, and no in-place add for a mare who is not already in the barn list. Foaling Billing check-in and the shared AddClientMare form only. No schema, flag, or production data change.
+
+Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
+
 # Reproduction client mare in place
 
 Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.

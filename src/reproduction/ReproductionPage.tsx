@@ -446,6 +446,10 @@ export default function ReproductionPage() {
           staff={active?.role === "owner" || active?.role === "manager"}
           mares={mares}
           barn={barn.items ?? []}
+          onHorsesChanged={() => {
+            barn.reload();
+            load();
+          }}
         />
       ) : null}
       {!schema && tab === "foaling" ? (
@@ -1260,10 +1264,10 @@ function FoalingView({
                   setCreatedHorseId(id);
                   onReloadBarn();
                 }}
-                onSaved={(id) => {
+                onSaved={(saved) => {
                   setCreatedHorseId("");
                   setAddingClient(false);
-                  setCarryingHorseId(id);
+                  setCarryingHorseId(saved.horseId);
                   onReloadBarn();
                   onReload();
                 }}
