@@ -15,9 +15,9 @@ export function FilterChip({ label, pressed, onClick }: { label: string; pressed
   return <button type="button" className="hh-chip" aria-pressed={pressed} onClick={onClick}>{label}</button>;
 }
 
-export function Segmented({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+export function Segmented({ label, value, options, onChange, className }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; className?: string }) {
   return (
-    <div className="hh-seg" role="radiogroup" aria-label={label}>
+    <div className={className ? `hh-seg ${className}` : "hh-seg"} role="radiogroup" aria-label={label}>
       {options.map((option) => (
         <button key={option.value} type="button" role="radio" aria-checked={value === option.value} onClick={() => onChange(option.value)}>
           {option.label}

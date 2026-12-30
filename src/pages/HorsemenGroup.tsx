@@ -88,11 +88,16 @@ export default function HorsemenGroup() {
               </div>
               {member && group.conversationId && <p className="hh-muted" style={{ marginTop: 8 }}>Chat opens in Stayblz Chat. A video call uses Stayblz Paddock. Up to 12 on camera.</p>}
               {callError && <p className="hh-error">{callError}</p>}
-              {(page.announcements ?? []).length > 0 && (
+              {((page.announcements ?? []).length > 0 || (manager && group.kind === "association")) && (
                 <div className="hh-list" style={{ marginTop: 14 }}>
+                  <div className="hh-announce-bar">
+                    <strong>Announcements</strong>
+                    {manager && group.kind === "association" && (
+                      <button type="button" className="btn btn-quiet" onClick={() => setAnnounceOpen(true)}>New announcement</button>
+                    )}
+                  </div>
                   {(page.announcements ?? []).map((item) => (
                     <article className="hh-announce" key={item.id}>
-                      <strong>Announcement</strong>
                       <p>{item.body}</p>
                       <span className="hh-meta">{item.authorName} · {dayLabel(item.createdAt)}</span>
                     </article>
@@ -120,6 +125,7 @@ export default function HorsemenGroup() {
             {member && (
               <>
                 <Segmented
+                  className="hh-seg-scroll"
                   label="Group sections"
                   value={tab}
                   onChange={(value) => setTab(value as typeof tab)}
@@ -130,12 +136,6 @@ export default function HorsemenGroup() {
                     ...(group.kind === "association" ? [{ value: "dues", label: "Dues" }] : []),
                   ]}
                 />
-
-                {tab === "notes" && manager && group.kind === "association" && (
-                  <div className="hh-actions">
-                    <button type="button" className="btn btn-quiet" onClick={() => setAnnounceOpen(true)}>New announcement</button>
-                  </div>
-                )}
 
                 {tab === "dues" && page.dues && (
                   <section className="hh-card gx-glass">
@@ -268,11 +268,11 @@ export default function HorsemenGroup() {
             {announceOpen && (
               <Modal label="New announcement" onClose={() => setAnnounceOpen(false)} className="modal-sm gx-layer">
                 <DialogHead kicker="Association" title="New announcement" onClose={() => setAnnounceOpen(false)} />
-                <form className="hh-form" onSubmit={(event: FormEvent) => {
+                <form className="hh-form hh-sheet" onSubmit={(event: FormEvent) => {
                   event.preventDefault();
                   horsemenApi.announce(id, announce).then(() => { setAnnounce(""); setAnnounceOpen(false); load(); });
                 }}>
-                  <label className="hh-field">Message<textarea value={announce} onChange={(event) => setAnnounce(event.target.value)} rows={4} maxLength={2000} /></label>
+                  <label className="hh-field">Message<textarea value={announce} onChange={(event) => setAnnounce(event.target.value)} rows={4} maxLength={2000} placeholder="Write the announcement" /></label>
                   <button type="submit" className="btn btn-primary">Post announcement</button>
                 </form>
               </Modal>
