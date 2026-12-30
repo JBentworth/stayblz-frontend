@@ -3,8 +3,8 @@ import { api, ApiError } from "../api";
 /** Invite tokens from the email links are 64 lowercase hex characters. */
 export const INVITE_TOKEN_RE = /^[a-f0-9]{64}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const BARN_TOKEN_KEY = "stayblz.barnInvite.tokens";
-const PENDING_INVITE_KEY = "stayblz.emailInvite.pending";
+const barnInviteLinks = new Map<string, string>();
+let pendingEmailInvite: EmailInviteRef | null = null;
 
 export type InviteKind = "barn" | "horse";
 export type EmailInviteRef = { kind: InviteKind; token: string };
@@ -130,56 +130,25 @@ export async function fetchHorseInvitePreview(token: string, signal?: AbortSigna
   }
 }
 
+/** Keep the latest barn invite link for this visit only. Page scripts must not persist invite secrets. */
 export function rememberBarnInviteToken(id: string, token: string) {
-  try {
-    const current = readBarnInviteTokens();
-    current[id] = token;
-    sessionStorage.setItem(BARN_TOKEN_KEY, JSON.stringify(current));
-  } catch {
-    /* Copy link still works for this visit from memory. */
-  }
+  if (INVITE_TOKEN_RE.test(token)) barnInviteLinks.set(id, token);
 }
 
 export function readBarnInviteTokens(): Record<string, string> {
-  try {
-    const raw = sessionStorage.getItem(BARN_TOKEN_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : {};
-    if (!parsed || typeof parsed !== "object") return {};
-    const next: Record<string, string> = {};
-    for (const [id, token] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof token === "string" && INVITE_TOKEN_RE.test(token)) next[id] = token;
-    }
-    return next;
-  } catch {
-    return {};
-  }
+  return Object.fromEntries(barnInviteLinks);
 }
 
 export function rememberPendingEmailInvite(invite: EmailInviteRef) {
-  try {
-    sessionStorage.setItem(PENDING_INVITE_KEY, JSON.stringify(invite));
-  } catch {
-    /* The address still carries the token. */
-  }
+  pendingEmailInvite = invite;
 }
 
 export function storedPendingEmailInvite(): EmailInviteRef | null {
-  try {
-    const raw = sessionStorage.getItem(PENDING_INVITE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as EmailInviteRef) : null;
-    if (!parsed || (parsed.kind !== "barn" && parsed.kind !== "horse") || !INVITE_TOKEN_RE.test(parsed.token)) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+  return pendingEmailInvite;
 }
 
 export function clearPendingEmailInvite() {
-  try {
-    sessionStorage.removeItem(PENDING_INVITE_KEY);
-  } catch {
-    /* Already gone. */
-  }
+  pendingEmailInvite = null;
 }
 
 export function isJoinInviteDestination(value: string): boolean {
