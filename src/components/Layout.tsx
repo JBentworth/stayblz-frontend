@@ -15,7 +15,7 @@ import Modal from "./Modal";
 import { parseStatus as parseClaimStatus } from "../claim-game/parse";
 import { useWorkspace } from "../workspace";
 import ContextSwitcher from "./ContextSwitcher";
-import { contextChoices, defaultContextId, readSavedContext, resolveContext, writeSavedContext } from "../nav/appContext";
+import { contextChoices, defaultContextId, isBarnPath, pageForContextSwitch, readSavedContext, resolveContext, writeSavedContext } from "../nav/appContext";
 import "./team.css";
 import "./workspace.css";
 import "./my-racing/my-racing.css";
@@ -317,7 +317,7 @@ const GROUPS = [
   {
     label: "MY BARN",
     items: [
-      { to: "/account/horses", label: "Horses", icon: <HorseIcon /> },
+      { to: "/account/horses", label: "My horses", icon: <HorseIcon /> },
       { to: "/my-racing", label: "Virtual Stayblz & notes", icon: <VirtualIcon /> },
     ],
   },
@@ -353,6 +353,7 @@ const TAB_ICONS: Record<TabId, ReactNode> = {
   entries: <DataIcon />,
   claim: <ClaimIcon />,
   horses: <HorseIcon />,
+  barnHorses: <HorseIcon />,
   nominations: <NomIcon />,
   feeds: <FeedIcon />,
   market: <MarketIcon />,
@@ -401,14 +402,19 @@ function LayoutFrame() {
   const featureFlags = useFeatures();
   const showBarnOffice =
     stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable);
+  const [contextId, setContextId] = useState(() => defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? "")));
+  const choices = contextChoices(stables);
+  const currentContext = resolveContext(choices, contextId, stables);
+  const barnContext = currentContext.kind !== "personal" && !!stable;
   const tabChoices = useMemo(
     () =>
       allowedTabs({
         admin: canUse(user, "admin"),
         team: !!user?.teamTasks,
         nominations: featureFlags.nominationsCalendar,
+        barn: barnContext,
       }),
-    [user, featureFlags.nominationsCalendar],
+    [user, featureFlags.nominationsCalendar, barnContext],
   );
   const [tabIds, setTabIds] = useState<TabId[]>(() => readTabIds(user?.id, tabChoices));
   useEffect(() => {
@@ -424,11 +430,8 @@ function LayoutFrame() {
   const location = useLocation();
   const path = location.pathname;
   const search = location.search;
-  const choices = contextChoices(stables);
   const casual = stables.length === 0;
-  const [contextId, setContextId] = useState(() => defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? "")));
-  const currentContext = resolveContext(choices, contextId, stables);
-  const barnContext = currentContext.kind !== "personal" && !!stable;
+  const holdPersonal = useRef(false);
   useEffect(() => {
     const next = defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? ""));
     setContextId((current) => {
@@ -439,6 +442,10 @@ function LayoutFrame() {
     });
   }, [choices, stables, user?.id, user?.profile?.racingRole]);
   function chooseContext(id: string) {
+    holdPersonal.current = id === "personal";
+    const dest = pageForContextSwitch(id, path);
+    // Leave the barn URL first so the deep-link effect cannot force the barn back.
+    if (dest && dest !== path) navigate(dest);
     setContextId(id);
     writeSavedContext(user?.id ?? "", id);
     const choice = choices.find((item) => item.id === id);
@@ -447,14 +454,24 @@ function LayoutFrame() {
   const navGroups = GROUPS.map((group) => {
     let items = group.items;
     if (group.label === "MY BARN") {
-              items = items.map((item) => (item.to === "/account/horses" && (barnContext || path.startsWith("/inventory")) ? { ...item, to: "/inventory", label: "Horses" } : item));
+      items = items.flatMap((item) => {
+        if (item.to !== "/account/horses") return [item];
+        if (!barnContext) return [{ ...item, label: "My horses" }];
+        return [
+          { ...item, to: "/inventory", label: "Barn horses" },
+          { ...item, to: "/account/horses", label: "My horses" },
+        ];
+      });
       const extras: typeof items = [];
       if (barnContext && showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
       if (barnContext && featureFlags.reproduction) extras.push({ to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon /> });
       if (barnContext) extras.push({ to: "/team-messages", label: "Chat", icon: <MessagesIcon /> });
       if (barnContext) extras.push({ to: "/stables", label: "Barn team", icon: <StableIcon /> });
       if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });
-      const at = items.findIndex((item) => item.to === "/account/horses" || item.to === "/inventory");
+      const at = Math.max(
+        items.findIndex((item) => item.to === "/inventory"),
+        items.findIndex((item) => item.to === "/account/horses"),
+      );
       items.splice(at + 1, 0, ...extras);
     }
     if (group.label === "Account") {
@@ -473,9 +490,12 @@ function LayoutFrame() {
   const navActive = (to: string) => isNavActive(to, path, search);
   useEffect(() => {
     if (!stable) return;
-    if (["/workspace", "/inventory", "/tracker", "/team-messages", "/stables"].some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
-      if (contextId === "personal") chooseContext(stable.id);
+    if (holdPersonal.current) {
+      if (!isBarnPath(path) || contextId !== "personal") holdPersonal.current = false;
+      else return;
     }
+    // Deep links onto a barn page still open that barn. A Personal choice holds until the barn URL is left.
+    if (isBarnPath(path) && contextId === "personal") chooseContext(stable.id);
   }, [path, stable, contextId]);
   const liveTv = useLiveBroadcasts();
   const [open, setOpen] = useState(false);

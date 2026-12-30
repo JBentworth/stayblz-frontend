@@ -21,6 +21,8 @@ export interface Teammate {
   id: string;
   displayName: string;
   role: Stable["role"];
+  /** Present only when GET /api/workspaces/members includes it (owners and managers). */
+  email?: string;
 }
 interface WorkspaceState {
   stables: Stable[];

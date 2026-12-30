@@ -163,7 +163,7 @@ test("a page inside the stable workspace keeps its group open", async ({ page })
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/inventory/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: "Horses", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Barn horses", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 async function mockCommunity(page: Page) {
