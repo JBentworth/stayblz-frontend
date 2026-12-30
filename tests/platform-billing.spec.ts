@@ -79,9 +79,34 @@ async function mock(page: Page, planStatus = status()) {
   });
 }
 
-async function shot(page: Page, name: string, fullPage = false) {
+async function shot(page: Page, name: string) {
   await mkdir(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}`, fullPage, animations: "disabled" });
+  await page.screenshot({ path: `${SHOTS}/${name}`, fullPage: false, animations: "disabled" });
+}
+
+async function clearOfPhoneChrome(page: Page, locator: ReturnType<Page["locator"]>) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  const tab = page.locator(".gx-tabbar");
+  const tabBox = (await tab.count()) ? await tab.boundingBox() : null;
+  const orb = page.locator(".ai-orb");
+  const orbBox = (await orb.count()) ? await orb.boundingBox() : null;
+  if (!box) throw new Error("The element to check is not on screen.");
+  if (tabBox && box.y + box.height > tabBox.y - 20) {
+    await locator.evaluate((node, gap) => {
+      const tab = document.querySelector(".gx-tabbar");
+      const limit = tab ? tab.getBoundingClientRect().top - gap : window.innerHeight - gap;
+      const bottom = node.getBoundingClientRect().bottom;
+      if (bottom > limit) window.scrollBy(0, bottom - limit + 8);
+    }, 20);
+  }
+  const again = await locator.boundingBox();
+  const tabAgain = (await tab.count()) ? await tab.boundingBox() : null;
+  if (!again) throw new Error("The element to check left the screen.");
+  if (tabAgain && again.y + again.height > tabAgain.y - 16) throw new Error("Content is still under the phone tab bar.");
+  if (orbBox && again.x + again.width > orbBox.x - 2 && again.y + again.height > orbBox.y - 2 && again.y < orbBox.y + orbBox.height) {
+    throw new Error("Content is still under the floating AI button.");
+  }
 }
 
 test("plan picker, usage meter, and payment methods at 1280 and 390", async ({ page }) => {
@@ -108,14 +133,18 @@ test("plan picker, usage meter, and payment methods at 1280 and 390", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/billing/plans");
   await expect(page.getByText("42 of 50 texts this month")).toBeVisible();
+  await clearOfPhoneChrome(page, page.getByRole("heading", { name: "This month" }).locator("xpath=ancestor::section[1]"));
   await shot(page, "plan-picker-390.png");
+  await clearOfPhoneChrome(page, page.getByRole("heading", { name: "This month" }).locator("xpath=ancestor::section[1]"));
   await shot(page, "usage-meter-390.png");
   await page.goto("/billing/methods");
   await expect(page.getByRole("heading", { name: "Payment methods" })).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
   await expect(page.getByText("Default", { exact: true })).toBeVisible();
-  await expect(page.getByRole("switch", { name: /Autopay/ })).toBeVisible();
-  await shot(page, "payment-methods-390.png", true);
+  await clearOfPhoneChrome(page, page.getByText("Full card numbers and security codes are never stored."));
+  await shot(page, "payment-methods-390.png");
+  await clearOfPhoneChrome(page, page.getByRole("switch", { name: /Autopay/ }));
+  await shot(page, "payment-methods-autopay-390.png");
   await page.getByRole("button", { name: "Add a payment method" }).click();
   await expect(page.getByLabel("Name on the card")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save card" })).toBeVisible();
@@ -140,6 +169,7 @@ test("cap prompt asks the member to upgrade", async ({ page }) => {
   await expect(page.getByRole("link", { name: "See plans" })).toBeVisible();
   await shot(page, "cap-prompt-1280.png");
   await page.setViewportSize({ width: 390, height: 844 });
+  await clearOfPhoneChrome(page, page.getByText("26 left"));
   await shot(page, "cap-prompt-390.png");
 });
 

@@ -15,6 +15,18 @@
   min-width: 0;
 }
 .bl-plans-v2 { display: grid; gap: var(--gx-gap, 14px); padding-bottom: calc(var(--gx-tabbar-space, 0px) + 72px); }
+@media (max-width: 900px) {
+  .bl-page,
+  .bl-plans-v2 {
+    padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 140px);
+    padding-right: 80px;
+    scroll-padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 24px);
+  }
+  .bl-usage,
+  .bl-page .bl-card {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 24px);
+  }
+}
 @media (max-width: 899px) {
   .bl-method-sheet { max-height: calc(100dvh - var(--gx-tabbar-space, 0px) - 24px); overflow: auto; }
 }
