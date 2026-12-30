@@ -1,8 +1,20 @@
 # Horsemen's Hub and groups
 
-Before merge, main was `179781df`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migrations `202701080004` and `202701080005`. Group video also needs `FEATURE_HORSEMEN_VIDEO=on`. No frontend schema.
+Before merge, main was `921c0d5e`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, `/horsemen/horses`, `/horsemen/groups`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migrations `202701080004` and `202701080005`. Group video also needs `FEATURE_HORSEMEN_VIDEO=on`. No frontend schema.
 
-Rollback SHA: `179781df`.
+Rollback SHA: `921c0d5e`.
+
+# Owner shares v2
+
+This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+
+Rollback SHA: `f0dad990`.
+
+# Reproduction share sheet layout
+
+Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores the previous reproduction sheet padding and lets a phone sheet sit under the tab bar again. No schema, flag, or production data change.
+
+Rollback SHA: `0a0417135e4efa8768c80ca3440469df97d3e29b`.
 
 # Messages list layout
 

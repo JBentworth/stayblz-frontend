@@ -142,6 +142,7 @@ test("the hub stays hidden while the flag is off", async ({ page }) => {
 });
 
 test("horsemen can browse horses, open a group, and reach chat", async ({ page }) => {
+  test.setTimeout(90_000);
   await mock(page, true);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/horsemen");

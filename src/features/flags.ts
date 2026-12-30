@@ -110,6 +110,8 @@ export type FeatureFlags = {
   horsemenVideo: boolean;
   /** Ready generated sale-book catalog pages. A missing key stays off. */
   generatedCatalogPages: boolean;
+  /** Owner share sheet v2. On only when /api/features sends ownerSharesV2 as the exact string "on". */
+  ownerSharesV2: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -170,6 +172,7 @@ const OFF: FeatureFlags = {
   horsemenHub: false,
   horsemenVideo: false,
   generatedCatalogPages: false,
+  ownerSharesV2: false,
 };
 
 function flagOn(value: unknown) {
@@ -296,6 +299,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
   next.horsemenHub = source.horsemenHub === true || viteHorsemenHubOn();
   next.horsemenVideo = next.horsemenHub && source.horsemenVideo === true;
+  next.ownerSharesV2 = source.ownerSharesV2 === "on" || source.FEATURE_OWNER_SHARES_V2 === "on";
   return next;
 }
 
@@ -428,6 +432,7 @@ function fallbackFlags(): FeatureFlags {
     horsemenHub: viteHorsemenHubOn(),
     horsemenVideo: false,
     generatedCatalogPages: false,
+    ownerSharesV2: false,
   };
 }
 
