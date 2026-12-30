@@ -92,11 +92,19 @@ export type FeatureFlags = {
   reproduction: boolean;
   /** Upcoming vs Past stakes lists. Off unless /api/features or /api/feature-flags says stakesUpcomingPast, or VITE_FLAG_STAKES_UPCOMING_PAST is on. */
   stakesUpcomingPast: boolean;
+  /** Signed-in account deletion. On only when /api/features sends accountDeletion true. A missing key stays off. */
+  accountDeletion: boolean;
+  /** Content reports. On only when /api/features sends reports true. A missing key stays off. */
+  reports: boolean;
+  /** Sign in with Apple. On only when /api/features sends appleSignIn true. A missing key stays off. */
+  appleSignIn: boolean;
+  /** Apple in-app purchases. On only when /api/features sends appleIap true. A missing key stays off. */
+  appleIap: boolean;
   /** Horse-page career summary, honest stats, and whole-page public fill. On unless VITE_FLAG_HORSE_CAREER_SUMMARY is exactly "off", or /api/features says off. */
   horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
-  /** New-member notifications, the New on Stayblz list, and the New members setting. Off unless /api/features says newMemberNotifications, or VITE_FLAG_NEW_MEMBER_NOTIFICATIONS is on. */
+  /** New-member notifications, the New on Stayblz list, and the New members setting. Off unless /api/features says newMemberNotifications. */
   newMemberNotifications: boolean;
 };
 
@@ -149,6 +157,10 @@ const OFF: FeatureFlags = {
   quickbooksImport: false,
   reproduction: false,
   stakesUpcomingPast: false,
+  accountDeletion: false,
+  reports: false,
+  appleSignIn: false,
+  appleIap: false,
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
   newMemberNotifications: false,
@@ -276,10 +288,7 @@ function readFlags(body: unknown): FeatureFlags {
     viteStakesUpcomingPastOn();
   next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
-  next.newMemberNotifications =
-    flagOn(source.newMemberNotifications) ||
-    flagOn(source.FEATURE_NEW_MEMBER_NOTIFICATIONS) ||
-    viteNewMemberNotificationsOn();
+  next.newMemberNotifications = flagOn(source.newMemberNotifications);
   return next;
 }
 
@@ -371,15 +380,8 @@ function viteSmsSelfServeNumbersOn() {
   return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
 }
 
-/** Preview switch for new-member notifications. A missing value stays off. */
-function viteNewMemberNotificationsOn() {
-  const raw = String(import.meta.env.VITE_FLAG_NEW_MEMBER_NOTIFICATIONS ?? "").trim().toLowerCase();
-  return raw === "on" || raw === "true" || raw === "1";
-}
-
-/** True when the Vite switch is on, or the last /api/features answer turned newMemberNotifications on. */
+/** True when the last /api/features answer turned newMemberNotifications on. */
 export function newMemberNotificationsOn() {
-  if (viteNewMemberNotificationsOn()) return true;
   return (cache ?? lastKnownFeatures())?.newMemberNotifications === true;
 }
 
@@ -416,7 +418,7 @@ function fallbackFlags(): FeatureFlags {
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
     horseCareerSummary: horseCareerSummaryFrom(null),
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
-    newMemberNotifications: viteNewMemberNotificationsOn(),
+    newMemberNotifications: false,
   };
 }
 

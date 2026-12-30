@@ -101,10 +101,10 @@ test("Connect and Follow labels match the requested in-place states", () => {
   assert.equal(categoryLevelFor(false, false), "off");
 });
 
-test("the feature stays behind the Vite and API flags, and is wired into the main surfaces", () => {
+test("the feature stays behind the API flag, and is wired into the main surfaces", () => {
   const flags = readFileSync(new URL("../src/features/flags.ts", import.meta.url), "utf8");
   assert.match(flags, /newMemberNotifications/);
-  assert.match(flags, /VITE_FLAG_NEW_MEMBER_NOTIFICATIONS/);
+  assert.doesNotMatch(flags, /VITE_FLAG_NEW_MEMBER_NOTIFICATIONS/);
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(app, /path="\/community\/new-members"/);
   assert.match(app, /path="\/community\/new"/);

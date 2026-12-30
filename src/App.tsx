@@ -66,6 +66,7 @@ const CommunityPost = page(() => import("./pages/CommunityPost"));
 const PublicPost = page(() => import("./pages/PublicPost"));
 const PublicHorse = page(() => import("./pages/PublicHorse"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
+const AccountDelete = page(() => import("./pages/account/AccountDelete"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
 const AlertSettingsPage = page(() => import("./alerts/AlertSettingsPage"));
@@ -118,6 +119,7 @@ const AuctionAdmin = page(() => import("./pages/admin/AuctionAdmin"));
 const HipAiPaywallAdmin = page(() => import("./pages/admin/HipAiPaywallAdmin"));
 const AiUsageAdmin = page(() => import("./pages/admin/AiUsageAdmin"));
 const JamesonAdmin = page(() => import("./pages/admin/JamesonAdmin"));
+const ReportsAdmin = page(() => import("./pages/admin/ReportsAdmin"));
 const AccountPayment = page(() => import("./pages/account/AccountPayment"));
 const MySchedule = page(() => import("./nominations/MySchedule"));
 const NominationsCalendar = page(() => import("./nominations/CalendarPage"));
@@ -459,6 +461,7 @@ export default function App() {
         <Route path="/pps/:productId/:view" element={<PastPerformances />} />
         <Route path="/account" element={<Profile />} />
         <Route path="/account/security" element={<AccountSecurity />} />
+        <Route path="/account/delete" element={<AccountDelete />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/payment" element={<AccountPayment />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
@@ -683,6 +686,7 @@ export default function App() {
             <Route path="/admin/hip-ai-paywall" element={<HipAiPaywallAdmin />} />
             <Route path="/admin/ai-usage" element={<AiUsageAdmin />} />
             <Route path="/admin/jameson" element={<JamesonAdmin />} />
+            <Route path="/admin/reports" element={<ReportsAdmin />} />
             <Route path="/admin/nominations" element={<NominationsOn><NominationsAdmin /></NominationsOn>} />
             <Route path="/admin/nominations/forms/:raceId" element={<PayOn><NominationFormEditor /></PayOn>} />
           </>

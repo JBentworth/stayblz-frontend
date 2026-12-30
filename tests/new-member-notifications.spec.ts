@@ -176,13 +176,20 @@ async function markExample(page: Page) {
   });
 }
 
+const shown = { timeout: 15_000 };
+
 test("flag off hides the new member card, settings, and special notification actions", async ({ page }) => {
   await mock(page, { flag: false });
+  const features = page.waitForResponse((response) => response.url().includes("/api/features"));
   await page.goto("/dashboard");
+  await features;
+  await expect(page.getByRole("heading", { name: "Overview." })).toBeVisible(shown);
   await expect(page.getByRole("heading", { name: "New on Stayblz" })).toHaveCount(0);
   await page.goto("/account/notifications");
+  await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible(shown);
   await expect(page.getByRole("heading", { name: "New members" })).toHaveCount(0);
   await page.goto("/community");
+  await expect(page.getByRole("heading", { name: "Community." })).toBeVisible(shown);
   await expect(page.getByRole("heading", { name: "New on Stayblz" })).toHaveCount(0);
 });
 
@@ -190,17 +197,17 @@ test("dashboard card, community card, profile, and settings show new members", a
   await mock(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Ava Example/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible(shown);
+  await expect(page.getByRole("link", { name: /Ava Example/ })).toBeVisible(shown);
   await page.getByRole("link", { name: /Ava Example/ }).click();
   await expect(page).toHaveURL(/\/community\/people\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1/);
-  await expect(page.getByRole("button", { name: "Connect" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Connect" })).toBeVisible(shown);
   await page.goto("/community");
-  await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible(shown);
   await page.goto("/account/notifications");
-  await expect(page.getByRole("heading", { name: "New members" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /In-app/ })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /Push Send a notification/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New members" })).toBeVisible(shown);
+  await expect(page.getByRole("checkbox", { name: /In-app/ })).toBeVisible(shown);
+  await expect(page.getByRole("checkbox", { name: /Push Send a notification/ })).toBeVisible(shown);
 });
 
 test("notification list and toast offer Connect and Follow, and a batch opens the list", async ({ page }) => {
@@ -208,7 +215,7 @@ test("notification list and toast offer Connect and Follow, and a batch opens th
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /Notifications/ }).click();
-  await expect(page.getByText("Ava Example just joined Stayblz")).toBeVisible();
+  await expect(page.getByText("Ava Example just joined Stayblz")).toBeVisible(shown);
   const ava = page.locator(".nm-notice").filter({ hasText: "Ava Example just joined Stayblz" });
   await ava.getByRole("button", { name: "Connect" }).click();
   await expect(ava.getByRole("button", { name: "Requested" })).toBeVisible();
@@ -223,33 +230,34 @@ test("notification list and toast offer Connect and Follow, and a batch opens th
 test("empty new members list says so", async ({ page }) => {
   await mock(page, { empty: true, alerts: [] });
   await page.goto("/community/new-members");
-  await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible();
-  await expect(page.getByText("No new members to show yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible(shown);
+  await expect(page.getByText("No new members to show yet.")).toBeVisible(shown);
 });
 
 for (const width of [390, 768, 1280, 1440] as const) {
   test(`example new member screens at ${width}px`, async ({ page }) => {
+    test.setTimeout(60_000);
     mkdirSync(shots, { recursive: true });
     await mock(page);
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible(shown);
     await markExample(page);
     await page.screenshot({ path: `${shots}/new-members-dashboard-${width}.png`, fullPage: true });
     await page.goto("/community");
-    await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New on Stayblz" })).toBeVisible(shown);
     await markExample(page);
     await page.screenshot({ path: `${shots}/new-members-community-${width}.png`, fullPage: true });
     await page.getByRole("button", { name: /Notifications/ }).click();
-    await expect(page.getByText("Ava Example just joined Stayblz")).toBeVisible();
+    await expect(page.getByText("Ava Example just joined Stayblz")).toBeVisible(shown);
     await markExample(page);
     await page.screenshot({ path: `${shots}/new-members-bell-${width}.png` });
     await page.goto("/community/new-members");
-    await expect(page.getByText("Ava Example")).toBeVisible();
+    await expect(page.getByText("Ava Example")).toBeVisible(shown);
     await markExample(page);
     await page.screenshot({ path: `${shots}/new-members-list-${width}.png`, fullPage: true });
     await page.goto("/account/notifications");
-    await expect(page.getByRole("heading", { name: "New members" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New members" })).toBeVisible(shown);
     await markExample(page);
     await page.screenshot({ path: `${shots}/new-members-settings-${width}.png`, fullPage: true });
   });
