@@ -3,9 +3,20 @@
   max-width: 100%;
   overflow-x: hidden;
 }
-.bv-page { display: grid; gap: 16px; padding: 4px 0 96px; }
+.bv-page { display: grid; gap: 16px; padding: 4px 0 calc(var(--gx-tabbar-space, 0px) + 24px); }
 .bv-head, .bv-detail-head, .bv-guide-head, .bv-sheet-head, .bv-widget header {
   display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start;
+}
+.bv-head .bv-actions {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  max-width: 100%;
+}
+.bv-head .bv-actions .bv-btn {
+  flex: 0 0 auto;
+  height: 44px;
+  min-height: 44px;
+  white-space: nowrap;
 }
 .bv-head, .bv-panel, .bv-empty, .bv-guide-card, .bv-card, .bv-widget { padding: 16px; border-radius: 18px; }
 .bv-kicker { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.72; }
@@ -24,7 +35,11 @@
 .bv-player { position: relative; background: #07140e; border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 10; }
 .bv-player video, .bv-player img, .bv-player-empty { width: 100%; height: 100%; object-fit: cover; display: block; }
 .bv-player-empty { display: grid; place-items: center; padding: 16px; text-align: center; color: #d7efe4; }
-.bv-player-note { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,0.55); color: #fff; border-radius: 999px; padding: 4px 8px; font-size: 12px; }
+.bv-player-note {
+  position: absolute; left: 8px; bottom: 8px; z-index: 1;
+  background: #07140e; color: #fff; border-radius: 999px; padding: 4px 8px; font-size: 12px;
+  line-height: 18px; white-space: nowrap;
+}
 .bv-card-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .bv-pill, .bv-badge, .bv-horse-badge {
   display: inline-flex; align-items: center; min-height: 28px; border-radius: 999px; padding: 2px 10px; font-size: 12px;
@@ -99,6 +114,22 @@ html[data-theme="dark"] .bv-sheet { background: #141820; color: #ecf5ef; }
 @media (min-width: 1280px) {
   .bv-grid, .bv-guide-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bv-watch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .bv-head .bv-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+  }
+  .bv-head .bv-actions .bv-btn {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+    padding: 8px 6px;
+  }
 }
 @media (max-width: 420px) {
   .bv-events li { grid-template-columns: 1fr; }

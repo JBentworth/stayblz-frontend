@@ -164,8 +164,33 @@ test("Barn View grid, watch mode, wizard, and camera guide", async ({ page }) =>
   await expect(page.getByText("1 alert")).toBeVisible();
   await expect(page.getByText("Latest photo").first()).toBeVisible();
   await expect(page.getByText("Training / Paddock")).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(1);
+  await expect(page.locator(".bv-player-note")).toHaveCount(3);
+  await expect(page.getByText("Latest stall photo · refreshes on its own")).toHaveCount(3);
+  const headerButtons = page.locator(".bv-head .bv-actions .bv-btn");
+  await expect(headerButtons).toHaveCount(3);
+  const buttonBoxes = await headerButtons.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      return { top: Math.round(box.top), height: Math.round(box.height) };
+    }),
+  );
+  expect(new Set(buttonBoxes.map((box) => box.top)).size).toBe(1);
+  expect(new Set(buttonBoxes.map((box) => box.height)).size).toBe(1);
+  const tabbar = page.locator(".gx-tabbar");
+  await expect(tabbar).toBeVisible();
+  const chrome = await page.evaluate(() => {
+    const bar = document.querySelector(".gx-tabbar");
+    const box = bar?.getBoundingClientRect();
+    return {
+      position: bar ? getComputedStyle(bar).position : "",
+      bottomGap: box ? Math.round(window.innerHeight - box.bottom) : 999,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  expect(chrome.position).toBe("fixed");
+  expect(chrome.bottomGap).toBeGreaterThanOrEqual(0);
+  expect(chrome.bottomGap).toBeLessThanOrEqual(16);
+  expect(chrome.overflow).toBeLessThanOrEqual(1);
   await page.getByRole("link", { name: /Stall 1/ }).click();
   await expect(page.getByRole("heading", { name: "AI Watch Mode" })).toBeVisible();
   await expect(page.getByText("AI Watch assists monitoring and does not replace physical checks or a foaling attendant.")).toHaveCount(1);
@@ -242,10 +267,14 @@ test("preview screenshots for Barn View review", async ({ page }) => {
     await page.goto(shot.path);
     if (shot.ready === "Compatible Cameras") await page.getByRole("button", { name: "Compatible Cameras" }).click();
     await expect(page.getByRole("heading", { name: shot.ready })).toBeVisible({ timeout: 20_000 });
+    if (shot.path === "/barn-view" && shot.ready === "Barn View") {
+      await expect(page.locator(".bv-player img").first()).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText("Latest stall photo · refreshes on its own").first()).toBeVisible();
+    }
     if (shot.wizard) {
       await page.getByRole("button", { name: "Add camera" }).click();
       await expect(page.getByRole("dialog", { name: /How do you want to watch the stall/ })).toBeVisible();
     }
-    await page.screenshot({ path: `/opt/cursor/artifacts/${shot.name}.png`, fullPage: !shot.wizard });
+    await page.screenshot({ path: `/opt/cursor/artifacts/${shot.name}.png`, fullPage: false });
   }
 });

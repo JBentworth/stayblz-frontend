@@ -154,7 +154,7 @@ export default function CameraPlayer({
       ) : (
         <div className="bv-player-empty">{note}</div>
       )}
-      <span className="bv-player-note">{note}</span>
+      {mode !== "empty" ? <span className="bv-player-note">{note}</span> : null}
     </div>
   );
 }
