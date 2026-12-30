@@ -10,6 +10,8 @@ import { ageFromYear, sexCode } from "../horses/publicProfile";
 import { usePublicHorseLookup } from "../horses/usePublicHorseLookup";
 import { SEX_LABELS, type HorseSex } from "./community/api";
 import { useBarnClients } from "../reproduction/BarnClientPicker";
+import BarnHorseStatusField from "../inventory/BarnHorseStatusField";
+import { BARN_HORSE_STATUSES, matchBarnStatus, tidyBarnStatus } from "../inventory/barnHorseStatus";
 import { withInventoryNumbers } from "../inventory/horseEditorPayload";
 
 type ClientMode = "name" | "member" | "billing";
@@ -142,6 +144,7 @@ export default function HorseEditor({
     }
     // A stable's own horse never keeps a client; a typed name is never linked to anyone.
     let body: Record<string, unknown> = withInventoryNumbers({ ...values });
+    if (!tracking) body.status = matchBarnStatus(String(values.status ?? ""), [...BARN_HORSE_STATUSES, tidyBarnStatus(String(item?.status ?? ""))]) || "Active";
     if (!tracking) {
       if (values.ownership !== "client") body = { ...body, clientName: "", clientUserId: null, billingClientId: null };
       else if (clientMode === "billing") {
@@ -204,6 +207,7 @@ export default function HorseEditor({
         mode ? "Update horse tracking" : item ? "Edit horse" : "Add a horse"
       }
       onClose={onClose}
+      className="gx-layer"
     >
       <form className="horse-editor" onSubmit={save}>
         <h2>
@@ -314,6 +318,13 @@ export default function HorseEditor({
                 </p>
               )}
             </fieldset>
+          ) : key === "status" && !mode ? (
+            <BarnHorseStatusField
+              key={key}
+              value={String(value)}
+              disabled={busy}
+              onChange={(status) => setValues((v) => ({ ...v, status }))}
+            />
           ) : (
             key === "horseName" && adding ? (
             <div className="pf-name-block" key={key}>
@@ -362,22 +373,13 @@ export default function HorseEditor({
                     setValues((v) => ({ ...v, [key]: e.target.value }))
                   }
                 >
-                  {(mode
-                    ? [
-                        "Race ready",
-                        "In training",
-                        "Recovering",
-                        "Entered",
-                        "Resting",
-                      ]
-                    : [
-                        "Active",
-                        "In training",
-                        "Resting",
-                        "For sale",
-                        "Retired",
-                      ]
-                  ).map((s) => (
+                  {[
+                    "Race ready",
+                    "In training",
+                    "Recovering",
+                    "Entered",
+                    "Resting",
+                  ].map((s) => (
                     <option key={s}>{s}</option>
                   ))}
                 </select>

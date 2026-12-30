@@ -149,6 +149,28 @@
   gap: 12px;
   margin-top: 18px;
 }
+.horse-status-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.horse-status-field label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  margin: 0;
+  min-width: 0;
+}
+.horse-status-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.horse-status-add-actions .ws-button {
+  min-height: 44px;
+}
 /* Client of a client's horse: a typed name or someone on the team. Spans both columns. */
 .horse-editor-client {
   grid-column: 1 / -1;
