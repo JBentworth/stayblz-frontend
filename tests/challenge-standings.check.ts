@@ -229,11 +229,11 @@ test("live Full Year paths use native YTD endpoints instead of quarterly loops",
   assert.equal(isYtdPeriod("ytd"), true);
   assert.equal(isYtdPeriod("2026-YTD"), true);
   assert.equal(isYtdPeriod("2026-Q4"), false);
-  assert.equal(challengePoolSummaryPath("YTD"), "/api/challenge/pool-summary?period=ytd");
-  assert.equal(challengeLeaderboardPath("3YO_OPEN", "YTD"), "/api/challenge/leaderboard?period=ytd&division=3YO_OPEN");
+  assert.equal(challengePoolSummaryPath("YTD"), "/api/challenge/pool-summary?period=ytd&breed=QH");
+  assert.equal(challengeLeaderboardPath("3YO_OPEN", "YTD"), "/api/challenge/leaderboard?period=ytd&breed=QH&division=3YO_OPEN");
   assert.equal(challengePoolSummaryPath("YTD", undefined, "QH"), "/api/challenge/pool-summary?period=ytd&breed=QH");
   assert.equal(challengeLeaderboardPath("2YO_F", "YTD", undefined, "TB"), "/api/challenge/leaderboard?period=ytd&breed=TB&division=2YO_F");
-  assert.equal(challengeLeaderboardPath("2YO_CG", "2026-Q4", undefined, "all"), "/api/challenge/leaderboard?quarter=2026-Q4&division=2YO_CG");
+  assert.equal(challengeLeaderboardPath("2YO_CG", "2026-Q4", undefined, "all"), "/api/challenge/leaderboard?quarter=2026-Q4&breed=QH&division=2YO_CG");
   assert.match(challengePoolSummaryPath("YTD"), /period=ytd/);
   assert.doesNotMatch(challengePoolSummaryPath("YTD"), /quarter=2026-Q/);
   assert.doesNotMatch(challengeLeaderboardPath("2YO_CG", "YTD"), /quarter=2026-Q/);

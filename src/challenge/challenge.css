@@ -530,6 +530,27 @@ a.sq-choice {
   padding: 12px 4px 0;
 }
 
+.sq-program-toggle-wrap {
+  margin: 0 0 12px;
+}
+
+.sq-program-toggle {
+  padding-top: 0;
+}
+
+.sq-program-toggle .sq-tab {
+  min-height: 44px;
+}
+
+.sq-program-toggle .sq-tab:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sq-program-lock {
+  margin: 6px 0 0;
+}
+
 .sq-breed-badge {
   display: inline-flex;
   align-items: center;

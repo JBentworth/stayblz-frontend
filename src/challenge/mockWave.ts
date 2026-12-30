@@ -15,6 +15,7 @@ import type {
   AdminFeeConfigPatch,
   ChallengeActivityEvent,
   ChallengeActivityFeed,
+  ChallengeBreed,
   MyStallionSlot,
   MyStallionSlotList,
   PricingQuote,
@@ -132,15 +133,16 @@ export function mockHorseNominationFees() {
   return { ...horseFees };
 }
 
-export function mockFilledSlots(): number {
-  return mockStallionsAreEmpty() ? 0 : 42;
+export function mockFilledSlots(breed: ChallengeBreed = "QH"): number {
+  if (mockStallionsAreEmpty()) return 0;
+  return breed === "TB" ? 8 : 42;
 }
 
-export function mockPricingQuote(role: string, maresBred = DEFAULT_MARES_BRED, filled = mockFilledSlots()): PricingQuote {
+export function mockPricingQuote(role: string, maresBred = DEFAULT_MARES_BRED, filled?: number, breed: ChallengeBreed = "QH"): PricingQuote {
   if (role !== "stallion") {
     throw new ChallengeApiError(400, "role must be stallion.", "invalid_role");
   }
-  const quote = quoteStallionFee(filled, clampMaresBred(maresBred), waveFees);
+  const quote = quoteStallionFee(filled ?? mockFilledSlots(breed), clampMaresBred(maresBred), waveFees);
   return {
     role: "stallion",
     maresBred: clampMaresBred(maresBred),
@@ -149,8 +151,30 @@ export function mockPricingQuote(role: string, maresBred = DEFAULT_MARES_BRED, f
   };
 }
 
-export function mockActivityFeed(): ChallengeActivityFeed {
-  return { events: mockStallionsAreEmpty() ? [] : activity.map((event) => ({ ...event })) };
+export function mockActivityFeed(breed: ChallengeBreed = "QH"): ChallengeActivityFeed {
+  if (mockStallionsAreEmpty()) return { breed, events: [] };
+  if (breed === "TB") {
+    return {
+      breed,
+      events: [
+        {
+          id: "act-enroll-tb-8",
+          kind: "stallion_enrollment",
+          message: "Into Mischief enrolled a Thoroughbred stallion program slot",
+          createdAt: "2026-12-24T18:12:00.000Z",
+          poolDelta: 700,
+        },
+        {
+          id: "act-nom-tb-mischief",
+          kind: "horse_nomination",
+          message: "Pretty Mischief nominated to the Thoroughbred Challenge",
+          createdAt: "2026-12-24T17:40:00.000Z",
+          poolDelta: 560,
+        },
+      ],
+    };
+  }
+  return { breed, events: activity.map((event) => ({ ...event })) };
 }
 
 export function mockMySlots(): MyStallionSlotList {

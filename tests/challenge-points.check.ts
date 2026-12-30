@@ -136,12 +136,12 @@ test("pool-summary and leaderboard parsers read the backend camelCase contract",
 });
 
 test("live YTD reads call native period=ytd pool-summary and leaderboard paths", () => {
-  assert.equal(challengePoolSummaryPath("YTD"), "/api/challenge/pool-summary?period=ytd");
-  assert.equal(challengePoolSummaryPath("2026-YTD"), "/api/challenge/pool-summary?period=2026-YTD");
-  assert.equal(challengeLeaderboardPath("2YO_CG", "YTD"), "/api/challenge/leaderboard?period=ytd&division=2YO_CG");
-  assert.equal(challengeLeaderboardPath("OLDER_3PLUS", "2026-YTD"), "/api/challenge/leaderboard?period=2026-YTD&division=OLDER_3PLUS");
-  assert.equal(challengePoolSummaryPath("2026-Q4"), "/api/challenge/pool-summary?quarter=2026-Q4");
-  assert.equal(challengeLeaderboardPath("2YO_F", "2026-Q3"), "/api/challenge/leaderboard?quarter=2026-Q3&division=2YO_F");
+  assert.equal(challengePoolSummaryPath("YTD"), "/api/challenge/pool-summary?period=ytd&breed=QH");
+  assert.equal(challengePoolSummaryPath("2026-YTD"), "/api/challenge/pool-summary?period=2026-YTD&breed=QH");
+  assert.equal(challengeLeaderboardPath("2YO_CG", "YTD"), "/api/challenge/leaderboard?period=ytd&breed=QH&division=2YO_CG");
+  assert.equal(challengeLeaderboardPath("OLDER_3PLUS", "2026-YTD"), "/api/challenge/leaderboard?period=2026-YTD&breed=QH&division=OLDER_3PLUS");
+  assert.equal(challengePoolSummaryPath("2026-Q4"), "/api/challenge/pool-summary?quarter=2026-Q4&breed=QH");
+  assert.equal(challengeLeaderboardPath("2YO_F", "2026-Q3"), "/api/challenge/leaderboard?quarter=2026-Q3&breed=QH&division=2YO_F");
 });
 
 test("YTD pool-summary and leaderboard parsers read period, year, and quartersIncluded", () => {

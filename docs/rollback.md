@@ -1,3 +1,9 @@
+# Racing Challenge QH and TB programs
+
+Before merge, main was `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`. After a squash-merge, git revert `<squash-sha>` removes the Quarter Horses / Thoroughbreds program toggle, stops sending `breed` on Challenge reads, and restores the earlier All Breeds leaderboard filter. Separate QH/TB pools still need stayblz-backend PR #521. No frontend schema or production data change. Stripe stays test mode.
+
+Rollback SHA: `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`.
+
 # Catalog paywall unlock card
 
 A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.

@@ -16,8 +16,7 @@ export function challengePeriodSearchParams(period: string, year?: number, breed
         if (year != null && Number.isInteger(year)) return new URLSearchParams({ period: `${year}-YTD` });
         return new URLSearchParams({ period: "ytd" });
       })();
-  const selected = breedQueryValue(breed);
-  if (selected) query.set("breed", selected);
+  query.set("breed", breedQueryValue(breed));
   return query;
 }
 

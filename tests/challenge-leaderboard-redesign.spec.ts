@@ -98,8 +98,8 @@ test("pre-season empty state invites the first nomination", async ({ page }) => 
   const empty = page.getByRole("region", { name: "Season Opening — Be First on the Board" });
   await expect(empty).toBeVisible();
   await expect(empty).toContainText("80% Owner · 10% Breeder · 10% Stallion Farm");
-  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring");
-  await expect(empty.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion");
+  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring&breed=QH");
+  await expect(empty.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion&breed=QH");
   await mkdir(ARTIFACTS, { recursive: true });
   await empty.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${ARTIFACTS}/challenge_season_opening_1280.png`, animations: "disabled" });
@@ -190,16 +190,19 @@ test("Challenge pages fill the desktop workspace and stack on a phone", async ({
   await page.screenshot({ path: `${ARTIFACTS}/challenge_fullwidth_payouts_390.png`, animations: "disabled" });
 });
 
-test("breed filters, All Divisions, LIVE badge, and QH/TB badges work together", async ({ page }) => {
+test("QH and TB program toggle, All Divisions, LIVE badge, and breed badges work together", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/challenge");
   await expect(page.getByText("LIVE · Auto-updating")).toBeVisible();
   await expect(page.getByText(/Updated just now|Updated \d+s ago/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Refresh" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "All Breeds" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Quarter Horses" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "All Breeds" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "All Divisions" })).toBeVisible();
   await expect(page.locator(".sq-breed-badge").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Flightline Kid/ })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Thoroughbreds" }).click();
   await expect(page.getByRole("tab", { name: "Thoroughbreds" })).toHaveAttribute("aria-selected", "true");
@@ -207,16 +210,17 @@ test("breed filters, All Divisions, LIVE badge, and QH/TB badges work together",
   await expect(page.getByRole("button", { name: /Flightline Kid/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toHaveCount(0);
   await expect(page.locator(".sq-breed-badge.is-tb").first()).toBeVisible();
+  await expect(page.locator(".sq-pool-value").first()).not.toHaveText("$3,504,000");
 
   await page.getByRole("tab", { name: "Quarter Horses" }).click();
   await expect(page).toHaveURL(/breed=QH/);
   await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
   await expect(page.locator(".sq-breed-badge.is-qh").first()).toBeVisible();
+  await expect(page.locator(".sq-pool-value").first()).toHaveText("$3,504,000");
 
-  await page.getByRole("tab", { name: "All Breeds" }).click();
   await page.getByRole("tab", { name: "All Divisions" }).click();
   await expect(page.getByRole("tab", { name: "All Divisions" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("button", { name: /Flashin The Moon|Pretty Mischief|Flightline/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Flashin The Moon/ })).toBeVisible();
 
   await page.getByRole("tab", { name: "Owners" }).click();
   await expect(page.getByRole("tab", { name: "Owners" })).toHaveAttribute("aria-selected", "true");
@@ -232,8 +236,12 @@ test("nominate breed selector auto-fills from Pick from My Horses", async ({ pag
   await expect(page.getByLabel("Breed")).toBeVisible();
   await page.getByRole("button", { name: /Pretty Mischief/ }).click();
   await expect(page.getByLabel("Breed")).toHaveValue("TB");
+  await expect(page.getByRole("tab", { name: "Thoroughbreds" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Quarter Horses" })).toBeDisabled();
+  await expect(page.getByLabel("Nomination summary")).toContainText("Program Thoroughbred (TB)");
   await page.getByRole("button", { name: /Moonflash Jewel/ }).click();
   await expect(page.getByLabel("Breed")).toHaveValue("QH");
+  await expect(page.getByRole("tab", { name: "Quarter Horses" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: /Stallion slot/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();

@@ -27,8 +27,8 @@ test("Stayblz Racing Challenge leaderboard shows the pool, divisions, podium, an
   await expect(page.getByText("Bonus Pool", { exact: true })).toBeVisible();
   await expect(page.getByText("Total Industry Payouts")).toBeVisible();
   await expect(page.locator(".sq-pool-value").first()).toHaveText("$3,504,000");
-  await expect(page.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring");
-  await expect(page.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion");
+  await expect(page.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring&breed=QH");
+  await expect(page.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion&breed=QH");
   await expect(page.getByText("Standings update automatically from Stayblz race results throughout the year.")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Full Year 2026" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Horses", exact: true })).toHaveAttribute("aria-selected", "true");

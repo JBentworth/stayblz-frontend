@@ -15,8 +15,11 @@ import {
   isAbortError,
   mergeBoards,
 } from "./api";
+import ChallengeBreedToggle from "./ChallengeBreedToggle";
 import ChallengeExplainer from "./ChallengeExplainer";
 import ChallengeSubnav from "./ChallengeSubnav";
+import { challengePagePath, PROGRAM_BREED_NAMES } from "./breed";
+import { useChallengeBreed } from "./useChallengeBreed";
 import { challengeUsesMock } from "./config";
 import { money, ordinal, pointsLabel, shortDate } from "./format";
 import { afterShellIdle } from "../shellIdle";
@@ -41,7 +44,7 @@ import {
 } from "./standings";
 import type {
   BarnDivisionStanding,
-  ChallengeBreedFilter,
+  ChallengeBreed,
   ChallengeDivisionFilter,
   ChallengeView,
   ConnectionStanding,
@@ -55,7 +58,6 @@ import type {
   SlotScarcity,
 } from "./types";
 import {
-  BREED_FILTER_LABELS,
   CHALLENGE_DIVISION_FILTERS,
   CHALLENGE_DIVISIONS,
   CHALLENGE_VIEWS,
@@ -65,7 +67,6 @@ import {
   isChallengeDivisionFilter,
   isChallengeView,
   isYtdPeriod,
-  parseBreedFilter,
 } from "./types";
 import { useCountUp } from "./useCountUp";
 import "./challenge.css";
@@ -213,7 +214,7 @@ function ConnectionPodiumCard({ row, place }: { row: ConnectionStanding; place: 
   );
 }
 
-function SeasonOpeningCard({ title }: { title: string }) {
+function SeasonOpeningCard({ title, breed }: { title: string; breed: ChallengeBreed }) {
   return (
     <section className="sq-empty sq-empty-season" aria-label={title}>
       <p className="sq-kicker">Season Opening</p>
@@ -224,10 +225,10 @@ function SeasonOpeningCard({ title }: { title: string }) {
         follows the industry split: 80% Owner · 10% Breeder · 10% Stallion Farm.
       </p>
       <div className="sq-hero-cta">
-        <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+        <Link className="sq-primary" to={challengePagePath("/challenge/nominate", breed, { role: "offspring" })}>
           Nominate a Horse
         </Link>
-        <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+        <Link className="sq-choice" to={challengePagePath("/challenge/nominate", breed, { role: "stallion" })}>
           Enroll a Stallion
         </Link>
       </div>
@@ -235,17 +236,17 @@ function SeasonOpeningCard({ title }: { title: string }) {
   );
 }
 
-function EmptyStandingsCard({ title, body, actions = false }: { title: string; body: string; actions?: boolean }) {
+function EmptyStandingsCard({ title, body, actions = false, breed = "QH" }: { title: string; body: string; actions?: boolean; breed?: ChallengeBreed }) {
   return (
     <section className="sq-empty" aria-label={title}>
       <h2>{title}</h2>
       <p>{body}</p>
       {actions ? (
         <div className="sq-hero-cta">
-          <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+          <Link className="sq-primary" to={challengePagePath("/challenge/nominate", breed, { role: "offspring" })}>
             Nominate a Horse
           </Link>
-          <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+          <Link className="sq-choice" to={challengePagePath("/challenge/nominate", breed, { role: "stallion" })}>
             Enroll a Stallion
           </Link>
         </div>
@@ -374,7 +375,7 @@ export default function LeaderboardPage() {
   const [params, setParams] = useSearchParams();
   const divisionParam = params.get("division");
   const division: ChallengeDivisionFilter = isChallengeDivisionFilter(divisionParam) ? divisionParam : "ALL";
-  const breed: ChallengeBreedFilter = parseBreedFilter(params.get("breed"));
+  const { breed, setBreed } = useChallengeBreed();
   const view: ChallengeView = isChallengeView(params.get("view")) ? (params.get("view") as ChallengeView) : "horses";
   const period = parsePeriod(params.get("period"));
   const visit = readChallengeVisit(period, breed);
@@ -472,7 +473,7 @@ export default function LeaderboardPage() {
                 if (isAbortError(reason, signal)) return;
               });
           }
-          void fetchChallengeConfig(signal)
+          void fetchChallengeConfig(signal, breed)
             .then((nextConfig) => {
               if (signal?.aborted) return;
               setConfig(nextConfig);
@@ -507,7 +508,7 @@ export default function LeaderboardPage() {
               if (isAbortError(barnError, signal)) return;
               setBarnBoard(null);
             });
-          void Promise.all([fetchChallengeActivity(signal), fetchSlotScarcity(signal)])
+          void Promise.all([fetchChallengeActivity(signal, breed), fetchSlotScarcity(signal, breed)])
             .then(([nextActivity, nextSlots]) => {
               if (signal?.aborted) return;
               setActivity(nextActivity.events);
@@ -675,8 +676,9 @@ export default function LeaderboardPage() {
             <p className="sq-kicker">Stayblz Racing Challenge</p>
             <h1>Stayblz Racing Challenge</h1>
             <p className="sq-lede">
-              The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horses and Thoroughbreds compete
-              on the same board. Prize money follows Stayblz race results through the year.
+              The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horse and Thoroughbred
+              programs run separately. This board shows the {PROGRAM_BREED_NAMES[breed]} program only. Prize money follows
+              Stayblz race results through the year.
             </p>
             <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
             <div className="sq-live-row">
@@ -690,13 +692,14 @@ export default function LeaderboardPage() {
               </button>
             </div>
             {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
-            <ChallengeSubnav />
+            <ChallengeSubnav breed={breed} />
+            <ChallengeBreedToggle breed={breed} onChange={setBreed} />
             <p className="sq-split-callout">80% Owner · 10% Breeder · 10% Stallion Farm</p>
             <div className="sq-hero-cta">
-              <Link className="sq-primary" to="/challenge/nominate?role=offspring">
+              <Link className="sq-primary" to={challengePagePath("/challenge/nominate", breed, { role: "offspring" })}>
                 Nominate a Horse
               </Link>
-              <Link className="sq-choice" to="/challenge/nominate?role=stallion">
+              <Link className="sq-choice" to={challengePagePath("/challenge/nominate", breed, { role: "stallion" })}>
                 Enroll a Stallion
               </Link>
             </div>
@@ -831,20 +834,6 @@ export default function LeaderboardPage() {
       </div>
 
       <div className="sq-filter-row">
-        <div className="sq-breed-toggle" role="tablist" aria-label="Breed">
-          {(["all", "QH", "TB"] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={breed === id}
-              className={`sq-tab${breed === id ? " is-on" : ""}`}
-              onClick={() => setParam("breed", id)}
-            >
-              {BREED_FILTER_LABELS[id]}
-            </button>
-          ))}
-        </div>
         {view === "horses" && !searching ? (
           <div className="sq-tabs" role="tablist" aria-label="Challenge divisions">
             {CHALLENGE_DIVISION_FILTERS.map((id) => (
@@ -908,13 +897,14 @@ export default function LeaderboardPage() {
         </section>
       ) : null}
 
-      {seasonEmpty ? <SeasonOpeningCard title="Season Opening — Be First on the Board" /> : null}
+      {seasonEmpty ? <SeasonOpeningCard title="Season Opening — Be First on the Board" breed={breed} /> : null}
 
       {horsesBoardEmpty ? (
         <EmptyStandingsCard
           title="No horses on the board yet"
           body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
           actions
+          breed={breed}
         />
       ) : null}
 
@@ -923,6 +913,7 @@ export default function LeaderboardPage() {
           title="No horses on the board yet"
           body="This view has no Challenge standings yet. Nominate a horse or enroll a stallion to start the board."
           actions
+          breed={breed}
         />
       ) : null}
 
@@ -961,8 +952,8 @@ export default function LeaderboardPage() {
             </span>
           </button>
           <div className="sq-barn-links">
-            <Link to="/challenge/nominate">Nominate</Link>
-            <Link to="/challenge/payouts">Payouts</Link>
+            <Link to={challengePagePath("/challenge/nominate", breed)}>Nominate</Link>
+            <Link to={challengePagePath("/challenge/payouts", breed)}>Payouts</Link>
           </div>
         </div>
       ) : null}

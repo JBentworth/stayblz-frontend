@@ -40,6 +40,7 @@ import {
   parseYearPoolSummary,
 } from "./parse";
 import { mySlotsFromLiveRead } from "./mySlots";
+import { breedQueryValue, withBreedQuery } from "./breed";
 import { challengeHorseProfilePath, challengeLeaderboardPath, challengePoolSummaryPath } from "./query";
 import { currentQuarterId, isQuarterId, resolveActiveQuarter, yearFromQuarter } from "./quarter";
 import type {
@@ -192,7 +193,7 @@ export async function fetchActiveQuarter(signal?: AbortSignal): Promise<string> 
     if (isAbortError(error, signal)) throw error;
   }
   try {
-    const pool = parsePoolSummary(await readLive(challengePoolSummaryPath(YTD_PERIOD), signal));
+    const pool = parsePoolSummary(await readLive(challengePoolSummaryPath(YTD_PERIOD, undefined, "QH"), signal), "QH");
     return resolveActiveQuarter(pool.currentQuarter, pool.quarter);
   } catch (error) {
     if (isAbortError(error, signal)) throw error;
@@ -203,14 +204,14 @@ export async function fetchActiveQuarter(signal?: AbortSignal): Promise<string> 
 export async function fetchPoolSummary(signal?: AbortSignal, quarter?: string, breed?: ChallengeBreedFilter): Promise<PoolSummary> {
   const requested = quarter ?? (await fetchActiveQuarter(signal));
   if (isYtdPeriod(requested) && !challengeUsesMock()) {
-    return parsePoolSummary(await readLive(challengePoolSummaryPath(requested, undefined, breed), signal));
+    return parsePoolSummary(await readLive(challengePoolSummaryPath(requested, undefined, breed), signal), breedQueryValue(breed));
   }
   const resolved = isYtdPeriod(requested) ? await fetchActiveQuarter(signal) : requested;
   if (challengeUsesMock()) {
     await mockPoolGate();
-    return mockPoolSummary(new Date(), resolved);
+    return mockPoolSummary(new Date(), resolved, breedQueryValue(breed));
   }
-  return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved, undefined, breed), signal));
+  return parsePoolSummary(await readLive(challengePoolSummaryPath(resolved, undefined, breed), signal), breedQueryValue(breed));
 }
 
 export async function fetchLeaderboard(
@@ -220,9 +221,14 @@ export async function fetchLeaderboard(
   breed?: ChallengeBreedFilter,
 ): Promise<LeaderboardResponse> {
   const resolved = quarter ?? (await fetchActiveQuarter(signal));
-  if (challengeUsesMock()) return mockLeaderboard(division, resolved, new Date(), breed);
+  if (challengeUsesMock()) return mockLeaderboard(division, resolved, new Date(), breedQueryValue(breed));
   const fallbackQuarter = isYtdPeriod(resolved) ? YTD_PERIOD : resolved;
-  return parseLeaderboard(await readLive(challengeLeaderboardPath(division, resolved, undefined, breed), signal), division, fallbackQuarter);
+  return parseLeaderboard(
+    await readLive(challengeLeaderboardPath(division, resolved, undefined, breed), signal),
+    division,
+    fallbackQuarter,
+    breedQueryValue(breed),
+  );
 }
 
 const DEFAULT_PAYOUT_SPLIT = {
@@ -236,15 +242,17 @@ const DEFAULT_PAYOUT_SPLIT = {
 export async function fetchYearPoolSummary(signal?: AbortSignal, period = YTD_PERIOD, breed?: ChallengeBreedFilter): Promise<YearPoolSummary> {
   if (challengeUsesMock()) {
     await mockPoolGate();
-    return mockYearPoolSummary(new Date(), period);
+    return mockYearPoolSummary(new Date(), period, breedQueryValue(breed));
   }
   const ytdPeriod = isYtdPeriod(period) ? period : YTD_PERIOD;
+  const selected = breedQueryValue(breed);
   // First paint uses the YTD pool only. The current-quarter pool is a follow-up read.
-  const ytdBody = await readLive(challengePoolSummaryPath(ytdPeriod, undefined, breed), signal);
-  const ytdPool = parsePoolSummary(ytdBody);
+  const ytdBody = await readLive(challengePoolSummaryPath(ytdPeriod, undefined, selected), signal);
+  const ytdPool = parsePoolSummary(ytdBody, selected);
   const liveCurrentQuarter = resolveActiveQuarter(ytdPool.currentQuarter, undefined, currentQuarterId());
   const year = yearFromQuarter(liveCurrentQuarter);
   return parseYearPoolSummary(ytdBody, {
+    breed: selected,
     year: ytdPool.year ?? year,
     period: YTD_PERIOD,
     ytdPaidBack: 0,
@@ -296,7 +304,7 @@ export async function fetchYearPoolPayouts(
 ): Promise<Pick<YearPoolSummary, "ytdPaidBack" | "ytdProjectedBack">> {
   const closedBonus = Math.max(0, yearPool.ytdBonusPool - yearPool.currentQuarterBonusPool);
   try {
-    const ledger = await fetchPayoutLedger(yearPool.currentQuarter, signal);
+    const ledger = await fetchPayoutLedger(yearPool.currentQuarter, signal, yearPool.breed);
     const projectedBack = ledger.horses.reduce((sum, horse) => sum + horse.projectedAmount, 0);
     const paidBack = ledger.horses.reduce((sum, horse) => sum + horse.disbursedAmount, 0);
     return {
@@ -323,12 +331,13 @@ export function flattenBoards(boards: LeaderboardResponse[]): LeaderboardHorse[]
   return boards.flatMap((board) => board.horses);
 }
 
-export async function fetchChallengeConfig(signal?: AbortSignal): Promise<ChallengeConfig> {
+export async function fetchChallengeConfig(signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<ChallengeConfig> {
+  const selected = breedQueryValue(breed);
   if (challengeUsesMock()) {
     await mockPoolGate();
-    return mockChallengeConfig();
+    return mockChallengeConfig(undefined, selected);
   }
-  return parseChallengeConfig(await readLive("/api/challenge/config", signal));
+  return parseChallengeConfig(await readLive(withBreedQuery("/api/challenge/config", selected), signal), selected);
 }
 
 export async function fetchNominationCatalog(signal?: AbortSignal): Promise<NominationCatalog> {
@@ -361,24 +370,27 @@ export async function fetchHorseProfile(
   }
 }
 
-export async function fetchSlotScarcity(signal?: AbortSignal): Promise<SlotScarcity> {
-  if (challengeUsesMock()) return mockSlotScarcity();
-  return parseSlotScarcity(await readLive("/api/challenge/slots", signal));
+export async function fetchSlotScarcity(signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<SlotScarcity> {
+  const selected = breedQueryValue(breed);
+  if (challengeUsesMock()) return mockSlotScarcity(selected);
+  return parseSlotScarcity(await readLive(withBreedQuery("/api/challenge/slots", selected), signal), selected);
 }
 
-export async function fetchChallengeActivity(signal?: AbortSignal): Promise<ChallengeActivityFeed> {
-  if (challengeUsesMock()) return mockActivityFeed();
+export async function fetchChallengeActivity(signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<ChallengeActivityFeed> {
+  const selected = breedQueryValue(breed);
+  if (challengeUsesMock()) return mockActivityFeed(selected);
   try {
-    return parseActivityFeed(await readLive("/api/challenge/activity", signal));
+    return parseActivityFeed(await readLive(withBreedQuery("/api/challenge/activity", selected), signal), selected);
   } catch (error) {
     if (isAbortError(error, signal)) throw error;
-    return { events: [] };
+    return { breed: selected, events: [] };
   }
 }
 
-export async function fetchPricingQuote(maresBred = DEFAULT_MARES_BRED, signal?: AbortSignal): Promise<PricingQuote> {
-  if (challengeUsesMock()) return mockPricingQuote("stallion", maresBred);
-  const query = new URLSearchParams({ role: "stallion", maresBred: String(maresBred) });
+export async function fetchPricingQuote(maresBred = DEFAULT_MARES_BRED, signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<PricingQuote> {
+  const selected = breedQueryValue(breed);
+  if (challengeUsesMock()) return mockPricingQuote("stallion", maresBred, undefined, selected);
+  const query = new URLSearchParams({ role: "stallion", maresBred: String(maresBred), breed: selected });
   return parsePricingQuote(await readLive(`/api/challenge/pricing-quote?${query}`, signal));
 }
 
@@ -423,11 +435,12 @@ export async function submitNomination(body: NominateRequest, signal?: AbortSign
   return parseNominateResponse(await writeLive("/api/challenge/nominate", body, signal));
 }
 
-export async function fetchPayoutLedger(quarter?: string, signal?: AbortSignal): Promise<PayoutLedger> {
+export async function fetchPayoutLedger(quarter?: string, signal?: AbortSignal, breed?: ChallengeBreedFilter): Promise<PayoutLedger> {
   const resolved = quarter && !isYtdPeriod(quarter) ? quarter : await fetchActiveQuarter(signal);
-  if (challengeUsesMock()) return mockPayoutLedger(resolved);
-  const query = new URLSearchParams({ quarter: resolved });
-  return parsePayoutLedger(await readLive(`/api/challenge/payout-ledger?${query}`, signal), resolved);
+  const selected = breedQueryValue(breed);
+  if (challengeUsesMock()) return mockPayoutLedger(resolved, selected);
+  const query = new URLSearchParams({ quarter: resolved, breed: selected });
+  return parsePayoutLedger(await readLive(`/api/challenge/payout-ledger?${query}`, signal), resolved, selected);
 }
 
 export async function fetchMyVerifications(signal?: AbortSignal): Promise<VerificationList> {

@@ -37,8 +37,8 @@ test("Horses tab shows a nominate empty-state card when the season has no horses
   await expect(page.getByRole("tab", { name: "Horses", exact: true })).toHaveAttribute("aria-selected", "true");
   const empty = page.getByRole("region", { name: "Season Opening — Be First on the Board" });
   await expect(empty).toBeVisible();
-  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring");
-  await expect(empty.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion");
+  await expect(empty.getByRole("link", { name: "Nominate a Horse" })).toHaveAttribute("href", "/challenge/nominate?role=offspring&breed=QH");
+  await expect(empty.getByRole("link", { name: "Enroll a Stallion" })).toHaveAttribute("href", "/challenge/nominate?role=stallion&breed=QH");
   await mkdir(ARTIFACTS, { recursive: true });
   await empty.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${ARTIFACTS}/challenge_horses_empty_1280.png`, animations: "disabled" });
