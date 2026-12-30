@@ -1,6 +1,16 @@
+# OG helper modules published as Vercel functions
+
+This branch includes the #502 move. After a squash-merge, git revert <squash-sha> puts `logo.ts`, `jpeg.ts`, `raster.ts`, `renderCard.ts`, and `fonts/Archivo-SemiBold.ttf` back under `api/og/`. Those helper files have no default handler, so Vercel would again treat `/api/og/logo`, `/api/og/jpeg`, `/api/og/raster`, and `/api/og/renderCard` as serverless functions and return HTTP 500. The public share cards stay `/api/og/post/:id/:imageId` and `/api/og/pay/:token`.
+
 # Barn self-serve texting numbers and pay page
 
 Before this change, main was b12b1896. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
+# Reproduction client mare in place
+
+Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
 
 Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
@@ -104,6 +114,12 @@ Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.
 
 Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
+# Barn Office new invoice and client page
+
+Before merge, main was b9196479. After a squash-merge, git revert <squash-sha> restores the unsearchable new-invoice pickers, the payment-setup layout jump, the hidden usual due date, and the client page that put texting above the balance and hid horses that were only billed. Invoice editor, client page, and related tests only. No schema, flag, or production data change.
+
+Rollback SHA: b91964792961d2cdcc021ee1cb69370de228394e.
 
 # SB-122 signed-out marketplace
 
