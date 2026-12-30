@@ -199,7 +199,7 @@ test("a public share link shows the client report without signing in", async ({ 
   await page.goto("/repro/share/public-token-abcdefghijklmnopqrstuv");
   await expect(page.getByRole("heading", { name: "Silver Mare pregnancy report" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Heartbeat confirmed this morning.")).toBeVisible();
-  await expect(page.getByText("Test stable")).toBeVisible();
+  await expect(page.locator(".rs-barn")).toHaveText("Test stable");
   await expect(page.getByRole("heading", { name: "Barn note" })).toBeVisible();
   await expect(page.getByText("Continue to dashboardDashboard")).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

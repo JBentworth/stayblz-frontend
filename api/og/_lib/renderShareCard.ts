@@ -1,7 +1,7 @@
 /**
  * Shared 1200×630 Stayblz share card. Later private-link types reuse this
- * layout: kicker, hero, one supporting line, and a clear action. Callers
- * pass only the safe preview fields for that link type.
+ * layout: sender, report kind, and a clear action. Callers pass only the
+ * safe preview fields for that link type.
  */
 
 import React from "react";
@@ -11,7 +11,7 @@ export const SHARE_CARD_WIDTH = 1200;
 export const SHARE_CARD_HEIGHT = 630;
 
 const BG = "#eef2f9";
-const CARD = "rgba(255,255,255,0.92)";
+const CARD = "rgba(255,255,255,0.94)";
 const TEXT = "#0b1324";
 const TEXT_2 = "#334155";
 const MUTED = "#5b6b80";
@@ -19,11 +19,13 @@ const ACCENT = "#0d9f74";
 const ACCENT_2 = "#3b6cf6";
 const ACCENT_TEXT = "#0b7d5c";
 const LINE = "rgba(15,23,42,0.10)";
+const PANEL = "rgba(13,159,116,0.10)";
 
 const el = React.createElement;
 
 export type ShareCardCopy = {
   kicker: string;
+  fromLabel?: string;
   hero: string;
   line: string;
   action: string;
@@ -95,14 +97,15 @@ function clip(value: string, max: number): string {
 }
 
 function heroSize(name: string): number {
-  if (name.length <= 18) return 64;
-  if (name.length <= 28) return 54;
-  if (name.length <= 42) return 44;
-  return 36;
+  if (name.length <= 16) return 72;
+  if (name.length <= 24) return 60;
+  if (name.length <= 36) return 50;
+  return 40;
 }
 
 function cardElement(copy: ShareCardCopy, loaded: Fonts, crest: string | null) {
   const hero = clip(copy.hero, 80);
+  const fromLabel = clip(copy.fromLabel || "From", 28);
   return el(
     "div",
     {
@@ -113,7 +116,7 @@ function cardElement(copy: ShareCardCopy, loaded: Fonts, crest: string | null) {
         position: "relative",
         overflow: "hidden",
         background: BG,
-        padding: 36,
+        padding: 32,
       },
     },
     el("div", {
@@ -151,7 +154,7 @@ function cardElement(copy: ShareCardCopy, loaded: Fonts, crest: string | null) {
           background: CARD,
           border: `1px solid ${LINE}`,
           borderRadius: 28,
-          padding: "36px 44px 32px",
+          padding: "32px 40px 28px",
           boxShadow: "0 24px 50px -28px rgba(30,41,59,0.35)",
         },
       },
@@ -164,39 +167,40 @@ function cardElement(copy: ShareCardCopy, loaded: Fonts, crest: string | null) {
           crest
             ? el("img", {
                 src: crest,
-                width: 52,
-                height: 52,
+                width: 56,
+                height: 56,
                 style: { borderRadius: 14, marginRight: 14 },
               })
             : null,
-          text("STAYBLZ", { color: TEXT, fontSize: 26, letterSpacing: 2.4, fontWeight: 700 }, loaded, 700),
-          text(".", { color: ACCENT, fontSize: 26, fontWeight: 700 }, loaded, 700),
+          text("STAYBLZ", { color: TEXT, fontSize: 28, letterSpacing: 2.4, fontWeight: 700 }, loaded, 700),
+          text(".", { color: ACCENT, fontSize: 28, fontWeight: 700 }, loaded, 700),
         ),
-        text(clip(copy.kicker, 28).toUpperCase(), { color: ACCENT_TEXT, fontSize: 22, letterSpacing: 3.2, fontWeight: 700 }, loaded, 700),
+        text(clip(copy.kicker, 28).toUpperCase(), { color: ACCENT_TEXT, fontSize: 24, letterSpacing: 3.2, fontWeight: 700 }, loaded, 700),
       ),
       el("div", {
         style: {
           display: "flex",
-          height: 4,
-          width: 120,
-          marginTop: 22,
-          marginBottom: 22,
-          borderRadius: 4,
+          height: 5,
+          width: 132,
+          marginTop: 20,
+          marginBottom: 18,
+          borderRadius: 5,
           background: `linear-gradient(90deg, ${ACCENT}, ${ACCENT_2})`,
         },
       }),
+      text(fromLabel.toUpperCase(), { color: ACCENT_TEXT, fontSize: 22, letterSpacing: 3.4, fontWeight: 700 }, loaded, 700),
       el(
         "div",
-        { style: { display: "flex", width: 1040, maxWidth: 1040 } },
+        { style: { display: "flex", width: 1056, maxWidth: 1056, marginTop: 8 } },
         text(
           hero,
           {
             color: TEXT,
             fontSize: heroSize(hero),
             fontWeight: 800,
-            lineHeight: 1.12,
-            letterSpacing: -1.2,
-            width: 1040,
+            lineHeight: 1.08,
+            letterSpacing: -1.4,
+            width: 1056,
           },
           loaded,
           800,
@@ -204,8 +208,26 @@ function cardElement(copy: ShareCardCopy, loaded: Fonts, crest: string | null) {
       ),
       el(
         "div",
-        { style: { display: "flex", width: 1040, marginTop: 18 } },
-        text(clip(copy.line, 90), { color: TEXT_2, fontSize: 28, fontWeight: 600, width: 1040 }, loaded, 600),
+        {
+          style: {
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            flexGrow: 1,
+            width: "100%",
+            marginTop: 22,
+            marginBottom: 22,
+            paddingTop: 22,
+            paddingBottom: 22,
+            paddingLeft: 28,
+            paddingRight: 28,
+            borderRadius: 22,
+            background: PANEL,
+            border: `1px solid ${LINE}`,
+          },
+        },
+        text(clip(copy.line, 48), { color: TEXT, fontSize: 40, fontWeight: 800, letterSpacing: -0.6 }, loaded, 800),
+        text("Private client update", { color: TEXT_2, fontSize: 26, fontWeight: 600, marginTop: 6 }, loaded, 600),
       ),
       el(
         "div",
@@ -224,16 +246,16 @@ function cardElement(copy: ShareCardCopy, loaded: Fonts, crest: string | null) {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              height: 64,
-              paddingLeft: 32,
-              paddingRight: 32,
+              height: 68,
+              paddingLeft: 34,
+              paddingRight: 34,
               borderRadius: 16,
               background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT_2})`,
             },
           },
-          text(clip(copy.action, 24), { color: "#ffffff", fontSize: 28, fontWeight: 700 }, loaded, 700),
+          text(clip(copy.action, 24), { color: "#ffffff", fontSize: 30, fontWeight: 700 }, loaded, 700),
         ),
-        text("stayblz-app.com", { color: MUTED, fontSize: 22, fontWeight: 600 }, loaded, 600),
+        text("stayblz-app.com", { color: MUTED, fontSize: 24, fontWeight: 600 }, loaded, 600),
       ),
     ),
   );
@@ -249,7 +271,8 @@ function fontList(loaded: Fonts) {
 
 export const REPRO_FALLBACK_CARD: ShareCardCopy = {
   kicker: "Reproduction",
-  hero: "Stayblz barn",
+  fromLabel: "From your barn",
+  hero: "An update from your barn",
   line: "Reproduction update",
   action: "View update",
 };

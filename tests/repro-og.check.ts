@@ -3,9 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { allowedDestination } from "../src/authDestination.ts";
-import { injectReproShareMeta, isReproShareToken, reproShareHtml, reproShareTitle, buildReproShareMeta } from "../src/share/reproOg.ts";
+import { injectReproShareMeta, isReproShareToken, reproShareCardCopy, reproShareHtml, reproShareTitle, buildReproShareMeta } from "../src/share/reproOg.ts";
 import { parseReproPreview, reproKindLabel } from "../src/share/reproPreview.ts";
-import { shareJoinHref } from "../src/share/shareJoin.ts";
+import { shareJoinCopy, shareJoinHref } from "../src/share/shareJoin.ts";
+import { attributionFromSearch } from "../src/share/links.ts";
+import { barnInitials, publicShareExtras } from "../src/reproduction/publicShareView.ts";
+import type { PublicReport } from "../src/reproduction/types.ts";
 
 type Rewrite = {
   source: string;
@@ -180,6 +183,63 @@ test("share card helpers stay unpublished, and middleware stays out of api/", ()
 test("join attribution stays on /join and keeps the share token off the signup link", () => {
   assert.equal(shareJoinHref("repro_update"), "/join?utm_source=repro_share&utm_medium=share&utm_campaign=repro_update");
   assert.doesNotMatch(shareJoinHref("repro_update"), /public-token|repro\/share/);
+  assert.deepEqual(attributionFromSearch("?utm_source=repro_share&utm_medium=share&utm_campaign=repro_update"), {
+    utm_source: "repro_share",
+    utm_medium: "share",
+    utm_campaign: "repro_update",
+  });
+});
+
+test("preview cards name the barn, and the fallback reads as a barn update", () => {
+  assert.deepEqual(reproShareCardCopy({ barnName: "Supreme Q Racing", reportType: "pregnancy_report" }), {
+    kicker: "Reproduction",
+    fromLabel: "From",
+    hero: "Supreme Q Racing",
+    line: "Pregnancy report",
+    action: "View update",
+  });
+  assert.equal(reproShareCardCopy(null).hero, "An update from your barn");
+  assert.doesNotMatch(JSON.stringify(reproShareCardCopy(null)), /Stayblz barn/);
+});
+
+test("the join card promises horse-owner features Stayblz already offers", () => {
+  const copy = shareJoinCopy("repro_update", "Supreme Q Racing", "Silver Lining");
+  assert.equal(copy.title, "Follow Silver Lining and get race alerts");
+  assert.match(copy.line, /Stayblz TV/);
+  assert.match(copy.line, /Supreme Q Racing/);
+  assert.doesNotMatch(`${copy.title} ${copy.line}`, /barn news|receipt|invoice/i);
+});
+
+test("optional barn logo, sent date, and mare photo stay hidden until the report returns them", () => {
+  const base = {
+    title: "Silver Lining pregnancy report",
+    reportType: "pregnancy_report",
+    customNote: "",
+    stableName: "Supreme Q Racing",
+    mare: { name: "Silver Lining", breed: "Thoroughbred", color: "Bay" },
+    breeding: null,
+    checks: [],
+    pregnancy: null,
+    foaling: null,
+    media: [],
+    expiresAt: null,
+  } as PublicReport;
+  assert.deepEqual(publicShareExtras(base), { sentAt: null, barnLogoUrl: null, marePhotoUrl: null });
+  assert.deepEqual(
+    publicShareExtras({
+      ...base,
+      sentAt: "2026-12-28T18:00:00.000Z",
+      stableLogoUrl: "https://cdn.example.test/barn.png",
+      mare: { ...base.mare, photoUrl: "/api/horses/photo" },
+    }),
+    {
+      sentAt: "2026-12-28T18:00:00.000Z",
+      barnLogoUrl: "https://cdn.example.test/barn.png",
+      marePhotoUrl: "/api/horses/photo",
+    },
+  );
+  assert.equal(publicShareExtras({ ...base, stableLogoUrl: "javascript:alert(1)" }).barnLogoUrl, null);
+  assert.equal(barnInitials("Supreme Q Racing"), "SQ");
 });
 
 test("the reproduction preview image is a 1200 by 630 PNG, and robots allow crawlers to read /repro/share/", () => {

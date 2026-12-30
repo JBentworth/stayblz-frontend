@@ -4,9 +4,9 @@
  * not increment view_count. The full report GET does count a view, so this
  * handler never calls it. Query strings cannot supply the drawn text.
  */
-import { isReproShareToken } from "../../../src/share/reproOg.js";
-import { parseReproPreview, reproKindLabel, type ReproPreview } from "../../../src/share/reproPreview.js";
-import { REPRO_FALLBACK_CARD, renderShareCardPng, type ShareCardCopy } from "../_lib/renderShareCard.js";
+import { isReproShareToken, reproShareCardCopy } from "../../../src/share/reproOg.js";
+import { parseReproPreview, type ReproPreview } from "../../../src/share/reproPreview.js";
+import { REPRO_FALLBACK_CARD, renderShareCardPng } from "../_lib/renderShareCard.js";
 
 export const config = {
   runtime: "edge",
@@ -54,14 +54,9 @@ async function loadPreview(token: string): Promise<ReproPreview | null> {
   }
 }
 
-function cardCopy(preview: ReproPreview | null): ShareCardCopy {
+function cardCopy(preview: ReproPreview | null) {
   if (!preview?.barnName && !preview?.reportType) return REPRO_FALLBACK_CARD;
-  return {
-    kicker: "Reproduction",
-    hero: preview.barnName || "Stayblz barn",
-    line: reproKindLabel(preview.reportType),
-    action: "View update",
-  };
+  return reproShareCardCopy(preview);
 }
 
 async function fallback(): Promise<Response> {

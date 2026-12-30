@@ -18,9 +18,31 @@ export function shareJoinHref(kind: ShareJoinKind): string {
   return `/join?${params.toString()}`;
 }
 
-export const SHARE_JOIN_COPY: Record<ShareJoinKind, { line: string; action: string }> = {
-  repro_update: {
-    line: "This update came from a Stayblz barn. Join free to follow horses and barn news.",
-    action: "Join free",
-  },
+export type ShareJoinCopy = {
+  kicker: string;
+  title: string;
+  line: string;
+  action: string;
 };
+
+/** Horse-owner benefits Stayblz already offers: following horses, race alerts, Stayblz TV. */
+export function shareJoinCopy(kind: ShareJoinKind, barnName?: string | null, horseName?: string | null): ShareJoinCopy {
+  const barn = barnName?.trim() || "";
+  const horse = horseName?.trim() || "";
+  if (kind === "repro_update") {
+    return {
+      kicker: "For horse owners",
+      title: horse ? `Follow ${horse} and get race alerts` : "Follow your horses and get race alerts",
+      line: barn
+        ? `Free live racing on Stayblz TV. From ${barn}.`
+        : "Free live racing on Stayblz TV.",
+      action: "Join free",
+    };
+  }
+  return {
+    kicker: "For horse owners",
+    title: "Follow your horses and get race alerts",
+    line: "Free live racing on Stayblz TV.",
+    action: "Join free",
+  };
+}

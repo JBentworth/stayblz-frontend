@@ -1,14 +1,24 @@
 import { Link } from "react-router-dom";
-import { SHARE_JOIN_COPY, shareJoinHref, type ShareJoinKind } from "../share/shareJoin";
+import { shareJoinCopy, shareJoinHref, type ShareJoinKind } from "../share/shareJoin";
 import "./share-join.css";
 
-/** Quiet signed-out invitation. Does not block the shared content. */
-export default function ShareJoinInvite({ kind }: { kind: ShareJoinKind }) {
-  const copy = SHARE_JOIN_COPY[kind];
+/** Signed-out invitation below a shared report. Does not block the content. */
+export default function ShareJoinInvite({
+  kind,
+  barnName,
+  horseName,
+}: {
+  kind: ShareJoinKind;
+  barnName?: string | null;
+  horseName?: string | null;
+}) {
+  const copy = shareJoinCopy(kind, barnName, horseName);
   return (
-    <aside className="sj-invite" aria-label="Join Stayblz">
-      <p>{copy.line}</p>
-      <Link className="sj-invite-link" to={shareJoinHref(kind)}>
+    <aside className="sj-invite gx-glass" aria-label="Join Stayblz">
+      <p className="sj-kicker">{copy.kicker}</p>
+      <h2>{copy.title}</h2>
+      <p className="sj-line">{copy.line}</p>
+      <Link className="sj-invite-btn" to={shareJoinHref(kind)}>
         {copy.action}
       </Link>
     </aside>

@@ -454,7 +454,9 @@ export type PublicReport = {
   reportType: ShareType;
   customNote: string;
   stableName: string;
-  mare: { name: string; breed: string; color: string };
+  mare: { name: string; breed: string; color: string; photoUrl?: string | null };
+  sentAt?: string | null;
+  stableLogoUrl?: string | null;
   breeding: { stallionName: string; breedingMethod: string; breedingDates: string[]; ovulationAt: string | null } | null;
   checks: Array<
     Pick<

@@ -1,6 +1,6 @@
 # Share-link foundation and reproduction client updates
 
-Before merge, main was b12b1896. After a squash-merge, git revert -m 1 <squash-sha> restores generic Stayblz Open Graph tags on `/repro/share/:token`, the earlier public report page without the quiet join line, and removes `/api/og/repro/:token` and `/api/og/repro-share/:token`. Pay-link previews, the quiet pay-page invite, and sent unpaid invoice edit stay. No schema, flag, or production data change. Personalized barn names need backend `GET /api/reproduction/share/:token/preview`.
+Before merge, main was b12b1896. After a squash-merge, git revert -m 1 <squash-sha> restores generic Stayblz Open Graph tags on `/repro/share/:token`, the earlier public report page without the join card, and removes `/api/og/repro/:token` and `/api/og/repro-share/:token`. Pay-link previews, the quiet pay-page invite, and sent unpaid invoice edit stay. No schema, flag, or production data change. Personalized barn names need backend `GET /api/reproduction/share/:token/preview`. The preview contract stays barn name and report type only.
 
 Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
