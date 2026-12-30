@@ -10,6 +10,11 @@ import {
   SIGNATURE_JSON_BODY_LIMIT,
   signatureExportSize,
 } from "../src/challenge/signatureExport.ts";
+import {
+  challengeSignatureDocumentText,
+  toLiveChallengeSignatureBody,
+  uiSignatureDocumentType,
+} from "../src/challenge/signatureLive.ts";
 import { ESIGN_CONSENT_TEXT, signatureDraftError } from "../src/challenge/signatureUi.ts";
 import { MAX_STALLION_SLOTS, stallionSlotFillPct } from "../src/challenge/stallionCap.ts";
 
@@ -171,4 +176,66 @@ test("signature parsers read camelCase and snake_case receipts", () => {
     ],
   });
   assert.equal(list.signatures[0].method, "typed");
+});
+
+test("live e-sign posts consentAccepted and reads the API receipt", () => {
+  const drawn = toLiveChallengeSignatureBody({
+    documentType: "stallion_enrollment",
+    documentVersion: "2026-v1",
+    signerLegalName: "Jason Berry",
+    method: "drawn",
+    signaturePng: "data:image/png;base64,aaa",
+    typedName: "",
+    esignConsent: true,
+    esignConsentAt: "2026-12-30T04:00:00.000Z",
+  });
+  assert.equal(drawn.documentType, "stallion_agreement");
+  assert.equal(drawn.signerName, "Jason Berry");
+  assert.equal(drawn.signatureMethod, "drawn");
+  assert.equal(drawn.signatureData, "data:image/png;base64,aaa");
+  assert.equal(drawn.consentAccepted, true);
+  assert.match(drawn.documentText, /stallion enrollment agreement/);
+  assert.match(drawn.documentText, /ESIGN Act and UETA/);
+  assert.equal(uiSignatureDocumentType("stallion_agreement"), "stallion_enrollment");
+  assert.equal(uiSignatureDocumentType("nomination_rules"), "nomination_agreement");
+
+  const unchecked = toLiveChallengeSignatureBody({
+    documentType: "nomination_agreement",
+    documentVersion: "2026-v1",
+    signerLegalName: "Jason Berry",
+    method: "typed",
+    typedName: "Jason Berry",
+    esignConsent: false,
+    esignConsentAt: "2026-12-30T04:00:00.000Z",
+  });
+  assert.equal(unchecked.documentType, "nomination_rules");
+  assert.equal(unchecked.signatureData, "Jason Berry");
+  assert.equal(unchecked.consentAccepted, false);
+
+  const receipt = parseChallengeSignature({
+    id: "sig-live",
+    documentType: "stallion_agreement",
+    documentVersion: "2026-v1",
+    documentHash: "abc123",
+    signerName: "Jason Berry",
+    signatureMethod: "drawn",
+    consentAccepted: true,
+    signedAt: "2026-12-30T04:01:00.000Z",
+  });
+  assert.equal(receipt?.documentType, "stallion_enrollment");
+  assert.equal(receipt?.signerLegalName, "Jason Berry");
+  assert.equal(receipt?.method, "drawn");
+  assert.equal(receipt?.esignConsent, true);
+  assert.equal(
+    parseChallengeSignature({
+      id: "sig-live-denied",
+      documentType: "nomination_rules",
+      signerName: "Jason Berry",
+      signatureMethod: "typed",
+      consentAccepted: false,
+      signedAt: "2026-12-30T04:02:00.000Z",
+    })?.esignConsent,
+    false,
+  );
+  assert.match(challengeSignatureDocumentText("w9_certification", "2026-v1"), /W-9 certification/);
 });
