@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useFeatures } from "../features/flags";
 import ReproSheet from "./ReproSheet";
+import SharePanelV2 from "./SharePanelV2";
 import { useReproApi } from "./api";
 import { reproError } from "./errors";
 import { shareUrl, showWhen } from "./format";
@@ -10,6 +12,7 @@ export default function SharePanel({
   stableId,
   horseId,
   horseName,
+  clientName,
   checks,
   media,
   pregnancy,
@@ -20,6 +23,7 @@ export default function SharePanel({
   stableId: string;
   horseId: string;
   horseName: string;
+  clientName?: string;
   checks: Check[];
   media: Media[];
   pregnancy: Pregnancy | null;
@@ -27,6 +31,7 @@ export default function SharePanel({
   open: boolean;
   onClose: () => void;
 }) {
+  const flags = useFeatures();
   const api = useReproApi(stableId);
   const [shares, setShares] = useState<Share[]>([]);
   const [reportType, setReportType] = useState<ShareType>("update");
@@ -51,6 +56,23 @@ export default function SharePanel({
       .then((body) => setShares(body.shares ?? []))
       .catch((reason) => setError(reproError(reason)));
   }, [api, horseId, open]);
+
+  if (flags.ownerSharesV2) {
+    return (
+      <SharePanelV2
+        stableId={stableId}
+        horseId={horseId}
+        horseName={horseName}
+        clientName={clientName}
+        checks={checks}
+        media={media}
+        pregnancy={pregnancy}
+        foalingId={foalingId}
+        open={open}
+        onClose={onClose}
+      />
+    );
+  }
 
   if (!open) return null;
 
