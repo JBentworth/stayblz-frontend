@@ -57,7 +57,7 @@ export default function AuctionHistory({ subject, id, breed }: { subject: "horse
           </thead>
           <tbody>
             {state.rows.map((row) => (
-              <HistoryRow key={row.id} row={row} />
+              <HistoryRow key={row.id} row={row} subject={subject} horseId={id} />
             ))}
           </tbody>
         </table>
@@ -66,7 +66,7 @@ export default function AuctionHistory({ subject, id, breed }: { subject: "horse
   );
 }
 
-function HistoryRow({ row }: { row: SalesHistoryRow }) {
+function HistoryRow({ row, subject, horseId }: { row: SalesHistoryRow; subject: "horse" | "stallion"; horseId: string }) {
   const loc = useLocation();
   const catalogOn = catalogScreensOn(useFeatures());
   const sale = textOf(row.sale?.name) || "Sale";
@@ -95,7 +95,7 @@ function HistoryRow({ row }: { row: SalesHistoryRow }) {
       </td>
       <td>{breed ? <BreedBadge breed={breed} /> : breedLabel(null)}</td>
       <td>
-        {catalogOn && row.catalog && row.horse_name ? <Link to={catalogBuiltPath({ name: row.horse_name, sire: row.sire || undefined, dam: row.dam || undefined }, loc.pathname + loc.search)} aria-label={label}>Hip {hip}</Link> : row.hip_id ? <Link to={`/auction/hips/${encodeURIComponent(row.hip_id)}`} aria-label={label}>Hip {hip}</Link> : `Hip ${hip}`}
+        {catalogOn && row.catalog && row.horse_name ? <Link to={catalogBuiltPath({ name: row.horse_name, sire: row.sire || undefined, dam: row.dam || undefined, horseId: subject === "horse" ? horseId : undefined }, loc.pathname + loc.search)} aria-label={label}>Hip {hip}</Link> : row.hip_id ? <Link to={`/auction/hips/${encodeURIComponent(row.hip_id)}`} aria-label={label}>Hip {hip}</Link> : `Hip ${hip}`}
       </td>
       <td>
         <ResultBadge status={row.status} price={row.price} currency={row.currency} buyer={row.buyer} />

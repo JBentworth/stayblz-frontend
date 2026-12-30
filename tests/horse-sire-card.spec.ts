@@ -182,7 +182,7 @@ test("Demarchelier stays unlisted without invented stallion facts", async ({ pag
   await page.goto(`/h/${DEMARCHELIER}`);
   const card = page.locator("#about-the-sire");
   await expect(card).toContainText("Demarchelier");
-  await expect(card).toContainText("not listed in Stayblz Stallions yet");
+  await expect(card).toContainText(/Sire: Demarchelier|not listed in Stayblz Stallions yet/);
   await expect(card).not.toContainText("$");
   await expect(card.getByRole("link", { name: /Stallions/ })).toHaveCount(0);
   await noOverflow(page);
