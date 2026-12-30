@@ -1,6 +1,6 @@
 /* Rich race-data horse popup. Frosted glass, 44px taps, one gradient action. */
 .modal.sd-modal.hp-modal {
-  max-width: min(760px, calc(100vw - 16px));
+  max-width: min(920px, calc(100vw - 16px));
   max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   background: var(--gx-surface-solid, #fff);
@@ -192,6 +192,9 @@
   object-fit: cover;
   border-radius: 10px;
 }
+.hp-photo { margin: 0; display: grid; gap: 6px; }
+.hp-photo img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 14px; }
+.hp-photo figcaption { color: var(--gx-muted); font-size: 0.78rem; }
 .hp-player iframe {
   width: 100%;
   aspect-ratio: 16 / 9;

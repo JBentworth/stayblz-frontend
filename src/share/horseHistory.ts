@@ -85,9 +85,25 @@ export type HorseHistoryRace = {
   video: HorseRaceVideo | null;
   chart: unknown;
   chartPath: string;
+  postPosition: number | null;
   /** This horse's earnings for the race. Never filled from the race purse. */
   earnings?: string;
 };
+
+/** One public name per track. "Mahoning Valley Race Course" and "Mahoning Valley" are the same track. */
+export function displayTrackName(track: string): string {
+  const trimmed = track.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+  const key = trimmed
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\b(race course|racecourse|racing course|race track|racetrack)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (key === "mahoning valley") return "Mahoning Valley";
+  if (key === "los alamitos") return "Los Alamitos";
+  return trimmed.replace(/\s+(Race Course|Racecourse|Racing Course|Race Track|Racetrack)$/i, "").trim() || trimmed;
+}
 
 export type HorseHistory = {
   statsWindow: StatsWindow | null;
@@ -501,14 +517,15 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
   const trip = surfaceAndCondition(row);
   const replayUrl = httpsUrl(pick(row, ["replayUrl", "replay_url"]));
   const video = parseRaceVideo(row.video ?? row.replay, raceNumber) || (replayUrl ? parseRaceVideo({ url: replayUrl }, raceNumber) : null);
+  const field = num(pick(row, ["field", "fieldSize", "field_size", "runners"]));
   return {
     id: text(pick(row, ["id", "raceId", "race_id"])) || `${date}-${track}-${raceNumber ?? index}`,
     date,
-    track,
+    track: displayTrackName(track),
     raceNumber,
     status: raceStatus(row, finish),
     finish,
-    field: num(pick(row, ["field", "fieldSize", "field_size", "runners"])),
+    field: field != null && field > 0 ? field : null,
     distance: text(pick(row, ["distance", "distanceLabel", "distance_label"])),
     surface: trip.surface,
     raceClass,
@@ -529,6 +546,7 @@ export function parseHistoryRace(value: unknown, index: number): HorseHistoryRac
     video,
     chart: row.chart && typeof row.chart === "object" ? row.chart : pick(row, ["raceChart", "race_chart", "finishOrder", "finish_order", "finishingOrder", "finishing_order", "runners", "results"]) ?? null,
     chartPath: text(pick(row, ["chartPath", "chart_path"])),
+    postPosition: num(pick(row, ["postPosition", "post_position", "barrier"])),
     earnings: horseRaceEarnings(row),
   };
 }
@@ -737,15 +755,53 @@ function raceIdentity(race: { date: string; track: string; raceNumber: number | 
   return `${race.date.slice(0, 10)}|${race.track.trim().replace(/\s+/g, " ").toLowerCase()}|${race.raceNumber ?? ""}`;
 }
 
+function richerRace(into: HorseHistoryRace, extra: HorseHistoryRace): HorseHistoryRace {
+  const pickText = (left: string, right: string) => left || right;
+  return {
+    ...into,
+    track: into.track || extra.track,
+    raceNumber: into.raceNumber ?? extra.raceNumber,
+    status: into.status === "finished" || extra.status === "finished" ? "finished" : into.status || extra.status,
+    finish: into.finish ?? extra.finish,
+    field: into.field ?? extra.field,
+    distance: pickText(into.distance, extra.distance),
+    surface: pickText(into.surface, extra.surface),
+    raceClass: pickText(into.raceClass, extra.raceClass),
+    raceType: pickText(into.raceType, extra.raceType),
+    breed: pickText(into.breed, extra.breed),
+    condition: pickText(into.condition, extra.condition),
+    jockey: pickText(into.jockey, extra.jockey),
+    trainer: pickText(into.trainer, extra.trainer),
+    purse: pickText(into.purse, extra.purse),
+    claimingPrice: pickText(into.claimingPrice, extra.claimingPrice),
+    odds: pickText(into.odds, extra.odds),
+    rating: pickText(into.rating, extra.rating),
+    winnerTime: pickText(into.winnerTime, extra.winnerTime),
+    finalTime: pickText(into.finalTime, extra.finalTime),
+    chartUrl: pickText(into.chartUrl, extra.chartUrl),
+    replayUrl: pickText(into.replayUrl, extra.replayUrl),
+    source: pickText(into.source, extra.source),
+    video: into.video ?? extra.video,
+    chart: into.chart ?? extra.chart,
+    chartPath: pickText(into.chartPath, extra.chartPath),
+    postPosition: into.postPosition ?? extra.postPosition,
+    earnings: into.earnings || extra.earnings,
+  };
+}
+
 export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {
-  const seen = new Set<string>();
+  const index = new Map<string, number>();
   const rows: HorseHistoryRace[] = [];
   for (const race of history?.races ?? []) {
     if (race.status === "entered") continue;
     const key = raceIdentity(race);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    rows.push(race);
+    const at = index.get(key);
+    if (at == null) {
+      index.set(key, rows.length);
+      rows.push(race);
+      continue;
+    }
+    rows[at] = richerRace(rows[at], race);
   }
   return rows;
 }
@@ -907,7 +963,9 @@ export function resolveStoredCareerRecord(
   const loadedStarts = options?.preferLoadedHistory && history ? careerStartCount(history) : 0;
   const careerStarts = career?.starts ?? null;
   const claimStarts = claim?.starts ?? null;
-  const logBeatsCareer = loadedStarts > 0 && loadedStarts >= (careerStarts ?? 0) && loadedStarts >= (claimStarts ?? 0);
+  const logBeatsCareer =
+    (loadedStarts > 0 && loadedStarts >= (careerStarts ?? 0) && loadedStarts >= (claimStarts ?? 0)) ||
+    ((careerStarts == null || careerStarts === 0) && (fromRaces?.starts ?? 0) > 0 && (claimStarts == null || claimStarts === 0));
   const source: StoredCareerRecord["source"] = logBeatsCareer
     ? "log"
     : claim

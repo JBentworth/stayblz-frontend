@@ -300,6 +300,7 @@ export default function MyHorses() {
                 <div key={h.id}>
                   <HorseCard
                     horse={h}
+                    profileTo={flags.horseProfile ? `/h/${h.id}` : undefined}
                     showOwnerTools
                     eagerPhoto={index < 6}
                     onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}

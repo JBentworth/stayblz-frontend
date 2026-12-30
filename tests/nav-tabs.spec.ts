@@ -139,6 +139,7 @@ test("the collapsed sidebar keeps every link", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
   const links = () => nav.locator("a:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
   await expect(nav.getByRole("link", { name: "Billing", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Nominations", exact: true })).toBeVisible();
   const open = await links();
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();

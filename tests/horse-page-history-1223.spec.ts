@@ -150,7 +150,7 @@ test("flag on shows sex, full career finishes, and an in-app chart", async ({ pa
   await page.goto(`/h/${ID}`);
   await expect(page.getByRole("heading", { name: "Chiringo" })).toBeVisible();
   await expect(page.locator(".ph-sex-near")).toHaveText("Stallion");
-  await expect(page.locator(".ph-stats").getByText("3", { exact: true })).toBeVisible();
+  await expect(page.locator(".ph-stats").getByText("32", { exact: true })).toBeVisible();
   const cards = page.locator(".ph-rh-card");
   await expect(cards.first().getByText("Finished 3rd of 12")).toBeVisible();
   await expect(cards.nth(1).getByText("Finished 5th of 7")).toBeVisible();
@@ -230,7 +230,7 @@ test("flag on keeps an open chart when history refetches, and hides the loading 
   await page.goto(`/h/${ID}`);
   await expect(page.locator(".ph-rh-card").first().getByText("Finished 3rd of 12")).toBeVisible();
   await expect(page.getByText("Loading full career history…")).toHaveCount(0);
-  await expect(page.locator(".ph-stats").getByText("3", { exact: true })).toBeVisible();
+  await expect(page.locator(".ph-stats").getByText("24", { exact: true })).toBeVisible();
   await page.locator(".ph-rh-card").first().getByRole("button", { name: /Chart for Oaklawn Park/ }).click();
   const chart = page.getByRole("region", { name: /Chart for Oaklawn Park/ });
   await expect(chart.getByText("Fast Horse")).toBeVisible();
