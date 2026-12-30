@@ -84,6 +84,24 @@ async function loadWorkout(id: string) {
   }
 }
 
+async function loadSmsSelfServe(): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const response = await fetch(`${API}/api/features`, {
+      signal: controller.signal,
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return false;
+    const body = (await response.json()) as { smsSelfServeNumbers?: unknown };
+    return body?.smsSelfServeNumbers === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function loadPayPreview(token: string): Promise<PayPreview | null> {
   if (!isPayToken(token)) return null;
   const controller = new AbortController();
@@ -169,8 +187,8 @@ export default async function middleware(request: Request): Promise<Response> {
     try {
       const shell = await loadShell(request);
       if (!shell) return new Response("Stayblz", { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
-      const preview = await loadPayPreview(token);
-      const meta = buildPayShareMeta(token, preview);
+      const [preview, selfServe] = await Promise.all([loadPayPreview(token), loadSmsSelfServe()]);
+      const meta = buildPayShareMeta(token, preview, selfServe);
       return payHtmlResponse(injectPayShareMeta(shell, meta), !!preview?.barnName);
     } catch {
       const shell = await loadShell(request);
