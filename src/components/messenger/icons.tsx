@@ -27,6 +27,12 @@ export const InfoIcon = ({ size = 20 }: Sized) => (
 );
 export const ArrowLeftIcon = () => <Svg size={20}><path d="M19 12H5M12 19l-7-7 7-7" /></Svg>;
 export const SearchIcon = ({ size = 16 }: Sized) => <Svg size={size}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Svg>;
+/** Four-point sparkle from the Stayblz AI mark, used on the Jameson pill. */
+export const JamesonSparkleIcon = ({ size = 10 }: Sized) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path fill="currentColor" d="M16 8.2 17.15 14.2 23.2 16 17.15 17.8 16 23.8 14.85 17.8 8.8 16 14.85 14.2Z" />
+  </svg>
+);
 export const DownIcon = ({ size = 16 }: Sized) => <Svg size={size}><path d="M12 5v14M19 12l-7 7-7-7" /></Svg>;
 export const ChevronIcon = ({ size = 16 }: Sized) => <Svg size={size}><path d="m6 9 6 6 6-6" /></Svg>;
 export const ChevronRightIcon = ({ size = 16 }: Sized) => <Svg size={size}><path d="m9 6 6 6-6 6" /></Svg>;
