@@ -566,8 +566,8 @@ export type ChallengeSignatureList = {
 export type W9SubmitRequest = {
   legalName: string;
   businessName?: string;
-  taxClassification: "individual" | "c_corporation" | "s_corporation" | "partnership" | "trust_estate" | "llc" | "other";
-  llcTaxClass?: "C" | "S" | "P";
+  taxClassification: "individual" | "c_corp" | "s_corp" | "partnership" | "trust_estate" | "llc" | "other";
+  llcTaxClass?: "c_corp" | "s_corp" | "partnership";
   addressLine1: string;
   city: string;
   state: string;
@@ -584,7 +584,7 @@ export type ChallengeW9 = {
   legalName: string;
   businessName: string | null;
   taxClassification: W9SubmitRequest["taxClassification"];
-  llcTaxClass: "C" | "S" | "P" | null;
+  llcTaxClass: "c_corp" | "s_corp" | "partnership" | null;
   addressLine1: string;
   city: string;
   state: string;

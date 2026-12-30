@@ -1,3 +1,9 @@
+# Racing Challenge W-9 submit fixes
+
+Before merge, main was `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`. After a squash-merge, `git revert <squash-sha>` restores the W-9 form that sent `c_corporation` / `s_corporation` and LLC `C` / `S` / `P`, kept the first 4 TIN digits on paste, showed only the first validation error, and reused the previous signature after a rejected W-9. Main's live e-sign `consentAccepted` payload and horse career summary stay. No backend, schema, or production data change.
+
+Rollback SHA: `8431f81e317b7577d0bd84cefb5239f2deb7cfb2`.
+
 # Catalog paywall unlock card
 
 A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.

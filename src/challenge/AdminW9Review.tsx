@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchAdminW9, isAbortError, reviewChallengeW9 } from "./api";
-import { w9Pill } from "./w9Ui";
+import { W9_TAX_CLASSIFICATION_LABELS, w9Pill } from "./w9Ui";
 import type { ChallengeW9 } from "./types";
 
 export default function AdminW9Review({ onReviewed }: { onReviewed: () => void }) {
@@ -75,7 +75,7 @@ export default function AdminW9Review({ onReviewed }: { onReviewed: () => void }
                 <span className={`sq-pill sq-pill-${pill.tone}`}>{pill.text}</span>
               </div>
               <p className="sq-pool-sub">
-                {row.taxClassification.replace(/_/g, " ")} · {row.tinType.toUpperCase()} last 4 {row.tinLast4}
+                {W9_TAX_CLASSIFICATION_LABELS[row.taxClassification]} · {row.tinType.toUpperCase()} last 4 {row.tinLast4}
               </p>
               <p className="sq-pool-sub">
                 {row.addressLine1}, {row.city}, {row.state} {row.postalCode}
