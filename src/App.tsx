@@ -65,6 +65,7 @@ const CommunityPost = page(() => import("./pages/CommunityPost"));
 const PublicPost = page(() => import("./pages/PublicPost"));
 const PublicHorse = page(() => import("./pages/PublicHorse"));
 const AccountSecurity = page(() => import("./pages/account/AccountSecurity"));
+const AccountDelete = page(() => import("./pages/account/AccountDelete"));
 const AccountPreferences = page(() => import("./pages/account/AccountPreferences"));
 const AccountNotifications = page(() => import("./pages/account/AccountNotifications"));
 const AlertSettingsPage = page(() => import("./alerts/AlertSettingsPage"));
@@ -458,6 +459,7 @@ export default function App() {
         <Route path="/pps/:productId/:view" element={<PastPerformances />} />
         <Route path="/account" element={<Profile />} />
         <Route path="/account/security" element={<AccountSecurity />} />
+        <Route path="/account/delete" element={<AccountDelete />} />
         <Route path="/account/preferences" element={<AccountPreferences />} />
         <Route path="/account/payment" element={<AccountPayment />} />
         <Route path="/account/notifications" element={<AccountNotifications />} />
