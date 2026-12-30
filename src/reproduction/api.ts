@@ -21,6 +21,7 @@ import type {
   RecordFoalingPayload,
   Reminder,
   Share,
+  ShareCompose,
   TimingRecommendation,
   UltrasoundAnalysis,
   WalkthroughFindings,
@@ -120,6 +121,17 @@ export function useReproApi(stableId: string) {
     createShare: (body: Record<string, unknown>) =>
       post<{ share: Share; sharePath: string; emailSent: boolean; smsSent: boolean }>("/shares", body),
     revokeShare: (id: string) => post<{ share: Share }>(`/shares/${encodeURIComponent(id)}/revoke`, {}),
+    shareCompose: (memberHorseId: string, signal?: AbortSignal) =>
+      get<ShareCompose>(`/shares/compose?memberHorseId=${encodeURIComponent(memberHorseId)}`, signal),
+    suggestedShareRecipients: (memberHorseId: string, signal?: AbortSignal) =>
+      get<{ recipients: ShareCompose["recipients"] }>(
+        `/shares/suggested-recipients?memberHorseId=${encodeURIComponent(memberHorseId)}`,
+        signal,
+      ),
+    remindShareRecipient: (shareId: string, recipientId: string) =>
+      post<{ share: Share }>(`/shares/${encodeURIComponent(shareId)}/recipients/${encodeURIComponent(recipientId)}/remind`, {}),
+    patchShareSettings: (memberHorseId: string, body: { autoUpdateOwners: boolean }) =>
+      patch<{ autoUpdateOwners: boolean }>(`/mares/${encodeURIComponent(memberHorseId)}/share-settings`, body),
     frozenEmbryos: (query: { status?: string; ownership?: string; origin?: string } = {}, signal?: AbortSignal) => {
       const params = new URLSearchParams();
       if (query.status) params.set("status", query.status);
