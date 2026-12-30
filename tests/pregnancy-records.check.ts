@@ -53,10 +53,10 @@ test("owners, co-owners, and barn admins can delete; members cannot", () => {
   assert.equal(canDeletePregnancy("co-owner"), true);
 });
 
-test("pregnancy delete stays off unless the server flag is the exact string on", () => {
+test("pregnancy delete turns on for boolean true or the exact string on", () => {
   const flags = readFileSync("src/features/flags.ts", "utf8");
   assert.match(flags, /pregnancyDelete/);
-  assert.match(flags, /source\.pregnancyDelete === "on"/);
+  assert.match(flags, /source\.pregnancyDelete === true \|\| source\.pregnancyDelete === "on"/);
   assert.doesNotMatch(flags, /VITE_FLAG_PREGNANCY_DELETE/);
   const api = readFileSync("src/reproduction/api.ts", "utf8");
   assert.match(api, /\/pregnancies\/\$\{encodeURIComponent\(id\)\}/);

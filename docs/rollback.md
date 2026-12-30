@@ -1,6 +1,6 @@
 # Pregnancy double-save and delete
 
-Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores Save pregnancy without an in-flight lock or Idempotency-Key, and removes pregnancy Delete, the confirm sheet, and Undo. Delete stays hidden unless `/api/features` sends `pregnancyDelete` exactly `"on"`. The client calls `DELETE /api/workspace/reproduction/pregnancies/:id` and `POST .../pregnancies/:id/restore`.
+Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores Save pregnancy without an in-flight lock or Idempotency-Key, and removes pregnancy Delete, the confirm sheet, and Undo. Delete stays hidden unless `/api/features` sends `pregnancyDelete` true or exactly `"on"`. The client calls `DELETE /api/workspace/reproduction/pregnancies/:id` and `POST .../pregnancies/:id/restore`.
 
 Rollback SHA: `0a0417135e4efa8768c80ca3440469df97d3e29b`.
 

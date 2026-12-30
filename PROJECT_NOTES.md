@@ -1,3 +1,5 @@
+- 2026-12-30: Pregnancy delete now turns on when `/api/features` sends `pregnancyDelete` as boolean `true`, matching the backend, and still accepts the exact string `"on"`. Other values stay off. Checks: `tests/pregnancy-records.check.ts`, Playwright pregnancy delete cases. Do not merge until asked.
+
 - 2026-12-30: Merged `origin/main` `921c0d5e` into `cursor/pregnancy-delete-double-save-ea90`. Conflicts were `PROJECT_NOTES.md`, `docs/rollback.md`, `src/features/flags.ts`, and `src/reproduction/reproduction.css`; both sides were kept, including `ownerSharesV2` and `pregnancyDelete`. Do not merge until asked. Rollback SHA: `921c0d5e`.
 
 - 2026-12-30: Merged `origin/main` `f0dad990` into `cursor/pregnancy-delete-double-save-ea90`. Conflicts were `PROJECT_NOTES.md` and `docs/rollback.md`; both sides were kept, including the reproduction sheet layout notes. `reproduction.css` kept the sheet viewport rules and the pregnancy overflow menu. Do not merge until asked. Rollback SHA: `f0dad990`.

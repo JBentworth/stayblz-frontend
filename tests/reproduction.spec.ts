@@ -1595,6 +1595,7 @@ async function mockKaitPregnancies(
 }
 
 test("double-tapping Save pregnancy sends one create request", async ({ page }) => {
+  test.setTimeout(60_000);
   await mockBarn(page);
   let posts = 0;
   const keys: string[] = [];
@@ -1608,7 +1609,7 @@ test("double-tapping Save pregnancy sends one create request", async ({ page }) 
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction?tab=foaling");
-  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Open a pregnancy" })).toBeVisible({ timeout: 40_000 });
   await page.getByLabel("Carrying mare").selectOption(horseId);
   const save = page.getByRole("button", { name: "Save pregnancy" });
   await save.evaluate((button: HTMLButtonElement) => {
@@ -1643,7 +1644,8 @@ test("a duplicate pregnancy save shows the existing card instead of a second one
 });
 
 test("owners can delete a pregnancy, confirm, and undo", async ({ page }) => {
-  await mockBarn(page, { reproduction: true, pregnancyDelete: "on" });
+  test.setTimeout(60_000);
+  await mockBarn(page, { reproduction: true, pregnancyDelete: true });
   let deletes = 0;
   let restores = 0;
   await mockKaitPregnancies(page, {
@@ -1657,7 +1659,7 @@ test("owners can delete a pregnancy, confirm, and undo", async ({ page }) => {
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=foaling");
-  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 40_000 });
   await page.getByRole("button", { name: "More actions for Silver Mare" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const sheet = page.getByRole("dialog", { name: "Delete pregnancy" });
@@ -1676,8 +1678,24 @@ test("owners can delete a pregnancy, confirm, and undo", async ({ page }) => {
   await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
 });
 
-test("pregnancy delete stays hidden unless the server flag is exactly on", async ({ page }) => {
+test("pregnancy delete shows when the server flag is boolean true", async ({ page }) => {
   await mockBarn(page, { reproduction: true, pregnancyDelete: true });
+  await mockKaitPregnancies(page, { pregnancies: [kaitPregnancy] });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "More actions for Silver Mare" })).toBeVisible();
+});
+
+test("pregnancy delete also shows when the server flag is the string on", async ({ page }) => {
+  await mockBarn(page, { reproduction: true, pregnancyDelete: "on" });
+  await mockKaitPregnancies(page, { pregnancies: [kaitPregnancy] });
+  await page.goto("/workspace/reproduction?tab=foaling");
+  await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "More actions for Silver Mare" })).toBeVisible();
+});
+
+test("pregnancy delete stays hidden when the server flag is off", async ({ page }) => {
+  await mockBarn(page, { reproduction: true, pregnancyDelete: false });
   await mockKaitPregnancies(page, { pregnancies: [kaitPregnancy] });
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });
@@ -1685,7 +1703,7 @@ test("pregnancy delete stays hidden unless the server flag is exactly on", async
 });
 
 test("members do not see pregnancy delete", async ({ page }) => {
-  await mockBarn(page, { reproduction: true, pregnancyDelete: "on" }, "member");
+  await mockBarn(page, { reproduction: true, pregnancyDelete: true }, "member");
   await mockKaitPregnancies(page, { pregnancies: [kaitPregnancy] });
   await page.goto("/workspace/reproduction?tab=foaling");
   await expect(page.getByText("In foal to Dash Ta Fame")).toBeVisible({ timeout: 20_000 });

@@ -45,7 +45,7 @@ async function mockExampleBarn(page: Page) {
     if (path === "/api/auth/session" || path === "/api/auth/me") {
       return json({ user: { id: "11111111-1111-4111-8111-111111111111", displayName: "Ada Owner", role: "member" }, passSeconds: 3600 });
     }
-    if (path === "/api/features") return json({ reproduction: true, pregnancyDelete: "on" });
+    if (path === "/api/features") return json({ reproduction: true, pregnancyDelete: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stableId, name: "Example data", role: "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/inventory") {
