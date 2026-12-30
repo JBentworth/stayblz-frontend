@@ -1,3 +1,9 @@
+# Messages list layout
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` restores the shorter Messages list card, the overlaid chat-row menu, and the previous filter-chip clip. Chat actions, unread state, and message sending stay. No schema or production data change.
+
+Rollback SHA: `9c1af7a2625cc82d87520fba5ea6a6591a6b3f35`.
+
 # Generated catalog pages and live horse-page fixes
 
 Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. A missing flag stays off. A thin page stays hidden. The Shanghai Tariff recreation follows the printed Hip 2746 PDF. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.
