@@ -1,8 +1,18 @@
 # Foal race updates, recipient foaling watch, and Barn Office foaling charges
 
-Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` removes the My horses Foals racing card, the recipient donor picker, and the Barn Office billed note on a recorded foaling. Needs the matching backend branch.
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` removes the My horses Race updates card, the recipient donor picker, and the Barn Office billed note on a recorded foaling. Needs the matching backend branch.
 
 Rollback SHA: `9c1af7a2`.
+
+# Catalog paywall unlock card
+
+A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.
+
+# Horse career summary
+
+Before merge, main was d7e4abfa. After a squash-merge, git revert `<squash-sha>` restores the community horse page that counted only listed races, showed 0 starts when the log was empty, and kept racing-only sections on breeding horses. Set `VITE_FLAG_HORSE_CAREER_SUMMARY=off` to keep the new code and restore today's behaviour without a revert.
+
+Rollback SHA: d7e4abfaedb371d9046ef0ce02737fc3bc03a3da.
 
 # Racing Challenge live e-sign consent
 
@@ -32,7 +42,6 @@ Rollback SHA: 5fc448ce8ab5a2df44d929b5397385bfc3346b98.
 Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.
 
 Rollback SHA: `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`.
-
 
 # Barn Office Expenses & profit tab
 
