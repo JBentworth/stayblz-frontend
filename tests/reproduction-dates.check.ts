@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { expectedFoalingFrom, mareCardSummary } from "../src/reproduction/dates.ts";
+import {
+  conceptionFollowsBreedDates,
+  expectedFoalingFrom,
+  expectedFoalingIsCustom,
+  foalWatchFromDue,
+  mareCardSummary,
+  pregnancyDatesPayload,
+} from "../src/reproduction/dates.ts";
 import type { Mare } from "../src/reproduction/types.ts";
 
 const base: Mare = {
@@ -23,7 +30,45 @@ const base: Mare = {
 test("expected foaling is 340 days after the conception or breed date", () => {
   assert.equal(expectedFoalingFrom("2026-03-01"), "2027-02-04");
   assert.equal(expectedFoalingFrom("2026-03-01T12:00:00.000Z"), "2027-02-04");
+  assert.equal(expectedFoalingFrom("2026-05-08"), "2027-04-13");
+  assert.equal(expectedFoalingFrom("2026-12-25"), "2027-11-30");
   assert.equal(expectedFoalingFrom(""), "");
+});
+
+test("calendar-day math stays on the same date across a late-evening UTC instant", () => {
+  assert.equal(expectedFoalingFrom("2026-05-08T23:30:00.000Z"), "2027-04-13");
+  assert.equal(expectedFoalingFrom("2026-05-08T00:30:00.000Z"), "2027-04-13");
+});
+
+test("foal watch is 20 days before the expected foaling date", () => {
+  assert.equal(foalWatchFromDue("2027-04-13"), "2027-03-24");
+  assert.equal(foalWatchFromDue("2027-02-04"), "2027-01-15");
+  assert.equal(foalWatchFromDue(""), "");
+});
+
+test("a saved due date is custom only when it differs from the 340-day calculation", () => {
+  assert.equal(expectedFoalingIsCustom("2026-05-08", "2027-04-13"), false);
+  assert.equal(expectedFoalingIsCustom("2026-05-08", "2027-11-30"), true);
+  assert.equal(expectedFoalingIsCustom("2026-05-08", ""), false);
+});
+
+test("conception follows breed dates when it is empty or matches the latest breed date", () => {
+  assert.equal(conceptionFollowsBreedDates("", ["2026-05-08"]), true);
+  assert.equal(conceptionFollowsBreedDates("2026-05-08", ["2026-05-01", "2026-05-08"]), true);
+  assert.equal(conceptionFollowsBreedDates("2026-05-12", ["2026-05-08"]), false);
+});
+
+test("save payload keeps a custom due date and moves foal watch with it", () => {
+  assert.deepEqual(pregnancyDatesPayload("2026-05-08", "2027-04-20"), {
+    conceptionDate: "2026-05-08",
+    expectedFoalingDate: "2027-04-20",
+    foalWatchStartDate: "2027-03-31",
+  });
+  assert.deepEqual(pregnancyDatesPayload("", "", ["2026-05-08"]), {
+    conceptionDate: "2026-05-08",
+    expectedFoalingDate: "2027-04-13",
+    foalWatchStartDate: "2027-03-24",
+  });
 });
 
 test("in-foal mare cards show stallion, breed dates, and due date", () => {

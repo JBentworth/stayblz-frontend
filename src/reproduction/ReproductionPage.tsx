@@ -6,7 +6,8 @@ import { useWorkspace } from "../workspace";
 import { zoneDateInput } from "../appTime";
 import { useReproApi } from "./api";
 import { breedingCalendarEvents, foalingCalendarEvents, foalingMasterSchedule, type FoalingScheduleRow, type ReproCalEvent } from "./calendarEvents";
-import { expectedFoalingFrom, formatDay, mareCardSummary } from "./dates";
+import { formatDay, mareCardSummary, pregnancyDatesPayload } from "./dates";
+import { PregnancyDateFields, usePregnancyDates } from "./PregnancyDateFields";
 import { ApiError } from "../api";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
@@ -1181,7 +1182,7 @@ function FoalingView({
   const [openId, setOpenId] = useState(selectedId ?? "");
   const [detail, setDetail] = useState<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null } | null>(null);
   const [carryingHorseId, setCarryingHorseId] = useState("");
-  const [conceptionDate, setConceptionDate] = useState(todayDay());
+  const dates = usePregnancyDates(todayDay());
   const [stallionId, setStallionId] = useState("");
   const [stallionName, setStallionName] = useState("");
   const [addingClient, setAddingClient] = useState(false);
@@ -1271,7 +1272,19 @@ function FoalingView({
               />
             ) : null}
           </div>
-          <div className="rp-field"><label htmlFor="rp-conc">Conception date</label><input id="rp-conc" type="date" value={conceptionDate} onChange={(e) => setConceptionDate(e.target.value)} /></div>
+          <PregnancyDateFields
+            conceptionId="rp-conc"
+            expectedId="rp-due"
+            conceptionDate={dates.conceptionDate}
+            expectedFoalingDate={dates.expectedFoalingDate}
+            calculatedDate={dates.calculatedDate}
+            custom={dates.custom}
+            savedMismatch={dates.savedMismatch}
+            conceptionChanged={dates.conceptionChanged}
+            onConception={dates.changeConception}
+            onExpected={dates.changeExpected}
+            onUseCalculated={dates.useCalculated}
+          />
           <StallionPicker
             id="rp-preg-sire"
             stallionId={stallionId}
@@ -1302,9 +1315,8 @@ function FoalingView({
                 }
                 await api.createPregnancy({
                   carryingHorseId,
-                  conceptionDate,
                   ...stallionPayload(stallionId, stallionName),
-                  expectedFoalingDate: expectedFoalingFrom(conceptionDate) || undefined,
+                  ...pregnancyDatesPayload(dates.conceptionDate, dates.expectedFoalingDate),
                 });
                 onReload();
               } catch (reason) {

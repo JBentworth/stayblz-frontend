@@ -4,6 +4,12 @@ Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>`
 
 Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
+# Reproduction expected foaling from conception
+
+Before merge, main was 0f1a9765. After a squash-merge, git revert `<squash-sha>` restores mare profile and pregnancy forms that treated any saved due date as manually edited, so changing conception left the old foaling date in place, and Open a pregnancy that calculated the due date only on save. Saved pregnancy dates are unchanged by the revert. No schema, flag, or production data change.
+
+Rollback SHA: 0f1a9765336a33a4e9eb12f0d0ec9a2df1be3e6f.
+
 # Barn Office invoice card readiness
 
 The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.

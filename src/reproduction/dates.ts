@@ -3,6 +3,8 @@ import { actualStallionName } from "./stallionName";
 import type { Cycle, Mare, Pregnancy } from "./types";
 
 export const GESTATION_DAYS = 340;
+/** Backend foal watch starts on day 320, which is 20 days before a 340-day due date. */
+export const FOAL_WATCH_DAYS = 320;
 
 export function calendarDay(value: string | null | undefined): string {
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(value ?? "");
@@ -19,6 +21,37 @@ export function addCalendarDays(day: string, days: number): string {
 export function expectedFoalingFrom(day: string | null | undefined): string {
   const source = calendarDay(day);
   return source ? addCalendarDays(source, GESTATION_DAYS) : "";
+}
+
+export function foalWatchFromDue(due: string | null | undefined): string {
+  const day = calendarDay(due);
+  return day ? addCalendarDays(day, FOAL_WATCH_DAYS - GESTATION_DAYS) : "";
+}
+
+export function expectedFoalingIsCustom(conception: string | null | undefined, expected: string | null | undefined): boolean {
+  const due = calendarDay(expected);
+  const calculated = expectedFoalingFrom(conception);
+  return Boolean(due && calculated && due !== calculated);
+}
+
+export function conceptionFollowsBreedDates(conception: string | null | undefined, breedDates: Array<string | null | undefined> | null | undefined): boolean {
+  const day = calendarDay(conception);
+  const latest = latestDay(breedDates);
+  return !day || Boolean(latest && day === latest);
+}
+
+export function pregnancyDatesPayload(
+  conception: string | null | undefined,
+  expected: string | null | undefined,
+  breedDates: Array<string | null | undefined> | null | undefined = [],
+) {
+  const nextConception = calendarDay(conception) || latestDay(breedDates);
+  const nextDue = calendarDay(expected) || expectedFoalingFrom(nextConception);
+  return {
+    conceptionDate: nextConception || null,
+    expectedFoalingDate: nextDue || null,
+    foalWatchStartDate: foalWatchFromDue(nextDue) || null,
+  };
 }
 
 export function cleanDays(values: Array<string | null | undefined> | null | undefined): string[] {

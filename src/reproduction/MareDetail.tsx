@@ -11,7 +11,6 @@ import type { Mare } from "./types";
 import {
   calendarDay,
   cleanDays,
-  expectedFoalingFrom,
   formatDay,
   formatDays,
   latestDay,
@@ -20,7 +19,9 @@ import {
   mareExpectedFoalingDate,
   mareFoaledAt,
   mareInFoalTo,
+  pregnancyDatesPayload,
 } from "./dates";
+import { PregnancyDateFields, usePregnancyDates } from "./PregnancyDateFields";
 import { reproError } from "./errors";
 import {
   boolSelect,
@@ -623,9 +624,7 @@ function MareProfile({
   const [stallionId, setStallionId] = useState(mare.stallionId ?? pregnancy?.stallionId ?? "");
   const [stallionName, setStallionName] = useState(actualStallionName(mareInFoalTo(mare, fallback)));
   const [breedDates, setBreedDates] = useState<string[]>(mareBreedDates(mare, fallback));
-  const [conceptionDate, setConceptionDate] = useState(mareConceptionDate(mare, fallback));
-  const [expectedFoalingDate, setExpectedFoalingDate] = useState(mareExpectedFoalingDate(mare, fallback));
-  const [expectedTouched, setExpectedTouched] = useState(Boolean(calendarDay(mare.expectedFoalingDate) || calendarDay(pregnancy?.expectedFoalingDate)));
+  const dates = usePregnancyDates(mareConceptionDate(mare, fallback), mareExpectedFoalingDate(mare, fallback));
   const [foaledAt, setFoaledAt] = useState(mareFoaledAt(mare, fallback));
 
   useEffect(() => {
@@ -641,19 +640,11 @@ function MareProfile({
     setStallionId(mare.stallionId ?? pregnancy?.stallionId ?? "");
     setStallionName(actualStallionName(mareInFoalTo(mare, nextFallback)));
     setBreedDates(mareBreedDates(mare, nextFallback));
-    setConceptionDate(mareConceptionDate(mare, nextFallback));
-    setExpectedFoalingDate(mareExpectedFoalingDate(mare, nextFallback));
-    setExpectedTouched(Boolean(calendarDay(mare.expectedFoalingDate) || calendarDay(pregnancy?.expectedFoalingDate)));
+    dates.reset(mareConceptionDate(mare, nextFallback), mareExpectedFoalingDate(mare, nextFallback));
     setFoaledAt(mareFoaledAt(mare, nextFallback));
   }, [mare, pregnancy, cycles]);
 
   const inFoalFields = status === "in_foal" || status === "foal_watch";
-
-  const syncExpected = (nextConception: string, nextBreedDates: string[], touched = expectedTouched) => {
-    if (touched) return;
-    const source = calendarDay(nextConception) || latestDay(nextBreedDates);
-    setExpectedFoalingDate(expectedFoalingFrom(source));
-  };
 
   return (
     <section className="rp-card gx-glass">
@@ -673,8 +664,8 @@ function MareProfile({
             onChange={(e) => {
               const next = e.target.value as ReproStatus;
               setStatus(next);
-              if ((next === "in_foal" || next === "foal_watch") && !expectedFoalingDate) {
-                syncExpected(conceptionDate, breedDates, false);
+              if ((next === "in_foal" || next === "foal_watch") && !dates.expectedFoalingDate) {
+                dates.changeConception(dates.conceptionDate || latestDay(breedDates));
               }
             }}
           >
@@ -728,35 +719,23 @@ function MareProfile({
               id="rp-mare-bred"
               dates={breedDates}
               onChange={(next) => {
+                dates.followBreedDates(breedDates, next);
                 setBreedDates(next);
-                if (!conceptionDate) setConceptionDate(latestDay(next));
-                syncExpected(conceptionDate || latestDay(next), next);
               }}
             />
-            <div className="rp-field">
-              <label htmlFor="rp-mare-conc">Conception date</label>
-              <input
-                id="rp-mare-conc"
-                type="date"
-                value={conceptionDate}
-                onChange={(e) => {
-                  setConceptionDate(e.target.value);
-                  syncExpected(e.target.value, breedDates);
-                }}
-              />
-            </div>
-            <div className="rp-field">
-              <label htmlFor="rp-mare-due">Expected foaling date</label>
-              <input
-                id="rp-mare-due"
-                type="date"
-                value={expectedFoalingDate}
-                onChange={(e) => {
-                  setExpectedTouched(true);
-                  setExpectedFoalingDate(e.target.value);
-                }}
-              />
-            </div>
+            <PregnancyDateFields
+              conceptionId="rp-mare-conc"
+              expectedId="rp-mare-due"
+              conceptionDate={dates.conceptionDate}
+              expectedFoalingDate={dates.expectedFoalingDate}
+              calculatedDate={dates.calculatedDate}
+              custom={dates.custom}
+              savedMismatch={dates.savedMismatch}
+              conceptionChanged={dates.conceptionChanged}
+              onConception={dates.changeConception}
+              onExpected={dates.changeExpected}
+              onUseCalculated={dates.useCalculated}
+            />
           </>
         ) : null}
         {status === "foaled" ? (
@@ -770,9 +749,7 @@ function MareProfile({
         type="button"
         className="rp-btn is-primary"
         onClick={() => {
-          const dates = cleanDays(breedDates);
-          const conception = calendarDay(conceptionDate) || latestDay(dates);
-          const due = calendarDay(expectedFoalingDate) || expectedFoalingFrom(conception);
+          const nextDates = cleanDays(breedDates);
           void onSave({
             role,
             reproductiveStatus: status,
@@ -784,9 +761,8 @@ function MareProfile({
               ? {
                   inFoalTo: actualStallionName(stallionName) || null,
                   ...stallionPayload(stallionId, stallionName),
-                  breedDates: dates,
-                  conceptionDate: conception || null,
-                  expectedFoalingDate: due || null,
+                  breedDates: nextDates,
+                  ...pregnancyDatesPayload(dates.conceptionDate, dates.expectedFoalingDate, nextDates),
                 }
               : {}),
             ...(status === "foaled" ? { foaledAt: calendarDay(foaledAt) || todayDay() } : {}),
@@ -818,17 +794,17 @@ function PregnancyCard({
   const [editing, setEditing] = useState(false);
   const [stallionId, setStallionId] = useState(mare.stallionId ?? pregnancy.stallionId ?? "");
   const [stallionName, setStallionName] = useState(actualStallionName(stallion));
-  const [dates, setDates] = useState<string[]>(breedDates);
-  const [conceptionDate, setConceptionDate] = useState(calendarDay(conception));
-  const [expectedFoalingDate, setExpectedFoalingDate] = useState(calendarDay(due));
-  const [expectedTouched, setExpectedTouched] = useState(Boolean(calendarDay(due)));
+  const [breedDateDraft, setBreedDateDraft] = useState<string[]>(breedDates);
+  const dates = usePregnancyDates(calendarDay(conception), calendarDay(due));
 
   useEffect(() => {
     setStallionId(mare.stallionId ?? pregnancy.stallionId ?? "");
     setStallionName(actualStallionName(mareInFoalTo(mare, { pregnancy, cycles }) || pregnancy.stallionName));
-    setDates(mareBreedDates(mare, { pregnancy, cycles }));
-    setConceptionDate(calendarDay(mareConceptionDate(mare, { pregnancy, cycles }) || pregnancy.conceptionDate));
-    setExpectedFoalingDate(calendarDay(mareExpectedFoalingDate(mare, { pregnancy, cycles }) || pregnancy.expectedFoalingDate));
+    setBreedDateDraft(mareBreedDates(mare, { pregnancy, cycles }));
+    dates.reset(
+      calendarDay(mareConceptionDate(mare, { pregnancy, cycles }) || pregnancy.conceptionDate),
+      calendarDay(mareExpectedFoalingDate(mare, { pregnancy, cycles }) || pregnancy.expectedFoalingDate),
+    );
   }, [mare, pregnancy, cycles]);
 
   return (
@@ -856,49 +832,34 @@ function PregnancyCard({
           />
           <BreedDateFields
             id="rp-preg-edit-bred"
-            dates={dates}
+            dates={breedDateDraft}
             onChange={(next) => {
-              setDates(next);
-              if (!conceptionDate) setConceptionDate(latestDay(next));
-              if (!expectedTouched) setExpectedFoalingDate(expectedFoalingFrom(conceptionDate || latestDay(next)));
+              dates.followBreedDates(breedDateDraft, next);
+              setBreedDateDraft(next);
             }}
           />
-          <div className="rp-field">
-            <label htmlFor="rp-preg-edit-conc">Conception date</label>
-            <input
-              id="rp-preg-edit-conc"
-              type="date"
-              value={conceptionDate}
-              onChange={(e) => {
-                setConceptionDate(e.target.value);
-                if (!expectedTouched) setExpectedFoalingDate(expectedFoalingFrom(e.target.value || latestDay(dates)));
-              }}
-            />
-          </div>
-          <div className="rp-field">
-            <label htmlFor="rp-preg-edit-due">Expected foaling date</label>
-            <input
-              id="rp-preg-edit-due"
-              type="date"
-              value={expectedFoalingDate}
-              onChange={(e) => {
-                setExpectedTouched(true);
-                setExpectedFoalingDate(e.target.value);
-              }}
-            />
-          </div>
+          <PregnancyDateFields
+            conceptionId="rp-preg-edit-conc"
+            expectedId="rp-preg-edit-due"
+            conceptionDate={dates.conceptionDate}
+            expectedFoalingDate={dates.expectedFoalingDate}
+            calculatedDate={dates.calculatedDate}
+            custom={dates.custom}
+            savedMismatch={dates.savedMismatch}
+            conceptionChanged={dates.conceptionChanged}
+            onConception={dates.changeConception}
+            onExpected={dates.changeExpected}
+            onUseCalculated={dates.useCalculated}
+          />
           <button
             type="button"
             className="rp-btn is-primary"
             onClick={() => {
-              const nextDates = cleanDays(dates);
-              const nextConception = calendarDay(conceptionDate) || latestDay(nextDates);
-              const nextDue = calendarDay(expectedFoalingDate) || expectedFoalingFrom(nextConception);
+              const nextDates = cleanDays(breedDateDraft);
               void onSave({
                 ...stallionPayload(stallionId, stallionName),
                 breedDates: nextDates,
-                conceptionDate: nextConception || null,
-                expectedFoalingDate: nextDue || null,
+                ...pregnancyDatesPayload(dates.conceptionDate, dates.expectedFoalingDate, nextDates),
               }).then(() => setEditing(false));
             }}
           >
