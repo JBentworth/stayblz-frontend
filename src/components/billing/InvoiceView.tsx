@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { categoryLabel, channelLabel, clientCardFee, dateText, invoiceHasHorse, invoiceIssuedShown, invoiceModeHint, invoiceStatusLabel, isTestInvoice, methodLabel, money, offlineLabel, percent, testNote, type Invoice, type Payment } from "./billingApi";
+import { invoicePayoutStatusLabel } from "./stable/payouts";
 
 /** The invoice / receipt itself: who it's from and to, every line, totals, payments and refunds. Prints cleanly.
  *  invoicePdf.ts makes the same document as a file: change one, change the other. `showFees` is for the stable's screen
@@ -180,6 +181,9 @@ export default function InvoiceView({
           <ul>
             {payments.map((p) => {
               const fee = p.status === "succeeded" ? clientCardFee(p) : null;
+              const barnOnline = showFees && p.channel !== "offline";
+              const barnInvoiceAmount = barnOnline && fee ? fee.invoiceAmount : p.amount;
+              const payoutLine = barnOnline && p.status === "succeeded" ? invoicePayoutStatusLabel(p.payoutStatus, p.availableOn) : "";
               return (
               <li key={p.id}>
                 <span>
@@ -190,18 +194,24 @@ export default function InvoiceView({
                   {p.status === "succeeded" ? "Paid" : p.status === "processing" ? "Clearing" : "Failed"}
                   {p.status === "failed" && p.failureMessage ? `: ${p.failureMessage}` : ""}
                 </span>
-                <strong>{money(p.amount)}</strong>
+                <strong className={barnOnline && fee ? "bl-no-print" : undefined}>{money(barnInvoiceAmount)}</strong>
+                {barnOnline && fee ? <strong className="bl-print-only">{money(p.amount)}</strong> : null}
                 {fee && !showFees && (
                   <small>
                     Invoice {money(fee.invoiceAmount)} · Card processing fee {money(fee.fee)} · Total {money(fee.total)}
                   </small>
                 )}
                 {fee && showFees && (
-                  <small>
-                    Includes {money(fee.fee)} card fee · client paid {money(fee.total)}
+                  <small className="bl-print-only">
+                    Invoice {money(fee.invoiceAmount)} · Card processing fee {money(fee.fee)} · Total {money(fee.total)}
                   </small>
                 )}
-                {showFees && p.status === "succeeded" && p.fee !== undefined && p.fee > 0 && <small className="bl-no-print">Stayblz fee {money(p.fee)} · you get {money(p.amount - p.fee)}</small>}
+                {showFees && p.status === "succeeded" && p.channel !== "offline" ? (
+                  <small className="bl-no-print bl-invoice-payout">
+                    {payoutLine ? `${payoutLine} · ` : ""}
+                    <Link to="/workspace/billing/payouts">View payout details</Link>
+                  </small>
+                ) : null}
                 {p.refunded > 0 && <small>Refunded {money(p.refunded)}</small>}
                 {paymentAction?.(p)}
               </li>
