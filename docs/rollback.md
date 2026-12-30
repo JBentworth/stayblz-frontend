@@ -1,3 +1,10 @@
+# Horse sheet phone layout
+
+Before merge, main was `60e2e619` and production was Vercel deployment `dpl_Fi1bDTUCbP7YihoZiH48bmsQurvq`. After a squash-merge, git revert `<squash-sha>` restores the Starts and entries table on phones, the close button that can cover the horse name, and the career line that prints dashes when win-place-show counts are missing. No schema, flag, or production data change.
+
+Rollback SHA: `60e2e619`.
+Rollback deployment: `dpl_Fi1bDTUCbP7YihoZiH48bmsQurvq`.
+
 # Owner shares v2
 
 This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.

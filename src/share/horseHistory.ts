@@ -1022,7 +1022,7 @@ export function resolveHeaderStats(
     source === "claim"
       ? claimTop3
       : source === "career"
-        ? career?.places ?? null
+        ? careerTop3(career)
         : source === "log"
           ? fromRaces?.places ?? null
           : source === "window"
@@ -1040,6 +1040,13 @@ export function resolveHeaderStats(
     logCount,
     source: usableStarts == null && usableWins == null ? null : source,
   };
+}
+
+/** Career `places` is second-place finishes when `shows` is also stored. Top 3 is wins plus those finishes. */
+function careerTop3(career: HorseCareerStats | null): number | null {
+  if (!career) return null;
+  if (career.wins != null && career.places != null && career.shows != null) return career.wins + career.places + career.shows;
+  return career.places;
 }
 
 /** Short label for the record shown in the header. */
