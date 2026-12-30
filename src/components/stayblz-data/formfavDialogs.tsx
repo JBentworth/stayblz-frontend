@@ -6,7 +6,7 @@ import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode,
 import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, mergeDistanceSplits, mergeSplitRows, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -646,7 +646,7 @@ export function PersonStatsView({
               <h3>Track conditions</h3>
               <Table
                 head={["Condition", "Starts", "Wins", "Win", "Place"]}
-                rows={career.conditions.map((r, i) => ({ key: `${r.condition}-${i}`, cells: [text(r.condition), ...rateCols(r)] }))}
+                rows={mergeSplitRows(career.conditions, "condition").map((r, i) => ({ key: `${r.condition}-${i}`, cells: [text(r.condition), ...rateCols(r)] }))}
               />
             </>
           )}
@@ -729,9 +729,9 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
       <h3>Distances</h3>
       <RateSplit
         label="Distance"
-        rows={(data.distances ?? []).map((d, i) => ({
-          key: `${d.distanceMeters}-${i}`,
-          name: typeof d.distanceMeters === "number" ? fromMetres(d.distanceMeters) || "—" : "—",
+        rows={mergeDistanceSplits(data.distances).map((d, i) => ({
+          key: `${d.distanceLabel}-${i}`,
+          name: text(d.distanceLabel),
           cells: rateCols(d),
           counts: [d.totalStarts, d.wins],
         }))}
@@ -742,7 +742,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           <h3>Tracks</h3>
           <RateSplit
             label="Track"
-            rows={data.venues.map((v, i) => ({ key: `${v.venue}-${i}`, name: text(v.venue), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
+            rows={mergeCareerTracks(data.venues).map((v, i) => ({ key: `${v.venue}-${i}`, name: text(v.venue), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}
@@ -751,7 +751,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           <h3>Track conditions</h3>
           <RateSplit
             label="Condition"
-            rows={data.conditions.map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
+            rows={mergeSplitRows(data.conditions, "condition").map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}
@@ -760,7 +760,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           <h3>Jockeys</h3>
           <RateSplit
             label="Jockey"
-            rows={data.jockeys.map((v, i) => ({ key: `${v.jockeyName}-${i}`, name: text(v.jockeyName), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
+            rows={mergeSplitRows(data.jockeys, "jockeyName").map((v, i) => ({ key: `${v.jockeyName}-${i}`, name: text(v.jockeyName), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}

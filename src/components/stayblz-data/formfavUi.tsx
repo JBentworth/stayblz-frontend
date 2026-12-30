@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { dateLabel } from "../racing/format";
 import type { Country, IndexCode, OlderHorse, PersonRow, RaceCode, StatRow, Zone } from "./formfavApi";
 import { fmtDateTime, fmtTime, zoneAbbr } from "../../appTime";
+import { fromMetres } from "./usDistance";
 
 /** Shared pieces of Stayblz Data → FormFav: filter options, formatting, on/off toggles and small tables. */
 
@@ -236,14 +237,14 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 
 export const rateCols = (r: StatRow) => [n(r.totalStarts), n(r.wins), pct(r.winRate as number | null), pct(r.placeRate as number | null)];
 
-function trackKey(venue: unknown) {
-  return String(venue ?? "")
+function splitKey(value: unknown) {
+  return String(value ?? "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "");
 }
 
-function trackDisplayName(venue: unknown) {
-  const raw = String(venue ?? "").trim();
+function splitDisplayName(value: unknown) {
+  const raw = String(value ?? "").trim();
   if (!raw) return "—";
   if (/[A-Z]/.test(raw) && !/[-_]/.test(raw)) return raw;
   return raw
@@ -257,24 +258,29 @@ function asCount(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-/** Career-by-track rows: display names, and one row per track after case and slug folding. */
-export function mergeCareerTracks(rows: StatRow[] | null | undefined): StatRow[] {
+function preferDisplayName(current: unknown, next: unknown) {
+  const shown = splitDisplayName(current);
+  const incoming = String(next ?? "");
+  if (/[A-Z]/.test(incoming) && !/[-_]/.test(incoming)) return incoming.trim();
+  return shown === "—" ? splitDisplayName(next) : shown;
+}
+
+/** One split row per label after case, spacing, and slug folding. Keeps a display name. */
+export function mergeSplitRows(rows: StatRow[] | null | undefined, field: string): StatRow[] {
   const merged = new Map<string, StatRow>();
   for (const row of rows ?? []) {
-    const key = trackKey(row.venue) || `row-${merged.size}`;
+    const key = splitKey(row[field]) || `row-${merged.size}`;
     const current = merged.get(key);
     if (!current) {
-      merged.set(key, { ...row, venue: trackDisplayName(row.venue) });
+      merged.set(key, { ...row, [field]: splitDisplayName(row[field]) });
       continue;
     }
     const starts = asCount(current.totalStarts) + asCount(row.totalStarts);
     const wins = asCount(current.wins) + asCount(row.wins);
     const places = asCount(current.places) + asCount(row.places);
-    const venue = trackDisplayName(current.venue) === "—" ? trackDisplayName(row.venue) : String(current.venue);
-    const named = /[A-Z]/.test(String(row.venue ?? "")) && !/[-_]/.test(String(row.venue ?? "")) ? String(row.venue) : venue;
     merged.set(key, {
       ...current,
-      venue: named,
+      [field]: preferDisplayName(current[field], row[field]),
       totalStarts: starts,
       wins,
       places: places || current.places || row.places,
@@ -283,6 +289,20 @@ export function mergeCareerTracks(rows: StatRow[] | null | undefined): StatRow[]
     });
   }
   return [...merged.values()];
+}
+
+/** Career-by-track rows: display names, and one row per track after case and slug folding. */
+export function mergeCareerTracks(rows: StatRow[] | null | undefined): StatRow[] {
+  return mergeSplitRows(rows, "venue");
+}
+
+/** Distance splits that land on the same US label, such as two 400y rows, become one row. */
+export function mergeDistanceSplits(rows: StatRow[] | null | undefined): StatRow[] {
+  const labeled = (rows ?? []).map((row) => ({
+    ...row,
+    distanceLabel: typeof row.distanceMeters === "number" ? fromMetres(row.distanceMeters) || "—" : splitDisplayName(row.distanceLabel ?? row.distance),
+  }));
+  return mergeSplitRows(labeled, "distanceLabel");
 }
 
 const OLDER_CODE_LABEL: Record<IndexCode, string> = { gallops: "Thoroughbred", harness: "Harness" };

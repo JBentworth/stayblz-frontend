@@ -30,7 +30,7 @@ const history = [
     raceName: "3YO COND",
     startTime: "2026-12-09T20:54:00Z",
     status: "final",
-    position: 1,
+    position: 7,
     scratched: false,
     jockey: "Cerapio Figueroa",
     trainer: "Casas Alex J Torres",
@@ -88,7 +88,7 @@ async function mock(page: Page) {
           careerStats: { starts: 6, wins: 3, places: 2, shows: 0, earnings: 65039, source: "career_starts" },
           races: [
             { date: "2026-12-30", track: "Turf Paradise", raceNumber: 2, status: "entered", jockey: "Brandon Mendez Guevara", trainer: "Jesus Torres-Casas", distance: "400y", surface: "Dirt" },
-            { date: "2026-12-09", track: "Turf Paradise", raceNumber: 3, status: "finished", finish: 1, finishPosition: 1, fieldSize: 10, jockey: "Cerapio Figueroa", trainer: "Casas Alex J Torres", distance: "400y", surface: "Dirt", raceClass: "3YO COND" },
+            { date: "2026-12-09", track: "Turf Paradise", raceNumber: 3, status: "finished", finish: 7, finishPosition: 7, fieldSize: 10, jockey: "Cerapio Figueroa", trainer: "Casas Alex J Torres", distance: "400y", surface: "Dirt", raceClass: "3YO COND" },
           ],
         },
       });
@@ -107,8 +107,22 @@ async function mock(page: Page) {
         json: {
           runner: { name: "Cyber Courage", sex: "Gelding", sire: "Cyber Monday", dam: "Tinys Courage" },
           career: { totalStarts: 1, wins: 1, seconds: 0, thirds: 0, winRate: 1, placeRate: 1 },
-          distances: [{ distanceMeters: 366, totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 }],
-          venues: [{ venue: "Turf Paradise", totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 }],
+          distances: [
+            { distanceMeters: 366, totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 },
+            { distanceMeters: 366, totalStarts: 1, wins: 0, winRate: 0, placeRate: 0 },
+          ],
+          venues: [
+            { venue: "Turf Paradise", totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 },
+            { venue: "turf-paradise", totalStarts: 1, wins: 0, winRate: 0, placeRate: 0 },
+          ],
+          jockeys: [
+            { jockeyName: "Cerapio Figueroa", totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 },
+            { jockeyName: "cerapio-figueroa", totalStarts: 1, wins: 0, winRate: 0, placeRate: 0 },
+          ],
+          conditions: [
+            { condition: "Fast", totalStarts: 1, wins: 1, winRate: 1, placeRate: 1 },
+            { condition: "fast", totalStarts: 1, wins: 0, winRate: 0, placeRate: 0 },
+          ],
         },
       });
     }
@@ -140,8 +154,14 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.getByText("————")).toHaveCount(0);
     if (width < 768) {
       await expect(dialog.locator(".sd-rate-cards").first()).toBeVisible();
-      await expect(dialog.locator(".sd-rate-figures").first()).toContainText("1 start");
+      await expect(dialog.locator(".sd-rate-figures").first()).toContainText("2 starts");
       await expect(dialog.locator(".sd-rate-figures").first()).toContainText("1 win");
+      await expect(dialog.getByRole("heading", { name: "Tracks" })).toBeVisible();
+      await expect(dialog.locator(".sd-rate-card").filter({ hasText: "Turf Paradise" })).toHaveCount(1);
+      await expect(dialog.getByText("turf-paradise")).toHaveCount(0);
+      await expect(dialog.locator(".sd-rate-card").filter({ hasText: "400y" })).toHaveCount(1);
+      await expect(dialog.locator(".sd-rate-card").filter({ hasText: "Cerapio Figueroa" })).toHaveCount(1);
+      await expect(dialog.getByText("cerapio-figueroa")).toHaveCount(0);
       await expect(dialog.getByText("1 starts")).toHaveCount(0);
       await expect(dialog.getByText("1 wins")).toHaveCount(0);
       await expect(dialog.locator(".sd-rate-table").first()).toBeHidden();
@@ -152,6 +172,8 @@ for (const width of [390, 768, 1440]) {
     } else {
       await expect(dialog.locator(".sd-rate-table").first()).toBeVisible();
       await expect(dialog.getByRole("columnheader", { name: "Distance" })).toBeVisible();
+      await expect(dialog.locator(".sd-rate-table").filter({ hasText: "Turf Paradise" }).locator("tbody tr")).toHaveCount(1);
+      await expect(dialog.getByText("turf-paradise")).toHaveCount(0);
     }
     await expect(dialog.getByText("Jesus Torres-Casas").first()).toBeVisible();
     if (width < 768) {
@@ -184,6 +206,28 @@ for (const width of [390, 768, 1440]) {
     if (raceBox && closeAfter) {
       const raceOverlap = raceBox.x < closeAfter.x + closeAfter.width && raceBox.x + raceBox.width > closeAfter.x && raceBox.y < closeAfter.y + closeAfter.height && raceBox.y + raceBox.height > closeAfter.y;
       expect(raceOverlap).toBe(false);
+    }
+    if (width < 768) {
+      await dialog.locator(".hp-start-fin", { hasText: "7th" }).evaluate((badge) => {
+        const modal = badge.closest(".hp-modal") as HTMLElement | null;
+        const close = modal?.querySelector(".modal-close");
+        if (!modal || !close) return;
+        const badgeBox = badge.getBoundingClientRect();
+        const closeBox = close.getBoundingClientRect();
+        modal.scrollTop += badgeBox.top + badgeBox.height / 2 - (closeBox.top + closeBox.height / 2);
+      });
+      const badgeBox = await dialog.locator(".hp-start-fin", { hasText: "7th" }).boundingBox();
+      const closeBadge = await close.boundingBox();
+      expect(badgeBox && closeBadge).toBeTruthy();
+      const verticallyAligned = badgeBox!.y < closeBadge!.y + closeBadge!.height && badgeBox!.y + badgeBox!.height > closeBadge!.y;
+      expect(verticallyAligned).toBe(true);
+      expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(closeBadge!.x);
+      const hit = await dialog.locator(".hp-start-fin", { hasText: "7th" }).evaluate((badge) => {
+        const box = badge.getBoundingClientRect();
+        const topEl = document.elementFromPoint(box.left + 4, box.top + box.height / 2);
+        return topEl === badge || badge.contains(topEl);
+      });
+      expect(hit).toBe(true);
     }
     if (width === 390) {
       const broken = await dialog.locator(".hp-start-when, .hp-start-fin, .hp-race-when").evaluateAll((nodes) =>
