@@ -1,8 +1,14 @@
 # Barn Office Expenses & profit tab
 
-Before merge, main was b12b1896. After a squash-merge, git revert <squash-sha> restores the **Bank & profitability** tab name, the old bank-page lead, and the raw **Bank linking isn't available right now** error. `/workspace/billing/bank` stays. Payouts, money movement, and `bankLink` are unchanged.
+Before merge, main was 0f1a9765. After a squash-merge, git revert <squash-sha> restores the **Bank & profitability** tab name, the old bank-page lead, and the raw **Bank linking isn't available right now** error. `/workspace/billing/bank` stays. Payouts, money movement, and `bankLink` are unchanged.
 
-Rollback SHA: b12b1896.
+Rollback SHA: 0f1a9765.
+
+# Reproduction client mare in place
+
+Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 
 # Barn Office invoice card readiness
 
@@ -104,6 +110,12 @@ Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
 Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.
 
 Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
+# Barn Office new invoice and client page
+
+Before merge, main was b9196479. After a squash-merge, git revert <squash-sha> restores the unsearchable new-invoice pickers, the payment-setup layout jump, the hidden usual due date, and the client page that put texting above the balance and hid horses that were only billed. Invoice editor, client page, and related tests only. No schema, flag, or production data change.
+
+Rollback SHA: b91964792961d2cdcc021ee1cb69370de228394e.
 
 # SB-122 signed-out marketplace
 
