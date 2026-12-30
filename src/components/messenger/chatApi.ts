@@ -98,6 +98,8 @@ export function useChatApi(mode: ChatMode) {
         client.get<{ messages: ChatMessage[] }>(`${at(id)}/search?q=${encodeURIComponent(q)}`, { signal }),
       media: (id: string, signal?: AbortSignal) => client.get<{ messages: ChatMessage[] }>(`${at(id)}/media`, { signal }),
       rename: (id: string, title: string) => client.post<{ ok: true }>(`${at(id)}/rename`, { title }),
+      setJameson: (id: string, enabled: boolean) =>
+        client.post<{ jameson: { enabled: boolean; canToggle: boolean; available: boolean } }>(`${at(id)}/jameson`, { enabled }),
       /** Group photo: a square JPEG made in the browser. */
       setPhoto: async (id: string, photo: Blob) => {
         const res = await apiRaw(`${at(id)}/photo`, { method: "POST", body: photo, headers: { "Content-Type": "image/jpeg", ...headers } });

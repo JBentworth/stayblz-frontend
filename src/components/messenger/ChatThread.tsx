@@ -481,7 +481,15 @@ export default function ChatThread({
         <button type="button" className="mx-thread-who" onClick={onInfo} aria-label={head ? `${head.title}: chat info` : "Chat info"} disabled={!thread}>
           {head && <ChatAvatar c={head} size="md" presence={head.kind === "direct" ? (other ? presenceOf(other) : undefined) : null} />}
           <span className="mx-thread-title">
-            <span className="mx-thread-name">{head?.title ?? "Loading…"}</span>
+            <span className="mx-thread-name-row">
+              <span className="mx-thread-name">{head?.title ?? "Loading…"}</span>
+              {thread?.jameson?.enabled ? (
+                <span className="mx-jameson-pill" title="Jameson is collecting product feedback in this chat">
+                  <span className="mx-jameson-dot" aria-hidden="true" />
+                  Jameson
+                </span>
+              ) : null}
+            </span>
             <span className={`mx-thread-sub${typingNames.length ? " is-typing" : ""}`}>
               {state.syncTrouble ? (
                 <span className="mx-sync" role="status">

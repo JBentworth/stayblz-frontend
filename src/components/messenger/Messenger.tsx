@@ -647,6 +647,17 @@ export default function Messenger({ mode }: { mode: ChatMode }) {
                 onRemoveMember={(id, who) => void removeMember(id, who)}
                 onMessageMember={(id) => void messageMember(id)}
                 onRename={() => setDialog({ kind: "rename" })}
+                onJameson={(enabled) => {
+                  const current = thread.thread;
+                  if (!current) return;
+                  void chatApi
+                    .setJameson(current.id, enabled)
+                    .then(({ jameson }) => {
+                      thread.setThread((old) => (old && old.id === current.id ? { ...old, jameson } : old));
+                      setToast(jameson.enabled ? "Jameson is on for this chat." : "Jameson is off for this chat.");
+                    })
+                    .catch((reason) => setToast(reason instanceof Error ? reason.message : "Jameson couldn't be changed."));
+                }}
                 onPhotoChanged={(photo) => {
                   const id = thread.thread!.id;
                   thread.setThread((old) => (old && old.id === id ? { ...old, photo } : old));

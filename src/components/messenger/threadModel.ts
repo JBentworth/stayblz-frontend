@@ -63,6 +63,7 @@ export function normalizeThread(c: Partial<ChatThread> & { id: string }): ChatTh
     // Newer servers only: left out (not null) when missing, so an older answer doesn't wipe what the list has.
     ...(c.readAt !== undefined ? { readAt: c.readAt } : {}),
     ...(c.lastReaction !== undefined ? { lastReaction: c.lastReaction } : {}),
+    ...(c.jameson !== undefined ? { jameson: c.jameson } : {}),
     members: c.members ?? [],
     reads: c.reads ?? [],
     delivered: c.delivered ?? [],

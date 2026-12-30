@@ -269,6 +269,19 @@ export async function fakeServer(page: Page, unread = { personal: 0, requests: 0
       }
       if (rest === "accept") thread.request = false;
       if (rest === "rename") thread.title = body.title;
+      if (rest === "jameson") {
+        const current = (thread as Chat & { jameson?: { enabled: boolean; canToggle: boolean; available: boolean } }).jameson ?? {
+          enabled: false,
+          canToggle: true,
+          available: true,
+        };
+        (thread as Chat & { jameson?: { enabled: boolean; canToggle: boolean; available: boolean } }).jameson = {
+          ...current,
+          enabled: !!body.enabled,
+          available: true,
+        };
+        return json({ jameson: (thread as Chat & { jameson: { enabled: boolean; canToggle: boolean; available: boolean } }).jameson });
+      }
       if (["read", "accept", "leave", "typing", "rename"].includes(rest)) return json({ ok: true });
       const action = rest.match(/^messages\/(.+)\/(react|unsend|edit|pin|forward)$/);
       const target = action && thread.messages.find((m) => m.id === action[1]);

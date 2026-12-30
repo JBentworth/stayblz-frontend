@@ -72,6 +72,7 @@ export default function ChatInfo({
   onRemoveMember,
   onMessageMember,
   onRename,
+  onJameson,
   onPhotoChanged,
   onSearch,
   onPinned,
@@ -97,6 +98,7 @@ export default function ChatInfo({
   onRemoveMember: (id: string, name: string) => void;
   onMessageMember: (id: string) => void;
   onRename: () => void;
+  onJameson?: (enabled: boolean) => void;
   onPhotoChanged: (photo: string | null) => void;
   onSearch: () => void;
   onPinned: () => void;
@@ -212,6 +214,20 @@ export default function ChatInfo({
           <button type="button" className="mx-action-row" onClick={onRename} disabled={thread.request}>
             <EditIcon size={18} /> Change chat name
           </button>
+          {thread.jameson?.available && thread.jameson.canToggle && onJameson && (
+            <button
+              type="button"
+              className="mx-action-row"
+              onClick={() => onJameson(!thread.jameson?.enabled)}
+              disabled={thread.request}
+            >
+              <span className="mx-jameson-dot" aria-hidden="true" />
+              {thread.jameson.enabled ? "Turn Jameson off" : "Turn Jameson on"}
+            </button>
+          )}
+          {thread.jameson?.enabled && (
+            <p className="mx-hint">Jameson copies new messages in this chat so admins can review product feedback.</p>
+          )}
           <button type="button" className="mx-action-row" onClick={() => photoInput.current?.click()} disabled={thread.request || photoBusy}>
             <ImageIcon size={18} /> {photoBusy ? "Saving photo…" : thread.photo ? "Change photo" : "Add a group photo"}
           </button>

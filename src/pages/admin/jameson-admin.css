@@ -1,0 +1,21 @@
+.jameson-admin-form {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+.jameson-admin-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--gx-text-2);
+  font-size: 0.9rem;
+}
+.jameson-admin-form input,
+.jameson-admin-form select {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field-strong);
+  color: var(--gx-text);
+  font: inherit;
+}
