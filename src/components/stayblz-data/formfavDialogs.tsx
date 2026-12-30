@@ -6,7 +6,7 @@ import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode,
 import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
-import { Bar, Facts, Table, clock, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -656,11 +656,25 @@ export function PersonStatsView({
   );
 }
 
-export function RunnerStatsView({ id }: { id: number }) {
+export type SheetCareer = { starts: number; wins: number; seconds: number; thirds: number };
+
+function careerBits(starts: number, wins: number, seconds: number, thirds: number, winRate: number | null, placeRate: number | null) {
+  return [
+    countWord(starts, "start", "starts"),
+    `${wins}-${seconds}-${thirds}`,
+    winRate == null ? "" : `${pct(winRate)} win`,
+    placeRate == null ? "" : `${pct(placeRate)} place`,
+  ].filter(Boolean);
+}
+
+export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?: SheetCareer | null }) {
   const { data, error, retry } = useDetail(() => formFav.runner(id));
   if (!data) return <DetailState error={error} retry={retry} />;
   const r = data.runner ?? {};
   const c = data.career ?? {};
+  const formStarts = typeof c.totalStarts === "number" ? c.totalStarts : null;
+  const useSheet = !!sheetCareer && (formStarts == null || sheetCareer.starts > formStarts);
+  const sheetTop3 = sheetCareer ? sheetCareer.wins + sheetCareer.seconds + sheetCareer.thirds : 0;
   return (
     <>
       <header className="sd-detail-head">
@@ -677,15 +691,29 @@ export function RunnerStatsView({ id }: { id: number }) {
         </p>
         <p className="sd-facts">
           {[
-            `${n(c.totalStarts)} starts`,
-            typeof c.wins === "number" && typeof c.seconds === "number" && typeof c.thirds === "number" ? `${c.wins}-${c.seconds}-${c.thirds}` : "",
-            `${pct(c.winRate as number | null)} win`,
-            `${pct(c.placeRate as number | null)} place`,
+            ...(useSheet && sheetCareer
+              ? careerBits(
+                  sheetCareer.starts,
+                  sheetCareer.wins,
+                  sheetCareer.seconds,
+                  sheetCareer.thirds,
+                  sheetCareer.starts ? sheetCareer.wins / sheetCareer.starts : null,
+                  sheetCareer.starts ? sheetTop3 / sheetCareer.starts : null,
+                )
+              : [
+                  countWord(c.totalStarts, "start", "starts"),
+                  typeof c.wins === "number" && typeof c.seconds === "number" && typeof c.thirds === "number" ? `${c.wins}-${c.seconds}-${c.thirds}` : "",
+                  `${pct(c.winRate as number | null)} win`,
+                  `${pct(c.placeRate as number | null)} place`,
+                ]),
             typeof r.lastRaceDate === "string" ? `last start ${dateLabel(r.lastRaceDate, "short")}` : "",
           ]
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {useSheet && formStarts != null && sheetCareer && formStarts < sheetCareer.starts ? (
+          <p className="sd-muted">Distance and track splits below cover {countWord(formStarts, "start", "starts")} from Stayblz Racing Data.</p>
+        ) : null}
       </header>
       <Facts
         items={[
@@ -699,38 +727,40 @@ export function RunnerStatsView({ id }: { id: number }) {
         ]}
       />
       <h3>Distances</h3>
-      <Table
-        head={["Distance", "Starts", "Wins", "Win", "Place"]}
+      <RateSplit
+        label="Distance"
         rows={(data.distances ?? []).map((d, i) => ({
           key: `${d.distanceMeters}-${i}`,
-          cells: [typeof d.distanceMeters === "number" ? fromMetres(d.distanceMeters) || "—" : "—", ...rateCols(d)],
+          name: typeof d.distanceMeters === "number" ? fromMetres(d.distanceMeters) || "—" : "—",
+          cells: rateCols(d),
+          counts: [d.totalStarts, d.wins],
         }))}
         empty="Not enough data."
       />
       {data.venues && data.venues.length > 0 && (
         <>
           <h3>Tracks</h3>
-          <Table
-            head={["Track", "Starts", "Wins", "Win", "Place"]}
-            rows={data.venues.map((v, i) => ({ key: `${v.venue}-${i}`, cells: [text(v.venue), ...rateCols(v)] }))}
+          <RateSplit
+            label="Track"
+            rows={data.venues.map((v, i) => ({ key: `${v.venue}-${i}`, name: text(v.venue), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}
       {data.conditions && data.conditions.length > 0 && (
         <>
           <h3>Track conditions</h3>
-          <Table
-            head={["Condition", "Starts", "Wins", "Win", "Place"]}
-            rows={data.conditions.map((v, i) => ({ key: `${v.condition}-${i}`, cells: [label(v.condition as string), ...rateCols(v)] }))}
+          <RateSplit
+            label="Condition"
+            rows={data.conditions.map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}
       {data.jockeys && data.jockeys.length > 0 && (
         <>
           <h3>Jockeys</h3>
-          <Table
-            head={["Jockey", "Starts", "Wins", "Win", "Place"]}
-            rows={data.jockeys.map((v, i) => ({ key: `${v.jockeyName}-${i}`, cells: [text(v.jockeyName), ...rateCols(v)] }))}
+          <RateSplit
+            label="Jockey"
+            rows={data.jockeys.map((v, i) => ({ key: `${v.jockeyName}-${i}`, name: text(v.jockeyName), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
         </>
       )}

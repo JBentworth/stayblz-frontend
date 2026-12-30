@@ -61,6 +61,8 @@ export function savedRacingNote(data: { saved?: boolean; stale?: boolean; savedA
 
 export const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(v > 0 && v < 0.1 ? 1 : 0)}%`);
 export const n = (v: unknown) => (typeof v === "number" ? v.toLocaleString() : "—");
+/** Singular only for exactly 1. Zero and 2 or more stay plural. */
+export const countWord = (count: unknown, one: string, many: string) => `${n(count)} ${count === 1 ? one : many}`;
 export const text = (v: unknown) => (typeof v === "string" && v ? v : "—");
 export const label = (v: string | null | undefined) =>
   v
@@ -143,6 +145,41 @@ export function Bar({ value }: { value: number | null }) {
       </span>
       {pct(value)}
     </span>
+  );
+}
+
+export type RateSplitRow = { key: string; name: ReactNode; cells: ReactNode[]; counts?: [unknown, unknown] };
+
+/** Phone cards for a starts/wins/win/place split. From 768px the same rows stay a table. */
+export function RateSplit({
+  label,
+  rows,
+  empty = "Not enough data.",
+}: {
+  label: string;
+  rows: RateSplitRow[];
+  empty?: string;
+}) {
+  if (!rows.length) return <p className="sd-muted">{empty}</p>;
+  return (
+    <>
+      <ul className="sd-rate-cards" aria-label={label}>
+        {rows.map((row) => (
+          <li key={row.key} className="sd-rate-card">
+            <p className="sd-rate-name">{row.name}</p>
+            <p className="sd-rate-figures">
+              <span>{countWord(row.counts?.[0], "start", "starts")}</span>
+              <span>{countWord(row.counts?.[1], "win", "wins")}</span>
+              <span>{row.cells[2]} win</span>
+              <span>{row.cells[3]} place</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="sd-rate-table">
+        <Table head={[label, "Starts", "Wins", "Win", "Place"]} rows={rows.map((row) => ({ key: row.key, cells: [row.name, ...row.cells] }))} />
+      </div>
+    </>
   );
 }
 
