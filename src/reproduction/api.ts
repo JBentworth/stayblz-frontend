@@ -106,6 +106,7 @@ export function useReproApi(stableId: string) {
     pregnancy: (id: string, signal?: AbortSignal) =>
       get<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null }>(`/pregnancies/${encodeURIComponent(id)}`, signal),
     patchPregnancy: (id: string, body: PatchPregnancyPayload & Record<string, unknown>) => patch<{ pregnancy: Pregnancy }>(`/pregnancies/${encodeURIComponent(id)}`, body),
+    deletePregnancy: (id: string) => del<{ removed: true }>(`/pregnancies/${encodeURIComponent(id)}`),
     watchLogs: (id: string, signal?: AbortSignal) => get<{ watchLogs: WatchLog[] }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, signal),
     addWatchLog: (id: string, body: Record<string, unknown>) =>
       post<{ watchLog: WatchLog }>(`/pregnancies/${encodeURIComponent(id)}/watch-logs`, body),
