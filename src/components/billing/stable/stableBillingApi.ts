@@ -331,7 +331,7 @@ export function useStableBilling() {
       smsUsage: () => get<SmsUsage>("/sms/usage"),
       smsNumber: () => get<{ from: string | null; priceCentsPerSegment: number; campaignApproved?: boolean; campaignStatus?: string; sendingReady?: boolean; pendingCarrierApproval?: boolean }>("/sms/number"),
       provisionSmsNumber: () => post<{ from: string; reused: boolean; purchased: boolean; campaignStatus: string | null; sendingReady?: boolean; campaignError?: string }>("/sms/number/provision", {}),
-      smsRegistration: () => get<{ registration: { status: string; einLast4?: string | null; rejectionReason?: string | null } | null }>("/sms/registration"),
+      smsRegistration: () => get<{ registration: { status: string; entityType?: string; legalName?: string; displayName?: string; einLast4?: string | null; rejectionReason?: string | null; reviewNotes?: string | null; firstName?: string; lastName?: string; email?: string; phone?: string; mobilePhone?: string; street?: string; city?: string; state?: string; postalCode?: string; website?: string } | null }>("/sms/registration"),
       saveSmsRegistration: (body: Record<string, string>) => put<{ registration: unknown }>("/sms/registration", body),
       submitSmsRegistration: () => post<{ registration: unknown }>("/sms/registration/submit", {}),
       verifySmsOtp: (pin: string) => post<{ registration: unknown }>("/sms/registration/otp", { pin }),

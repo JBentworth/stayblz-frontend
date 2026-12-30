@@ -7,7 +7,7 @@ const FALLBACK =
 
 /** Public barn-text opt-in. The review page shows the flow; a client link records consent. */
 export default function BarnTextingOptIn() {
-  const { token } = useParams();
+  const { token, stableId } = useParams();
   const [barn, setBarn] = useState("this barn");
   const [phone, setPhone] = useState("");
   const [consentText, setConsentText] = useState(FALLBACK);
@@ -17,7 +17,11 @@ export default function BarnTextingOptIn() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const path = token ? `/api/public/barn-texting/${encodeURIComponent(token)}` : "/api/public/barn-texting";
+    const path = stableId
+      ? `/api/public/barn-texting/barn/${encodeURIComponent(stableId)}`
+      : token
+        ? `/api/public/barn-texting/${encodeURIComponent(token)}`
+        : "/api/public/barn-texting";
     api.get<{ barn?: string; phone?: string; consentText?: string }>(path)
       .then((body) => {
         if (body.barn) setBarn(body.barn);
@@ -25,7 +29,7 @@ export default function BarnTextingOptIn() {
         if (body.consentText) setConsentText(body.consentText);
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : "This opt-in page could not be loaded."));
-  }, [token]);
+  }, [token, stableId]);
 
   async function submit() {
     if (!token || !checked || busy) return;

@@ -136,6 +136,14 @@ export const terms: LegalSection[] = [
     ],
   },
   {
+    id: "sms",
+    heading: "Barn text messages",
+    paragraphs: [
+      "If you agree to texts from a barn, that barn may send invoice and account messages through Stayblz. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help, and START to opt back in. Agreeing to texts is not required to pay an invoice.",
+      "The Privacy Notice explains how Stayblz stores that consent. See https://stayblz-app.com/privacy.",
+    ],
+  },
+  {
     id: "changes",
     heading: "Changes to these terms",
     paragraphs: [
@@ -195,6 +203,14 @@ export const privacy: LegalSection[] = [
     paragraphs: [
       "You can view and edit your profile and settings on your Account page, and turn update emails on or off.",
       "Contact us at jason@stayblz.com to get a copy of your data or to have your account and data removed. The public steps for deleting a Stayblz account are at https://stayblz-app.com/delete-account.",
+    ],
+  },
+  {
+    id: "sms",
+    heading: "Text messages",
+    paragraphs: [
+      "A barn may ask you to agree to invoice and account texts. The consent box starts unchecked. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help, and START to opt back in.",
+      "Stayblz stores the consent wording, the mobile number, and the time you agreed. Mobile numbers used for barn texts are not sold or shared for marketing.",
     ],
   },
   {

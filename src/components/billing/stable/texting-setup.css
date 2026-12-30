@@ -17,6 +17,9 @@
 .txt-status { margin: 0; color: var(--gx-muted, var(--gx-text)); }
 .txt-field { display: grid; gap: 4px; }
 .txt-field input { min-height: 44px; border-radius: 12px; border: 1px solid var(--gx-border); background: var(--gx-field); color: var(--gx-text); font: inherit; padding: 0 12px; }
+.txt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.txt-invalid { color: var(--gx-muted, var(--gx-text)); }
+@media (max-width: 640px) { .txt-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) {
   .txt-setup { padding-bottom: 8px; }
   .txt-go, .txt-check { width: 100%; }

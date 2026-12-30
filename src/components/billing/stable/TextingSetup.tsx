@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useStableBilling } from "./stableBillingApi";
 import { useLoad } from "../useLoad";
@@ -23,35 +23,77 @@ const empty = {
   website: "",
 };
 
+type Form = typeof empty;
+
 /** Barn texting registration, Stayblz price, and carrier status. */
 export default function TextingSetup() {
   const billing = useStableBilling();
   const texting = usePaidFeature("sms");
   const registration = useLoad(() => billing.smsRegistration(), [billing]);
+  const overview = useLoad(() => billing.overview(), [billing]);
+  const setup = useLoad(() => billing.setup(), [billing]);
   const number = useLoad(() => billing.smsNumber(), [billing]);
   const [params] = useSearchParams();
   const back = safeReturnTo(params.get("returnTo")) ?? "/workspace/billing/invoices/new";
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState<Form>(empty);
   const [sole, setSole] = useState(false);
   const [checked, setChecked] = useState(false);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [touched, setTouched] = useState(false);
   const price = texting.feature?.priceSummary ?? "Stayblz Texting — $29.00 setup, $9.00 per month per barn, $0.05 per text segment";
   const row = registration.data?.registration;
   const status = row?.status ?? "draft";
+  const editing = !["live", "campaign_pending", "brand_pending", "number_pending", "otp_required", "past_due"].includes(status);
 
-  function field(name: keyof typeof empty, label: string) {
+  useEffect(() => {
+    if (!row && !overview.data) return;
+    setForm((current) => ({
+      ...current,
+      legalName: current.legalName || row?.legalName || setup.data?.suggested?.legalName || overview.data?.stableName || "",
+      displayName: current.displayName || row?.displayName || overview.data?.stableName || "",
+      email: current.email || row?.email || "",
+      phone: current.phone || row?.phone || "",
+      mobilePhone: current.mobilePhone || row?.mobilePhone || row?.phone || "",
+      street: current.street || row?.street || "",
+      city: current.city || row?.city || "",
+      state: current.state || row?.state || "",
+      postalCode: current.postalCode || row?.postalCode || "",
+      website: current.website || row?.website || "",
+      firstName: current.firstName || row?.firstName || "",
+      lastName: current.lastName || row?.lastName || "",
+    }));
+    if (row?.entityType === "SOLE_PROPRIETOR") setSole(true);
+  }, [row, overview.data, setup.data]);
+
+  function problem(name: keyof Form) {
+    const value = form[name].trim();
+    if (name === "ein") return sole || /^\d{9}$/.test(value.replace(/\D/g, "")) || !!row?.einLast4 ? "" : "Enter the 9-digit EIN.";
+    if (name === "email") return value.includes("@") ? "" : "Enter an email.";
+    if (name === "state") return /^[A-Za-z]{2}$/.test(value) ? "" : "Use the 2-letter state.";
+    if (name === "postalCode") return /^\d{5}(-\d{4})?$/.test(value) ? "" : "Enter a ZIP code.";
+    if (name === "website") return "";
+    if (name === "entityType") return "";
+    return value ? "" : "Required.";
+  }
+
+  function field(name: keyof Form, label: string) {
+    const message = touched ? problem(name) : "";
     return (
       <label className="txt-field">
         <span>{label}</span>
         <input value={form[name]} onChange={(event) => setForm((current) => ({ ...current, [name]: event.target.value }))} />
+        {message && <small className="txt-invalid">{message}</small>}
       </label>
     );
   }
 
   async function submit() {
-    if (busy || !checked) return;
+    setTouched(true);
+    const names: (keyof Form)[] = ["legalName", "displayName", "firstName", "lastName", "email", "phone", "mobilePhone", "street", "city", "state", "postalCode"];
+    if (!sole) names.push("ein");
+    if (names.some((name) => problem(name)) || busy || !checked) return;
     setBusy(true);
     setError("");
     try {
@@ -76,25 +118,29 @@ export default function TextingSetup() {
       <p className="bl-muted">Each barn registers its own business and sends from its own number. Clients agree before any text is sent.</p>
       <p className="txt-price">{price}</p>
       <p className="txt-status" role="status">{statusLabel(status, row?.rejectionReason, number.data?.from)}</p>
-      {status === "live" || status === "campaign_pending" || status === "brand_pending" || status === "number_pending" || status === "otp_required" ? null : (
+      {row?.reviewNotes && status !== "campaign_rejected" && status !== "brand_rejected" && <p className="txt-status">{row.reviewNotes}</p>}
+      {editing && (
         <>
           <button type="button" className="txt-check" role="checkbox" aria-checked={sole} onClick={() => setSole((on) => !on)}>
             <span className="txt-box" aria-hidden="true" />
             <span>This barn is a sole proprietor without an EIN</span>
           </button>
-          {field("legalName", "Legal business name")}
-          {field("displayName", "Name clients know")}
-          {!sole && field("ein", row?.einLast4 ? `EIN ending ${row.einLast4}` : "EIN")}
-          {field("firstName", "Contact first name")}
-          {field("lastName", "Contact last name")}
-          {field("email", "Contact email")}
-          {field("phone", "Business phone")}
-          {field("mobilePhone", "Mobile phone")}
-          {field("street", "Street")}
-          {field("city", "City")}
-          {field("state", "State")}
-          {field("postalCode", "ZIP")}
-          {field("website", "Website")}
+          <div className="txt-grid">
+            {field("legalName", "Legal business name")}
+            {field("displayName", "Name clients know")}
+            {!sole && field("ein", row?.einLast4 ? `EIN ending ${row.einLast4}` : "EIN")}
+            {field("firstName", "Contact first name")}
+            {field("lastName", "Contact last name")}
+            {field("email", "Contact email")}
+            {field("phone", "Business phone")}
+            {sole && field("mobilePhone", "Mobile phone for the verification code")}
+            {!sole && field("mobilePhone", "Mobile phone")}
+            {field("street", "Street")}
+            {field("city", "City")}
+            {field("state", "State")}
+            {field("postalCode", "ZIP")}
+            {field("website", "Website, if the barn has one")}
+          </div>
           {!texting.hasPaymentMethod && (
             <p className="txt-status">
               Add a card or bank account before turning on texting. <Link to={`/billing/methods?returnTo=${encodeURIComponent("/workspace/billing/texting")}&feature=sms`}>Add a payment method</Link>
@@ -105,7 +151,7 @@ export default function TextingSetup() {
             <span>I approve {price}. The setup fee is charged before registration is submitted. Monthly billing starts when texting goes live.</span>
           </button>
           <button type="button" className="txt-go" disabled={busy || !checked || !texting.hasPaymentMethod} onClick={() => void submit()}>
-            {busy ? "Submitting…" : status === "campaign_rejected" || status === "brand_rejected" ? "Fix and resubmit" : "Submit registration"}
+            {busy ? "Submitting…" : status === "campaign_rejected" || status === "brand_rejected" || status === "cancelled" ? "Fix and resubmit" : "Submit registration"}
           </button>
         </>
       )}
@@ -131,5 +177,5 @@ function statusLabel(status: string, reason?: string | null, from?: string | nul
   if (status === "otp_required") return "Enter the verification code sent to the mobile phone.";
   if (status === "campaign_pending" || status === "brand_pending" || status === "number_pending" || status === "approved") return "Registration is with the carriers. A number is assigned after approval.";
   if (status === "cancelled") return "Texting is cancelled. Monthly billing has stopped.";
-  return "Save the barn details and approve the Stayblz price to start registration.";
+  return "Enter the barn details and approve the Stayblz price.";
 }

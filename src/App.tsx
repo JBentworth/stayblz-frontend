@@ -360,6 +360,7 @@ export default function App() {
         <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/privacy" element={<Legal kind="privacy" />} />
         <Route path="/barn-texting" element={<BarnTextingOptIn />} />
+        <Route path="/barn-texting/barn/:stableId" element={<BarnTextingOptIn />} />
         <Route path="/barn-texting/:token" element={<BarnTextingOptIn />} />
         <Route path="/legal" element={<Legal kind="all" />} />
         <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
@@ -442,6 +443,7 @@ export default function App() {
       <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
       <Route path="/privacy" element={<Legal kind="privacy" />} />
       <Route path="/barn-texting" element={<BarnTextingOptIn />} />
+      <Route path="/barn-texting/barn/:stableId" element={<BarnTextingOptIn />} />
       <Route path="/barn-texting/:token" element={<BarnTextingOptIn />} />
       <Route path="/legal" element={<Legal kind="all" />} />
       <Route path="/delete-account" element={<Compliance kind="delete-account" />} />
