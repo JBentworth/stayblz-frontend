@@ -1,3 +1,9 @@
+# Racing Challenge live e-sign consent
+
+Before merge, main was 288e62d0. After a squash-merge, git revert <squash-sha> restores the live Challenge signature POST that sent `esignConsent` / `signerLegalName` / `stallion_enrollment` and the receipt parser that ignored `consentAccepted` / `signerName` / `stallion_agreement`. Nomination, W-9, and mock Challenge data stay. No schema or production data change.
+
+Rollback SHA: 288e62d0.
+
 # Barn team layout and workspace switch
 
 Before merge, main was `23323e61fe13ee9a29d10c9c3afa1582a0a36a16`. After a squash-merge, `git revert <squash-sha>` restores the translucent sticky header, the previous footer padding, the bare Barn team member and invitation rows, the single Horses nav item, and the Personal switch that bounced back to the barn on `/inventory`. Invitation create/revoke and the members API are unchanged.
