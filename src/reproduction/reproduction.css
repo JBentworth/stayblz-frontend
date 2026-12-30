@@ -514,33 +514,6 @@
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.08);
 }
-.rp-share {
-  min-height: 100dvh;
-  padding: 16px 16px 32px;
-  display: grid;
-  gap: 16px;
-  align-content: start;
-}
-.rp-share-bar {
-  width: min(720px, 100%);
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 18px;
-}
-.rp-share-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--gx-text);
-  text-decoration: none;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-}
-.rp-share-brand svg { width: 32px; height: 32px; }
 .modal.rp-modal {
   padding: 0;
   background: var(--gx-surface-solid, #ffffff);
@@ -598,24 +571,6 @@
   padding: 0 4px;
   font-weight: 700;
   color: var(--gx-text, #0b1324);
-}
-.rp-share-card {
-  width: min(720px, 100%);
-  margin: 0 auto;
-  padding: 20px;
-  border-radius: 22px;
-  display: grid;
-  gap: 14px;
-}
-.rp-share-section {
-  padding: 14px 0 0;
-  border-top: 1px solid var(--gx-border);
-}
-.rp-share-section h2 { margin: 0 0 8px; }
-.rp-share-note {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--gx-accent-soft);
 }
 .rp-badge-billed {
   display: inline-flex;

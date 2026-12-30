@@ -1,0 +1,30 @@
+.sr-footer {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 4px 4px 8px;
+  color: var(--gx-muted);
+  font-size: 13px;
+}
+.sr-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.sr-footer a {
+  color: var(--gx-accent-text);
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.sr-footer a:hover {
+  text-decoration: underline;
+}
+.sr-footer small {
+  color: var(--gx-muted);
+}

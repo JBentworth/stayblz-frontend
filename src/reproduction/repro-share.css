@@ -1,0 +1,241 @@
+.rs-page {
+  min-height: 100dvh;
+  padding: 16px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.rs-bar {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+}
+.rs-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gx-text);
+  text-decoration: none;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+.rs-brand svg {
+  width: 32px;
+  height: 32px;
+}
+.rs-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rs-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-surface-solid);
+  color: var(--gx-text);
+  text-decoration: none;
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rs-quiet:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+}
+.rs-report {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  padding: clamp(16px, 2.4vw, 24px);
+  border-radius: var(--gx-radius, 20px);
+  display: grid;
+  gap: 14px;
+}
+.rs-report h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--gx-text);
+  line-height: 1.2;
+}
+.rs-sender {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rs-logo,
+.rs-mark {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+.rs-mark {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.rs-kicker,
+.rs-kind {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gx-accent-text);
+}
+.rs-barn {
+  margin: 2px 0 0;
+  font-size: clamp(1.25rem, 4vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--gx-text);
+  line-height: 1.2;
+}
+.rs-sent,
+.rs-expires {
+  margin: 4px 0 0;
+  color: var(--gx-muted);
+  font-size: 13px;
+}
+.rs-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rs-mare-line {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rs-mare-photo {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: 16px;
+  object-fit: cover;
+  background: var(--gx-field);
+}
+.rs-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.rs-fact {
+  min-width: 0;
+  padding: 2px 0;
+}
+.rs-fact dt {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gx-muted);
+}
+.rs-fact dd {
+  margin: 4px 0 0;
+  color: var(--gx-text);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.rs-note {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--gx-accent-soft);
+}
+.rs-note h2,
+.rs-section h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.1rem, 2vw, 1.3rem);
+  font-weight: 750;
+  color: var(--gx-text);
+}
+.rs-note p {
+  margin: 0;
+  color: var(--gx-text-2);
+}
+.rs-section {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--gx-border);
+}
+.rs-checks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rs-check {
+  padding: 0;
+}
+.rs-check-title {
+  margin: 0 0 10px;
+  font-weight: 750;
+  color: var(--gx-text);
+}
+.rs-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+.rs-gallery figure {
+  margin: 0;
+}
+.rs-gallery img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--gx-field);
+}
+.rs-error {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.rs-error p {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .rs-page {
+    padding-inline: 12px;
+  }
+  .rs-bar {
+    padding: 10px 12px;
+  }
+  .rs-brand span {
+    letter-spacing: 0.04em;
+  }
+}
+@media (max-width: 360px) {
+  .rs-brand span {
+    display: none;
+  }
+  .rs-quiet {
+    padding-inline: 12px;
+  }
+  .rs-facts {
+    grid-template-columns: 1fr;
+  }
+}
