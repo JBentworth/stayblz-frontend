@@ -104,7 +104,7 @@ export type FeatureFlags = {
   appleIap: boolean;
   /** Horse-page career summary, honest stats, and whole-page public fill. On unless VITE_FLAG_HORSE_CAREER_SUMMARY is exactly "off", or /api/features says off. */
   horseCareerSummary: boolean;
-  /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
+  /** Barns turn on texting from the Stayblz number pool. On only when /api/features sends smsSelfServeNumbers true. */
   smsSelfServeNumbers: boolean;
   /** Ready generated sale-book catalog pages. A missing key stays off. */
   generatedCatalogPages: boolean;
@@ -293,7 +293,7 @@ function readFlags(body: unknown): FeatureFlags {
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
   next.horseCareerSummary = horseCareerSummaryFrom(source);
-  next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
+  next.smsSelfServeNumbers = source.smsSelfServeNumbers === true;
   next.ownerSharesV2 = source.ownerSharesV2 === "on" || source.FEATURE_OWNER_SHARES_V2 === "on";
   return next;
 }
@@ -381,11 +381,6 @@ function viteStakesUpcomingPastOn() {
   return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
-/** Preview switch for barn texting. On only when the value is exactly `on`. */
-function viteSmsSelfServeNumbersOn() {
-  return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
-}
-
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
@@ -418,7 +413,6 @@ function fallbackFlags(): FeatureFlags {
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
     horseCareerSummary: horseCareerSummaryFrom(null),
-    smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
   };
 }
 
