@@ -100,7 +100,7 @@ test("the public barn opt-in page records consent without login", async ({ page 
     if (path === `/api/public/barn-texting/barn/${STABLE}` && req.method() === "GET") {
       return json({
         barn: "Supreme Q Racing",
-        consentText: "I agree to receive invoice and account texts from this barn through Stayblz. Message frequency varies. Message and data rates may apply. Reply STOP to opt out. Reply HELP for help. See the Stayblz Privacy Policy and Terms.",
+        consentText: "I agree to receive invoice and account texts from Supreme Q Racing through Stayblz. Message frequency varies. Message and data rates may apply. Reply STOP to opt out. Reply HELP for help. See the Stayblz Privacy Policy and Terms.",
         privacyPath: "/privacy",
         termsPath: "/terms",
       });

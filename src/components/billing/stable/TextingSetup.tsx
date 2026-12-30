@@ -178,8 +178,11 @@ export default function TextingSetup() {
           <button type="button" className="txt-go" disabled={busy} onClick={() => void billing.resendSmsOtp().then(() => registration.reload())}>Resend code</button>
         </>
       )}
+      {status === "past_due" && (
+        <button type="button" className="txt-go" disabled={busy} onClick={() => void billing.retrySmsBilling().then(() => registration.reload()).catch((reason) => setError(reason instanceof Error ? reason.message : "The monthly texting payment could not be retried."))}>Retry monthly payment</button>
+      )}
       {(status === "live" || status === "past_due") && (
-        <button type="button" className="txt-go" disabled={busy} onClick={() => void billing.cancelSmsRegistration().then(() => registration.reload())}>Cancel texting</button>
+        <button type="button" className="txt-go" disabled={busy} onClick={() => void billing.cancelSmsRegistration().then(() => { setChecked(false); void texting.retry(); return registration.reload(); })}>Cancel texting</button>
       )}
       {error && <p className="txt-status" role="alert">{error}</p>}
       <p><Link to={back}>Back to the invoice</Link></p>
@@ -189,9 +192,11 @@ export default function TextingSetup() {
 
 function statusLabel(status: string, reason?: string | null, from?: string | null) {
   if (status === "live") return from ? `Texting is on from ${from}.` : "Texting is on.";
-  if (status === "past_due") return "The monthly texting payment did not go through. Sending is paused until it is paid.";
+  if (status === "setup_failed") return "The setup payment did not go through. Submit again after the bank payment is fixed.";
+  if (status === "past_due") return "The monthly texting payment did not go through. Sending is paused until it is paid. You can retry after paying the invoice or updating the card.";
   if (status === "setup_processing") return "The setup payment is clearing. Registration continues after the bank payment settles.";
-  if (status === "campaign_rejected" || status === "brand_rejected" || status === "campaign_failed" || status === "number_failed") return reason || "The registration was rejected. Update the details and submit again.";
+  if (status === "campaign_failed" || status === "number_failed") return reason || "Texting setup did not finish. Stayblz will retry, or you can refresh this page.";
+  if (status === "campaign_rejected" || status === "brand_rejected") return reason || "The registration was rejected. Update the details and submit again.";
   if (status === "otp_required") return "Enter the verification code sent to the mobile phone.";
   if (status === "campaign_pending" || status === "brand_pending" || status === "number_pending" || status === "approved") return "Registration is with the carriers. A number is assigned after approval.";
   if (status === "cancelled") return "Texting is cancelled. Monthly billing has stopped.";
