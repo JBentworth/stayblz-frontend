@@ -63,18 +63,21 @@ export function ProvenanceLine({
   hip,
   sourceDate,
   url,
+  separator = " · ",
 }: {
   company?: string;
   sale?: string;
   hip?: string;
   sourceDate?: string;
   url?: string;
+  separator?: string;
 }) {
   const row = catalogProvenance({ company, sale, hip, sourceDate, url });
   if (!row) return null;
+  const line = separator === " · " ? row.line : row.line.replaceAll(" · ", separator);
   return (
     <p className="sc-provenance">
-      {row.line ? <span>{row.line}</span> : null}
+      {line ? <span>{line}</span> : null}
       {row.url ? (
         <a className="sc-hit" href={row.url} target="_blank" rel="noreferrer">Source</a>
       ) : null}

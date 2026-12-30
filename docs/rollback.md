@@ -410,6 +410,10 @@ Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
 
 # Rollback
 
+## Built catalog sibling pages and confidence
+
+Added 2026-12-21 on `cursor/horse-catalog-page-6d98`, then merged with main `fd699a1f354a2da31ff66aa76596d851b9c0ff97`. A built-catalog search shows the horse's own page, or a page rebuilt from a sibling that shares the dam or sire. Misses, conflicts, and withheld pages stay in the app and do not list official catalogs. Every built page includes "Verify this information at your own risk." Medium or Low confidence shows when the page is not a checked own page. Claim Game track trainers from main stay. There is no schema in this app. To take this down, revert the frontend change. Name-only sibling rebuilds also need the API flag `FEATURE_CATALOG_SIRE_DAM_BLOCKS` exactly `on`.
+
 ## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
 Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
 
@@ -754,6 +758,10 @@ Added 2026-12-20 on top of main `9db2c52ec0c601f09863f2157b61c0caf8efa225`, then
 
 Added 2026-12-21 on top of main `d7fe84ada39fedcc5ba31c655223f319997bf8a3`. The race-data horse popup Close button is 44px, sits below the iPhone status bar, and stays reachable while the popup scrolls. Stayblz Data race and stats dialogs and Inventory horse details use the same Close control. Backdrop tap and Escape still close the popup. There is no schema and no feature flag. To take it down, revert this pull request. Main before this update is `d7fe84ada39fedcc5ba31c655223f319997bf8a3`.
 
+## Horse catalog pedigree page
+
+Added 2026-12-20 on top of main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`, then merged with main `9db2c52ec0c601f09863f2157b61c0caf8efa225`, `42292a04533548419672c106892c6f75db3bcd7f`, `5007bceea0ec374e07a1257b330803ee0485073e`, `d7fe84ada39fedcc5ba31c655223f319997bf8a3`, and `66b502eda26e79456edd4847aa6167cd019b3ed5`. Horse profiles show a frosted Catalog Page button only when `/api/features` sends `catalogAnyHorse` on. `GET /api/horses/:horseId/catalog-page` reports whether a saved sales-catalog pedigree page is on file. If it is not, tapping the button calls `POST /api/horses/:horseId/catalog-page` and attaches the generated page. The sheet reuses the printed catalog page renderer and prints as a black-ink catalog pedigree. Refresh posts `{ refresh: true }`. Public horse past races, the fuller Stayblz TV runner profile, Stayblz TV Cast, Hip Detail Analyze, the Virtual Stayblz entered-next dossier, and the phone horse-popup Close button from main stay in place. There is no schema in this app. To hide the button, leave `FEATURE_CATALOG_ANY_HORSE` off. To take the page down, revert this pull request. Main before this update is `66b502eda26e79456edd4847aa6167cd019b3ed5`.
+
 ## Claim Game long claim badge layout
 
 Added 2026-12-21 on top of main `5007bceea0ec374e07a1257b330803ee0485073e`. A Claim Game pick card keeps the claim badge under the horse name, breeding, and pedigree at every width. A long optional-claiming label no longer squeezes those lines into a one-word column, and cards in a row stay the same height. When that badge wraps, `(OPTIONAL CLAIMING)` stays on the next line. The race line wraps on whole pieces and does not leave a `·` at the start or end of a line. My Scout Rules and the Stayblz TV horse popup from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `5007bceea0ec374e07a1257b330803ee0485073e`.
@@ -786,9 +794,11 @@ Added 2026-12-20 on top of main `91cfa4247c041920f971ea42d8c8e28dc34278b6`, then
 
 Added 2026-12-20 on top of main `1a6657259875db75c176055a19b278f9666c9da0`, then merged with main `91cfa4247c041920f971ea42d8c8e28dc34278b6`. Opening a tracked horse from `/my-racing?tab=virtual&horse=<id>` shows an Entered next card when that horse has an upcoming race entry. The card reads the same `GET /api/stayblz-data/formfav/race` payload as Entries & Results: race facts, the horse's entry, career snapshot, model rank and angle tags when they are on file, and the full field. Full Race Card opens the existing race dialog. AI Race Briefing uses the same race briefing flow. A horse with no upcoming entry keeps the current detail view. Missing odds, surface, earnings, and sales stay "Not on file" or off the card. Hip Detail analysis, Claim Game My Scout Rules, and the AI Race Briefing handicapping view from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `91cfa4247c041920f971ea42d8c8e28dc34278b6`.
 
+
 ## Hip Detail analysis and catalog hero
 
 Added 2026-12-20 on top of main `563561bcea7cebef7691d7b04c6aff3070aa5e39`, then brought up to main `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`. Hip Detail opens on a hero card with the hip, horse, pedigree, Star, Analyze Hip with AI, and Original PDF. Analyze posts `POST /api/ai/hip-analysis` with the hip facts and the catalog page text already read by pdf.js. If that route is missing, Stayblz AI falls back to `POST /api/ai/barn-copilot` with a prompt for the five bloodstock sections. The draft stays on Hip Detail. Sale Photos, the zoomable catalog page, and the full-sale catalog filters from main stay below. The Sale-Day Shortlist workbook stays off Auctions & Catalogs. Live Stayblz TV pills, Claim Game My Scout Rules, and the AI Race Briefing view from main stay in place. There is no schema. To take it down, revert this pull request. Main before this update is `9f4d4d2c3f606547f89ae23d0f6e53e29eaad1a6`. The branch started from `563561bcea7cebef7691d7b04c6aff3070aa5e39`.
+
 
 ## AI Race Briefing handicapping view
 

@@ -5,6 +5,7 @@ import HorsePhoto from "../HorsePhoto";
 import { stablePhotoUrl } from "../stablePhoto";
 import { useStableApi } from "../../workspace";
 import type { InventoryItem } from "../../types";
+import HorseCatalogPageButton from "../../catalog-page/HorseCatalogPageButton";
 import HorseChallengeNominate from "../../challenge/HorseChallengeNominate";
 
 export type TrainerDetails = Record<string, string | number>;
@@ -238,6 +239,7 @@ export default function InventoryCare({
                 Client billing
               </Link>
             )}
+            {item.ownerHorseId ? <HorseCatalogPageButton horseId={item.ownerHorseId} /> : null}
           </div>
         </div>
       </section>

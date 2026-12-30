@@ -41,6 +41,7 @@ import { displayBreed } from "../displayBreed";
 import AboutTheSire from "../components/horses/AboutTheSire";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
+import HorseCatalogPageButton from "../catalog-page/HorseCatalogPageButton";
 import PublicFactsFill from "../horses/PublicFactsFill";
 import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
 import { horseCareerSummaryOn } from "../features/flags";
@@ -358,6 +359,9 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             <button type="button" className="cm-icon-btn" aria-label={`Share ${horse.name}`} onClick={() => setSharing(true)}>
               <Icon.Share />
             </button>
+          </div>
+          <div className="cm-horse-actions">
+            <HorseCatalogPageButton horseId={horse.id} />
           </div>
           <HorsePedigreeLine horse={horse} wrap />
           <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>

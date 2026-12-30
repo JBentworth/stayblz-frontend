@@ -154,8 +154,9 @@ test("catalog search landing shows confirmed results and a clean no-match", asyn
   await expect(page.getByText("Shanghai Bobby – Tariff")).toHaveCount(0);
   await page.getByLabel("Horse, sire, or dam").fill("Many Ambitions");
   await page.locator(".sc-home-search").getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "No catalog page found" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Keeneland" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stayblz could not build this catalog page" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Keeneland" })).toHaveCount(0);
+  await expect(page.getByText("Official catalogs")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(page.getByText("didn't open")).toHaveCount(0);
 });

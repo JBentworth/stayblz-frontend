@@ -23,6 +23,7 @@ import {
 } from "../share/horseLinks";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
+import HorseCatalogPageButton from "../catalog-page/HorseCatalogPageButton";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { resolvePedigreeHrefs } from "../share/pedigreeLinks";
 import PublicHorseHistory, { HorseHeaderPhoto } from "./PublicHorseHistory";
@@ -555,6 +556,13 @@ function HorseCard({
       ) : null}
       {careerSourceLabel(stats.source, logCount, stats.starts) ? <p className="ph-log">{careerSourceLabel(stats.source, logCount, stats.starts)}</p> : null}
       {logLabel(logCount) ? <p className="ph-log">{logLabel(logCount)}</p> : null}
+      <div className="ph-follow">
+        <HorseCatalogPageButton
+          horseId={horse.id}
+          signedIn={signedIn}
+          signInTo={`/login?returnTo=${encodeURIComponent(`/h/${horse.id}`)}`}
+        />
+      </div>
       {raceFollow ? <RaceFollowBanner /> : null}
       {stayblzScore ? <StayblzScoreCard view={stayblzScore} horseName={horse.name} expandable /> : null}
       <HorseChallengeNominate

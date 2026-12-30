@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { sessionHint } from "../../sessionHint";
-import { useFeatures } from "../../features/flags";
 import HorseChooser from "./HorseChooser";
 import LoadNotice from "../load/LoadNotice";
 import { useTimedLoad } from "../load/useTimedLoad";
@@ -13,11 +12,8 @@ import {
   confirmedCatalogHits,
   followCatalogSearch,
   loadRecentCatalogs,
-  officialLinkLabel,
-  THOROUGHBRED_HOUSES,
-  QUARTER_HORSE_HOUSES,
+  loadBuiltCatalog,
   type CatalogConflict,
-  type CatalogResolve,
   type CatalogSearchHit,
 } from "./saleCatalog";
 import "./saleCatalog.css";
@@ -25,14 +21,13 @@ import "./saleCatalog.css";
 /** Member landing for sale catalogs. A bare address is a search, never a dead end. */
 export default function CatalogLanding() {
   const { user, restoring } = useAuth();
-  const flags = useFeatures();
+  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<CatalogSearchHit[] | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [conflict, setConflict] = useState<CatalogConflict | null>(null);
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState("");
-  const [resolve, setResolve] = useState<CatalogResolve>("");
   const recentLoad = useTimedLoad(
     user || sessionHint() === "in" ? "catalog-recent" : "",
     (signal) => loadRecentCatalogs(signal),
@@ -41,32 +36,41 @@ export default function CatalogLanding() {
   const recent = recentLoad.data ? recentLoad.data.hits : null;
   const recentHidden = recentLoad.data?.unavailable ?? false;
   const [checking, setChecking] = useState(false);
+  const [trouble, setTrouble] = useState(false);
+  const [searchError, setSearchError] = useState("");
 
   async function search(text: string) {
     const name = text.trim();
     if (name.length < 2) return;
     setBusy(true);
     setChecking(true);
+    setTrouble(false);
     setHits(null);
     setSuggestions([]);
     setConflict(null);
-    setResolve("");
+    setSearchError("");
     setSearched(name);
     try {
-      await followCatalogSearch({ q: name }, undefined, (found) => {
-        const waiting = found.resolveStatus === "pending";
+      const found = await followCatalogSearch({ q: name }, undefined, (answer) => {
+        const waiting = answer.resolveStatus === "pending" || answer.resolveStatus === "error";
         setChecking(waiting);
-        if (!waiting) {
-          setHits(confirmedCatalogHits(found.results));
-          setSuggestions(found.suggestions);
-          setConflict(found.conflict);
-          setResolve(found.resolveStatus === "error" ? "miss" : found.resolveStatus);
-        }
+        setTrouble(answer.resolveStatus === "error");
       });
-    } catch {
+      const confirmed = confirmedCatalogHits(found.results);
+      if (found.resolveStatus !== "error" && !confirmed.length && !found.conflict) {
+        const built = await loadBuiltCatalog(new URLSearchParams({ name }));
+        if (built.built) {
+          navigate(`/auction/catalog/built?name=${encodeURIComponent(name)}`, { state: { built: built.built } });
+          return;
+        }
+      }
+      setHits(confirmed);
+      setSuggestions(found.suggestions);
+      setConflict(found.conflict);
+    } catch (error) {
       setHits([]);
       setChecking(false);
-      setResolve("miss");
+      setSearchError(error instanceof Error ? error.message : "That search could not be finished.");
     } finally {
       setBusy(false);
     }
@@ -103,6 +107,12 @@ export default function CatalogLanding() {
         </label>
         <button type="submit" className="sc-tap" disabled={busy || q.trim().length < 2}>{busy ? "Searching…" : "Search"}</button>
       </form>
+      {searchError && (
+        <section className="sc-lookup gx-glass" role="alert">
+          <p>{searchError}</p>
+          <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>
+        </section>
+      )}
       {hits && hits.length > 1 && (
         <HorseChooser name={searched} choices={choicesFromHits(hits)} from="/auction/catalog/built" />
       )}
@@ -121,33 +131,15 @@ export default function CatalogLanding() {
       {conflict && (
         <section className="sc-lookup gx-glass" aria-labelledby="sc-conflict-title">
           <h2 id="sc-conflict-title">This page can't be shown accurately</h2>
-          <p>{conflict.name ? `${conflict.name} is listed in catalogs that disagree.` : "Two catalogs disagree on this horse."} The official catalog is the place to read it.</p>
-          <div className="sc-official">
-            {conflict.sources.map((link) => (
-              <a key={link.url} className="sc-tap" href={link.url} target="_blank" rel="noreferrer">{officialLinkLabel(link)}</a>
-            ))}
-          </div>
+          <p>{conflict.name ? `${conflict.name} is listed in catalogs that disagree.` : "Two catalogs disagree on this horse."} Stayblz could not build this catalog page.</p>
         </section>
       )}
-      {checking && <p className="sc-lookup-status" role="status">Searching…</p>}
-      {hits && !hits.length && !busy && !checking && (
+      {(checking || trouble) && <p className="sc-lookup-status" role="status">Checking sale catalogs…</p>}
+      {trouble && <button type="button" className="sc-tap" onClick={() => void search(searched || q)}>Try again</button>}
+      {hits && !hits.length && !busy && !checking && !trouble && !searchError && (
         <section className="sc-lookup gx-glass">
-          {!flags.qhCatalogs || resolve === "off" ? (
-            <>
-              <h2>Quarter Horse catalog pages are not turned on yet</h2>
-              <p>Quarter Horse catalog pages are not turned on yet. These open the sale company's site.</p>
-              <div className="sc-find-links is-catalogs">
-                {QUARTER_HORSE_HOUSES.map((sale) => (
-                  <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <h2>No catalog page found</h2>
-              <p>Stayblz does not have a confirmed catalog page for that search. These open the sale company's site.</p>
-            </>
-          )}
+          <h2>Stayblz could not build this catalog page</h2>
+          <p>No catalog page for this horse, and no sibling page with the same dam or sire, is on file.</p>
           {suggestions.length > 0 && (
             <div className="sc-find-links">
               <p>Try one of these</p>
@@ -156,12 +148,6 @@ export default function CatalogLanding() {
               ))}
             </div>
           )}
-          <p>Official catalogs</p>
-          <div className="sc-find-links is-catalogs">
-            {THOROUGHBRED_HOUSES.map((sale) => (
-              <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-            ))}
-          </div>
         </section>
       )}
       {!recentHidden && (
@@ -184,21 +170,6 @@ export default function CatalogLanding() {
           )}
         </section>
       )}
-      <section className="sc-home-houses" aria-label="Sale companies">
-        <h2>Sale companies</h2>
-        <p>Thoroughbred</p>
-        <div className="sc-find-links is-catalogs">
-          {THOROUGHBRED_HOUSES.map((sale) => (
-            <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-          ))}
-        </div>
-        <p>{flags.qhCatalogs ? "Quarter Horse" : "Quarter Horse catalog pages are not turned on yet. These open the sale company's site."}</p>
-        <div className="sc-find-links is-catalogs">
-          {QUARTER_HORSE_HOUSES.map((sale) => (
-            <a key={sale.name} className="sc-tap is-quiet" href={sale.href} target="_blank" rel="noreferrer">{sale.name}</a>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
