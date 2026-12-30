@@ -13,6 +13,15 @@ export type GroupCard = {
   lastActivityAt: string;
   conversationId: string | null;
   membership: { role: "owner" | "admin" | "member"; status: "active" | "pending" } | null;
+  kind?: "group" | "association";
+  verified?: boolean;
+  about?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  website?: string;
+  duesAmountCents?: number | null;
+  duesInterval?: "annual" | "monthly" | null;
+  callCode?: string | null;
 };
 
 export type HubPayload = {
@@ -30,7 +39,18 @@ export type HubPayload = {
 export type GroupPage = {
   group: GroupCard;
   posts: { id: string; body: string; createdAt: string; authorId: string; authorName: string }[];
-  events: { id: string; title: string; startsAt: string; location: string; notes: string }[];
+  announcements?: { id: string; body: string; createdAt: string; authorName: string; pinned: boolean }[];
+  events: { id: string; title: string; startsAt: string; location: string; notes: string; callCode?: string | null }[];
+  videoOn?: boolean;
+  dues?: {
+    amountCents: number | null;
+    interval: "annual" | "monthly" | null;
+    period: string;
+    paid: boolean;
+    onlinePay: boolean;
+    onlinePayNote: string;
+    members?: { id: string; name: string; paid: boolean }[];
+  } | null;
   polls: {
     id: string;
     question: string;
@@ -117,4 +137,10 @@ export const horsemenApi = {
     return api.get<BrowsePayload>(`/api/horsemen/inventory/browse${suffix}`);
   },
   saveListing: (body: Record<string, string>) => api.put("/api/horsemen/inventory", body),
+  announce: (id: string, body: string) => api.post(`/api/horsemen/groups/${encodeURIComponent(id)}/announcements`, { body }),
+  saveDues: (id: string, amountCents: number, interval: string) =>
+    api.put(`/api/horsemen/groups/${encodeURIComponent(id)}/dues`, { amountCents, interval }),
+  markDues: (id: string, userId: string, paid: boolean) =>
+    api.post(`/api/horsemen/groups/${encodeURIComponent(id)}/dues/${encodeURIComponent(userId)}`, { paid }),
+  startCall: (id: string) => api.post<{ code: string; path: string }>(`/api/horsemen/groups/${encodeURIComponent(id)}/call`, {}),
 };

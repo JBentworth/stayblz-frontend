@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useFeatureGate } from "../features/flags";
 import { horsemenApi, type GroupCard, type HubPayload } from "../horsemen/api";
-import { FilterChip, HorsemenGate, groupStatus } from "../horsemen/ui";
+import { HorsemenGate, Picker, Segmented, groupStatus } from "../horsemen/ui";
 import Modal from "../components/Modal";
 import DialogHead from "../components/ui/DialogHead";
 import PageLoading from "../components/ui/PageLoading";
@@ -84,23 +84,14 @@ export default function HorsemenGroups() {
 
             <section className="hh-list">
               <h2>Groups to join</h2>
-              <div className="hh-chips">
-                <FilterChip label="All regions" pressed={!region} onClick={() => setRegion("")} />
-                {hub.regions.map((item) => <FilterChip key={item} label={item} pressed={region === item} onClick={() => setRegion(item)} />)}
-              </div>
+              <Picker label="Region" value={region} onChange={setRegion} options={[{ value: "", label: "All regions" }, ...hub.regions.map((item) => ({ value: item, label: item }))]} />
               <button type="button" className="btn btn-quiet" aria-expanded={more} onClick={() => setMore((open) => !open)}>
                 {more ? "Hide extra filters" : "More filters"}
               </button>
               {more && (
                 <>
-                  <div className="hh-chips">
-                    <FilterChip label="All disciplines" pressed={!discipline} onClick={() => setDiscipline("")} />
-                    {hub.disciplines.map((item) => <FilterChip key={item} label={item} pressed={discipline === item} onClick={() => setDiscipline(item)} />)}
-                  </div>
-                  <div className="hh-chips">
-                    <FilterChip label="All interests" pressed={!interest} onClick={() => setInterest("")} />
-                    {hub.interests.map((item) => <FilterChip key={item} label={item} pressed={interest === item} onClick={() => setInterest(item)} />)}
-                  </div>
+                  <Picker label="Discipline" value={discipline} onChange={setDiscipline} options={[{ value: "", label: "All disciplines" }, ...hub.disciplines.map((item) => ({ value: item, label: item }))]} />
+                  <Picker label="Interest" value={interest} onChange={setInterest} options={[{ value: "", label: "All interests" }, ...hub.interests.map((item) => ({ value: item, label: item }))]} />
                 </>
               )}
               {discover.length === 0 && (
@@ -136,7 +127,11 @@ function GroupRow({ group, busy, onJoin }: { group: GroupCard; busy: boolean; on
       <div>
         <strong>{group.name}</strong>
         <span className="hh-meta">{[group.region, group.track, `${group.memberCount} members`].filter(Boolean).join(" · ")}</span>
-        <div style={{ marginTop: 8 }}><span className={`hh-status ${status.tone}`}>{status.label}</span></div>
+        <div style={{ marginTop: 8 }}>
+          <span className={`hh-status ${status.tone}`}>{status.label}</span>
+          {group.kind === "association" && <span className="hh-status is-joined">Association</span>}
+          {group.verified && <span className="hh-status is-open">Verified</span>}
+        </div>
       </div>
       {joined || waiting ? (
         <Link className="btn btn-quiet" to={`/horsemen/groups/${group.id}`}>{waiting ? "View request" : "Open"}</Link>
@@ -157,6 +152,11 @@ function CreateGroup({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [askToJoin, setAskToJoin] = useState(false);
+  const [kind, setKind] = useState("group");
+  const [contactEmail, setContactEmail] = useState("");
+  const [website, setWebsite] = useState("");
+  const [dues, setDues] = useState("");
+  const [duesInterval, setDuesInterval] = useState("annual");
   const [region, setRegion] = useState(regions[0] ?? "");
   const [track, setTrack] = useState("");
   const [discipline, setDiscipline] = useState(disciplines[0] ?? "");
@@ -173,6 +173,12 @@ function CreateGroup({
         name,
         description,
         visibility: askToJoin ? "private" : "public",
+        kind,
+        about: description,
+        contactEmail,
+        website,
+        duesAmountCents: kind === "association" && dues ? String(Math.round(Number(dues) * 100)) : "",
+        duesInterval: kind === "association" ? duesInterval : "",
         region,
         track,
         discipline,
@@ -189,6 +195,7 @@ function CreateGroup({
     <Modal label="Create a horsemen's group" onClose={onClose} className="modal-sm gx-layer">
       <DialogHead kicker="Horsemen" title="Create a group" onClose={onClose} />
       <form className="hh-form" onSubmit={submit}>
+        <Segmented label="Type" value={kind} onChange={setKind} options={[{ value: "group", label: "Group" }, { value: "association", label: "Association" }]} />
         <label className="hh-field">Name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required /></label>
         <label className="hh-field">About<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={800} rows={3} /></label>
         <div className="hh-switch-row">
@@ -207,6 +214,14 @@ function CreateGroup({
         <label className="hh-field">Interest
           <select value={interest} onChange={(event) => setInterest(event.target.value)}>{interests.map((item) => <option key={item}>{item}</option>)}</select>
         </label>
+        {kind === "association" && (
+          <>
+            <label className="hh-field">Contact email<input value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} maxLength={160} /></label>
+            <label className="hh-field">Website<input value={website} onChange={(event) => setWebsite(event.target.value)} maxLength={200} /></label>
+            <label className="hh-field">Dues amount<input value={dues} onChange={(event) => setDues(event.target.value)} inputMode="decimal" placeholder="Optional" /></label>
+            <Segmented label="Dues schedule" value={duesInterval} onChange={setDuesInterval} options={[{ value: "annual", label: "Annual" }, { value: "monthly", label: "Monthly" }]} />
+          </>
+        )}
         {error && <p className="hh-error">{error}</p>}
         <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Creating…" : "Create group"}</button>
       </form>

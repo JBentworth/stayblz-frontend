@@ -106,6 +106,8 @@ export type FeatureFlags = {
   smsSelfServeNumbers: boolean;
   /** Horsemen's Hub and groups. On when /api/features sends horsemenHub true, or VITE_FLAG_HORSEMEN_HUB is the exact string "on". */
   horsemenHub: boolean;
+  /** Group video calls. On only when the hub is on and /api/features sends horsemenVideo true. */
+  horsemenVideo: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -164,6 +166,7 @@ const OFF: FeatureFlags = {
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
   horsemenHub: false,
+  horsemenVideo: false,
 };
 
 function flagOn(value: unknown) {
@@ -289,6 +292,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
   next.horsemenHub = source.horsemenHub === true || viteHorsemenHubOn();
+  next.horsemenVideo = next.horsemenHub && source.horsemenVideo === true;
   return next;
 }
 
@@ -419,6 +423,7 @@ function fallbackFlags(): FeatureFlags {
     horseCareerSummary: horseCareerSummaryFrom(null),
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
     horsemenHub: viteHorsemenHubOn(),
+    horsemenVideo: false,
   };
 }
 

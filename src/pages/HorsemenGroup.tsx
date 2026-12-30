@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useFeatureGate } from "../features/flags";
 import { horsemenApi, type GroupPage } from "../horsemen/api";
-import { FilterChip, HorsemenGate, groupStatus } from "../horsemen/ui";
+import { HorsemenGate, Segmented, groupStatus } from "../horsemen/ui";
 import PageLoading from "../components/ui/PageLoading";
 import "../horsemen/horsemen.css";
 
@@ -12,7 +12,9 @@ export default function HorsemenGroup() {
   const [page, setPage] = useState<GroupPage | null>(null);
   const [error, setError] = useState("");
   const [post, setPost] = useState("");
-  const [tab, setTab] = useState<"notes" | "members" | "meetings">("notes");
+  const [tab, setTab] = useState<"notes" | "members" | "meetings" | "dues">("notes");
+  const [announce, setAnnounce] = useState("");
+  const [callError, setCallError] = useState("");
 
   const load = () => {
     setError("");
@@ -42,9 +44,16 @@ export default function HorsemenGroup() {
         {group && page && status && (
           <>
             <header className="hh-hero gx-glass">
-              <span className={`hh-status ${status.tone}`}>{status.label}</span>
+              <div className="hh-actions">
+                <span className={`hh-status ${status.tone}`}>{status.label}</span>
+                {group.kind === "association" && <span className="hh-status is-joined">Association</span>}
+                {group.verified && <span className="hh-status is-open">Verified</span>}
+              </div>
               <h1>{group.name}<span>.</span></h1>
-              <p className="hh-lead">{group.description || "A horsemen's group."}</p>
+              <p className="hh-lead">{group.about || group.description || "A horsemen's group."}</p>
+              {group.kind === "association" && (
+                <p className="hh-muted">{[group.contactEmail, group.contactPhone, group.website].filter(Boolean).join(" · ")}</p>
+              )}
               <p className="hh-muted">{[group.region, group.track, `${group.memberCount} members`].filter(Boolean).join(" · ")}</p>
               <div className="hh-actions" style={{ marginTop: 14 }}>
                 {!group.membership && (
@@ -56,25 +65,94 @@ export default function HorsemenGroup() {
                 {member && group.conversationId && (
                   <Link className="btn btn-primary" to={`/messages/${group.conversationId}`}>Open chat</Link>
                 )}
+                {member && flags.horsemenVideo && (
+                  group.callCode ? (
+                    <Link className="btn btn-quiet" to={`/paddock/${group.callCode}`}>Join call</Link>
+                  ) : (
+                    <button type="button" className="btn btn-quiet" onClick={() => {
+                      setCallError("");
+                      horsemenApi.startCall(id).then((started) => { window.location.assign(started.path); }).catch((reason) => setCallError(reason instanceof Error ? reason.message : "The call could not start."));
+                    }}>Start video call</button>
+                  )
+                )}
                 {member && group.membership?.role !== "owner" && (
                   <button type="button" className="btn btn-quiet" onClick={() => horsemenApi.leave(id).then(load)}>Leave group</button>
                 )}
               </div>
-              {member && group.conversationId && <p className="hh-muted" style={{ marginTop: 8 }}>Chat opens in Stayblz Chat.</p>}
+              {member && group.conversationId && <p className="hh-muted" style={{ marginTop: 8 }}>Chat opens in Stayblz Chat. A video call uses Stayblz Paddock and holds up to 12 people.</p>}
+              {callError && <p className="hh-error">{callError}</p>}
+              {(page.announcements ?? []).length > 0 && (
+                <div className="hh-list" style={{ marginTop: 14 }}>
+                  {(page.announcements ?? []).map((item) => (
+                    <article className="hh-announce" key={item.id}>
+                      <strong>Announcement</strong>
+                      <p>{item.body}</p>
+                      <span className="hh-meta">{item.authorName}</span>
+                    </article>
+                  ))}
+                </div>
+              )}
             </header>
+
+            {group.kind === "association" && !member && page.members.length > 0 && (
+              <section className="hh-card gx-glass">
+                <h2>Officers</h2>
+                <div className="hh-list" style={{ marginTop: 12 }}>
+                  {page.members.map((person) => (
+                    <div className="hh-row" key={person.id}>
+                      <div>
+                        <strong>{person.name}</strong>
+                        <span className="hh-meta">{person.role}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {member && (
               <>
-                <div className="hh-chips" role="tablist" aria-label="Group sections">
-                  {(["notes", "members", "meetings"] as const).map((item) => (
-                    <FilterChip
-                      key={item}
-                      label={item === "notes" ? "Notes" : item === "members" ? "Members" : "Meetings and polls"}
-                      pressed={tab === item}
-                      onClick={() => setTab(item)}
-                    />
-                  ))}
-                </div>
+                <Segmented
+                  label="Group sections"
+                  value={tab}
+                  onChange={(value) => setTab(value as typeof tab)}
+                  options={[
+                    { value: "notes", label: "Notes" },
+                    { value: "members", label: "Members" },
+                    { value: "meetings", label: "Meetings" },
+                    ...(group.kind === "association" ? [{ value: "dues", label: "Dues" }] : []),
+                  ]}
+                />
+
+                {tab === "notes" && manager && group.kind === "association" && (
+                  <form className="hh-card gx-glass hh-form" onSubmit={(event: FormEvent) => {
+                    event.preventDefault();
+                    horsemenApi.announce(id, announce).then(() => { setAnnounce(""); load(); });
+                  }}>
+                    <h2>Announcement</h2>
+                    <label className="hh-field">Message<textarea value={announce} onChange={(event) => setAnnounce(event.target.value)} rows={3} maxLength={2000} /></label>
+                    <button type="submit" className="btn btn-quiet">Post announcement</button>
+                  </form>
+                )}
+
+                {tab === "dues" && page.dues && (
+                  <section className="hh-card gx-glass">
+                    <h2>Dues</h2>
+                    <p className="hh-lead">{page.dues.amountCents == null ? "No dues amount is set." : `${(page.dues.amountCents / 100).toFixed(2)} ${page.dues.interval === "monthly" ? "each month" : "each year"}`}</p>
+                    <p className="hh-muted">{page.dues.paid ? "You are marked paid for this period." : "You are not marked paid for this period."}</p>
+                    <p className="hh-muted">{page.dues.onlinePayNote}</p>
+                    {page.dues.members && (
+                      <div className="hh-list" style={{ marginTop: 12 }}>
+                        {page.dues.members.map((person) => (
+                          <label className="hh-switch-row" key={person.id}>
+                            <span>{person.name}</span>
+                            <input type="checkbox" checked={person.paid} onChange={(event) => horsemenApi.markDues(id, person.id, event.target.checked).then(load)} />
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
 
                 {tab === "notes" && (
                   <section className="hh-card gx-glass">
@@ -148,6 +226,7 @@ export default function HorsemenGroup() {
                           <div>
                             <strong>{event.title}</strong>
                             <span className="hh-meta">{new Date(event.startsAt).toLocaleString()}{event.location ? ` · ${event.location}` : ""}</span>
+                            {event.callCode && flags.horsemenVideo && <Link className="btn btn-quiet" to={`/paddock/${event.callCode}`}>Join call</Link>}
                           </div>
                         </div>
                       ))}
@@ -159,14 +238,12 @@ export default function HorsemenGroup() {
                       {page.polls.map((poll) => (
                         <div key={poll.id}>
                           <strong>{poll.question}</strong>
-                          <div className="hh-chips" style={{ marginTop: 8 }}>
+                          <div className="hh-list" style={{ marginTop: 8 }}>
                             {poll.options.map((option) => (
-                              <FilterChip
-                                key={option.id}
-                                label={`${option.label} · ${option.votes}`}
-                                pressed={poll.myOptionId === option.id}
-                                onClick={() => horsemenApi.vote(id, poll.id, option.id).then(load)}
-                              />
+                              <label className="hh-switch-row" key={option.id}>
+                                <span>{option.label} · {option.votes}</span>
+                                <input type="radio" name={poll.id} checked={poll.myOptionId === option.id} onChange={() => horsemenApi.vote(id, poll.id, option.id).then(load)} />
+                              </label>
                             ))}
                           </div>
                         </div>

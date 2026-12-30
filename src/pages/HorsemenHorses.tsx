@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFeatureGate } from "../features/flags";
 import { horsemenApi, type BrowseHorse, type HorseHubRow } from "../horsemen/api";
-import { FilterChip, HorsemenGate } from "../horsemen/ui";
+import { HorsemenGate, Picker, Segmented } from "../horsemen/ui";
 import PageLoading from "../components/ui/PageLoading";
 import "../horsemen/horsemen.css";
 
@@ -97,39 +97,20 @@ export default function HorsemenHorses() {
 
         {loaded && (
           <>
-            <div className="hh-chips" aria-label="Region">
-              <FilterChip label="All regions" pressed={!region} onClick={() => setRegion("")} />
-              {regions.map((item) => <FilterChip key={item} label={item} pressed={region === item} onClick={() => setRegion(item)} />)}
-            </div>
-            <div className="hh-chips" aria-label="Sex">
-              <FilterChip label="Any sex" pressed={!sex} onClick={() => setSex("")} />
-              {SEXES.map(([value, label]) => <FilterChip key={value} label={label} pressed={sex === value} onClick={() => setSex(value)} />)}
-            </div>
-            <div className="hh-chips" aria-label="Age">
-              <FilterChip label="Any age" pressed={!age} onClick={() => setAge("")} />
-              {AGES.map(([value, label]) => <FilterChip key={value} label={label} pressed={age === value} onClick={() => setAge(value)} />)}
-            </div>
-            <div className="hh-chips" aria-label="Price">
-              <FilterChip label="Any price" pressed={!price} onClick={() => setPrice("")} />
-              <FilterChip label="Has a price" pressed={price === "priced"} onClick={() => setPrice("priced")} />
-              <FilterChip label="No price listed" pressed={price === "unpriced"} onClick={() => setPrice("unpriced")} />
+            <div className="hh-filters">
+              <Picker label="Region" value={region} onChange={setRegion} options={[{ value: "", label: "All regions" }, ...regions.map((item) => ({ value: item, label: item }))]} />
+              <Segmented label="Sex" value={sex} onChange={setSex} options={[{ value: "", label: "Any sex" }, ...SEXES.map(([value, label]) => ({ value, label }))]} />
+              <Segmented label="Age" value={age} onChange={setAge} options={[{ value: "", label: "Any age" }, ...AGES.map(([value, label]) => ({ value, label }))]} />
+              <Segmented label="Price" value={price} onChange={setPrice} options={[{ value: "", label: "Any price" }, { value: "priced", label: "Has a price" }, { value: "unpriced", label: "No price listed" }]} />
             </div>
             <button type="button" className="btn btn-quiet" aria-expanded={more} onClick={() => setMore((open) => !open)}>
               {more ? "Hide extra filters" : "More filters"}
             </button>
             {more && (
-              <>
-                <div className="hh-chips" aria-label="Condition">
-                  <FilterChip label="Any condition" pressed={!condition} onClick={() => setCondition("")} />
-                  {CONDITIONS.map((item) => <FilterChip key={item} label={item} pressed={condition === item} onClick={() => setCondition(item)} />)}
-                </div>
-                <div className="hh-chips" aria-label="Readiness">
-                  <FilterChip label="Any readiness" pressed={!readiness} onClick={() => setReadiness("")} />
-                  {Object.entries(READINESS).map(([value, label]) => (
-                    <FilterChip key={value} label={label} pressed={readiness === value} onClick={() => setReadiness(value)} />
-                  ))}
-                </div>
-              </>
+              <div className="hh-filters">
+                <Picker label="Condition" value={condition} onChange={setCondition} options={[{ value: "", label: "Any condition" }, ...CONDITIONS.map((item) => ({ value: item, label: item }))]} />
+                <Picker label="Readiness" value={readiness} onChange={setReadiness} options={[{ value: "", label: "Any readiness" }, ...Object.entries(READINESS).map(([value, label]) => ({ value, label }))]} />
+              </div>
             )}
 
             {shown.length === 0 ? (

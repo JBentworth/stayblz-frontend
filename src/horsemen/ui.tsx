@@ -15,6 +15,28 @@ export function FilterChip({ label, pressed, onClick }: { label: string; pressed
   return <button type="button" className="hh-chip" aria-pressed={pressed} onClick={onClick}>{label}</button>;
 }
 
+export function Segmented({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+  return (
+    <div className="hh-seg" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.value} type="button" role="radio" aria-checked={value === option.value} onClick={() => onChange(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Picker({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
+  return (
+    <label className="hh-field">{label}
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function groupStatus(group: GroupCard) {
   if (group.membership?.status === "pending") return { label: "Waiting", tone: "is-waiting" };
   if (group.membership?.status === "active") return { label: "Joined", tone: "is-joined" };
