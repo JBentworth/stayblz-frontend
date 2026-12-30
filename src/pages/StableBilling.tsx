@@ -51,9 +51,9 @@ function ClientRoute() {
   return <ClientDetail key={id} id={id} />;
 }
 
-function InvoiceRoute({ fees, merchant, merchantKnown, role }: { fees?: Parameters<typeof StableInvoiceDetail>[0]["fees"]; merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; merchantKnown?: boolean; role?: string }) {
+function InvoiceRoute({ merchant, merchantKnown, role }: { merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; merchantKnown?: boolean; role?: string }) {
   const { id = "" } = useParams();
-  return <StableInvoiceDetail key={id} id={id} fees={fees} merchant={merchant} merchantKnown={merchantKnown} role={role} />;
+  return <StableInvoiceDetail key={id} id={id} merchant={merchant} merchantKnown={merchantKnown} role={role} />;
 }
 
 function StatementsRoute() {
@@ -73,7 +73,7 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/charges")) return "Charges";
   if (pathname.startsWith("/workspace/billing/payouts")) return "Payouts";
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
-  if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
+  if (pathname.startsWith("/workspace/billing/bank")) return "Expenses & profit";
   if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
   if (pathname.startsWith("/workspace/billing/import")) return "Move invoices over";
   return "Barn office";
@@ -87,7 +87,7 @@ function barnOfficeLead(pathname: string) {
   if (pathname.startsWith("/workspace/billing/charges")) return "Work waiting to go on an invoice.";
   if (pathname.startsWith("/workspace/billing/payouts")) return "Money ready to move to the barn bank.";
   if (pathname.startsWith("/workspace/billing/settings")) return "Payment setup and invoice defaults.";
-  if (pathname.startsWith("/workspace/billing/bank")) return "Linked accounts, cash, and profit.";
+  if (pathname.startsWith("/workspace/billing/bank")) return "";
   if (pathname.startsWith("/workspace/billing/import")) return "Bring open invoices over from QuickBooks or Google Sheets.";
   return "See who owes you, what's overdue, and what to do next.";
 }
@@ -143,7 +143,7 @@ export default function StableBilling() {
   const billing = useStableBilling();
   const { flags, ready: flagsReady } = useFeatureGate();
   const bankOn = flags.bankLink;
-  const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Bank & profitability" }] : SECTIONS;
+  const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Expenses & profit" }] : SECTIONS;
   const allowed = active?.role === "owner" || active?.role === "manager";
   const overviewKey = billingOverviewVisitKey(billing.stableId);
   const overview = useLoad(
@@ -193,7 +193,7 @@ export default function StableBilling() {
           <h1>{barnOfficeTitle(pathname)}</h1>
           {!compactHead && (
             <p>
-              {barnOfficeLead(pathname)} Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.
+              {barnOfficeLead(pathname) ? `${barnOfficeLead(pathname)} ` : null}Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.
             </p>
           )}
         </div>
@@ -255,7 +255,7 @@ export default function StableBilling() {
         <Route path="import" element={<ImportRoute />} />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
-        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} merchant={data?.merchant} merchantKnown={data != null} role={data?.role ?? active?.role} />} />
+        <Route path="invoices/:id" element={<InvoiceRoute merchant={data?.merchant} merchantKnown={data != null} role={data?.role ?? active?.role} />} />
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />
