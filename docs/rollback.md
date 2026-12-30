@@ -1,6 +1,8 @@
 # Owner shares v2
 
-This branch sits on the reproduction sheet layout fix. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+
+Rollback SHA: `f0dad990`.
 
 # Reproduction share sheet layout
 
