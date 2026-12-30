@@ -136,6 +136,7 @@ async function openPay(page: Page, mode: QuoteMode) {
 }
 
 async function fillCard(box: ReturnType<Page["getByRole"]>, number: string) {
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill(number);
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
@@ -217,6 +218,7 @@ test("changing the card after a fee quote asks for the fee again", async ({ page
   const { sent, box } = await openPay(page, "credit");
   await fillCard(box, "4242 4242 4242 4242");
   await expect(box.getByRole("button", { name: "Pay $1,477.39" })).toBeVisible();
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4000 0566 5566 5556");
   await expect(box.getByRole("button", { name: "Pay $1,432.50" })).toBeVisible();
   await box.getByRole("button", { name: "Pay $1,432.50" }).click();

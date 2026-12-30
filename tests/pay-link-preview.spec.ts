@@ -72,11 +72,13 @@ test("a short pay link opens the bill and keeps the glass pay page on a phone", 
     return { image: style.backgroundImage, color: style.backgroundColor };
   });
   expect(payLook.image).toMatch(/linear-gradient/);
-  const card = page.getByRole("radio", { name: "Card" });
-  await expect(card).toHaveAttribute("aria-checked", "true");
-  const cardFill = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(cardFill).not.toBe("rgb(13, 159, 116)");
-  expect(cardFill).not.toBe("rgb(10, 127, 94)");
+  const bank = page.getByRole("radio", { name: "Bank account (ACH)" });
+  await expect(bank).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Lowest fee")).toBeVisible();
+  const bankFill = await bank.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bankFill).not.toBe("rgb(13, 159, 116)");
+  expect(bankFill).not.toBe("rgb(10, 127, 94)");
+  await expect(page.getByRole("radio", { name: "Card" })).toHaveAttribute("aria-checked", "false");
   const dueLook = await page.locator(".bl-pay-page .bl-summary-price strong, .bl-pay-page .is-due dd").first().evaluate((el) => {
     const style = getComputedStyle(el);
     return { image: style.backgroundImage, color: style.color };
