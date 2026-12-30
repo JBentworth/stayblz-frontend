@@ -91,7 +91,7 @@ test("the connection notice links to the status page and says Back online by its
   await page.goto("/account/preferences");
   await page.route("**/api/auth/preferences", (route) => route.fulfill({ status: 502, contentType: "text/plain", body: "Bad gateway" }));
   // click, not check(): the box rightly snaps back when the save fails.
-  await page.getByRole("checkbox", { name: /Email me Stayblz news/ }).click();
+  await page.getByRole("switch", { name: /Email me Stayblz news/ }).click();
   const notice = page.getByRole("status", { name: "Connection status" });
   await expect(notice).toContainText("Can't reach Stayblz");
   await expect(page.getByRole("alert")).toContainText("isn't answering right now");
@@ -113,7 +113,7 @@ test("too many requests says how long to wait instead of 'try again later'", asy
     route.fulfill({ status: 429, headers: { "Retry-After": "30" }, json: { error: "Too many attempts. Please try again later.", retryAfterSeconds: 30 } }),
   );
   // click, not check(): the box rightly snaps back when the save fails.
-  await page.getByRole("checkbox", { name: /Email me Stayblz news/ }).click();
+  await page.getByRole("switch", { name: /Email me Stayblz news/ }).click();
   await expect(page.getByRole("alert")).toContainText("Please wait 30 seconds and try again.");
 });
 

@@ -226,3 +226,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ws-below-skel span { animation: none; }
 }
+@media (max-width: 900px) {
+  .ws-home { padding-bottom: calc(var(--gx-tabbar-space, 86px) + 12px); }
+  .ws-actions { padding-right: 8px; }
+}

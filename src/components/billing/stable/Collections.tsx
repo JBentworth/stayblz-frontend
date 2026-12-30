@@ -9,6 +9,8 @@ import { useFeatures } from "../../../features/flags";
 import { useStableBilling, type CollectionChase, type CollectionSettings } from "./stableBillingApi";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { invoiceMailError } from "./invoiceEmail";
+import Switch from "../../ui/Switch";
+import Segmented from "../../ui/Segmented";
 
 const BUCKETS = [
   { id: "current", label: "Current" },
@@ -27,18 +29,19 @@ const TONES = [
 const CADENCE = [
   { day: -3, label: "3 days before" },
   { day: 0, label: "Due date" },
-  { day: 7, label: "+7" },
-  { day: 14, label: "+14" },
-  { day: 30, label: "+30" },
+  { day: 7, label: "7 days after" },
+  { day: 14, label: "14 days after" },
+  { day: 30, label: "30 days after" },
 ];
 
 const RISK = { on_time: "On time", slow: "Slow", at_risk: "At risk" };
 
-function Toggle({ pressed, label, onClick }: { pressed: boolean; label: string; onClick: () => void }) {
+function CadenceCheck({ pressed, label, onClick }: { pressed: boolean; label: string; onClick: () => void }) {
   return (
-    <button type="button" className="col-toggle" aria-pressed={pressed} onClick={onClick}>
-      {label}
-    </button>
+    <label className="col-check">
+      <input type="checkbox" checked={pressed} onChange={onClick} />
+      <span>{label}</span>
+    </label>
   );
 }
 
@@ -169,13 +172,12 @@ export default function Collections() {
       {selected && (
         <section className="col-panel gx-glass" aria-labelledby="col-draft">
           <h3 id="col-draft">Review before sending</h3>
-          <div className="col-tones" role="group" aria-label="Tone">
-            {TONES.map((item) => (
-              <button key={item.id} type="button" aria-pressed={tone === item.id} disabled={busy === "draft"} onClick={() => void draftFor(selected, item.id)}>
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Tone"
+            value={tone}
+            options={TONES.map((item) => ({ value: item.id, label: item.label }))}
+            onChange={(next) => void draftFor(selected, next)}
+          />
           <label className="col-field">
             Subject
             <input value={subject} onChange={(event) => setSubject(event.target.value)} />
@@ -188,10 +190,15 @@ export default function Collections() {
             <>
               <SmsNotice />
               <PaidFeatureRecord feature={texting.feature} />
-              <div className="col-tones" role="group" aria-label="How to send">
-                <button type="button" aria-pressed={channel === "email"} onClick={() => setChannel("email")}>Email</button>
-                <button type="button" aria-pressed={channel === "sms"} onClick={() => setChannel("sms")}>Text</button>
-              </div>
+              <Segmented
+                label="How to send"
+                value={channel}
+                options={[
+                  { value: "email", label: "Email" },
+                  { value: "sms", label: "Text" },
+                ]}
+                onChange={setChannel}
+              />
             </>
           ) : (
             <p className="bl-muted">This sends as email after you tap Send.</p>
@@ -324,14 +331,24 @@ export default function Collections() {
         <h3 id="col-auto">Autopilot</h3>
         <PaidFeatureRecord feature={paid.feature} />
         <p>Off until you turn it on. You still review each draft above. Quiet hours are {settings.quietStartHour}:00 to {settings.quietEndHour}:00.</p>
-        <div className="col-tones" role="group" aria-label="Autopilot">
-          <Toggle pressed={settings.enabled} label={settings.enabled ? "Autopilot on" : "Autopilot off"} onClick={() => void saveSettings({ ...settings, enabled: !settings.enabled })} />
-          <Toggle pressed={settings.includeImported} label="Include imported" onClick={() => void saveSettings({ ...settings, includeImported: !settings.includeImported })} />
-          <Toggle pressed={settings.includeHeld} label="Include held" onClick={() => void saveSettings({ ...settings, includeHeld: !settings.includeHeld })} />
-        </div>
-        <div className="col-tones" role="group" aria-label="Cadence">
+        <Switch
+          checked={settings.enabled}
+          onChange={(next) => void saveSettings({ ...settings, enabled: next })}
+          label={settings.enabled ? "Autopilot on" : "Autopilot off"}
+        />
+        <Switch
+          checked={settings.includeImported}
+          onChange={(next) => void saveSettings({ ...settings, includeImported: next })}
+          label="Include imported"
+        />
+        <Switch
+          checked={settings.includeHeld}
+          onChange={(next) => void saveSettings({ ...settings, includeHeld: next })}
+          label="Include held"
+        />
+        <div className="col-checks" role="group" aria-label="Reminder timing">
           {CADENCE.map((item) => (
-            <Toggle
+            <CadenceCheck
               key={item.day}
               pressed={settings.cadenceDays.includes(item.day)}
               label={item.label}

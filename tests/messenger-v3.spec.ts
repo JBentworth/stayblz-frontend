@@ -213,12 +213,12 @@ test("notification settings page: account switch, chat choices, honest push stat
   await page.goto("/account/notifications");
   await expect(page.getByRole("heading", { name: "Notifications", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByText("Paused on Stayblz's side right now", { exact: false })).toBeVisible();
-  await expect(page.getByLabel(/Mentions and replies/)).toBeChecked();
-  await expect(page.getByLabel(/Reactions/)).toBeChecked();
-  await page.getByLabel(/Show message text/).uncheck();
+  await expect(page.getByRole("switch", { name: /Mentions and replies/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("switch", { name: /Reactions/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("switch", { name: /Show message text/ }).click();
   await expect.poll(() => server.posts.filter((p) => p.path === "/api/notifications/settings").map((p) => p.body)).toEqual([{ previews: false }]);
-  await page.getByLabel(/Notify me/).uncheck();
-  await expect(page.getByLabel(/New messages/)).toBeDisabled();
+  await page.getByRole("switch", { name: /Notify me/ }).click();
+  await expect(page.getByRole("switch", { name: /New messages/ })).toBeDisabled();
   // No pop-up when you've already been asked.
   await expect(page.getByRole("dialog", { name: "Set up notifications" })).toHaveCount(0);
 });

@@ -193,6 +193,7 @@ export default function StableBilling() {
     pathname === "/workspace/billing" ||
     pathname === "/workspace/billing/" ||
     pathname === "/workspace/billing/invoices" ||
+    pathname.startsWith("/workspace/billing/charges") ||
     newInvoice;
   return (
     <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}${compactHead ? " is-compact-head" : ""}`}>

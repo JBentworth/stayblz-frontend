@@ -19,6 +19,7 @@ export default function SectionNav({
 }) {
   const bar = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
+  const [start, setStart] = useState(false);
   useEffect(() => {
     const el = bar.current;
     if (!el) return;
@@ -28,6 +29,7 @@ export default function SectionNav({
       const overflow = el.scrollWidth > el.clientWidth + 1;
       const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
       setMore(overflow && !atEnd);
+      setStart(overflow && el.scrollLeft > 2);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -41,7 +43,7 @@ export default function SectionNav({
     };
   }, [links]);
   return (
-    <nav ref={bar} className={`section-nav${more ? " has-more" : ""}`} aria-label={label}>
+    <nav ref={bar} className={`section-nav gx-scroll-fade${more ? " has-more" : ""}${start ? " has-start" : ""}`} aria-label={label}>
       {links.map((link) => (
         <NavLink key={link.to} to={link.to} end state={linkState} data-ai-highlight={link.highlight}>
           {link.label}

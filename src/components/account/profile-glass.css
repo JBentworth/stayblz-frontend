@@ -187,6 +187,12 @@
   box-shadow: 0 8px 22px -10px var(--gx-accent);
 }
 .pf-btn-primary:hover { background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); filter: brightness(1.08); }
+.pf-btn-primary:disabled {
+  opacity: 1;
+  color: var(--gx-accent-ink);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  filter: saturate(0.85);
+}
 .pf-btn-ghost { background: transparent; }
 
 /* ---------- Sticky save bar ---------- */
@@ -343,7 +349,7 @@
 /* Phones and tablets: the Stayblz AI orb sits in the bottom-right corner just
    above the tab bar, so the save bar stops short of it instead of running under it. */
 @media (max-width: 1100px) {
-  .pf-savebar { margin-right: 62px; }
+  .pf-savebar { margin-right: 72px; padding-right: 12px; }
 }
 @media (max-width: 640px) {
   .pf-grid { grid-template-columns: minmax(0, 1fr); }

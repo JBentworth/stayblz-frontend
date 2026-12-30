@@ -81,6 +81,10 @@ a.fd-kpi { text-decoration: none; color: inherit; }
 }
 .fd-kpi .is-late { color: #8a5a12; font-weight: 700; }
 .fd-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .fd-card-head { padding-right: 62px; }
+  .fd { padding-bottom: calc(var(--gx-tabbar-space, 86px) + 16px); }
+}
 .fd-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .fd-legend i {
   width: 12px;

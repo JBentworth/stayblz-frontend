@@ -8,7 +8,6 @@ import { PICKER_SEARCH_THRESHOLD, ageCategoryFromFoalYear, divisionLabelFromSex,
 import ChallengeSignaturePad from "./ChallengeSignaturePad";
 import ChallengeSubnav from "./ChallengeSubnav";
 import { challengeErrorCode, challengeErrorStatus } from "./errors";
-import { challengeUsesMock } from "./config";
 import { money } from "./format";
 import { MOCK_FEES, nominationFee } from "./mockStage3";
 import { matchCatalogHorse, matchCatalogSlot, parseNominateQuery } from "./nominateQuery";
@@ -387,7 +386,6 @@ export default function NominationPage() {
           Pick a horse from My horses, or enroll a stallion. Quarter Horses and Thoroughbreds can enter. Pending papers can still
           enter the cart. {poolSplitCopy(config?.pursePoolSplit, config?.adminReserveSplit)}.
         </p>
-        {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
         <ChallengeSubnav />
       </header>
 

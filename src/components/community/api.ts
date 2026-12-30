@@ -362,6 +362,7 @@ export const community = {
 
   horse: async (id: string) => {
     const body = await api.get<{ horse: HorseDetail }>(`${BASE}/horses/${id}`);
+    if (!body?.horse) throw new Error("This horse isn't available.");
     const { normalizeCommunityHorse } = await import("../../horses/horsePageFacts");
     return { horse: normalizeCommunityHorse(body.horse as unknown as Record<string, unknown>) as unknown as HorseDetail };
   },

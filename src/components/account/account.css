@@ -409,6 +409,11 @@ p.acct-related,
   cursor: pointer;
   line-height: 1.5;
 }
+.acct-section .gx-switch-row { margin: 8px 0; }
+@media (max-width: 900px) {
+  .acct-section { padding-right: 4px; }
+  .acct-section .gx-switch-row { padding-right: 68px; }
+}
 .acct-toggle input {
   flex: 0 0 auto;
   width: 18px;
@@ -568,6 +573,9 @@ p.acct-related,
 }
 
 /* Account sections sit side by side when there's room. */
+@media (max-width: 900px) {
+  .acct-section { padding-right: 72px; }
+}
 .acct-sections {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));

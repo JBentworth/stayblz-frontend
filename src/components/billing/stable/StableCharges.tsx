@@ -8,6 +8,7 @@ import { useLoad } from "../useLoad";
 import { lineAmount } from "./InvoiceEditor";
 import { useStableBilling, type Charge, type Client, type HorseOwners } from "./stableBillingApi";
 import { zoneDateInput } from "../../../appTime";
+import Segmented from "../../ui/Segmented";
 
 const today = () => zoneDateInput();
 
@@ -43,14 +44,15 @@ export default function StableCharges() {
         </div>
       </div>
       <p className="bl-muted">Day rates, board, vet, farrier, shipping, entry fees… A horse's charges are split between its owners by their shares (set them in Clients).</p>
-      <div className="bl-chips" role="group" aria-label="Show">
-        <button type="button" aria-pressed={view === "unbilled"} onClick={() => setView("unbilled")}>
-          Waiting to be billed
-        </button>
-        <button type="button" aria-pressed={view === "billed"} onClick={() => setView("billed")}>
-          Billed
-        </button>
-      </div>
+        <Segmented
+        label="Show"
+        value={view}
+        options={[
+          { value: "unbilled", label: "Waiting to be billed" },
+          { value: "billed", label: "Billed" },
+        ]}
+        onChange={setView}
+      />
       {notice && <p className="bl-ok" role="status">{notice}</p>}
       {(charges.error || error) && <p className="bl-error" role="alert">{charges.error || error}</p>}
       {!charges.data ? (

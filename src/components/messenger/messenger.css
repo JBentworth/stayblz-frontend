@@ -288,10 +288,11 @@ html[data-theme="dark"] :is(.mx, .mx-layer) {
   color: var(--mx-accent-text);
 }
 .mx-filters .mx-filter-add {
-  width: 32px;
-  padding: 0;
+  width: auto;
+  padding: 0 12px;
   justify-content: center;
   color: var(--mx-muted);
+  white-space: nowrap;
 }
 .mx-chip-count {
   min-width: 18px;

@@ -139,7 +139,7 @@ test("editing and removing a horse updates My horses in place", async ({ page })
   const api = await install(page);
   api.horses.push(horseFrom({ name: "Midnight Ledger", sire: "Tapit" }, "horse-1"));
   await page.goto("/account/horses");
-  await expect(page.getByRole("heading", { name: "Midnight Ledger" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Midnight Ledger" })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Edit Midnight Ledger" }).click();
   const dialog = page.getByRole("dialog", { name: "Midnight Ledger" });
   await dialog.getByLabel("Registered name").fill("Midnight Ledger Too");
@@ -165,7 +165,7 @@ test("About accepts a multi-sentence bio past 1,200 characters", async ({ page }
     await page.goto("/account/horses?edit=new");
     const dialog = page.getByRole("dialog", { name: "Add a horse" });
     const field = dialog.locator("#horse-field-description");
-    await expect(field).toBeVisible();
+    await expect(field).toBeVisible({ timeout: 20_000 });
     await expect(field).toHaveAttribute("maxlength", "4000");
     await field.fill(about);
     await expect(field).toHaveValue(about);

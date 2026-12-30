@@ -162,7 +162,7 @@
   box-shadow: none;
 }
 /* Form submit buttons and the main invite action carry the shell's accent. */
-.sg-team form .ws-button,
+.sg-team form .ws-button:not(.ws-button-quiet),
 .sg-page .ws-access .ws-button,
 .sg-overview .ov-composer .ws-button,
 .sg-inventory .inventory-add,

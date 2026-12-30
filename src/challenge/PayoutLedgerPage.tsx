@@ -107,7 +107,6 @@ export default function PayoutLedgerPage() {
           Founding {foundingStallionSlots(config)} slots lock the renewal rate
           {stallionsAreUncapped(config) ? "; stallion enrollment stays open past that wave" : ""}.
         </p>
-        {mockMode ? <p className="sq-mock-pill">Mock live data</p> : null}
         <ChallengeSubnav />
         <div className="sq-choice-row">
           <button type="button" className={`sq-choice${showTrainer ? " is-on" : ""}`} onClick={() => setShowTrainer((value) => !value)}>

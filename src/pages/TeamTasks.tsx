@@ -337,7 +337,7 @@ export default function TeamTasks() {
           </ul>
           <div className="tk-rail-actions">
             <button type="button" className="tk-link" onClick={() => setProjectEdit("new")} disabled={!tasks}>
-              + New group
+              New group
             </button>
             {projects.length > 1 && (
               <button type="button" className="tk-link" onClick={() => setArranging(true)}>
@@ -370,7 +370,7 @@ export default function TeamTasks() {
             </select>
           )}
           <button type="button" className="tk-link" onClick={() => setProjectEdit("new")} disabled={!tasks}>
-            + New group
+            New group
           </button>
         </div>
 

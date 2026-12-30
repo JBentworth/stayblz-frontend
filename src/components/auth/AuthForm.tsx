@@ -15,6 +15,7 @@ import { immediateSignupUser, signupLanding, type SignupAnswer } from "./signup"
 import { attributionFromSearch } from "../../share/links";
 import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../../realPersonName";
 import OtherSignIn from "./OtherSignIn";
+import Switch from "../ui/Switch";
 import "../../pages/legal.css";
 
 /** What people type is kept on this device until the account exists (never passwords). */
@@ -390,13 +391,12 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
                 Forgot password?
               </button>
             </div>
-            <label className="au-check">
-              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-              <span>
-                Keep me signed in
-                <small>Turn off on shared or public computers.</small>
-              </span>
-            </label>
+            <Switch
+              checked={remember}
+              onChange={setRemember}
+              label="Keep me signed in"
+              hint="Turn off on shared or public computers."
+            />
             <button className="au-submit" type="submit" disabled={held}>
               {busy ? "Logging in…" : "Log in"}
             </button>

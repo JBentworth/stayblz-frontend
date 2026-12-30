@@ -6,6 +6,7 @@ import { useTheme } from "../../theme";
 import { useUpdates } from "../../components/updates/UpdatesContext";
 import type { User } from "../../types";
 import AccountHeader from "./AccountNav";
+import Switch from "../../components/ui/Switch";
 import MembershipCard from "../../registry/MembershipCard";
 import { useFeatures } from "../../features/flags";
 import { AlertHost } from "../../tv/tvAlerts";
@@ -57,38 +58,30 @@ export default function AccountPreferences() {
       <div className="acct-sections">
       <section className="panel account-profile acct-section" aria-labelledby="look-title">
         <h2 id="look-title">Appearance</h2>
-        <label className="acct-toggle">
-          <input type="checkbox" checked={theme === "dark"} onChange={toggleTheme} />
-          <span>
-            Dark mode
-            <small>Saved on this device. You can also switch by tapping the Stayblz logo.</small>
-          </span>
-        </label>
+        <Switch
+          checked={theme === "dark"}
+          onChange={() => toggleTheme()}
+          label="Dark mode"
+          hint="Saved on this device. You can also switch by tapping the Stayblz logo."
+        />
         <button type="button" className="btn acct-customize" onClick={() => setCustomizeOpen(true)}>
           Customize bottom bar
         </button>
       </section>
       <section className="panel account-profile acct-section" aria-labelledby="updates-title">
         <h2 id="updates-title">Updates</h2>
-        <label className="acct-toggle">
-          <input type="checkbox" checked={popupOn} onChange={(e) => void setPopup(e.target.checked)} />
-          <span>
-            Show a pop-up when there's a new post in Updates
-            <small>
-              Every post stays on the <Link to="/updates">Updates</Link> page.
-            </small>
-          </span>
-        </label>
-        <label className="acct-toggle">
-          <input type="checkbox" checked={marketing} onChange={(e) => void saveMarketing(e.target.checked)} />
-          <span>
-            Email me Stayblz news and updates
-            <small>
-              We don't send newsletters yet; this records your choice for when we do. Account emails (confirmation,
-              password reset) are always sent.
-            </small>
-          </span>
-        </label>
+        <Switch
+          checked={popupOn}
+          onChange={(next) => void setPopup(next)}
+          label="Show a pop-up when there's a new post in Updates"
+          hint="Every post stays on the Updates page."
+        />
+        <Switch
+          checked={marketing}
+          onChange={(next) => void saveMarketing(next)}
+          label="Email me Stayblz news and updates"
+          hint="We don't send newsletters yet; this records your choice for when we do. Account emails (confirmation, password reset) are always sent."
+        />
         <p className="nt-small">
           Racing, chat, and TV alerts are on <Link to="/account/notifications">Notifications</Link>.
         </p>

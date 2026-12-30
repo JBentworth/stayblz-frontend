@@ -184,7 +184,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
       <section className="fd-card gx-glass" aria-labelledby="fd-who">
         <div className="fd-card-head">
           <h2 id="fd-who">Who owes you</h2>
-          <Link to="/workspace/billing/invoices?status=overdue">Oldest first</Link>
+          <Link className="fd-oldest" to="/workspace/billing/invoices?status=overdue">Oldest first</Link>
         </div>
         {invoices == null && !listError ? <p role="status">Loading who owes you…</p> : null}
         {invoices && followUps.length === 0 ? (

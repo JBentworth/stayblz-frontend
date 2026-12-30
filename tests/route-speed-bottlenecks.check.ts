@@ -6,7 +6,7 @@ test("my horses does not preload every cover photo and keeps later cards lazy", 
   const page = readFileSync("src/pages/MyHorses.tsx", "utf8");
   const cover = readFileSync("src/components/community/horseCover.tsx", "utf8");
   assert.doesNotMatch(page, /preloadHorseCovers/);
-  assert.match(page, /eagerPhoto=\{index < 6\}/);
+  assert.match(page, /eagerPhoto=\{index < 8\}/);
   assert.match(page, /lazy\(\(\) => import\("\.\.\/components\/community\/HorseEditor"\)\)/);
   assert.match(cover, /loading=\{eager \? "eager" : "lazy"\}/);
   assert.match(cover, /decoding="async"/);

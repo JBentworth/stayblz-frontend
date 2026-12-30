@@ -475,6 +475,16 @@ export default function Profile() {
           </section>
 
           <section className="pf-next gx-glass">
+            <h2>Virtual Stayblz</h2>
+            <p>Track horses, save notes, and follow racing from one list.</p>
+            <div className="pf-next-actions">
+              <Link className="pf-btn" to="/my-racing">
+                Open Virtual Stayblz &amp; notes <Arrow />
+              </Link>
+            </div>
+          </section>
+
+          <section className="pf-next gx-glass">
             <h2>Racing records</h2>
             <p>View racing records, save notes, follow horses, and send private messages. You can also create a stable or join a team.</p>
             <div className="pf-next-actions">

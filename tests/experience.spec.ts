@@ -119,7 +119,7 @@ test.describe("pages that can't be shown", () => {
     await api(page, member);
     await page.goto("/account/preferences");
     await page.route("**/api/auth/preferences", (route) => route.abort("internetdisconnected"));
-    await page.getByRole("checkbox", { name: /Email me Stayblz news/ }).check();
+    await page.getByRole("switch", { name: /Email me Stayblz news/ }).click();
     await expect(page.getByRole("alert")).toContainText("We can't reach Stayblz right now");
     await expect(page.getByText(/Failed to fetch|TypeError|NetworkError/)).toHaveCount(0);
     await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz");
@@ -542,8 +542,8 @@ test.describe("sign-up, email links and sign-in", () => {
       return route.fulfill({ json: { user: member } });
     });
     await page.goto("/login");
-    await expect(page.getByRole("checkbox", { name: /Keep me signed in/ })).toBeChecked();
-    await page.getByRole("checkbox", { name: /Keep me signed in/ }).uncheck();
+    await expect(page.getByRole("switch", { name: /Keep me signed in/ })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("switch", { name: /Keep me signed in/ }).click();
     await page.getByLabel("Email", { exact: true }).fill("member@example.test");
     await page.getByLabel("Password", { exact: true }).fill("whatever-password");
     await page.getByRole("button", { name: "Log in", exact: true }).click();
@@ -592,7 +592,7 @@ test.describe("account area", () => {
     await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^Bio/ })).toBeVisible();
     await sections.getByRole("link", { name: "Preferences" }).click();
-    await expect(page.getByRole("checkbox", { name: /Dark mode/ })).toBeVisible();
+    await expect(page.getByRole("switch", { name: /Dark mode/ })).toBeVisible();
     await sections.getByRole("link", { name: "Security" }).click();
     await expect(page.getByRole("heading", { name: "Password" })).toBeVisible();
     await page.getByRole("button", { name: "Sign out of all devices" }).click();

@@ -80,11 +80,13 @@ export default function TurnOnTexting({
   role,
   status,
   onChanged,
+  compact = false,
 }: {
   stableId: string;
   role: string;
   status: SmsSelfServeStatus | null;
   onChanged: (next: SmsSelfServeStatus) => void;
+  compact?: boolean;
 }) {
   const location = useLocation();
   const [busy, setBusy] = useState(false);
@@ -120,10 +122,15 @@ export default function TurnOnTexting({
   }
 
   return (
-    <section className="sms-self gx-glass" aria-labelledby="sms-self-h">
+    <section className={`sms-self gx-glass${compact ? " is-compact" : ""}`} aria-labelledby="sms-self-h">
       <p className="sms-self-kicker">Texting</p>
       <h2 id="sms-self-h">Turn on texting</h2>
-      <p>{SMS_TEXTING_COPY}</p>
+      {!compact && <p>{SMS_TEXTING_COPY}</p>}
+      {compact && (
+        <p>
+          Text invoices from Stayblz numbers. Full details are in <Link to="/workspace/billing/settings">Settings</Link>.
+        </p>
+      )}
       {manager && !owner ? (
         <p>The owner needs to turn on texting.</p>
       ) : (

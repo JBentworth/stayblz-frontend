@@ -15,6 +15,7 @@ import PreferencesPanel from "../../components/my-racing/PreferencesPanel";
 import "../../notifications/notifications.css";
 import "../../alerts/alert-settings.css";
 import AccountHeader from "./AccountNav";
+import Switch from "../../components/ui/Switch";
 
 const message = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
@@ -101,26 +102,21 @@ export default function AccountNotifications() {
           <>
             <section className="panel account-profile acct-section" aria-labelledby="nt-main">
               <h2 id="nt-main">Account switch</h2>
-              <label className="acct-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.enabled}
-                  disabled={busy}
-                  onChange={(e) =>
-                    void (e.target.checked
-                      ? run(async () => {
-                          const answer = await n.enable();
-                          if (answer === "denied") setNotice("On for your account. Your browser blocked system notifications, so alerts only show while Stayblz is in front.");
-                          else setNotice("Notifications are on.");
-                        })
-                      : save({ enabled: false }))
-                  }
-                />
-                <span>
-                  Notify me
-                  <small>Your account's main switch. Off: no alerts anywhere, only the unread counts in the menu.</small>
-                </span>
-              </label>
+              <Switch
+                checked={settings.enabled}
+                disabled={busy}
+                onChange={(next) =>
+                  void (next
+                    ? run(async () => {
+                        const answer = await n.enable();
+                        if (answer === "denied") setNotice("On for your account. Your browser blocked system notifications, so alerts only show while Stayblz is in front.");
+                        else setNotice("Notifications are on.");
+                      })
+                    : save({ enabled: false }))
+                }
+                label="Notify me"
+                hint="Your account's main switch. Off: no alerts anywhere, only the unread counts in the menu."
+              />
             </section>
 
             <section className="panel account-profile acct-section" aria-labelledby="nt-device">
@@ -136,20 +132,15 @@ export default function AccountNotifications() {
                   </button>
                 )}
               </div>
-              <label className="acct-toggle">
-                <input
-                  type="checkbox"
-                  checked={pushState === "on"}
-                  disabled={busy || pushState === "unsupported" || pushState === "unavailable" || !settings.enabled}
-                  onChange={(e) => void run(() => n.setPush(e.target.checked), e.target.checked ? "Alerts when closed are on for this device." : "Off for this device.")}
-                />
-                <span>
-                  Alerts when Stayblz is closed
-                  <small>{pushText}</small>
-                </span>
-              </label>
+              <Switch
+                checked={pushState === "on"}
+                disabled={busy || pushState === "unsupported" || pushState === "unavailable" || !settings.enabled}
+                onChange={(next) => void run(() => n.setPush(next), next ? "Alerts when closed are on for this device." : "Off for this device.")}
+                label="Alerts when Stayblz is closed"
+                hint={pushText}
+              />
               <div className="nt-actions">
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={n.openSetup}>
+                <button type="button" className="btn btn-quiet" disabled={busy} onClick={n.openSetup}>
                   {n.deviceReady ? "Check this device" : "Set up this device"}
                 </button>
                 <button
@@ -175,61 +166,24 @@ export default function AccountNotifications() {
             {flags.tvAlerts && (
               <section className="panel account-profile acct-section" aria-labelledby="nt-tv">
                 <h2 id="nt-tv">Stayblz TV</h2>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={tvAlerts.enabled} onChange={(event) => void tvAlerts.setEnabled(event.target.checked)} />
-                  <span>
-                    TV alerts
-                    <small>Bells on Stayblz TV and horse pages. Turn this off to pause every TV alert.</small>
-                  </span>
-                </label>
+                <Switch
+                  checked={tvAlerts.enabled}
+                  onChange={(next) => void tvAlerts.setEnabled(next)}
+                  label="TV alerts"
+                  hint="Bells on Stayblz TV and horse pages. Turn this off to pause every TV alert."
+                />
               </section>
             )}
 
             <section className="panel account-profile acct-section" aria-labelledby="nt-chat">
               <h2 id="nt-chat">Stayblz Chat</h2>
               <fieldset className="nt-fieldset" disabled={!settings.enabled || busy}>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatMessages} onChange={(e) => void save({ chatMessages: e.target.checked })} />
-                  <span>
-                    New messages
-                    <small>From your chats and groups, and when someone adds you to a group. Muted chats stay quiet.</small>
-                  </span>
-                </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatMentions !== false} onChange={(e) => void save({ chatMentions: e.target.checked })} />
-                  <span>
-                    Mentions and replies
-                    <small>When someone writes @your name in a group, or replies to your message. These reach you even in muted chats.</small>
-                  </span>
-                </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatReactions !== false} onChange={(e) => void save({ chatReactions: e.target.checked })} />
-                  <span>
-                    Reactions
-                    <small>When someone reacts to one of your messages.</small>
-                  </span>
-                </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.chatRequests} onChange={(e) => void save({ chatRequests: e.target.checked })} />
-                  <span>
-                    Requests and friends
-                    <small>Message requests from people you aren't friends with, friend requests, and when someone accepts yours.</small>
-                  </span>
-                </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.previews} onChange={(e) => void save({ previews: e.target.checked })} />
-                  <span>
-                    Show message text
-                    <small>Off: alerts just say "New message", handy on a shared screen or a locked phone.</small>
-                  </span>
-                </label>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.sound} onChange={(e) => void save({ sound: e.target.checked })} />
-                  <span>
-                    Play a sound
-                    <small>Your device's notification sound (a soft chime inside Stayblz where the browser can't show notifications).</small>
-                  </span>
-                </label>
+                <Switch checked={settings.chatMessages} onChange={(next) => void save({ chatMessages: next })} label="New messages" hint="From your chats and groups, and when someone adds you to a group. Muted chats stay quiet." />
+                <Switch checked={settings.chatMentions !== false} onChange={(next) => void save({ chatMentions: next })} label="Mentions and replies" hint="When someone writes @your name in a group, or replies to your message. These reach you even in muted chats." />
+                <Switch checked={settings.chatReactions !== false} onChange={(next) => void save({ chatReactions: next })} label="Reactions" hint="When someone reacts to one of your messages." />
+                <Switch checked={settings.chatRequests} onChange={(next) => void save({ chatRequests: next })} label="Requests and friends" hint="Message requests from people you aren't friends with, friend requests, and when someone accepts yours." />
+                <Switch checked={settings.previews} onChange={(next) => void save({ previews: next })} label="Show message text" hint='Off: alerts just say "New message", handy on a shared screen or a locked phone.' />
+                <Switch checked={settings.sound} onChange={(next) => void save({ sound: next })} label="Play a sound" hint="Your device's notification sound (a soft chime inside Stayblz where the browser can't show notifications)." />
               </fieldset>
               <p className="nt-small">
                 To mute one chat, use its ⋯ menu in <Link to="/messages">Stayblz Chat</Link> (for 15 minutes up to "until I turn it back on").
@@ -239,17 +193,12 @@ export default function AccountNotifications() {
             <section className="panel account-profile acct-section" aria-labelledby="nt-paddock">
               <h2 id="nt-paddock">Stayblz Paddock</h2>
               <fieldset className="nt-fieldset" disabled={busy}>
-                <label className="acct-toggle">
-                  <input type="checkbox" checked={settings.paddockCalls} onChange={(e) => void save({ paddockCalls: e.target.checked })} />
-                  <span>
-                    Calls and meetings
-                    <small>
-                      Ring me when someone calls me, and tell me about missed calls, invitations and meetings I'm invited to starting.
-                      While Stayblz is open, calls ring on screen even with notifications off; in the background they need
-                      notifications on. Missed calls and invitations always stay in the bell.
-                    </small>
-                  </span>
-                </label>
+                <Switch
+                  checked={settings.paddockCalls}
+                  onChange={(next) => void save({ paddockCalls: next })}
+                  label="Calls and meetings"
+                  hint="Ring me when someone calls me, and tell me about missed calls, invitations and meetings I'm invited to starting. While Stayblz is open, calls ring on screen even with notifications off; in the background they need notifications on. Missed calls and invitations always stay in the bell."
+                />
               </fieldset>
             </section>
 

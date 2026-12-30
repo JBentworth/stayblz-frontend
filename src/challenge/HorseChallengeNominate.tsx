@@ -89,7 +89,7 @@ export default function HorseChallengeNominate({
       });
   const loginTo = `/login?returnTo=${encodeURIComponent(nominateTo)}`;
   const cardClass = publicPage ? "hc-nominate ph-card gx-glass" : "hc-nominate cm-card gx-glass";
-  const primaryClass = publicPage ? "ph-cta" : "cm-btn cm-btn-primary";
+  const primaryClass = publicPage ? "ph-cta" : "cm-btn";
 
   if (compact) {
     if (status === "ready") {

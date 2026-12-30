@@ -209,7 +209,7 @@ export default function ChatSidebar({
                 </button>
               ))}
               <button type="button" className="mx-filter-add" aria-label="New folder" title="New folder" onClick={() => onNewFolder()}>
-                <PlusIcon size={14} />
+                New folder
               </button>
             </div>
           </div>

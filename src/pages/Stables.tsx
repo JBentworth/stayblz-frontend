@@ -277,7 +277,7 @@ export default function Stables() {
                 maxLength={64}
               />
             </label>
-            <button className="ws-button" disabled={busy || !token.trim()}>
+            <button className="ws-button ws-button-quiet" disabled={busy || !token.trim()}>
               Accept invitation
             </button>
           </form>

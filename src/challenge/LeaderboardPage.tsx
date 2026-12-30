@@ -689,7 +689,6 @@ export default function LeaderboardPage() {
                 Refresh
               </button>
             </div>
-            {challengeUsesMock() ? <p className="sq-mock-pill">Mock live data</p> : null}
             <ChallengeSubnav />
             <p className="sq-split-callout">80% Owner · 10% Breeder · 10% Stallion Farm</p>
             <div className="sq-hero-cta">

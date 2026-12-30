@@ -9,6 +9,7 @@ import { api, apiRaw } from "../../../api";
 import { useWorkspace } from "../../../workspace";
 import GlassSelect from "../../stallions/GlassSelect";
 import "./bank.css";
+import { fmtDate } from "../../../appTime";
 
 type Category = { id: string; label: string; kind: "income" | "expense" };
 type Account = { id: string; item_id: string; name: string; mask: string; subtype: string; current_cents: number | null; available_cents: number | null };
@@ -264,7 +265,7 @@ export default function BankProfit() {
                 <li key={account.id}>
                   <strong>{account.name || "Account"}{account.mask ? ` · ${account.mask}` : ""}</strong>
                   <span>{account.current_cents == null ? "Balance not published" : money(account.current_cents)}</span>
-                  <span>{item?.last_synced_at ? `Synced ${item.last_synced_at.slice(0, 16).replace("T", " ")}` : "Not synced yet"}</span>
+                  <span>{item?.last_synced_at ? `Synced ${fmtDate(item.last_synced_at)}` : "Not synced yet"}</span>
                   <button type="button" className="btn btn-quiet" onClick={() => void stableApi.post("/api/workspace/billing/bank/sync", {}).then(() => Promise.all([loadAccounts(), loadTxns(), loadProfit()]))}>Refresh</button>
                   {item ? <button type="button" className="btn btn-quiet" onClick={() => void api.delete(`/api/workspace/billing/bank/items/${item.id}`, { headers }).then(loadAccounts)}>Unlink</button> : null}
                 </li>

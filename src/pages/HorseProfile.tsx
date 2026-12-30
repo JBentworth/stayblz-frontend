@@ -137,8 +137,8 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
       .horsePosts(id)
       .then((r) => {
         if (!live) return;
-        setPosts(r.posts);
-        setNext(r.next);
+        setPosts(Array.isArray(r.posts) ? r.posts : []);
+        setNext(r.next ?? null);
       })
       .catch(() => live && setPosts([]));
     return () => {

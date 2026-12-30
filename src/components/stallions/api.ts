@@ -90,7 +90,10 @@ export interface BreedingRequestResult {
 export const stallionsApi = {
   search: (query: string, signal?: AbortSignal) => api.get<SearchResult>(`${PUBLIC}${query ? `?${query}` : ""}`, { signal }),
   profile: (id: string, opts: { view?: boolean; signal?: AbortSignal } = {}) =>
-    api.get<{ stallion: StallionProfile }>(`${PUBLIC}/${id}${opts.view ? "?view=1" : ""}`, { signal: opts.signal }).then((d) => d.stallion),
+    api.get<{ stallion: StallionProfile }>(`${PUBLIC}/${id}${opts.view ? "?view=1" : ""}`, { signal: opts.signal }).then((d) => {
+      if (!d?.stallion) throw new Error("This stallion isn't available.");
+      return d.stallion;
+    }),
   compare: (ids: string[], signal?: AbortSignal) =>
     api.get<{ stallions: StallionProfile[] }>(`${PUBLIC}/compare?ids=${ids.map(encodeURIComponent).join(",")}`, { signal }).then((d) => d.stallions ?? []),
   lookup: (q: string, sex: "female" | "male" | "" = "", signal?: AbortSignal) =>

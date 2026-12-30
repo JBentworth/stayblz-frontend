@@ -3,16 +3,16 @@
   flex-wrap: nowrap;
   gap: 4px 20px;
   border-bottom: 1px solid var(--ws-line);
-  margin: 0 0 26px;
+  margin: 0 0 16px;
   overflow-x: auto;
   scrollbar-width: thin;
 }
-.section-nav.has-more {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+.section-nav.has-more,
+.section-nav.has-start {
+  scrollbar-width: none;
 }
 @media (max-width: 900px) {
-  .section-nav { padding-right: 28px; }
+  .section-nav { padding-right: 36px; }
 }
 .section-nav a {
   flex: none;

@@ -236,7 +236,7 @@ test("groups: a bugs-only group with lists, tasks filed in a list, grouped and c
   const rail = page.getByRole("navigation", { name: "Groups" });
 
   // A group that only takes bugs, with two lists.
-  await rail.getByRole("button", { name: "+ New group" }).click();
+  await rail.getByRole("button", { name: "New group" }).click();
   let dialog = page.getByRole("dialog", { name: "New group" });
   await dialog.getByLabel("Name").fill("Stayblz bugs");
   await dialog.getByLabel("Takes").selectOption({ label: "Only bugs" });

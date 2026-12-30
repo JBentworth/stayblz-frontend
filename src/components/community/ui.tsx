@@ -215,6 +215,8 @@ export function HorseCard({
   profileTo,
   trainer,
   eagerPhoto = false,
+  footer,
+  layout = "card",
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
@@ -227,6 +229,8 @@ export function HorseCard({
   trainer?: HorseCardTrainer;
   /** First cards on a page load their cover immediately; later cards stay lazy. */
   eagerPhoto?: boolean;
+  footer?: ReactNode;
+  layout?: "card" | "list";
 }) {
   const flags = useFeatures();
   const careerOn = horseCareerSummaryOn(flags);
@@ -243,7 +247,7 @@ export function HorseCard({
   const href = profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
   return (
-    <article className="cm-horse gx-glass">
+    <article className={`cm-horse gx-glass${layout === "list" ? " is-list" : ""}${picture ? "" : " is-nophoto"}`}>
       <Link to={href} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
         {picture ? (
           <HorseCover src={picture} eager={eagerPhoto} />
@@ -314,6 +318,7 @@ export function HorseCard({
             <div><dt>Earnings</dt><dd className={!careerOn && horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{careerOn ? labels.earnings : money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
           </dl>
         )}
+        {footer ? <div className="cm-horse-footer">{footer}</div> : null}
       </div>
     </article>
   );

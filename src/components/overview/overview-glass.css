@@ -11,6 +11,9 @@
   min-width: 0;
   color: var(--gx-text);
 }
+@media (max-width: 900px) {
+  .gd-start:not(.is-collapsed) .gd-start-steps { max-height: 220px; overflow: auto; }
+}
 .gx-shell.is-ux-polish .gd,
 .gx-shell.is-ux-polish .as-page,
 .gx-shell.is-ux-polish .nt-settings {

@@ -36,6 +36,10 @@
   background: transparent;
   font-variant-numeric: tabular-nums;
 }
+@media (max-width: 900px) {
+  .sq-page { padding: 16px 12px calc(var(--gx-tabbar-space, 86px) + 24px); }
+  .sq-hero-cta { padding-right: 62px; }
+}
 
 .sq-hero {
   padding: 8px 4px 4px;
@@ -76,16 +80,23 @@
 
 .sq-subnav {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 6px;
   margin: 0 0 14px;
   padding: 4px;
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   border-radius: 999px;
   border: 1px solid var(--sq-line);
   background: var(--sq-field);
+}
+.sq-subnav::-webkit-scrollbar { display: none; }
+.sq-subnav {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 
 .sq-subnav a {
@@ -1721,7 +1732,7 @@ a.sq-choice {
     width: 100%;
   }
   .sq-subnav a {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
   }
   .sq-industry ul {
     grid-template-columns: 1fr 1fr;

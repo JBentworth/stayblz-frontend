@@ -114,11 +114,6 @@ export default function StallionsNav({
             Admin
           </NavLink>
         )}
-        {!signedIn && (
-          <Link to="/signup" className="st-tab st-tab-cta">
-            List your stallion
-          </Link>
-        )}
       </nav>
     </header>
   );

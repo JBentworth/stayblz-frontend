@@ -108,7 +108,7 @@ test("Continue with Google posts the ID token and lands on returnTo", async ({ p
     await route.fulfill({ json: { user, created: false, googleLinked: true } });
   });
   await page.goto("/login?returnTo=/account");
-  await page.getByRole("checkbox", { name: /Keep me signed in/ }).uncheck();
+  await page.getByRole("switch", { name: /Keep me signed in/ }).click();
   await page.getByRole("button", { name: "Continue with Google" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
   expect(body).toMatchObject({ idToken: "test-id-token", remember: false });

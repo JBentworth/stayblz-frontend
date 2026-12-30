@@ -36,6 +36,8 @@
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding-bottom: 2px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 .rp-tabs::-webkit-scrollbar { display: none; }
 .rp-tab { flex: 0 0 auto; white-space: nowrap; min-height: 40px; padding: 0 12px; }

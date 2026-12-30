@@ -508,7 +508,12 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   .sd-ff-days .cm-select input { width: 100%; padding: 0 2px; font-size: 0.8rem; }
   .sd-ff-days > button { grid-column: 1 / -1; }
   .sd-ff-filter { flex: 1 1 100%; flex-direction: column; align-items: stretch; gap: 4px; }
-  .sd-ff-filter .cm-seg { display: flex; }
+  .sd-ff-filter .cm-seg {
+    display: flex;
+    overflow-x: auto;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
   .sd-ff-filter .cm-seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
 }
 

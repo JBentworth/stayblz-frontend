@@ -107,7 +107,7 @@ test("Collections shows aging, a mocked reminder, and autopilot", async ({ page 
   await show("Review before sending");
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-draft-390.png" });
   await show("Autopilot");
-  await expect(page.getByRole("button", { name: "Autopilot off" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Autopilot off" })).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/collections-autopilot-390.png" });
 });
 

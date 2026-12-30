@@ -268,6 +268,7 @@ export default function StableInvoiceDetail({ id, merchant, merchantKnown = merc
       )}
       {selfServe && invoice.status === "open" && textingNumber.ready && !textingIsOn(textingNumber.status) && (role === "owner" || role === "manager") && (
         <TurnOnTexting
+          compact
           stableId={billing.stableId}
           role={role ?? "member"}
           status={textingNumber.status}

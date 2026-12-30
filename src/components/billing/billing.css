@@ -1128,6 +1128,7 @@
   flex-basis: 100%;
   margin: 0;
 }
+.bl-page.is-invoice-detail .section-nav { display: none; }
 .bl-page.is-invoice-detail .bl-head h1,
 .bl-page.is-compact-head .bl-head h1 {
   font-size: clamp(22px, 4vw, 28px);
@@ -1659,6 +1660,17 @@ details.bl-card summary {
 }
 .col-field { display: grid; gap: 4px; }
 .col-empty { margin: 0; }
+.col-checks { display: grid; gap: 8px; }
+.col-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--gx-text);
+  font-weight: 650;
+}
+.col-check input { width: 20px; height: 20px; accent-color: var(--gx-accent); }
 .col-answer { margin: 0; white-space: pre-wrap; }
 
 /* Barn office: one gradient action, glass seconds, slate labels. No flat green. */
@@ -2100,6 +2112,10 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     justify-content: center;
   }
 }
+@media (max-width: 900px) {
+  .bl-page { padding-bottom: calc(var(--gx-tabbar-space, 86px) + 12px); overflow-x: clip; }
+  .bl-table-wrap { max-width: 100%; }
+}
 @media (max-width: 640px) {
   .bl-page.is-invoice-detail,
   .bl-page.is-compact-head {
@@ -2109,7 +2125,9 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   .bl-page.is-compact-head .bl-head {
     align-items: center;
   }
-  .bl-page.is-invoice-detail .section-nav,
+  .bl-page.is-invoice-detail .section-nav {
+    display: none;
+  }
   .bl-page.is-compact-head .section-nav {
     margin-bottom: 0;
   }
@@ -2137,8 +2155,12 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     padding-bottom: 72px;
   }
   .bl-page.is-invoice-detail .bl-invoice-actions {
-    padding-right: 44px;
+    padding-right: 0;
     gap: 6px;
+    max-width: 100%;
+  }
+  .bl-page.is-invoice-detail .bl-invoice-actions .btn {
+    max-width: 100%;
   }
   .bl-page.is-invoice-detail .bl-invoice-head {
     gap: 8px;

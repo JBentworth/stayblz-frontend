@@ -30,7 +30,7 @@ test("my horses starts cover photos as soon as the list resolves", () => {
   const page = readFileSync("src/pages/MyHorses.tsx", "utf8");
   const cover = readFileSync("src/components/community/horseCover.tsx", "utf8");
   assert.doesNotMatch(page, /preloadHorseCovers/);
-  assert.match(page, /eagerPhoto=\{index < 6\}/);
+  assert.match(page, /eagerPhoto=\{index < 8\}/);
   assert.match(page, /void caringPromise\.then/);
   assert.equal(page.includes("await Promise.all([horsesPromise, caringPromise])"), false);
   assert.match(cover, /loading=\{eager \? "eager" : "lazy"\}/);
