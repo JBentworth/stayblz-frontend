@@ -105,6 +105,21 @@ export interface Payment {
   stableName?: string | null;
   client?: string;
   kind?: string;
+  /** Present after the payouts backend sends a fee split. Missing on an older API. */
+  breakdown?: {
+    invoiceAmount: number;
+    cardFeePaid: number;
+    processingFee: number | null;
+    stayblzFee: number | null;
+    combinedFee: number | null;
+    barnKeeps: number;
+    refunded: number;
+    disputed: number;
+    remaining: number;
+    splitKnown: boolean;
+  } | null;
+  payoutStatus?: "pending" | "available" | "paid_out" | "offline" | "refunded" | "disputed";
+  availableOn?: string | null;
 }
 export interface Refund {
   id: string;
@@ -153,12 +168,27 @@ export interface Invoice {
   /** True when this invoice is not a test invoice. Missing means the page uses `test`. */
   livemode?: boolean;
   createdAt: string;
+  /** Exact timestamp from GET. Sent back unchanged when editing a sent invoice. */
+  updatedAt?: string;
+  /** Present when the backend can say whether a sent invoice may be edited. Missing on older backends. */
+  canEdit?: boolean;
+  editBlockedReason?: string | null;
   lines?: InvoiceLine[];
   payments?: Payment[];
   refunds?: Refund[];
   payToken?: string | null;
   autopay?: boolean;
   events?: { event: string; at: string; detail: Record<string, unknown> }[];
+  /** Present when the barn email API is on. Missing means an older backend: hide the new email actions. */
+  emailActions?: {
+    sendDraft: boolean;
+    emailInvoice: boolean;
+    sendReminder: boolean;
+    resendReceipt: boolean;
+    emailOnFile: boolean;
+  };
+  /** Address the barn email API will use. Null means none. Missing means fall back to billTo, then the client. */
+  recipient?: string | null;
 }
 export interface Overview {
   settings: { mode: "test" | "live"; enforcePaywalls: boolean };
@@ -271,9 +301,28 @@ export const invoiceStatusLabel = (i: Pick<Invoice, "status" | "dueOn" | "inFlig
 /** Test unless this invoice's own livemode or test flag says it is real. A missing flag stays test. */
 export const isTestInvoice = (i: Pick<Invoice, "test" | "livemode">) => (typeof i.livemode === "boolean" ? !i.livemode : i.test !== false);
 export const invoiceModeLabel = (i: Pick<Invoice, "test" | "livemode">) => (isTestInvoice(i) ? "Test" : "Live");
-/** Hover text for the Test / Live pill, so a trainer can tell test money from a real payment. */
+/** Hover text for the Test pill, so a trainer can tell test money from a real payment. */
 export const invoiceModeHint = (i: Pick<Invoice, "test" | "livemode">) =>
   isTestInvoice(i) ? "Test money. No real payment." : "Real payment, not a test.";
+const dayOf = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
+/** A date written in the invoice memo, such as a carried-over QuickBooks invoice date. */
+export function memoOriginalDay(memo: string | null | undefined) {
+  if (!memo) return "";
+  const iso = memo.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (iso) return iso[1];
+  const us = memo.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2}|\d{2})\b/);
+  if (!us) return "";
+  const year = us[3].length === 2 ? `20${us[3]}` : us[3];
+  return `${year}-${us[1].padStart(2, "0")}-${us[2].padStart(2, "0")}`;
+}
+/** Issued date to show. A carried-over bill whose due date is before the import day uses the memo date, or hides Issued. */
+export function invoiceIssuedShown(invoice: Pick<Invoice, "issuedAt" | "dueOn" | "memo">) {
+  const issued = dayOf(invoice.issuedAt);
+  if (!issued) return null;
+  if (invoice.dueOn && invoice.dueOn < issued) return memoOriginalDay(invoice.memo) || null;
+  return invoice.issuedAt;
+}
+export const invoiceHasHorse = (lines: Invoice["lines"]) => (lines ?? []).some((line) => !!(line.horseName ?? "").trim());
 /** The small print on a test invoice or receipt (isTestInvoice), on the page and in the PDF. Real ones have none. */
 export const testNote = (i: Pick<Invoice, "status">) => `Test mode: this ${i.status === "paid" ? "receipt" : "invoice"} is from Stayblz's billing test. No real money moved.`;
 export const subStatusLabel = (s: Subscription) => {

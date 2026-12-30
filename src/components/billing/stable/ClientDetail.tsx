@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useConfirm } from "../../ui/Confirm";
-import { categoryLabel, dateText, invoiceStatusLabel, money, percent } from "../billingApi";
+import { categoryLabel, dateText, invoiceStatusLabel, money, percent, type Invoice } from "../billingApi";
 import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
+import { horsesOnClientPage, invoicesNeedLines } from "./invoiceClient";
 import { useStableBilling } from "./stableBillingApi";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
@@ -25,9 +26,36 @@ export default function ClientDetail({ id }: { id: string }) {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const page = useLoad(() => billing.client(id), [billing, id]);
+  const [invoiceLines, setInvoiceLines] = useState<Record<string, Invoice["lines"]>>({});
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const invoices = page.data?.invoices ?? [];
+    if (!invoicesNeedLines(invoices)) return;
+    let cancelled = false;
+    void Promise.all(
+      invoices
+        .filter((invoice) => invoice.lines == null)
+        .map((invoice) =>
+          billing
+            .invoice(invoice.id)
+            .then((body) => [invoice.id, body.invoice.lines ?? []] as const)
+            .catch(() => [invoice.id, [] as NonNullable<Invoice["lines"]>] as const),
+        ),
+    ).then((rows) => {
+      if (cancelled) return;
+      setInvoiceLines((current) => {
+        const next = { ...current };
+        for (const [invoiceId, lines] of rows) next[invoiceId] = lines;
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [billing, page.data]);
 
   if (page.error && !page.data)
     return (
@@ -47,6 +75,8 @@ export default function ClientDetail({ id }: { id: string }) {
   const { client, horses, invoices, charges, totals } = page.data;
   const waiting = charges.reduce((n, c) => n + c.amount, 0);
   const issuedCount = invoices.filter((i) => i.status !== "draft" && i.status !== "void").length;
+  const invoicesWithLines = invoices.map((invoice) => ({ ...invoice, lines: invoice.lines ?? invoiceLines[invoice.id] }));
+  const clientHorses = horsesOnClientPage(horses, invoicesWithLines);
 
   return (
     <>
@@ -64,27 +94,6 @@ export default function ClientDetail({ id }: { id: string }) {
             </Link>
             <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
               Edit
-            </button>
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: client.archived ? `Bring back ${client.name}?` : `Archive ${client.name}?`,
-                  message: client.archived ? undefined : "They're hidden from lists and new bills. Their invoices and history stay.",
-                  confirmLabel: client.archived ? "Bring back" : "Archive",
-                });
-                if (!ok) return;
-                try {
-                  await billing.archiveClient(client.id, !client.archived);
-                  if (client.archived) void page.reload();
-                  else navigate("/workspace/billing/clients");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "That didn't work.");
-                }
-              }}
-            >
-              {client.archived ? "Bring back" : "Archive"}
             </button>
           </div>
         </div>
@@ -156,27 +165,27 @@ export default function ClientDetail({ id }: { id: string }) {
 
       <section className="bl-stats" aria-label="Account">
         <div className={`bl-stat${totals.overdue ? " is-warn" : ""}`}>
-          <span>Owes now</span>
+          <span>Still owes</span>
           <strong>{money(totals.owed)}</strong>
           <small>{totals.overdue ? `${money(totals.overdue)} overdue` : "Nothing overdue"}</small>
         </div>
         <div className="bl-stat">
-          <span>Paid to date</span>
+          <span>Paid so far</span>
           <strong>{money(totals.paid)}</strong>
           <small>{totals.lastPaidAt ? `Last paid ${dateText(totals.lastPaidAt)}` : "No payments yet"}</small>
         </div>
         <div className="bl-stat">
-          <span>Billed to date</span>
+          <span>Billed so far</span>
           <strong>{money(totals.billed)}</strong>
           <small>
             {issuedCount} invoice{issuedCount === 1 ? "" : "s"}
           </small>
         </div>
         <div className="bl-stat">
-          <span>Waiting to be billed</span>
+          <span>Not billed yet</span>
           <strong>{money(waiting)}</strong>
           <small>
-            {charges.length} charge{charges.length === 1 ? "" : "s"} for this client
+            {charges.length} charge{charges.length === 1 ? "" : "s"} waiting
           </small>
         </div>
       </section>
@@ -225,27 +234,27 @@ export default function ClientDetail({ id }: { id: string }) {
         <div className="bl-page">
           <section className="bl-card gx-glass" aria-labelledby="sb-client-horses-h">
             <h2 id="sb-client-horses-h">Horses</h2>
-            {horses.length === 0 ? (
+            {clientHorses.length === 0 ? (
               <p className="bl-muted">
-                Not an owner of any horse here. Add horses in <Link to="/inventory?new=1">Inventory</Link>, then set owners in <Link to="/workspace/billing/clients">Clients</Link>.
+                No horses for this client yet. Add a horse on <Link to="/inventory?new=1">Horses</Link>, then choose who pays on <Link to="/workspace/billing/clients">Clients</Link>.
               </p>
             ) : (
               <ul className="bl-list">
-                {horses.map((h) => (
+                {clientHorses.map((h) => (
                   <li key={h.horseId}>
                     <span className="bl-list-main">
                       <strong>{h.name}</strong>
                     </span>
-                    <span className="bl-amount">{percent(h.shareBps)} share</span>
+                    <span className="bl-amount">{h.shareBps != null ? `${percent(h.shareBps)} share` : "Billed on an invoice"}</span>
                   </li>
                 ))}
               </ul>
             )}
           </section>
           <section className="bl-card gx-glass" aria-labelledby="sb-client-charges-h">
-            <h2 id="sb-client-charges-h">Charges waiting</h2>
+            <h2 id="sb-client-charges-h">Charges not billed yet</h2>
             {charges.length === 0 ? (
-              <p className="bl-muted">None billed straight to this client. Horse charges are split at Bill owners.</p>
+              <p className="bl-muted">No charges waiting for this client.</p>
             ) : (
               <ul className="bl-list">
                 {charges.map((c) => (
@@ -267,6 +276,88 @@ export default function ClientDetail({ id }: { id: string }) {
           </section>
         </div>
       </div>
+      {flags.sms && (
+        <section className="bl-card gx-glass" aria-labelledby="sb-sms-h">
+          <div className="bl-card-head">
+            <h2 id="sb-sms-h">Text client {texts.data?.optedOut && <span className="bl-pill">Opted out</span>}</h2>
+          </div>
+          <SmsNotice />
+          <PaidFeatureRecord feature={texting.feature} />
+          {!client.phone && <p>Add a phone number before texting this client.</p>}
+          {texts.data?.optedOut && <p>This client replied STOP to this barn's number. Texts stay off until they reply START.</p>}
+          <SmsPayLink show={needPay} />
+          <form
+            className="bl-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!text.trim() || texts.data?.optedOut) return;
+              void (async () => {
+                const ok = await confirm({
+                  title: `Send this text to ${client.name}?`,
+                  message: "The text goes to their phone now.",
+                  confirmLabel: "Send text",
+                });
+                if (!ok) return;
+                setSending(true);
+                setNeedPay(false);
+                setError("");
+                try {
+                  if (!(await texting.ensure())) return;
+                  await billing.sendClientSms(client.id, text.trim());
+                  setText("");
+                  setNotice("Text sent.");
+                  void texts.reload();
+                } catch (caught) {
+                  if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);
+                  setError(caught instanceof Error ? caught.message : "The text could not be sent.");
+                } finally {
+                  setSending(false);
+                }
+              })();
+            }}
+          >
+            <label className="bl-field">
+              <span>Message</span>
+              <textarea value={text} onChange={(event) => setText(event.target.value)} rows={3} />
+            </label>
+            <button type="submit" className="btn btn-primary" disabled={sending || !client.phone || texts.data?.optedOut || !text.trim()}>
+              {sending ? "Sending…" : "Send text"}
+            </button>
+          </form>
+          {texts.data && texts.data.messages.length > 0 && (
+            <ul className="bl-list">
+              {texts.data.messages.map((row) => (
+                <li key={row.id}>
+                  <strong>{row.direction === "inbound" ? "Them" : "You"}</strong> {row.body}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <p className="bl-client-archive">
+        <button
+          type="button"
+          className="bl-link"
+          onClick={async () => {
+            const ok = await confirm({
+              title: client.archived ? `Bring back ${client.name}?` : `Archive ${client.name}?`,
+              message: client.archived ? undefined : "They'll be hidden from lists and new bills. Their invoices and history stay.",
+              confirmLabel: client.archived ? "Bring back" : "Archive",
+            });
+            if (!ok) return;
+            try {
+              await billing.archiveClient(client.id, !client.archived);
+              if (client.archived) void page.reload();
+              else navigate("/workspace/billing/clients");
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "That didn't work.");
+            }
+          }}
+        >
+          {client.archived ? "Bring back" : "Archive"}
+        </button>
+      </p>
       {editing && (
         <ClientDialog
           client={client}

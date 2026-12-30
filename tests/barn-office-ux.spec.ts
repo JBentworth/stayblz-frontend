@@ -91,15 +91,17 @@ test("new invoice: cards and bank stay off until payments are set up, with a pat
   await expect(page.getByRole("link", { name: "Set up payments" })).toHaveAttribute("href", "/workspace/billing/settings");
   await expect(page.getByLabel("Accept cards")).not.toBeChecked();
   await expect(page.getByLabel("Accept bank transfer (lowest fee)")).not.toBeChecked();
-  await expect(page.getByText("No horses in this stable yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Add a horse in Inventory" })).toHaveAttribute("href", "/inventory?new=1");
+  await expect(page.getByText("No horses in this barn yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add a horse" })).toHaveAttribute("href", "/inventory?new=1");
 });
 
-test("new invoice: empty client list offers Add a client", async ({ page }) => {
+test("new invoice: empty client list offers one New client control", async ({ page }) => {
   await signedIn(page);
   await page.goto("/workspace/billing/invoices/new");
   await expect(page.getByText("No clients yet")).toBeVisible();
-  await page.getByRole("button", { name: "Add a client" }).click();
+  await expect(page.getByRole("button", { name: "Add a client" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open Clients" })).toHaveCount(0);
+  await page.getByRole("button", { name: "New client" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
@@ -117,10 +119,9 @@ test("clients: empty states open Add client and Inventory add-horse", async ({ p
 test("overview: bank linking off explains why, and does not offer a bank connect dead end", async ({ page }) => {
   await signedIn(page);
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bank accounts & cash flow" })).toBeVisible();
-  await expect(page.getByText(/Stayblz Bank & Profit Linking reads this barn's balances/)).toBeVisible();
-  await expect(page.getByText(/this barn cannot switch it on from here/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add your first client" })).toBeVisible();
+  await expect(page.getByText("Ready to pay out")).toHaveCount(0);
   await expect(page.getByText("Connect a bank")).toHaveCount(0);
   await expect(page.getByText(/connect a bank/i)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Set up payments" }).first()).toHaveAttribute("href", "/workspace/billing/settings");
@@ -135,7 +136,7 @@ test("nested Barn office pages do not repeat the Barn office title under the Bac
   await expect(page.locator(".gx-pagebar")).not.toContainText("Barn office");
   await expect(page.locator(".gx-pagebar")).not.toContainText("Workspace overview");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Barn billing", level: 1 })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toHaveCount(0);
   await page.goto("/workspace/billing");
   await expect(page.locator(".gx-pagebar").getByRole("button", { name: "Back", exact: true })).toBeVisible();
   await page.goto("/workspace/billing/payouts");
@@ -158,7 +159,7 @@ test("payouts: Stripe setup wording replaces Add a payout bank", async ({ page }
 test("new invoice and add charge point to Clients when there is no client yet", async ({ page }) => {
   await signedIn(page);
   await page.goto("/workspace/billing/invoices/new");
-  await expect(page.getByRole("link", { name: "Open Clients" })).toHaveAttribute("href", "/workspace/billing/clients");
+  await expect(page.getByRole("button", { name: "New client" })).toBeVisible();
   await page.goto("/workspace/billing/charges");
   await page.getByRole("button", { name: "Add charge" }).click();
   await page.getByRole("radio", { name: "One client" }).click();

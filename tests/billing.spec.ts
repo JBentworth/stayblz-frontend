@@ -290,7 +290,7 @@ test("Barn office: members are told it's for owners and managers; a manager sees
   });
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Billing sections" })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole("heading", { name: "Barn billing", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
   // Clients is the second tab, right after Overview (user, 2026-12-01).
   await expect(page.getByRole("navigation", { name: "Billing sections" }).getByRole("link")).toHaveText([
     "Overview",
@@ -300,8 +300,9 @@ test("Barn office: members are told it's for owners and managers; a manager sees
     "Payouts",
     "Settings",
   ]);
-  await expect(page.getByText("$1,105.43")).toBeVisible();
-  await expect(page.getByText(/1 overdue \(\$593\.00\)/)).toBeVisible();
+  await expect(page.getByText("$593.00").first()).toBeVisible();
+  await expect(page.getByText(/1 overdue invoice/)).toBeVisible();
+  await page.getByText("Money in, profit, and bank").click();
   await expect(page.getByRole("heading", { name: "Net profit" })).toBeVisible();
 });
 
@@ -341,7 +342,8 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
     },
   });
   await page.goto("/workspace/billing/invoices/new");
-  await page.getByLabel("Bill to").selectOption("c1");
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Eve Evans" }).click();
   await page.getByLabel("Description").fill("Day rate, December");
   await page.getByLabel("Qty").fill("31");
   await page.getByLabel("Price ($)").fill("95.50");

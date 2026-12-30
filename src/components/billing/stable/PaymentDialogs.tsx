@@ -5,37 +5,39 @@ import CardFields, { emptyCard, type FieldsHandle } from "../CardFields";
 import { cardPayload } from "../TestCardFields";
 import { testTag, useProcessor } from "../processor/processor";
 import TestModeNotice from "../TestModeNotice";
-import { centsToInput, methodLabel, money, newKey, offlineLabel, parseDollars, percent, unknownOutcome, type Invoice, type Payment } from "../billingApi";
+import { centsToInput, clientCardFee, methodLabel, money, newKey, offlineLabel, parseDollars, unknownOutcome, type Invoice, type Payment } from "../billingApi";
 import CardFeeLines from "../CardFeeLines";
 import { feeAcceptance, feeQuoteActive, requestPayQuote, type PayQuote } from "../cardFeeQuote";
-import { useStableBilling, type Rate } from "./stableBillingApi";
+import { useStableBilling } from "./stableBillingApi";
 import { useConfirm } from "../../ui/Confirm";
+import { ApiError } from "../../../api";
 
-const feeOf = (r: Rate | undefined, amount: number) => {
-  if (!r) return 0;
-  let v = Math.floor((amount * r.bps + 5000) / 10000) + r.fixed;
-  if (r.cap) v = Math.min(v, r.cap);
-  return Math.max(0, Math.min(v, amount));
-};
+const INVOICE_CHANGED_PAY = "This invoice changed. The new total is shown. Check it and try again.";
 
 /** Take a payment for an invoice: a card read out over the phone, the card reader, or money received another way. */
 export function TakePaymentDialog({
   invoice,
-  fees,
   startAs = "offline",
+  cardsOn = true,
   onClose,
   onDone,
+  onInvoiceChanged,
 }: {
   invoice: Invoice;
-  fees: Record<string, Rate> | undefined;
   /** Check and cash come first. Card is used when the trainer taps Charge a card. */
   startAs?: "keyed" | "offline";
+  /** False until this barn finishes payments setup. Card choices stay off then. */
+  cardsOn?: boolean;
   onClose: () => void;
   onDone: (message: string) => void;
+  onInvoiceChanged?: () => void;
 }) {
   const billing = useStableBilling();
   const confirm = useConfirm();
-  const [how, setHow] = useState<"keyed" | "reader" | "offline">(startAs === "keyed" && invoice.allowCard ? "keyed" : "offline");
+  const [live, setLive] = useState(invoice);
+  const cardOk = cardsOn && live.allowCard;
+  const [how, setHow] = useState<"keyed" | "reader" | "offline">(startAs === "keyed" && cardsOn && invoice.allowCard ? "keyed" : "offline");
+  const dialogTitle = how === "offline" ? "Record check or cash" : "Charge a card";
   const [card, setCard] = useState(emptyCard("card"));
   const [field, setField] = useState<string>();
   const [kind, setKind] = useState("check");
@@ -51,8 +53,29 @@ export function TakePaymentDialog({
   const shownQuote = useRef<PayQuote | null>(null);
   // The simulated reader is the test processor's; a real reader pairs through the processor's own kit (not built yet).
   const readerAvailable = processor.provider === "test";
-  const fee = how === "offline" ? 0 : feeOf(fees?.[how], invoice.due);
-  const chargeTotal = feeQuoteActive(quote) && quote ? quote.totalCents : invoice.due;
+  const chargeTotal = feeQuoteActive(quote) && quote ? quote.totalCents : live.due;
+
+  async function refreshChangedInvoice() {
+    const next = (await billing.invoice(live.id)).invoice;
+    setLive(next);
+    setAmount(centsToInput(next.due));
+    setQuote(null);
+    shownQuote.current = null;
+    onInvoiceChanged?.();
+    const token = how === "reader" ? (reader === "approve" ? "tok_visa" : "tok_declined") : cardPayload(card).payload?.token;
+    if (how !== "offline" && token) {
+      const quoted = await requestPayQuote(`/api/workspace/billing/invoices/${next.id}/quote`, { token, paymentMethod: token, channel: how, type: "card" }).catch(() => null);
+      if (feeQuoteActive(quoted) && quoted) {
+        setQuote(quoted);
+        shownQuote.current = quoted;
+      }
+    }
+    setError(INVOICE_CHANGED_PAY);
+  }
+
+  useEffect(() => {
+    setLive(invoice);
+  }, [invoice]);
 
   useEffect(() => {
     if (how === "offline") {
@@ -63,7 +86,7 @@ export function TakePaymentDialog({
     const token = how === "reader" ? (reader === "approve" ? "tok_visa" : "tok_declined") : cardPayload(card).payload?.token;
     if (!token) return;
     let gone = false;
-    void requestPayQuote(`/api/workspace/billing/invoices/${invoice.id}/quote`, { token, paymentMethod: token, channel: how, type: "card" })
+    void requestPayQuote(`/api/workspace/billing/invoices/${live.id}/quote`, { token, paymentMethod: token, channel: how, type: "card" })
       .then((next) => {
         if (gone) return;
         if (feeQuoteActive(next) && next) {
@@ -83,7 +106,9 @@ export function TakePaymentDialog({
     return () => {
       gone = true;
     };
-  }, [how, reader, card, invoice.id]);
+    // refreshChangedInvoice closes over the current card and method.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [how, reader, card, live.id]);
 
   async function take() {
     setError("");
@@ -92,7 +117,7 @@ export function TakePaymentDialog({
     if (how === "offline") {
       const cents = parseDollars(amount);
       if (cents === null || cents <= 0) return setError("Enter the amount received.");
-      if (cents > invoice.due) return setError(`That's more than the ${money(invoice.due)} due.`);
+      if (cents > live.due) return setError(`That's more than the ${money(live.due)} due.`);
       body = { channel: "offline", offlineKind: kind, reference, amountCents: cents, key: key.current };
     } else if (how === "reader") {
       // Test mode: the reader is simulated (a real one connects through the payment processor).
@@ -108,7 +133,7 @@ export function TakePaymentDialog({
     }
     if (how !== "offline") {
       const token = typeof body.token === "string" ? body.token : "";
-      const next = await requestPayQuote(`/api/workspace/billing/invoices/${invoice.id}/quote`, { token, paymentMethod: token, channel: how, type: "card" }).catch(() => null);
+      const next = await requestPayQuote(`/api/workspace/billing/invoices/${live.id}/quote`, { token, paymentMethod: token, channel: how, type: "card" }).catch(() => null);
       if (feeQuoteActive(next) && next) {
         const seen = shownQuote.current;
         const same = !!seen && seen.cardFeeCents === next.cardFeeCents && seen.totalCents === next.totalCents;
@@ -121,7 +146,7 @@ export function TakePaymentDialog({
       }
       Object.assign(body, feeAcceptance(shownQuote.current));
     }
-    const who = invoice.billTo?.name || "the client";
+    const who = live.billTo?.name || "the client";
     const recorded = how === "offline" ? parseDollars(amount) : null;
     const ok = await confirm({
       title: how === "offline" ? `Record ${money(recorded ?? 0)} from ${who}?` : `Charge ${money(chargeTotal)} to this card?`,
@@ -134,11 +159,19 @@ export function TakePaymentDialog({
     if (!ok) return;
     setBusy(true);
     try {
-      const r = await billing.takePayment(invoice.id, body);
+      const r = await billing.takePayment(live.id, body);
       if ((r as { action?: unknown }).action)
         return setError("The card's bank wants the card holder to confirm this payment. Send them the pay link instead.");
       onDone(how === "offline" ? `${money(r.payment.amount)} recorded.` : `${money(r.payment.amount)} paid by card${testTag(processor)}.`);
     } catch (e) {
+      if (e instanceof ApiError && e.code === "invoice_changed") {
+        try {
+          await refreshChangedInvoice();
+        } catch {
+          setError(INVOICE_CHANGED_PAY);
+        }
+        return;
+      }
       if (!unknownOutcome(e)) key.current = newKey();
       setError(unknownOutcome(e) ? "We couldn't confirm the payment yet. Don't charge again: check this invoice in a minute." : e instanceof Error ? e.message : "The payment didn't go through.");
     } finally {
@@ -147,8 +180,8 @@ export function TakePaymentDialog({
   }
 
   return (
-    <Modal label="Take a payment" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
-      <DialogHead kicker={invoice.number ?? "INVOICE"} title={`Take a payment · ${money(invoice.due)} due`} onClose={busy ? undefined : onClose} />
+    <Modal label={dialogTitle} onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
+      <DialogHead kicker={live.number ?? "INVOICE"} title={`${dialogTitle} · ${money(live.due)} due`} onClose={busy ? undefined : onClose} />
       <form
         className="dlg bl-checkout"
         onSubmit={(e) => {
@@ -157,7 +190,10 @@ export function TakePaymentDialog({
         }}
       >
         <div className="bl-seg" role="radiogroup" aria-label="How">
-          {invoice.allowCard && (
+          <button type="button" role="radio" aria-checked={how === "offline"} className={how === "offline" ? "is-on" : ""} onClick={() => setHow("offline")}>
+            Cash or check
+          </button>
+          {cardOk && (
             <>
               <button type="button" role="radio" aria-checked={how === "keyed"} className={how === "keyed" ? "is-on" : ""} onClick={() => setHow("keyed")}>
                 Card by phone
@@ -169,9 +205,6 @@ export function TakePaymentDialog({
               )}
             </>
           )}
-          <button type="button" role="radio" aria-checked={how === "offline"} className={how === "offline" ? "is-on" : ""} onClick={() => setHow("offline")}>
-            Cash or check
-          </button>
         </div>
         {how !== "offline" && <TestModeNotice compact />}
         {how === "keyed" && <CardFields ref={fields} purpose="pay" value={card} onChange={setCard} allowBank={false} errorField={field} disabled={busy} />}
@@ -219,7 +252,6 @@ export function TakePaymentDialog({
           <p className="bl-hint">
             The cardholder is authorizing {money(chargeTotal)}
             {feeQuoteActive(quote) && quote ? ` (${money(quote.invoiceCents)} invoice + ${money(quote.cardFeeCents)} card processing fee)` : ""}.
-            Stayblz fee {fees?.[how] ? `(${percent(fees[how].bps)}${fees[how].fixed ? ` + ${money(fees[how].fixed)}` : ""})` : ""}: {money(fee)} · you get {money(invoice.due - fee)}.
           </p>
         )}
         {error && <p className="bl-error" role="alert">{error}</p>}
@@ -244,7 +276,7 @@ const REASONS = [
   ["other", "Other"],
 ] as const;
 
-/** Refund all or part of a payment. Card/bank money goes back to the client; Stayblz's fee isn't returned. */
+/** Refund all or part of a payment. Card/bank money goes back to the client; the processing fee isn't returned. */
 export function RefundDialog({
   payment,
   refund,
@@ -257,6 +289,7 @@ export function RefundDialog({
   onDone: (message: string) => void;
 }) {
   const left = payment.amount - payment.refunded;
+  const chargedFee = payment.channel === "offline" ? null : clientCardFee(payment);
   const [amount, setAmount] = useState(centsToInput(left));
   const [reason, setReason] = useState("requested_by_customer");
   const [note, setNote] = useState("");
@@ -316,7 +349,9 @@ export function RefundDialog({
         <p className="bl-hint">
           {payment.channel === "offline"
             ? "This only records that you gave money back outside Stayblz."
-            : "The money goes back to the client's card or bank in a few days. It comes out of your balance; Stayblz's fee isn't returned. This can't be undone."}
+            : chargedFee
+              ? `The client was charged ${money(payment.amount)}, including a ${money(chargedFee.fee)} card fee on the ${money(chargedFee.invoiceAmount)} invoice. The money goes back to the client's card or bank in a few days. It comes out of your balance; the processing fee isn't returned. This can't be undone.`
+              : "The money goes back to the client's card or bank in a few days. It comes out of your balance; the processing fee isn't returned. This can't be undone."}
         </p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         <div className="dlg-actions">

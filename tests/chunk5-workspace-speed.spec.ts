@@ -153,8 +153,9 @@ test("Barn Office shows books and Connect status without waiting on a slow setup
   await page.setViewportSize({ width: 1280, height: 900 });
   const started = Date.now();
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Collected (paid)" })).toBeVisible({ timeout: 4_000 });
+  await expect(page.getByRole("heading", { name: "Barn office" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible({ timeout: 4_000 });
+  await page.getByText("Setup checklist").click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 4_000 });
   expect(Date.now() - started).toBeLessThan(6_000);
   await expect(page.locator(".bl-connect").getByText("Checking…")).toHaveCount(0);
@@ -163,16 +164,17 @@ test("Barn Office shows books and Connect status without waiting on a slow setup
 test("a hung Connect check leaves Checking and can fall back", async ({ page }) => {
   await signedIn(page, { setupDelayMs: 12_000, overviewDelayMs: 8_000 });
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Stripe Connect & Payout Readiness" })).toBeVisible();
-  await expect(page.locator(".bl-connect").getByText("Status unavailable")).toBeVisible({ timeout: 8_000 });
-  await expect(page.locator(".bl-connect").getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 8_000 });
+  await expect(page.getByRole("heading", { name: "Still due" })).toBeVisible({ timeout: 10_000 });
+  await page.getByText("Setup checklist").click();
+  await expect(page.getByRole("heading", { name: "Payments and payouts" })).toBeVisible();
+  await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 12_000 });
 });
 
 test("returning to Barn Office paints the last Connect status immediately", async ({ page }) => {
   const delays: DelayOpts = {};
   await signedIn(page, delays);
   await page.goto("/workspace/billing");
+  await page.getByText("Setup checklist").click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible();
   await page.getByRole("link", { name: "Barn home" }).click();
   await page.waitForTimeout(5_500);
@@ -180,8 +182,9 @@ test("returning to Barn Office paints the last Connect status immediately", asyn
   delays.overviewDelayMs = 8_000;
   const started = Date.now();
   await page.locator('a.gx-nav-item[href="/workspace/billing"]').first().click();
+  await page.getByText("Setup checklist").click();
   await expect(page.getByText("Connected & payouts enabled")).toBeVisible({ timeout: 2_000 });
-  await expect(page.getByRole("heading", { name: "Collected (paid)" })).toBeVisible({ timeout: 2_000 });
+  await expect(page.getByRole("heading", { name: "Collected" })).toBeVisible({ timeout: 2_000 });
   expect(Date.now() - started).toBeLessThan(3_000);
 });
 

@@ -38,9 +38,9 @@ test("a failed stable load keeps the last barn and never offers to create a dupl
     return route.fulfill({ json: { stables: [stable] } });
   });
   await page.goto("/workspace/billing");
-  await expect(page.getByRole("heading", { name: "Barn billing", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
   await expect(page.getByText("Bishop Racing").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Barn billing" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Barn office" }).first()).toBeVisible();
 
   fail = true;
   await page.reload();
@@ -48,7 +48,7 @@ test("a failed stable load keeps the last barn and never offers to create a dupl
   await expect(page.getByText("No stable yet")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Create or join a stable" })).toHaveCount(0);
   await expect(page.getByText("Bishop Racing").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Barn billing" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Barn office" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" }).first()).toBeVisible();
 });
 

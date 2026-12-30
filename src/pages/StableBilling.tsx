@@ -22,7 +22,7 @@ import { QB_IMPORT_PATH } from "../components/billing/stable/quickbooksImportPre
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import TextingSetup from "../components/billing/stable/TextingSetup";
 import HorseStatement from "./HorseStatement";
-import { useFeatureGate, useFeatures } from "../features/flags";
+import { useFeatureGate } from "../features/flags";
 import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
 
@@ -53,9 +53,9 @@ function ClientRoute() {
   return <ClientDetail key={id} id={id} />;
 }
 
-function InvoiceRoute({ fees, merchant, role }: { fees?: Parameters<typeof StableInvoiceDetail>[0]["fees"]; merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; role?: string }) {
+function InvoiceRoute({ merchant, merchantKnown, role }: { merchant?: Parameters<typeof StableInvoiceDetail>[0]["merchant"]; merchantKnown?: boolean; role?: string }) {
   const { id = "" } = useParams();
-  return <StableInvoiceDetail key={id} id={id} fees={fees} merchant={merchant} role={role} />;
+  return <StableInvoiceDetail key={id} id={id} merchant={merchant} merchantKnown={merchantKnown} role={role} />;
 }
 
 function StatementsRoute() {
@@ -76,10 +76,23 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/payouts")) return "Payouts";
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
   if (pathname.startsWith("/workspace/billing/texting")) return "Texting";
-  if (pathname.startsWith("/workspace/billing/bank")) return "Bank & profitability";
+  if (pathname.startsWith("/workspace/billing/bank")) return "Expenses & profit";
   if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
   if (pathname.startsWith("/workspace/billing/import")) return "Move invoices over";
-  return "Barn billing";
+  return "Barn office";
+}
+
+function barnOfficeLead(pathname: string) {
+  if (pathname.startsWith("/workspace/billing/invoices/new")) return "Make a bill for a client.";
+  if (/^\/workspace\/billing\/invoices\/.+/.test(pathname)) return "Review this invoice, record a payment, or send it.";
+  if (pathname.startsWith("/workspace/billing/invoices")) return "Find a bill, send a draft, or record a payment.";
+  if (pathname.startsWith("/workspace/billing/clients")) return "People you bill, and what they still owe.";
+  if (pathname.startsWith("/workspace/billing/charges")) return "Work waiting to go on an invoice.";
+  if (pathname.startsWith("/workspace/billing/payouts")) return "Money ready to move to the barn bank.";
+  if (pathname.startsWith("/workspace/billing/settings")) return "Payment setup and invoice defaults.";
+  if (pathname.startsWith("/workspace/billing/bank")) return "";
+  if (pathname.startsWith("/workspace/billing/import")) return "Bring open invoices over from QuickBooks or Google Sheets.";
+  return "See who owes you, what's overdue, and what to do next.";
 }
 
 function ImportRoute() {
@@ -131,11 +144,11 @@ export default function StableBilling() {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const billing = useStableBilling();
-  const flags = useFeatures();
+  const { flags, ready: flagsReady } = useFeatureGate();
   const bankOn = flags.bankLink;
   const sections = [
     ...SECTIONS.filter((section) => section.to !== "/workspace/billing/texting" || flags.sms),
-    ...(bankOn ? [{ to: "/workspace/billing/bank", label: "Bank & profitability" }] : []),
+    ...(bankOn ? [{ to: "/workspace/billing/bank", label: "Expenses & profit" }] : []),
   ];
   const allowed = active?.role === "owner" || active?.role === "manager";
   const overviewKey = billingOverviewVisitKey(billing.stableId);
@@ -160,8 +173,8 @@ export default function StableBilling() {
   if (!allowed)
     return (
       <section className="bl-card gx-glass" role="note">
-          <h1>Barn billing</h1>
-        <p className="bl-muted">Barn billing for {active?.name ?? "this stable"} is for its owner and managers. Ask them if you need an invoice or a receipt.</p>
+          <h1>Barn office</h1>
+        <p className="bl-muted">Barn office for {active?.name ?? "this stable"} is for its owner and managers. Ask them if you need an invoice or a receipt.</p>
         <Link className="btn btn-quiet" to="/workspace">
           Workspace overview
         </Link>
@@ -170,35 +183,51 @@ export default function StableBilling() {
 
   const data = overview.data;
   const invoiceDetail = /^\/workspace\/billing\/invoices\/(?!new$).+/.test(pathname);
+  const newInvoice = pathname.startsWith("/workspace/billing/invoices/new");
+  const clientDetail = /^\/workspace\/billing\/clients\/.+/.test(pathname);
+  const compactHead = invoiceDetail || newInvoice || clientDetail;
+  const hideHeaderActions =
+    pathname === "/workspace/billing" ||
+    pathname === "/workspace/billing/" ||
+    pathname === "/workspace/billing/invoices" ||
+    newInvoice;
   return (
-    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}`}>
+    <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}${compactHead ? " is-compact-head" : ""}`}>
       <header className="bl-head">
         <div>
-          <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BILLING</span>
+          <span className="bl-kicker is-slate">{active?.name?.toUpperCase()} · BARN OFFICE</span>
           <h1>{barnOfficeTitle(pathname)}</h1>
-          {!invoiceDetail && <p>Bill owners, get paid by card or bank, and keep every charge in one place. Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.</p>}
+          {!compactHead && (
+            <p>
+              {barnOfficeLead(pathname) ? `${barnOfficeLead(pathname)} ` : null}Your own Stayblz plans are on <Link to="/billing">My bills & plans</Link>.
+            </p>
+          )}
         </div>
-        <div className="bl-head-actions">
-          {invoiceDetail ? (
+        {invoiceDetail || newInvoice ? (
+          <div className="bl-head-actions">
             <Link className="btn btn-quiet" to="/workspace/billing/invoices">
               All invoices
             </Link>
-          ) : (
-            <>
-              <Link className="btn btn-quiet" to="/workspace/billing/charges">
-                Add charges
-              </Link>
-              {!pathname.startsWith("/workspace/billing/invoices/new") && pathname !== "/workspace/billing/invoices" && (
-                <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
-                  New invoice
-                </Link>
-              )}
-            </>
-          )}
-        </div>
+          </div>
+        ) : clientDetail ? (
+          <div className="bl-head-actions">
+            <Link className="btn btn-quiet" to="/workspace/billing/clients">
+              All clients
+            </Link>
+          </div>
+        ) : !hideHeaderActions ? (
+          <div className="bl-head-actions">
+            <Link className="btn btn-quiet" to="/workspace/billing/charges">
+              Add charges
+            </Link>
+            <Link className="btn bl-cta" to="/workspace/billing/invoices/new">
+              New invoice
+            </Link>
+          </div>
+        ) : null}
       </header>
       <SectionNav label="Billing sections" links={sections} />
-      {flags.barnAssistant && !invoiceDetail ? (
+      {flags.barnAssistant && !compactHead && pathname !== "/workspace/billing" && pathname !== "/workspace/billing/" && pathname !== "/workspace/billing/invoices" ? (
         <div className="anna-help">
           <button type="button" className="btn btn-quiet anna-open" onClick={() => window.dispatchEvent(new CustomEvent("stayblz-ask-anna", { detail: "" }))}>
             Ask Anna
@@ -232,7 +261,7 @@ export default function StableBilling() {
         <Route path="import" element={<ImportRoute />} />
         <Route path="invoices" element={<StableInvoices />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
-        <Route path="invoices/:id" element={<InvoiceRoute fees={data?.settings?.fees} merchant={data?.merchant} role={data?.role ?? active?.role} />} />
+        <Route path="invoices/:id" element={<InvoiceRoute merchant={data?.merchant} merchantKnown={data != null} role={data?.role ?? active?.role} />} />
         <Route path="charges" element={<StableCharges />} />
         <Route path="clients" element={<StableClients />} />
         <Route path="clients/:id" element={<ClientRoute />} />
@@ -249,8 +278,8 @@ export default function StableBilling() {
         <Route path="texting" element={<TextingSetup />} />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />
-        {bankOn ? <Route path="bank" element={<BankProfit />} /> : null}
-        <Route path="*" element={<Navigate to="/workspace/billing" replace />} />
+        {bankOn ? <Route path="bank" element={<BankProfit />} /> : flagsReady ? null : <Route path="bank" element={<p className="bl-muted" role="status">Loading Barn Office…</p>} />}
+        <Route path="*" element={flagsReady ? <Navigate to="/workspace/billing" replace /> : <p className="bl-muted" role="status">Loading Barn Office…</p>} />
       </Routes>
     </div>
   );
