@@ -118,7 +118,7 @@ export default function Collections() {
   async function askAutomaticEmails() {
     const ok = await confirm({
       title: "Email clients automatically?",
-      message: "Clients will be emailed automatically on the cadence you choose. Quiet hours still apply. This is a new opt-in: barns that already had Autopilot on do not email until you confirm.",
+      message: "Clients will get an email reminder with a pay link on the schedule you choose. Nothing is sent during quiet hours, and you can turn this off anytime.",
       confirmLabel: "Email clients automatically",
     });
     if (!ok) return;

@@ -154,7 +154,7 @@ test("Autopilot asks an owner before automatic emails after the migration", asyn
   await page.getByRole("button", { name: "Email clients automatically" }).click();
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("Email clients automatically?");
-  await expect(ask).toContainText("barns that already had Autopilot on do not email until you confirm");
+  await expect(ask).toContainText("Clients will get an email reminder with a pay link on the schedule you choose. Nothing is sent during quiet hours, and you can turn this off anytime.");
   await page.setViewportSize({ width: 1440, height: 900 });
   await ask.screenshot({ path: "/opt/cursor/artifacts/autopilot-opt-in-prompt.png" });
 });
