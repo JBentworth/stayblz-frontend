@@ -1,8 +1,8 @@
-# New member notifications
+# Reproduction share sheet layout
 
-Before merge, main was `179781df`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
+Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores the previous reproduction sheet padding and lets a phone sheet sit under the tab bar again. No schema, flag, or production data change.
 
-Rollback SHA: `179781df`.
+Rollback SHA: `0a0417135e4efa8768c80ca3440469df97d3e29b`.
 
 # Messages list layout
 
@@ -1099,3 +1099,9 @@ To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the
 To remove the change, revert this pull request. The card address stays `/api/og/post/:id/:imageId`.
 
 This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.
+
+## New member notifications
+
+Before merge, main was `f0dad990`. After a squash-merge, git revert `<squash-sha>` hides the New on Stayblz card, the new-member Connect and Follow actions, `/community/new-members`, and the New members setting. The feature stays off unless `/api/features` sends `newMemberNotifications`. Needs stayblz-backend PR #518. No frontend schema.
+
+Rollback SHA: `f0dad990`.
