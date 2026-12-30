@@ -26,6 +26,7 @@ import {
   type SaleCatalogPage,
 } from "./saleCatalog";
 import "./saleCatalog.css";
+import { horseCareerSummaryOn } from "../../features/flags";
 
 type CatalogState = { pages: SaleCatalogPage[]; suggested: CatalogSuggestion[]; example: boolean };
 type MatchKind = "exact" | "possible" | "linked";
@@ -111,7 +112,7 @@ export default function SaleCatalogSection({
   }
 
   return (
-    <section className="sc-catalog-block cm-card gx-glass" aria-labelledby="sc-section-title">
+    <section className="sc-catalog-block cm-card gx-glass" id="sale-catalog-lookup" aria-labelledby="sc-section-title">
       <div className="sc-section-head">
         <h2 id="sc-section-title" className="rc-section-title">Sale catalog</h2>
         <p>{lookupEmpty && pages.length === 0 ? "From the name, sire, and dam on this profile." : "Newest sale first. Each card opens the catalog page."}</p>
@@ -360,6 +361,7 @@ function CatalogAutoFind({
       {hits && !best && !busy && !checking && !trouble && (
         <div className="sc-find-empty">
           <p>No catalog page found yet</p>
+          {horseCareerSummaryOn() ? <p>Find catalog page from a sale company, or try the lookup again.</p> : null}
           <p>Stayblz hasn't matched a sale catalog page for this horse. Open a sale company's catalogs, or ask to be told when a page shows up.</p>
           {!qhCatalogs && catalogBreed(breed) === "quarter_horse" && (
             <p>Quarter Horse catalog pages aren't available. These open the sale company's site.</p>

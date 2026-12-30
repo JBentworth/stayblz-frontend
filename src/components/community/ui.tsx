@@ -34,6 +34,8 @@ import {
 } from "./api";
 import { HorseShareBlock } from "./HorseShare";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { careerView, catalogLinked, honestStatLabels } from "../../horses/careerSummary";
+import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import { formatHorsePedigree } from "../../horses/horsePedigree";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
@@ -225,6 +227,10 @@ export function HorseCard({
   /** First cards on a page load their cover immediately; later cards stay lazy. */
   eagerPhoto?: boolean;
 }) {
+  const flags = useFeatures();
+  const careerOn = horseCareerSummaryOn(flags);
+  const career = careerView(horse, careerOn);
+  const labels = honestStatLabels(career);
   const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
   const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
@@ -282,7 +288,7 @@ export function HorseCard({
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
-        <CatalogEntry show={horse.catalog} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear }} from="/account/horses" />
+        <CatalogEntry show={catalogLinked(horse.catalog)} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear, horseId: horse.id }} from="/account/horses" />
         {careHref && (
           <Link className="cm-btn cm-horse-care" to={careHref}>Care</Link>
         )}
@@ -302,9 +308,9 @@ export function HorseCard({
         )}
         {!(trainer && !(horse.stats?.starts) && !(horse.stats?.wins) && horse.stats?.earningsCents == null) && (
           <dl className="cm-horse-stats">
-            <div><dt>Starts</dt><dd>{horse.stats?.starts ?? 0}</dd></div>
-            <div><dt>Wins</dt><dd>{horse.stats?.wins ?? 0}</dd></div>
-            <div><dt>Earnings</dt><dd className={horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
+            <div><dt>Starts</dt><dd>{careerOn ? labels.starts : (horse.stats?.starts ?? 0)}</dd></div>
+            <div><dt>Wins</dt><dd>{careerOn ? labels.wins : (horse.stats?.wins ?? 0)}</dd></div>
+            <div><dt>Earnings</dt><dd className={!careerOn && horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{careerOn ? labels.earnings : money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
           </dl>
         )}
       </div>
