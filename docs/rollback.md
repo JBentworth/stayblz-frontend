@@ -4,9 +4,15 @@ This branch includes the #502 move. After a squash-merge, git revert <squash-sha
 
 # Barn texting and pay page
 
-Before this change, main was d7e4abfa. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
+Before this change, main was 5fc448ce. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
 
-Rollback SHA: d7e4abfaedb371d9046ef0ce02737fc3bc03a3da.
+Rollback SHA: 5fc448ce8ab5a2df44d929b5397385bfc3346b98.
+
+# Jameson product-feedback assistant
+
+Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.
+
+Rollback SHA: `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`.
 
 # Barn Office Expenses & profit tab
 

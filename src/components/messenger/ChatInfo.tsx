@@ -73,6 +73,7 @@ export default function ChatInfo({
   onMessageMember,
   onRename,
   onPhotoChanged,
+  onJameson,
   onSearch,
   onPinned,
   onJump,
@@ -98,6 +99,7 @@ export default function ChatInfo({
   onMessageMember: (id: string) => void;
   onRename: () => void;
   onPhotoChanged: (photo: string | null) => void;
+  onJameson: (enabled: boolean) => void;
   onSearch: () => void;
   onPinned: () => void;
   onJump: (id: string) => void;
@@ -218,6 +220,11 @@ export default function ChatInfo({
           {thread.photo && (
             <button type="button" className="mx-action-row" onClick={() => void removePhoto()} disabled={photoBusy}>
               <TrashIcon size={18} /> Remove photo
+            </button>
+          )}
+          {thread.canToggleJameson && (
+            <button type="button" className="mx-action-row" onClick={() => onJameson(!thread.jamesonEnabled)}>
+              {thread.jamesonEnabled ? "Turn Jameson off" : "Turn Jameson on"}
             </button>
           )}
           <input
