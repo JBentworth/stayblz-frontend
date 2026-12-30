@@ -104,8 +104,12 @@ async function clearOfPhoneChrome(page: Page, locator: ReturnType<Page["locator"
   const tabAgain = (await tab.count()) ? await tab.boundingBox() : null;
   if (!again) throw new Error("The element to check left the screen.");
   if (tabAgain && again.y + again.height > tabAgain.y - 16) throw new Error("Content is still under the phone tab bar.");
-  if (orbBox && again.x + again.width > orbBox.x - 2 && again.y + again.height > orbBox.y - 2 && again.y < orbBox.y + orbBox.height) {
-    throw new Error("Content is still under the floating AI button.");
+  const textRight = await locator.evaluate((node) => {
+    const texts = [...node.querySelectorAll("h2, h3, p, strong, span, li, button, a")];
+    return texts.reduce((max, el) => Math.max(max, el.getBoundingClientRect().right), node.getBoundingClientRect().left);
+  });
+  if (orbBox && textRight > orbBox.x - 2 && again.y + again.height > orbBox.y - 2 && again.y < orbBox.y + orbBox.height) {
+    throw new Error("Text is still under the floating AI button.");
   }
 }
 
@@ -114,7 +118,7 @@ test("plan picker, usage meter, and payment methods at 1280 and 390", async ({ p
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/billing/plans");
   await expect(page.getByRole("heading", { name: "Choose a plan" })).toBeVisible();
-  await expect(page.getByText("42 of 50 texts this month")).toBeVisible();
+  await expect(page.getByText("42 of 50 texts")).toBeVisible();
   await expect(page.getByText("2026-12-01")).toHaveCount(0);
   await shot(page, "plan-picker-1280.png");
   await shot(page, "usage-meter-1280.png");
@@ -132,8 +136,11 @@ test("plan picker, usage meter, and payment methods at 1280 and 390", async ({ p
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/billing/plans");
-  await expect(page.getByText("42 of 50 texts this month")).toBeVisible();
-  await clearOfPhoneChrome(page, page.getByRole("heading", { name: "This month" }).locator("xpath=ancestor::section[1]"));
+  await expect(page.getByRole("heading", { name: "My bills & plans" })).toBeVisible();
+  await expect(page.getByText("42 of 50 texts")).toBeVisible();
+  const planCard = page.getByRole("heading", { name: "This month" }).locator("xpath=ancestor::section[1]");
+  const planBox = await planCard.boundingBox();
+  if (!planBox || planBox.width < 340) throw new Error("The usage card is not full width.");
   await shot(page, "plan-picker-390.png");
   await clearOfPhoneChrome(page, page.getByRole("heading", { name: "This month" }).locator("xpath=ancestor::section[1]"));
   await shot(page, "usage-meter-390.png");

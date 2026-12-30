@@ -5,8 +5,8 @@ export default function UsageMeter({ meter }: { meter: Meter }) {
   return (
     <div className={`bl-usage${meter.atCap ? " is-cap" : meter.warn ? " is-warn" : ""}`}>
       <div className="bl-usage-row">
-        <strong>{meter.label}</strong>
-        {meter.overage > 0 ? <span>{meter.overage} over the plan</span> : <span>{meter.remaining} left</span>}
+        <strong>{meter.label.replace(/ this month$/, "")}</strong>
+        {meter.overage > 0 ? <span>{meter.overage} over</span> : <span>{meter.remaining} left</span>}
       </div>
       <div className="bl-usage-bar" role="meter" aria-valuemin={0} aria-valuemax={meter.included || meter.cap} aria-valuenow={meter.used} aria-label={meter.label}>
         <span style={{ width: `${pct}%` }} />

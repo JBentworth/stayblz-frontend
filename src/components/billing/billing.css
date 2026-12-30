@@ -4,12 +4,22 @@
   display: grid;
   gap: var(--gx-gap, 14px);
   min-width: 0;
+  width: 100%;
   max-width: 1180px;
   padding-bottom: calc(var(--gx-tabbar-space, 0px) + 88px);
-  padding-right: 8px;
 }
-@media (max-width: 899px) {
-  .bl-page { padding-right: 72px; }
+@media (max-width: 900px) {
+  .bl-page {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .bl-page .bl-card,
+  .bl-page .bl-testmode,
+  .bl-plans-v2,
+  .bl-plans-v2 .bl-card {
+    width: 100%;
+    max-width: none;
+  }
 }
 .bl-page > * {
   min-width: 0;
@@ -19,19 +29,39 @@
   .bl-page,
   .bl-plans-v2 {
     padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 140px);
-    padding-right: 80px;
     scroll-padding-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 24px);
   }
   .bl-usage,
   .bl-page .bl-card {
     scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + env(safe-area-inset-bottom, 0px) + 24px);
   }
+  body:has(.ai-orb) .bl-usage-row,
+  body:has(.ai-orb) .bl-usage-bar {
+    margin-right: 64px;
+  }
 }
 @media (max-width: 899px) {
   .bl-method-sheet { max-height: calc(100dvh - var(--gx-tabbar-space, 0px) - 24px); overflow: auto; }
 }
-.bl-usage { display: grid; gap: 8px; margin-top: 12px; }
-.bl-usage-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--gx-text-2); }
+.bl-usage { display: grid; gap: 6px; margin-top: 10px; }
+.bl-usage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: nowrap;
+  color: var(--gx-text-2);
+}
+.bl-usage-row strong {
+  min-width: 0;
+  color: var(--gx-text);
+  font-weight: 650;
+}
+.bl-usage-row span {
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+}
 .bl-usage-bar { height: 10px; border-radius: 999px; background: var(--gx-field); overflow: hidden; }
 .bl-usage-bar span { display: block; height: 100%; background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2)); }
 .bl-usage.is-warn .bl-usage-bar span { background: var(--gx-warn); }
@@ -2201,20 +2231,33 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
     gap: 8px;
   }
   .bl-page .section-nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0;
-    overflow: visible;
-    padding-right: 0;
-    -webkit-mask-image: none;
-    mask-image: none;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 4px;
+    border: 1px solid var(--gx-border);
+    border-radius: 14px;
+    background: var(--gx-field);
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
   .bl-page .section-nav a {
-    min-width: 0;
+    flex: none;
     min-height: 44px;
-    padding: 10px 4px 8px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 10px;
     text-align: center;
-    font-size: 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .bl-page .section-nav a.active {
+    background: var(--gx-surface-solid);
+    color: var(--gx-accent-text);
+    border-bottom-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--gx-border-strong);
   }
 }
 

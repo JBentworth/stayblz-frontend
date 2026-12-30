@@ -26,8 +26,8 @@ const PayDialog = lazy(() => import("../components/billing/PayDialog"));
 const SECTIONS = [
   { to: "/billing", label: "Overview" },
   { to: "/billing/plans", label: "Plans" },
-  { to: "/billing/methods", label: "Payment methods" },
-  { to: "/billing/history", label: "Invoices & receipts" },
+  { to: "/billing/methods", label: "Methods" },
+  { to: "/billing/history", label: "Receipts" },
 ];
 
 /** Billing: your plans, bills from stables, cards and bank accounts, receipts. */
