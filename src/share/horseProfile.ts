@@ -50,6 +50,8 @@ export type HorseClaimFacts = {
 
 export type HorsePublicProfile = {
   history: HorseHistory | null;
+  /** True when the history request failed, including a 5xx. An empty history is not a failure. */
+  historyFailed: boolean;
   share: HorseProfileShare | null;
   claim: HorseClaimFacts | null;
   workouts: HorseWorkout[];
@@ -75,6 +77,15 @@ async function quietGet(path: string, signal?: AbortSignal): Promise<unknown> {
     return await api.get<unknown>(path, { signal, background: true });
   } catch {
     return null;
+  }
+}
+
+async function historyGet(path: string, signal?: AbortSignal): Promise<{ body: unknown; failed: boolean }> {
+  try {
+    return { body: await api.get<unknown>(path, { signal, background: true }), failed: false };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { body: null, failed: true };
   }
 }
 
@@ -329,14 +340,15 @@ export async function loadHorsePublicProfile(
     breed: code === "harness" ? "Harness" : "",
     trainer: trainer ?? "",
   });
-  const [historyBody, shareBody, claimBody, workouts] = await Promise.all([
-    quietGet(`/api/public/racing-horses/history?${params.toString()}`, signal),
+  const [historyResult, shareBody, claimBody, workouts] = await Promise.all([
+    historyGet(`/api/public/racing-horses/history?${params.toString()}`, signal),
     quietGet(`/api/public/racing-horses/share?${params.toString()}`, signal),
     quietGet(`/api/public/horses/${encodeURIComponent(shareId)}/claim-value`, signal),
     loadWorkouts(name, signal),
   ]);
   return {
-    history: parseHorseHistory(historyBody),
+    history: parseHorseHistory(historyResult.body),
+    historyFailed: historyResult.failed,
     share: parseShare(shareBody),
     claim: parseClaim(claimBody),
     workouts,

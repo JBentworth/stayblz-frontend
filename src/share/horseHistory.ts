@@ -4,6 +4,7 @@
  * Missing routes and network failures stay empty so /h/ff_… still renders.
  */
 import { parsePedigreeLinks, type PedigreeLinks } from "./pedigreeLinks";
+import { displayDistance } from "./horseDisplay";
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
 
@@ -735,6 +736,97 @@ export function webBackfillPriceLabel(cents: number): string {
 
 function raceIdentity(race: { date: string; track: string; raceNumber: number | null }): string {
   return `${race.date.slice(0, 10)}|${race.track.trim().replace(/\s+/g, " ").toLowerCase()}|${race.raceNumber ?? ""}`;
+}
+
+export type HistorySplitRow = {
+  label: string;
+  starts: number;
+  wins: number;
+  places: number;
+  winRate: number;
+  placeRate: number;
+};
+
+function settledStarts(races: HorseHistoryRace[]): HorseHistoryRace[] {
+  return races.filter((race) => race.status !== "scratched" && race.status !== "entered" && (race.finish != null || race.status === "finished"));
+}
+
+function addSplit(map: Map<string, HistorySplitRow>, label: string, race: HorseHistoryRace) {
+  const shown = label.trim();
+  if (!shown) return;
+  const key = shown.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const current = map.get(key) ?? { label: shown, starts: 0, wins: 0, places: 0, winRate: 0, placeRate: 0 };
+  current.starts += 1;
+  if (race.finish === 1) current.wins += 1;
+  if (race.finish != null && race.finish <= 3) current.places += 1;
+  if (shown.length > current.label.length) current.label = shown;
+  map.set(key, current);
+}
+
+function finishSplits(map: Map<string, HistorySplitRow>): HistorySplitRow[] {
+  return [...map.values()].map((row) => ({
+    ...row,
+    winRate: row.starts ? row.wins / row.starts : 0,
+    placeRate: row.starts ? row.places / row.starts : 0,
+  }));
+}
+
+function nameTokens(name: string): string[] {
+  return name.trim().split(/\s+/).filter(Boolean);
+}
+
+function sameFirstLast(left: string[], right: string[]): boolean {
+  if (left.length < 2 || right.length < 2) return false;
+  return left[0].toLowerCase() === right[0].toLowerCase() && left[left.length - 1].toLowerCase() === right[right.length - 1].toLowerCase();
+}
+
+function tokenSubset(inner: string[], outer: string[]): boolean {
+  const have = new Set(outer.map((token) => token.toLowerCase()));
+  return inner.every((token) => have.has(token.toLowerCase()));
+}
+
+/** When one jockey name is the other plus a middle name, keep the fuller name. */
+export function fullerPersonName(name: string, names: readonly string[]): string {
+  const raw = name.trim();
+  if (!raw) return "";
+  const mine = nameTokens(raw);
+  let best = raw;
+  for (const candidate of names) {
+    const other = candidate.trim();
+    if (!other) continue;
+    const theirs = nameTokens(other);
+    if (!sameFirstLast(mine, theirs)) continue;
+    if (!tokenSubset(mine, theirs) && !tokenSubset(theirs, mine)) continue;
+    if (theirs.length > nameTokens(best).length || (theirs.length === nameTokens(best).length && other.length > best.length)) best = other;
+  }
+  return best;
+}
+
+/** Career splits from a settled list of past races. Place rate counts a top-three finish. */
+export function splitsFromRaces(races: HorseHistoryRace[], knownNames: readonly string[] = []): {
+  distances: HistorySplitRow[];
+  tracks: HistorySplitRow[];
+  conditions: HistorySplitRow[];
+  jockeys: HistorySplitRow[];
+} {
+  const starts = settledStarts(races);
+  const names = [...starts.map((race) => race.jockey), ...knownNames].filter(Boolean);
+  const distances = new Map<string, HistorySplitRow>();
+  const tracks = new Map<string, HistorySplitRow>();
+  const conditions = new Map<string, HistorySplitRow>();
+  const jockeys = new Map<string, HistorySplitRow>();
+  for (const race of starts) {
+    addSplit(distances, displayDistance(race.distance) || race.distance, race);
+    addSplit(tracks, race.track, race);
+    addSplit(conditions, race.condition ? displaySurfaceName(race.condition) : "", race);
+    addSplit(jockeys, fullerPersonName(race.jockey, names), race);
+  }
+  return {
+    distances: finishSplits(distances),
+    tracks: finishSplits(tracks),
+    conditions: finishSplits(conditions),
+    jockeys: finishSplits(jockeys),
+  };
 }
 
 export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {

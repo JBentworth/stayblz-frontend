@@ -9,12 +9,14 @@ export function Career({
   hideEmpty = false,
   onFound,
   sheetCareer,
+  hideSplits = false,
 }: {
   name: string;
   code: IndexCode;
   hideEmpty?: boolean;
   onFound?: (found: boolean) => void;
   sheetCareer?: SheetCareer | null;
+  hideSplits?: boolean;
 }) {
   const [state, setState] = useState<{ id: number | null; done: boolean; error: string }>({ id: null, done: false, error: "" });
   const [attempt, setAttempt] = useState(0);
@@ -53,7 +55,7 @@ export function Career({
   if (state.id === null) return hideEmpty ? null : <p className="sd-muted">Career record: Not on file</p>;
   return (
     <div className="sd-ff-career">
-      <RunnerStatsView id={state.id} sheetCareer={sheetCareer} />
+      <RunnerStatsView id={state.id} sheetCareer={sheetCareer} hideSplits={hideSplits} />
     </div>
   );
 }

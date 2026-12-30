@@ -1,11 +1,19 @@
 /* Rich race-data horse popup. Frosted glass, 44px taps, one gradient action. */
 .modal.sd-modal.hp-modal {
+  display: flex;
+  flex-direction: column;
   max-width: min(760px, calc(100vw - 16px));
   max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--gx-surface-solid, #fff);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
+}
+.hp-modal .sd-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 8px;
 }
 .modal-overlay:has(.hp-modal) {
   z-index: 100;
@@ -141,6 +149,8 @@
 .hp-race { padding-right: 52px; }
 .hp-nowrap { white-space: nowrap; }
 .hp-modal .modal-close-bar {
+  position: relative;
+  flex: none;
   margin-bottom: 0;
   background: var(--gx-surface-solid, #fff);
 }
