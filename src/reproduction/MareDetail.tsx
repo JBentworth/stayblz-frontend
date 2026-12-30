@@ -44,6 +44,7 @@ import {
   ROLE_LABEL,
   STATUS_LABEL,
 } from "./labels";
+import { StayblzLoading } from "../components/StartupLoader";
 import PrivateImage from "./PrivateImage";
 import ReproSheet from "./ReproSheet";
 import SharePanel from "./SharePanel";
@@ -151,7 +152,6 @@ function MareDetailBody({ horseId }: { horseId: string }) {
   const flags = useFeatures();
   const api = useReproApi(stableId);
   const [openCheck, setOpenCheck] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [checkDay, setCheckDay] = useState(todayDay());
   const [checkResult, setCheckResult] = useState<"pregnant" | "open">("pregnant");
   const [checkNotes, setCheckNotes] = useState("");
@@ -201,7 +201,7 @@ function MareDetailBody({ horseId }: { horseId: string }) {
 
   if (!stableId) return <p>Choose a stable first.</p>;
   if (error && !data) return <p role="alert">{error}</p>;
-  if (!data) return <p>Loading mare…</p>;
+  if (!data) return <StayblzLoading label="Loading mare…" />;
 
   const mare = data.mare;
 
@@ -217,7 +217,6 @@ function MareDetailBody({ horseId }: { horseId: string }) {
         notes: checkNotes,
         providerName: checkVet,
       });
-      setConfirmOpen(false);
       setOpenCheck(false);
       reload();
     } catch (reason) {
@@ -477,34 +476,19 @@ function MareDetailBody({ horseId }: { horseId: string }) {
               <textarea id="rp-open-notes" value={checkNotes} onChange={(e) => setCheckNotes(e.target.value)} />
             </div>
           </div>
+          {checkResult === "open" ? (
+            <p className="rp-open-note" id="rp-open-consequence">
+              This closes the pregnancy to {data.pregnancy?.stallionName || "the stallion"} and removes her from the foaling list and foal watch. It stays in her history.
+            </p>
+          ) : null}
           <div className="rp-actions">
             <button
               type="button"
               className="rp-btn is-primary"
               disabled={busy}
-              onClick={() => {
-                if (checkResult === "open") {
-                  setConfirmOpen(true);
-                  return;
-                }
-                void saveTimelineCheck("pregnant");
-              }}
+              onClick={() => void saveTimelineCheck(checkResult)}
             >
-              Save check
-            </button>
-          </div>
-        </ReproSheet>
-      ) : null}
-
-      {confirmOpen ? (
-        <ReproSheet title={`Mark ${mare.horseName} open?`} onClose={() => setConfirmOpen(false)}>
-          <p>
-            This closes the pregnancy to {data.pregnancy?.stallionName || "the stallion"} and removes her from the foaling list and foal watch.
-          </p>
-          <div className="rp-actions">
-            <button type="button" className="rp-btn" onClick={() => setConfirmOpen(false)}>Cancel</button>
-            <button type="button" className="rp-btn is-primary" disabled={busy} onClick={() => void saveTimelineCheck("open")}>
-              Mark open
+              {checkResult === "open" ? "Save as open" : "Save check"}
             </button>
           </div>
         </ReproSheet>

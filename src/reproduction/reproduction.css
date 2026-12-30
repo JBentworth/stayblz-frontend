@@ -634,6 +634,16 @@
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
+.rp-open-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border, rgba(15, 23, 42, 0.08));
+  background: var(--gx-field, rgba(15, 23, 42, 0.04));
+  color: var(--gx-text-2, #334155);
+  font-size: 14px;
+  line-height: 1.45;
+}
 .rp-sheet .rp-form,
 .rp-sheet .rp-fields,
 .rp-sheet .rp-field,
@@ -878,8 +888,42 @@
   .rp-cal-foaling .rp-seg { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 900px) {
+  .rp-page { padding-bottom: calc(var(--gx-tabbar-space, 82px) + 120px); }
+  .rp-foaling-open .rp-stallion {
+    padding-right: 62px;
+  }
+  #rp-open-mares .rp-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #rp-open-mares .rp-btn,
+  .rp-foaling-open .rp-stallion,
+  .rp-foaling-open .rp-btn {
+    scroll-margin-bottom: calc(var(--gx-tabbar-space, 82px) + 28px);
+  }
+  #rp-open-mares .rp-btn {
+    width: calc(100% - 62px);
+    margin-right: 62px;
+  }
   .modal-overlay:has(> .rp-modal) {
     z-index: 140;
+    place-items: end stretch;
+    padding: env(safe-area-inset-top, 0px) 0 0;
+    overflow: hidden;
+  }
+  .modal.rp-modal,
+  .modal.gx-layer.rp-modal {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    background: var(--gx-surface-solid, #ffffff);
+    max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 8px));
+  }
+  .rp-sheet {
+    padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   }
   body:has(.rp-modal) .gx-tabbar,
   body:has(.rp-modal) .gx-tabbar-safe,
@@ -901,9 +945,6 @@
     max-width: 100%;
     margin: 0;
     padding-bottom: 0;
-  }
-  .rp-sheet {
-    padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   }
   .rp-sheet .rp-actions,
   .rp-modal .rp-actions { grid-template-columns: 1fr; }
