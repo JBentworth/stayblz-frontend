@@ -1,3 +1,9 @@
+# Foal race updates, recipient foaling watch, and Barn Office foaling charges
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` removes the My horses Foals racing card, the recipient donor picker, and the Barn Office billed note on a recorded foaling. Needs the matching backend branch.
+
+Rollback SHA: `9c1af7a2`.
+
 # Racing Challenge live e-sign consent
 
 Before merge, main was 288e62d0. After a squash-merge, git revert <squash-sha> restores the live Challenge signature POST that sent `esignConsent` / `signerLegalName` / `stallion_enrollment` and the receipt parser that ignored `consentAccepted` / `signerName` / `stallion_agreement`. Nomination, W-9, and mock Challenge data stay. No schema or production data change.

@@ -94,6 +94,12 @@ export type FeatureFlags = {
   stakesUpcomingPast: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
+  /** Progeny race updates on My horses. On when /api/features sends foalRaceUpdates true. A missing key stays off. */
+  foalRaceUpdates: boolean;
+  /** Foaling watch alerts for recipient mares. On when /api/features sends recipFoalingAlerts true. A missing key stays off. */
+  recipFoalingAlerts: boolean;
+  /** Recording a foaling writes a Barn Office charge. On when /api/features sends foalingAutoBilling true. A missing key stays off. */
+  foalingAutoBilling: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -146,6 +152,9 @@ const OFF: FeatureFlags = {
   reproduction: false,
   stakesUpcomingPast: false,
   smsSelfServeNumbers: false,
+  foalRaceUpdates: false,
+  recipFoalingAlerts: false,
+  foalingAutoBilling: false,
 };
 
 function flagOn(value: unknown) {

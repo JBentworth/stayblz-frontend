@@ -1181,6 +1181,7 @@ function FoalingView({
   const [openId, setOpenId] = useState(selectedId ?? "");
   const [detail, setDetail] = useState<{ pregnancy: Pregnancy; watchLogs: WatchLog[]; foaling: Foaling | null } | null>(null);
   const [carryingHorseId, setCarryingHorseId] = useState("");
+  const [donorHorseId, setDonorHorseId] = useState("");
   const [conceptionDate, setConceptionDate] = useState(todayDay());
   const [stallionId, setStallionId] = useState("");
   const [stallionName, setStallionName] = useState("");
@@ -1190,6 +1191,9 @@ function FoalingView({
   const [pregnancyError, setPregnancyError] = useState("");
   const [justEnrolledIds, setJustEnrolledIds] = useState<string[]>([]);
   const enrolledMares = mares.filter((mare) => mare.reproductiveStatus !== "archived");
+  const carryingMare = enrolledMares.find((mare) => mare.memberHorseId === carryingHorseId);
+  const carryingIsRecip = carryingMare?.role === "recip" || carryingMare?.role === "both";
+  const donorChoices = enrolledMares.filter((mare) => mare.role !== "recip");
   const enrolledIds = [...enrolledMares.map((mare) => mare.memberHorseId), ...justEnrolledIds];
   const inventoryMares = unenrolledInventoryMares(barn, enrolledIds);
   const listedCarryIds = new Set([...enrolledMares.map((mare) => mare.memberHorseId), ...inventoryMares.map((horse) => horse.id)]);
@@ -1244,6 +1248,9 @@ function FoalingView({
                 <option value={carryingHorseId}>Selected mare</option>
               ) : null}
             </select>
+            {carryingIsRecip ? (
+              <p className="rp-muted">This is a recipient mare. Foal watch alerts go to the barn, the donor mare owner, and the foal owner.</p>
+            ) : null}
             {canManage ? (
               <button type="button" className="rp-link-horses" onClick={() => setAddingClient((open) => !open)}>
                 Add a client mare
@@ -1271,6 +1278,19 @@ function FoalingView({
               />
             ) : null}
           </div>
+          {carryingIsRecip ? (
+            <div className="rp-field is-wide">
+              <label htmlFor="rp-donor-preg">Donor mare</label>
+              <select id="rp-donor-preg" value={donorHorseId} onChange={(e) => setDonorHorseId(e.target.value)}>
+                <option value="">Choose the donor mare</option>
+                {donorChoices.map((mare) => (
+                  <option key={mare.memberHorseId} value={mare.memberHorseId}>
+                    {marePickerLabel(mare.horseName, mare.ownership, mare.clientName)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <div className="rp-field"><label htmlFor="rp-conc">Conception date</label><input id="rp-conc" type="date" value={conceptionDate} onChange={(e) => setConceptionDate(e.target.value)} /></div>
           <StallionPicker
             id="rp-preg-sire"
@@ -1286,7 +1306,7 @@ function FoalingView({
         <button
           type="button"
           className="rp-btn is-primary"
-          disabled={!carryingHorseId || savingPregnancy}
+          disabled={!carryingHorseId || (carryingIsRecip && !donorHorseId) || savingPregnancy}
           onClick={() => {
             void (async () => {
               if (!carryingHorseId || savingPregnancy) return;
@@ -1302,6 +1322,7 @@ function FoalingView({
                 }
                 await api.createPregnancy({
                   carryingHorseId,
+                  donorHorseId: carryingIsRecip ? donorHorseId : undefined,
                   conceptionDate,
                   ...stallionPayload(stallionId, stallionName),
                   expectedFoalingDate: expectedFoalingFrom(conceptionDate) || undefined,
@@ -1491,9 +1512,10 @@ function PregnancyDetail({
       {detail.foaling ? (
         <div className="rp-actions">
           <p>Foaled {formatDay(detail.foaling.foaledAt) || showDay(detail.foaling.foaledAt)}</p>
-          {detail.foaling.billingChargeId ? <span className="rp-badge-billed">Billed</span> : null}
+          {detail.foaling.billingChargeId ? <span className="rp-badge-billed">Billed in Barn Office</span> : null}
+          {detail.foaling.billingChargeId ? <Link className="rp-btn" to="/workspace/billing">Open Barn Office</Link> : null}
           {staff && !detail.foaling.billingChargeId ? (
-            <button type="button" className="rp-btn" onClick={() => void api.charge({ memberHorseId: detail.pregnancy.carryingHorseId, presetId: "foaling", foalingRecordId: detail.foaling?.id }).then(onReload)}>
+            <button type="button" className="rp-btn" onClick={() => void api.charge({ memberHorseId: detail.pregnancy.donorHorseId || detail.pregnancy.carryingHorseId, presetId: "foaling", foalingRecordId: detail.foaling?.id }).then(onReload)}>
               Bill foaling {moneyCents(50000)}
             </button>
           ) : null}

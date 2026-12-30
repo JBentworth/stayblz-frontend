@@ -24,6 +24,7 @@ import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import OwnerHandoffs from "../handoff/OwnerHandoffs";
 import ShareBarnToggle from "../horses/ShareBarnToggle";
+import FoalRacePanel from "../horses/FoalRacePanel";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -237,6 +238,8 @@ export default function MyHorses() {
       <Suspense fallback={null}>
         <UpcomingCard />
       </Suspense>
+
+      {flags.foalRaceUpdates ? <FoalRacePanel /> : null}
 
       {error && <p className="cm-error" role="alert">{error}</p>}
 

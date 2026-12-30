@@ -173,7 +173,7 @@ export default function FoalingBilling({
 
           <section className="fb-section" aria-labelledby="fb-boarders-title">
             <h2 id="fb-boarders-title">Mares on foaling board</h2>
-            <p className="fb-help">Tap a mare to log a service, bill her days, or check her out. Everything here goes to Barn Office.</p>
+            <p className="fb-help">Tap a mare to log a service, bill her days, or check her out. Everything here goes to Barn Office. Recording a foaling also adds the foaling fee there.</p>
             {loading ? <p className="rp-muted" role="status">Loading foaling board…</p> : null}
             {!loading && boarders.length === 0 ? (
               <div className="fb-empty gx-glass">
