@@ -742,7 +742,7 @@ html[data-theme="dark"] .cm-share-x { color: #fff; }
 .cm-horse-stats { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 1px; margin-top: auto !important; border-radius: 12px; overflow: hidden; border: 1px solid var(--gx-border); background: var(--gx-border); }
 .cm-horse-stats > div { padding: 8px 10px; background: var(--gx-surface-strong); min-width: 0; }
 .cm-horse-stats dt { font-size: 0.58rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gx-muted); }
-.cm-horse-stats dd { font-family: var(--gx-mono); font-size: 0.92rem; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-horse-stats dd { font-family: var(--gx-mono); font-size: 0.82rem; font-weight: 600; margin-top: 2px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 
 /* ---------- Horse profile page ---------- */
 .cm-horse-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; padding: 16px; border-radius: calc(var(--gx-radius) + 4px); }

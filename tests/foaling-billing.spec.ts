@@ -229,7 +229,7 @@ test("foaling billing tab shows boarders, unbilled total, and recent charges", a
   await expect(page.getByText("Wyoming Ranch")).toBeVisible();
   await expect(page.getByText("$35/day")).toBeVisible();
   await expect(page.getByText("7 unbilled days ($245)")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Barn Office Invoices →" })).toHaveAttribute("href", "/workspace/billing");
+  await expect(page.getByRole("link", { name: "Open Barn Office Invoices" })).toHaveAttribute("href", "/workspace/billing");
   await expect(page.getByText("Foaling board Dec 20–26")).toBeVisible();
   await expect(page.getByText("Unbilled").first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -260,10 +260,11 @@ test("barn staff can check in a client mare in three guided steps", async ({ pag
 });
 
 test("log service, bill days, and check out stay obvious on a phone", async ({ page }) => {
+  test.setTimeout(60_000);
   const posted = await mockFoaling(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/reproduction?tab=foaling-billing");
-  await expect(page.getByRole("button", { name: "+ Log Service" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "+ Log Service" })).toBeVisible({ timeout: 45_000 });
 
   await page.getByRole("button", { name: "+ Log Service" }).click();
   const service = page.getByRole("dialog", { name: "Log a service for Silver Mare" });

@@ -1444,9 +1444,9 @@ function PregnancyDetail({
       <div className="rp-fields">
         <div className="rp-field">
           <label className="rp-switch">
+            <span>Waxing</span>
             <input type="checkbox" role="switch" checked={waxing} onChange={(e) => setWaxing(e.target.checked)} />
             <span className="rp-switch-track" aria-hidden="true" />
-            <span>Waxing</span>
           </label>
         </div>
         <div className="rp-field is-wide">

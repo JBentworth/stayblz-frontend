@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { fmtDay } from "../appTime";
 import { followsApi } from "../components/racing/follows";
 
 type FoalRace = {
@@ -17,9 +18,18 @@ type FoalRace = {
   following: boolean;
 };
 
+function ordinal(place: number) {
+  const teen = place % 100;
+  if (teen >= 11 && teen <= 13) return `${place}th`;
+  if (place % 10 === 1) return `${place}st`;
+  if (place % 10 === 2) return `${place}nd`;
+  if (place % 10 === 3) return `${place}rd`;
+  return `${place}th`;
+}
+
 function statusLine(race: FoalRace) {
   if (race.status === "scratched") return "Scratched";
-  if (race.status === "result" && race.position) return `Finished ${race.position}`;
+  if (race.status === "result" && race.position) return `Finished ${ordinal(race.position)}`;
   return "Entered";
 }
 
@@ -97,9 +107,9 @@ export default function FoalRacePanel() {
                 <p className="foal-race-meta">
                   <span>{relationLine(race)}</span>
                   {raceLine(race) ? <span>{raceLine(race)}</span> : null}
-                  {race.raceDate ? <span>{race.raceDate}</span> : null}
+                  {race.raceDate ? <span>{fmtDay(race.raceDate) || race.raceDate}</span> : null}
+                  <span className={`foal-race-status${race.status === "scratched" ? " is-scratch" : ""}`}>{statusLine(race)}</span>
                 </p>
-                <span className={`foal-race-status${race.status === "scratched" ? " is-scratch" : ""}`}>{statusLine(race)}</span>
               </div>
               <div className="foal-race-actions">
                 {race.racingHorseId ? (
@@ -112,7 +122,9 @@ export default function FoalRacePanel() {
                     {race.following ? "Following" : "Follow"}
                   </button>
                 ) : (
-                  <span className="cm-muted">Follow opens when this horse has a racing page.</span>
+                  <button type="button" className="cm-btn cm-btn-ghost foal-race-follow" disabled title="Follow opens when this horse has a racing page.">
+                    Follow
+                  </button>
                 )}
               </div>
             </li>

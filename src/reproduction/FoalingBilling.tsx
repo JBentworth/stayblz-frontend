@@ -166,8 +166,8 @@ export default function FoalingBilling({
             <button type="button" className="rp-btn is-primary fb-checkin" onClick={() => setSheet({ kind: "check-in" })}>
               + Check In Client Mare
             </button>
-            <Link className="fb-office" to="/workspace/billing">
-              Open Barn Office Invoices →
+            <Link className="rp-btn is-quiet fb-office" to="/workspace/billing">
+              Open Barn Office Invoices
             </Link>
           </section>
 
@@ -724,9 +724,9 @@ function DepartSheet({
         <input id="fb-departed" type="date" value={departedOn} min={stay.arrivedOn} onChange={(e) => setDepartedOn(e.target.value)} />
       </div>
       <label className="fb-check rp-switch">
+        <span>Bill remaining days automatically</span>
         <input type="checkbox" role="switch" checked={billRemaining} onChange={(e) => setBillRemaining(e.target.checked)} />
         <span className="rp-switch-track" aria-hidden="true" />
-        Bill remaining days automatically
       </label>
       {billRemaining && stay.unbilledDays > 0 ? (
         <p className="rp-muted">This will add {stay.unbilledDays === 1 ? "1 day" : `${stay.unbilledDays} days`} ({foalingMoney(stay.unbilledBoardCents)}) if she leaves today.</p>

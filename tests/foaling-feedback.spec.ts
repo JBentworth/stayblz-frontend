@@ -7,6 +7,11 @@ const recipId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const pregnancyId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const racingId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 
+async function capture(page: Page, path: string) {
+  await page.addStyleTag({ content: ".gx-header,.gx-tabbar,.gx-tabbar-safe{visibility:hidden!important}" });
+  await page.screenshot({ path, fullPage: false });
+}
+
 async function mockFoalRaces(page: Page) {
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
@@ -199,13 +204,19 @@ test("My horses shows inventory and foal race updates and a follow action", asyn
   await expect(page.getByText("Louisiana Baby")).toBeVisible();
   await expect(page.getByText("Foal of Miss Matzoball")).toBeVisible();
   await expect(page.getByText("In your inventory")).toBeVisible();
-  await expect(page.getByText("Finished 1")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Follow" })).toBeVisible();
+  await expect(page.getByText("Finished 1st")).toBeVisible();
+  await expect(page.getByText("Dec 31, 2026")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Follow", exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Follow", exact: true }).first()).toBeEnabled();
   await expect(page.getByText("Los Alamitos · Race 4")).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/foal_races_1280.png", fullPage: true });
+  await page.locator("#foal-races").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await capture(page, "/opt/cursor/artifacts/foal_races_1280.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name: "Race updates" })).toBeVisible({ timeout: 45_000 });
-  await page.screenshot({ path: "/opt/cursor/artifacts/foal_races_390.png", fullPage: true });
+  await page.locator("#foal-races").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await capture(page, "/opt/cursor/artifacts/foal_races_390.png");
+  await page.locator(".cm-horse-stats").first().scrollIntoViewIfNeeded();
+  await capture(page, "/opt/cursor/artifacts/foal_races_390_stats.png");
 });
 
 test("foaling can open a recipient pregnancy with the donor mare and show the Barn Office charge", async ({ page }) => {
@@ -221,10 +232,17 @@ test("foaling can open a recipient pregnancy with the donor mare and show the Ba
   await page.getByRole("button", { name: "View Details" }).click();
   await expect(page.getByText("Billed in Barn Office")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Barn Office" })).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/recip_foaling_1280.png", fullPage: true });
+  await page.getByRole("heading", { name: "Foal watch · Recip 12" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await capture(page, "/opt/cursor/artifacts/recip_foaling_1280.png");
+  await page.getByRole("heading", { name: "Open a pregnancy" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await capture(page, "/opt/cursor/artifacts/recip_foaling_1280_form.png");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("heading", { name: "Foal watch · Recip 12" }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "/opt/cursor/artifacts/recip_foaling_390.png", fullPage: true });
+  await page.getByRole("heading", { name: "Open a pregnancy" }).scrollIntoViewIfNeeded();
+  await capture(page, "/opt/cursor/artifacts/recip_foaling_390.png");
+  await page.getByRole("button", { name: "Save pregnancy" }).scrollIntoViewIfNeeded();
+  await capture(page, "/opt/cursor/artifacts/recip_foaling_390_save.png");
+  await page.getByRole("heading", { name: "Foal watch · Recip 12" }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await capture(page, "/opt/cursor/artifacts/recip_foaling_390_watch.png");
 });
 
 test("foaling billing says recorded foalings go to Barn Office", async ({ page }) => {
@@ -232,8 +250,8 @@ test("foaling billing says recorded foalings go to Barn Office", async ({ page }
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace/reproduction?tab=foaling-billing");
   await expect(page.getByText("Recording a foaling also adds the foaling fee there.")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("link", { name: "Open Barn Office Invoices →" })).toBeVisible();
-  await page.screenshot({ path: "/opt/cursor/artifacts/foaling_billing_1280.png", fullPage: true });
+  await expect(page.getByRole("link", { name: "Open Barn Office Invoices" })).toBeVisible();
+  await capture(page, "/opt/cursor/artifacts/foaling_billing_1280.png");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: "/opt/cursor/artifacts/foaling_billing_390.png", fullPage: true });
+  await capture(page, "/opt/cursor/artifacts/foaling_billing_390.png");
 });
