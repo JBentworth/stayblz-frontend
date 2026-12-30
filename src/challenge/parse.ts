@@ -39,7 +39,8 @@ import { DEFAULT_WAVE_FEES, bookSizeFromMares, earlyFoundingSlotsLeft, isSlotWav
 import type { ChallengeBreed } from "./types";
 import { CHALLENGE_BADGES } from "./types";
 import { MAX_STALLION_SLOTS } from "./stallionCap";
-import { isSignatureDocumentType, isSignatureMethod } from "./signatureUi";
+import { isSignatureMethod } from "./signatureUi";
+import { liveSignatureMethod, uiSignatureDocumentType } from "./signatureLive";
 import { isW9LlcTaxClass, isW9TaxClassification, isW9TinType, normalizeW9Status } from "./w9Ui";
 import type { ChallengeSignature, ChallengeSignatureList, ChallengeW9, ChallengeW9List } from "./types";
 
@@ -626,10 +627,10 @@ export function parseMyBarn(body: unknown, fallbackQuarter: string): MyBarnRespo
 export function parseChallengeSignature(value: unknown): ChallengeSignature | null {
   const row = rec(value);
   const id = str(row.id);
-  const documentType = str(row.documentType ?? row.document_type);
-  const method = str(row.method);
-  const signerLegalName = str(row.signerLegalName ?? row.signer_legal_name);
-  if (!id || !isSignatureDocumentType(documentType) || !isSignatureMethod(method) || !signerLegalName) return null;
+  const documentType = uiSignatureDocumentType(str(row.documentType ?? row.document_type));
+  const method = liveSignatureMethod(row.method ?? row.signatureMethod ?? row.signature_method);
+  const signerLegalName = str(row.signerLegalName ?? row.signer_legal_name ?? row.signerName ?? row.signer_name);
+  if (!id || !documentType || !method || !isSignatureMethod(method) || !signerLegalName) return null;
   return {
     id,
     documentType,
@@ -638,7 +639,7 @@ export function parseChallengeSignature(value: unknown): ChallengeSignature | nu
     signerLegalName,
     method,
     signedAt: str(row.signedAt ?? row.signed_at),
-    esignConsent: bool(row.esignConsent ?? row.esign_consent, true),
+    esignConsent: bool(row.esignConsent ?? row.esign_consent ?? row.consentAccepted ?? row.consent_accepted, true),
   };
 }
 
