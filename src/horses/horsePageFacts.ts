@@ -76,8 +76,9 @@ function citationsOf(value: unknown): FactCitation[] {
   for (const row of value) {
     const item = asRecord(row);
     const url = asText(item?.url ?? item?.href, 500);
-    if (!/^https?:\/\//i.test(url)) continue;
-    out.push({ url, title: asText(item?.title ?? item?.label, 120) || url });
+    const title = asText(item?.title ?? item?.label, 120);
+    if (!title && !/^https?:\/\//i.test(url)) continue;
+    out.push({ url: /^https?:\/\//i.test(url) ? url : "", title: title || url });
   }
   return out;
 }
@@ -92,7 +93,7 @@ export function parseIdentity(value: unknown): HorseIdentityFacts | null {
   const identity: HorseIdentityFacts = {
     color: asText(row.color ?? row.colour, 40),
     sex: asText(row.sex, 24),
-    foalDate: asText(row.foalDate ?? row.foalingDate ?? row.foaled, 32),
+    foalDate: asText(row.foalDate ?? row.foalingDate ?? row.foaled ?? row.foalYear, 32),
     breeder: asText(row.breeder, 80),
     bredIn: asText(row.bredIn ?? row.stateBred ?? row.foaledIn, 40),
     registry: asText(row.registry, 40),
@@ -121,10 +122,39 @@ function parseNode(value: unknown, depth: number): PedigreeNode | null {
   return { name, sire, dam };
 }
 
+const ROLE_SLOT: Record<string, number> = {
+  sire: 0,
+  dam: 1,
+  siresire: 0,
+  siredam: 1,
+  damsire: 2,
+  damdam: 3,
+  siresiresire: 0,
+  siresiredam: 1,
+  siredamsire: 2,
+  siredamdam: 3,
+  damsiresire: 4,
+  damsiredam: 5,
+  damdamsire: 6,
+  damdamdam: 7,
+};
+
 function generationRows(value: unknown): unknown[][] {
   if (!Array.isArray(value) || !value.length) return [];
   if (value.every((row) => Array.isArray(row))) return value as unknown[][];
   if (value.every((row) => typeof row === "string" || asRecord(row))) {
+    const roles = value.map((row) => asText(asRecord(row)?.role).toLowerCase().replace(/[^a-z]/g, ""));
+    if (roles.some((role) => role in ROLE_SLOT)) {
+      const gens: unknown[][] = [[], [], []];
+      for (const row of value) {
+        const role = asText(asRecord(row)?.role).toLowerCase().replace(/[^a-z]/g, "");
+        const slot = ROLE_SLOT[role];
+        if (slot == null) continue;
+        const gen = role === "sire" || role === "dam" ? 0 : ["siresire", "siredam", "damsire", "damdam"].includes(role) ? 1 : 2;
+        gens[gen][slot] = row;
+      }
+      return gens.filter((rows) => rows.some(Boolean));
+    }
     const grouped = new Map<number, unknown[]>();
     for (const row of value) {
       const item = asRecord(row);
@@ -243,13 +273,16 @@ export function parseProduce(value: unknown): ProduceRow[] {
   return value
     .map((row) => {
       const item = asRecord(row);
-      const name = asText(item?.name ?? row, 80);
+      const year = knownInt(item?.year);
+      const sex = asText(item?.sex, 24);
+      const sire = asText(item?.sire, 80);
+      const name = asText(item?.name, 80) || [year, sex, sire ? `by ${sire}` : ""].filter(Boolean).join(" ") || asText(row, 80);
       if (!name) return null;
       return {
-        year: knownInt(item?.year),
+        year,
         name,
-        sire: asText(item?.sire, 80),
-        sex: asText(item?.sex, 24),
+        sire,
+        sex,
         notes: asText(item?.notes ?? item?.note, 160),
       } satisfies ProduceRow;
     })
@@ -290,18 +323,32 @@ export function parseHorsePageFacts(horse: Record<string, unknown> | null | unde
     identity: parseIdentity(root.identity),
     pedigree: parsePedigreeFacts(root.pedigree, {
       name: asText(root.name, 80),
-      sire: asText(root.sire, 80),
-      dam: asText(root.dam, 80),
-      damSire: asText(root.damSire, 80),
+      sire: asText(typeof root.sire === "string" ? root.sire : asRecord(root.sire)?.name ?? asRecord(root.identity)?.sire, 80),
+      dam: asText(root.dam ?? asRecord(root.identity)?.dam, 80),
+      damSire: asText(root.damSire ?? asRecord(root.identity)?.damsire, 80),
     }),
-    sire: parseSireFacts(root.sireFacts ?? (asRecord(root.sire) ? root.sire : null), asText(root.sire, 80)),
+    sire: parseSireFacts(root.sireFacts ?? root.sireDetails ?? (asRecord(root.sire) ? root.sire : null), asText(typeof root.sire === "string" ? root.sire : asRecord(root.sire)?.name, 80)),
     produce: parseProduce(root.produce),
     producePresent: Array.isArray(root.produce),
-    inFoalStatus: parseInFoalStatus(root.inFoalStatus ?? root.in_foal_status),
+    inFoalStatus: parseInFoalStatus(root.inFoalStatus ?? root.in_foal_status ?? root.covering),
     trainers: parsePeople(root.trainers),
     trainersPresent: Array.isArray(root.trainers),
     racingOwners: parsePeople(root.racingOwners ?? root.racing_owners),
     ownersPresent: Array.isArray(root.racingOwners ?? root.racing_owners),
+  };
+}
+
+/** Backend #515 puts sire details on `sire`, which would otherwise replace the sire name. */
+export function normalizeCommunityHorse<T extends Record<string, unknown>>(horse: T): T {
+  const sireObj = asRecord(horse.sire);
+  if (!sireObj) return horse;
+  const identity = asRecord(horse.identity);
+  const pedigree = asRecord(horse.pedigree);
+  const name = asText(sireObj.name ?? identity?.sire ?? pedigree?.sire, 80);
+  return {
+    ...horse,
+    sire: name,
+    sireFacts: horse.sireFacts ?? sireObj,
   };
 }
 

@@ -288,7 +288,7 @@ export function HorseCard({
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
-        <CatalogEntry show={catalogLinked(horse.catalog)} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear }} from="/account/horses" />
+        <CatalogEntry show={catalogLinked(horse.catalog)} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear, horseId: horse.id }} from="/account/horses" />
         {careHref && (
           <Link className="cm-btn cm-horse-care" to={careHref}>Care</Link>
         )}

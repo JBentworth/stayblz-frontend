@@ -121,6 +121,54 @@ test("fill report summarises filled and kept fields", () => {
   assert.equal(report.summary, "Filled 3 fields: color, sex, sire. Kept your entries for dam.");
 });
 
+test("backend 515 payload uses peakFigureSource, dollar sale prices, and role generations", () => {
+  const view = careerView(
+    {
+      lookupStatus: "found",
+      careerSummary: {
+        starts: 23,
+        wins: 6,
+        seconds: 6,
+        thirds: 3,
+        earningsCents: 42_694_500,
+        peakFigure: 106,
+        peakFigureSource: "Equibase Speed Figure",
+        source: "Owner-provided",
+        citations: [{ label: "Keeneland November 2026 Hip 2746", url: "https://secure.keeneland.com/sales/k326/pdfs/2746.pdf" }],
+        status: "found",
+      },
+      sales: [{ sale: "Keeneland November 2026 Breeding Stock Sale", year: 2026, hip: "2746", price: 7000, consignor: "Paramount Sales", buyer: "Jason Hall", citations: [{ label: "Keeneland", url: "https://secure.keeneland.com/sales/k326/pdfs/2746.pdf" }] }],
+    },
+    true,
+  );
+  assert.equal(view.figures.peakFigureLabel, "Equibase Speed Figure");
+  assert.equal(view.source, "owner");
+  assert.equal(view.sales[0]?.priceCents, 700_000);
+  assert.equal(view.citations[0]?.title, "Keeneland November 2026 Hip 2746");
+  const facts = parseHorsePageFacts({
+    name: "Shanghai Tariff",
+    sire: { name: "Shanghai Bobby", notableOffspring: ["Shanghai Tariff"] },
+    identity: { color: "Dark Bay or Brown", foalYear: 2015, sire: "Shanghai Bobby", dam: "Star White" },
+    pedigree: {
+      sire: "Shanghai Bobby",
+      dam: "Star White",
+      damsire: "Naevus",
+      generations: [
+        { role: "sire", name: "Shanghai Bobby" },
+        { role: "dam", name: "Star White" },
+        { role: "sireSire", name: "Harlan's Holiday" },
+        { role: "damSire", name: "Naevus" },
+      ],
+    },
+    covering: { status: "not_mated" },
+    produce: [{ name: null, sire: "Speaker's Corner", year: 2024, sex: "filly", note: "Died as a weanling." }],
+  });
+  assert.equal(facts.sire?.name, "Shanghai Bobby");
+  assert.equal(facts.pedigree?.tree?.sire?.sire?.name, "Harlan's Holiday");
+  assert.equal(facts.inFoalStatus, "not_mated");
+  assert.equal(facts.produce[0]?.notes, "Died as a weanling.");
+});
+
 test("pedigree generations build a readable tree", () => {
   const pedigree = parsePedigreeFacts(
     { sire: "Shanghai Bobby", dam: "Tariff", damsire: "Pulpit", generations: [["Shanghai Bobby", "Tariff"], ["Harlan's Holiday", "Steelin"], ["Pulpit", "Dam Dam"]] },

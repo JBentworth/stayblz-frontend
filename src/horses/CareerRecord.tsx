@@ -344,9 +344,13 @@ export function CatalogViewCard({ view }: { view: CareerView }) {
       <p className="hc-kicker">Sale catalog</p>
       <h2 id="hc-catalog-title">View catalog page</h2>
       {bits.length ? <p className="hc-sub">{bits.join(" · ")}</p> : null}
-      <a className="cm-btn cm-btn-primary" href={view.catalog.url} target="_blank" rel="noreferrer">
-        View catalog page
-      </a>
+      {view.catalog.url ? (
+        <a className="cm-btn cm-btn-primary" href={view.catalog.url} target="_blank" rel="noreferrer">
+          View catalog page
+        </a>
+      ) : (
+        <p className="hc-note">The catalog page link is not on file yet.</p>
+      )}
     </section>
   );
 }

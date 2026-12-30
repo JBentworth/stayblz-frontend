@@ -73,6 +73,7 @@ export type CareerHorseInput = {
   highlights?: unknown;
   sales?: unknown;
   catalog?: unknown;
+  lookupStatus?: unknown;
   stats?: {
     starts?: number | null;
     wins?: number | null;
@@ -194,13 +195,17 @@ export function yearsRacedLabel(firstYear: number | null, lastYear: number | nul
 
 function parseSource(value: unknown): CareerSource | null {
   const raw = asText(value).toLowerCase().replace(/[\s-]+/g, "_");
-  if (raw === "public" || raw === "web" || raw === "publicweb") return "public_web";
+  if (raw === "public" || raw === "web" || raw === "publicweb" || raw === "public_web" || raw.includes("public")) return "public_web";
+  if (raw.includes("owner")) return "owner";
+  if (raw.includes("catalog") || raw.includes("sale")) return "catalog";
+  if (raw.includes("licensed")) return "licensed";
   return SOURCES.has(raw as CareerSource) ? (raw as CareerSource) : null;
 }
 
 function parseStatus(value: unknown): CareerStatus | null {
   const raw = asText(value).toLowerCase().replace(/[\s-]+/g, "_");
   if (raw === "notfound") return "not_found";
+  if (raw === "unknown") return null;
   return STATUSES.has(raw as CareerStatus) ? (raw as CareerStatus) : null;
 }
 
@@ -209,10 +214,11 @@ function parseCitations(value: unknown): CareerCitation[] {
   const out: CareerCitation[] = [];
   for (const row of value) {
     const item = asRecord(row);
-    const url = asText(item?.url ?? item?.href ?? row, 500);
-    if (!/^https?:\/\//i.test(url)) continue;
-    const title = asText(item?.title ?? item?.label ?? item?.name, 120) || url;
-    if (!out.some((cite) => cite.url === url)) out.push({ url, title });
+    const url = asText(item?.url ?? item?.href, 500);
+    const title = asText(item?.title ?? item?.label ?? item?.name ?? (typeof row === "string" ? row : ""), 120);
+    if (!title && !/^https?:\/\//i.test(url)) continue;
+    const key = url || title;
+    if (!out.some((cite) => (cite.url || cite.title) === key)) out.push({ url: /^https?:\/\//i.test(url) ? url : "", title: title || url });
   }
   return out;
 }
@@ -227,13 +233,13 @@ export function parseCareerSummary(value: unknown): CareerSummary | null {
     thirds: knownInt(row.thirds ?? row.shows),
     earningsCents: knownInt(row.earningsCents ?? row.earnings_cents),
     peakFigure: knownNumber(row.peakFigure ?? row.peak_figure),
-    peakFigureLabel: asText(row.peakFigureLabel ?? row.peak_figure_label, 40),
+    peakFigureLabel: asText(row.peakFigureLabel ?? row.peakFigureSource ?? row.peak_figure_label ?? row.peak_figure_source, 80),
     source: parseSource(row.source),
     citations: parseCitations(row.citations),
     status: parseStatus(row.status),
     statusReason: asText(row.statusReason ?? row.status_reason ?? row.reason, 280),
-    firstYear: knownInt(row.firstYear ?? row.first_year),
-    lastYear: knownInt(row.lastYear ?? row.last_year),
+    firstYear: knownInt(row.firstYear ?? row.firstRaceYear ?? row.first_year ?? row.first_race_year),
+    lastYear: knownInt(row.lastYear ?? row.lastRaceYear ?? row.last_year ?? row.last_race_year),
   };
 }
 
@@ -302,24 +308,45 @@ export function parseSales(value: unknown): CareerSale[] {
         sale: sale || "Sale",
         year: knownInt(item.year),
         hip: asText(item.hip, 24),
-        priceCents: knownInt(item.priceCents ?? item.price_cents),
+        priceCents: salePriceCents(item),
         consignor: asText(item.consignor, 80),
         buyer: asText(item.buyer, 80),
-        url: asText(item.url ?? item.catalogUrl, 500),
+        url: saleUrl(item),
       } satisfies CareerSale;
     })
     .filter((row): row is CareerSale => !!row);
+}
+
+function salePriceCents(item: Record<string, unknown>): number | null {
+  const cents = knownInt(item.priceCents ?? item.price_cents);
+  if (cents != null) return cents;
+  const dollars = knownNumber(item.price);
+  if (dollars == null) return null;
+  return Math.round(dollars * 100);
+}
+
+function saleUrl(item: Record<string, unknown>): string {
+  const direct = asText(item.url ?? item.catalogUrl, 500);
+  if (/^https?:\/\//i.test(direct)) return direct;
+  const cites = Array.isArray(item.citations) ? item.citations : [];
+  for (const cite of cites) {
+    const url = asText(asRecord(cite)?.url, 500);
+    if (/^https?:\/\//i.test(url)) return url;
+  }
+  return "";
 }
 
 export function parseCatalogPage(value: unknown): CareerCatalog | null {
   const row = asRecord(value);
   if (!row) return null;
   const url = asText(row.url ?? row.catalogUrl ?? row.href, 500);
-  if (!url) return null;
+  const sale = asText(row.sale ?? row.saleName, 120);
+  const hip = asText(row.hip, 24);
+  if (!url && !sale && !hip) return null;
   return {
-    url,
-    sale: asText(row.sale ?? row.saleName, 120),
-    hip: asText(row.hip, 24),
+    url: /^https?:\/\//i.test(url) ? url : "",
+    sale,
+    hip,
     book: asText(row.book, 40),
     session: asText(row.session, 40),
   };
@@ -408,6 +435,9 @@ export function legacyCareerFigures(horse: CareerHorseInput): CareerFigures {
 
 export function careerView(horse: CareerHorseInput, enabled: boolean): CareerView {
   const summary = parseCareerSummary(horse.careerSummary);
+  const lookup = parseStatus(horse.lookupStatus);
+  if (summary && lookup && !summary.status) summary.status = lookup;
+  if (summary && lookup === "pending") summary.status = "pending";
   const seasons = parseSeasons(horse.seasons);
   const stakes = parseStakes(horse.stakes);
   const highlights = parseHighlights(horse.highlights);
@@ -418,8 +448,8 @@ export function careerView(horse: CareerHorseInput, enabled: boolean): CareerVie
     source: summary?.source ?? null,
     citations: summary?.citations ?? [],
     statusReason: summary?.statusReason ?? "",
-    firstYear: summary?.firstYear ?? null,
-    lastYear: summary?.lastYear ?? null,
+    firstYear: summary?.firstYear ?? seasons[0]?.year ?? null,
+    lastYear: summary?.lastYear ?? seasons[seasons.length - 1]?.year ?? null,
     seasons,
     stakes,
     highlights,
@@ -433,13 +463,13 @@ export function careerView(horse: CareerHorseInput, enabled: boolean): CareerVie
     return { kind: "legacy", figures: legacyCareerFigures(horse), ...base };
   }
 
-  if (summary?.status === "pending") {
-    return { kind: "pending", figures: figuresFromSummary(summary), ...base };
+  if (summary?.status === "pending" || lookup === "pending") {
+    return { kind: "pending", figures: summary ? figuresFromSummary(summary) : emptyFigures(), ...base };
   }
   if (summary?.status === "error") {
     return { kind: "error", figures: figuresFromSummary(summary), ...base };
   }
-  if (summary?.status === "not_found") {
+  if (summary?.status === "not_found" || lookup === "not_found") {
     return { kind: "not_found", figures: emptyFigures(), ...base };
   }
 

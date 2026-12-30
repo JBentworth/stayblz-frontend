@@ -358,7 +358,11 @@ export const community = {
   follow: (id: string, on: boolean) =>
     api.post<{ isFollowing: boolean; followers: number }>(`${BASE}/people/${id}/${on ? "follow" : "unfollow"}`, {}),
 
-  horse: (id: string) => api.get<{ horse: HorseDetail }>(`${BASE}/horses/${id}`),
+  horse: async (id: string) => {
+    const body = await api.get<{ horse: HorseDetail }>(`${BASE}/horses/${id}`);
+    const { normalizeCommunityHorse } = await import("../../horses/horsePageFacts");
+    return { horse: normalizeCommunityHorse(body.horse as unknown as Record<string, unknown>) as unknown as HorseDetail };
+  },
   /** Horses every member can see (not your own), by name; `next` pages on. */
   publicHorses: (filters: PublicHorseFilters, before?: string | null, signal?: AbortSignal) =>
     api.get<{ horses: PublicHorse[]; next: string | null }>(
