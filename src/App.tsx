@@ -34,6 +34,8 @@ import { holdRouteReady, markRouteReady, whenRouteReady } from "./routeReady";
 const Dashboard = page(() => import("./pages/Dashboard"));
 const Messages = page(() => import("./pages/Messages"));
 const Feeds = page(() => import("./pages/Feeds"));
+const HorsemenHub = page(() => import("./pages/HorsemenHub"));
+const HorsemenGroup = page(() => import("./pages/HorsemenGroup"));
 const Updates = page(() => import("./pages/Updates"));
 const UpdatePost = page(() => import("./pages/UpdatePost"));
 const MyRacing = page(() => import("./pages/MyRacing"));
@@ -148,6 +150,7 @@ function preloadActiveRoute(pathname: string) {
 
 registerRoutePrefetch((path) => path === "/stayblz-data" || path.startsWith("/stayblz-data/"), () => StayblzData.preload());
 registerRoutePrefetch((path) => path === "/community" || path.startsWith("/community/"), () => Feeds.preload());
+registerRoutePrefetch((path) => path === "/horsemen" || path.startsWith("/horsemen/"), () => HorsemenHub.preload());
 registerRoutePrefetch((path) => path.startsWith("/messages") || path.startsWith("/team-messages"), () => Messages.preload());
 registerRoutePrefetch((path) => path.startsWith("/stallions"), () => Stallions.preload());
 registerRoutePrefetch((path) => path.startsWith("/auctions"), () => Auctions.preload());
@@ -485,6 +488,8 @@ export default function App() {
         <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
+        <Route path="/horsemen" element={<HorsemenHub />} />
+        <Route path="/horsemen/groups/:id" element={<HorsemenGroup />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />
         <Route path="/community/horses/:id" element={<HorseProfile />} />

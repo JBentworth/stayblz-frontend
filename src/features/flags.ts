@@ -94,6 +94,8 @@ export type FeatureFlags = {
   stakesUpcomingPast: boolean;
   /** Barns turn on texting from the Stayblz number pool. On when /api/features sends smsSelfServeNumbers true, or VITE_FLAG_SMS_SELF_SERVE_NUMBERS is the exact string "on". */
   smsSelfServeNumbers: boolean;
+  /** Horsemen's Hub and groups. On when /api/features sends horsemenHub true, or VITE_FLAG_HORSEMEN_HUB is the exact string "on". */
+  horsemenHub: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -146,6 +148,7 @@ const OFF: FeatureFlags = {
   reproduction: false,
   stakesUpcomingPast: false,
   smsSelfServeNumbers: false,
+  horsemenHub: false,
 };
 
 function flagOn(value: unknown) {
@@ -269,6 +272,7 @@ function readFlags(body: unknown): FeatureFlags {
     flagOn(source.FEATURE_STAKES_UPCOMING_PAST) ||
     viteStakesUpcomingPastOn();
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true || viteSmsSelfServeNumbersOn();
+  next.horsemenHub = source.horsemenHub === true || viteHorsemenHubOn();
   return next;
 }
 
@@ -341,6 +345,11 @@ function viteSmsSelfServeNumbersOn() {
   return String(import.meta.env.VITE_FLAG_SMS_SELF_SERVE_NUMBERS ?? "").trim() === "on";
 }
 
+/** Preview switch for Horsemen's Hub. On only when the value is exactly `on`. */
+function viteHorsemenHubOn() {
+  return String(import.meta.env.VITE_FLAG_HORSEMEN_HUB ?? "").trim() === "on";
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
@@ -373,6 +382,7 @@ function fallbackFlags(): FeatureFlags {
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
     smsSelfServeNumbers: viteSmsSelfServeNumbersOn(),
+    horsemenHub: viteHorsemenHubOn(),
   };
 }
 

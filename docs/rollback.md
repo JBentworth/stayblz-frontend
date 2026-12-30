@@ -1,3 +1,9 @@
+# Horsemen's Hub and groups
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` removes `/horsemen`, group pages, and the Community nav item. The feature stays off unless `/api/features` sends `horsemenHub: true` or `VITE_FLAG_HORSEMEN_HUB` is exactly `on`. Needs the matching backend and migration `202701070007`. No frontend schema.
+
+Rollback SHA: `9c1af7a2`.
+
 # Racing Challenge live e-sign consent
 
 Before merge, main was 288e62d0. After a squash-merge, git revert <squash-sha> restores the live Challenge signature POST that sent `esignConsent` / `signerLegalName` / `stallion_enrollment` and the receipt parser that ignored `consentAccepted` / `signerName` / `stallion_agreement`. Nomination, W-9, and mock Challenge data stay. No schema or production data change.

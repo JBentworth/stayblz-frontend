@@ -4,7 +4,7 @@ import { isNavActive } from "../src/components/navActive.ts";
 
 const MENU = [
   "/dashboard", "/stayblz-data", "/claim-game", "/nominations", "/account/horses", "/my-racing", "/marketplace", "/stallions",
-  "/auctions", "/tv", "/community", "/community?tab=members", "/messages", "/paddock", "/account", "/billing", "/updates", "/faq",
+  "/auctions", "/tv", "/community", "/community?tab=members", "/horsemen", "/messages", "/paddock", "/account", "/billing", "/updates", "/faq",
   "/tasks", "/admin/racing", "/administration", "/workspace", "/inventory", "/tracker", "/workspace/virtual", "/team-messages", "/stables",
   "/workspace/billing",
 ];
@@ -30,6 +30,7 @@ test("a page inside a section lights that section only", () => {
     ["/account/horses/1/care", "/account/horses"],
     ["/community/people/1", "/community"],
     ["/community/posts/1", "/community"],
+    ["/horsemen/groups/1", "/horsemen"],
     ["/p/abc", "/community"],
     ["/auctions/some-sale", "/auctions"],
     ["/auction/hips/1", "/auctions"],
