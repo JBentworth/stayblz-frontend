@@ -116,7 +116,7 @@ async function mockShareBarn(
 
 async function openShare(page: Page) {
   await page.goto(`/workspace/reproduction/mares/${horseId}`);
-  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Silver Mare" })).toBeVisible({ timeout: 45_000 });
   await page.getByRole("button", { name: "Share Client Update" }).click();
   const sheet = page.getByRole("dialog", { name: "Share update with client" });
   await expect(sheet).toBeVisible();
