@@ -3,9 +3,12 @@ import test from "node:test";
 import { barnClientsFrom } from "../src/reproduction/service.ts";
 import {
   defaultShareChannel,
+  displaySharePhone,
   mergeShareClients,
   preselectShareClient,
+  shareActionLabel,
   shareConfirmation,
+  shareContentBlock,
   shareSendBlock,
 } from "../src/reproduction/shareQuick.ts";
 
@@ -28,6 +31,11 @@ test("a mare share defaults to text when a phone exists, otherwise email", () =>
   assert.equal(shareSendBlock("sms", "", "colton@example.test"), "Add a phone number before sending a text.");
   assert.equal(shareSendBlock("email", "8018899586", ""), "Add an email address before sending an email.");
   assert.equal(shareSendBlock("sms", "8018899586", ""), "");
+  assert.equal(shareActionLabel("sms", false, false, false), "Send text");
+  assert.equal(shareActionLabel("email", false, false, false), "Send email");
+  assert.equal(shareActionLabel("link", false, false, false), "Create link");
+  assert.equal(shareActionLabel("sms", false, true, false), "Link created");
+  assert.equal(shareActionLabel("sms", false, true, true), "Sent");
 });
 
 test("the mare owner is preselected from the linked Barn Office client", () => {
@@ -40,7 +48,28 @@ test("the mare owner is preselected from the linked Barn Office client", () => {
   assert.equal(preselectShareClient(clients, "missing", "Nobody"), null);
 });
 
+test("a shared client name is not preselected when more than one client has it", () => {
+  const clients = [
+    { id: "c1", name: "Riley Client", email: "one@example.test", phone: "" },
+    { id: "c2", name: "Riley Client", email: "two@example.test", phone: "8015550100" },
+  ];
+  assert.equal(preselectShareClient(clients, null, "Riley Client"), null);
+  assert.equal(preselectShareClient(clients, "c2", "Riley Client")?.id, "c2");
+});
+
+test("an empty update needs deliberate content before send", () => {
+  assert.equal(
+    shareContentBlock({ note: "", checkIds: [], mediaIds: [], reportType: "update" }),
+    "Write an update, or include a check, an ultrasound image, or a report type you chose.",
+  );
+  assert.equal(shareContentBlock({ note: "Mare is comfortable.", checkIds: [], mediaIds: [], reportType: "update" }), "");
+  assert.equal(shareContentBlock({ note: "", checkIds: ["check-1"], mediaIds: [], reportType: "update" }), "");
+  assert.equal(shareContentBlock({ note: "", checkIds: [], mediaIds: ["media-1"], reportType: "update" }), "");
+  assert.equal(shareContentBlock({ note: "", checkIds: [], mediaIds: [], reportType: "pregnancy_report" }), "");
+});
+
 test("share confirmation names the channel and destination", () => {
+  assert.equal(displaySharePhone("8018899586"), "(801) 889-9586");
   assert.equal(
     shareConfirmation({
       name: "Colton Vantassel",
@@ -51,7 +80,7 @@ test("share confirmation names the channel and destination", () => {
       smsSent: true,
       emailSent: false,
     }),
-    "Text sent to Colton Vantassel at 8018899586.",
+    "Text sent to Colton Vantassel at (801) 889-9586.",
   );
   assert.equal(
     shareConfirmation({

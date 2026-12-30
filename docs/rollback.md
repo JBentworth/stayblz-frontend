@@ -1,6 +1,6 @@
 # Mare profile client share
 
-Before merge, main was b12b1896. After a squash-merge, git revert -m 1 <squash-sha> restores the mare **Share with client** dialog with report type, title, typed recipient fields, and Create share. The quick owner update, contact on file, and send confirmation go away. No schema, flag, or production data change.
+Before merge, main was b12b1896. After a squash-merge, git revert -m 1 <squash-sha> restores the mare **Share with client** dialog with report type, title, typed recipient fields, and Create share. The quick owner update, contact on file, send confirmation, Link only choice, and empty-update guard go away. No schema, flag, or production data change.
 
 Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
 

@@ -6,17 +6,22 @@ import { reproError } from "./errors";
 import { shareUrl, showWhen } from "./format";
 import { SHARE_LABEL } from "./labels";
 import {
+  DEFAULT_SHARE_REPORT,
   MANUAL_SHARE_CLIENT,
   contactText,
   defaultShareChannel,
+  displaySharePhone,
   mergeShareClients,
   preselectShareClient,
+  shareActionLabel,
   shareConfirmation,
+  shareContentBlock,
   shareSendBlock,
   type ShareChannel,
 } from "./shareQuick";
 import type { BarnClient } from "./service";
 import type { Check, Media, Pregnancy, Share, ShareType } from "./types";
+import "./share-panel.css";
 
 export default function SharePanel({
   stableId,
@@ -47,7 +52,7 @@ export default function SharePanel({
   const barnClients = useBarnClients(stableId);
   const [reproClients, setReproClients] = useState<BarnClient[]>([]);
   const [shares, setShares] = useState<Share[]>([]);
-  const [reportType, setReportType] = useState<ShareType>("update");
+  const [reportType, setReportType] = useState<ShareType>(DEFAULT_SHARE_REPORT);
   const [title, setTitle] = useState(`${horseName} update`);
   const [customNote, setCustomNote] = useState("");
   const [checkIds, setCheckIds] = useState<string[]>([]);
@@ -63,8 +68,10 @@ export default function SharePanel({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [created, setCreated] = useState(false);
+  const [delivered, setDelivered] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement | null>(null);
+  const sendingRef = useRef(false);
 
   const clients = useMemo(() => mergeShareClients(barnClients, reproClients), [barnClients, reproClients]);
   const selected = clients.find((client) => client.id === pickedId) ?? null;
@@ -72,11 +79,14 @@ export default function SharePanel({
   const phone = contactText(recipientPhone);
   const email = contactText(recipientEmail);
   const name = contactText(recipientName);
+  const shownPhone = displaySharePhone(phone);
   const sendBlock = shareSendBlock(channel, phone, email);
+  const contentBlock = shareContentBlock({ note: customNote, checkIds, mediaIds, reportType });
+  const locked = created;
 
   useEffect(() => {
     if (!open) return;
-    setReportType("update");
+    setReportType(DEFAULT_SHARE_REPORT);
     setTitle(`${horseName} update`);
     setCustomNote("");
     setCheckIds([]);
@@ -92,7 +102,9 @@ export default function SharePanel({
     setNotice("");
     setError("");
     setBusy(false);
-    setSent(false);
+    setCreated(false);
+    setDelivered(false);
+    sendingRef.current = false;
   }, [open, horseId, horseName, clientName]);
 
   useEffect(() => {
@@ -108,7 +120,7 @@ export default function SharePanel({
   }, [api, horseId, open]);
 
   useEffect(() => {
-    if (!open || pickedTouched || sent) return;
+    if (!open || pickedTouched || created) return;
     const match = preselectShareClient(clients, billingClientId, clientName);
     if (match) {
       setPickedId(match.id);
@@ -121,12 +133,12 @@ export default function SharePanel({
       setPickedId(MANUAL_SHARE_CLIENT);
       setRecipientName(contactText(clientName));
     }
-  }, [billingClientId, clientName, clients, open, pickedTouched, sent]);
+  }, [billingClientId, clientName, clients, created, open, pickedTouched]);
 
   useEffect(() => {
-    if (!open || channelTouched || sent) return;
+    if (!open || channelTouched || created) return;
     setChannel(defaultShareChannel(phone, email));
-  }, [channelTouched, email, open, phone, sent]);
+  }, [channelTouched, created, email, open, phone]);
 
   if (!open) return null;
 
@@ -151,12 +163,18 @@ export default function SharePanel({
   };
 
   const create = async () => {
-    if (busy || sent) return;
+    if (sendingRef.current || created) return;
+    const missing = shareContentBlock({ note: customNote, checkIds, mediaIds, reportType });
+    if (missing) {
+      setError(missing);
+      return;
+    }
     const block = shareSendBlock(channel, phone, email);
     if (block) {
       setError(block);
       return;
     }
+    sendingRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -178,9 +196,11 @@ export default function SharePanel({
         sendEmail,
         sendSms,
       });
+      const sentOk = channel === "link" || (sendSms && body.smsSent) || (sendEmail && body.emailSent);
       setCreatedPath(body.sharePath);
       setShares((current) => [body.share, ...current]);
-      setSent(true);
+      setCreated(true);
+      setDelivered(sentOk);
       setNotice(
         shareConfirmation({
           name,
@@ -194,6 +214,7 @@ export default function SharePanel({
       );
       queueMicrotask(() => noticeRef.current?.scrollIntoView({ block: "nearest" }));
     } catch (reason) {
+      sendingRef.current = false;
       setError(reproError(reason, "The update couldn't be sent."));
     } finally {
       setBusy(false);
@@ -203,7 +224,7 @@ export default function SharePanel({
   const copy = async (path: string) => {
     try {
       await navigator.clipboard.writeText(shareUrl(path));
-      setNotice((current) => (sent ? `${current} Link copied.` : "Link copied."));
+      setNotice((current) => (created ? `${current} Link copied.` : "Link copied."));
     } catch {
       setNotice(shareUrl(path));
     }
@@ -219,7 +240,7 @@ export default function SharePanel({
         {clients.length ? (
           <div className="rp-field">
             <label htmlFor="rp-share-owner">Owner</label>
-            <select id="rp-share-owner" value={pickedId} onChange={(e) => pickClient(e.target.value)} disabled={sent}>
+            <select id="rp-share-owner" value={pickedId} onChange={(e) => pickClient(e.target.value)} disabled={locked}>
               <option value="">Choose an owner</option>
               {clients.map((client) => (
                 <option key={client.id} value={client.id}>{client.name}</option>
@@ -232,7 +253,7 @@ export default function SharePanel({
         {selected ? (
           <div className="rp-share-contact" aria-live="polite">
             <p><strong>{selected.name}</strong></p>
-            <p>{phone ? `Phone ${phone}` : "No phone on file"}</p>
+            <p>{shownPhone ? `Phone ${shownPhone}` : "No phone on file"}</p>
             <p>{email ? `Email ${email}` : "No email on file"}</p>
           </div>
         ) : null}
@@ -241,41 +262,45 @@ export default function SharePanel({
           <div className="rp-fields">
             <div className="rp-field">
               <label htmlFor="rp-share-name">Recipient name</label>
-              <input id="rp-share-name" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} disabled={sent} />
+              <input id="rp-share-name" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} disabled={locked} />
             </div>
             <div className="rp-field">
               <label htmlFor="rp-share-phone">Recipient phone</label>
-              <input id="rp-share-phone" value={recipientPhone} onChange={(e) => { setRecipientPhone(e.target.value); setChannelTouched(false); }} disabled={sent} />
+              <input id="rp-share-phone" value={recipientPhone} onChange={(e) => { setRecipientPhone(e.target.value); setChannelTouched(false); }} disabled={locked} />
             </div>
             <div className="rp-field">
               <label htmlFor="rp-share-email">Recipient email</label>
-              <input id="rp-share-email" type="email" value={recipientEmail} onChange={(e) => { setRecipientEmail(e.target.value); setChannelTouched(false); }} disabled={sent} />
+              <input id="rp-share-email" type="email" value={recipientEmail} onChange={(e) => { setRecipientEmail(e.target.value); setChannelTouched(false); }} disabled={locked} />
             </div>
           </div>
         ) : null}
 
         <div className="rp-field is-wide">
           <label htmlFor="rp-share-note">Update</label>
-          <textarea id="rp-share-note" value={customNote} onChange={(e) => setCustomNote(e.target.value)} disabled={sent} />
+          <textarea id="rp-share-note" value={customNote} onChange={(e) => setCustomNote(e.target.value)} disabled={locked} />
         </div>
 
-        <div className="rp-seg" role="group" aria-label="Send by">
-          <button type="button" className={channel === "sms" ? "is-on" : ""} aria-pressed={channel === "sms"} disabled={sent} onClick={() => { setChannel("sms"); setChannelTouched(true); }}>
+        <div className="rp-share-toggle" role="group" aria-label="Send by">
+          <button type="button" className={channel === "sms" ? "is-on" : ""} aria-pressed={channel === "sms"} disabled={locked} onClick={() => { setChannel("sms"); setChannelTouched(true); }}>
             Text
           </button>
-          <button type="button" className={channel === "email" ? "is-on" : ""} aria-pressed={channel === "email"} disabled={sent} onClick={() => { setChannel("email"); setChannelTouched(true); }}>
+          <button type="button" className={channel === "email" ? "is-on" : ""} aria-pressed={channel === "email"} disabled={locked} onClick={() => { setChannel("email"); setChannelTouched(true); }}>
             Email
           </button>
+          <button type="button" className={channel === "link" ? "is-on" : ""} aria-pressed={channel === "link"} disabled={locked} onClick={() => { setChannel("link"); setChannelTouched(true); }}>
+            Link only
+          </button>
         </div>
-        {channel === "link" ? <p className="rp-muted">No phone or email on file. Send will create a client link.</p> : null}
+        {channel === "link" ? <p className="rp-muted">This creates a client link and does not send a text or email.</p> : null}
         {sendBlock && channel !== "link" ? <p className="rp-muted">{sendBlock}</p> : null}
+        {contentBlock ? <p className="rp-muted">{contentBlock}</p> : null}
 
         {checks.length ? (
           <fieldset>
             <legend>Mare checks to include</legend>
             {checks.map((check) => (
               <label key={check.id}>
-                <input type="checkbox" checked={checkIds.includes(check.id)} disabled={sent} onChange={() => toggle(checkIds, check.id, setCheckIds)} />{" "}
+                <input type="checkbox" checked={checkIds.includes(check.id)} disabled={locked} onChange={() => toggle(checkIds, check.id, setCheckIds)} />{" "}
                 {showWhen(check.checkedAt)} · {check.checkType}
               </label>
             ))}
@@ -286,7 +311,7 @@ export default function SharePanel({
             <legend>Ultrasound images to include</legend>
             {media.map((item) => (
               <label key={item.id}>
-                <input type="checkbox" checked={mediaIds.includes(item.id)} disabled={sent} onChange={() => toggle(mediaIds, item.id, setMediaIds)} />{" "}
+                <input type="checkbox" checked={mediaIds.includes(item.id)} disabled={locked} onChange={() => toggle(mediaIds, item.id, setMediaIds)} />{" "}
                 {showWhen(item.createdAt)}
               </label>
             ))}
@@ -298,7 +323,7 @@ export default function SharePanel({
           <div className="rp-fields">
             <div className="rp-field">
               <label htmlFor="rp-share-type">Report type</label>
-              <select id="rp-share-type" value={reportType} onChange={(e) => setReportType(e.target.value as ShareType)} disabled={sent}>
+              <select id="rp-share-type" value={reportType} onChange={(e) => setReportType(e.target.value as ShareType)} disabled={locked}>
                 {Object.entries(SHARE_LABEL).map(([id, label]) => (
                   <option key={id} value={id}>{label}</option>
                 ))}
@@ -306,21 +331,21 @@ export default function SharePanel({
             </div>
             <div className="rp-field">
               <label htmlFor="rp-share-title">Title</label>
-              <input id="rp-share-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={sent} />
+              <input id="rp-share-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={locked} />
             </div>
             {!manual ? (
               <>
                 <div className="rp-field">
                   <label htmlFor="rp-share-name">Recipient name</label>
-                  <input id="rp-share-name" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} disabled={sent} />
+                  <input id="rp-share-name" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} disabled={locked} />
                 </div>
                 <div className="rp-field">
                   <label htmlFor="rp-share-email">Recipient email</label>
-                  <input id="rp-share-email" type="email" value={recipientEmail} onChange={(e) => { setRecipientEmail(e.target.value); setChannelTouched(false); }} disabled={sent} />
+                  <input id="rp-share-email" type="email" value={recipientEmail} onChange={(e) => { setRecipientEmail(e.target.value); setChannelTouched(false); }} disabled={locked} />
                 </div>
                 <div className="rp-field">
                   <label htmlFor="rp-share-phone">Recipient phone</label>
-                  <input id="rp-share-phone" value={recipientPhone} onChange={(e) => { setRecipientPhone(e.target.value); setChannelTouched(false); }} disabled={sent} />
+                  <input id="rp-share-phone" value={recipientPhone} onChange={(e) => { setRecipientPhone(e.target.value); setChannelTouched(false); }} disabled={locked} />
                 </div>
               </>
             ) : null}
@@ -328,8 +353,13 @@ export default function SharePanel({
         </details>
 
         <div className="rp-actions">
-          <button type="button" className="rp-btn is-primary" disabled={busy || sent || Boolean(sendBlock)} onClick={() => void create()}>
-            {sent ? "Sent" : busy ? "Sending…" : "Send"}
+          <button
+            type="button"
+            className="rp-btn is-primary"
+            disabled={busy || locked || Boolean(sendBlock) || Boolean(contentBlock)}
+            onClick={() => void create()}
+          >
+            {shareActionLabel(channel, busy, created, delivered)}
           </button>
           <button type="button" className="rp-btn" onClick={onClose}>Close</button>
         </div>
@@ -339,33 +369,37 @@ export default function SharePanel({
             <button type="button" className="rp-btn" onClick={() => void copy(createdPath)}>Copy link</button>
           </div>
         ) : null}
-        <h3>Past shares</h3>
-        <ul className="rp-list">
-          {shares.map((share) => (
-            <li key={share.id} className="rp-row">
-              <div>
-                <strong>{share.title || SHARE_LABEL[share.reportType]}</strong>
-                <p className="rp-muted">{share.viewCount} view{share.viewCount === 1 ? "" : "s"} · {share.active ? "Active" : "Revoked"}</p>
-              </div>
-              <div className="rp-actions">
-                {share.active ? <button type="button" className="rp-btn" onClick={() => void copy(share.sharePath)}>Copy</button> : null}
-                {share.active ? (
-                  <button
-                    type="button"
-                    className="rp-btn"
-                    onClick={() =>
-                      void api.revokeShare(share.id).then((body) => {
-                        setShares((current) => current.map((item) => (item.id === share.id ? body.share : item)));
-                      })
-                    }
-                  >
-                    Revoke
-                  </button>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+        {shares.length ? (
+          <>
+            <h3>Past shares</h3>
+            <ul className="rp-list">
+              {shares.map((share) => (
+                <li key={share.id} className="rp-row">
+                  <div>
+                    <strong>{share.title || SHARE_LABEL[share.reportType]}</strong>
+                    <p className="rp-muted">{share.viewCount} view{share.viewCount === 1 ? "" : "s"} · {share.active ? "Active" : "Revoked"}</p>
+                  </div>
+                  <div className="rp-actions">
+                    {share.active ? <button type="button" className="rp-btn" onClick={() => void copy(share.sharePath)}>Copy</button> : null}
+                    {share.active ? (
+                      <button
+                        type="button"
+                        className="rp-btn"
+                        onClick={() =>
+                          void api.revokeShare(share.id).then((body) => {
+                            setShares((current) => current.map((item) => (item.id === share.id ? body.share : item)));
+                          })
+                        }
+                      >
+                        Revoke
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
       </div>
     </ReproSheet>
   );
