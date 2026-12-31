@@ -429,7 +429,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           {overview.data ? (
             paymentsReady(overview.data.merchant) ? null : (
               <p className="bl-hint">
-                Clients can't pay online yet. You can still send this invoice and record cash or checks.{" "}
+                Clients can't pay online yet. Save payment settings first, then send this invoice and record cash or checks.{" "}
                 {overview.data.role !== "manager" ? <Link to="/workspace/billing/settings">Set up payments</Link> : "Ask the stable's owner to set up payments."}
               </p>
             )
