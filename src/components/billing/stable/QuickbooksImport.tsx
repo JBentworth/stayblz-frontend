@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "../../../api";
 import { useConfirm } from "../../ui/Confirm";
 import { useStableBilling } from "./stableBillingApi";
@@ -55,6 +55,11 @@ export default function QuickbooksImport() {
   const [clashes, setClashes] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [onlineConfigured, setOnlineConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    billing.quickbooksStatus().then((status) => setOnlineConfigured(status.onlineConfigured === true)).catch(() => setOnlineConfigured(false));
+  }, [billing]);
 
   function resetPreview() {
     setPreview(null);
@@ -190,6 +195,16 @@ export default function QuickbooksImport() {
           </button>
         </div>
       </div>
+
+      {source === "qbo" && onlineConfigured === false ? (
+        <div className="qb-guide" role="status">
+          <p className="qb-step-label">QuickBooks Online</p>
+          <h3>Connecting QuickBooks Online is coming soon</h3>
+          <p className="bl-muted">
+            Stayblz is not connected to Intuit on this server yet. You can still move invoices over with a QuickBooks Online export file below. Nothing is saved until you confirm.
+          </p>
+        </div>
+      ) : null}
 
       {source === "qbo" ? (
         <div className="qb-guide">

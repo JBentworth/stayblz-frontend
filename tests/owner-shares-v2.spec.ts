@@ -144,7 +144,7 @@ async function mockBarn(page: Page, features: Record<string, unknown>) {
         share: {
           ...pastShare,
           recipients: pastShare.recipients.map((person) =>
-            person.id === "own2" ? { ...person, lastRemindedAt: "2026-12-30T18:00:00.000Z" } : person,
+            person.id === "own2" ? { ...person, lastRemindedAt: new Date().toISOString() } : person,
           ),
         },
       });
