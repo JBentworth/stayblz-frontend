@@ -15,28 +15,7 @@ export function safeImage(value: string | null | undefined): string | null {
   }
 }
 
-/** Hosts vercel.json img-src already allows. Farm CDNs stay off so the browser never logs a CSP miss. */
-const CSP_IMG_HOSTS = new Set([
-  "sxeienenawvnysnrtgyd.supabase.co",
-  "i.ytimg.com",
-  "media.tenor.com",
-  "upload.wikimedia.org",
-  "thumb.wikimedia.org",
-  "commons.wikimedia.org",
-  "live.staticflickr.com",
-]);
-
-function cspHostAllowed(host: string): boolean {
-  const name = host.trim().toLowerCase();
-  if (!name) return false;
-  if (CSP_IMG_HOSTS.has(name)) return true;
-  if (name === "giphy.com" || name.endsWith(".giphy.com")) return true;
-  if (name === "stripe.com" || name.endsWith(".stripe.com")) return true;
-  if (name === "stayblz-app.com" || name.endsWith(".stayblz-app.com")) return true;
-  return false;
-}
-
-/** Same-origin paths and img-src hosts. Anything else would be blocked before a fallback could run. */
+/** Same-origin paths and https images. img-src allows https:, and a failed load falls back to the placeholder. */
 export function cspSafeImage(value: string | null | undefined): string | null {
   const raw = (value ?? "").trim();
   if (!raw) return null;
@@ -47,7 +26,7 @@ export function cspSafeImage(value: string | null | undefined): string | null {
   try {
     const url = new URL(href);
     if (typeof window !== "undefined" && url.origin === window.location.origin) return href;
-    return cspHostAllowed(url.hostname) ? href : null;
+    return url.protocol === "https:" ? href : null;
   } catch {
     return null;
   }
@@ -61,7 +40,7 @@ function storedStallionPhoto(url: string): boolean {
   );
 }
 
-/** Prefer a stored Supabase or same-origin copy, then any other CSP-safe address. */
+/** Prefer a stored Supabase or same-origin copy, then any other https address. */
 export function preferredStallionPhotoUrl(stallion: Pick<StallionCard, "photo" | "photoUrl">): string | null {
   const candidates = [stallion.photoUrl, stallion.photo?.url]
     .map((value) => cspSafeImage(value))

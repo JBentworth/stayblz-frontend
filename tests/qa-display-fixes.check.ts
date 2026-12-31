@@ -120,17 +120,20 @@ test("photo credit never doubles a stored Photo prefix", () => {
   assert.equal(photoCreditName({ credit: "", source: "farm" }), "farm");
 });
 
-test("stallion photos prefer a stored Supabase copy and skip CSP-blocked farm hosts", () => {
+test("stallion photos prefer a stored Supabase copy and allow https farm hosts", () => {
   const stored = "https://sxeienenawvnysnrtgyd.supabase.co/storage/v1/object/public/stallion-photos/abc.jpg";
   const farm = "https://static.wixstatic.com/media/kiss.png";
-  assert.equal(cspSafeImage(farm), null);
+  const rockridge = "https://rockridgestud.com/messier/images/right-photo.jpg";
+  assert.equal(cspSafeImage(farm), farm);
+  assert.equal(cspSafeImage(rockridge), rockridge);
+  assert.equal(cspSafeImage("http://rockridgestud.com/messier/images/right-photo.jpg"), null);
   assert.equal(cspSafeImage(stored), stored);
   assert.equal(
     preferredStallionPhotoUrl({
       photoUrl: farm,
       photo: { url: farm, credit: "Photo: Scarlett Hill Farm", licenseUrl: "", pageUrl: "", source: "farm" },
     }),
-    null,
+    farm,
   );
   assert.equal(
     preferredStallionPhotoUrl({
