@@ -1,3 +1,4 @@
+- 2026-12-31: A stallion detail page shows a light **Profile incomplete** hint when the photo, description, sire, or dam is missing. The directory grid does not show that hint. Checks: `npx tsc -b`, Playwright `tests/stallion-incomplete-hint.spec.ts`.
 - 2026-12-31: Photo-less unclaimed stallion cards and detail pages offer **Claim this stallion**, which opens the existing claim flow. After approval the owner can upload photos and fill in missing details on the edit form. Checks: `npx tsc -b`, Playwright `tests/stallion-claim-cta.spec.ts`.
 - 2026-12-31: Stallion cards and empty galleries show a breed silhouette and initials when there is no photo, including after a broken image. Checks: `npx tsc -b`, Playwright `tests/stallion-placeholder.spec.ts`.
 

@@ -742,6 +742,11 @@
   gap: 6px;
   padding-top: 6px;
 }
+.st-incomplete-hint {
+  margin: 0;
+  color: var(--gx-muted);
+  font-size: 13px;
+}
 .st-card-claim {
   padding: 0 14px 10px;
 }

@@ -14,7 +14,7 @@ import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
 import PedigreeChart from "./PedigreeChart";
 import RequestDialog from "./RequestDialog";
-import { FarmContactList, FarmName, ListedByBadge, RosterSources, claimConflictMessage, farmLabel, hasStallionPhoto, isUnclaimed, safeWeb, sourcedStallionPhoto } from "./listing";
+import { FarmContactList, FarmName, ListedByBadge, RosterSources, claimConflictMessage, farmLabel, hasStallionPhoto, isUnclaimed, safeWeb, sourcedStallionPhoto, stallionProfileIncomplete } from "./listing";
 import { AvailabilityTag } from "./StallionCard";
 import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
@@ -371,6 +371,11 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
       {listedByStayblz && (
         <p className="st-alert" role="status">
           Listed by Stayblz from public farm information. Stayblz does not own or manage this stallion.
+        </p>
+      )}
+      {stallionProfileIncomplete(s) && (
+        <p className="st-incomplete-hint" role="note">
+          Profile incomplete
         </p>
       )}
       {notice && (
