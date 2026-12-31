@@ -121,7 +121,7 @@ export const assistantApi = {
         const turn = parseAssistantTurn(
           await api.post<unknown>(
             "/api/workspace/billing/assistant/chat",
-            { message: body.message, threadId: body.threadId ?? null },
+            { message: body.message, threadId: body.threadId ?? null, attachments: body.attachments ?? [] },
             { timeoutMs: ASSISTANT_CHAT_TIMEOUT_MS, headers: stableHeaders(body.stableId), signal: body.signal },
           ),
           "anna",

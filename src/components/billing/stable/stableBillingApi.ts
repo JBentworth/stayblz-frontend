@@ -425,7 +425,7 @@ export function useStableBilling() {
       saveLateFees: (body: Record<string, unknown>) => post("/late-fees", { ...body, confirm: true }),
       previewLateFees: () =>
         post<{ rows?: { invoiceId?: string; number?: string; clientName?: string; amountCents?: number; label?: string }[]; standingRule?: boolean }>("/late-fees/preview", {}),
-      applyLateFees: (body: { acceptedAmountCents?: number; acceptedCount?: number } = {}) =>
+      applyLateFees: (body: { acceptedAmountCents?: number; acceptedCount?: number; placement?: "separate" | "next_invoice" } = {}) =>
         post<{ created: unknown[] }>("/late-fees/apply", { confirm: true, ...body }),
       statement: (horseId: string, clientId = "") => get<HorseStatement>(`/statements/${horseId}${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
     };
