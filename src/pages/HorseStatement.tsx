@@ -81,6 +81,19 @@ export default function HorseStatement() {
             ))
           : <li>No purse starts on file.</li>}
       </ul>
+      <h3>Race recaps</h3>
+      <ul className="bl-list">
+        {statement.recaps?.length
+          ? statement.recaps.map((row) => (
+              <li key={row.id}>
+                {row.raceDate} {row.track}: {row.finish}
+                {row.notes ? ` · ${row.notes}` : ""}
+                {row.photoName ? ` · photo ${row.photoName}` : ""}
+                {row.billed ? " · start costs billed" : ""}
+              </li>
+            ))
+          : <li>No race recaps on file.</li>}
+      </ul>
     </article>
   );
 }

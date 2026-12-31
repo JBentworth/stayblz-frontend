@@ -199,6 +199,7 @@ export interface CollectionBoard {
   aging: { current: number; d1_30: number; d31_60: number; d61_90: number; d90: number };
   trend: string;
   chase: CollectionChase[];
+  earlyWarnings?: { clientId: string; clientName: string; risk: string; reason: string; balanceCents: number; days: number }[];
   activity: CollectionActivity[];
   settings: CollectionSettings & { sms: boolean };
   digest: string;
@@ -253,6 +254,7 @@ export interface HorseStatement {
   entries: { raceDate: string; raceNumber: number | null; track: string }[];
   results: { raceDate: string; finish: string; track: string }[];
   purses?: { id: string; raceDate: string; track: string; earningsCents: number; trainerCents: number; stakeCents: number; netCents: number; creditBill: boolean; credited: boolean }[];
+  recaps?: { id: string; raceDate: string; track: string; finish: string; notes: string; photoName: string; billed: boolean }[];
 }
 export interface AnnaPendingRecipient {
   name: string;
@@ -433,6 +435,12 @@ export function useStableBilling() {
         post<{ horseName: string; earningsCents: number; trainerCents: number; stakeCents: number; netCents: number; partners: { clientId: string; name: string; shareBps: number; netCents: number }[]; note: string }>("/purses/preview", body),
       savePurse: (body: { horseId: string; raceDate: string; track: string; earningsCents: number; creditBill: boolean }) =>
         post<{ id: string; credited: boolean; netCents: number }>("/purses", { ...body, confirm: true }),
+      previewRaceRecap: (body: Record<string, unknown>) => post<{ note: string; startCostCents: number }>("/race-recaps/preview", body),
+      saveRaceRecap: (body: Record<string, unknown>) => post<{ id: string }>("/race-recaps", { ...body, confirm: true }),
+      careApprovals: () => get<{ thresholdCents: number; approvals: { id: string; horseName: string; category: string; description: string; costCents: number; status: string }[] }>("/care-approvals"),
+      saveCareThreshold: (thresholdCents: number) => post<{ thresholdCents: number }>("/care-approvals/threshold", { thresholdCents, confirm: true }),
+      approveCareBill: (approvalId: string) => post<{ chargeId: string }>(`/care-approvals/${approvalId}/approve`, { confirm: true }),
+      collectionEvidence: (clientId: string) => get<{ clientName: string; risk: string; reason: string; balanceCents: number; invoices: { number: string | null; balanceCents: number; days: number }[]; activity: { kind: string; detail: string }[] }>(`/collections/evidence?clientId=${encodeURIComponent(clientId)}`),
     };
   }, [stableId]);
 }
