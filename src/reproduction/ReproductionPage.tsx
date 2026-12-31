@@ -11,6 +11,7 @@ import { ApiError } from "../api";
 import { isSchemaPending, reproError } from "./errors";
 import { fromLocalInput, gestationProgress, intOrNull, moneyCents, numOrNull, showDay, showWhen, todayDay } from "./format";
 import FoalingBilling from "./FoalingBilling";
+import ReproSheet from "./ReproSheet";
 import FoalingCalendar from "./FoalingCalendar";
 import ReproCalendar from "./ReproCalendar";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
@@ -36,6 +37,7 @@ import FrozenEmbryos from "./FrozenEmbryos";
 import IcsiSessions from "./IcsiSessions";
 import StallionPicker from "./StallionPicker";
 import { actualStallionName, stallionPayload } from "./stallionName";
+import { StayblzLoading } from "../components/StartupLoader";
 import SchemaNotice from "./SchemaNotice";
 import Walkthrough from "./Walkthrough";
 import BarnClientPicker, { useBarnClients } from "./BarnClientPicker";
@@ -262,6 +264,7 @@ export default function ReproductionPage() {
       </nav>
       {schema ? <SchemaNotice /> : null}
       {error ? <p role="alert">{error}</p> : null}
+      {!loaded && !error && !schema ? <StayblzLoading label="Loading reproduction…" /> : null}
       {!schema && loaded && !error && enrolledMares.length === 0 && (tab === "overview" || tab === "reminders") ? (
         <section className="rp-card gx-glass" aria-labelledby="rp-empty-mares">
           <h2 id="rp-empty-mares">Start with a mare</h2>
@@ -1194,7 +1197,15 @@ function FoalingView({
   const inventoryMares = unenrolledInventoryMares(barn, enrolledIds);
   const listedCarryIds = new Set([...enrolledMares.map((mare) => mare.memberHorseId), ...inventoryMares.map((horse) => horse.id)]);
   const canOpenPregnancy = enrolledMares.length > 0 || inventoryMares.length > 0 || canManage;
+  const flags = useFeatures();
   const active = pregnancies.filter((item) => item.status === "in_foal" || item.status === "foal_watch" || item.status === "foaled");
+  const openPregnancies = flags.pregnancyCheckedOpen ? pregnancies.filter((item) => item.status === "open") : [];
+  const [breedingHorseId, setBreedingHorseId] = useState("");
+  const [breedStallionId, setBreedStallionId] = useState("");
+  const [breedStallionName, setBreedStallionName] = useState("");
+  const [breedDay, setBreedDay] = useState(todayDay());
+  const [breedError, setBreedError] = useState("");
+  const [breedBusy, setBreedBusy] = useState(false);
 
   useEffect(() => {
     if (!openId) {
@@ -1207,6 +1218,42 @@ function FoalingView({
   return (
     <>
       <BoardToggle view={boardView} calendarLabel="Foaling Calendar" onView={onBoardView} />
+      {flags.pregnancyCheckedOpen ? (
+        <section className="rp-card gx-glass" id="rp-open-mares">
+          <h2>Open mares{openPregnancies.length ? ` · ${openPregnancies.length}` : ""}</h2>
+          {openPregnancies.length === 0 ? <p className="rp-muted">No mares are checked open.</p> : (
+            <ul className="rp-list">
+              {openPregnancies.map((preg) => {
+                const mareName = names.get(preg.carryingHorseId) ?? "Mare";
+                return (
+                  <li key={preg.id} className="rp-row">
+                    <div>
+                      <strong>{mareName}</strong>
+                      <p className="rp-muted">
+                        Bred to {preg.stallionName || "stallion not set"} {formatDay(preg.conceptionDate) || showDay(preg.conceptionDate)}
+                        {" — "}checked open {formatDay(preg.updatedAt) || showDay(preg.updatedAt)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="rp-btn is-primary"
+                      onClick={() => {
+                        setBreedingHorseId(preg.carryingHorseId);
+                        setBreedStallionId(preg.stallionId ?? "");
+                        setBreedStallionName(preg.stallionName || "");
+                        setBreedDay(todayDay());
+                        setBreedError("");
+                      }}
+                    >
+                      Start breeding
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
       {boardView === "calendar" ? <FoalingCalendar events={foalingEvents} schedule={foalingSchedule} today={today} onViewMare={onViewMare} /> : (
       <>
       {!canOpenPregnancy ? (
@@ -1216,7 +1263,7 @@ function FoalingView({
           <Link className="rp-btn is-primary" to="/workspace/reproduction?tab=mares">Enroll mare</Link>
         </section>
       ) : (
-      <section className="rp-card gx-glass">
+      <section className="rp-card gx-glass rp-foaling-open">
         <h2>Open a pregnancy</h2>
         {enrolledMares.length === 0 ? (
           <p className="rp-muted">
@@ -1372,6 +1419,49 @@ function FoalingView({
       {detail ? <PregnancyDetail detail={detail} api={api} staff={staff} names={names} onReload={() => { onReload(); api.pregnancy(detail.pregnancy.id).then(setDetail); }} /> : null}
       </>
       )}
+      {breedingHorseId ? (
+        <ReproSheet title="Start breeding" onClose={() => setBreedingHorseId("")}>
+          <div className="rp-fields">
+            <StallionPicker
+              id="rp-open-breed-sire"
+              stallionId={breedStallionId}
+              stallionName={breedStallionName}
+              onChange={({ stallionId, stallionName }) => {
+                setBreedStallionId(stallionId);
+                setBreedStallionName(stallionName);
+              }}
+            />
+            <div className="rp-field">
+              <label htmlFor="rp-open-breed-day">Breed date</label>
+              <input id="rp-open-breed-day" type="date" value={breedDay} onChange={(e) => setBreedDay(e.target.value)} />
+            </div>
+          </div>
+          {breedError ? <p role="alert">{breedError}</p> : null}
+          <div className="rp-actions">
+            <button
+              type="button"
+              className="rp-btn is-primary"
+              disabled={breedBusy}
+              onClick={() => {
+                setBreedBusy(true);
+                setBreedError("");
+                void api.createCycle({
+                  memberHorseId: breedingHorseId,
+                  seasonYear: new Date().getFullYear(),
+                  breedingMethod: "cooled_ai",
+                  breedingDates: breedDay ? [breedDay] : [],
+                  ...stallionPayload(breedStallionId, breedStallionName),
+                }).then(() => api.patchMare(breedingHorseId, { reproductiveStatus: "bred" })).then(() => {
+                  setBreedingHorseId("");
+                  onReload();
+                }).catch((reason) => setBreedError(reproError(reason))).finally(() => setBreedBusy(false));
+              }}
+            >
+              Save breeding
+            </button>
+          </div>
+        </ReproSheet>
+      ) : null}
     </>
   );
 }

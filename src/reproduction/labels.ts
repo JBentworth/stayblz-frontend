@@ -128,6 +128,7 @@ export const PREGNANCY_STATE_LABEL: Record<PregnancyState, string> = {
   foal_watch: "Foal watch",
   foaled: "Foaled",
   lost: "Lost",
+  open: "Open",
 };
 
 export const ALERT_LABEL: Record<AlertLevel, string> = {

@@ -38,7 +38,7 @@ export type ReminderType =
 export type ReminderStatus = "pending" | "sent" | "completed" | "dismissed";
 export type EtOutcome = "pending" | "transferred" | "pregnant" | "failed" | "open";
 export type TransferType = "fresh" | "cooled_shipped" | "frozen";
-export type PregnancyState = "in_foal" | "foal_watch" | "foaled" | "lost";
+export type PregnancyState = "in_foal" | "foal_watch" | "foaled" | "lost" | "open";
 export type AlertLevel = "normal" | "watching" | "imminent";
 export type ShareType = "update" | "pregnancy_report" | "foaling_report" | "mare_check";
 export type InductionPref = "deslorelin" | "natural" | "hcg";
@@ -547,6 +547,7 @@ export type MareDetail = {
   cycles: Cycle[];
   checks: Check[];
   pregnancy: Pregnancy | null;
+  pregnancyHistory?: Pregnancy[];
 };
 
 export type CheckDraft = {

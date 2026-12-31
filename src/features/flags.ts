@@ -112,6 +112,8 @@ export type FeatureFlags = {
   catalogBreedingStatus: boolean;
   /** Owner horse page Papers card for upload-and-store. Off unless /api/features or VITE_FLAG_HORSE_PAPERS_CARD_1230 is on. */
   horsePapersCard1230: boolean;
+  /** Checked-open closes a pregnancy and lists open mares. A missing key stays off. */
+  pregnancyCheckedOpen: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -173,6 +175,7 @@ const OFF: FeatureFlags = {
   ownerSharesV2: false,
   catalogBreedingStatus: false,
   horsePapersCard1230: false,
+  pregnancyCheckedOpen: false,
 };
 
 function flagOn(value: unknown) {
@@ -299,6 +302,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true;
   next.ownerSharesV2 = source.ownerSharesV2 === "on" || source.FEATURE_OWNER_SHARES_V2 === "on";
   next.horsePapersCard1230 = flagOn(source.horsePapersCard1230) || viteHorsePapersCard1230On();
+  next.pregnancyCheckedOpen = flagOn(source.pregnancyCheckedOpen);
   return next;
 }
 
