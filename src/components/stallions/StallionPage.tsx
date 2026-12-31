@@ -14,7 +14,7 @@ import Gallery from "./Gallery";
 import OffspringPanel, { OwnRecord } from "./OffspringPanel";
 import PedigreeChart from "./PedigreeChart";
 import RequestDialog from "./RequestDialog";
-import { FarmContactList, FarmName, ListedByBadge, RosterSources, claimConflictMessage, farmLabel, isUnclaimed, safeWeb, sourcedStallionPhoto } from "./listing";
+import { FarmContactList, FarmName, ListedByBadge, RosterSources, claimConflictMessage, farmLabel, hasStallionPhoto, isUnclaimed, safeWeb, sourcedStallionPhoto } from "./listing";
 import { AvailabilityTag } from "./StallionCard";
 import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import StallionsNav, { StallionsDisclaimer, useCompare } from "./StallionsNav";
@@ -416,7 +416,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
           <div className="st-owner-actions">
             {(s.mine || (isAdmin && unclaimed)) && (
               <Link to={`/stallions/manage/${s.id}`} className="btn btn-quiet">
-                Edit
+                {s.mine && !hasStallionPhoto(s) ? "Add photos and details" : "Edit"}
               </Link>
             )}
             {(s.mine || (isAdmin && unclaimed)) && s.status !== "hidden" && (
@@ -514,6 +514,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
               busy={busy}
               onClaim={() => setClaiming(true)}
               onWithdraw={() => void withdrawClaim()}
+              label={hasStallionPhoto(s) ? undefined : "Claim this stallion"}
             />
           )}
           <FarmContactList contact={s.farmContact} hideLocation />

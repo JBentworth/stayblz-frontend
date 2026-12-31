@@ -157,6 +157,11 @@ export function FarmContactBrief({ contact }: { contact?: FarmContact | null }) 
  * The public photo, when this stallion has no owner-uploaded picture. An uploaded cover (photo or video)
  * wins, so a sourced image is never shown in its place.
  */
+/** True when the card or page can show a real picture, including a sourced photo. */
+export function hasStallionPhoto(stallion: Pick<StallionCard, "cover" | "photo" | "photoUrl">) {
+  return !!(stallionPicture(stallion.cover) || sourcedStallionPhoto(stallion));
+}
+
 export function sourcedStallionPhoto(
   stallion: Pick<StallionCard, "cover" | "photo" | "photoUrl">,
 ): StallionPhotoCredit | null {
