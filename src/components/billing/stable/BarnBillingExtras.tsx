@@ -14,7 +14,10 @@ type PendingWrite =
   | { kind: "pass-through"; title: string; summary: string; confirmLabel: string; line: PassThroughLine }
   | { kind: "late-fee"; title: string; summary: string; confirmLabel: string }
   | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string; rows: LateFeeRow[]; totalCents: number; placement: "separate" | "next_invoice" }
-  | { kind: "purse"; title: string; summary: string; confirmLabel: string; horseId: string; raceDate: string; track: string; earningsCents: number; creditBill: boolean };
+  | { kind: "purse"; title: string; summary: string; confirmLabel: string; horseId: string; raceDate: string; track: string; earningsCents: number; creditBill: boolean }
+  | { kind: "recap"; title: string; summary: string; confirmLabel: string; horseId: string; raceDate: string; track: string; finish: string; notes: string; photoName: string; startCosts: { category: string; description: string; amountCents: number }[] }
+  | { kind: "care-threshold"; title: string; summary: string; confirmLabel: string; thresholdCents: number }
+  | { kind: "care-approve"; title: string; summary: string; confirmLabel: string; approvalId: string };
 
 function money(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -55,6 +58,13 @@ export default function BarnBillingExtras() {
   const [purseTrack, setPurseTrack] = useState("");
   const [purseEarnings, setPurseEarnings] = useState("");
   const [creditBill, setCreditBill] = useState(true);
+  const [recapFinish, setRecapFinish] = useState("");
+  const [recapNotes, setRecapNotes] = useState("");
+  const [recapPhoto, setRecapPhoto] = useState("");
+  const [entryFee, setEntryFee] = useState("");
+  const [jockeyFee, setJockeyFee] = useState("");
+  const [careThreshold, setCareThreshold] = useState("");
+  const [careApprovals, setCareApprovals] = useState<{ id: string; horseName: string; description: string; costCents: number; status: string }[]>([]);
   const [overrides, setOverrides] = useState<DayRateOverride[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -79,6 +89,10 @@ export default function BarnBillingExtras() {
       setHorses(list);
       setPurseHorseId((current) => current || list[0]?.id || "");
     }).catch(() => setHorses([]));
+    billing.careApprovals().then((data) => {
+      setCareThreshold(dollarsFromCents(data.thresholdCents));
+      setCareApprovals(data.approvals.filter((row) => row.status === "pending"));
+    }).catch(() => setCareApprovals([]));
   }, [billing]);
 
   async function confirmWrite() {
@@ -115,6 +129,24 @@ export default function BarnBillingExtras() {
           creditBill: pending.creditBill,
         });
         setNote(saved.credited ? "Purse start saved and each owner's net was credited to the bill." : "Purse start saved. The bill was not credited.");
+      } else if (pending.kind === "recap") {
+        await billing.saveRaceRecap({
+          horseId: pending.horseId,
+          raceDate: pending.raceDate,
+          track: pending.track,
+          finish: pending.finish,
+          notes: pending.notes,
+          photoName: pending.photoName,
+          startCosts: pending.startCosts,
+        });
+        setNote("Race recap saved. Start costs are unbilled charges.");
+      } else if (pending.kind === "care-threshold") {
+        await billing.saveCareThreshold(pending.thresholdCents);
+        setNote("Vet and farrier approval threshold saved.");
+      } else if (pending.kind === "care-approve") {
+        await billing.approveCareBill(pending.approvalId);
+        setCareApprovals((current) => current.filter((row) => row.id !== pending.approvalId));
+        setNote("Owner approval saved. The bill is now an unbilled charge.");
       }
       setPending(null);
     } catch (caught) {
@@ -215,6 +247,42 @@ export default function BarnBillingExtras() {
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That purse split couldn't be previewed.");
+    }
+  }
+
+  async function previewRecap() {
+    setError("");
+    try {
+      if (!purseHorseId) throw new Error("Pick a horse.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(purseDate)) throw new Error("Use the race date, like 2026-12-01.");
+      const startCosts = [
+        { category: "race_fees", description: "Entry fee", amountCents: Math.round(Number(entryFee) * 100) },
+        { category: "jockey", description: "Jockey fee", amountCents: Math.round(Number(jockeyFee) * 100) },
+      ].filter((row) => Number.isInteger(row.amountCents) && row.amountCents > 0);
+      const preview = await billing.previewRaceRecap({
+        horseId: purseHorseId,
+        raceDate: purseDate,
+        track: purseTrack,
+        finish: recapFinish,
+        notes: recapNotes,
+        photoName: recapPhoto,
+        startCosts,
+      });
+      setPending({
+        kind: "recap",
+        title: "Save this race recap?",
+        summary: preview.note,
+        confirmLabel: "Save race recap",
+        horseId: purseHorseId,
+        raceDate: purseDate,
+        track: purseTrack,
+        finish: recapFinish,
+        notes: recapNotes,
+        photoName: recapPhoto,
+        startCosts,
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "That race recap couldn't be previewed.");
     }
   }
 
@@ -327,8 +395,90 @@ export default function BarnBillingExtras() {
             <button type="button" className="btn btn-quiet" onClick={() => void previewPurse()}>
               Preview purse split
             </button>
+            <h3>Race recap</h3>
+            <p className="bl-hint">Save the finish, notes, and start costs. Start costs become unbilled charges after you confirm.</p>
+            <label className="bl-field">
+              Finish
+              <input value={recapFinish} onChange={(e) => setRecapFinish(e.target.value)} placeholder="2nd" />
+            </label>
+            <label className="bl-field">
+              Notes
+              <input value={recapNotes} onChange={(e) => setRecapNotes(e.target.value)} placeholder="Good trip" />
+            </label>
+            <label className="bl-field">
+              Photo name
+              <input value={recapPhoto} onChange={(e) => setRecapPhoto(e.target.value)} placeholder="finish.jpg" />
+            </label>
+            <label className="bl-field">
+              Entry fee ($)
+              <input value={entryFee} onChange={(e) => setEntryFee(e.target.value)} inputMode="decimal" placeholder="250" />
+            </label>
+            <label className="bl-field">
+              Jockey fee ($)
+              <input value={jockeyFee} onChange={(e) => setJockeyFee(e.target.value)} inputMode="decimal" placeholder="150" />
+            </label>
+            <button type="button" className="btn btn-quiet" onClick={() => void previewRecap()}>
+              Preview race recap
+            </button>
           </div>
         ) : null}
+        <div className="barn-extras-care">
+          <h3>Vet and farrier approval</h3>
+          <p className="bl-hint">Bills over this amount wait for owner approval. Leave it blank or 0 to save bills as usual.</p>
+          <label className="bl-field">
+            Approval threshold ($)
+            <input value={careThreshold} onChange={(e) => setCareThreshold(e.target.value)} inputMode="decimal" placeholder="200" />
+          </label>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={() => {
+              const thresholdCents = Math.round(Number(careThreshold || "0") * 100);
+              if (!Number.isFinite(thresholdCents) || thresholdCents < 0) {
+                setError("Enter the approval amount.");
+                return;
+              }
+              setPending({
+                kind: "care-threshold",
+                title: "Save this approval threshold?",
+                summary: thresholdCents ? `Vet and farrier bills over ${money(thresholdCents)} wait for owner approval.` : "Vet and farrier bills save as usual.",
+                confirmLabel: "Save approval threshold",
+                thresholdCents,
+              });
+            }}
+          >
+            Save approval threshold
+          </button>
+          {careApprovals.length ? (
+            <ul className="bl-list">
+              {careApprovals.map((row) => (
+                <li key={row.id}>
+                  <span className="bl-list-main">
+                    <strong>{row.horseName || "Horse"}</strong>
+                    <small>{row.description} · {money(row.costCents)}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-quiet"
+                    onClick={() =>
+                      setPending({
+                        kind: "care-approve",
+                        title: "Approve this bill?",
+                        summary: `${row.horseName || "Horse"}: ${row.description} ${money(row.costCents)}. The charge is saved after you confirm.`,
+                        confirmLabel: "Approve bill",
+                        approvalId: row.id,
+                      })
+                    }
+                  >
+                    Approve bill
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="bl-muted">No vet or farrier bills are waiting for approval.</p>
+          )}
+        </div>
       </div>
       {pending && (
         <div className="anna-card" role="group" aria-label="Confirm barn billing change">

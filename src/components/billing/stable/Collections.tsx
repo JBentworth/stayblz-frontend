@@ -62,6 +62,7 @@ export default function Collections() {
   const [promiseAmount, setPromiseAmount] = useState("");
   const [note, setNote] = useState("");
   const [taskOn, setTaskOn] = useState("");
+  const [pack, setPack] = useState("");
 
   const paid = usePaidFeature("ai_collections");
   const texting = usePaidFeature("sms");
@@ -142,6 +143,37 @@ export default function Collections() {
           ))}
         </div>
       </section>
+
+      {data.earlyWarnings?.length ? (
+        <section className="col-panel gx-glass" aria-labelledby="col-warn">
+          <h3 id="col-warn">Slow-payer warnings</h3>
+          <ul className="col-list">
+            {data.earlyWarnings.map((row) => (
+              <li key={row.clientId}>
+                <div>
+                  <strong>{row.clientName}</strong>
+                  <span className={`col-risk is-${row.risk}`}>{row.risk === "at_risk" ? "At risk" : "Slow"}</span>
+                  <p>{row.reason} {money(row.balanceCents)}</p>
+                </div>
+                <button
+                  type="button"
+                  className="col-go"
+                  disabled={busy === "pack"}
+                  onClick={() =>
+                    void run("pack", async () => {
+                      const evidence = await billing.collectionEvidence(row.clientId);
+                      setPack(`${evidence.clientName}: ${evidence.reason} ${money(evidence.balanceCents)}. ${evidence.invoices.map((invoice) => `${invoice.number || "Invoice"} ${money(invoice.balanceCents)}`).join("; ")}`);
+                    })
+                  }
+                >
+                  Evidence pack
+                </button>
+              </li>
+            ))}
+          </ul>
+          {pack ? <p>{pack}</p> : null}
+        </section>
+      ) : null}
 
       <section className="col-panel gx-glass" aria-labelledby="col-chase">
         <h3 id="col-chase">Who to chase today</h3>
