@@ -170,7 +170,8 @@ test("confirm cards wait for Confirm and ignore a second tap while busy", async 
   });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Ask Stayblz AI" }).click();
-  await page.getByRole("button", { name: "Remind me to bill an owner" }).click();
+  await page.getByRole("textbox", { name: "Ask Stayblz AI" }).fill("Remind me to bill an owner");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByRole("group", { name: "Confirm with Stayblz AI" })).toBeVisible();
   await page.getByRole("button", { name: "Create invoice" }).click();
   await expect(page.getByRole("dialog").getByText("Done. I saved that after you confirmed.")).toBeVisible();
@@ -546,11 +547,9 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   expect(boxesOverlap(scrolledOrb!, scrolledCopy!), "scrolled copy vs orb").toBe(false);
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.route("**/api/ai/usage", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
-  await page.route("**/api/health", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
-  await page.goto("/dashboard");
+  await page.context().setOffline(true);
   const toast = page.getByRole("status", { name: "Connection status" });
-  await expect(toast).toContainText("Can't reach Stayblz", { timeout: 10_000 });
+  await expect(toast).toContainText("You're offline", { timeout: 10_000 });
   const desktopOrb = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
   const desktopToast = await toast.boundingBox();
   expect(desktopOrb && desktopToast).toBeTruthy();
@@ -565,9 +564,7 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route("**/api/health", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
-  await page.goto("/dashboard");
-  await expect(page.getByRole("status", { name: "Connection status" })).toContainText("Can't reach Stayblz", { timeout: 10_000 });
+  await expect(page.getByRole("status", { name: "Connection status" })).toContainText("You're offline", { timeout: 10_000 });
   const mobileHeader = await page.locator(".gx-header").boundingBox();
   const mobileOrb = await page.getByRole("button", { name: "Ask Stayblz AI" }).boundingBox();
   const mobileToast = await page.getByRole("status", { name: "Connection status" }).boundingBox();
@@ -583,6 +580,7 @@ test("Barn Office at 390x844 keeps the orb off card text and stacks the connecti
     expect(bubbleBox).toBeTruthy();
     expect(boxesOverlap(mobileToast!, bubbleBox!), "mobile toast vs orb bubble").toBe(false);
   }
+  await page.context().setOffline(false);
 });
 
 async function composerRow(page: Page) {
