@@ -152,7 +152,6 @@ export default function ReproductionPage() {
   const load = () => {
     if (!stableId || !flags.reproduction) return;
     setError("");
-    setLoaded(false);
     setIcsiLoading(true);
     const pull = () => Promise.all([
       api.overview(),
