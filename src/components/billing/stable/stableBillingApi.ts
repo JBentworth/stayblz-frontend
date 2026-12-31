@@ -328,6 +328,11 @@ export function useStableBilling() {
         post<ClientInviteResult>(`/clients/${encodeURIComponent(id)}/invite`, { channel }),
       horses: () => get<{ horses: HorseOwners[] }>("/horses"),
       setOwners: (horseId: string, owners: { clientId: string; shareBps: number }[]) => put<{ owners: number; totalBps: number }>(`/horses/${horseId}/owners`, { owners }),
+      splitRules: () => get<{ rules: { category: string; mode: string; clientId: string | null }[] }>("/split-rules"),
+      saveSplitRule: (body: { category: string; mode: string; clientId?: string | null }) => post<{ category: string; mode: string; clientId: string | null }>("/split-rules", { ...body, confirm: true }),
+      shareChanges: (horseId: string) => get<{ changes: { id: string; effectiveOn: string; owners: { clientId: string; shareBps: number }[] }[] }>(`/split-rules/horses/${horseId}`),
+      saveShareChange: (horseId: string, body: { effectiveOn: string; owners: { clientId: string; shareBps: number }[] }) =>
+        post<{ id: string; effectiveOn: string }>(`/split-rules/horses/${horseId}`, { ...body, confirm: true }),
       charges: (status: "unbilled" | "billed" | "all" = "unbilled") => get<{ charges: Charge[] }>(`/charges?status=${status}`),
       addCharge: (body: Record<string, unknown>) => post<{ charge: Charge }>("/charges", body),
       editCharge: (id: string, body: Record<string, unknown>) => patch<{ charge: Charge }>(`/charges/${id}`, body),
