@@ -436,7 +436,7 @@ export function useStableBilling() {
       savePurse: (body: { horseId: string; raceDate: string; track: string; earningsCents: number; creditBill: boolean }) =>
         post<{ id: string; credited: boolean; netCents: number }>("/purses", { ...body, confirm: true }),
       previewRaceRecap: (body: Record<string, unknown>) => post<{ note: string; startCostCents: number }>("/race-recaps/preview", body),
-      saveRaceRecap: (body: Record<string, unknown>) => post<{ id: string }>("/race-recaps", { ...body, confirm: true }),
+      saveRaceRecap: (body: Record<string, unknown>) => post<{ id: string; delivery?: { emailed: string[]; texted: string[]; skipped: string[] } }>("/race-recaps", { ...body, confirm: true }),
       careApprovals: () => get<{ thresholdCents: number; approvals: { id: string; horseName: string; category: string; description: string; costCents: number; status: string }[] }>("/care-approvals"),
       saveCareThreshold: (thresholdCents: number) => post<{ thresholdCents: number }>("/care-approvals/threshold", { thresholdCents, confirm: true }),
       approveCareBill: (approvalId: string) => post<{ chargeId: string }>(`/care-approvals/${approvalId}/approve`, { confirm: true }),
