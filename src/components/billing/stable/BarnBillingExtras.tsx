@@ -130,7 +130,7 @@ export default function BarnBillingExtras() {
         });
         setNote(saved.credited ? "Purse start saved and each owner's net was credited to the bill." : "Purse start saved. The bill was not credited.");
       } else if (pending.kind === "recap") {
-        await billing.saveRaceRecap({
+        const saved = await billing.saveRaceRecap({
           horseId: pending.horseId,
           raceDate: pending.raceDate,
           track: pending.track,
@@ -139,7 +139,10 @@ export default function BarnBillingExtras() {
           photoName: pending.photoName,
           startCosts: pending.startCosts,
         });
-        setNote("Race recap saved. Start costs are unbilled charges.");
+        const emailed = saved.delivery?.emailed.length ?? 0;
+        const texted = saved.delivery?.texted.length ?? 0;
+        const sent = [emailed ? `emailed ${emailed} owner${emailed === 1 ? "" : "s"}` : "", texted ? `texted ${texted} owner${texted === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+        setNote(sent ? `Race recap saved. Start costs are unbilled charges. The recap ${sent}.` : "Race recap saved. Start costs are unbilled charges.");
       } else if (pending.kind === "care-threshold") {
         await billing.saveCareThreshold(pending.thresholdCents);
         setNote("Vet and farrier approval threshold saved.");
