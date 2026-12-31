@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../../api";
 import { errorText } from "../../community/api";
@@ -326,6 +326,11 @@ function SplitRulesCard({ clients, horses }: { clients: Client[]; horses: HorseO
   const [shareClient, setShareClient] = useState(clients[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (!clients.some((client) => client.id === clientId) && clients[0]) setClientId(clients[0].id);
+    if (!clients.some((client) => client.id === shareClient) && clients[0]) setShareClient(clients[0].id);
+    if (!horses.some((horse) => horse.id === horseId) && horses[0]) setHorseId(horses[0].id);
+  }, [clients, horses, clientId, shareClient, horseId]);
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-split-h">
       <h2 id="sb-split-h">Split rules and dated shares</h2>
@@ -356,6 +361,10 @@ function SplitRulesCard({ clients, horses }: { clients: Client[]; horses: HorseO
         className="btn btn-quiet"
         onClick={() => {
           setError("");
+          if (mode === "client" && !clientId) {
+            setError("Choose the client who pays this charge type.");
+            return;
+          }
           void billing.saveSplitRule({ category, mode, clientId: mode === "client" ? clientId : null })
             .then(() => { setNote("Split rule saved."); void rules.reload(); })
             .catch((caught) => setError(caught instanceof Error ? caught.message : "The split rule couldn't be saved."));
@@ -391,6 +400,10 @@ function SplitRulesCard({ clients, horses }: { clients: Client[]; horses: HorseO
         className="btn btn-quiet"
         onClick={() => {
           setError("");
+          if (!horseId || !shareClient) {
+            setError("Choose the horse and the owner before saving dated shares.");
+            return;
+          }
           void billing.saveShareChange(horseId, { effectiveOn, owners: [{ clientId: shareClient, shareBps: 10000 }] })
             .then(() => setNote("Dated share change saved."))
             .catch((caught) => setError(caught instanceof Error ? caught.message : "The dated shares couldn't be saved."));
