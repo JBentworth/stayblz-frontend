@@ -92,6 +92,9 @@ const NotMe = page(() => import("./pages/NotMe"));
 const Welcome = page(() => import("./pages/Welcome"));
 const Join = page(() => import("./pages/Join"));
 const JoinSignedIn = page(() => import("./pages/Join").then((m) => ({ default: m.JoinSignedIn })));
+const WatchGroupsPage = page(() => import("./watch-groups/WatchGroupsPage"));
+const WatchGroupPage = page(() => import("./watch-groups/WatchGroupPage"));
+const WatchGroupJoin = page(() => import("./watch-groups/WatchGroupJoin"));
 function JoinStartSignedOut() {
   const { search } = useLocation();
   return <Navigate to={{ pathname: "/join", search }} replace />;
@@ -408,6 +411,7 @@ export default function App() {
         <Route path="/care/invite/:token" element={<InvitePage />} />
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/handoff/:token" element={<HandoffClaimPage />} />
+        <Route path="/watch-groups/join/:token" element={<WatchGroupJoin />} />
         <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
@@ -563,6 +567,9 @@ export default function App() {
           }
         />
         <Route path="/my-racing" element={<MyRacing />} />
+        <Route path="/watch-groups" element={<WatchGroupsPage />} />
+        <Route path="/watch-groups/join/:token" element={<WatchGroupJoin />} />
+        <Route path="/watch-groups/:id" element={<WatchGroupPage />} />
         <Route path="/following" element={<Navigate to="/my-racing?tab=virtual" replace />} />
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/stallions/*" element={<Stallions />} />

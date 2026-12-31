@@ -114,6 +114,8 @@ export type FeatureFlags = {
   horsePapersCard1230: boolean;
   /** Checked-open closes a pregnancy and lists open mares. A missing key stays off. */
   pregnancyCheckedOpen: boolean;
+  /** Private shared horse watch groups. On when /api/features sends horseWatchGroups true. A missing key stays off. */
+  horseWatchGroups: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -176,6 +178,7 @@ const OFF: FeatureFlags = {
   catalogBreedingStatus: false,
   horsePapersCard1230: false,
   pregnancyCheckedOpen: false,
+  horseWatchGroups: false,
 };
 
 function flagOn(value: unknown) {
@@ -303,6 +306,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.ownerSharesV2 = source.ownerSharesV2 === "on" || source.FEATURE_OWNER_SHARES_V2 === "on";
   next.horsePapersCard1230 = flagOn(source.horsePapersCard1230) || viteHorsePapersCard1230On();
   next.pregnancyCheckedOpen = flagOn(source.pregnancyCheckedOpen);
+  next.horseWatchGroups = flagOn(source.horseWatchGroups);
   return next;
 }
 

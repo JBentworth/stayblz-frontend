@@ -1,0 +1,35 @@
+.wg-page { display: grid; gap: 16px; padding: 8px 0 88px; }
+.wg-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.wg-head h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2rem); letter-spacing: -0.02em; }
+.wg-kicker { margin: 0 0 4px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gx-accent-text); }
+.wg-note { margin: 0; color: var(--gx-muted); font-size: 0.9rem; }
+.wg-card { display: grid; gap: 12px; }
+.wg-form { display: grid; gap: 10px; }
+.wg-form label, .wg-field { display: grid; gap: 6px; font-size: 0.85rem; color: var(--gx-text-2); }
+.wg-form input, .wg-form textarea, .wg-form select, .wg-field input, .wg-field textarea, .wg-field select {
+  min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field); color: var(--gx-text); font: inherit;
+}
+.wg-form textarea, .wg-field textarea { min-height: 88px; resize: vertical; }
+.wg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wg-list { display: grid; gap: 10px; }
+.wg-row, .wg-horse {
+  display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--gx-field); border: 1px solid var(--gx-border);
+}
+.wg-row { grid-template-columns: 1fr auto; align-items: center; text-decoration: none; color: inherit; }
+.wg-horse.is-tag { border-color: var(--gx-accent); background: var(--gx-accent-soft); }
+.wg-horse h2, .wg-row strong { margin: 0; font-size: 1.05rem; }
+.wg-meta { display: flex; flex-wrap: wrap; gap: 8px 12px; color: var(--gx-text-2); font-size: 0.88rem; }
+.wg-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--gx-field-strong); color: var(--gx-accent-text); font-size: 0.78rem; font-weight: 700; }
+.wg-pill.is-warn { color: var(--gx-warn); }
+.wg-comments { display: grid; gap: 8px; }
+.wg-comment { padding: 10px 12px; border-radius: 12px; background: var(--gx-surface-solid, var(--gx-field)); border: 1px solid var(--gx-border); }
+.wg-comment.is-reply { margin-left: 16px; }
+.wg-comment strong { display: block; font-size: 0.82rem; }
+.wg-sort { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.wg-error { color: var(--gx-danger); margin: 0; }
+.wg-add { display: inline-flex; }
+@media (max-width: 640px) {
+  .wg-row { grid-template-columns: 1fr; }
+  .wg-head { align-items: stretch; }
+}
