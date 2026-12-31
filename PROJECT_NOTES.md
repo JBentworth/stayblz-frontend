@@ -1,3 +1,5 @@
+- 2026-12-31: Purse credits UI (branch `cursor/barn-purse-credits-ui-fd67`, from `cursor/barn-live-fixes-fd67`). With `barnRacingBooks` on, Barn Office extras can preview a purse split and confirm crediting each owner's net. Owner statements list purse nets. Checks: `npx tsc -b`, `npm run test:unit`.
+
 - 2026-12-31: Anna how-to questions (branch `cursor/barn-live-fixes-fd67`). Live Barn Office swallowed "How do I send an invoice?" as a page walkthrough and never asked Anna. Only explicit page-walkthrough phrases stay local. Invoice Send no longer stops in the browser when payment settings are missing. Checks: `npx --yes tsx --test tests/stayblz-ai-orb.check.ts tests/sb-wave2-barn.check.ts`.
 
 - 2026-12-31: Owner shares remind check (branch `cursor/barn-office-polish-fd67`). The remind mock now stamps `lastRemindedAt` with the current time, so Reminded still appears after Utah midnight. Checks: Playwright `tests/owner-shares-v2.spec.ts`.
