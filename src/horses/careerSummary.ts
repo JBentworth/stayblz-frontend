@@ -524,7 +524,7 @@ export function honestStatLabels(view: CareerView): {
     return { starts: "—", wins: "—", record: "—", earnings: "—" };
   }
   if (view.kind === "unknown") {
-    return { starts: "Not loaded yet", wins: "—", record: "—", earnings: "—" };
+    return { starts: "—", wins: "—", record: "—", earnings: "—" };
   }
   if (view.kind === "unraced") {
     return { starts: "Unraced", wins: "0", record: "0-0-0", earnings: formatEarnings(view.figures.earningsCents ?? 0) };

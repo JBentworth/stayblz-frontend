@@ -7,6 +7,7 @@ import "../../components/account/account.css";
 
 const links = [
   { to: "/account", label: "Profile" },
+  { to: "/account/horses", label: "My horses" },
   { to: "/account/security", label: "Security" },
   { to: "/account/notifications", label: "Notifications" },
   { to: "/account/preferences", label: "Preferences" },

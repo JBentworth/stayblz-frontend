@@ -88,7 +88,7 @@ html[data-theme="light"] .ho-badge:not([class*="is-"]){color:#2a52c9}
 .ho-returned li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .ho-strategy{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .ho-strategy input{flex:1;min-width:180px}
-@media (max-width:520px){.ho-item-top{flex-wrap:wrap}.ho-item-main{flex:1 1 60%}.ho-item-main strong,.ho-item-main small{overflow-wrap:anywhere}.ho-item-top .ho-badge{margin-left:auto}}
+@media (max-width:520px){.ho-item-top{flex-wrap:wrap}.ho-item-main{flex:1 1 60%}.ho-item-main strong,.ho-item-main small{overflow-wrap:break-word;word-break:normal}.ho-item-top .ho-badge{margin-left:auto}.ho-actions{flex-wrap:nowrap}.ho-actions .ho-btn{flex:1 1 auto}}
 
 /* Claim page /handoff/:token */
 .ho-public{min-height:100vh;display:flex;flex-direction:column;color:var(--gx-text)}

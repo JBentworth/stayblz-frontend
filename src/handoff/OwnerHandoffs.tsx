@@ -35,6 +35,7 @@ export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) 
   const [strategyFor, setStrategyFor] = useState<string | null>(null);
   const [strategy, setStrategy] = useState("");
   const [horseStatus, setHorseStatus] = useState("");
+  const [showCanceled, setShowCanceled] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -82,7 +83,8 @@ export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) 
   }
 
   if (hidden) return null;
-  const visible = (rows ?? []).filter((h) => h.display.key !== "canceled" || !horseId);
+  const canceled = (rows ?? []).filter((h) => h.display.key === "canceled");
+  const visible = (rows ?? []).filter((h) => h.display.key !== "canceled" || (!horseId && showCanceled));
 
   return (
     <section className="ho-owner gx-glass" id="handoffs" aria-labelledby="ho-owner-title">
@@ -161,6 +163,11 @@ export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) 
           })}
         </ul>
       )}
+      {!horseId && canceled.length > 0 ? (
+        <button type="button" className="ho-btn" onClick={() => setShowCanceled((open) => !open)}>
+          {showCanceled ? "Hide canceled" : `Show canceled (${canceled.length})`}
+        </button>
+      ) : null}
       {sending ? (
         <Suspense fallback={null}>
           <SendHorseSheet horseId={horseId} onClose={() => setSending(false)} onSent={() => void load()} />

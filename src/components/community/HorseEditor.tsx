@@ -223,7 +223,7 @@ export default function HorseEditor({
   const steps: { key: Tab; n: string; label: string; short: string; icon: ReactNode; meta?: string }[] = [
     { key: "details", n: "01", label: "Details", short: "Details", icon: <Icon.Edit /> },
     { key: "photos", n: "02", label: "Photos", short: "Photos", icon: <Icon.Photo />, meta: horse ? `${horse.images.length}/12` : undefined },
-    { key: "records", n: "03", label: "Race records", short: "Races", icon: <Icon.Flag />, meta: horse ? String(horse.records.length) : undefined },
+    { key: "records", n: "03", label: "Race records", short: "Races", icon: <Icon.Flag />, meta: horse ? String(Math.max(horse.records.filter((race) => !race.earningsSummary).length, horse.stats?.starts ?? 0)) : undefined },
     {
       key: "owners",
       n: "04",

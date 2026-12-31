@@ -38,6 +38,7 @@ import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { careerView, catalogLinked, catalogPageUrl, honestStatLabels } from "../../horses/careerSummary";
 import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import { formatHorsePedigree } from "../../horses/horsePedigree";
+import { displayHorseName } from "../../nominations/horseName";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 import { fmtDateTime, fmtDayOrDate } from "../../appTime";
@@ -242,9 +243,10 @@ export function HorseCard({
     : `/community/horses/${horse.id}?view=public`;
   const href = profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
+  const shownName = displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear });
   return (
     <article className="cm-horse gx-glass">
-      <Link to={href} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
+      <Link to={href} className="cm-horse-media" aria-label={`Open ${shownName}'s profile`}>
         {picture ? (
           <HorseCover src={picture} eager={eagerPhoto} />
         ) : (
@@ -260,7 +262,7 @@ export function HorseCard({
       </Link>
       <div className="cm-horse-body">
         <div className="cm-horse-title">
-          <h3><Link to={href}>{horse.name}</Link></h3>
+          <h3><Link to={href}>{shownName}</Link></h3>
           {showOwnerTools && (onEdit || onShare) && (
             <span className="cm-horse-tools">
               {onShare && (
@@ -269,7 +271,7 @@ export function HorseCard({
                 </button>
               )}
               {onEdit && (
-                <button type="button" className="cm-icon-btn" onClick={onEdit} aria-label={`Edit ${horse.name}`} title="Edit">
+                <button type="button" className="cm-icon-btn" onClick={onEdit} aria-label={`Edit ${shownName}`} title="Edit">
                   <Icon.Edit />
                 </button>
               )}
@@ -309,7 +311,7 @@ export function HorseCard({
         )}
         {!(trainer && !(horse.stats?.starts) && !(horse.stats?.wins) && horse.stats?.earningsCents == null) && (
           <dl className="cm-horse-stats">
-            <div><dt>Starts</dt><dd>{careerOn ? labels.starts : (horse.stats?.starts ?? 0)}</dd></div>
+            <div><dt>Starts</dt><dd className={careerOn && career.kind === "unknown" ? "is-pending" : undefined}>{careerOn ? labels.starts : (horse.stats?.starts ?? 0)}</dd></div>
             <div><dt>Wins</dt><dd>{careerOn ? labels.wins : (horse.stats?.wins ?? 0)}</dd></div>
             <div><dt>Earnings</dt><dd className={!careerOn && horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{careerOn ? labels.earnings : money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
           </dl>
