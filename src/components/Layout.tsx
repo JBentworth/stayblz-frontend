@@ -199,6 +199,13 @@ const HorseIcon = () => (
     <path d="M4 20c0-6 2-10 7-12l3-4 1 3c3 1 5 4 5 7l-3 1-2-2-1 7" />
   </svg>
 );
+const StallIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M4 20V9l8-5 8 5v11" />
+    <path d="M9 20v-6h6v6" />
+    <path d="M4 12h16" />
+  </svg>
+);
 const NomIcon = () => (
   <svg {...ICON_PROPS}>
     <rect x="4" y="5" width="16" height="15" rx="2" />
@@ -463,6 +470,7 @@ function LayoutFrame() {
         ];
       });
       const extras: typeof items = [];
+      if (featureFlags.stallRentals) extras.push({ to: "/stall-rentals", label: "Stall rentals", icon: <StallIcon /> });
       if (barnContext && showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
       if (barnContext && featureFlags.reproduction) extras.push({ to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon /> });
       if (barnContext) extras.push({ to: "/team-messages", label: "Chat", icon: <MessagesIcon /> });

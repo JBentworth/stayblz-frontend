@@ -19,6 +19,7 @@ import { NotificationsProvider } from "./notifications/NotificationsContext";
 import { HorseAlertLink, HorsesAlertLink, MemberAlertLink, MembersAlertLink, StayblzTvLiveLink } from "./alerts/AlertDeepLinks";
 import { isAppPath } from "./appPaths";
 import { MailOn, NominationsOn, NominationsSignedOut, PayOn } from "./nominations/Gate";
+import { StallRentalsOn } from "./stall-rentals/Gate";
 import { allowedDestination, clearAuthReturn, signedInDestination, storedAuthReturn } from "./authDestination";
 import { noteNavigationIntent, page, preloadPages } from "./lazyPages";
 import { preloadForPath } from "./routePreload";
@@ -131,6 +132,7 @@ const NominationsAdmin = page(() => import("./nominations/admin/NominationsAdmin
 const NominationTrack = page(() => import("./nominations/TrackPage"));
 const ClaimGame = page(() => import("./claim-game/ClaimGamePage"));
 const StayblzAi = page(() => import("./ai/AiPage"));
+const StallRentals = page(() => import("./stall-rentals/StallRentalsPage"));
 const SupremeQChallenge = page(() => import("./challenge/LeaderboardPage"));
 const SupremeQNominate = page(() => import("./challenge/NominationPage"));
 const SupremeQPayouts = page(() => import("./challenge/PayoutLedgerPage"));
@@ -475,6 +477,7 @@ export default function App() {
         <Route path="/members/:id" element={<MemberAlertLink />} />
         <Route path="/stayblz-tv/live/:videoId" element={<StayblzTvLiveLink />} />
         <Route path="/account/horses" element={<MyHorses />} />
+        <Route path="/stall-rentals" element={<StallRentalsOn><StallRentals /></StallRentalsOn>} />
         <Route path="/my-horses" element={<Navigate to="/account/horses" replace />} />
         <Route path="/nominations" element={<NominationsOn><MySchedule /></NominationsOn>} />
         <Route path="/nominations/tracks/:slug" element={<NominationsOn><NominationTrack /></NominationsOn>} />

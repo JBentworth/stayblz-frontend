@@ -43,6 +43,7 @@ const prefixes = [
   "/challenge",
   "/ai",
   "/notifications",
+  "/stall-rentals",
   "/settings",
   "/horses",
   "/my-horses",

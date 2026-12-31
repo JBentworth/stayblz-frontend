@@ -18,6 +18,7 @@ const links = [
 export default function AccountHeader({ title, intro }: { title: string; intro: string }) {
   const { user } = useAuth();
   const flags = useFeatures();
+  const stallRentals = flags.stallRentals;
   const deleteTo = flags.accountDeletion ? "/account/delete" : "/delete-account";
   return (
     <>
@@ -33,6 +34,7 @@ export default function AccountHeader({ title, intro }: { title: string; intro: 
       <SectionNav label="Account sections" links={links} />
       <p className="acct-related">
         <Link to="/billing">Billing</Link>
+        {stallRentals && <Link to="/stall-rentals">Stall rentals</Link>}
         <Link to="/updates">Updates</Link>
         <Link to="/faq">Help &amp; FAQ</Link>
         <Link to="/support">Support</Link>
