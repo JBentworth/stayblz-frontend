@@ -162,6 +162,13 @@ export function hasStallionPhoto(stallion: Pick<StallionCard, "cover" | "photo" 
   return !!(stallionPicture(stallion.cover) || sourcedStallionPhoto(stallion));
 }
 
+/** Detail-page only: missing photo, description, or sire/dam. The directory grid does not use this. */
+export function stallionProfileIncomplete(
+  stallion: Pick<StallionProfile, "cover" | "photo" | "photoUrl" | "description" | "pedigree">,
+) {
+  return !hasStallionPhoto(stallion) || !stallion.description?.trim() || !stallion.pedigree?.s || !stallion.pedigree?.d;
+}
+
 export function sourcedStallionPhoto(
   stallion: Pick<StallionCard, "cover" | "photo" | "photoUrl">,
 ): StallionPhotoCredit | null {
