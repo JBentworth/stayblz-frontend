@@ -1,6 +1,7 @@
 - 2026-12-31: A stallion detail page shows a light **Profile incomplete** hint when the photo, description, sire, or dam is missing. The directory grid does not show that hint. Checks: `npx tsc -b`, Playwright `tests/stallion-incomplete-hint.spec.ts`.
 - 2026-12-31: Photo-less unclaimed stallion cards and detail pages offer **Claim this stallion**, which opens the existing claim flow. After approval the owner can upload photos and fill in missing details on the edit form. Checks: `npx tsc -b`, Playwright `tests/stallion-claim-cta.spec.ts`.
 - 2026-12-31: Stallion cards and empty galleries show a breed silhouette and initials when there is no photo, including after a broken image. Checks: `npx tsc -b`, Playwright `tests/stallion-placeholder.spec.ts`.
+- 2026-12-31: Owner shares remind check (branch `cursor/barn-office-polish-fd67`). The remind mock now stamps `lastRemindedAt` with the current time, so Reminded still appears after Utah midnight. Checks: Playwright `tests/owner-shares-v2.spec.ts`.
 
 - 2026-12-31: Papers live fixes (branch `cursor/papers-live-fixes-7cce`, rebased onto `origin/main` `4012760d`). My horses keeps Show canceled below the last handoff card, scrolls the status chips, drops a blank status chip, and leaves room for the tab bar and AI orb. Career summaries are requested only for community horse ids, and a 404 is remembered so the list does not ask again. A horse page with a partial first payload stays on the profile instead of the error page. Horse sheet settled splits from #592 stay. Rollback SHA: `4012760d8ecfdd03fdda03b68868f14b50518a74`.
 
@@ -258,6 +259,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-31: Barn Office late fees can be approved onto the next draft invoice or onto their own invoices. QuickBooks Online connect says coming soon when Intuit is not configured, and file upload stays available. Payment copy says settings must be saved before an invoice can be sent. Anna's Barn Office fallback chat sends attached photos. Checks: `npx tsc -b`, Playwright `tests/anna-barn-office.spec.ts`.
 - 2026-12-28: Merged origin/main into PR #475 (cursor/quickbooks-sheets-import-57f9). Conflicts were PROJECT_NOTES.md and docs/rollback.md; this branch's QuickBooks and Google Sheets invoice migration notes and every entry already on main were kept.
 
 - 2026-12-26: Merged `origin/main` `3e028b7b` (SMS opt-in #472 and #473) into the Barn Office invoice migration branch. The only conflict was this notes file; both the QuickBooks/Google Sheets import notes and main's SMS opt-in notes were kept. SMS settings, consent copy, and the hosted opt-in screenshot stay in place.

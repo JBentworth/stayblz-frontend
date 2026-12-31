@@ -27,7 +27,7 @@ export default function PaymentsNotice({
       <p className="bl-muted">
         {started
           ? `${processor.label} still needs the owner to finish setup before clients can pay by card or bank. You can still send invoices and record cash or checks.`
-          : "This barn hasn't set up payments yet. You can still send invoices and record cash or checks. Clients won't be able to pay by card or bank until payments are set up."}
+          : "Save the payment settings first. After that you can send invoices and record cash or checks. Clients can't pay by card or bank until Stripe setup is finished."}
       </p>
       {owner && showAction ? (
         <div className="bl-actions">
