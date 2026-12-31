@@ -186,6 +186,7 @@ test("walkthrough asks get a built-in page overview", () => {
   assert.equal(isWalkthroughAsk("Show me how this page works"), true);
   assert.equal(isWalkthroughAsk("How do I use this Barn Office page?"), true);
   assert.equal(isWalkthroughAsk("Who owes me money?"), false);
+  assert.equal(isWalkthroughAsk("How do I send an invoice?"), false);
   assert.match(pageOverviewForPath("/dashboard", false), /dashboard/i);
   assert.match(pageOverviewForPath("/workspace/billing", true), /who owes money/);
   assert.match(pageOverviewForPath("/workspace/billing/bank", true), /Expenses & profit/);
