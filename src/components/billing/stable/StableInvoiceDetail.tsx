@@ -264,7 +264,15 @@ export default function StableInvoiceDetail({ id, merchant, merchantKnown = merc
     <>
       {notice && <p className={selfServe ? "bl-invoice-banner is-ok" : "bl-ok"} role="status">{notice}</p>}
       {error && !(selfServe && error.includes("No dedicated texting number")) && (
-        <p className={selfServe ? "bl-invoice-banner is-error" : "bl-error"} role="alert">{error}</p>
+        <p className={selfServe ? "bl-invoice-banner is-error" : "bl-error"} role="alert">
+          {error}
+          {error.includes("payment settings") ? (
+            <>
+              {" "}
+              <Link to="/workspace/billing/settings">Open payment settings</Link>
+            </>
+          ) : null}
+        </p>
       )}
       {selfServe && invoice.status === "open" && textingNumber.ready && !textingIsOn(textingNumber.status) && (role === "owner" || role === "manager") && (
         <TurnOnTexting
@@ -317,6 +325,10 @@ export default function StableInvoiceDetail({ id, merchant, merchantKnown = merc
                     confirmLabel: "Send invoice",
                   });
                   if (!ok) return;
+                  if (merchantKnown && !merchant) {
+                    setError("Save payment settings before sending this invoice. Clients can still pay by cash or check after it is sent.");
+                    return;
+                  }
                   setBusy(true);
                   setError("");
                   try {
@@ -326,7 +338,8 @@ export default function StableInvoiceDetail({ id, merchant, merchantKnown = merc
                   } catch (e) {
                     const fallback = e instanceof ApiError || e instanceof Error ? e.message : "That didn't work.";
                     const words = invoiceMailError(e, fallback);
-                    setError(selfServe ? friendlySmsError(e, words) : words);
+                    const setupNeeded = e instanceof ApiError && e.code === "payments_not_set_up";
+                    setError(setupNeeded ? "Save payment settings before sending this invoice." : selfServe ? friendlySmsError(e, words) : words);
                   } finally {
                     setBusy(false);
                   }

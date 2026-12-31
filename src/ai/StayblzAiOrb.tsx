@@ -860,7 +860,10 @@ export default function StayblzAiOrb() {
       setError((current) => (current === VOICE_PLAYBACK_ERROR ? "" : current));
       if (voiceModeRef.current) finishVoiceTurn();
     } else if (voiceModeRef.current) speakVoiceReply(turn.reply);
-    else speak(turn.reply);
+    else {
+      speakingRef.current = false;
+      setState("idle");
+    }
     if (turn.highlight) scheduleWalkthroughHighlight(turn.highlight);
   }
 
@@ -1173,18 +1176,10 @@ export default function StayblzAiOrb() {
     markMicStopped();
     cancelSpeechPlayback();
     setSpeakingId(line.id);
-    speakingRef.current = true;
-    setState("speaking");
-    speakReply(
-      line.text,
-      () => {
-        speakingRef.current = false;
-        setSpeakingId((current) => (current === line.id ? null : current));
-        setState("idle");
-        if (voiceModeRef.current) finishVoiceTurn();
-      },
-      speechFailed,
-    );
+    speak(line.text, () => {
+      setSpeakingId((current) => (current === line.id ? null : current));
+      if (voiceModeRef.current) finishVoiceTurn();
+    });
   }
 
   function retryLine(line: Line) {
