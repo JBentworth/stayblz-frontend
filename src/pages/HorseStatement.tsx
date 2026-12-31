@@ -70,6 +70,17 @@ export default function HorseStatement() {
       <ul className="bl-list">{statement.entries.length ? statement.entries.map((entry) => <li key={`${entry.raceDate}-${entry.raceNumber}`}>{entry.raceDate} {entry.track}</li>) : <li>No entries on file.</li>}</ul>
       <h3>Results</h3>
       <ul className="bl-list">{statement.results.length ? statement.results.map((result) => <li key={`${result.raceDate}-${result.track}`}>{result.raceDate} {result.track} {result.finish}</li>) : <li>No results on file.</li>}</ul>
+      <h3>Purse nets</h3>
+      <ul className="bl-list">
+        {statement.purses?.length
+          ? statement.purses.map((row) => (
+              <li key={row.id}>
+                {row.raceDate} {row.track}: net {money(row.netCents)}
+                {row.credited ? " · credited to the bill" : row.creditBill ? " · credit waiting" : ""}
+              </li>
+            ))
+          : <li>No purse starts on file.</li>}
+      </ul>
     </article>
   );
 }
