@@ -13,6 +13,11 @@ import type { User } from "../types";
 // one-time answer is cached (see confirmation.ts), so it is applied once and never replaces the
 // newer session that passed 2-step login.
 let confirmationApplied = false;
+// Saving the new password signs this tab out, which swaps the app to its signed-out routes and opens this
+// page again within a moment. Remember the save briefly so it shows "Password saved" instead of the form
+// a second time (a later reset link opened in this tab still gets the form).
+let passwordSavedAt = 0;
+const justSaved = () => Date.now() - passwordSavedAt < 10_000;
 
 type Step = "working" | "verified" | "password" | "done" | "error";
 
@@ -37,13 +42,14 @@ const Alert = () => (
 /** Opening the link in a Stayblz email: verify the account, or choose a new password (reset / invitation). */
 export default function AuthConfirm() {
   const { acceptUser } = useAuth();
-  const [step, setStep] = useState<Step>("working");
+  const [step, setStep] = useState<Step>(() => (justSaved() ? "done" : "working"));
   const [account, setAccount] = useState<User | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   useEffect(() => {
+    if (justSaved()) return;
     let active = true;
     confirmAccount()
       .then(({ user }) => {
@@ -73,6 +79,7 @@ export default function AuthConfirm() {
     setError("");
     try {
       await api.post("/api/auth/password", { password, confirmPassword });
+      passwordSavedAt = Date.now();
       acceptUser(null);
       setPassword("");
       setConfirmPassword("");

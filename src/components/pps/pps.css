@@ -13,7 +13,7 @@
   font-size: 11px;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: var(--ws-gold);
+  color: var(--gx-accent-text, var(--ws-gold));
 }
 .pp-page-heading h1 {
   font:
@@ -32,6 +32,14 @@
 .pp-breadcrumbs a {
   color: var(--ws-green);
   text-decoration: none;
+}
+/* 44px tap area for the crumbs on touch screens, without moving the line. */
+@media (pointer: coarse) {
+  .pp-breadcrumbs a {
+    display: inline-block;
+    padding: 12px 0;
+    margin: -12px 0;
+  }
 }
 .pp-preview-notice {
   border-left: 3px solid var(--ws-gold);
@@ -164,6 +172,9 @@
 }
 .pp-page-footer a {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .pp-panel > p,
 .pp-product-detail p {
@@ -410,7 +421,7 @@
   padding: 30px;
 }
 .pp-start .pp-kicker {
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
 }
 .pp-start h2 {
   font-size: clamp(28px, 2.6vw, 38px);
@@ -431,7 +442,7 @@
   min-height: 40px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   text-decoration: none;
 }
 .pp-start > div > a:hover {
@@ -459,11 +470,11 @@
 .pp-start-steps a > span {
   font:
     600 18px Archivo, system-ui, sans-serif;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
 }
 .pp-start-steps a > b {
   margin-left: auto;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   font-weight: 400;
 }
 .pp-start-steps strong {
@@ -510,7 +521,7 @@
   max-width: 280px;
 }
 .pp-card-type {
-  color: var(--ws-gold);
+  color: var(--gx-accent-text, var(--ws-gold));
   text-transform: uppercase;
   letter-spacing: 0.07em;
   font-size: 10px;
@@ -540,7 +551,7 @@
   font-size: 12px;
 }
 .pp-preview-notice strong {
-  color: var(--ws-gold);
+  color: var(--gx-accent-text, var(--ws-gold));
 }
 @media (max-width: 1000px) {
   .pp-start {

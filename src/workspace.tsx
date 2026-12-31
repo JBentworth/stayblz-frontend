@@ -229,17 +229,19 @@ export function StableGate({ children }: { children: ReactNode }) {
   if (loading && !active) return <div className="loading">Loading your stable…</div>;
   if (error && !active)
     return (
-      <section className="panel ws-access">
+      <section className="ws-access">
+        <p className="ws-access-kicker">Your stable</p>
         <h1>Your stable could not be loaded</h1>
         <p role="alert">{error}</p>
-        <button className="ws-button" onClick={() => void reload()}>
+        <button type="button" className="ws-button" onClick={() => void reload()}>
           Try again
         </button>
       </section>
     );
   if (!active)
     return (
-      <section className="panel ws-access">
+      <section className="ws-access">
+        <p className="ws-access-kicker">Your stable</p>
         <h1>Start your stable</h1>
         <p>
           Create your own stable or accept a team invitation to use team messages,

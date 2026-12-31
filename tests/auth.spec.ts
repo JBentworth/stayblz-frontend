@@ -299,8 +299,9 @@ test("member profile persists through the API with shared stable navigation", as
   await expect(
     page.getByRole("heading", { name: "Profile", exact: true }),
   ).toBeVisible();
+  // "My horses" is in the side menu and, since the boss's account tabs change, in Account sections too.
   await expect(
-    page.getByRole("link", { name: "My horses", exact: true }),
+    page.getByRole("navigation", { name: "Account sections" }).getByRole("link", { name: "My horses", exact: true }),
   ).toBeVisible();
   await page.getByRole("textbox", { name: /^First name/ }).fill("Updated");
   await page.getByRole("button", { name: "Save profile", exact: true }).click();

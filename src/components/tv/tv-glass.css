@@ -132,11 +132,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text, var(--gx-accent));
 }
 .tvg-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--gx-accent); animation: tvg-pulse 2.2s ease-out infinite; }
 @keyframes tvg-pulse {
@@ -1112,7 +1112,7 @@
 .tvg-yt-desc { font-size: 0.82rem; line-height: 1.5; color: var(--gx-text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tvg-facts.tvg-side-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tvg-side-facts dd { overflow-wrap: anywhere; }
-.tvg-side-foot a { color: var(--gx-accent); font-weight: 650; }
+.tvg-side-foot a { color: var(--gx-accent-text); font-weight: 650; }
 .tvg-hit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.84rem; color: var(--gx-text-2); }
 .tvg-hit strong { color: var(--gx-accent); }
 .tvg-podium {

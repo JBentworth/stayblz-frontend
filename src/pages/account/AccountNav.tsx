@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import SectionNav from "../../components/SectionNav";
 import { useAuth } from "../../auth";
@@ -15,7 +16,7 @@ const links = [
 ];
 
 /** Shared heading and section bar for the three account pages. */
-export default function AccountHeader({ title, intro }: { title: string; intro: string }) {
+export default function AccountHeader({ title, intro, related }: { title: string; intro: string; related?: ReactNode }) {
   const { user } = useAuth();
   const flags = useFeatures();
   const deleteTo = flags.accountDeletion ? "/account/delete" : "/delete-account";
@@ -32,6 +33,7 @@ export default function AccountHeader({ title, intro }: { title: string; intro: 
       </header>
       <SectionNav label="Account sections" links={links} />
       <p className="acct-related">
+        {related}
         <Link to="/billing">Billing</Link>
         <Link to="/updates">Updates</Link>
         <Link to="/faq">Help &amp; FAQ</Link>

@@ -2148,9 +2148,10 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   .bl-page.is-invoice-detail .bl-invoice-head {
     gap: 8px;
   }
+  /* Four sections = two rows of two (three columns left "Invoices & receipts" alone on a row). */
   .bl-page .section-nav {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0;
     overflow: visible;
     padding-right: 0;
