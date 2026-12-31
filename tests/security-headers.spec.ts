@@ -56,6 +56,10 @@ test("every page is sent with the protective headers", () => {
   expect(h["content-security-policy"]).toContain("https://falesranch.com");
   expect(h["content-security-policy"]).toContain("https://img1.wsimg.com");
   expect(h["content-security-policy"]).toContain("https://static.americasbestracing.net");
+  // Stallion farm photos stay on the farm host. img-src https: lets those pictures load.
+  expect(h["content-security-policy"]).toMatch(/img-src [^;]*\bhttps:(?:\s|;)/);
+  expect(h["content-security-policy"]).not.toMatch(/script-src [^;]*\bhttps:(?:\s|;)/);
+  expect(h["content-security-policy"]).not.toMatch(/connect-src [^;]*\bhttps:(?:\s|;)/);
   // The framed share card is a same-origin image (/api/og/...), so img-src 'self' already allows it.
   expect(h["content-security-policy"]).toMatch(/img-src 'self'/);
   expect(h["content-security-policy"]).toContain("form-action 'self'");
@@ -64,6 +68,7 @@ test("every page is sent with the protective headers", () => {
 function imgSrcAllows(policy: string, url: string): boolean {
   const directive = policy.split(";").map((part) => part.trim()).find((part) => part.startsWith("img-src "));
   const sources = (directive ?? "").slice("img-src ".length).split(/\s+/);
+  if (sources.includes("https:") && url.startsWith("https://")) return true;
   const host = new URL(url).host;
   return sources.some((source) => {
     if (!source.startsWith("https://")) return false;
