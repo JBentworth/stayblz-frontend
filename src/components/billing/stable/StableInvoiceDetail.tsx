@@ -325,10 +325,6 @@ export default function StableInvoiceDetail({ id, merchant, merchantKnown = merc
                     confirmLabel: "Send invoice",
                   });
                   if (!ok) return;
-                  if (merchantKnown && !merchant) {
-                    setError("Save payment settings before sending this invoice. Clients can still pay by cash or check after it is sent.");
-                    return;
-                  }
                   setBusy(true);
                   setError("");
                   try {
