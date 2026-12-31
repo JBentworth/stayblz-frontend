@@ -110,7 +110,8 @@ export default function ClaimDialog({
         <p className="dlg-text">
           {farmWide && scopeIsFarm
             ? "This asks Stayblz to give you the farm and every stallion there that nobody has claimed yet. Horses that already have an owner stay with them."
-            : "This asks Stayblz to give you this stallion only. Other horses at the farm stay as they are."}
+            : "This asks Stayblz to give you this stallion only. Other horses at the farm stay as they are."}{" "}
+          Once Stayblz approves the claim, you can upload photos and fill in missing details.
         </p>
         {restored && (
           <p className="st-muted">

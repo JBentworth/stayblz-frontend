@@ -661,6 +661,9 @@ export default function StallionForm() {
 
         <section className="st-form-section gx-glass">
           <h2 className="st-panel-title">Photos, videos and documents</h2>
+          {editing && !media.some((item) => item.kind === "photo" || item.kind === "video") && (
+            <p className="st-muted">Add photos here so his directory card shows a picture. You can also fill in any missing details on this form.</p>
+          )}
           <MediaManager items={media} setItems={setMedia} disabled={busy} api={STALLION_MEDIA} audience="breeders" />
           <DocumentManager
             items={docs}
