@@ -1,3 +1,9 @@
+# Reproduction and horse page 503 retry
+
+Before merge, main was `2cb6b4ff70288155d5674c33e5ebe428c1196d36`. A transient 502, 503, or 504 on Reproduction or a community horse page is retried once. The page keeps the loading spinner and, if the retry fails, shows Try again on the page. To roll back, redeploy `2cb6b4ff70288155d5674c33e5ebe428c1196d36`. No schema or flag change.
+
+Rollback SHA: `2cb6b4ff70288155d5674c33e5ebe428c1196d36`.
+
 # Checked open
 
 Before merge, main was `6cbfd66c365231aeb48c0c5392a5955fa7606cc2`. Checked open stays hidden unless `/api/features` sends `pregnancyCheckedOpen` true. The Check timeline can add a Pregnant or Open result. Open asks for confirmation, then the mare leaves the foaling list and appears under Open mares with Start breeding. Needs backend #549 and migration `202701080004`. Papers live fixes, horse sheet settled splits, and the Papers card stay. Do not change Quezon's live record.

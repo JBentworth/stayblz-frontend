@@ -35,6 +35,7 @@ import HorsePapersCard from "../components/community/HorsePapersCard";
 import { Avatar, Composer, Empty, FollowButton, Icon, PostCard, Skeletons, StatusBadge } from "../components/community/ui";
 import { HorseViewer } from "../components/community/HorseShare";
 import { HorseWorkouts } from "../components/tv/WorkoutRows";
+import { StayblzLoading } from "../components/StartupLoader";
 import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
@@ -105,6 +106,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const { user } = useAuth();
   const [horse, setHorse] = useState<HorseDetail | null>(null);
   const [error, setError] = useState("");
+  const [errorStatus, setErrorStatus] = useState(0);
   const [active, setActive] = useState(0);
   const [viewer, setViewer] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -124,6 +126,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     setPosts(null);
     setPaperCount(null);
     setError("");
+    setErrorStatus(0);
     setActive(0);
     const loadHorse = async () => {
       try {
@@ -150,7 +153,12 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
         setBrokenPhoto(null);
         setActive(cover > 0 ? cover : 0);
       })
-      .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
+      .catch((e) => {
+        if (!live) return;
+        const status = e && typeof e === "object" && "status" in e ? Number((e as { status?: number }).status) : 0;
+        setErrorStatus(status);
+        setError(errorText(e, "This horse isn't available."));
+      });
     community
       .horsePosts(id)
       .then((r) => {
@@ -200,6 +208,16 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     }
   }
 
+  if (error && [502, 503, 504].includes(errorStatus))
+    return (
+      <div className="cm cm-horse-page">
+        <StayblzLoading label="Loading this horse…" />
+        <section className="gx-glass" role="alert">
+          <p>{error}</p>
+          <button type="button" className="cm-btn" onClick={() => setReload((n) => n + 1)}>Try again</button>
+        </section>
+      </div>
+    );
   if (error)
     return (
       <div className="cm">
@@ -213,18 +231,8 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     );
   if (!horse)
     return (
-      <div className="cm cm-horse-page" role="status" aria-label="Loading this horse">
-        <section className="cm-horse-hero gx-glass cm-horse-skel" aria-hidden="true">
-          <p className="care-kicker">Loading this horse…</p>
-          <span className="cm-sk cm-horse-skel-photo" />
-          <span className="cm-sk cm-horse-skel-title" />
-          <span className="cm-sk cm-horse-skel-line" />
-          <span className="cm-horse-skel-stats">
-            <span className="cm-sk" />
-            <span className="cm-sk" />
-            <span className="cm-sk" />
-          </span>
-        </section>
+      <div className="cm cm-horse-page">
+        <StayblzLoading label="Loading this horse…" />
       </div>
     );
 
