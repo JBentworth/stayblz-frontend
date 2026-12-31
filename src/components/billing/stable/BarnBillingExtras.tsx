@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
 
 type PassThroughLine = { horseName: string; description: string; costCents: number; horseId: string | null };
@@ -12,7 +13,8 @@ type PendingWrite =
   | { kind: "day-rate"; title: string; summary: string; confirmLabel: string; dayRateCents: number; layupRateCents: number | null }
   | { kind: "pass-through"; title: string; summary: string; confirmLabel: string; line: PassThroughLine }
   | { kind: "late-fee"; title: string; summary: string; confirmLabel: string }
-  | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string; rows: LateFeeRow[]; totalCents: number; placement: "separate" | "next_invoice" };
+  | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string; rows: LateFeeRow[]; totalCents: number; placement: "separate" | "next_invoice" }
+  | { kind: "purse"; title: string; summary: string; confirmLabel: string; horseId: string; raceDate: string; track: string; earningsCents: number; creditBill: boolean };
 
 function money(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -43,9 +45,16 @@ function scopeLabel(scope: string) {
 /** Day rates, pass-through bills, and late fees. Writes wait for a confirm card. */
 export default function BarnBillingExtras() {
   const billing = useStableBilling();
+  const flags = useFeatures();
   const [dayRate, setDayRate] = useState("");
   const [layupRate, setLayupRate] = useState("");
   const [bill, setBill] = useState("");
+  const [horses, setHorses] = useState<{ id: string; name: string }[]>([]);
+  const [purseHorseId, setPurseHorseId] = useState("");
+  const [purseDate, setPurseDate] = useState("");
+  const [purseTrack, setPurseTrack] = useState("");
+  const [purseEarnings, setPurseEarnings] = useState("");
+  const [creditBill, setCreditBill] = useState(true);
   const [overrides, setOverrides] = useState<DayRateOverride[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -65,6 +74,11 @@ export default function BarnBillingExtras() {
       })
       .catch(() => undefined);
     billing.lateFees().then((data) => setNote((current) => current || data.explanation)).catch(() => undefined);
+    billing.horses().then((data) => {
+      const list = data.horses.map((horse) => ({ id: horse.id, name: horse.name }));
+      setHorses(list);
+      setPurseHorseId((current) => current || list[0]?.id || "");
+    }).catch(() => setHorses([]));
   }, [billing]);
 
   async function confirmWrite() {
@@ -92,6 +106,15 @@ export default function BarnBillingExtras() {
       } else if (pending.kind === "apply-late-fees") {
         await billing.applyLateFees({ acceptedAmountCents: pending.totalCents, acceptedCount: pending.rows.length, placement: pending.placement });
         setNote(pending.placement === "next_invoice" ? "Approved late fees were added to each client's next draft invoice." : "Approved late fees were added as their own invoices.");
+      } else if (pending.kind === "purse") {
+        const saved = await billing.savePurse({
+          horseId: pending.horseId,
+          raceDate: pending.raceDate,
+          track: pending.track,
+          earningsCents: pending.earningsCents,
+          creditBill: pending.creditBill,
+        });
+        setNote(saved.credited ? "Purse start saved and each owner's net was credited to the bill." : "Purse start saved. The bill was not credited.");
       }
       setPending(null);
     } catch (caught) {
@@ -168,6 +191,30 @@ export default function BarnBillingExtras() {
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That bill couldn't be read.");
+    }
+  }
+
+  async function previewPurse() {
+    setError("");
+    try {
+      const earningsCents = Math.round(Number(purseEarnings) * 100);
+      if (!purseHorseId) throw new Error("Pick a horse.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(purseDate)) throw new Error("Use the race date, like 2026-12-01.");
+      if (!Number.isFinite(earningsCents) || earningsCents < 0) throw new Error("Enter this horse's earnings.");
+      const preview = await billing.previewPurse({ horseId: purseHorseId, earningsCents });
+      setPending({
+        kind: "purse",
+        title: "Save this purse split?",
+        summary: `${preview.note} ${creditBill ? "Each owner's net will be credited to the bill." : "The bill will not be credited."} Nothing is saved until you confirm.`,
+        confirmLabel: creditBill ? "Save and credit the bill" : "Save purse start",
+        horseId: purseHorseId,
+        raceDate: purseDate,
+        track: purseTrack,
+        earningsCents,
+        creditBill,
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "That purse split couldn't be previewed.");
     }
   }
 
@@ -249,6 +296,39 @@ export default function BarnBillingExtras() {
             Owner statements
           </Link>
         </div>
+        {flags.barnRacingBooks ? (
+          <div className="barn-extras-purse">
+            <h3>Purse ledger</h3>
+            <p className="bl-hint">Enter this horse's earnings from the chart. The trainer percent defaults to 10%. Stayblz race results store the race purse, not each horse's earnings.</p>
+            <label className="bl-field">
+              Horse
+              <select value={purseHorseId} onChange={(e) => setPurseHorseId(e.target.value)}>
+                {horses.map((horse) => (
+                  <option key={horse.id} value={horse.id}>{horse.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="bl-field">
+              Race date
+              <input value={purseDate} onChange={(e) => setPurseDate(e.target.value)} placeholder="2026-12-01" />
+            </label>
+            <label className="bl-field">
+              Track
+              <input value={purseTrack} onChange={(e) => setPurseTrack(e.target.value)} placeholder="Golden Gate" />
+            </label>
+            <label className="bl-field">
+              Horse earnings ($)
+              <input value={purseEarnings} onChange={(e) => setPurseEarnings(e.target.value)} inputMode="decimal" placeholder="1000" />
+            </label>
+            <label className="bl-field">
+              <input type="checkbox" checked={creditBill} onChange={(e) => setCreditBill(e.target.checked)} />
+              Credit each owner's net to the bill
+            </label>
+            <button type="button" className="btn btn-quiet" onClick={() => void previewPurse()}>
+              Preview purse split
+            </button>
+          </div>
+        ) : null}
       </div>
       {pending && (
         <div className="anna-card" role="group" aria-label="Confirm barn billing change">

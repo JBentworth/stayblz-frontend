@@ -252,6 +252,7 @@ export interface HorseStatement {
   invoices: { id: string; number: string | null; status: string; totalCents: number }[];
   entries: { raceDate: string; raceNumber: number | null; track: string }[];
   results: { raceDate: string; finish: string; track: string }[];
+  purses?: { id: string; raceDate: string; track: string; earningsCents: number; trainerCents: number; stakeCents: number; netCents: number; creditBill: boolean; credited: boolean }[];
 }
 export interface AnnaPendingRecipient {
   name: string;
@@ -428,6 +429,10 @@ export function useStableBilling() {
       applyLateFees: (body: { acceptedAmountCents?: number; acceptedCount?: number; placement?: "separate" | "next_invoice" } = {}) =>
         post<{ created: unknown[] }>("/late-fees/apply", { confirm: true, ...body }),
       statement: (horseId: string, clientId = "") => get<HorseStatement>(`/statements/${horseId}${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
+      previewPurse: (body: { horseId: string; earningsCents: number }) =>
+        post<{ horseName: string; earningsCents: number; trainerCents: number; stakeCents: number; netCents: number; partners: { clientId: string; name: string; shareBps: number; netCents: number }[]; note: string }>("/purses/preview", body),
+      savePurse: (body: { horseId: string; raceDate: string; track: string; earningsCents: number; creditBill: boolean }) =>
+        post<{ id: string; credited: boolean; netCents: number }>("/purses", { ...body, confirm: true }),
     };
   }, [stableId]);
 }
