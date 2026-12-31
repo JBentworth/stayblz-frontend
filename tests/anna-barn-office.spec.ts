@@ -465,7 +465,6 @@ test("barnAssistant false hides extras, owner Anna, and statements", async ({ pa
 test("extras writes show a confirm card, Cancel writes nothing, Confirm posts confirm true", async ({ page }) => {
   const seen = await openBarn(page);
   await page.goto("/workspace/billing");
-  await page.getByText("Setup checklist").click();
   await expect(page.getByRole("heading", { name: "Day rates, bills, and late fees" })).toBeVisible();
 
   await expect(page.getByLabel("Default day rate ($)")).toHaveValue("95");
