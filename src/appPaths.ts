@@ -49,6 +49,7 @@ const prefixes = [
   "/sale-catalogs",
   "/members",
   "/stayblz-tv",
+  "/watch-groups",
 ];
 
 export const isAppPath = (pathname: string) =>

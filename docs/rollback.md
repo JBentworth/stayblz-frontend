@@ -1,3 +1,9 @@
+# Horse watch groups
+
+Before merge, main was `2cb6b4ff`. Watch groups stay hidden unless `/api/features` sends `horseWatchGroups` true. Members create a private group, invite partners, add horses with a target claim price, and comment. Needs backend `cursor/horse-watch-groups-9a5b` and migration `202701090001_horse_watch_groups`.
+
+Rollback SHA: `2cb6b4ff`.
+
 # Checked open
 
 Before merge, main was `6cbfd66c365231aeb48c0c5392a5955fa7606cc2`. Checked open stays hidden unless `/api/features` sends `pregnancyCheckedOpen` true. The Check timeline can add a Pregnant or Open result. Open asks for confirmation, then the mare leaves the foaling list and appears under Open mares with Start breeding. Needs backend #549 and migration `202701080004`. Papers live fixes, horse sheet settled splits, and the Papers card stay. Do not change Quezon's live record.

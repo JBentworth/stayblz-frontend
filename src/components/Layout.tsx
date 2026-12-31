@@ -311,6 +311,7 @@ const GROUPS = [
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
       { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon /> },
+      { to: "/watch-groups", label: "Watch groups", icon: <ClaimIcon /> },
       { to: "/challenge", label: "Racing Challenge", icon: <ChallengeIcon /> },
     ],
   },
@@ -453,6 +454,9 @@ function LayoutFrame() {
   }
   const navGroups = GROUPS.map((group) => {
     let items = group.items;
+    if (group.label === "RACING") {
+      items = items.filter((item) => item.to !== "/watch-groups" || featureFlags.horseWatchGroups);
+    }
     if (group.label === "MY BARN") {
       items = items.flatMap((item) => {
         if (item.to !== "/account/horses") return [item];
