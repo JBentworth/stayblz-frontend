@@ -667,9 +667,9 @@ function careerBits(starts: number, wins: number, seconds: number, thirds: numbe
   ].filter(Boolean);
 }
 
-export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?: SheetCareer | null }) {
+export function RunnerStatsView({ id, sheetCareer, hideSplits = false }: { id: number; sheetCareer?: SheetCareer | null; hideSplits?: boolean }) {
   const { data, error, retry } = useDetail(() => formFav.runner(id));
-  if (!data) return <DetailState error={error} retry={retry} />;
+  if (!data) return hideSplits ? null : <DetailState error={error} retry={retry} />;
   const r = data.runner ?? {};
   const c = data.career ?? {};
   const formStarts = typeof c.totalStarts === "number" ? c.totalStarts : null;
@@ -711,7 +711,7 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
             .filter(Boolean)
             .join(" · ")}
         </p>
-        {useSheet && formStarts != null && sheetCareer && formStarts < sheetCareer.starts ? (
+        {!hideSplits && useSheet && formStarts != null && sheetCareer && formStarts < sheetCareer.starts ? (
           <p className="sd-muted">Distance and track splits below cover {countWord(formStarts, "start", "starts")} from Stayblz Racing Data.</p>
         ) : null}
       </header>
@@ -726,6 +726,8 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
           ["Trials", data.trialForm ? `${n(data.trialForm.totalTrials)} (${n(data.trialForm.trialWins)} won)` : null],
         ]}
       />
+      {hideSplits ? null : (
+        <>
       <h3>Distances</h3>
       <RateSplit
         label="Distance"
@@ -762,6 +764,8 @@ export function RunnerStatsView({ id, sheetCareer }: { id: number; sheetCareer?:
             label="Jockey"
             rows={mergeSplitRows(data.jockeys, "jockeyName").map((v, i) => ({ key: `${v.jockeyName}-${i}`, name: text(v.jockeyName), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
           />
+        </>
+      )}
         </>
       )}
       {data.sire && (

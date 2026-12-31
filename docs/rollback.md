@@ -1,3 +1,9 @@
+# Horse sheet settled splits
+
+Before merge, main was `063817845a50b202545a8492b63ce13bae6c7c61`. After a squash-merge, git revert `<squash-sha>` restores the previous horse-sheet splits, race-history labels, and close-button layout. No schema, flag, or production data change.
+
+Rollback SHA: `063817845a50b202545a8492b63ce13bae6c7c61`.
+
 # Owner Papers card and My horses cleanup
 
 Before merge, main was `c31bcf32`. After a squash-merge, git revert `<squash-sha>` removes the Papers card and the My horses cleanup. Leaving `horsePapersCard1230` off hides the Papers card and the My horses Papers button without a revert. Papers saved while the flag is on stay in Care records. The Registration & papers filing flow is unchanged. This frontend needs the live care-record paper kinds API and migration `202701080003_care_record_paper_kinds`.

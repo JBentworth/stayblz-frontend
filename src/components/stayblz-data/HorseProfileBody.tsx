@@ -6,17 +6,21 @@ import {
   finishField,
   logLabel,
   openUpcoming,
+  fullerPersonName,
   pastRaces,
   raceHasResult,
   careerSourceLabel,
   resolveHeaderStats,
   resolveStoredCareerRecord,
+  splitsFromRaces,
+  displaySurfaceName,
   type HorseHistoryEntry,
   type HorseHistoryRace,
 } from "../../share/horseHistory";
 import { horseSharePath, loadHorsePublicProfile, loadRaceCardFacts, type HorsePublicProfile } from "../../share/horseProfile";
 import { mergeFacts } from "../../share/horseCardFacts";
 import { displayDistance, displaySex, formatSales, registeredPedigreeName, resolveBreed } from "../../share/horseDisplay";
+import { RateSplit, pct } from "./formfavUi";
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
@@ -94,6 +98,7 @@ export default function HorseProfileBody({
   const [raceFacts, setRaceFacts] = useState<HorseCardFacts | null>(card ?? null);
   const [loading, setLoading] = useState(true);
   const [playing, setPlaying] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,12 +117,12 @@ export default function HorseProfileBody({
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setProfile({ history: null, share: null, claim: null, workouts: [] });
+          setProfile({ history: null, historyFailed: true, share: null, claim: null, workouts: [] });
           setLoading(false);
         }
       });
     return () => controller.abort();
-  }, [card, code, horse, name]);
+  }, [attempt, card, code, horse, name]);
 
   const share = profile?.share;
   const claim = profile?.claim;
@@ -161,6 +166,7 @@ export default function HorseProfileBody({
   });
   const pageHref = horseSharePath(code, horse?.name ?? name, trainer, { breed, sire, dam, damSire });
   const windowStarts = horse?.history ?? [];
+  const jockeyNames = [...past.map((race) => race.jockey), ...windowStarts.map((start) => start.jockey ?? ""), jockey].filter(Boolean);
   const sex = displaySex(known(share?.sex) || known(claim?.sex) || known(facts.sex));
   const identity = [sex, known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color)]
     .filter(Boolean)
@@ -331,10 +337,10 @@ export default function HorseProfileBody({
                   {[race.date ? shortDay(race.date) : "", race.track].filter(Boolean).join(" · ")}
                   {race.raceNumber != null ? <> · <span className="hp-nowrap">Race {race.raceNumber}</span></> : null}
                 </p>
-                <p>{[finishLabel(race), distanceLabel(race.distance), race.surface, race.raceClass].filter(Boolean).join(" · ")}</p>
+                <p>{[finishLabel(race), distanceLabel(race.distance), displaySurfaceName(race.surface), race.raceClass].filter(Boolean).join(" · ")}</p>
                 {race.jockey || race.trainer ? (
                   <p>
-                    {race.jockey ? <span className="hp-nowrap">Jockey {race.jockey}</span> : null}
+                    {race.jockey ? <span className="hp-nowrap">Jockey {fullerPersonName(race.jockey, jockeyNames)}</span> : null}
                     {race.jockey && race.trainer ? " · " : null}
                     {race.trainer ? <span className="hp-nowrap">Trainer {race.trainer}</span> : null}
                   </p>
@@ -372,13 +378,13 @@ export default function HorseProfileBody({
           <h3 id="hp-window">Starts and entries</h3>
           <ul className="hp-start-cards">
             {windowStarts.map((start, index) => (
-              <StartCard key={`${start.date}-${start.slug}-${start.raceNumber}-${index}`} start={start} onRace={onRace} />
+              <StartCard key={`${start.date}-${start.slug}-${start.raceNumber}-${index}`} start={start} onRace={onRace} jockeyNames={jockeyNames} />
             ))}
           </ul>
           <div className="hp-start-table">
             <Table
               head={["Date", "Track", "Race", "Fin", "Jockey", "Trainer"]}
-              rows={windowStarts.map((start, index) => windowRow(start, index, onRace))}
+              rows={windowStarts.map((start, index) => windowRow(start, index, onRace, jockeyNames))}
             />
           </div>
         </section>
@@ -398,20 +404,80 @@ export default function HorseProfileBody({
         </section>
       ) : null}
 
-      <CareerRecord name={horse?.name ?? name} code={horse?.code ?? code} sheetCareer={sheetCareer} />
+      <CareerRecord
+        name={horse?.name ?? name}
+        code={horse?.code ?? code}
+        sheetCareer={sheetCareer}
+        loading={loading}
+        historyFailed={!!profile?.historyFailed}
+        races={past}
+        jockeyNames={jockeyNames}
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
     </div>
   );
 }
 
-function CareerRecord({ name, code, sheetCareer }: { name: string; code: IndexCode; sheetCareer: { starts: number; wins: number; seconds: number; thirds: number } | null }) {
+function CareerRecord({
+  name,
+  code,
+  sheetCareer,
+  loading,
+  historyFailed,
+  races,
+  jockeyNames,
+  onRetry,
+}: {
+  name: string;
+  code: IndexCode;
+  sheetCareer: { starts: number; wins: number; seconds: number; thirds: number } | null;
+  loading: boolean;
+  historyFailed: boolean;
+  races: HorseHistoryRace[];
+  jockeyNames: string[];
+  onRetry: () => void;
+}) {
   const [found, setFound] = useState(false);
+  const splits = splitsFromRaces(races, jockeyNames);
+  const splitBlock = (label: string, rows: typeof splits.distances) =>
+    rows.length ? (
+      <>
+        <h3>{label}</h3>
+        <RateSplit
+          label={label === "Distances" ? "Distance" : label === "Tracks" ? "Track" : label === "Jockeys" ? "Jockey" : "Condition"}
+          rows={rows.map((row, i) => ({
+            key: `${row.label}-${i}`,
+            name: row.label,
+            cells: [row.starts, row.wins, pct(row.winRate), pct(row.placeRate)],
+            counts: [row.starts, row.wins],
+          }))}
+        />
+      </>
+    ) : null;
   return (
-    <>
+    <section className="hp-section" aria-labelledby="hp-career">
+      <h3 id="hp-career">Career record</h3>
+      {loading ? <StayblzBriefLoader compact compactLabel="Loading career splits…" /> : null}
+      {!loading && historyFailed ? (
+        <p className="cm-error" role="alert">
+          Career splits couldn't be loaded.{" "}
+          <button type="button" className="cm-link" onClick={onRetry}>
+            Try again
+          </button>
+        </p>
+      ) : null}
+      {!loading && !historyFailed ? (
+        <>
+          {splitBlock("Distances", splits.distances) ?? <p className="hp-note">Not enough data.</p>}
+          {splitBlock("Tracks", splits.tracks)}
+          {splitBlock("Track conditions", splits.conditions)}
+          {splitBlock("Jockeys", splits.jockeys)}
+        </>
+      ) : null}
       <div hidden={!found} className={found ? "hp-section" : undefined}>
-        {found ? <h3 id="hp-career">Career record</h3> : null}
-        <Career name={name} code={code} hideEmpty onFound={setFound} sheetCareer={sheetCareer} />
+        {!loading && !historyFailed ? <Career name={name} code={code} hideEmpty hideSplits onFound={setFound} sheetCareer={sheetCareer} /> : null}
       </div>
-    </>
+    </section>
   );
 }
 
@@ -443,7 +509,7 @@ function EntryRow({
         : null;
   const raceLabel = entry.raceNumber != null ? `Race ${entry.raceNumber}` : "";
   const distance = distanceLabel(entry.distance || facts.distance);
-  const meta = [entry.status, postLabel(entry.post || facts.post), entry.surface].filter(Boolean);
+  const meta = [entry.status, postLabel(entry.post || facts.post), displaySurfaceName(entry.surface)].filter(Boolean);
   return (
     <li className="hp-race">
       <p className="hp-race-when">
@@ -472,7 +538,7 @@ function startFinish(start: HorseStart): string {
   return "Entered";
 }
 
-function StartCard({ start, onRace }: { start: HorseStart; onRace: (where: RaceWhere) => void }) {
+function StartCard({ start, onRace, jockeyNames }: { start: HorseStart; onRace: (where: RaceWhere) => void; jockeyNames: string[] }) {
   const where = whereOf(start);
   const post = clock(start.startTime);
   const finish = startFinish(start);
@@ -490,13 +556,13 @@ function StartCard({ start, onRace }: { start: HorseStart; onRace: (where: RaceW
           {post ? ` · ${post}` : ""}
         </button>
       ) : null}
-      {start.jockey ? <p>Jockey {start.jockey}</p> : null}
+      {start.jockey ? <p>Jockey {fullerPersonName(start.jockey, jockeyNames)}</p> : null}
       {start.trainer ? <p>Trainer {start.trainer}</p> : null}
     </li>
   );
 }
 
-function windowRow(start: HorseStart, index: number, onRace: (where: RaceWhere) => void) {
+function windowRow(start: HorseStart, index: number, onRace: (where: RaceWhere) => void, jockeyNames: string[]) {
   const where = whereOf(start);
   return {
     key: `${start.date}-${start.slug}-${start.raceNumber}-${index}`,
@@ -513,7 +579,7 @@ function windowRow(start: HorseStart, index: number, onRace: (where: RaceWhere) 
         "—"
       ),
       startFinish(start),
-      start.jockey ?? "—",
+      start.jockey ? fullerPersonName(start.jockey, jockeyNames) : "—",
       start.trainer ?? "—",
     ],
   };

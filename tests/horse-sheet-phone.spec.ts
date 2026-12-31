@@ -88,7 +88,8 @@ async function mock(page: Page) {
           careerStats: { starts: 6, wins: 3, places: 2, shows: 0, earnings: 65039, source: "career_starts" },
           races: [
             { date: "2026-12-30", track: "Turf Paradise", raceNumber: 2, status: "entered", jockey: "Brandon Mendez Guevara", trainer: "Jesus Torres-Casas", distance: "400y", surface: "Dirt" },
-            { date: "2026-12-09", track: "Turf Paradise", raceNumber: 3, status: "finished", finish: 7, finishPosition: 7, fieldSize: 10, jockey: "Cerapio Figueroa", trainer: "Casas Alex J Torres", distance: "400y", surface: "Dirt", raceClass: "3YO COND" },
+            { date: "2026-12-09", track: "Turf Paradise", raceNumber: 3, status: "finished", finish: 7, finishPosition: 7, fieldSize: 10, jockey: "Cerapio Figueroa", trainer: "Casas Alex J Torres", distance: "400y", surface: "DIRT", raceClass: "3YO COND" },
+            { date: "2026-11-20", track: "Turf Paradise", raceNumber: 4, status: "finished", finish: 2, finishPosition: 2, fieldSize: 8, jockey: "Brandon Guevara", trainer: "Jesus Torres-Casas", distance: "400y", surface: "dirt", raceClass: "3YO COND" },
           ],
         },
       });
@@ -148,14 +149,18 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.getByText("Brandon Mendez Guevara").first()).toBeVisible();
     await expect(dialog.getByText("6 starts · 3-2-0 · 50% win · 83% place")).toBeVisible();
     await expect(dialog.getByText("1 start · 1-0-0")).toHaveCount(0);
-    await expect(dialog.getByText("Distance and track splits below cover 1 start from Stayblz Racing Data.")).toBeVisible();
+    await expect(dialog.getByText("Distance and track splits below cover 1 start from Stayblz Racing Data.")).toHaveCount(0);
+    await expect(dialog.getByText("Dirt").first()).toBeVisible();
+    await expect(dialog.getByText("DIRT", { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText("Brandon Mendez Guevara").first()).toBeVisible();
+    await expect(dialog.getByText("Brandon Guevara", { exact: true })).toHaveCount(0);
     await expect(dialog.locator(".hp-stats").getByText("3", { exact: true })).toBeVisible();
     await expect(dialog.locator(".hp-stats div").filter({ hasText: "Top 3" })).toContainText("5");
     await expect(dialog.getByText("————")).toHaveCount(0);
     if (width < 768) {
       await expect(dialog.locator(".sd-rate-cards").first()).toBeVisible();
       await expect(dialog.locator(".sd-rate-figures").first()).toContainText("2 starts");
-      await expect(dialog.locator(".sd-rate-figures").first()).toContainText("1 win");
+      await expect(dialog.locator(".sd-rate-figures").first()).toContainText("0 wins");
       await expect(dialog.getByRole("heading", { name: "Tracks" })).toBeVisible();
       await expect(dialog.locator(".sd-rate-card").filter({ hasText: "Turf Paradise" })).toHaveCount(1);
       await expect(dialog.getByText("turf-paradise")).toHaveCount(0);
@@ -163,7 +168,6 @@ for (const width of [390, 768, 1440]) {
       await expect(dialog.locator(".sd-rate-card").filter({ hasText: "Cerapio Figueroa" })).toHaveCount(1);
       await expect(dialog.getByText("cerapio-figueroa")).toHaveCount(0);
       await expect(dialog.getByText("1 starts")).toHaveCount(0);
-      await expect(dialog.getByText("1 wins")).toHaveCount(0);
       await expect(dialog.locator(".sd-rate-table").first()).toBeHidden();
       const split = await dialog.locator(".sd-rate-name, .sd-rate-figures span").evaluateAll((nodes) =>
         nodes.some((node) => node.scrollWidth > node.clientWidth + 1),
@@ -219,15 +223,18 @@ for (const width of [390, 768, 1440]) {
       const badgeBox = await dialog.locator(".hp-start-fin", { hasText: "7th" }).boundingBox();
       const closeBadge = await close.boundingBox();
       expect(badgeBox && closeBadge).toBeTruthy();
-      const verticallyAligned = badgeBox!.y < closeBadge!.y + closeBadge!.height && badgeBox!.y + badgeBox!.height > closeBadge!.y;
-      expect(verticallyAligned).toBe(true);
-      expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(closeBadge!.x);
-      const hit = await dialog.locator(".hp-start-fin", { hasText: "7th" }).evaluate((badge) => {
-        const box = badge.getBoundingClientRect();
-        const topEl = document.elementFromPoint(box.left + 4, box.top + box.height / 2);
-        return topEl === badge || badge.contains(topEl);
+      const badgeOverlap = badgeBox!.x < closeBadge!.x + closeBadge!.width && badgeBox!.x + badgeBox!.width > closeBadge!.x && badgeBox!.y < closeBadge!.y + closeBadge!.height && badgeBox!.y + badgeBox!.height > closeBadge!.y;
+      expect(badgeOverlap).toBe(false);
+      const covered = await dialog.evaluate((node) => {
+        const body = node.querySelector(".sd-modal-body");
+        const close = node.querySelector(".modal-close");
+        if (!body || !close) return true;
+        const bodyBox = body.getBoundingClientRect();
+        const closeBox = close.getBoundingClientRect();
+        const topEl = document.elementFromPoint(bodyBox.left + 24, Math.min(bodyBox.top + 8, closeBox.bottom + 8));
+        return !!topEl && (topEl === close || close.contains(topEl) || !!topEl.closest(".modal-close-bar"));
       });
-      expect(hit).toBe(true);
+      expect(covered).toBe(false);
     }
     if (width === 390) {
       const broken = await dialog.locator(".hp-start-when, .hp-start-fin, .hp-race-when").evaluateAll((nodes) =>
