@@ -164,7 +164,7 @@ export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) 
         </ul>
       )}
       {!horseId && canceled.length > 0 ? (
-        <button type="button" className="ho-btn" onClick={() => setShowCanceled((open) => !open)}>
+        <button type="button" className="ho-btn ho-canceled-toggle" onClick={() => setShowCanceled((open) => !open)}>
           {showCanceled ? "Hide canceled" : `Show canceled (${canceled.length})`}
         </button>
       ) : null}

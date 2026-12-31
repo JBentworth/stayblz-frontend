@@ -115,6 +115,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const [sharing, setSharing] = useState(false);
   const [sendingHorse, setSendingHorse] = useState(false);
   const [filling, setFilling] = useState(false);
+  const [reload, setReload] = useState(0);
   const careerOn = horseCareerSummaryOn(flags);
 
   useEffect(() => {
@@ -124,12 +125,28 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     setPaperCount(null);
     setError("");
     setActive(0);
-    community
-      .horse(id)
+    const loadHorse = async () => {
+      try {
+        return await community.horse(id);
+      } catch (first) {
+        const status = first && typeof first === "object" && "status" in first ? Number((first as { status?: number }).status) : 0;
+        if (![502, 503, 504].includes(status)) throw first;
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
+        if (!live) throw first;
+        return community.horse(id);
+      }
+    };
+    loadHorse()
       .then((r) => {
         if (!live) return;
-        setHorse(r.horse);
-        const cover = (r.horse.images ?? []).findIndex((i) => i.id === r.horse.coverImageId);
+        const nextHorse = r.horse;
+        if (!nextHorse?.id) {
+          setError("This horse isn't available.");
+          return;
+        }
+        setHorse(nextHorse);
+        const images = Array.isArray(nextHorse.images) ? nextHorse.images : [];
+        const cover = images.findIndex((i) => i.id === nextHorse.coverImageId);
         setBrokenPhoto(null);
         setActive(cover > 0 ? cover : 0);
       })
@@ -138,14 +155,14 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
       .horsePosts(id)
       .then((r) => {
         if (!live) return;
-        setPosts(r.posts);
-        setNext(r.next);
+        setPosts(Array.isArray(r.posts) ? r.posts : []);
+        setNext(r.next ?? null);
       })
       .catch(() => live && setPosts([]));
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, reload]);
 
   useEffect(() => {
     if (!careerOn || !horse) return;
@@ -187,7 +204,9 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     return (
       <div className="cm">
         <Empty icon={<Icon.Lock />} title="This horse isn't available">
+          <p>{error}</p>
           <p>It may be private, shared only with the owner's followers, or removed.</p>
+          <button type="button" className="cm-btn" onClick={() => setReload((n) => n + 1)}>Try again</button>
           <Link className="cm-btn" to="/community">Back to Feeds</Link>
         </Empty>
       </div>
@@ -210,10 +229,11 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     );
 
   // Owners are listed for everyone; shares stay private to the owners (not shown here).
-  const coOwners = (horse.owners ?? []).filter((o) => !o.lead && (o.status ?? "accepted") === "accepted");
-  const images = Array.isArray(horse.images) ? horse.images : [];
+  const owner = horse.owner && typeof horse.owner.id === "string" ? horse.owner : null;
+  const coOwners = (Array.isArray(horse.owners) ? horse.owners : []).filter((o) => o && !o.lead && (o.status ?? "accepted") === "accepted");
+  const images = Array.isArray(horse.images) ? horse.images.filter((image) => image && image.id) : [];
   const records = (Array.isArray(horse.records) ? horse.records : []).filter(
-    (race) => !race.earningsSummary && !isEarningsNote(race.raceName),
+    (race) => race && typeof race === "object" && !race.earningsSummary && !isEarningsNote(race.raceName),
   );
   // Starts come from the races on the page. Earnings are the horse total, so an earnings note cannot change either figure.
   const stats = records.reduce(
@@ -221,13 +241,18 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
       if (race.finish === 1) sum.wins += 1;
       else if (race.finish === 2) sum.places += 1;
       else if (race.finish === 3) sum.shows += 1;
-      if (race.raceDate > (sum.lastRace ?? "")) sum.lastRace = race.raceDate;
+      if (typeof race.raceDate === "string" && race.raceDate > (sum.lastRace ?? "")) sum.lastRace = race.raceDate;
       return sum;
     },
     { starts: records.length, wins: 0, places: 0, shows: 0, lastRace: null as string | null },
   );
-  const career = careerView(horse, careerOn);
-  const pageFacts = parseHorsePageFacts(horse as unknown as Record<string, unknown>);
+  const career = careerView({ ...horse, records }, careerOn);
+  let pageFacts = parseHorsePageFacts({});
+  try {
+    pageFacts = parseHorsePageFacts(horse as unknown as Record<string, unknown>);
+  } catch {
+    pageFacts = parseHorsePageFacts({});
+  }
   const hideRacing = careerOn && racingOnlyHidden(horse.status);
   const earningsCents = careerOn
     ? career.figures.earningsCents
@@ -250,7 +275,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const ownerActions = !barn?.client || horse.mine;
   const facts: [string, string][] = [
     ["Breed", displayBreed(horse.breed)],
-    ["Sex", horse.sex ? racingSexLabel(horse.sex, age) : ""],
+    ["Sex", typeof horse.sex === "string" && horse.sex ? racingSexLabel(horse.sex, age) : ""],
     ["Age", age !== null ? `${age} (foaled ${horse.foaledYear})` : ""],
     ["Colour", horse.color],
     ["Sire", horse.sire],
@@ -263,21 +288,21 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     ["Cover date", horse.coverDate || ""],
   ].filter(([, v]) => v) as [string, string][];
   const showOwnerTools = !publicView && ownerActions && (horse.mine || (flags.ownershipStates && horse.careAccess === "provider"));
-  const listedBy = (
+  const listedBy = owner ? (
     <>
       <div className="cm-owner">
-        <Link to={`/community/people/${horse.owner.id}`} className="cm-owner-id">
-          <Avatar id={horse.owner.id} name={horse.owner.name} size={40} />
+        <Link to={`/community/people/${owner.id}`} className="cm-owner-id">
+          <Avatar id={owner.id} name={owner.name} size={40} />
           <span>
             <small>{horse.registryDocumented || horse.owned ? "Registry papers on file" : "Listed by"}</small>
-            <strong>{horse.owner.name}{horse.owner.me && " (you)"}</strong>
+            <strong>{owner.name}{owner.me && " (you)"}</strong>
           </span>
         </Link>
-        {!horse.owner.me && <FollowButton personId={horse.owner.id} isFollowing={horse.owner.isFollowing} size="sm" />}
+        {!owner.me && <FollowButton personId={owner.id} isFollowing={owner.isFollowing} size="sm" />}
       </div>
       {coOwners.length > 0 && (
         <ul className="cm-coowners" aria-label="Co-owners">
-          {coOwners.map((o) => (
+          {coOwners.filter((o) => o.id).map((o) => (
             <li key={o.id}>
               <Link to={`/community/people/${o.id}`} className="cm-owner-id">
                 <Avatar id={o.id} name={o.name} size={32} />
@@ -292,7 +317,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
       )}
       {!horse.mine && <AddToVirtualButton target={{ communityHorseId: horse.id }} name={horse.name} />}
     </>
-  );
+  ) : null;
 
   return (
     <div className={`cm cm-horse-page${trainer ? " is-stable" : ""}`}>
@@ -361,7 +386,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             </button>
           </div>
           <HorsePedigreeLine horse={horse} wrap />
-          <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
+          <p className="cm-horse-sub">{[displayBreed(horse.breed), age === null ? "" : age === 1 ? "1 yr" : `${age} yrs`, typeof horse.sex === "string" && horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ")}</p>
           {horse.mine ? <PublicFactsFill horse={horse} onBusy={setFilling} onSaved={(next) => setHorse((cur) => (cur ? { ...cur, ...next } : next))} /> : null}
           {trainer && barn && (
             <div className="sg-stable-summary gx-glass">
@@ -475,7 +500,11 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
 
       {barn && !trainer && <BarnCard barn={barn} />}
 
-      {flags.nominationsCalendar && !hideRacing && <RaceYearStrip horseId={horse.id} />}
+      {flags.nominationsCalendar && !hideRacing && (
+        <SectionBoundary label="Race year">
+          <RaceYearStrip horseId={horse.id} />
+        </SectionBoundary>
+      )}
 
       {flags.workoutVideos && !hideRacing && (
         <SectionBoundary label="Workouts">
@@ -575,7 +604,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
                         </th>
                         <td>{r.track}</td>
                         <td>{r.distance || "—"}</td>
-                        <td>{SURFACE_LABELS[r.surface]}</td>
+                        <td>{SURFACE_LABELS[r.surface] ?? "—"}</td>
                         <td>
                           <span className={`cm-pos${r.finish === 1 ? " is-win" : r.finish && r.finish <= 3 ? " is-place" : ""}`}>{r.finish ? ordinal(r.finish) : "—"}</span>
                           {r.fieldSize ? <small className="cm-muted"> of {r.fieldSize}</small> : null}

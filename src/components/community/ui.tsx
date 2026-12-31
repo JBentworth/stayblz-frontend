@@ -99,7 +99,7 @@ const initials = (name: string) =>
 /** Profile picture, or coloured initials; the hue comes from the id so each member keeps the same colour. */
 export function Avatar({ id, name, size = 40 }: { id: string; name: string; size?: number }) {
   let hash = 0;
-  for (const c of id) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  for (const c of id || "") hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
   const hue = hash % 360;
   return (
     <span

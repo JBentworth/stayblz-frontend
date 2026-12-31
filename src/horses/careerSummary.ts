@@ -389,7 +389,7 @@ function figuresFromStats(horse: CareerHorseInput): CareerFigures {
 }
 
 function figuresFromRecords(horse: CareerHorseInput): CareerFigures | null {
-  const records = (horse.records ?? []).filter((race) => !race.earningsSummary);
+  const records = (Array.isArray(horse.records) ? horse.records : []).filter((race) => race && typeof race === "object" && !race.earningsSummary);
   if (!records.length) return null;
   return {
     starts: records.length,
@@ -552,3 +552,53 @@ export function racingOnlyHidden(status: unknown): boolean {
 
 export const CAREER_POLL_MS = 5000;
 export const CAREER_POLL_LIMIT_MS = 120000;
+
+const COMMUNITY_HORSE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Career summaries belong to a community horse, or to one already linked to race data. */
+export function careerSummaryLinked(horse: {
+  id?: string | null;
+  raceData?: { name?: string | null; runnerId?: number | null } | null;
+}): boolean {
+  const id = typeof horse.id === "string" ? horse.id.trim() : "";
+  if (!COMMUNITY_HORSE_ID.test(id)) return false;
+  return true;
+}
+
+const CAREER_MISS_KEY = "stayblz.careerSummary.miss";
+const careerMisses = new Set<string>();
+
+function readCareerMisses() {
+  if (careerMisses.size) return careerMisses;
+  try {
+    const raw = sessionStorage.getItem(CAREER_MISS_KEY);
+    const ids = raw ? (JSON.parse(raw) as unknown) : [];
+    if (Array.isArray(ids)) for (const id of ids) if (typeof id === "string") careerMisses.add(id);
+  } catch {
+    /* Storage blocked: the in-memory set still lasts for this visit. */
+  }
+  return careerMisses;
+}
+
+const careerInflight = new Set<string>();
+
+export function careerSummaryMissed(id: string): boolean {
+  return readCareerMisses().has(id) || careerInflight.has(id);
+}
+
+export function beginCareerSummaryLookup(id: string) {
+  careerInflight.add(id);
+}
+
+export function endCareerSummaryLookup(id: string) {
+  careerInflight.delete(id);
+}
+
+export function rememberCareerSummaryMiss(id: string) {
+  readCareerMisses().add(id);
+  try {
+    sessionStorage.setItem(CAREER_MISS_KEY, JSON.stringify([...careerMisses]));
+  } catch {
+    /* Storage blocked. */
+  }
+}

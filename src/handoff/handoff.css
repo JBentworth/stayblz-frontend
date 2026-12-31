@@ -69,7 +69,8 @@ html[data-theme="light"] .ho-badge:not([class*="is-"]){color:#2a52c9}
 .ho-sent .ho-actions{align-self:stretch}
 
 /* Owner status panel */
-.ho-owner{margin:16px 0;padding:18px;border-radius:22px;color:var(--gx-text)}
+.ho-owner{margin:16px 0;padding:18px 18px 20px;border-radius:22px;color:var(--gx-text);overflow:visible}
+.ho-canceled-toggle{display:inline-flex;margin-top:14px;position:relative;z-index:1}
 .ho-owner-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .ho-owner-head h2{margin:0;font-size:1.15rem;font-weight:800;letter-spacing:-0.01em}
 .ho-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
