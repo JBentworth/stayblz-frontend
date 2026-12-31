@@ -19,12 +19,46 @@ const HeartIcon = ({ on }: { on: boolean }) => (
   </svg>
 );
 
+export function stallionInitials(name: string) {
+  const parts = name
+    .replace(/[^A-Za-z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return "S";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+/** Breed silhouette used when a stallion has no photo. Quarter Horses get a stockier outline. */
+export function BreedSilhouette({ breed, size = 56 }: { breed?: string; size?: number }) {
+  const stock = breed === "quarter_horse";
+  return (
+    <svg className="st-photo-silhouette" width={size} height={size} viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+      {stock ? (
+        <path d="M10 46c2-9 8-12 14-16l-6 1-3-5 8-3 3-8 6 5c8 2 14 8 16 16l4 10H42l-2-8c-4 2-9 3-14 2l-3 8H12z" />
+      ) : (
+        <path d="M12 48c1-10 6-14 12-18l-7 2-3-5 9-4 2-9 7 6c9 3 14 10 15 19l3 9H40l-2-8c-5 2-10 2-15 1l-2 7H12z" />
+      )}
+    </svg>
+  );
+}
+
+export function StallionPlaceholder({ name, breed, size = 56 }: { name: string; breed?: string; size?: number }) {
+  return (
+    <span className="st-photo-placeholder">
+      <BreedSilhouette breed={breed} size={size} />
+      <span className="st-photo-initials">{stallionInitials(name)}</span>
+    </span>
+  );
+}
+
 export function StallionPhoto({
   stallion,
   className = "",
   eager = false,
 }: {
-  stallion: Pick<Card, "cover" | "name" | "photo" | "photoUrl">;
+  stallion: Pick<Card, "cover" | "name" | "photo" | "photoUrl"> & { breed?: string };
   className?: string;
   eager?: boolean;
 }) {
@@ -44,7 +78,7 @@ export function StallionPhoto({
           onError={() => setBroken(true)}
         />
       ) : (
-        <CrestIcon />
+        <StallionPlaceholder name={stallion.name} breed={stallion.breed} />
       )}
     </span>
   );

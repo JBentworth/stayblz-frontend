@@ -449,7 +449,7 @@ export default function StallionPage({ signedIn }: { signedIn: boolean }) {
       ) : null}
 
       <div className="st-profile-top">
-        <Gallery media={s.media} name={s.name} photo={sourcedStallionPhoto(s) ? s.photo : null} />
+        <Gallery media={s.media} name={s.name} breed={s.breed} photo={sourcedStallionPhoto(s) ? s.photo : null} />
         <aside className="st-fee-card gx-glass" aria-label="Fee and booking">
           <span className="st-label">{s.seasonYear} fee</span>
           <strong className="st-fee">{feeText(s)}</strong>
