@@ -165,6 +165,8 @@ test("turning Mute voice on clears a visible playback error and keeps later type
   await drawer.getByLabel("Ask Stayblz AI").fill("When is the farrier coming?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("The farrier comes Friday.")).toBeVisible();
+  await expect(drawer.getByText(VOICE_ERROR)).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Read aloud" }).click();
   await expect(drawer.getByText(VOICE_ERROR)).toBeVisible();
   await drawer.getByRole("button", { name: "Mute voice" }).click();
   await expect(drawer.getByRole("button", { name: "Unmute voice" })).toHaveAttribute("aria-pressed", "true");
