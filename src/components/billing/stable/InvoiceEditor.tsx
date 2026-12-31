@@ -150,6 +150,12 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
       setBusy(false);
       return setError(e instanceof Error ? e.message : "Check the invoice.");
     }
+    if (andSend && overview.data && !overview.data.merchant) {
+      saving.current = false;
+      setBusy(false);
+      setError("Save payment settings before sending this invoice.");
+      return;
+    }
     if (andSend) {
       const who = clients.data?.find((c) => c.id === form.clientId);
       const ok = await confirm({
@@ -173,7 +179,8 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
       if (onSaved) onSaved(saved);
       else navigate(`/workspace/billing/invoices/${saved.id}`, { replace: true });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The invoice couldn't be saved.");
+      if (e instanceof ApiError && e.code === "payments_not_set_up") setError("Save payment settings before sending this invoice.");
+      else setError(e instanceof Error ? e.message : "The invoice couldn't be saved.");
     } finally {
       saving.current = false;
       setBusy(false);
@@ -473,7 +480,17 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
         {flags.sms && <SmsNotice />}
         {flags.sms && !clientList.find((c) => c.id === form.clientId)?.phone && form.clientId && <p>This client has no phone number, so a text cannot be sent.</p>}
         <SmsPayLink show={needPay} />
-        {error && <p className="bl-error" role="alert">{error}</p>}
+        {error && (
+          <p className="bl-error" role="alert">
+            {error}
+            {error.includes("payment settings") ? (
+              <>
+                {" "}
+                <Link to="/workspace/billing/settings">Open payment settings</Link>
+              </>
+            ) : null}
+          </p>
+        )}
         <div className="bl-actions bl-invoice-save">
           <button type="button" className="btn btn-primary" disabled={busy || (!invoice && !overviewKnown)} onClick={() => void save(true)}>
             Save and send

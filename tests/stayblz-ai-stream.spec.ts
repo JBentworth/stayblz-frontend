@@ -577,6 +577,8 @@ test("turning Mute voice on clears a voice playback error and stops speech", asy
   await drawer.getByLabel("Ask Stayblz AI").fill("When is the farrier coming?");
   await drawer.getByRole("button", { name: "Send", exact: true }).click();
   await expect(drawer.getByText("The farrier comes Friday.")).toBeVisible();
+  await expect(drawer.getByText("Voice playback didn't start. Tap the speaker icon to try again.")).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Read aloud" }).click();
   await expect(drawer.getByText("Voice playback didn't start. Tap the speaker icon to try again.")).toBeVisible();
   await drawer.getByRole("button", { name: "Mute voice" }).click();
   await expect(drawer.getByText("Voice playback didn't start. Tap the speaker icon to try again.")).toHaveCount(0);
