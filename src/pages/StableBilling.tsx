@@ -131,10 +131,10 @@ function OverviewIndex({
     <>
       {data ? <FinanceDashboard data={data} /> : !overviewError ? <BooksSkeleton /> : null}
       {quickbooksImport ? <QuickbooksImportEntry /> : null}
+      {barnAssistant ? <BarnBillingExtras /> : null}
       <details className="bl-card gx-glass">
         <summary>Setup checklist</summary>
         <ConnectReadinessCard role={role} fallbackMerchant={merchant} fallbackReady={fallbackReady} />
-        {barnAssistant ? <BarnBillingExtras /> : null}
       </details>
     </>
   );
