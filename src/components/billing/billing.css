@@ -1968,6 +1968,9 @@ html[data-theme="dark"] .modal.gx-layer.bl-invite .dlg-kicker { color: #94a3b8; 
   justify-content: center;
   white-space: normal;
   text-align: center;
+  color: var(--gx-ink, #16324f);
+  border: 1px solid rgba(22, 50, 79, 0.28);
+  background: #fff;
 }
 .qb-guide-list,
 .qb-guide-list ol {

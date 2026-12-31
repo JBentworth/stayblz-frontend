@@ -254,6 +254,7 @@ We will build step by step. Previous plans and design decisions are not carried 
 Existing application source remains in place; this setup does not rebuild the application.
 
 ## Agreed decisions
+- 2026-12-31: Barn Office late fees can be approved onto the next draft invoice or onto their own invoices. QuickBooks Online connect says coming soon when Intuit is not configured, and file upload stays available. Payment copy says settings must be saved before an invoice can be sent. Anna's Barn Office fallback chat sends attached photos. Checks: `npx tsc -b`, Playwright `tests/anna-barn-office.spec.ts`.
 - 2026-12-28: Merged origin/main into PR #475 (cursor/quickbooks-sheets-import-57f9). Conflicts were PROJECT_NOTES.md and docs/rollback.md; this branch's QuickBooks and Google Sheets invoice migration notes and every entry already on main were kept.
 
 - 2026-12-26: Merged `origin/main` `3e028b7b` (SMS opt-in #472 and #473) into the Barn Office invoice migration branch. The only conflict was this notes file; both the QuickBooks/Google Sheets import notes and main's SMS opt-in notes were kept. SMS settings, consent copy, and the hosted opt-in screenshot stay in place.

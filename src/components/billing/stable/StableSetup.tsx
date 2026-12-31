@@ -184,7 +184,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <strong>Finish payments setup again</strong>
           <p className="bl-muted">
             This stable set up payments before Stayblz switched to the current processor. Save these settings, then finish setup with {processor.label} so clients can pay by card or bank.
-            You can still send invoices and record cash and checks.
+            Save these settings first. Then you can send invoices and record cash and checks.
           </p>
         </div>
       )}
@@ -194,7 +194,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <strong>{merchant.status === "pending" ? "Card and bank payments aren't switched on yet" : "Card and bank payments are paused"}</strong>
           <p className="bl-muted">
             {processor.label} needs {merchant.requirements?.length ? "a few more details" : "you to finish its setup"} before clients can pay by card or bank.
-            You can still send invoices and record cash and checks.
+            Save these settings first. Then you can send invoices and record cash and checks.
           </p>
           {!!merchant.requirements?.length && (
             <ul>
