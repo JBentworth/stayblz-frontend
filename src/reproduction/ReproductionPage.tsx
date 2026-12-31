@@ -154,7 +154,7 @@ export default function ReproductionPage() {
     setError("");
     setLoaded(false);
     setIcsiLoading(true);
-    Promise.all([
+    const pull = () => Promise.all([
       api.overview(),
       api.mares(),
       api.recips(),
@@ -168,7 +168,14 @@ export default function ReproductionPage() {
         (body) => ({ body, error: null as unknown }),
         (reason: unknown) => ({ body: { sessions: [] as IcsiSession[] }, error: reason }),
       ),
-    ])
+    ]);
+    const transient = (reason: unknown) => reason instanceof ApiError && [502, 503, 504].includes(reason.status) && !isSchemaPending(reason);
+    pull()
+      .catch(async (reason) => {
+        if (!transient(reason)) throw reason;
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
+        return pull();
+      })
       .then(([ov, mareBody, recipBody, etBody, remBody, pregBody, cycleBody, checkBody, frozenBody, icsiBody]) => {
         setSchema(false);
         setOverview(ov);
@@ -263,7 +270,12 @@ export default function ReproductionPage() {
         ))}
       </nav>
       {schema ? <SchemaNotice /> : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? (
+        <section className="rp-card gx-glass" role="alert">
+          <p>{error}</p>
+          <button type="button" className="rp-btn" onClick={() => load()}>Try again</button>
+        </section>
+      ) : null}
       {!loaded && !error && !schema ? <StayblzLoading label="Loading reproduction…" /> : null}
       {!schema && loaded && !error && enrolledMares.length === 0 && (tab === "overview" || tab === "reminders") ? (
         <section className="rp-card gx-glass" aria-labelledby="rp-empty-mares">
@@ -281,7 +293,7 @@ export default function ReproductionPage() {
           </button>
         </section>
       ) : null}
-      {!schema && loaded && tab === "overview" && enrolledMares.length > 0 ? (() => {
+      {!schema && loaded && !error && tab === "overview" && enrolledMares.length > 0 ? (() => {
         const upcoming = [...breedingEvents, ...foalingEvents]
           .filter((event) => event.day >= today && event.kind !== "reminder_10" && event.kind !== "reminder_3")
           .sort((left, right) => left.day.localeCompare(right.day) || left.mareName.localeCompare(right.mareName))
@@ -302,7 +314,7 @@ export default function ReproductionPage() {
           </section>
         );
       })() : null}
-      {!schema && tab === "overview" && !(loaded && !error && enrolledMares.length === 0) ? (
+      {!schema && loaded && !error && tab === "overview" && enrolledMares.length > 0 ? (
         <OverviewView
           overview={overview}
           names={names}
@@ -325,7 +337,7 @@ export default function ReproductionPage() {
           }}
         />
       ) : null}
-      {!schema && tab === "mares" ? (
+      {!schema && loaded && !error && tab === "mares" ? (
         <MaresView
           mares={mares}
           pregnancies={pregnancies}
@@ -354,7 +366,7 @@ export default function ReproductionPage() {
           }}
         />
       ) : null}
-      {!schema && tab === "et-recips" ? (
+      {!schema && loaded && !error && tab === "et-recips" ? (
         <>
           <div className="rp-tabs" aria-label="Embryo transfer views">
             <button type="button" className={`rp-tab${etView === "transfers" ? " is-on" : ""}`} onClick={() => setParams({ tab: "et-recips", view: "transfers" })}>Transfers</button>
@@ -379,7 +391,7 @@ export default function ReproductionPage() {
           )}
         </>
       ) : null}
-      {!schema && tab === "icsi" ? (
+      {!schema && loaded && !error && tab === "icsi" ? (
         <IcsiSessions
           sessions={icsi}
           loadError={icsiError}
@@ -403,7 +415,7 @@ export default function ReproductionPage() {
           }}
         />
       ) : null}
-      {!schema && tab === "frozen" ? (
+      {!schema && loaded && !error && tab === "frozen" ? (
         <FrozenEmbryos
           items={frozen}
           mares={mares}
@@ -420,7 +432,7 @@ export default function ReproductionPage() {
           }}
         />
       ) : null}
-      {!schema && tab === "reminders" ? (
+      {!schema && loaded && !error && tab === "reminders" ? (
         <RemindersView
           reminders={reminders}
           mares={mares}
@@ -443,7 +455,7 @@ export default function ReproductionPage() {
           }}
         />
       ) : null}
-      {!schema && tab === "foaling-billing" ? (
+      {!schema && loaded && !error && tab === "foaling-billing" ? (
         <FoalingBilling
           stableId={stableId}
           staff={active?.role === "owner" || active?.role === "manager"}
@@ -451,7 +463,7 @@ export default function ReproductionPage() {
           barn={barn.items ?? []}
         />
       ) : null}
-      {!schema && tab === "foaling" ? (
+      {!schema && loaded && !error && tab === "foaling" ? (
         <FoalingView
           pregnancies={pregnancies}
           names={names}

@@ -127,6 +127,48 @@ test("reproduction stays hidden until the feature flag is on", async ({ page }) 
   await expect(page.getByRole("link", { name: "Reproduction" })).toHaveCount(0);
 });
 
+test("reproduction retries a transient 503 and keeps Try again on the page", async ({ page }) => {
+  let overviewCalls = 0;
+  await mockBarn(page);
+  await page.route("**/api/workspace/reproduction/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/workspace/reproduction/overview") {
+      overviewCalls += 1;
+      if (overviewCalls <= 2) {
+        return route.fulfill({
+          status: 503,
+          json: { error: "Reproduction records are unavailable. Please try again later." },
+        });
+      }
+    }
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/workspace/reproduction");
+  await expect(page.getByRole("button", { name: "Log Mare Check" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  expect(overviewCalls).toBeGreaterThanOrEqual(3);
+
+  overviewCalls = 0;
+  await page.unroute("**/api/workspace/reproduction/**");
+  await page.route("**/api/workspace/reproduction/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/workspace/reproduction/overview") {
+      overviewCalls += 1;
+      return route.fulfill({
+        status: 503,
+        json: { error: "Reproduction records are unavailable. Please try again later." },
+      });
+    }
+    return route.fallback();
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Reproduction records are unavailable. Please try again later.")).toBeVisible();
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Log Mare Check" })).toHaveCount(0);
+});
+
 test("workspace and reproduction overview load from the staff API", async ({ page }) => {
   await mockBarn(page);
   await page.setViewportSize({ width: 1280, height: 800 });

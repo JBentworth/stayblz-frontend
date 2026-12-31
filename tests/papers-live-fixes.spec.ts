@@ -34,8 +34,9 @@ function horse(id: string, name: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-async function mock(page: Page, options: { horseBody?: unknown; horseStatus?: number; careerStatus?: number } = {}) {
+async function mock(page: Page, options: { horseBody?: unknown; horseStatus?: number; horseFails?: number; careerStatus?: number } = {}) {
   const careerCalls: string[] = [];
+  let horseCalls = 0;
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
@@ -105,6 +106,10 @@ async function mock(page: Page, options: { horseBody?: unknown; horseStatus?: nu
     if (path === "/api/community/horse-invites") return json({ invites: [] });
     if (path.startsWith("/api/nominations")) return json({ items: [], deadlines: [], nominations: [] });
     if (path === `/api/community/horses/${LINKED}`) {
+      horseCalls += 1;
+      if (options.horseFails && horseCalls <= options.horseFails) {
+        return json({ error: "The community is temporarily unavailable. Please try again." }, 503);
+      }
       if (options.horseStatus) return json({ error: "Unavailable" }, options.horseStatus);
       return json({ horse: options.horseBody ?? horse(LINKED, "Harbor Light") });
     }
@@ -188,6 +193,20 @@ for (const width of [390, 768, 1440]) {
     await page.screenshot({ path: `/opt/cursor/artifacts/papers_fix_horse_${width}.png`, fullPage: true });
   });
 }
+
+test("horse page retries a transient 503 and keeps Try again on the page", async ({ page }) => {
+  await mock(page, { horseFails: 2 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/community/horses/${LINKED}`);
+  await expect(page.getByRole("heading", { name: "Harbor Light" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+
+  await mock(page, { horseStatus: 503 });
+  await page.goto(`/community/horses/${LINKED}`);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  await expect(page.getByText("This horse isn't available")).toHaveCount(0);
+});
 
 test("horse page survives a first payload without an owner", async ({ page }) => {
   await mock(page, { horseBody: { ...horse(LINKED, "Harbor Light"), owner: undefined, records: [null], images: null } });
