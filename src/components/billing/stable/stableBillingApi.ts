@@ -334,6 +334,8 @@ export function useStableBilling() {
       removeCharge: (id: string) => post<{ ok: true }>(`/charges/${id}/remove`),
       billOwners: (body: { through?: string | null; horseIds?: string[] }) =>
         post<{ invoices: Invoice[]; skipped: { chargeId: string; horseName: string; description: string; amount: number; reason: string }[] }>("/bill-owners", body),
+      billCheck: (through: string) =>
+        get<{ through: string; ready: boolean; summary: string; items: { kind: string; horseName: string; on: string; detail: string }[] }>(`/bill-check?through=${encodeURIComponent(through)}`),
       invoices: (status = "", clientId = "", before = "") =>
         get<{ invoices: Invoice[]; hasMore?: boolean; nextBefore?: string | null; limit?: number }>(
           `/invoices?${new URLSearchParams({ ...(status ? { status } : {}), ...(clientId ? { clientId } : {}), ...(before ? { before } : {}) })}`,
