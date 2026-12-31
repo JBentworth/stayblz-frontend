@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  careerSummaryLinked,
   careerView,
   formatCount,
   formatEarnings,
@@ -203,6 +204,12 @@ test("a sire object with no name keeps Many Ambitions' stored sire", () => {
   assert.equal(horse.sire, "Many Rivers");
   assert.equal(formatHorsePedigree(horse), "Many Rivers x Ambitioness");
   assert.notEqual(horse.sire, "Into Mischief");
+});
+
+test("career summaries are requested only for a community horse id", () => {
+  assert.equal(careerSummaryLinked({ id: "570e7e6c-1294-4844-b2bd-0ebba3988eb3" }), true);
+  assert.equal(careerSummaryLinked({ id: "barn-only" }), false);
+  assert.equal(careerSummaryLinked({ id: "" }), false);
 });
 
 test("in-foal enums become plain words and unknown stays empty", () => {

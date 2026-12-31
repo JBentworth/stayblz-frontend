@@ -1,4 +1,4 @@
-import { api, apiRaw } from "../../api";
+import { api, apiRaw, ApiError } from "../../api";
 import { inspectVideo, videoType } from "../marketplace/media";
 import { fmt } from "../../appTime";
 
@@ -361,7 +361,10 @@ export const community = {
     api.post<{ isFollowing: boolean; followers: number }>(`${BASE}/people/${id}/${on ? "follow" : "unfollow"}`, {}),
 
   horse: async (id: string) => {
-    const body = await api.get<{ horse: HorseDetail }>(`${BASE}/horses/${id}`);
+    const body = await api.get<{ horse?: HorseDetail | null }>(`${BASE}/horses/${id}`);
+    if (!body?.horse || typeof body.horse !== "object" || !body.horse.id) {
+      throw new ApiError(503, "This horse isn't available right now.", "horse_unavailable");
+    }
     const { normalizeCommunityHorse } = await import("../../horses/horsePageFacts");
     return { horse: normalizeCommunityHorse(body.horse as unknown as Record<string, unknown>) as unknown as HorseDetail };
   },

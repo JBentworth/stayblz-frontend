@@ -16,7 +16,9 @@ import {
   type HorseStats,
   type Person,
   type Settings,
+  type HorseStatus,
   type Visibility,
+  STATUS_LABELS,
 } from "../components/community/api";
 import { useFeatures } from "../features/flags";
 import { displayBreed } from "../displayBreed";
@@ -26,8 +28,8 @@ import OwnerHandoffs from "../handoff/OwnerHandoffs";
 import ShareBarnToggle from "../horses/ShareBarnToggle";
 import HorsePapersAction from "../horses/HorsePapersAction";
 import { handoffs } from "../handoff/api";
-import { api } from "../api";
-import { careerView } from "../horses/careerSummary";
+import { api, ApiError } from "../api";
+import { beginCareerSummaryLookup, careerSummaryLinked, careerSummaryMissed, careerView, endCareerSummaryLookup, rememberCareerSummaryMiss } from "../horses/careerSummary";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -102,16 +104,25 @@ export default function MyHorses() {
   const loadSeq = useRef(0);
 
   async function loadCareer(list: Horse[], seq: number) {
-    const missing = list.filter((horse) => careerView(horse, true).kind === "unknown");
+    const missing = list.filter((horse) => {
+      if (!careerSummaryLinked(horse) || careerSummaryMissed(horse.id)) return false;
+      return careerView(horse, true).kind === "unknown";
+    });
     for (let index = 0; index < missing.length; index += 4) {
       if (seq !== loadSeq.current) return;
       const batch = missing.slice(index, index + 4);
       const loaded = await Promise.all(batch.map(async (horse) => {
+        beginCareerSummaryLookup(horse.id);
         try {
           const extras = await api.get<{ careerSummary?: unknown; seasons?: unknown; stakes?: unknown }>(`/api/horses/${horse.id}/career-summary`);
           return { id: horse.id, extras };
-        } catch {
+        } catch (error) {
+          if (error instanceof ApiError && (error.status === 404 || error.code === "horse_not_found")) {
+            rememberCareerSummaryMiss(horse.id);
+          }
           return null;
+        } finally {
+          endCareerSummaryLookup(horse.id);
         }
       }));
       if (seq !== loadSeq.current) return;
@@ -254,7 +265,7 @@ export default function MyHorses() {
     },
     { starts: 0, wins: 0, earnings: 0 },
   );
-  const statuses = [...new Set((horses ?? []).map((h) => h.status))];
+  const statuses = (Object.keys(STATUS_LABELS) as HorseStatus[]).filter((status) => (horses ?? []).some((horse) => horse.status === status));
 
   return (
     <div className="cm cm-my">
@@ -343,7 +354,7 @@ export default function MyHorses() {
                 <button type="button" aria-pressed={!filter} onClick={() => { setFilter(""); writeHorseFilter(""); }}>All</button>
                 {statuses.map((s) => (
                   <button key={s} type="button" aria-pressed={filter === s} onClick={() => { setFilter(s); writeHorseFilter(s); }}>
-                    {s.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())}
+                    {STATUS_LABELS[s]}
                   </button>
                 ))}
               </div>

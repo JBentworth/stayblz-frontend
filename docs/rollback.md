@@ -1,3 +1,9 @@
+# Papers live fixes
+
+Before merge, main was `4012760d8ecfdd03fdda03b68868f14b50518a74`. After a squash-merge, git revert `<squash-sha>` restores the previous My horses spacing, career-summary requests, and horse page first-load handling. Horse sheet settled splits from #592 stay. No schema, flag, or production data change.
+
+Rollback SHA: `4012760d8ecfdd03fdda03b68868f14b50518a74`.
+
 # Horse sheet settled splits
 
 Before merge, main was `063817845a50b202545a8492b63ce13bae6c7c61`. After a squash-merge, git revert `<squash-sha>` restores the previous horse-sheet splits, race-history labels, and close-button layout. No schema, flag, or production data change.
