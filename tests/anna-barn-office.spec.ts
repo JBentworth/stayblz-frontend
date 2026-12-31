@@ -500,14 +500,17 @@ test("extras writes show a confirm card, Cancel writes nothing, Confirm posts co
   expect(seen.lateFees).toBe(1);
   expect(seen.lateFeesConfirm).toBe(true);
 
-  await page.getByRole("button", { name: "Approve late fees" }).click();
+  await page.getByRole("button", { name: "Approve late fees on their own invoices" }).click();
   await expect(page.getByRole("group", { name: "Confirm barn billing change" })).toBeVisible();
   await expect(page.getByText("A-1")).toBeVisible();
   await expect(page.getByText("Ada · $25.00")).toBeVisible();
   await expect(page.getByText("Total late fees: $25.00")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   expect(seen.applyLateFees).toBe(0);
-  await page.getByRole("button", { name: "Approve late fees" }).click();
+  await page.getByRole("button", { name: "Add late fees to the next invoice" }).click();
+  await expect(page.getByText("next draft invoice")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Approve late fees on their own invoices" }).click();
   await page.getByRole("group", { name: "Confirm barn billing change" }).getByRole("button", { name: "Approve late fees" }).click();
   expect(seen.applyLateFees).toBe(1);
   expect(seen.applyLateFeesConfirm).toBe(true);

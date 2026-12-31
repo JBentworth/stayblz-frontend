@@ -12,7 +12,7 @@ type PendingWrite =
   | { kind: "day-rate"; title: string; summary: string; confirmLabel: string; dayRateCents: number; layupRateCents: number | null }
   | { kind: "pass-through"; title: string; summary: string; confirmLabel: string; line: PassThroughLine }
   | { kind: "late-fee"; title: string; summary: string; confirmLabel: string }
-  | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string; rows: LateFeeRow[]; totalCents: number };
+  | { kind: "apply-late-fees"; title: string; summary: string; confirmLabel: string; rows: LateFeeRow[]; totalCents: number; placement: "separate" | "next_invoice" };
 
 function money(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -90,8 +90,8 @@ export default function BarnBillingExtras() {
         await billing.saveLateFees({ kind: "flat", amountCents: 2500, graceDays: 5, standingRule: false });
         setNote("Late-fee rule saved. Fees still wait for approval.");
       } else if (pending.kind === "apply-late-fees") {
-        await billing.applyLateFees({ acceptedAmountCents: pending.totalCents, acceptedCount: pending.rows.length });
-        setNote("Approved late fees were added as their own invoices.");
+        await billing.applyLateFees({ acceptedAmountCents: pending.totalCents, acceptedCount: pending.rows.length, placement: pending.placement });
+        setNote(pending.placement === "next_invoice" ? "Approved late fees were added to each client's next draft invoice." : "Approved late fees were added as their own invoices.");
       }
       setPending(null);
     } catch (caught) {
@@ -127,6 +127,30 @@ export default function BarnBillingExtras() {
       dayRateCents,
       layupRateCents,
     });
+  }
+
+  async function previewLateFeeApply(placement: "separate" | "next_invoice") {
+    setError("");
+    try {
+      const preview = await billing.previewLateFees();
+      const rows = Array.isArray(preview.rows) ? preview.rows : [];
+      const totalCents = rows.reduce((sum, row) => sum + (typeof row.amountCents === "number" ? row.amountCents : 0), 0);
+      const where = placement === "next_invoice" ? "each client's next draft invoice" : "their own invoices";
+      setPending({
+        kind: "apply-late-fees",
+        title: "Approve late fees?",
+        summary:
+          rows.length === 0
+            ? "No overdue invoices need a late fee right now. Nothing is saved until you confirm."
+            : `${rows.length} invoice${rows.length === 1 ? "" : "s"} · ${money(totalCents)} total. Approved late fees go on ${where}. Nothing is saved until you confirm.`,
+        confirmLabel: "Approve late fees",
+        rows,
+        totalCents,
+        placement,
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Late fees couldn't be previewed.");
+    }
   }
 
   async function previewPassThrough() {
@@ -214,38 +238,12 @@ export default function BarnBillingExtras() {
           <button
             type="button"
             className="btn btn-quiet"
-            onClick={() => {
-              void (async () => {
-                setError("");
-                try {
-                  const preview = await billing.previewLateFees();
-                  const rows = Array.isArray(preview.rows) ? preview.rows : [];
-                  const totalCents = rows.reduce((sum, row) => sum + (typeof row.amountCents === "number" ? row.amountCents : 0), 0);
-                  setPending({
-                    kind: "apply-late-fees",
-                    title: "Approve late fees?",
-                    summary:
-                      rows.length === 0
-                        ? "No overdue invoices need a late fee right now. Nothing is saved until you confirm."
-                        : `${rows.length} invoice${rows.length === 1 ? "" : "s"} · ${money(totalCents)} total. Approved late fees become their own invoices. Nothing is saved until you confirm.`,
-                    confirmLabel: "Approve late fees",
-                    rows,
-                    totalCents,
-                  });
-                } catch {
-                  setPending({
-                    kind: "apply-late-fees",
-                    title: "Approve late fees?",
-                    summary: "Approved late fees become their own invoices. Nothing is saved until you confirm.",
-                    confirmLabel: "Approve late fees",
-                    rows: [],
-                    totalCents: 0,
-                  });
-                }
-              })();
-            }}
+            onClick={() => void previewLateFeeApply("separate")}
           >
-            Approve late fees
+            Approve late fees on their own invoices
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => void previewLateFeeApply("next_invoice")}>
+            Add late fees to the next invoice
           </button>
           <Link className="btn btn-quiet" to="/workspace/billing/statements">
             Owner statements
