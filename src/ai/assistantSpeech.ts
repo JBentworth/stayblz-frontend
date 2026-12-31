@@ -381,10 +381,25 @@ export function unlockSpeech() {
   }
 }
 
-function speakBrowserUtterance(text: string, onEnd?: () => void, onFail?: () => void) {
+function speakBrowserUtterance(text: string, onEnd?: () => void, onFail?: () => void, retried = false) {
   if (playbackMuted() || typeof window === "undefined" || !window.speechSynthesis || !text.trim()) {
     if (onFail && !playbackMuted()) onFail();
     else onEnd?.();
+    return;
+  }
+  if (!retried && window.speechSynthesis.getVoices && window.speechSynthesis.getVoices().length === 0) {
+    const generation = speechGeneration;
+    const retry = () => {
+      window.speechSynthesis.removeEventListener("voiceschanged", retry);
+      if (generation !== speechGeneration) {
+        onEnd?.();
+        return;
+      }
+      speakBrowserUtterance(text, onEnd, onFail, true);
+    };
+    window.speechSynthesis.addEventListener("voiceschanged", retry);
+    const wait = window.setTimeout(retry, 700);
+    pendingSpeechTimers.add(wait);
     return;
   }
   const generation = speechGeneration;
@@ -410,6 +425,10 @@ function speakBrowserUtterance(text: string, onEnd?: () => void, onFail?: () => 
       return;
     }
     if (failed) {
+      if (!retried) {
+        speakBrowserUtterance(text, onEnd, onFail, true);
+        return;
+      }
       if (onFail && !playbackMuted()) onFail();
       else onEnd?.();
       return;
@@ -419,7 +438,7 @@ function speakBrowserUtterance(text: string, onEnd?: () => void, onFail?: () => 
   watch = window.setTimeout(() => {
     pendingSpeechTimers.delete(watch);
     if (!settled && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) finish(true);
-  }, 1600);
+  }, 4000);
   pendingSpeechTimers.add(watch);
   utterance.onend = () => finish(false);
   utterance.onerror = () => finish(true);
