@@ -86,6 +86,8 @@ export type FeatureFlags = {
   communityHorseProfile1223: boolean;
   /** Anna, the Barn Office assistant. On when /api/features sends barnAssistant or FEATURE_BARN_ASSISTANT true or "on". */
   barnAssistant: boolean;
+  /** Claim handoff, purse ledger, and later racing books. On only when /api/features sends barnRacingBooks true. */
+  barnRacingBooks: boolean;
   /** QuickBooks import. On when /api/features sends quickbooksImport or FEATURE_QUICKBOOKS_IMPORT true or "on". */
   quickbooksImport: boolean;
   /** Reproduction and foaling. On when /api/features sends reproduction true or "on". A missing key stays off. */
@@ -162,6 +164,7 @@ const OFF: FeatureFlags = {
   searchUpcomingEntries1223: false,
   communityHorseProfile1223: false,
   barnAssistant: false,
+  barnRacingBooks: false,
   quickbooksImport: false,
   reproduction: false,
   stakesUpcomingPast: false,
@@ -292,6 +295,7 @@ function readFlags(body: unknown): FeatureFlags {
   next.searchUpcomingEntries1223 = flagOn(source.searchUpcomingEntries1223) || viteSearchUpcomingEntries1223On();
   next.communityHorseProfile1223 = source.communityHorseProfile1223 === "on" || viteCommunityHorseProfile1223On();
   next.barnAssistant = flagOn(source.barnAssistant) || flagOn(source.FEATURE_BARN_ASSISTANT);
+  next.barnRacingBooks = source.barnRacingBooks === true;
   next.quickbooksImport = flagOn(source.quickbooksImport) || flagOn(source.FEATURE_QUICKBOOKS_IMPORT);
   next.reproduction = flagOn(source.reproduction) || flagOn(source.FEATURE_REPRODUCTION);
   next.stakesUpcomingPast =
