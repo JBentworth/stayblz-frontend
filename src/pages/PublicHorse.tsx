@@ -22,6 +22,7 @@ import {
   type HorseSharePreview,
 } from "../share/horseLinks";
 import FollowPromptBanner from "../components/racing/FollowPrompt";
+import AddToGroupButton from "../watch-groups/AddToGroupButton";
 import ClaimValuePanel from "../claim-value/ClaimValuePanel";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import { resolvePedigreeHrefs } from "../share/pedigreeLinks";
@@ -360,6 +361,7 @@ export default function PublicHorse() {
           actions={
             <>
               {raceFollow ? <RaceHeroFollowButton /> : null}
+              {user ? <AddToGroupButton horseName={horse.name} horseKey={horse.id} code={horse.code} className="ph-quiet" /> : null}
               <HorsePageShare horse={horse} history={history} claimCareer={claimCareer} />
             </>
           }
@@ -542,6 +544,7 @@ function HorseCard({
         </div>
         <div className="ph-actions">
           {raceFollow ? <RaceHeroFollowButton /> : !signedIn ? <GuestHeroFollow destination={destination} search={search} name={horse.name} /> : null}
+          {signedIn ? <AddToGroupButton horseName={horse.name} horseKey={horse.id} code={horse.code} className="ph-quiet" /> : null}
           <HorseCatalogLink name={horse.name} className="ph-quiet" />
           <HorsePageShare horse={horse} history={history} claimCareer={claimCareer} />
         </div>

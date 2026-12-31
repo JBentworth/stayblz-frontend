@@ -17,6 +17,7 @@ import {
   type VirtualHit,
 } from "./quickSearchSources";
 import SearchFollowButton from "./SearchFollowButton";
+import AddToGroupButton from "../../watch-groups/AddToGroupButton";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import {
@@ -472,7 +473,10 @@ export function SearchSuggestions({
                   {h.lastLine ? <small>{h.lastLine}</small> : null}
                   {h.pedigree || h.trainer ? <small>{[h.pedigree, h.trainer].filter(Boolean).join(" · ")}</small> : null}
                 </span>
-                <SearchFollowButton hit={h} />
+                <span className="wg-add">
+                  <SearchFollowButton hit={h} />
+                  <AddToGroupButton horseName={h.followName || h.name} horseKey={h.code ? `${h.code}|${(h.followName || h.name).toLowerCase()}` : h.id} code={h.code} className="gx-suggest-follow" />
+                </span>
               </div>
             );
           })}

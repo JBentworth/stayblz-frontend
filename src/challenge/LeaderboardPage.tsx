@@ -678,7 +678,6 @@ export default function LeaderboardPage() {
               The nationwide board for owners, breeders, and stallion owners and farms. Quarter Horses and Thoroughbreds compete
               on the same board. Prize money follows Stayblz race results through the year.
             </p>
-            <p className="sq-live-status">Standings update automatically from Stayblz race results throughout the year.</p>
             <div className="sq-live-row">
               <span className="sq-live-badge">
                 <span className="sq-live-dot" aria-hidden="true" />

@@ -9,6 +9,7 @@ const SECTIONS: Record<string, string[]> = {
   "/account/horses": ["/account/horses", "/community/horses/"],
   "/inventory": ["/inventory"],
   "/my-racing": ["/my-racing", "/following"],
+  "/watch-groups": ["/watch-groups"],
   "/auctions": ["/auctions", "/auction/hips", "/auction/catalog", "/sale-catalogs"],
   "/community": ["/community", "/p/"],
   "/billing": ["/billing"],

@@ -276,10 +276,8 @@ export default function MyHorses() {
             ? `${horses.length} of your ${horses.length === 1 ? "horse" : "horses"}. Profiles, photos and race records, shared the way you choose.`
             : "Your horse inventory: profiles, photos and race records, shared the way you choose."
         }
+        related={<Link to="/my-racing">Virtual Stayblz &amp; notes</Link>}
       />
-      <p className="cm-related">
-        <Link to="/my-racing">Virtual Stayblz &amp; notes</Link>
-      </p>
 
       <section className="cm-summary gx-glass">
         <dl className="cm-summary-stats">

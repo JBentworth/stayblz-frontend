@@ -11,6 +11,9 @@
   --sq-emerald: var(--gx-accent, #0d9f74);
   --sq-gold: var(--gx-warn, #d97706);
   --sq-cyan: var(--gx-accent-2, #3b6cf6);
+  /* Small accent words: the readable shades (≥4.5:1 on the glass cards). */
+  --sq-emerald-text: var(--gx-accent-text, #0b7d5c);
+  --sq-cyan-text: var(--gx-accent-2-text, #2f5fe0);
   --sq-silver: var(--gx-muted, #64748b);
   --sq-bronze: var(--gx-warn, #d97706);
   --sq-danger: var(--gx-danger, #e11d48);
@@ -43,7 +46,7 @@
 
 .sq-kicker {
   margin: 0 0 6px;
-  color: var(--sq-emerald);
+  color: var(--sq-emerald-text);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -70,7 +73,7 @@
   border-radius: 999px;
   border: 1px solid var(--sq-line);
   background: var(--sq-card);
-  color: var(--sq-cyan);
+  color: var(--sq-cyan-text);
   font-size: 12px;
 }
 
@@ -117,7 +120,7 @@
 
 .sq-text-link,
 .sq-barn-links a {
-  color: var(--sq-cyan);
+  color: var(--sq-cyan-text);
   text-decoration: none;
   min-height: 44px;
   display: inline-flex;
@@ -333,7 +336,7 @@ a.sq-choice {
 }
 
 .sq-explainer-kicker {
-  color: var(--sq-emerald);
+  color: var(--sq-emerald-text);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -510,6 +513,9 @@ a.sq-choice {
 
 .sq-refresh {
   min-height: 36px;
+}
+@media (pointer: coarse) {
+  .sq-refresh { min-height: 44px; }
 }
 
 @keyframes sq-live-pulse {
@@ -1501,7 +1507,7 @@ a.sq-choice {
 
 .sq-wave-early {
   font-weight: 700;
-  color: var(--sq-emerald);
+  color: var(--sq-emerald-text);
 }
 
 .sq-ticker-track {
@@ -1528,12 +1534,12 @@ a.sq-choice {
 }
 
 .sq-ticker-kind {
-  color: var(--sq-cyan);
+  color: var(--sq-cyan-text);
   font-weight: 700;
 }
 
 .sq-ticker-delta {
-  color: var(--sq-emerald);
+  color: var(--sq-emerald-text);
   font-weight: 700;
 }
 
@@ -1717,11 +1723,19 @@ a.sq-choice {
   .sq-explainer-sub {
     font-size: 12px;
   }
+  /* Three equal stalls on one line; a long name wraps inside its pill, never onto a row of its own. */
   .sq-subnav {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
     width: 100%;
+    gap: 4px;
   }
   .sq-subnav a {
-    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 14px;
+    text-align: center;
+    white-space: normal;
   }
   .sq-industry ul {
     grid-template-columns: 1fr 1fr;
@@ -1751,6 +1765,12 @@ a.sq-choice {
     margin-left: 0;
     margin-right: 0;
   }
+}
+
+/* Smallest phones: the three page names still fit on one line. */
+@media (max-width: 360px) {
+  .sq-subnav { gap: 2px; padding: 3px; }
+  .sq-subnav a { padding: 6px 8px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
