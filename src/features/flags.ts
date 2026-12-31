@@ -104,6 +104,8 @@ export type FeatureFlags = {
   horseCareerSummary: boolean;
   /** Barns turn on texting from the Stayblz number pool. On only when /api/features sends smsSelfServeNumbers true. */
   smsSelfServeNumbers: boolean;
+  /** New-member notifications, the New on Stayblz list, and the New members setting. Off unless /api/features says newMemberNotifications. */
+  newMemberNotifications: boolean;
   /** Ready generated sale-book catalog pages. A missing key stays off. */
   generatedCatalogPages: boolean;
   /** Owner share sheet v2. On only when /api/features sends ownerSharesV2 as the exact string "on". */
@@ -169,6 +171,7 @@ const OFF: FeatureFlags = {
   appleIap: false,
   horseCareerSummary: true,
   smsSelfServeNumbers: false,
+  newMemberNotifications: false,
   generatedCatalogPages: false,
   ownerSharesV2: false,
   catalogBreedingStatus: false,
@@ -297,6 +300,7 @@ function readFlags(body: unknown): FeatureFlags {
     viteStakesUpcomingPastOn();
   next.horseCareerSummary = horseCareerSummaryFrom(source);
   next.smsSelfServeNumbers = source.smsSelfServeNumbers === true;
+  next.newMemberNotifications = flagOn(source.newMemberNotifications);
   next.ownerSharesV2 = source.ownerSharesV2 === "on" || source.FEATURE_OWNER_SHARES_V2 === "on";
   next.horsePapersCard1230 = flagOn(source.horsePapersCard1230) || viteHorsePapersCard1230On();
   return next;
@@ -391,6 +395,11 @@ function viteStakesUpcomingPastOn() {
   return String(import.meta.env.VITE_FLAG_STAKES_UPCOMING_PAST ?? "").trim() === "on";
 }
 
+/** True when the last /api/features answer turned newMemberNotifications on. */
+export function newMemberNotificationsOn() {
+  return (cache ?? lastKnownFeatures())?.newMemberNotifications === true;
+}
+
 async function fetchFeatures(attempt = 0): Promise<FeatureFlags> {
   try {
     const body = await api.get<Record<string, unknown>>("/api/features", { background: true, cache: "reload" });
@@ -423,6 +432,7 @@ function fallbackFlags(): FeatureFlags {
     communityHorseProfile1223: viteCommunityHorseProfile1223On(),
     stakesUpcomingPast: viteStakesUpcomingPastOn(),
     horseCareerSummary: horseCareerSummaryFrom(null),
+    newMemberNotifications: false,
   };
 }
 

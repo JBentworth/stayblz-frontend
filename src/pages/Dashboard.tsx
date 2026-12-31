@@ -10,6 +10,7 @@ import { RaceMoneyPills } from "../components/stayblz-data/RaceMoneyPills";
 import "../components/stayblz-data/stayblz-data.css";
 import { dateLabel } from "../components/racing/format";
 import { GettingStarted, InviteShareCard, SinceLastVisit } from "../components/overview/GrowthCards";
+import NewOnStayblzCard from "../newMembers/NewOnStayblzCard";
 import TrackMenu from "../components/overview/TrackMenu";
 import { sectionOrder, SECTION_JUMP } from "../components/overview/dashboardProfile";
 import BreedingPeek from "../components/overview/BreedingPeek";
@@ -696,6 +697,8 @@ export default function Dashboard() {
               Manage your account <Arrow />
             </Link>
           </section>
+
+          <NewOnStayblzCard />
 
           <InviteShareCard />
 

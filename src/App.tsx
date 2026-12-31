@@ -34,6 +34,7 @@ import { holdRouteReady, markRouteReady, whenRouteReady } from "./routeReady";
 const Dashboard = page(() => import("./pages/Dashboard"));
 const Messages = page(() => import("./pages/Messages"));
 const Feeds = page(() => import("./pages/Feeds"));
+const NewOnStayblzPage = page(() => import("./newMembers/NewOnStayblzPage"));
 const Updates = page(() => import("./pages/Updates"));
 const UpdatePost = page(() => import("./pages/UpdatePost"));
 const MyRacing = page(() => import("./pages/MyRacing"));
@@ -490,6 +491,8 @@ export default function App() {
         <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
+        <Route path="/community/new-members" element={<NewOnStayblzPage />} />
+        <Route path="/community/new" element={<NewOnStayblzPage />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />
         <Route path="/community/horses/:id" element={<HorseProfile />} />

@@ -17,6 +17,10 @@ export interface NotificationSettings {
   ownerShareViews?: boolean;
   promptedAt: string | null;
   devices: number;
+  /** New-member in-app alerts. Newer servers only. */
+  newMembersInApp?: boolean;
+  /** New-member push alerts. Newer servers only. */
+  newMembersPush?: boolean;
 }
 /** "all" = device + bell, "bell" = bell only, "off" = nothing. */
 export type AlertLevel = "all" | "bell" | "off";
@@ -37,7 +41,7 @@ export interface PushInfo {
   publicKey: string | null;
 }
 export type SettingsChange = Partial<
-  Pick<NotificationSettings, "enabled" | "chatMessages" | "chatRequests" | "chatMentions" | "chatReactions" | "paddockCalls" | "previews" | "sound" | "ownerShareViews">
+  Pick<NotificationSettings, "enabled" | "chatMessages" | "chatRequests" | "chatMentions" | "chatReactions" | "paddockCalls" | "previews" | "sound" | "newMembersInApp" | "newMembersPush" | "ownerShareViews">
 > & {
   prompted?: boolean;
   categories?: Record<string, AlertLevel>;
@@ -60,8 +64,9 @@ export type ChatAlertKind =
   | "billing"
   // My horses: co-owner invites, an owner's edits, changes waiting for approval (words written by the server).
   | "horse"
-  // Admins and superadmins: someone new just joined Stayblz (words written by the server).
+  // Someone new just joined Stayblz (words written by the server). Older servers send this to admins only.
   | "member"
+  | "new_member_join"
   // Everything else (backend lib/notify.ts): stables, Community, Stallions, Marketplace, account security, Paddock missed
   // calls and invitations, Stayblz news. Words, link and category come from the server, so new kinds need no app change.
   | "call"
@@ -112,6 +117,10 @@ export interface ChatAlert {
   category?: string;
   at: string;
   read: boolean;
+  /** New-member alerts: one person, or the people in a batched "3 new members joined" alert. */
+  member?: unknown;
+  members?: unknown;
+  payload?: unknown;
 }
 
 /** One new message from the menu poll (older backends; newer ones send `alerts`). */

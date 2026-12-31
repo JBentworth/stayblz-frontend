@@ -9,6 +9,7 @@ import CategorySettings from "../../notifications/CategorySettings";
 import SmsAlertSettings from "../../notifications/SmsAlertSettings";
 import { useFeatures } from "../../features/flags";
 import AlertSettingsSections from "../../alerts/AlertSettingsSections";
+import NewMembersSettings from "../../newMembers/NewMembersSettings";
 import { alertsApi } from "../../alerts/alertsApi";
 import { AlertHost, useTvAlertToggle } from "../../tv/tvAlerts";
 import PreferencesPanel from "../../components/my-racing/PreferencesPanel";
@@ -172,6 +173,8 @@ export default function AccountNotifications() {
 
             {flags.sms && <SmsAlertSettings accountOn={settings.enabled} disabled={busy} />}
 
+            <NewMembersSettings disabled={busy} onSaved={setNotice} onError={setError} />
+
             {flags.ownerSharesV2 && (
               <section className="panel account-profile acct-section" aria-labelledby="nt-owner-shares">
                 <h2 id="nt-owner-shares">Owner shares</h2>
@@ -277,7 +280,9 @@ export default function AccountNotifications() {
             </section>
 
             <CategorySettings
-              categories={withGrowthCategories(n.categories).map((category) => {
+              categories={withGrowthCategories(n.categories)
+                .filter((category) => !(flags.newMemberNotifications && (category.key === "new_member_joins" || category.key === "new_members")))
+                .map((category) => {
                 const fromServer = n.categories.some((item) => item.key === category.key);
                 return !fromServer && picked[category.key] ? { ...category, level: picked[category.key] } : category;
               })}

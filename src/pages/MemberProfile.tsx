@@ -7,6 +7,8 @@ import { Avatar, Composer, Empty, FollowButton, HorseCard, Icon, PostCard, Skele
 import { canUse } from "../components/account/roles";
 import ReportButton from "../components/safety/ReportButton";
 import { fmt } from "../appTime";
+import { useFeatures } from "../features/flags";
+import NewMemberActions from "../newMembers/NewMemberActions";
 
 type Tab = "horses" | "posts" | "followers" | "following";
 
@@ -15,6 +17,7 @@ export default function MemberProfile() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const flags = useFeatures();
   const [params, setParams] = useSearchParams();
   const tab = (["horses", "posts", "followers", "following"].includes(params.get("tab") ?? "") ? params.get("tab") : "horses") as Tab;
   const [person, setPerson] = useState<Person | null>(null);
@@ -90,15 +93,35 @@ export default function MemberProfile() {
               <Link className="cm-btn cm-btn-primary" to="/account/horses"><Icon.Horse /> Manage my horses</Link>
             ) : (
               <>
-                <FollowButton
-                  personId={person.id}
-                  isFollowing={person.isFollowing}
-                  onChange={(isFollowing, followers) => {
-                    setPerson((p) => (p ? { ...p, isFollowing, followers } : p));
-                    // Following can unlock followers-only horses and posts.
-                    void community.person(person.id).then((r) => setPerson(r.person)).catch(() => undefined);
-                  }}
-                />
+                {flags.newMemberNotifications ? (
+                  <NewMemberActions
+                    member={{
+                      id: person.id,
+                      name: person.name,
+                      role: null,
+                      barn: null,
+                      headline: person.headline || null,
+                      isFollowing: person.isFollowing,
+                      friendStatus: "none",
+                      joinedAt: person.joinedAt,
+                      canConnect: true,
+                      canFollow: !person.isFollowing,
+                    }}
+                    onChange={(next) => {
+                      setPerson((p) => (p ? { ...p, isFollowing: next.isFollowing } : p));
+                    }}
+                  />
+                ) : (
+                  <FollowButton
+                    personId={person.id}
+                    isFollowing={person.isFollowing}
+                    onChange={(isFollowing, followers) => {
+                      setPerson((p) => (p ? { ...p, isFollowing, followers } : p));
+                      // Following can unlock followers-only horses and posts.
+                      void community.person(person.id).then((r) => setPerson(r.person)).catch(() => undefined);
+                    }}
+                  />
+                )}
                 <button type="button" className="cm-btn" onClick={message} disabled={messaging}>
                   <Icon.Comment /> {messaging ? "Opening…" : "Message"}
                 </button>
