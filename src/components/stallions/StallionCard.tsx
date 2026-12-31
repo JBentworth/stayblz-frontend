@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { stallionPicture } from "./api";
 import { isKnownBreed } from "./breeds";
-import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, cspSafeImage, farmLabel, sourcedStallionPhoto } from "./listing";
+import { FarmContactBrief, FarmName, ListedByBadge, PhotoCredit, SourceLine, cspSafeImage, farmLabel, hasStallionPhoto, isUnclaimed, sourcedStallionPhoto } from "./listing";
 import { AVAILABILITY, METHODS, ageOf, breedLabel, breedingLine, disciplineLabel, feeText, hands, labelOf, recordText, regionLabel } from "./options";
 import StallionPricingDisclaimer from "./StallionPricingDisclaimer";
 import { warmStallionOpen } from "./stallionProfileLoad";
@@ -183,6 +183,13 @@ export default function StallionCard({
           )}
         </div>
       </div>
+      {isUnclaimed(s) && !hasStallionPhoto(s) && (
+        <div className="st-card-claim">
+          <Link to={`/stallions/${s.id}?claim=1`} className="btn btn-primary">
+            Claim this stallion
+          </Link>
+        </div>
+      )}
       <div className="st-card-actions">
         {onSave ? (
           <button type="button" className={`st-icon-btn${s.saved ? " is-on" : ""}`} onClick={onSave} disabled={saving} aria-pressed={s.saved} title={s.saved ? "Saved" : "Save"} aria-label={s.saved ? `Remove ${s.name} from saved` : `Save ${s.name}`}>

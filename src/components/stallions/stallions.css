@@ -742,6 +742,12 @@
   gap: 6px;
   padding-top: 6px;
 }
+.st-card-claim {
+  padding: 0 14px 10px;
+}
+.st-card-claim .btn {
+  width: 100%;
+}
 .st-card-actions {
   display: flex;
   align-items: center;

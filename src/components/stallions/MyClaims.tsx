@@ -94,6 +94,13 @@ export default function MyClaims() {
                     </button>
                   </div>
                 )}
+                {claim.status === "approved" && claim.stallionId && (
+                  <div className="st-request-actions">
+                    <Link to={`/stallions/manage/${claim.stallionId}`} className="btn btn-primary">
+                      Add photos and details
+                    </Link>
+                  </div>
+                )}
               </li>
             );
           })}
