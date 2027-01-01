@@ -31,6 +31,7 @@ import { careerRaceCount, careerSourceLabel, currentTrainerName, logLabel, parse
 import { loadRaceCardFacts } from "../share/horseProfile";
 import type { HorseCardFacts } from "../share/horseCardFacts";
 import { displaySex, horseSexLabel, resolveBreed } from "../share/horseDisplay";
+import { racingAgeText } from "../share/racingAge";
 import { useFeatureGate, useFeatures } from "../features/flags";
 import { viewFromPublicHorse } from "../components/horses/communityHorseModel";
 import { loadPublicHorseWorkouts, type HorseWorkout } from "../share/horseProfile";
@@ -524,7 +525,7 @@ function HorseCard({
   const sex = historyPage
     ? horseSexLabel(horse.sex) || horseSexLabel(history?.sex) || horseSexLabel(history?.profile?.sex) || horseSexLabel(claimSex)
     : displaySex(horse.sex);
-  const facts = [breed, historyPage ? "" : sex, horse.age || (history?.profile?.age != null ? String(history.profile.age) : ""), horse.color || history?.color || history?.profile?.color].filter(Boolean).join(" · ");
+  const facts = [breed, historyPage ? "" : sex, racingAgeText(history?.profile?.foaled || history?.foaled, horse.age || (history?.profile?.age != null ? String(history.profile.age) : "")), horse.color || history?.color || history?.profile?.color].filter(Boolean).join(" · ");
   const stats = resolveHeaderStats(horse, history, claimCareer, { preferLoadedHistory: historyPage });
   const statsKnown = [stats.starts, stats.wins, stats.earnings].some((value) => value !== "Not on file");
   const logCount = history ? careerRaceCount(history) : horse.logCount;

@@ -332,7 +332,7 @@ test("history parser keeps web backfill flags and stays quiet on the live shape"
     webBackfillPriceCents: 10,
     races: [],
   });
-  assert.deepEqual(flagged?.sources, ["formfav", "gemini_web"]);
+  assert.deepEqual(flagged?.sources, ["Stayblz Racing Data", "Public web"]);
   assert.equal(flagged?.canBackfillWithWeb, true);
   assert.equal(flagged?.webBackfillPriceCents, 10);
 });
