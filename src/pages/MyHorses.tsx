@@ -22,6 +22,7 @@ import {
 } from "../components/community/api";
 import { useFeatures } from "../features/flags";
 import { displayBreed } from "../displayBreed";
+import { displayHorseName } from "../nominations/horseName";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import OwnerHandoffs from "../handoff/OwnerHandoffs";
@@ -30,6 +31,7 @@ import HorsePapersAction from "../horses/HorsePapersAction";
 import { handoffs } from "../handoff/api";
 import { api, ApiError } from "../api";
 import { beginCareerSummaryLookup, careerSummaryLinked, careerSummaryMissed, careerView, endCareerSummaryLookup, rememberCareerSummaryMiss } from "../horses/careerSummary";
+import { followedHorsePath, isFollowedHorse } from "../horses/followedHorse";
 import "../components/account/account.css";
 import "../care/care.css";
 
@@ -249,7 +251,7 @@ export default function MyHorses() {
     .filter((h) => {
       const text = query.trim().toLowerCase();
       if (!text) return true;
-      return [h.name, h.sire, h.dam, h.trainer].some((value) => (value ?? "").toLowerCase().includes(text));
+      return [h.name, displayHorseName(h.name, { sire: h.sire, dam: h.dam, foalYear: h.foaledYear, color: h.color, sex: h.sex }), h.sire, h.dam, h.trainer, h.color, h.sex].some((value) => (value ?? "").toLowerCase().includes(text));
     })
     .slice()
     .sort((a, b) => {
@@ -257,15 +259,19 @@ export default function MyHorses() {
       if (sort === "earnings") return (b.stats?.earningsCents ?? 0) - (a.stats?.earningsCents ?? 0) || a.name.localeCompare(b.name);
       return a.name.localeCompare(b.name);
     });
+  const ownedShown = shown.filter((horse) => !isFollowedHorse(horse));
+  const followedShown = shown.filter((horse) => isFollowedHorse(horse));
+  const ownedHorses = (horses ?? []).filter((horse) => !isFollowedHorse(horse));
+  const followedHorses = (horses ?? []).filter((horse) => isFollowedHorse(horse));
   useRestoreListScroll(horses !== null);
-  const totals = (horses ?? []).reduce(
+  const totals = ownedHorses.reduce(
     (t, h) => {
       const stats = horseStats(h.stats);
       return { starts: t.starts + stats.starts, wins: t.wins + stats.wins, earnings: t.earnings + (stats.earningsCents ?? 0) };
     },
     { starts: 0, wins: 0, earnings: 0 },
   );
-  const statuses = (Object.keys(STATUS_LABELS) as HorseStatus[]).filter((status) => (horses ?? []).some((horse) => horse.status === status));
+  const statuses = (Object.keys(STATUS_LABELS) as HorseStatus[]).filter((status) => ownedHorses.some((horse) => horse.status === status));
 
   return (
     <div className="cm cm-my">
@@ -273,7 +279,7 @@ export default function MyHorses() {
         title="My horses"
         intro={
           horses
-            ? `${horses.length} of your ${horses.length === 1 ? "horse" : "horses"}. Profiles, photos and race records, shared the way you choose.`
+            ? `${ownedHorses.length} of your ${ownedHorses.length === 1 ? "horse" : "horses"}${followedHorses.length ? ` · ${followedHorses.length} following` : ""}. Profiles, photos and race records, shared the way you choose.`
             : "Your horse inventory: profiles, photos and race records, shared the way you choose."
         }
         related={<Link to="/my-racing">Virtual Stayblz &amp; notes</Link>}
@@ -281,7 +287,7 @@ export default function MyHorses() {
 
       <section className="cm-summary gx-glass">
         <dl className="cm-summary-stats">
-          <div><dt>Horses</dt><dd>{horses?.length ?? "—"}</dd></div>
+          <div><dt>Horses</dt><dd>{horses ? ownedHorses.length : "—"}</dd></div>
           <div><dt>Starts</dt><dd>{horses ? totals.starts : "—"}</dd></div>
           <div><dt>Wins</dt><dd>{horses ? totals.wins : "—"}</dd></div>
           <div><dt>Earnings</dt><dd>{horses ? money(totals.earnings, true) : "—"}</dd></div>
@@ -368,27 +374,44 @@ export default function MyHorses() {
             </Empty>
           ) : (
             <div
-              className="cm-grid"
               onClickCapture={(event) => {
                 const link = (event.target as HTMLElement | null)?.closest("a");
                 if (!link) return;
                 rememberListReturn();
               }}
             >
-              {shown.map((h, index) => (
-                <div key={h.id} className="cm-my-horse">
-                  <HorseCard
-                    horse={h}
-                    showOwnerTools
-                    eagerPhoto={index < 6}
-                    onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
-                    onShare={() => setSharing(h)}
-                    careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
-                  />
-                  {flags.horsePapersCard1230 && h.role !== "coowner" ? <HorsePapersAction horseId={h.id} horseName={h.name} /> : null}
-                  <ShareBarnToggle horseId={h.id} horseName={h.name} shareNote={handoffNotes[h.id]} />
+              {ownedShown.length > 0 && (
+                <div className="cm-grid">
+                  {ownedShown.map((h, index) => (
+                    <div key={h.id} className="cm-my-horse">
+                      <HorseCard
+                        horse={h}
+                        showOwnerTools
+                        eagerPhoto={index < 6}
+                        onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
+                        onShare={() => setSharing(h)}
+                        careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
+                      />
+                      {flags.horsePapersCard1230 && h.role !== "coowner" ? <HorsePapersAction horseId={h.id} horseName={h.name} /> : null}
+                      <ShareBarnToggle horseId={h.id} horseName={h.name} shareNote={handoffNotes[h.id]} />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
+              {followedShown.length > 0 && (
+                <section className="cm-following" aria-labelledby="cm-following-title">
+                  <header className="cm-section-head">
+                    <h2 id="cm-following-title">Following</h2>
+                  </header>
+                  <div className="cm-grid">
+                    {followedShown.map((h, index) => (
+                      <div key={h.id} className="cm-my-horse">
+                        <HorseCard horse={h} profileTo={followedHorsePath(h)} eagerPhoto={ownedShown.length + index < 6} />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           )}
         </section>

@@ -602,10 +602,18 @@ const COMMUNITY_HORSE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9
 /** Career summaries belong to a community horse, or to one already linked to race data. */
 export function careerSummaryLinked(horse: {
   id?: string | null;
+  following?: boolean | null;
+  virtual?: boolean | null;
+  virtualHorseId?: string | null;
+  source?: string | null;
   raceData?: { name?: string | null; runnerId?: number | null } | null;
 }): boolean {
   const id = typeof horse.id === "string" ? horse.id.trim() : "";
   if (!COMMUNITY_HORSE_ID.test(id)) return false;
+  // Followed Virtual Stable ids use the race-data stats already on the list card.
+  if (horse.following === true || horse.virtual === true || (typeof horse.virtualHorseId === "string" && horse.virtualHorseId.trim())) return false;
+  const source = String(horse.source ?? "").trim().toLowerCase();
+  if (source && source !== "owner") return false;
   return true;
 }
 
