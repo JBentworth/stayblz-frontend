@@ -73,11 +73,11 @@ export const label = (v: string | null | undefined) =>
         .replace(/^./, (c) => c.toUpperCase())
     : "—";
 export function clock(iso: string | null) {
-  if (!iso) return null;
+  if (!iso || typeof iso !== "string") return null;
   return fmtTime(iso, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) || null;
 }
 export function regionName(code: string | null) {
-  if (!code) return "";
+  if (!code || typeof code !== "string") return "";
   try {
     return new Intl.DisplayNames(undefined, { type: "region" }).of(code.toUpperCase()) ?? code.toUpperCase();
   } catch {

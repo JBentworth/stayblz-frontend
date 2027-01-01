@@ -75,7 +75,8 @@ export function useTimedLoad<T>(key: string, load: (signal: AbortSignal, meta: {
       return;
     }
     const held = readStored<T>(key);
-    if (held) setData(held);
+    // A new key is a new question. Keep the last answer only when this key already has one.
+    setData(held);
     const controller = new AbortController();
     let live = true;
     let settled = false;
