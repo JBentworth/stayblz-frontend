@@ -7,6 +7,7 @@ import { cameraBadge } from "./parse";
 import {
   OFFLINE_MESSAGE,
   attachPlaybackToken,
+  hlsPlaybackMode,
   hlsPlaylistPath,
   reconnectDelayMs,
   shouldGiveUpReconnect,
@@ -67,6 +68,7 @@ export default function CameraPlayer({
     let stableTimer = 0;
     let mediaRecoveries = 0;
     let stopped = false;
+    let mode: "hls" | "native" | "unsupported" | "" = "";
     if (!tokenRef.current) expiresAtRef.current = "";
 
     const playlistUrl = (token: string, tokenPath = "") => {
@@ -112,7 +114,7 @@ export default function CameraPlayer({
         currentPlaylist = url;
         // hls.js reads the fresh token from tokenRef on the next request. Reloading
         // the source would start a new upstream session and drop the picture.
-        if (!hls && element.canPlayType("application/vnd.apple.mpegurl")) {
+        if (mode === "native") {
           element.src = url;
           void element.play().catch(() => undefined);
         }
@@ -152,16 +154,16 @@ export default function CameraPlayer({
       const url = playlistUrl(issued.token, issued.playbackPath);
       currentPlaylist = url;
 
-      if (element.canPlayType("application/vnd.apple.mpegurl")) {
+      const { default: HlsPlayer } = await import("hls.js/light");
+      if (stopped) return;
+      mode = hlsPlaybackMode(HlsPlayer.isSupported(), element.canPlayType("application/vnd.apple.mpegurl"));
+      if (mode === "native") {
         element.addEventListener("error", onNativeError);
         element.src = url;
         void element.play().catch(() => undefined);
         return;
       }
-
-      const { default: HlsPlayer } = await import("hls.js/light");
-      if (stopped) return;
-      if (!HlsPlayer.isSupported()) {
+      if (mode !== "hls") {
         setPhase("error");
         return;
       }

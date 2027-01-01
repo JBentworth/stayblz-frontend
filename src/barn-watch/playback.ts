@@ -62,6 +62,17 @@ export function tokenRefreshDelayMs(expiresAt: string, now = Date.now(), skewMs 
   return Math.max(TOKEN_REFRESH_MIN_MS, expires - now - skewMs);
 }
 
+/**
+ * Prefer hls.js whenever Media Source Extensions can play the stream.
+ * Desktop Chrome reports native HLS as "maybe", but that pipeline fails on this fMP4 feed.
+ * Native `video.src` is only for browsers without MSE, such as iOS Safari.
+ */
+export function hlsPlaybackMode(hlsSupported: boolean, nativeHls: string): "hls" | "native" | "unsupported" {
+  if (hlsSupported) return "hls";
+  if (nativeHls) return "native";
+  return "unsupported";
+}
+
 /** True when the playback token is inside the refresh window or already expired. */
 export function tokenNeedsRefresh(expiresAt: string, now = Date.now(), skewMs = TOKEN_REFRESH_SKEW_MS): boolean {
   const expires = Date.parse(expiresAt);

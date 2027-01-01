@@ -13,6 +13,7 @@ import {
 } from "../src/barn-watch/parse.ts";
 import {
   attachPlaybackToken,
+  hlsPlaybackMode,
   hlsPlaylistPath,
   isBarnWatchProxyUrl,
   reconnectDelayMs,
@@ -74,6 +75,10 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
   assert.equal(hlsPlaylistPath("b1", "c1", "https://barn-box.local/api/stream.m3u8"), "/api/barns/b1/cameras/c1/hls/index.m3u8");
   assert.equal(hlsPlaylistPath("barn 1", "cam/1"), "/api/barns/barn%201/cameras/cam%2F1/hls/index.m3u8");
   assert.equal(hlsPlaylistPath("b1", "c1", "", "main"), "/api/barns/b1/cameras/c1/hls/main/index.m3u8");
+  assert.equal(hlsPlaybackMode(true, "maybe"), "hls");
+  assert.equal(hlsPlaybackMode(true, ""), "hls");
+  assert.equal(hlsPlaybackMode(false, "maybe"), "native");
+  assert.equal(hlsPlaybackMode(false, ""), "unsupported");
   assert.equal(snapshotPath("b1", "c1"), "/api/barns/b1/cameras/c1/snapshot.jpg");
   assert.equal(tokenNeedsRefresh("2027-01-01T04:10:00.000Z", Date.parse("2027-01-01T04:00:00.000Z")), false);
   assert.equal(tokenNeedsRefresh("2027-01-01T04:00:30.000Z", Date.parse("2027-01-01T04:00:00.000Z")), true);
