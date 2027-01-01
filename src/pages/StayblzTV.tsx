@@ -655,10 +655,21 @@ export default function StayblzTV() {
   // ?live=, ?stream=, and ?track= open that broadcast when it is still on air.
   const current = pickLiveSource(sources, { live: params.get("live"), stream: params.get("stream"), track: params.get("track") });
   const tracksLive = sources.filter((x) => x.id !== FEATURED);
+  /** Switch the live screen in place and keep ?live=, ?stream=, and ?track= on the selected broadcast. */
+  function selectLive(id: string, scroll = false) {
+    const source = sources.find((row) => row.id === id) ?? null;
+    const trackName = source && source.id !== FEATURED ? (source.track || source.name || "").trim() : "";
+    setParam({
+      live: id,
+      watch: "",
+      stream: source && source.id !== FEATURED ? id : "",
+      track: trackName,
+    });
+    if (scroll) screenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   /** Plays a live track in the screen (runs on click, after screenRef is set). */
   function playLive(id: string) {
-    setParam({ live: id, watch: "" });
-    screenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    selectLive(id, true);
   }
   /** Featured broadcast stays gated only while TV_PASS_REQUIRED is true. */
   const passNeeded = locked && current?.id === FEATURED;
@@ -933,7 +944,7 @@ export default function StayblzTV() {
               <ul className="tvg-live-list" aria-label="Tracks live now">
                 {sources.map((x) => (
                   <li key={x.id}>
-                    <button type="button" aria-pressed={x.id === current?.id} onClick={() => setParam({ live: x.id, watch: "" })}>
+                    <button type="button" aria-pressed={x.id === current?.id} onClick={() => selectLive(x.id)}>
                       <span className="tvg-dot" aria-hidden="true" />
                       <span className="tvg-live-text">
                         <strong>{wrapTrackName(x.name)}</strong>

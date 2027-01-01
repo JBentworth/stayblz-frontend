@@ -95,6 +95,17 @@ test("combined NYRA and Woodbine labels match today's meetings", () => {
   assert.equal(tracksMatch("Woodbine", "Woodbine Mohawk Park"), false);
 });
 
+test("today's card re-picks when the live label switches between Santa Anita and NYRA", () => {
+  const meetings = [
+    { track: "Santa Anita", slug: "santa-anita", races: [{}, {}] },
+    { track: "Aqueduct", slug: "aqueduct", races: [{}] },
+    { track: "Belmont Park", slug: "belmont-park", races: [{}, {}, {}] },
+  ];
+  assert.equal(pickTodayMeeting(meetings, "Santa Anita", "Santa Anita Live")?.track, "Santa Anita");
+  assert.equal(pickTodayMeeting(meetings, "Aqueduct · Belmont · Saratoga", "Talking Horses")?.track, "Belmont Park");
+  assert.equal(pickTodayMeeting(meetings, "Santa Anita", "Santa Anita Live")?.track, "Santa Anita");
+});
+
 test("today's card prefers a track named in the broadcast title, otherwise the fullest card", () => {
   const meetings = [
     { track: "Aqueduct", slug: "aqueduct", races: [{}, {}, {}] },
