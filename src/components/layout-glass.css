@@ -1397,7 +1397,7 @@ html {
   html:has(.gx-tabbar),
   .gx-shell.has-tabbar {
     /* Sit the bar on the home-indicator inset. Extra margin on top of that inset left a tall empty band. */
-    --gx-tabbar-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    --gx-tabbar-bottom: env(safe-area-inset-bottom, 0px);
     --gx-tabbar-space: calc(var(--gx-tabbar-h) + var(--gx-tabbar-bottom) + 8px);
   }
   /* Paint the strip under the bar in the app colour. Portalled with the tab bar. */
@@ -1511,7 +1511,7 @@ html {
     position: fixed;
     left: 10px;
     right: 10px;
-    bottom: var(--gx-tabbar-bottom);
+    bottom: env(safe-area-inset-bottom, 0px);
     z-index: 45;
     display: grid;
     grid-template-columns: repeat(5, 1fr);
