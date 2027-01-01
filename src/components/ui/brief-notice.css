@@ -117,6 +117,12 @@ body:has([aria-modal="true"]) #shell-note-slot { display: none; }
   }
   .shell-note-slot .page-note p { flex: 1 1 12rem; }
 }
+/* Update notes sit in the page flow, above Barn Office fields, so they never cover a date or an amount. */
+.brief-notice.is-inline {
+  width: min(100%, 360px);
+  max-width: min(100%, 360px);
+  margin: 0 0 10px;
+}
 .brief-notice-icon {
   flex: none;
   display: grid;
