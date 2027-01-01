@@ -183,7 +183,7 @@ export function broadcastsFromStatus(body: unknown): LiveBroadcast[] {
 
 /** The live broadcast for a race or meeting track, or null when that track is not on air. */
 export function matchLiveBroadcast(track: string | null | undefined, broadcasts: readonly LiveBroadcast[]): LiveBroadcast | null {
-  const name = (track ?? "").trim();
+  const name = typeof track === "string" ? track.trim() : "";
   if (!name) return null;
   return broadcasts.find((row) => trackLabelMatches(name, row.track) || trackLabelMatches(name, row.name)) ?? null;
 }
