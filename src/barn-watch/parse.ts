@@ -22,6 +22,8 @@ import type {
   WatchViewer,
   WatchFeedback,
   WatchFeedbackResult,
+  FalseAlarmReason,
+  CameraTraining,
 } from "./types";
 
 const STATUSES = new Set<CameraStatus>(["live", "offline", "test"]);
@@ -184,6 +186,41 @@ function feedbackFrom(value: unknown): WatchFeedback {
   return label === "real" || label === "false_alarm" || label === "missed" ? label : "";
 }
 
+function reasonFrom(value: unknown): FalseAlarmReason {
+  const reason = text(value);
+  return reason === "chores" || reason === "person" || reason === "animal" || reason === "lighting" || reason === "other" ? reason : "";
+}
+
+export function formatBarnTime(iso: string, timeZone = "America/Denver"): string {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: timeZone || "America/Denver",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Denver",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+  }
+}
+
+export function severityLabel(severity: string): string {
+  const value = severity.trim().toLowerCase();
+  if (value === "critical" || value === "high") return "Critical";
+  if (value === "warning" || value === "warn") return "Warning";
+  if (value === "info" || value === "normal") return "Info";
+  return severity.trim() || "Alert";
+}
+
 function eventMessage(bag: Record<string, unknown>): string {
   const given = text(bag.message) || text(bag.title);
   if (given) return given;
@@ -208,12 +245,17 @@ function eventFrom(row: unknown): WatchEvent | null {
     cameraName: text(bag.cameraName) || text(bag.camera),
     type: text(bag.type),
     severity: text(bag.severity),
-    createdAt: text(bag.createdAt),
+    createdAt: text(bag.createdAt) || text(bag.at),
+    at: text(bag.at) || text(bag.createdAt),
+    timezone: text(bag.timezone) || "America/Denver",
     acknowledged,
     acknowledgedBy,
     clipUrl: text(bag.clipUrl),
-    snapshotUrl: text(bag.snapshotUrl),
+    snapshotUrl: text(bag.snapshotUrl) || text(bag.snapshotPath),
+    snapshotPath: text(bag.snapshotPath) || text(bag.snapshotUrl),
+    hasSnapshot: bag.hasSnapshot === true || Boolean(text(bag.snapshotPath) || text(bag.snapshotUrl)),
     feedback: feedbackFrom(bag.feedback) || feedbackFrom(bag.label),
+    feedbackReason: reasonFrom(bag.feedbackReason) || reasonFrom(bag.reason),
   };
 }
 
@@ -409,7 +451,29 @@ export function watchFeedbackFrom(body: unknown): WatchFeedbackResult | null {
     note: text(bag.note),
     threshold: Number.isFinite(threshold) ? threshold : 0,
     cameraId: text(bag.cameraId),
+    reason: reasonFrom(bag.reason),
+    learned: text(bag.learned),
   };
+}
+
+export function cameraTrainingFrom(body: unknown): CameraTraining[] {
+  const bag = asRecord(body);
+  const rows = Array.isArray(body) ? body : Array.isArray(bag?.cameras) ? bag!.cameras : [];
+  const cameras: CameraTraining[] = [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    if (!item) continue;
+    const cameraId = text(item.cameraId) || text(item.id);
+    if (!cameraId) continue;
+    cameras.push({
+      cameraId,
+      cameraName: text(item.cameraName) || text(item.name),
+      timezone: text(item.timezone) || "America/Denver",
+      learned: text(item.learned) || "No training changes yet.",
+      resetAt: text(item.resetAt),
+    });
+  }
+  return cameras;
 }
 
 export function inviteContactLabel(row: { name: string; email: string; phone: string }): string {

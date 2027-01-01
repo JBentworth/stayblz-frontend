@@ -60,6 +60,7 @@ export type WatchOnCall = {
 };
 
 export type WatchFeedback = "" | "real" | "false_alarm" | "missed";
+export type FalseAlarmReason = "" | "chores" | "person" | "animal" | "lighting" | "other";
 
 export type WatchEvent = {
   id: string;
@@ -69,11 +70,24 @@ export type WatchEvent = {
   type: string;
   severity: string;
   createdAt: string;
+  at: string;
+  timezone: string;
   acknowledged: boolean;
   acknowledgedBy: string;
   clipUrl: string;
   snapshotUrl: string;
+  snapshotPath: string;
+  hasSnapshot: boolean;
   feedback: WatchFeedback;
+  feedbackReason: FalseAlarmReason;
+};
+
+export type CameraTraining = {
+  cameraId: string;
+  cameraName: string;
+  timezone: string;
+  learned: string;
+  resetAt: string;
 };
 
 export type MonitorMode = "watch" | "foaling" | "security" | "vet_alert";
@@ -144,4 +158,6 @@ export type WatchFeedbackResult = {
   note: string;
   threshold: number;
   cameraId: string;
+  reason: FalseAlarmReason;
+  learned: string;
 };

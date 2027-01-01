@@ -137,7 +137,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     if (path === `/api/barns/${stable}/watch-events`) {
       const activeOnly = url.searchParams.get("active") === "1";
-      const rows = opts.alarm || opts.history
+      const rows = opts.alarm
         ? [{
             id: "event-1",
             cameraId,
@@ -146,12 +146,51 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
             severity: "high",
             createdAt: "2027-01-01T08:00:00.000Z",
           }]
-        : [];
+        : opts.history
+          ? [{
+              id: "event-1",
+              cameraId,
+              cameraName: "Foaling stall",
+              type: "restless",
+              severity: "warning",
+              createdAt: "2027-01-01T13:12:00.000Z",
+              at: "2027-01-01T13:12:00.000Z",
+              timezone: "America/Denver",
+              hasSnapshot: true,
+              snapshotPath: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
+              snapshotUrl: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
+            }]
+          : [];
       return json(activeOnly ? rows.filter((row) => !("acknowledgedBy" in row)) : rows);
     }
+    if (path === `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`) {
+      return route.fulfill({ status: 200, contentType: "image/jpeg", body: readFileSync(join(fixtureDir, "snapshot.jpg")) });
+    }
+    if (path === `/api/barns/${stable}/watch-training`) {
+      return json({
+        barnId: stable,
+        cameras: [{
+          cameraId,
+          cameraName: "Foaling stall",
+          timezone: "America/Denver",
+          learned: "Less sensitive to restlessness 6:00 AM-6:30 AM on Foaling stall (chores).",
+          resetAt: null,
+        }],
+      });
+    }
+    if (path === `/api/barns/${stable}/cameras/${cameraId}/training/reset` && route.request().method() === "POST") {
+      return json({ cameraId, resetAt: "2027-01-01T14:00:00.000Z", learned: "No training changes on Foaling stall yet." });
+    }
     if (path === `/api/barns/${stable}/watch-events/event-1/feedback` && route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { label?: string };
-      return json({ eventId: "event-1", label: body.label ?? "real", note: null, threshold: 0.7, cameraId });
+      const body = route.request().postDataJSON() as { label?: string; reason?: string };
+      return json({
+        eventId: "event-1",
+        label: body.label ?? "real",
+        reason: body.reason ?? null,
+        note: null,
+        cameraId,
+        learned: "Less sensitive to restlessness 6:00 AM-6:30 AM on Foaling stall (chores).",
+      });
     }
     if (path === `/api/barns/${stable}/watch-devices/pairing-code` && route.request().method() === "POST") {
       setup.paired = true;
@@ -448,11 +487,18 @@ for (const width of [390, 1440] as const) {
 
     await page.getByRole("button", { name: "History" }).click();
     await expect(page.getByTestId("barn-watch-history")).toBeVisible();
-    await expect(page.getByText("Your feedback trains this camera.")).toBeVisible();
+    await expect(page.getByText("Only repeated barn-chore false alarms")).toBeVisible();
+    await expect(page.getByText("What Barn Watch learned")).toBeVisible();
+    await expect(page.getByText("Jan 1, 6:12 AM")).toBeVisible();
+    await expect(page.getByText("Warning")).toBeVisible();
+    await expect(page.getByRole("img", { name: /Snapshot for/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Real" })).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-history-${width}.png` });
-    await page.getByRole("button", { name: "Real" }).click();
-    await expect(page.getByText("Marked real")).toBeVisible();
+    await page.getByRole("button", { name: "False alarm" }).click();
+    await expect(page.getByRole("button", { name: "Barn chores / turnout / walker" })).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-alert-card-${width}.png` });
+    await page.getByRole("button", { name: "Barn chores / turnout / walker" }).click();
+    await expect(page.getByText("Marked false alarm")).toBeVisible();
     await noHorizontalOverflow(page);
   });
 }
