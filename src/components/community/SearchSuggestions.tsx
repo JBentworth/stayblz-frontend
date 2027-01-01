@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../../api";
 import { useAuth } from "../../auth";
 import { catalogScreensOn, useFeatures } from "../../features/flags";
 import { community, horseImageUrl, STATUS_LABELS, type SearchResults } from "./api";
@@ -73,6 +74,8 @@ export function useQuickSearch(query: string, enabled: boolean) {
   const [entriesPending, setEntriesPending] = useState(false);
   const [entriesFailed, setEntriesFailed] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogResolve>("");
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [publishedFailed, setPublishedFailed] = useState(false);
   const text = query.trim();
   const userId = user?.id ?? "";
   useEffect(() => {
@@ -82,12 +85,16 @@ export function useQuickSearch(query: string, enabled: boolean) {
       setEntriesPending(false);
       setEntriesFailed(false);
       setCatalogStatus("");
+      setCatalogFailed(false);
+      setPublishedFailed(false);
       return;
     }
     const c = new AbortController();
     setLoading(true);
     setEntriesPending(entriesOn);
     setEntriesFailed(false);
+    setCatalogFailed(false);
+    setPublishedFailed(false);
     setCatalogStatus(catalogOn ? "pending" : "");
     const t = window.setTimeout(() => {
       // Each place shows as soon as it answers; "no results" / "unavailable" only once all have.
@@ -120,7 +127,8 @@ export function useQuickSearch(query: string, enabled: boolean) {
           try {
             await followCatalogSearch({ q: text }, c.signal, (found) => {
               if (c.signal.aborted) return;
-              setCatalogStatus(found.resolveStatus === "pending" ? "pending" : found.resolveStatus === "miss" ? "miss" : "ready");
+              if (found.resolveStatus === "error") setCatalogFailed(true);
+              setCatalogStatus(found.resolveStatus === "pending" ? "pending" : found.resolveStatus === "miss" ? "miss" : found.resolveStatus === "error" ? "" : "ready");
               if (!reported) {
                 reported = true;
                 finish({ catalog: confirmedCatalogHits(found.results) });
@@ -129,12 +137,29 @@ export function useQuickSearch(query: string, enabled: boolean) {
               }
             });
           } catch {
-            if (!c.signal.aborted && !reported) finish();
+            if (!c.signal.aborted) {
+              setCatalogFailed(true);
+              setCatalogStatus("");
+              if (!reported) finish();
+            }
           }
         })();
       }
       (userId ? searchMyVirtual(text, userId, c.signal) : Promise.resolve([])).then((v) => finish({ virtual: v }), () => finish());
-      searchPublishedHorses(text, c.signal).then((r) => finish({ published: r }), () => finish());
+      searchPublishedHorses(text, c.signal).then(
+        (r) => finish({ published: r }),
+        (error) => {
+          if (c.signal.aborted) return;
+          // A missing racing-search route counts as no published matches.
+          // 503 and other failures say the source is unavailable.
+          if (error instanceof ApiError && error.status === 404) {
+            finish({ published: [] });
+            return;
+          }
+          setPublishedFailed(true);
+          finish();
+        },
+      );
       if (entriesOn) {
         searchUpcomingEntriesPage(text, c.signal, { limit: 8 }).then(
           (page) => {
@@ -192,7 +217,7 @@ export function useQuickSearch(query: string, enabled: boolean) {
       items.push({ kind: "records", id: "records", to: raceSearchPath(text), label: "Search all race horses" });
     }
   }
-  return { results, items, loading, failed, catalogStatus, entriesPending, entriesFailed };
+  return { results, items, loading, failed, catalogStatus, catalogFailed, publishedFailed, entriesPending, entriesFailed };
 }
 
 /** Wraps the matched part of a name in <mark>. */
@@ -215,6 +240,8 @@ export function SearchSuggestions({
   items,
   loading,
   failed,
+  catalogFailed = false,
+  publishedFailed = false,
   entriesPending = false,
   entriesFailed = false,
   active,
@@ -228,6 +255,8 @@ export function SearchSuggestions({
   loading: boolean;
   failed: boolean;
   catalogStatus?: CatalogResolve;
+  catalogFailed?: boolean;
+  publishedFailed?: boolean;
   entriesPending?: boolean;
   entriesFailed?: boolean;
   active: number;
@@ -256,7 +285,7 @@ export function SearchSuggestions({
   const catalog = catalogOn ? (results?.catalog ?? []).slice(0, 3) : [];
   const total = people.length + horseHits + catalog.length;
   const indexOf = (kind: Suggestion["kind"], itemId: string) => items.findIndex((i) => i.kind === kind && i.id === itemId);
-  const empty = !loading && !failed && !entriesPending && !entriesFailed && results && !total;
+  const empty = !loading && !failed && !entriesPending && !entriesFailed && !catalogFailed && !publishedFailed && results && !total;
   const row = (index: number) => ({
     id: `${id}-opt-${index}`,
     role: "option" as const,
@@ -279,6 +308,8 @@ export function SearchSuggestions({
             "Suggestions are unavailable. Press Enter to search all race horses."
           ) : entriesFailed && total === 0 ? (
             "Race entries could not be loaded. Press Enter to search all race horses."
+          ) : (catalogFailed || publishedFailed) && total === 0 ? (
+            "Some search sources are unavailable. Press Enter to search all race horses."
           ) : entriesPending && total > 0 ? (
             <>{total} match{total === 1 ? "" : "es"} so far</>
           ) : (
@@ -453,6 +484,18 @@ export function SearchSuggestions({
       {entriesOn && entriesFailed && entries.length === 0 ? (
         <p className="gx-suggest-pending" role="status">
           Race entries could not be loaded. Press Enter to search all race horses.
+        </p>
+      ) : null}
+
+      {catalogFailed ? (
+        <p className="gx-suggest-pending" role="status">
+          Sale catalog search is unavailable right now. Other matches still show.
+        </p>
+      ) : null}
+
+      {publishedFailed ? (
+        <p className="gx-suggest-pending" role="status">
+          Racing records search is unavailable right now. Other matches still show.
         </p>
       ) : null}
 
