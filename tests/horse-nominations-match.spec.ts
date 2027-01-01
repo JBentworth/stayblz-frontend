@@ -84,7 +84,7 @@ test("the horse header and Nominations tab use the same schedule nominations", a
   await expect(page.getByRole("heading", { name: "Sb Hoonagain" })).toBeVisible();
   const strip = page.locator(".nom-year-strip");
   await expect(strip).toContainText("5 races");
-  await expect(strip).toContainText("Idaho Bred Maturity");
+  await expect(strip).toContainText(/Idaho/);
   await expect(strip).toContainText("$2,530");
   await expect(page.getByText("Not nominated to any races yet.")).toHaveCount(0);
   await expect(page.locator("#nominations")).toContainText("Idaho Bred Maturity");

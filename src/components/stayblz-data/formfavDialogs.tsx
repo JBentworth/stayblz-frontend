@@ -7,6 +7,7 @@ import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
 import { RaceMoneyPills, RunnerClaimTag } from "./RaceMoneyPills";
 import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./raceMoney";
 import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, mergeDistanceSplits, mergeSplitRows, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
+import { splitConditionRows } from "./conditionSplits";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
 import { fmt } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
@@ -658,15 +659,31 @@ export function PersonStatsView({
             rows={mergeCareerTracks(career.tracks).map((r, i) => ({ key: `${r.venue}-${i}`, cells: [text(r.venue), ...rateCols(r)] }))}
             empty="Not enough data."
           />
-          {career.conditions && career.conditions.length > 0 && (
-            <>
-              <h3>Track conditions</h3>
-              <Table
-                head={["Condition", "Starts", "Wins", "Win", "Place"]}
-                rows={mergeSplitRows(career.conditions, "condition").map((r, i) => ({ key: `${r.condition}-${i}`, cells: [text(r.condition), ...rateCols(r)] }))}
-              />
-            </>
-          )}
+          {(() => {
+            const split = splitConditionRows(career.conditions);
+            return (
+              <>
+                {split.track.length > 0 && (
+                  <>
+                    <h3>Track conditions</h3>
+                    <Table
+                      head={["Condition", "Starts", "Wins", "Win", "Place"]}
+                      rows={mergeSplitRows(split.track, "condition").map((r, i) => ({ key: `${r.condition}-${i}`, cells: [text(r.condition), ...rateCols(r)] }))}
+                    />
+                  </>
+                )}
+                {split.race.length > 0 && (
+                  <>
+                    <h3>Race conditions</h3>
+                    <Table
+                      head={["Condition", "Starts", "Wins", "Win", "Place"]}
+                      rows={mergeSplitRows(split.race, "condition").map((r, i) => ({ key: `${r.condition}-${i}`, cells: [text(r.condition), ...rateCols(r)] }))}
+                    />
+                  </>
+                )}
+              </>
+            );
+          })()}
         </>
       )}
     </>
@@ -765,15 +782,31 @@ export function RunnerStatsView({ id, sheetCareer, hideSplits = false }: { id: n
           />
         </>
       )}
-      {data.conditions && data.conditions.length > 0 && (
-        <>
-          <h3>Track conditions</h3>
-          <RateSplit
-            label="Condition"
-            rows={mergeSplitRows(data.conditions, "condition").map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
-          />
-        </>
-      )}
+      {(() => {
+        const split = splitConditionRows(data.conditions);
+        return (
+          <>
+            {split.track.length > 0 && (
+              <>
+                <h3>Track conditions</h3>
+                <RateSplit
+                  label="Condition"
+                  rows={mergeSplitRows(split.track, "condition").map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
+                />
+              </>
+            )}
+            {split.race.length > 0 && (
+              <>
+                <h3>Race conditions</h3>
+                <RateSplit
+                  label="Race condition"
+                  rows={mergeSplitRows(split.race, "condition").map((v, i) => ({ key: `${v.condition}-${i}`, name: label(v.condition as string), cells: rateCols(v), counts: [v.totalStarts, v.wins] }))}
+                />
+              </>
+            )}
+          </>
+        );
+      })()}
       {data.jockeys && data.jockeys.length > 0 && (
         <>
           <h3>Jockeys</h3>

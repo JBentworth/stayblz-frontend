@@ -12,6 +12,7 @@ import { community } from "../community/api";
 import InviteSheet from "../../invite/InviteSheet";
 import { inviteNativeShareData, memberInviteUrl, trackInviteShared } from "../../invite/memberInvite";
 import { dismissChecklist, loadGrowth, markVisit, type ChecklistStep, type GrowthSnapshot, type VisitItem } from "./growthApi";
+import { displayTrackSlugsInText } from "../../trackSlug";
 import { AlertsSheet, FollowHorseSheet } from "./OnboardingSheets";
 import {
   onboardingAction,
@@ -158,7 +159,7 @@ export function SinceLastVisit() {
             <li key={item.id}>
               <span className="gd-kind">{KIND_LABEL[item.kind]}</span>
               {item.href ? <Link to={item.href}>{item.horse}</Link> : <span>{item.horse}</span>}
-              {item.detail && <small>{item.detail}</small>}
+              {item.detail && <small>{displayTrackSlugsInText(item.detail)}</small>}
             </li>
           ))}
         </ul>
