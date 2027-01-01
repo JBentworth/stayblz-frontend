@@ -36,6 +36,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "/team-messages": () => import("./pages/Messages"),
   "/stables": () => import("./pages/Stables"),
   "/workspace/billing": () => import("./pages/StableBilling"),
+  "/workspace/barn-watch": () => import("./pages/BarnWatch"),
   "/nominations": () => import("./nominations/MySchedule"),
   "/my-racing": () => import("./pages/MyRacing"),
   "/watch-groups": () => import("./watch-groups/WatchGroupsPage"),

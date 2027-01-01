@@ -118,6 +118,10 @@ export type FeatureFlags = {
   pregnancyCheckedOpen: boolean;
   /** Private shared horse watch groups. On when /api/features sends horseWatchGroups true. A missing key stays off. */
   horseWatchGroups: boolean;
+  /** Barn Watch live cameras. On only when /api/features sends barnWatch true. A missing key stays off. */
+  barnWatch: boolean;
+  /** Barn Watch foaling voice calls. On only when /api/features sends barnWatchCalls true. A missing key stays off. */
+  barnWatchCalls: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -182,6 +186,8 @@ const OFF: FeatureFlags = {
   horsePapersCard1230: false,
   pregnancyCheckedOpen: false,
   horseWatchGroups: false,
+  barnWatch: false,
+  barnWatchCalls: false,
 };
 
 function flagOn(value: unknown) {
@@ -311,6 +317,8 @@ function readFlags(body: unknown): FeatureFlags {
   next.horsePapersCard1230 = flagOn(source.horsePapersCard1230) || viteHorsePapersCard1230On();
   next.pregnancyCheckedOpen = flagOn(source.pregnancyCheckedOpen);
   next.horseWatchGroups = flagOn(source.horseWatchGroups);
+  next.barnWatch = flagOn(source.barnWatch);
+  next.barnWatchCalls = flagOn(source.barnWatchCalls);
   return next;
 }
 
