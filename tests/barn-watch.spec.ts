@@ -1458,7 +1458,13 @@ test("barn watch mobile polish keeps controls readable at 390px", async ({ page 
   });
   await page.goto("/workspace/barn-watch");
   await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "1", exact: true }).click();
+  const thumbs = page.getByRole("button", { name: "Thumbnails" });
+  const layoutOne = page.getByRole("button", { name: "1", exact: true });
+  const thumbsBox = await thumbs.boundingBox();
+  const layoutBox = await layoutOne.boundingBox();
+  expect(thumbsBox && layoutBox).toBeTruthy();
+  expect(Math.abs(thumbsBox!.y - layoutBox!.y)).toBeLessThan(8);
+  await layoutOne.click();
   const tile = page.locator(".bw-tile").first();
   const player = tile.getByTestId("barn-watch-tile-player");
   await expect(player).toBeVisible({ timeout: 20_000 });
@@ -1475,7 +1481,14 @@ test("barn watch mobile polish keeps controls readable at 390px", async ({ page 
   await expect(orb).toBeVisible();
   const orbBox = await orb.boundingBox();
   expect(orbBox).toBeTruthy();
-  expect(clearBox!.x + clearBox!.width).toBeLessThanOrEqual(orbBox!.x - 4);
+  const clearHitsOrb = clearBox!.x < orbBox!.x + orbBox!.width && clearBox!.x + clearBox!.width > orbBox!.x && clearBox!.y < orbBox!.y + orbBox!.height && clearBox!.y + clearBox!.height > orbBox!.y;
+  expect(clearHitsOrb).toBe(false);
+  const pageBox = await page.locator(".bw-page").boundingBox();
+  const tileBoxWide = await tile.boundingBox();
+  expect(pageBox && tileBoxWide).toBeTruthy();
+  expect(tileBoxWide!.width).toBeGreaterThan(pageBox!.width - 8);
+  expect(pageBox!.x).toBeLessThanOrEqual(20);
+  expect(390 - (pageBox!.x + pageBox!.width)).toBeLessThanOrEqual(20);
 
   await expect(page.getByRole("button", { name: "Previous cameras" })).toBeVisible();
   await expect(page.getByRole("button", { name: "More cameras" })).toBeVisible();
@@ -1563,6 +1576,17 @@ test("stall names, order, and playing overlay stay stable at 390px", async ({ pa
   await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0.2), { timeout: 20_000 }).toBe(true);
   await expect(page.locator(".bw-tile").first().locator(".bw-overlay, .bw-status-chip")).toHaveCount(0);
   await expect(page.locator(".bw-tile").first().getByText("Reconnecting…")).toHaveCount(0);
+  const stall2Tile = page.locator(".bw-tile").filter({ has: page.getByRole("button", { name: "Pause alerts for Stall 2" }) });
+  const historyBox = await stall2Tile.getByRole("button", { name: "History" }).boundingBox();
+  const pauseRow = await stall2Tile.getByRole("button", { name: "Pause alerts for Stall 2" }).boundingBox();
+  const gearBox = await stall2Tile.getByRole("button", { name: "Settings for Stall 2" }).boundingBox();
+  expect(historyBox && pauseRow && gearBox).toBeTruthy();
+  expect(Math.abs(historyBox!.y - pauseRow!.y)).toBeLessThan(4);
+  expect(Math.abs(pauseRow!.y - gearBox!.y)).toBeLessThan(4);
+  const gridBox = await page.getByTestId("barn-watch-grid").boundingBox();
+  const pageBox = await page.locator(".bw-page").boundingBox();
+  expect(gridBox && pageBox).toBeTruthy();
+  expect(gridBox!.width).toBeGreaterThan(pageBox!.width - 8);
   const lastTools = page.locator(".bw-tile").last().getByRole("button", { name: "Pause alerts for Stall 10" });
   await lastTools.scrollIntoViewIfNeeded();
   const tabbar = page.locator(".gx-tabbar, nav").last();
