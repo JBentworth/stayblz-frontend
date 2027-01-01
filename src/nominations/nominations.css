@@ -1243,8 +1243,8 @@ h1.nom-stake-name { font-size: 1.7rem; }
 }
 .nom-pay-schedule li {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
   align-items: baseline;
   min-width: 0;
   padding: 8px 10px;
@@ -1254,7 +1254,9 @@ h1.nom-stake-name { font-size: 1.7rem; }
   font-variant-numeric: tabular-nums;
 }
 .nom-pay-schedule li span { min-width: 0; overflow-wrap: anywhere; }
-.nom-pay-schedule li span:last-child { font-weight: 750; text-align: right; }
+.nom-pay-schedule li span:nth-child(2) { color: var(--gx-text-2); }
+.nom-pay-schedule li span:last-child { font-weight: 750; text-align: right; grid-column: 2; }
+.nom-pay-schedule li span:first-child { grid-column: 1 / -1; }
 .nom-stake-actions {
   display: flex;
   flex-wrap: wrap;

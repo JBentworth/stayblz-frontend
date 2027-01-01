@@ -31,6 +31,8 @@ interface Check {
   side: ServerSide;
   at: number;
   ok: boolean | null;
+  stallionsState: string | null;
+  claimGameState: string | null;
 }
 const NO_SIDE: ServerSide = { database: null, databaseMs: null, typicalMs: null, slowMs: null, busyMs: null, errorPercent: null };
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -46,7 +48,7 @@ async function checkStatus(): Promise<Check> {
     const res = await fetch(`${API_BASE}/api/status`, { cache: "no-store", credentials: "omit", signal: stop.signal });
     const ms = Math.round(performance.now() - started);
     const data = res.ok ? await res.json().catch(() => null) : null;
-    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now(), ok: data?.ok === false ? false : null };
+    if (!data?.ok) return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now(), ok: data?.ok === false ? false : null, stallionsState: null, claimGameState: null };
     netStatus.reachable();
     const database = ["ok", "slow", "down"].includes(data.database) ? data.database : null;
     // A handful of requests (a quiet hour, or the minute after a restart) says nothing about the server's speed.
@@ -69,9 +71,11 @@ async function checkStatus(): Promise<Check> {
       },
       at: Date.now(),
       ok: true,
+      stallionsState: typeof data.stallions?.state === "string" ? data.stallions.state : null,
+      claimGameState: typeof data.claimGame?.state === "string" ? data.claimGame.state : null,
     };
   } catch {
-    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now(), ok: null };
+    return { server: "down", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: Date.now(), ok: null, stallionsState: null, claimGameState: null };
   } finally {
     window.clearTimeout(timer);
   }
@@ -105,7 +109,7 @@ export default function ServiceStatus() {
   const pageRef = usePublicMotion();
   const { user } = useAuth();
   const [online, setOnline] = useState(() => navigator.onLine !== false);
-  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: 0, ok: null });
+  const [check, setCheck] = useState<Check>({ server: "checking", ms: null, database: null, uptimeSeconds: null, notice: null, pushAlerts: null, side: NO_SIDE, at: 0, ok: null, stallionsState: null, claimGameState: null });
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [apiBuild, setApiBuild] = useState("");
@@ -147,7 +151,7 @@ export default function ServiceStatus() {
     };
   }, [run]);
 
-  const overall = statusHeadline({ online, server: check.server, database: check.database, ok: check.ok, side: check.side });
+  const overall = statusHeadline({ online, server: check.server, database: check.database, ok: check.ok, side: check.side, stallionsState: check.stallionsState, claimGameState: check.claimGameState });
 
   const serverText =
     check.server === "checking"

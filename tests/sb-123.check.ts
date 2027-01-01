@@ -5,7 +5,7 @@ import { aiHomeFromSearch } from "../src/ai/homes.ts";
 import { usageNearLimit } from "../src/ai/usageNearLimit.ts";
 
 test("old Stayblz AI links land on the page where that work happens", () => {
-  assert.equal(aiHomeFromSearch(""), "/dashboard");
+  assert.equal(aiHomeFromSearch(""), "/dashboard?ask=1");
   assert.equal(aiHomeFromSearch("stayblzAi=1"), "/billing?stayblzAi=1");
   assert.equal(aiHomeFromSearch("tool=sale-hip&sale=Winter%20Sale&hipId=hip-12"), "/auctions");
   assert.equal(aiHomeFromSearch("tool=note-to-invoice"), "/workspace/billing/invoices/new?from=note");

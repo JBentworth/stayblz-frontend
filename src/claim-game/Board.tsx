@@ -5,6 +5,7 @@ import { zoneDateInput } from "../appTime";
 import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
 import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
+import { compareBoardRank } from "./rankDisplay";
 import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import { markRouteReady } from "../routeReady";
 import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
@@ -173,6 +174,13 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
     const slowTimer = window.setTimeout(() => {
       if (!controller.signal.aborted) setSlow(true);
     }, DATA_TIMEOUT_MS);
+    let timedOut = false;
+    const giveUp = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        timedOut = true;
+        controller.abort();
+      }
+    }, 20_000);
     try {
       // Keep waiting past the old 8s cutoff so a slow but successful picks read can still open the board.
       let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow, { refresh: options.refresh === true });
@@ -208,7 +216,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
         setPicks(null);
         setBoard(blankBoard([]));
         setWeekFallback(false);
-        setPaintedWindow("");
+        setPaintedWindow(nextWindow);
+        setError("This week's picks couldn't be loaded.");
         return;
       }
       setPicks(weekly);
@@ -218,7 +227,13 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
       setNearDismissedOnEmpty(false);
       if (resolvedWindow === "week" || fellBack) setWeekPool(weekly.pool.length ? weekly.pool : weekly.picks);
     } catch (reason: unknown) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        if (timedOut) {
+          setError("This is taking too long to load.");
+          setPaintedWindow(nextWindow);
+        }
+        return;
+      }
       if (consentRequired(reason)) {
         onConsentRequired?.();
         return;
@@ -229,9 +244,11 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
         return;
       }
       setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
+      setPaintedWindow(nextWindow);
     } finally {
       window.clearTimeout(slowTimer);
-      if (!controller.signal.aborted) {
+      window.clearTimeout(giveUp);
+      if (picksAbort.current === controller) {
         setLoading(false);
         setSlow(false);
       }
@@ -459,7 +476,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
   )).slice().sort((left, right) => {
     if (pickSort === "date") return (left.raceDate || "").localeCompare(right.raceDate || "") || left.horseName.localeCompare(right.horseName);
     if (pickSort === "name") return left.horseName.localeCompare(right.horseName);
-    return 0;
+    return compareBoardRank(left, right);
   });
   const nearMisses: RankedPick[] = (board.nearMisses ?? []).filter((entry) => (
     optionalClaim === "all"
@@ -557,7 +574,7 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
           <label>
             Sort
             <select value={pickSort} onChange={(event) => setPickSort(event.target.value as "rank" | "date" | "name")}>
-              <option value="rank">Board rank</option>
+              <option value="rank">Stayblz Score</option>
               <option value="date">Race date</option>
               <option value="name">Horse name</option>
             </select>
@@ -773,7 +790,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                 <li key={entry.id} id={`cg-pick-${entry.id}`}>
                   <PickCard
                     entry={entry}
-                    rank={entry.standoutRank ?? index + 1}
+                    rank={index + 1}
+                    poolSize={rows.length}
                     watch={watchFor(entry, watch ?? [])}
                     busy={busy === entry.id}
                     matchType={entry.matchType}
@@ -819,7 +837,8 @@ export default function Board({ onPayment, onConsentRequired }: { onPayment: (hr
                     <li key={entry.id}>
                       <PickCard
                         entry={entry}
-                        rank={entry.standoutRank ?? index + 1}
+                        rank={index + 1}
+                        poolSize={closestPicks.length}
                         watch={watchFor(entry, watch ?? [])}
                         busy={busy === entry.id}
                         matchType="closest"
