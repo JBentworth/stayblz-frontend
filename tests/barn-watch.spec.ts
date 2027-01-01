@@ -391,6 +391,30 @@ for (const width of [390, 1440] as const) {
   });
 }
 
+test("Barn Watch keeps the chosen grid layout and Thumbnails after leaving", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, { camerasBody: manyCameras(12) });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1", exact: true }).click();
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await page.getByRole("button", { name: "Thumbnails" }).click();
+  await expect(page.getByRole("button", { name: "Thumbnails" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/workspace");
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "1");
+  await expect(page.getByRole("button", { name: "Thumbnails" })).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate((barnId) => {
+    localStorage.setItem(`bw-layout:${barnId}`, "2");
+    localStorage.setItem(`bw-thumbnails:${barnId}`, "maybe");
+  }, stable);
+  await page.reload();
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toHaveAttribute("data-layout", "4");
+  await expect(page.getByRole("button", { name: "Thumbnails" })).toHaveAttribute("aria-pressed", "false");
+});
+
 for (const width of [390, 1440] as const) {
   test(`Barn Watch grid of 12 cameras streams only visible tiles at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

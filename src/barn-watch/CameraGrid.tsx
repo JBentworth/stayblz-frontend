@@ -4,11 +4,13 @@ import {
   GRID_LAYOUTS,
   LIVE_TILE_CAP,
   camerasForGrid,
-  defaultGridLayout,
   gridColumns,
   pageCount,
   pageSlice,
-  preferThumbnails,
+  readStoredGridLayout,
+  readStoredThumbnails,
+  writeStoredGridLayout,
+  writeStoredThumbnails,
 } from "./grid";
 import type { BarnCamera, GridLayout, MonitorMode } from "./types";
 
@@ -34,9 +36,11 @@ export default function CameraGrid({
   paused?: boolean;
 }) {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
-  const [layout, setLayout] = useState<GridLayout>(() => defaultGridLayout(typeof window === "undefined" ? 1280 : window.innerWidth));
+  const [layout, setLayout] = useState<GridLayout>(() =>
+    readStoredGridLayout(barnId, typeof window === "undefined" ? 1280 : window.innerWidth),
+  );
   const [page, setPage] = useState(0);
-  const [thumbnails, setThumbnails] = useState(() => preferThumbnails());
+  const [thumbnails, setThumbnails] = useState(() => readStoredThumbnails(barnId));
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -44,6 +48,25 @@ export default function CameraGrid({
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  useEffect(() => {
+    const nextWidth = typeof window === "undefined" ? 1280 : window.innerWidth;
+    setLayout(readStoredGridLayout(barnId, nextWidth));
+    setThumbnails(readStoredThumbnails(barnId));
+  }, [barnId]);
+
+  const chooseLayout = (choice: GridLayout) => {
+    setLayout(choice);
+    writeStoredGridLayout(barnId, choice);
+  };
+
+  const toggleThumbnails = () => {
+    setThumbnails((on) => {
+      const next = !on;
+      writeStoredThumbnails(barnId, next);
+      return next;
+    });
+  };
 
   const ordered = useMemo(() => camerasForGrid(cameras, alarmIds), [alarmIds, cameras]);
   const pages = pageCount(ordered.length, layout);
@@ -75,7 +98,7 @@ export default function CameraGrid({
               type="button"
               className={`bw-btn-quiet${layout === choice ? " is-on" : ""}`}
               aria-pressed={layout === choice}
-              onClick={() => setLayout(choice)}
+              onClick={() => chooseLayout(choice)}
             >
               {choice}
             </button>
@@ -85,7 +108,7 @@ export default function CameraGrid({
           type="button"
           className={`bw-btn-quiet${thumbnails ? " is-on" : ""}`}
           aria-pressed={thumbnails}
-          onClick={() => setThumbnails((on) => !on)}
+          onClick={toggleThumbnails}
         >
           Thumbnails
         </button>

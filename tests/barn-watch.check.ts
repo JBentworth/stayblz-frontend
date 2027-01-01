@@ -23,7 +23,7 @@ import {
   tokenRefreshDelayMs,
   formatCountdown,
 } from "../src/barn-watch/playback.ts";
-import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
+import { camerasForGrid, defaultGridLayout, parseGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import { kitForCameraCount } from "../src/barn-watch/kit.ts";
 import {
@@ -95,6 +95,12 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
 test("grid defaults and alarm cameras move to the front", () => {
   assert.equal(defaultGridLayout(390), 4);
   assert.equal(defaultGridLayout(1440), 16);
+  assert.equal(parseGridLayout("1"), 1);
+  assert.equal(parseGridLayout("4"), 4);
+  assert.equal(parseGridLayout("9"), 9);
+  assert.equal(parseGridLayout("16"), 16);
+  assert.equal(parseGridLayout("2"), null);
+  assert.equal(parseGridLayout("nope"), null);
   assert.equal(preferThumbnails({ type: "cellular" }), true);
   assert.equal(preferThumbnails({ saveData: true }), true);
   assert.equal(preferThumbnails({ type: "wifi" }), false);

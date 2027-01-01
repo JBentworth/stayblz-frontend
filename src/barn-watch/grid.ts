@@ -24,6 +24,59 @@ export function defaultGridLayout(width: number): GridLayout {
   return 16;
 }
 
+export function layoutStorageKey(barnId: string): string {
+  return `bw-layout:${barnId}`;
+}
+
+export function thumbnailsStorageKey(barnId: string): string {
+  return `bw-thumbnails:${barnId}`;
+}
+
+export function parseGridLayout(value: string | null | undefined): GridLayout | null {
+  const layout = Number(value);
+  return GRID_LAYOUTS.includes(layout as GridLayout) ? (layout as GridLayout) : null;
+}
+
+export function readStoredGridLayout(barnId: string, width: number): GridLayout {
+  const fallback = defaultGridLayout(width);
+  if (!barnId || typeof localStorage === "undefined") return fallback;
+  try {
+    return parseGridLayout(localStorage.getItem(layoutStorageKey(barnId))) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStoredGridLayout(barnId: string, layout: GridLayout): void {
+  if (!barnId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(layoutStorageKey(barnId), String(layout));
+  } catch {
+    /* private mode can block storage */
+  }
+}
+
+export function readStoredThumbnails(barnId: string, fallback = preferThumbnails()): boolean {
+  if (!barnId || typeof localStorage === "undefined") return fallback;
+  try {
+    const stored = localStorage.getItem(thumbnailsStorageKey(barnId));
+    if (stored === "1") return true;
+    if (stored === "0") return false;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStoredThumbnails(barnId: string, thumbnails: boolean): void {
+  if (!barnId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(thumbnailsStorageKey(barnId), thumbnails ? "1" : "0");
+  } catch {
+    /* private mode can block storage */
+  }
+}
+
 export function gridColumns(layout: GridLayout, width: number): number {
   if (layout === 1) return 1;
   if (layout === 4) return 2;
