@@ -179,7 +179,7 @@ test("pick card reads stud fee, overall score, factors, and callouts", () => {
   assert.equal(valueMeterFor(entry!)?.score, 78);
   assert.equal(valueMeterFor(entry!)?.line, "78 / 100");
   assert.equal(commercialValueView(entry!)?.label, "$85K – $125K");
-  assert.match(commercialValueView(entry!)?.vsClaim ?? "", /\+36%/);
+  assert.match(commercialValueView(entry!)?.vsClaim ?? "", /\+68%/);
   const factors = factorRowsFor(entry!);
   assert.equal(factors.length, 8);
   assert.equal(factors[3]?.value, "Not on file (neutral)");

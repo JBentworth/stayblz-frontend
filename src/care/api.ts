@@ -74,7 +74,7 @@ export type RegistryEvidenceRow = {
   ownerHorseId: string | null;
   createdAt: string;
   /** Staff queue: a certificate upload or a forwarded confirmation email. */
-  itemType?: "certificate" | "email";
+  itemType?: "certificate" | "email" | "certificate_upload" | string;
   needsReview?: boolean;
   ownerMismatch?: boolean;
   authentication?: "strong" | "unverified";

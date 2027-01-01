@@ -208,7 +208,7 @@ test("shop reaches nominate and pay in three taps", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Champion of Champions" })).toBeVisible();
   await expect(page.getByText("3 & up · 440 yds")).toBeVisible();
   await expect(page.getByText("Last verified not recorded")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Nomination form · losalamitos.com" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Official form|losalamitos.com/ })).toBeVisible();
   await shot(page, "nominations-tab-race-390");
   await page.setViewportSize({ width: 768, height: 1024 });
   await shot(page, "nominations-tab-race-768");

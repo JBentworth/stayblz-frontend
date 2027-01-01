@@ -13,6 +13,8 @@ import {
   type ClaimEntry,
 } from "./parse";
 import { whyPillsFor } from "./picks";
+import { formatConnectionPost } from "./postTimeDisplay";
+import { stakesGradeFor } from "./cardDisplay";
 
 export type TargetSnapshotRow = {
   id: string;
@@ -75,7 +77,7 @@ export function targetSalesLine(entry: ClaimEntry): string {
 export function targetConnectionsLine(entry: ClaimEntry): string {
   const trainer = entry.trainer.trim() ? `Trainer ${entry.trainer.trim()}` : "";
   const jockey = entry.jockey.trim() ? `Jockey ${entry.jockey.trim()}` : "";
-  const post = (entry.postTimeLocal || entry.postTime).trim();
+  const post = formatConnectionPost(entry.postTimeLocal || entry.postTime);
   return [trainer, jockey, post].filter(Boolean).join(" · ");
 }
 
@@ -87,7 +89,12 @@ export function targetValueLine(entry: ClaimEntry): string {
 }
 
 export function targetWhyPills(entry: ClaimEntry): string[] {
-  return whyPillsFor(entry);
+  const grade = stakesGradeFor(entry);
+  const winner = Boolean(grade && (/winner/i.test(grade.counts) || /\bwin/.test(grade.counts)));
+  return whyPillsFor(entry).map((pill) => {
+    if (!/^black-type (placed|winner)$/i.test(pill.trim())) return pill;
+    return winner ? "Black-type winner" : pill;
+  });
 }
 
 export function targetWhySummary(entry: ClaimEntry): string {

@@ -1129,7 +1129,7 @@
 .tvg-podium-pos { width: 18px; font-family: var(--gx-mono); font-weight: 700; color: var(--gx-muted); }
 .tvg-podium li:first-child .tvg-podium-pos { color: #e9b949; }
 .tvg-podium-name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tvg-podium-odds { font-family: var(--gx-mono); font-size: 0.74rem; color: var(--gx-muted); }
+.tvg-podium-odds { font-family: var(--gx-mono); font-size: 0.8rem; color: var(--gx-text-2); }
 
 .tvg-skeleton { gap: 12px; padding-bottom: 16px; }
 .tvg-sk { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--gx-field), var(--gx-hover), var(--gx-field)); background-size: 200% 100%; animation: tvg-shimmer 1.2s linear infinite; }

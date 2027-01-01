@@ -3,6 +3,7 @@ import { claimGameGradeView, formatAgeRunwayPoints } from "../lib/claimGameGrade
 import type { ClaimEntry } from "./parse";
 import { stayblzScoreViewFor } from "./picks";
 import { factorRowsFor } from "./cardDisplay";
+import { poolRankPhrase } from "./rankDisplay";
 import "../stayblz/stayblz-score.css";
 
 function sameClaimText(left: string, right: string): boolean {
@@ -26,15 +27,20 @@ export default function ClaimGameGradeCard({
   horseName,
   hideClaimingBasis = false,
   shownClaimLabel = "",
+  rank = 0,
+  poolSize = 0,
 }: {
   entry: ClaimEntry;
   horseName: string;
   hideClaimingBasis?: boolean;
   shownClaimLabel?: string;
+  rank?: number;
+  poolSize?: number;
 }) {
   const grades = claimGameGradeView(entry);
   if (!grades) return null;
   const meta = tierFromView(entry);
+  const poolRank = poolRankPhrase(rank, poolSize) || meta.poolRank || grades.poolRank;
   const score = grades.score != null ? Math.round(grades.score) : null;
   const basis = (grades.claimingTagBasis || entry.claimingTagBasis).trim();
   const hideBasis = hideClaimingBasis && Boolean(basis) && (!shownClaimLabel.trim() || sameClaimText(basis, shownClaimLabel));
@@ -58,7 +64,7 @@ export default function ClaimGameGradeCard({
             <span className="ss-confidence-badge">{grades.basedOn}</span>
           </p>
         ) : null}
-        {meta.poolRank || grades.poolRank ? <p className="ss-pool">{meta.poolRank || grades.poolRank}</p> : null}
+        {poolRank ? <p className="ss-pool">{poolRank}</p> : null}
         {basis && !hideBasis ? <p className="ss-basis">{basis}</p> : null}
         {grades.sexTrackLabel ? <p className="ss-track">{formatStayblzSexTrack(grades.sexTrackLabel) || grades.sexTrackLabel}</p> : null}
       </div>

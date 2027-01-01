@@ -29,6 +29,7 @@ import {
   type YouTubeChannel,
   type YouTubeVideo,
 } from "../components/tv/youtube";
+import { replayCardTitle } from "../components/tv/replayTitle";
 import SearchMiss from "../components/community/SearchMiss";
 import "../components/overview/overview.css";
 import "../components/tv/tv.css";
@@ -1489,10 +1490,10 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
     <article className={`tvg-card${playing ? " is-playing" : ""}`}>
       <TilePreview
         youtubeId={v.id}
-        title={v.heading}
+        title={replayCardTitle(v)}
         detail={channel}
         duration={playing ? "Now playing" : videoLength(v.durationSec) || ""}
-        label={`Watch replay: ${v.heading}, ${broadcastDate(v)}`}
+        label={`Watch replay: ${replayCardTitle(v)}, ${broadcastDate(v)}`}
         onPlay={onWatch}
         top={(
           <>
@@ -1505,7 +1506,7 @@ function YouTubeCard({ video: v, channel, playing, onWatch }: { video: YouTubeVi
       />
       <div className="tvg-card-body">
         <div className="tvg-card-title">
-          <h3>{v.heading}</h3>
+          <h3>{replayCardTitle(v)}</h3>
           {v.races !== null && <span className="tvg-race-no">{v.races} races</span>}
         </div>
         <p className="tvg-meta">
@@ -1542,7 +1543,7 @@ function WatchingPanel({ video: v, channel, backLabel, onBack }: { video: YouTub
         <span className="tvg-label">Now playing</span>
         <span className="tvg-chip is-replay">Replay</span>
       </div>
-      <h2 className="tvg-now">{v.heading}</h2>
+      <h2 className="tvg-now">{replayCardTitle(v)}</h2>
       <p className="tvg-side-time">{broadcastDate(v)}</p>
       <dl className="tvg-facts tvg-side-facts">
         <div><dt>Channel</dt><dd>{channel}</dd></div>
