@@ -76,8 +76,8 @@ export default function PreferencesPanel() {
     <section>
       <div className="mr-intro">
         <span className="ov-kicker">NOTIFICATION SETTINGS</span>
-        <h2>Alert settings</h2>
-        <p>Choose the racing updates you would like to receive.</p>
+        <h2>Racing updates</h2>
+        <p>Choose the racing updates you would like to receive. Other alert choices are on this page too.</p>
       </div>
       <div className="ov-paper mr-preferences">
         <div className="mr-service-status">
@@ -133,7 +133,7 @@ export default function PreferencesPanel() {
             </button>
           </form>
           <div className="mr-growth-alerts">
-            <p>Horse follow prompts and your racing week use the bell and Web Push, the same as other alerts.</p>
+            <p>Horse follow prompts, pre-race heads-ups, and your racing week use the bell and Web Push, the same as other alerts.</p>
             <GrowthAlertRows />
           </div>
           </>

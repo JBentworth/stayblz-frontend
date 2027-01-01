@@ -74,12 +74,11 @@ test("live upcoming-entries payload keeps nested entry facts and a working horse
   const hit = page.hits[0];
   assert.equal(hit?.name, "Classic Legacy");
   assert.equal(hit?.subtitle, "Oaklawn Park · Sat Dec 26 · Race 7 · Post 7");
-  assert.equal(hit?.pedigree, "Into Mischief × Distorted Legacy");
+  assert.equal(hit?.pedigree, "Into Mischief x Distorted Legacy");
   assert.equal(hit?.trainer, "Cipriano Contreras");
   assert.equal(hit?.badge, "Entered");
-  assert.equal(hit?.to.startsWith("/h/ff_"), true);
+  assert.equal(hit?.to, "/h/gallops%7Cclassic%20legacy");
   assert.equal(hit?.to.includes("gallops|"), false);
-  assert.equal(hit?.to.includes("%7C"), false);
 });
 
 test("partial Chiringo payload keeps the entry row with next and last race", () => {

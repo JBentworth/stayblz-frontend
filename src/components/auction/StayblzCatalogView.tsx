@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { api } from "../../api";
+import { useAuth } from "../../auth";
 import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import Brand from "../Brand";
 import CatalogLanding from "./CatalogLanding";
 import HorseChooser from "./HorseChooser";
 import { CatalogGiveUp, CatalogLegend, CatalogWait, ProvenanceLine } from "./CatalogStatus";
-import { loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
+import { StayblzCatalogFacts } from "./StayblzCatalogFacts";
+import { catalogHitPath, dollars, followCatalogSearch, loadBuiltCatalog, officialCatalogLinks, officialLinkLabel, readProvenance, THOROUGHBRED_HOUSES, type CatalogChoice, type CatalogSearchHit, type StayblzBuiltPage, type StayblzSource } from "./saleCatalog";
 import "./saleCatalog.css";
 
 function when(iso: string): string {
@@ -486,14 +489,18 @@ export default function StayblzCatalogRoute() {
   const [choose, setChoose] = useState<CatalogChoice[]>([]);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
+  const [paywall, setPaywall] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [slow, setSlow] = useState(false);
+  const { user } = useAuth();
+  const horseId = params.get("horseId") || "";
 
   useEffect(() => {
     if (!ready || failed || !on || seeded || (name.length < 2 && !hipId)) return;
     const query = new URLSearchParams();
     if (name) query.set("name", name);
     if (hipId) query.set("hipId", hipId);
+    if (horseId) query.set("horseId", horseId);
     for (const key of ["sire", "dam", "year"] as const) {
       const value = params.get(key);
       if (value) query.set(key, value);
@@ -503,6 +510,7 @@ export default function StayblzCatalogRoute() {
     setChoose([]);
     setMissing(false);
     setError("");
+    setPaywall(false);
     setSlow(false);
     const hint = window.setTimeout(() => setSlow(true), 8000);
     loadBuiltCatalog(query, controller.signal)
@@ -512,6 +520,7 @@ export default function StayblzCatalogRoute() {
         setChoose(result.choose);
         setMissing(result.missing && result.choose.length === 0);
         setError(result.error);
+        setPaywall(result.paywall);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -521,7 +530,21 @@ export default function StayblzCatalogRoute() {
       window.clearTimeout(hint);
       controller.abort();
     };
-  }, [ready, failed, on, seeded, name, hipId, params, attempt]);
+  }, [ready, failed, on, seeded, name, hipId, horseId, params, attempt]);
+
+  if (!seeded && name.length < 2 && !hipId) {
+    if (ready && !failed && !on) {
+      return (
+        <div className="sc-page sc-built-page">
+          <section className="sc-lookup gx-glass">
+            <h1>Sale catalogs</h1>
+            <p>Sale catalogs aren't available on this account yet.</p>
+          </section>
+        </div>
+      );
+    }
+    return <CatalogLanding />;
+  }
 
   if (!ready) {
     return (
@@ -539,20 +562,6 @@ export default function StayblzCatalogRoute() {
     );
   }
 
-  if (!seeded && name.length < 2 && !hipId) {
-    if (!on) {
-      return (
-        <div className="sc-page sc-built-page">
-          <section className="sc-lookup gx-glass">
-            <h1>Sale catalogs</h1>
-            <p>Sale catalogs aren't available on this account yet.</p>
-          </section>
-        </div>
-      );
-    }
-    return <CatalogLanding />;
-  }
-
   if (!on) {
     return (
       <div className="sc-page sc-built-page">
@@ -566,8 +575,18 @@ export default function StayblzCatalogRoute() {
 
   return (
     <div className="sc-page sc-built-page">
-      {built ? <StayblzCatalogSheet built={built} from={from} sire={params.get("sire") || ""} dam={params.get("dam") || ""} /> : choose.length ? (
+      {built ? <StayblzCatalogFacts built={built} /> : choose.length ? (
         <HorseChooser name={name} choices={choose} from={from} />
+      ) : paywall ? (
+        <CatalogPaywallCard
+          name={name}
+          sire={params.get("sire") || ""}
+          dam={params.get("dam") || ""}
+          year={params.get("year") || ""}
+          horseId={horseId}
+          signedIn={!!user}
+          from={from}
+        />
       ) : error ? (
         <CatalogGiveUp message={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : missing ? (
@@ -585,5 +604,110 @@ export default function StayblzCatalogRoute() {
         <CatalogWait slow={slow} detail={name ? `Looking up ${name}.` : ""} />
       )}
     </div>
+  );
+}
+
+function confirmedPaywallHit(hits: CatalogSearchHit[], year: string): CatalogSearchHit | null {
+  const confirmed = hits.filter((hit) => hit.identity === "exact");
+  const pool = confirmed.length ? confirmed : hits;
+  const yearHits = year ? pool.filter((hit) => !hit.foalingYear || hit.foalingYear === year || hit.saleDate.startsWith(year)) : pool;
+  const ranked = [...(yearHits.length ? yearHits : pool)].sort((a, b) => (b.saleDate || "").localeCompare(a.saleDate || ""));
+  return ranked[0] ?? null;
+}
+
+function CatalogPaywallCard({
+  name,
+  sire,
+  dam,
+  year,
+  horseId,
+  signedIn,
+  from,
+}: {
+  name: string;
+  sire: string;
+  dam: string;
+  year: string;
+  horseId: string;
+  signedIn: boolean;
+  from: string;
+}) {
+  const [hit, setHit] = useState<CatalogSearchHit | null>(null);
+  const [looking, setLooking] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLooking(true);
+    void (async () => {
+      let confirmed: CatalogSearchHit | null = null;
+      if (horseId) {
+        try {
+          const body = await api.get<unknown>(`/api/community/horses/${encodeURIComponent(horseId)}`, { signal: controller.signal });
+          const horse = body && typeof body === "object" ? (body as { horse?: Record<string, unknown> }).horse : null;
+          const catalog = horse?.catalog && typeof horse.catalog === "object" ? horse.catalog as Record<string, unknown> : null;
+          const sale = typeof catalog?.sale === "string" ? catalog.sale : "";
+          const hip = catalog?.hip != null ? String(catalog.hip) : "";
+          if (sale || hip) {
+            confirmed = {
+              catalogPageId: "",
+              horseId,
+              displayName: name,
+              hip: hip || "—",
+              sale,
+              saleDate: "",
+              sire,
+              dam,
+              matchReason: "name",
+              source: "stayblz",
+              identity: "exact",
+            };
+          }
+        } catch {
+          /* The search match below is the fallback when the horse page is not readable. */
+        }
+      }
+      await followCatalogSearch({ name, sire, dam, year }, controller.signal, (found) => {
+        if (controller.signal.aborted) return;
+        if (found.resolveStatus === "pending") return;
+        const searched = confirmedPaywallHit(found.results, year);
+        if (confirmed && searched && confirmed.hip !== "—" && searched.hip === confirmed.hip) setHit({ ...searched, sale: confirmed.sale || searched.sale, hip: confirmed.hip });
+        else setHit(confirmed ?? searched);
+        setLooking(false);
+      });
+    })().catch(() => {
+      if (!controller.signal.aborted) setLooking(false);
+    });
+    return () => controller.abort();
+  }, [name, sire, dam, year, horseId]);
+
+  const sale = hit?.sale || "";
+  const hip = hit?.hip && hit.hip !== "—" ? hit.hip : "";
+  const price = dollars(hit?.priceCents ?? null, hit?.currency);
+  const unlockTo = hit ? catalogHitPath(hit, from) : "";
+  const here = `/auction/catalog/built?${new URLSearchParams({ name, sire, dam, year, from }).toString()}`;
+
+  return (
+    <section className="sc-lookup gx-glass" aria-labelledby="sc-paywall-title">
+      <p className="sc-kicker">Sale catalog</p>
+      <h1 id="sc-paywall-title">{name || "Catalog page"}</h1>
+      {sale ? <p>{sale}</p> : null}
+      {hip ? <p><strong>Hip {hip}</strong></p> : null}
+      <p>This page includes the catalog pedigree, race record, sale history, and the sale notes for this hip.</p>
+      {looking ? <p role="status">Checking the unlock price…</p> : null}
+      {price ? <p>Unlock this catalog page · {price}</p> : <p>You're only charged if the page is found.</p>}
+      {!signedIn ? (
+        <Link className="sc-tap" to="/login" state={{ destination: here }}>
+          Sign in
+        </Link>
+      ) : unlockTo.startsWith("/auction/catalog/hip/") ? (
+        <Link className="sc-tap" to={unlockTo}>
+          Unlock{price ? ` · ${price}` : ""}
+        </Link>
+      ) : (
+        <Link className="sc-tap" to="/auction/catalog/built">
+          Find this catalog page
+        </Link>
+      )}
+    </section>
   );
 }

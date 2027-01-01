@@ -14,6 +14,7 @@ import AuctionHistory from "../../components/auction/AuctionHistory";
 import SaleCatalogSection from "../../components/auction/SaleCatalogSection";
 import { useFeatureGate } from "../../features/flags";
 import { viewFromRacingHorse } from "../../components/horses/communityHorseModel";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 const CommunityHorseProfile = lazy(() => import("../../components/horses/CommunityHorseProfile"));
 
 export function StatTiles({ stats }: { stats: Stats }) {
@@ -202,10 +203,11 @@ export function HorsePage() {
           ) : undefined
         }
       />
+      {horse ? <HorsePedigreeLine horse={horse} wrap /> : null}
       <LoadNotice loading={loading && !data} error={error} retry={retry} />
       {data && horse && (
         <div className="rc-profile">
-          <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaled ? String(horse.foaled) : ""} breed={horse.breed} />
+          <SaleCatalogSection horseId={horse.id} horseName={horse.name} sire={horse.sire} dam={horse.dam} year={horse.foaled ? String(horse.foaled) : ""} breed={horse.breed} catalogPage={horse.catalogPage} racing />
           <section className="panel rc-pedigree-card" aria-label="Pedigree">
             <h2>Pedigree</h2>
             <dl>

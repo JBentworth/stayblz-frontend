@@ -191,10 +191,11 @@ async function install(page: Page, who: "visitor" | "member" | "owner", breeding
       return fulfill(route, catalogHit(catalogName));
     }
     if (/^\/api\/catalog-hips\/[^/]+$/.test(path)) {
-      return fulfill(route, { id: "page-1", hip: "659", saleName: "December Digital Sale 2026", purchased: true, sire: "Tapit", dam: "Stormy Sunday" });
+      const tapit = path.includes("page-tapit");
+      return fulfill(route, { id: tapit ? "page-tapit" : "page-1", hip: "659", saleName: "December Digital Sale 2026", purchased: true, sire: tapit ? "Pulpit" : "Tapit", dam: tapit ? "Tap Your Heels" : "Stormy Sunday" });
     }
     if (/^\/api\/catalog-hips\/[^/]+\/page$/.test(path)) {
-      return fulfill(route, { built: builtFor(catalogName) });
+      return fulfill(route, { built: builtFor(path.includes("page-tapit") ? "Tapit" : catalogName) });
     }
     if (path === `/api/community/horses/${HORSE}`) return fulfill(route, { horse: horseJson(HORSE, "Anonymity", { mine: who === "owner", granted: false }) });
     if (path === `/api/community/horses/${SIRE}`) return fulfill(route, { horse: horseJson(SIRE, "Tapit", { mine: false, granted: false }) });
@@ -275,8 +276,26 @@ async function install(page: Page, who: "visitor" | "member" | "owner", breeding
         }],
       });
     }
-    if (path.includes("/posts") || path.includes("/catalog-pages") || path.includes("horse-invites") || path.includes("/sales-history")) {
-      return fulfill(route, path.includes("invites") ? { invites: [] } : path.includes("catalog") ? { pages: [], suggested: [] } : path.includes("sales") ? { rows: [] } : { posts: [], next: null });
+    if (path.includes("/catalog-pages")) {
+      const tapit = path.includes(SIRE);
+      return fulfill(route, {
+        pages: [],
+        suggestions: [{
+          hipIndexId: tapit ? "page-tapit" : "page-1",
+          identity: "exact",
+          status: "confirmed",
+          name: tapit ? "Tapit" : "Anonymity",
+          hip: "659",
+          sale: "December Digital Sale 2026",
+          sire: tapit ? "Pulpit" : "Tapit",
+          dam: tapit ? "Tap Your Heels" : "Stormy Sunday",
+          foalingYear: tapit ? 2001 : 2014,
+          officialUrl: builtFor(tapit ? "Tapit" : "Anonymity").header.source.sourceUrl,
+        }],
+      });
+    }
+    if (path.includes("/posts") || path.includes("horse-invites") || path.includes("/sales-history")) {
+      return fulfill(route, path.includes("invites") ? { invites: [] } : path.includes("sales") ? { rows: [] } : { posts: [], next: null });
     }
     if (path.includes("/search")) return fulfill(route, { people: [], horses: [] });
     return fulfill(route, {});
@@ -293,7 +312,7 @@ async function openCatalog(page: Page, linkName: string | RegExp, backUrl: RegEx
   await shot(page, shotName);
   await link.click();
   await expect(page).toHaveURL(url);
-  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-facts h1")).toHaveText("Anonymity");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(backUrl);
 }
@@ -321,7 +340,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await shot(page, "catalog-entry-search-390");
   await suggestion.click();
   await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-1/);
-  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-facts h1")).toHaveText("Anonymity");
   await shot(page, "catalog-entry-built-390");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\//);
@@ -336,7 +355,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await shot(page, "catalog-entry-search-1280");
   await suggestionWide.click();
   await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-1/);
-  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-facts h1")).toHaveText("Anonymity");
   await shot(page, "catalog-entry-built-1280");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/auctions/${SALE}$`));
@@ -352,7 +371,7 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await shot(page, "catalog-entry-breeding-390");
   await page.locator(".br-mare").getByRole("link", { name: "Catalog page" }).click();
   await expect(page).toHaveURL(/\/auction\/catalog\/built/);
-  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-facts h1")).toHaveText("Anonymity");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/stallions/${STALLION}$`));
 
@@ -360,14 +379,14 @@ test("catalog entry points open the same page and Back returns", async ({ page }
   await openCatalog(page, /December Digital Sale 2026, hip 659/, new RegExp(`/community/horses/${HORSE}$`), "catalog-entry-sales-390");
 
   await page.goto("/auction/catalog/built?name=Anonymity&sire=Tapit&dam=Stormy%20Sunday&year=2014&from=/community");
-  const sire = page.locator(".sc-ped, .sc-stack").getByRole("link", { name: "Tapit" }).filter({ visible: true }).first();
+  const sire = page.locator(".sc-facts").getByRole("link", { name: "Tapit" }).first();
   await expect(sire).toBeVisible();
   await shot(page, "catalog-entry-bracket-390");
   await sire.click();
   await expect(page.locator("h1").filter({ hasText: "Tapit" })).toBeVisible();
   await page.getByRole("link", { name: "Open catalog page" }).click();
-  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-1/);
-  await expect(page.locator(".sc-title h1")).toHaveText("Tapit");
+  await expect(page).toHaveURL(/\/auction\/catalog\/hip\/page-tapit/);
+  await expect(page.locator(".sc-facts h1")).toHaveText("Tapit");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/community/horses/${SIRE}$`));
 });
@@ -378,7 +397,7 @@ test("a visitor and a non-owner member do not see private entry points", async (
 
   await install(page, "visitor", "refused");
   await page.goto("/auction/catalog/built?name=Anonymity&sire=Tapit&dam=Stormy%20Sunday&year=2014");
-  await expect(page.locator(".sc-title h1")).toHaveText("Anonymity");
+  await expect(page.locator(".sc-facts h1")).toHaveText("Anonymity");
   await expect(page.getByText("$11,000")).toBeVisible();
   await expect(page.getByText("J Bentworth")).toBeVisible();
   await expect(page.getByText("Stable note")).toHaveCount(0);

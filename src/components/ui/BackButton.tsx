@@ -14,6 +14,8 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (/^\/workspace\/billing\/clients\/.+/.test(pathname)) return { to: "/workspace/billing/clients", label: "Clients" };
   if (pathname.startsWith("/workspace/billing/")) return { to: "/workspace/billing", label: "Barn office" };
   if (pathname === "/workspace/billing") return { to: "/workspace", label: "Workspace overview" };
+  if (/^\/workspace\/reproduction\/mares\/.+/.test(pathname)) return { to: "/workspace/reproduction?tab=mares", label: "Mares" };
+  if (pathname.startsWith("/workspace/reproduction")) return { to: "/workspace", label: "Workspace overview" };
   if (pathname.startsWith("/racing/")) return { to: "/entries", label: "Entries" };
   if (/^\/stallions\/manage\/.+/.test(pathname)) return signedIn ? { to: "/stallions/manage", label: "My stallions" } : { to: "/stallions", label: "Stallions" };
   if (/^\/stallions\/[0-9a-f-]{36}$/.test(pathname)) return rememberedDirectory() ?? { to: "/stallions", label: "Stallions" };
@@ -76,9 +78,14 @@ export default function BackButton({
   const hasHistory = typeof idx === "number" ? idx > 0 : location.key !== "default";
   const parent = fallback ?? parentOf(location.pathname, signedIn);
   // Barn office pages keep one Back label so the chip never repeats the page title.
+  const searchParams = location.pathname === "/stayblz-data" ? new URLSearchParams(location.search) : null;
+  const inEntriesDrilldown = Boolean(searchParams?.has("meeting"));
+  const inResultsDrilldown = Boolean(searchParams?.get("view") === "results" && searchParams.has("track"));
+  const drilldownLabel = inEntriesDrilldown ? "Entries" : inResultsDrilldown ? "Results" : null;
   const barnOffice = location.pathname === "/workspace/billing" || location.pathname.startsWith("/workspace/billing/");
   const plain = parent.label === "Back" || barnOffice;
-  const label = hasHistory || plain ? "Back" : `Back to ${parent.label}`;
+  const label = drilldownLabel ? `Back to ${drilldownLabel}` : hasHistory || plain ? "Back" : `Back to ${parent.label}`;
+  const text = drilldownLabel ?? (hasHistory || plain ? "Back" : parent.label);
   return (
     <button
       type="button"
@@ -88,7 +95,7 @@ export default function BackButton({
       title={label}
     >
       <BackIcon />
-      {!iconOnly && <span>{hasHistory || plain ? "Back" : parent.label}</span>}
+      {!iconOnly && <span>{text}</span>}
     </button>
   );
 }

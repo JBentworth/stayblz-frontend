@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { restoreWindowScroll } from "./scrollRestore";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Empty, Icon, Skeletons } from "../community/ui";
 import { isISODate, shiftDate, todayISO } from "../racing/format";
 import { ApiError } from "../../api";
@@ -7,9 +8,11 @@ import { useFeatureGate } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
 import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import { formFav, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
+import { RaceSexPill } from "./RaceMoneyPills";
 import { RaceDialog } from "./formfavDialogs";
 import { CODES, COUNTRIES, ZONES } from "./formfavUi";
 import { usDistance } from "./usDistance";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import {
   RESULTS_DEFAULT_DAYS,
   RESULTS_LOOKBACK_DAYS,
@@ -45,6 +48,7 @@ export default function ResultsView() {
 }
 
 function ArchiveResults() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const today = todayISO();
   const oldest = shiftDate(today, -(RESULTS_LOOKBACK_DAYS - 1));
@@ -63,16 +67,52 @@ function ArchiveResults() {
   const [hits, setHits] = useState<Awaited<ReturnType<typeof resultsArchive.search>> | null>(null);
   const [searchError, setSearchError] = useState("");
   const [olderOpen, setOlderOpen] = useState(custom);
+  const listScrollRef = useRef<number | null>(null);
+  const wasOpenRef = useRef(false);
+  const pushedTrackRef = useRef(false);
 
-  const set = (values: Record<string, string>) => {
+  const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(params);
     next.set("view", "results");
     for (const [k, v] of Object.entries(values)) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: options?.replace ?? true });
   };
+
+  const openTrack = (date: string, slug: string, clearDay = false) => {
+    listScrollRef.current = window.scrollY;
+    pushedTrackRef.current = true;
+    set(clearDay ? { date, track: slug, day: "" } : { date, track: slug }, { replace: false });
+  };
+
+  const closeTrack = () => {
+    if (pushedTrackRef.current) {
+      pushedTrackRef.current = false;
+      navigate(-1);
+      return;
+    }
+    set({ date: "", track: "" }, { replace: true });
+  };
+
+  const isTrackOpen = Boolean(openDate && openSlug);
+  useEffect(() => {
+    if (isTrackOpen && !wasOpenRef.current) {
+      wasOpenRef.current = true;
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!isTrackOpen && wasOpenRef.current) {
+      wasOpenRef.current = false;
+      pushedTrackRef.current = false;
+      const saved = listScrollRef.current;
+      if (saved != null) {
+        listScrollRef.current = null;
+        return restoreWindowScroll(saved);
+      }
+    }
+  }, [isTrackOpen]);
 
   const list = useTimedLoad(
     `results:${queryFrom}|${queryTo}`,
@@ -140,7 +180,7 @@ function ArchiveResults() {
         date={openDate}
         slug={openSlug}
         preview={listedTrack?.track ?? null}
-        onBack={() => set({ date: "", track: "" })}
+        onBack={closeTrack}
       />
     );
   }
@@ -231,7 +271,7 @@ function ArchiveResults() {
           hits={hits}
           onOpen={(date, slug) => {
           setQuery("");
-          set({ date, track: slug, day: "" });
+          openTrack(date, slug, true);
         }}
         />
       ) : (
@@ -248,7 +288,7 @@ function ArchiveResults() {
               <p>Nothing is stored from {queryFrom} through {queryTo}. Try another range, or check back after the races are official.</p>
             </Empty>
           ) : (
-            <ResultsDays days={shownDays} today={today} onOpen={(date, slug) => set({ date, track: slug })} />
+            <ResultsDays days={shownDays} today={today} onOpen={(date, slug) => openTrack(date, slug)} />
           )}
         </>
       )}
@@ -438,6 +478,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                 <span className="sd-results-fin">{row.finish}</span>
                 <span>
                   <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
+                  <HorsePedigreeLine horse={row} />
                   <small>
                     {[pay?.win && `Win ${pay.win}`, pay?.place && `Place ${pay.place}`, pay?.show && `Show ${pay.show}`]
                       .filter(Boolean)
@@ -491,6 +532,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                 <span className="sd-results-fin">{row.finish ?? "—"}</span>
                 <span>
                   <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
+                  <HorsePedigreeLine horse={row} />
                   <small>
                     {[formatRaceMargin(row.margin), row.odds, row.jockey, row.trainer].filter(Boolean).join(" · ")}
                   </small>
@@ -517,6 +559,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
                     <td className="sd-num">{row.finish ?? "—"}</td>
                     <td>
                       <strong>{horseNameWithoutMargin(row.name, row.margin)}</strong>
+                      <HorsePedigreeLine horse={row} />
                       {row.owner ? <small> {row.owner}</small> : null}
                     </td>
                     <td>{formatRaceMargin(row.margin) || "—"}</td>
@@ -539,6 +582,8 @@ function FallbackResults() {
   const today = todayISO();
   const from = shiftDate(today, -(RESULTS_DEFAULT_DAYS - 1));
   const [race, setRace] = useState<RaceWhere | null>(null);
+  // SB-089: race numbers on the card the open race came from, for prev/next inside the race dialog.
+  const [raceCard, setRaceCard] = useState<number[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const meetings = useTimedLoad(
     `results-fallback:${from}|${today}`,
@@ -569,14 +614,17 @@ function FallbackResults() {
 
   const openRace = (meeting: Meeting, r: MeetingRace) => {
     if (!meeting.slug || r.number === null) return;
-    setRace({
+    const where = {
       date: meeting.date,
       code: meeting.raceCode,
       tz: meeting.timezone,
       track: meeting.slug,
       race: r.number,
       country: meeting.country ?? "us",
-    });
+    };
+    formFav.prefetchRace(where);
+    setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
+    setRace(where);
   };
 
   return (
@@ -629,11 +677,28 @@ function FallbackResults() {
                           <ul className="sd-ff-races">
                             {meeting.races.map((r) => (
                               <li key={r.number} className="sd-ff-race">
-                                <button type="button" className="sd-ff-race-open" onClick={() => openRace(meeting, r)} disabled={r.number === null}>
+                                <button
+                                  type="button"
+                                  className="sd-ff-race-open"
+                                  onClick={() => openRace(meeting, r)}
+                                  onPointerEnter={() => {
+                                    if (!meeting.slug || r.number === null) return;
+                                    formFav.prefetchRace({
+                                      date: meeting.date,
+                                      code: meeting.raceCode,
+                                      tz: meeting.timezone,
+                                      track: meeting.slug,
+                                      race: r.number,
+                                      country: meeting.country ?? "us",
+                                    });
+                                  }}
+                                  disabled={r.number === null}
+                                >
                                   <span className="sd-ff-rno">R{r.number}</span>
                                   <span className="sd-ff-rmain">
                                     <span className="sd-ff-rname">{r.name ?? `Race ${r.number}`}</span>
                                     <small>{usDistance(r.distance)}</small>
+                                    <RaceSexPill race={r} />
                                   </span>
                                 </button>
                               </li>
@@ -649,7 +714,7 @@ function FallbackResults() {
           })}
         </section>
       )}
-      {race ? <RaceDialog where={race} onClose={() => setRace(null)} onStats={() => setRace(null)} /> : null}
+      {race ? <RaceDialog where={race} cardRaces={raceCard} onClose={() => setRace(null)} onStats={() => setRace(null)} /> : null}
     </div>
   );
 }

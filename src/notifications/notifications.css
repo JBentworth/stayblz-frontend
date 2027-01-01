@@ -408,6 +408,10 @@
   line-height: 1.5;
   color: var(--gx-muted, var(--ink-soft));
 }
+.nt-sms-card a {
+  color: var(--gx-accent);
+  font-weight: 650;
+}
 .nt-prompt .dlg-text p + p {
   margin-top: 8px;
 }
@@ -918,6 +922,9 @@
 .nt-cat-link {
   font-size: 13.5px;
   width: fit-content;
+}
+@media (pointer: coarse) {
+  .nt-cat-link { padding-block: 12px; margin-block: -12px; }
 }
 .nt-cat-locked {
   font-size: 13.5px;

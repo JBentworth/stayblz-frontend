@@ -279,6 +279,86 @@
 .sg-team .team-list strong { color: var(--gx-text); }
 .sg-team .team-list select { width: auto; min-width: 130px; }
 .sg-team .team-card p { color: var(--gx-muted); }
+.sg-team .team-member,
+.sg-team .team-invite-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin: 0 0 8px;
+  border: 1px solid var(--gx-border);
+  border-radius: 14px;
+  background: var(--gx-field);
+  color: var(--gx-text);
+}
+.sg-team .team-member:last-child,
+.sg-team .team-invite-row:last-child { margin-bottom: 0; }
+.sg-team .team-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 0.82rem;
+}
+.sg-team .team-member-main,
+.sg-team .team-invite-main {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.sg-team .team-member-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sg-team .team-member-email,
+.sg-team .team-invite-expires {
+  display: block;
+  margin-top: 2px;
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.sg-team .team-invite-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sg-team .team-invite-expires { margin-top: 0; }
+.sg-team .team-you,
+.sg-team .team-role {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.sg-team .team-you {
+  color: var(--gx-accent-text);
+  background: var(--gx-accent-soft);
+}
+.sg-team .team-role {
+  color: var(--gx-text-2);
+  background: var(--gx-field-strong);
+  border: 1px solid var(--gx-border);
+}
+.sg-team .team-role.is-owner {
+  color: var(--gx-accent-text);
+  background: var(--gx-accent-soft);
+  border-color: transparent;
+}
+.sg-team .team-invite-row .ws-button { margin-left: auto; }
+@media (max-width: 750px) {
+  .sg-team .team-member,
+  .sg-team .team-invite-row { align-items: flex-start; }
+  .sg-team .team-member select,
+  .sg-team .team-member .ws-button,
+  .sg-team .team-invite-row .ws-button { width: 100%; margin-left: 0; }
+}
 .sg-team .ws-notice {
   border: 1px solid var(--gx-border-strong);
   border-radius: 12px;
@@ -454,6 +534,26 @@
   .sg-page .ws-button:hover:not(:disabled) { transform: none; }
 }
 
+.sg-inv-skel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.sg-inv-skel span {
+  display: block;
+  min-height: 168px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, var(--gx-field), var(--gx-hover), var(--gx-field));
+  background-size: 200% 100%;
+  animation: sg-inv-skel 1.2s ease-in-out infinite;
+}
+@keyframes sg-inv-skel {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-inv-skel span { animation: none; }
+}
 .sg-inventory-cards { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 1100px; }
 .sg-inventory-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sg-inventory-tools input[type="search"] {

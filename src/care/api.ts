@@ -11,7 +11,7 @@ export type ClaimStatus = "unverified" | "claim_pending" | "held" | "registry_do
 export type ProviderType = "trainer" | "vet" | "farrier";
 export type CareAccess = "view" | "edit_records" | "edit_records_and_bill";
 export type DefaultPayer = "owner" | "trainer";
-export type RecordKind = "exam" | "procedure" | "xray" | "vaccine" | "coggins" | "health" | "shoeing";
+export type RecordKind = "exam" | "procedure" | "xray" | "vaccine" | "coggins" | "health" | "shoeing" | "registration" | "bill_of_sale" | "other";
 export type TransferStatus =
   | "owner_started"
   | "buyer_requested"
@@ -116,6 +116,7 @@ export type CareRecord = {
   hind: string | null;
   nextDue: string | null;
   createdAt: string;
+  files?: { id: string; name: string; type: string; size: number }[];
 };
 
 export type ProviderInvite = {
@@ -256,6 +257,11 @@ export const care = {
       file,
       { "Content-Type": type },
     ),
+  renameRecord: (horseId: string, recordId: string, notes: string) =>
+    api.patch<{ record: CareRecord }>(`/api/horses/${horseId}/records/${recordId}`, { notes }),
+  removeRecord: (horseId: string, recordId: string) => api.delete<{ ok: true }>(`/api/horses/${horseId}/records/${recordId}`),
+  recordFileUrl: (horseId: string, recordId: string, fileId: string) =>
+    `/api/horses/${horseId}/records/${recordId}/files/${fileId}`,
   door: (horseId: string) =>
     api.get<{
       role: "lead" | "coowner" | "provider";
@@ -275,20 +281,20 @@ export const care = {
   declineInvite: (id: string) => api.post<{ ok: true }>(`/api/provider-invites/${id}/decline`, {}),
   acceptToken: (token: string) => api.post<{ ok: true; horseId?: string; providerType?: ProviderType }>("/api/provider-invites/accept", { token }),
   preview: (token: string) => api.get<{ invite: PublicInvite }>(`/api/public/invites/${token}`),
-  claims: (status: Exclude<ClaimStatus, "unverified">) =>
-    api.get<{ claims: StaffClaim[]; disclaimer?: string }>(`/api/admin/care/claims?status=${status}`),
+  claims: (status: Exclude<ClaimStatus, "unverified">, signal?: AbortSignal) =>
+    api.get<{ claims: StaffClaim[]; disclaimer?: string }>(`/api/admin/care/claims?status=${status}`, { signal }),
   decide: (id: string, decision: "document" | "reject", note: string) =>
     api.post<{ claim: { id: string; status: string; breed: CareBreed }; disclaimer?: string }>(`/api/admin/care/claims/${id}`, {
       decision,
       note,
     }),
-  transfers: (status: TransferStatus) =>
-    api.get<{ transfers: OwnershipTransfer[]; disclaimer?: string }>(`/api/admin/care/transfers?status=${status}`),
+  transfers: (status: TransferStatus, signal?: AbortSignal) =>
+    api.get<{ transfers: OwnershipTransfer[]; disclaimer?: string }>(`/api/admin/care/transfers?status=${status}`, { signal }),
   decideTransfer: (id: string, decision: "approve" | "reject" | "cancel" | "dispute") =>
     api.post<{ transfer?: OwnershipTransfer; ok?: true; status?: string; disclaimer?: string }>(`/api/admin/care/transfers/${id}`, {
       decision,
     }),
-  evidence: () => api.get<{ evidence: RegistryEvidenceRow[]; disclaimer?: string }>("/api/admin/care/evidence"),
+  evidence: (signal?: AbortSignal) => api.get<{ evidence: RegistryEvidenceRow[]; disclaimer?: string }>("/api/admin/care/evidence", { signal }),
 };
 
 export const CLAIM_LABEL: Record<ClaimStatus, string> = {
@@ -319,6 +325,9 @@ export const RECORD_LABEL: Record<RecordKind, string> = {
   coggins: "Coggins",
   health: "Health certificate",
   shoeing: "Shoeing",
+  registration: "Registration papers",
+  bill_of_sale: "Bill of sale",
+  other: "Other",
 };
 
 export const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {

@@ -47,6 +47,9 @@ export interface ChatListing {
   /** "stallion" = a Stayblz Stallions breeding request (links to his page; `fee` is the fee line). */
   kind?: "stallion";
   fee?: string;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 }
 export interface ChatMessage {
   id: string;
@@ -114,6 +117,10 @@ export interface ChatPreview {
   readAt?: string | null;
   /** The newest reaction, while it's newer than the last message (newer servers): shown in the chat list. */
   lastReaction?: LastReaction | null;
+  /** Jameson product-feedback assistant is on for this group (newer servers). */
+  jamesonEnabled?: boolean;
+  /** You can turn Jameson on or off: group owner or platform admin. */
+  canToggleJameson?: boolean;
 }
 export interface LastReaction {
   emoji: string;

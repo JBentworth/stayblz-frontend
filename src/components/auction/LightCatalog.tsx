@@ -18,6 +18,7 @@ import HipAiPaywall, { HipAiCardPrompt, freeLookLabel, type HipAiOffer } from ".
 import HipAiCheckoutSheet from "./HipAiCheckoutSheet";
 import { approveHipAiPack, confirmHipAiCheckout, dismissHipAiCardPrompt, loadHipAiOffer, startHipAiCheckout, startHipAiSetup, unlockHipAi } from "./hipAiPaywallApi";
 import { HipHero } from "./HipHero";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { type HipAnalysisResult } from "./hipAnalysis";
 import { hipAnalysisWaitError, runHipAnalysis } from "./hipAnalysisApi";
 import { textOf } from "./format";
@@ -60,13 +61,6 @@ function hipTitle(hip: SaleHip): string {
   return facts || "Unnamed";
 }
 
-function pedigree(row: { sire?: string | null; dam?: string | null; damsire?: string | null }) {
-  const sire = textOf(row.sire);
-  const dam = textOf(row.dam);
-  const damsire = textOf(row.damsire);
-  const line = [sire, dam].filter(Boolean).join(" × ");
-  return damsire ? `${line || "Parentage not on file"} o/o ${damsire}` : line;
-}
 
 function asPickView(pick: LightPick): SaleHip {
   return {
@@ -96,6 +90,7 @@ export function LightCatalog({
   catalogComplete = true,
   catalogHydrating = false,
   initialQuery = "",
+  initialHipId = "",
   onQueryChange,
   onNeedCatalog,
 }: {
@@ -107,6 +102,7 @@ export function LightCatalog({
   catalogComplete?: boolean;
   catalogHydrating?: boolean;
   initialQuery?: string;
+  initialHipId?: string;
   onQueryChange?: (query: string) => void;
   onNeedCatalog?: (need: number | "all") => void;
 }) {
@@ -127,6 +123,8 @@ export function LightCatalog({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState<CatalogSort>("hip");
   const [open, setOpen] = useState<SaleHip | null>(null);
+  const [focusAnalyze, setFocusAnalyze] = useState(false);
+  const openedQueryHip = useRef("");
   const [openMedia, setOpenMedia] = useState<HipMedia[]>([]);
   const [openDetail, setOpenDetail] = useState<HipDetail | null>(null);
   const [catalogPage, setCatalogPage] = useState<CatalogPageReady>({ text: "", pageNumber: "", bytes: null });
@@ -200,6 +198,7 @@ export function LightCatalog({
       setAnalysisPending("");
       setAnalysisLocked(false);
       setAnalysis(null);
+      setFocusAnalyze(false);
       return;
     }
     setOpenMedia(open.media ?? []);
@@ -311,6 +310,23 @@ export function LightCatalog({
     writeCatalogPageSize(next);
   }
 
+  useEffect(() => {
+    const wanted = initialHipId.trim();
+    if (!wanted || openedQueryHip.current === wanted) return;
+    const hip = hips.find((row) => row.id === wanted);
+    if (!hip) return;
+    openedQueryHip.current = wanted;
+    setOpen(hip);
+    setFocusAnalyze(true);
+  }, [hips, initialHipId]);
+
+  useEffect(() => {
+    if (!open || !focusAnalyze) return;
+    const node = catalogRef.current?.querySelector(".lc-hip-analyze") ?? document.querySelector(".lc-hip-analyze");
+    node?.scrollIntoView({ block: "center" });
+    setFocusAnalyze(false);
+  }, [focusAnalyze, open]);
+
   const coveringSire = (open ? coveringSireOf(open) : "") || textOf(openDetail?.in_foal_to);
   const originalPdf = textOf(open?.catalog_url) || textOf(openDetail?.source_url);
   const showAnalyze = Boolean(user) && ai?.live === true;
@@ -319,6 +335,14 @@ export function LightCatalog({
     if (!open) return;
     setHipPayBusy(true);
     try {
+      const { buyAppleProduct, usesApplePurchases } = await import("../../lib/appleIap");
+      if (usesApplePurchases()) {
+        await buyAppleProduct("hip_ai_pack10");
+        await unlockHipAi(open.id, saleId);
+        setHipOffer(null);
+        await analyzeOpenHip();
+        return;
+      }
       const started = await startHipAiCheckout("pack");
       setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for 10 hips", savedWhere: "wall" });
     } catch (reason) {
@@ -332,6 +356,13 @@ export function LightCatalog({
     if (!open) return;
     setHipPayBusy(true);
     try {
+      const { buyAppleProduct, usesApplePurchases } = await import("../../lib/appleIap");
+      if (usesApplePurchases()) {
+        await buyAppleProduct("hip_ai_month");
+        setHipOffer(null);
+        await analyzeOpenHip();
+        return;
+      }
       const started = await startHipAiCheckout("month_pass");
       setHipCheckout({ publishableKey: started.publishableKey, clientSecret: started.clientSecret, stripeRef: started.paymentIntentId, label: "Pay for the monthly pass", savedWhere: "wall" });
     } catch (reason) {
@@ -537,6 +568,7 @@ export function LightCatalog({
                     <button type="button" className="lc-hip-main" onClick={() => { listScroll.current = window.scrollY; setOpen(hip); }}>
                       <span className="lc-hip-num">Hip {textOf(hip.hip) || "—"}</span>
                       <strong>{hipTitle(hip)}</strong>
+                      <HorsePedigreeLine horse={hip} />
                       {listReadable ? (
                         <>
                           {chips.length ? (
@@ -544,14 +576,11 @@ export function LightCatalog({
                               {chips.map((chip) => <span key={chip}>{chip}</span>)}
                             </span>
                           ) : null}
-                          <span className="lc-hip-line"><em>Sire</em><span>{textOf(hip.sire) || "Not on file"}</span></span>
-                          <span className="lc-hip-line"><em>Dam</em><span>{textOf(hip.dam) || "Not on file"}</span></span>
                           <small className="lc-hip-consignor">{textOf(hip.consignor) || "Consignor not on file"}</small>
                         </>
                       ) : (
                         <>
                           {named && facts ? <small>{facts}</small> : null}
-                          <span>{pedigree(hip) || "Parentage not on file"}</span>
                           <small>{[textOf(hip.consignor) || "Consignor not on file", textOf(hip.session)].filter(Boolean).join(" · ")}</small>
                         </>
                       )}
@@ -559,7 +588,8 @@ export function LightCatalog({
                     <span className="lc-hip-actions">
                       <CatalogEntry
                         show={hip.catalog}
-                        horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year }}
+                        catalogPage={hip.catalogPage}
+                        horse={{ name: textOf(hip.horse_name) || "Hip", sire: textOf(hip.sire), dam: textOf(hip.dam), year: hip.foaling_year, horseId: hip.horse_id || undefined }}
                         from={`/auctions/${saleId}`}
                         label={`Hip ${textOf(hip.hip) || "—"}`}
                       />

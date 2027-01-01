@@ -506,6 +506,8 @@ const SCREENS: Screen[] = [
   { name: "Terms", path: "/terms", auth: "out" },
   { name: "Privacy", path: "/privacy", auth: "out" },
   { name: "Legal", path: "/legal", auth: "out" },
+  { name: "Support", path: "/support", auth: "out" },
+  { name: "Delete account", path: "/delete-account", auth: "out" },
   { name: "Updates", path: "/updates", auth: "out" },
   { name: "Update post", path: "/updates/faster-racecards", auth: "out" },
   { name: "Confirm email", path: "/auth/confirm", auth: "out" },

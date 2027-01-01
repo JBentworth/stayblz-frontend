@@ -1,28 +1,33 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
+import { useAuth } from "../../auth";
 import { catalogScreensOn, useFeatureGate } from "../../features/flags";
 import CatalogCheckout from "./CatalogCheckout";
 import { CatalogGiveUp, CatalogWait } from "./CatalogStatus";
 import { SaleCatalogSheet } from "./SaleCatalogPage";
-import { StayblzCatalogSheet } from "./StayblzCatalogView";
+import { StayblzCatalogFacts } from "./StayblzCatalogFacts";
 import {
   dollars,
   fetchCatalogHipPage,
   loadCatalogHip,
   settleCatalogHip,
-  unlockCatalogHip,
+  startCatalogUnlock,
   type CatalogSuggestion,
   type SaleCatalogPage,
   type StayblzBuiltPage,
   type UnlockQuote,
 } from "./saleCatalog";
 import "./saleCatalog.css";
+import "../../ai/ai.css";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 type Phase = "preview" | "loading" | "building" | "authorizing" | "finding" | "ready" | "failed";
 
-/** On-demand catalog page. Paywalled hips show a free preview until the page is purchased. */
+/** On-demand catalog page. Free or owned pages open at once. Chargeable pages show a purchase card. */
 export default function CatalogLookupPage() {
   const { hipId = "" } = useParams();
+  const { user } = useAuth();
   const { flags, ready, failed, retry } = useFeatureGate();
   const [hip, setHip] = useState<CatalogSuggestion | null>(null);
   const [hipError, setHipError] = useState("");
@@ -36,6 +41,8 @@ export default function CatalogLookupPage() {
   const [kept, setKept] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [waited, setWaited] = useState<"" | "short" | "long">("");
+  const [priceCents, setPriceCents] = useState<number | null>(null);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     if (!catalogScreensOn(flags)) return;
@@ -47,14 +54,16 @@ export default function CatalogLookupPage() {
     setQuote(null);
     setSheet(false);
     setKept(false);
+    setPayError("");
+    setPriceCents(null);
     setFailure({ message: "", afterPay: false, withheld: false, officialUrl: "" });
     loadCatalogHip(hipId, controller.signal)
       .then((preview) => {
         if (controller.signal.aborted) return;
-        // Without the facts the page still opens. Waiting for them would leave "Loading" on the screen for good.
         if (preview) {
           setHip(preview);
           if (preview.purchased) setKept(true);
+          if (preview.priceCents != null) setPriceCents(preview.priceCents);
         } else setHipError("This catalog hip could not be loaded.");
       })
       .catch((error) => {
@@ -65,18 +74,10 @@ export default function CatalogLookupPage() {
 
   useEffect(() => {
     if (!ready || failed || !catalogScreensOn(flags)) return;
-    // The paywall needs the hip price. Every other page can open before that preview answers.
-    if (flags.catalogPaywall && hip === null && !hipError) return;
-    const paywalled = flags.catalogPaywall && hip != null && !hip.purchased;
-    if (paywalled) {
-      setPhase("preview");
-      return;
-    }
     const controller = new AbortController();
     let stopped = false;
     let short = 0;
     let long = 0;
-    // The development render runs this effect twice. Starting on the next tick keeps the first answer.
     const start = window.setTimeout(() => {
       if (stopped) return;
       setPhase("loading");
@@ -93,6 +94,11 @@ export default function CatalogLookupPage() {
               setBuilt(result.built);
               setKept(!!hip?.purchased);
               setPhase("ready");
+              return;
+            }
+            if (result.preview) {
+              if (result.priceCents != null) setPriceCents(result.priceCents);
+              setPhase("preview");
               return;
             }
             if (result.pending) {
@@ -123,18 +129,43 @@ export default function CatalogLookupPage() {
       window.clearTimeout(long);
       controller.abort();
     };
-    // A free page must not restart when the hip preview arrives, or a "building" answer is dropped.
-    // A paywalled page waits for that preview, so those facts are dependencies only then.
-  }, [ready, failed, flags.catalogLookup, flags.catalogAnyHorse, flags.catalogPaywall, hipId, attempt, flags.catalogPaywall ? hip : null, flags.catalogPaywall ? hipError : ""]);
+  }, [ready, failed, flags.catalogLookup, flags.catalogAnyHorse, hipId, attempt]);
+
+  async function openPage() {
+    const result = await fetchCatalogHipPage(hipId);
+    if (result.ok) {
+      setPage(result.page);
+      setBuilt(result.built);
+      setPhase("ready");
+      return true;
+    }
+    return false;
+  }
 
   async function openSheet() {
     setPayError("");
+    if (!user) return;
+    setStarting(true);
     try {
-      const next = await unlockCatalogHip(hipId);
-      setQuote(next);
+      const { buyAppleProduct, usesApplePurchases } = await import("../../lib/appleIap");
+      if (usesApplePurchases()) {
+        await buyAppleProduct("catalog_page", hipId);
+        await finishPaid();
+        return;
+      }
+      const started = await startCatalogUnlock(hipId);
+      if (started.kind === "page") {
+        const opened = await openPage();
+        if (!opened) setAttempt((n) => n + 1);
+        return;
+      }
+      setQuote(started.quote);
+      setPriceCents(started.quote.priceCents);
       setSheet(true);
     } catch (error) {
-      setPayError(error instanceof Error ? error.message : "Stayblz could not start this unlock.");
+      setPayError(error instanceof Error ? error.message : "Checkout could not start. You were not charged. Try again.");
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -142,6 +173,7 @@ export default function CatalogLookupPage() {
     setPhase("finding");
     setWaited("");
     setSheet(true);
+    await settleCatalogHip(hipId);
     const result = await fetchCatalogHipPage(hipId);
     setSheet(false);
     if (result.ok) {
@@ -152,6 +184,9 @@ export default function CatalogLookupPage() {
     } else if (result.pending) {
       setPhase("building");
       setAttempt((n) => n + 1);
+    } else if (result.preview) {
+      setPhase("preview");
+      setPayError("The payment did not finish. You were not charged. Try again.");
     } else {
       setFailure({ message: "No charge. This catalog page didn't open.", afterPay: true, withheld: false, officialUrl: "" });
       setPhase("failed");
@@ -190,7 +225,9 @@ export default function CatalogLookupPage() {
     );
   }
 
-  const price = dollars(hip?.priceCents ?? quote?.priceCents ?? null, hip?.currency || quote?.currency);
+  const price = dollars(priceCents ?? hip?.priceCents ?? quote?.priceCents ?? null, hip?.currency || quote?.currency);
+  const unlockLabel = price ? `Unlock for ${price}` : "Unlock this catalog page";
+  const here = `/auction/catalog/hip/${encodeURIComponent(hipId)}`;
 
   return (
     <article className={`sc-page${phase === "failed" ? " is-stage" : ""}`}>
@@ -207,21 +244,40 @@ export default function CatalogLookupPage() {
       )}
 
       {phase === "preview" && hip && (
-        <section className="sc-lookup gx-glass" aria-labelledby="sc-lookup-title">
-          <h1 id="sc-lookup-title">Sale catalog</h1>
+        <section className="sc-lookup sc-buy gx-glass" aria-labelledby="sc-lookup-title">
+          <p className="sc-kicker">Sale catalog</p>
+          <h1 id="sc-lookup-title">Buy this catalog page</h1>
           <PreviewFacts hip={hip} />
-          <button type="button" className="sc-tap" onClick={() => void openSheet()}>
-            Unlock catalog page{price ? ` · ${price}` : ""}
-          </button>
-          <p className="sc-pay-note">You're only charged if the page is found.</p>
-          {payError && <p className="form-error" role="alert">{payError}</p>}
+          <p className="sc-buy-copy">
+            The official sale catalog page for this hip: the pedigree page, consignor, and sale results if they are on file.
+          </p>
+          {price ? <p className="sc-buy-price">{price}</p> : null}
+          {starting ? <StayblzBriefLoader compact compactLabel="Opening checkout…" /> : null}
+          {!user ? (
+            <Link className="sc-tap" to="/login" state={{ destination: here }}>
+              Sign in to unlock{price ? ` for ${price}` : ""}
+            </Link>
+          ) : (
+            <button type="button" className="sc-tap" disabled={starting} onClick={() => void openSheet()}>
+              {payError ? "Try again" : unlockLabel}
+            </button>
+          )}
+          <p className="sc-pay-note">Only charged if the page is found.</p>
+          {payError && (
+            <div className="sc-notice" role="status">
+              <p>{payError}</p>
+            </div>
+          )}
         </section>
       )}
 
-      {phase === "preview" && !hip && (
-        <section className="sc-lookup gx-glass" role="alert">
+      {phase === "preview" && !hip && !hipError && <CatalogWait detail="Opening this catalog page." />}
+
+      {phase === "preview" && !hip && hipError && (
+        <section className="sc-lookup gx-glass" role="status">
           <h1>Sale catalog</h1>
-          <p>{hipError || "We couldn't open this catalog page."}</p>
+          <p>{hipError}</p>
+          <button type="button" className="sc-tap" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
         </section>
       )}
 
@@ -240,26 +296,26 @@ export default function CatalogLookupPage() {
       )}
 
       {waited === "long" && (phase === "loading" || phase === "finding") && (
-        <CatalogGiveUp message="This catalog page is taking too long to open." onRetry={() => setAttempt((n) => n + 1)} />
+        <CatalogGiveUp message="This catalog page is taking too long to open." officialUrl={hip?.officialCatalogUrl || ""} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "failed" && failure.withheld && <HipOnFile hip={hip} />}
+      {phase === "failed" && failure.withheld && <HipOnFile hip={hip} onRetry={() => setAttempt((n) => n + 1)} />}
 
       {phase === "failed" && !failure.withheld && (
-        <CatalogGiveUp message={failure.message || "This catalog page didn't open."} onRetry={() => setAttempt((n) => n + 1)} />
+        <CatalogGiveUp message={failure.message || "This catalog page didn't open."} officialUrl={failure.officialUrl || hip?.officialCatalogUrl || ""} onRetry={() => setAttempt((n) => n + 1)} />
       )}
 
-      {phase === "ready" && built && <StayblzCatalogSheet built={built} sire={hip?.sire || ""} dam={hip?.dam || ""} links={false} />}
+      {phase === "ready" && built && <StayblzCatalogFacts built={built} />}
 
       {phase === "ready" && page && (
         <>
-          {kept && (
+          {kept && flags.catalogPaywall && (
             <section className="sc-kept gx-glass" aria-label="My purchases">
               <h2>My purchases</h2>
               <p>Yours to keep. {page.saleName} · Hip {page.hip}</p>
             </section>
           )}
-          <SaleCatalogSheet page={page} example={false} onShare={() => undefined} links={false} />
+          <SaleCatalogSheet page={page} example={false} onShare={() => undefined} />
         </>
       )}
 
@@ -285,9 +341,8 @@ export default function CatalogLookupPage() {
   );
 }
 
-function HipOnFile({ hip }: { hip: CatalogSuggestion | null }) {
+function HipOnFile({ hip, onRetry }: { hip: CatalogSuggestion | null; onRetry: () => void }) {
   const title = hip?.horseName || (hip?.hip && hip.hip !== "—" ? `Hip ${hip.hip}` : "Catalog page");
-  const parents = [hip?.sire, hip?.dam].filter(Boolean).join(" × ");
   const where = [hip?.saleName, hip?.year].filter(Boolean).join(" · ");
   return (
     <section className="sc-frame gx-glass" aria-labelledby="sc-hip-on-file">
@@ -295,10 +350,14 @@ function HipOnFile({ hip }: { hip: CatalogSuggestion | null }) {
         <header className="sc-id">
           <h1 id="sc-hip-on-file">{title}</h1>
         </header>
+        {hip ? <HorsePedigreeLine horse={hip} wrap /> : null}
         {hip?.hip && hip.hip !== "—" ? <p><strong>Hip {hip.hip}</strong></p> : null}
-        {parents ? <p>{parents}</p> : null}
         {where ? <p>{where}</p> : null}
         {!hip && <p>This catalog page is not on file yet.</p>}
+        {hip?.officialCatalogUrl ? (
+          <p><a className="sc-hit" href={hip.officialCatalogUrl} target="_blank" rel="noreferrer">Official catalog</a></p>
+        ) : null}
+        <button type="button" className="sc-tap" onClick={onRetry}>Try again</button>
       </div>
     </section>
   );
@@ -309,7 +368,7 @@ function PreviewFacts({ hip }: { hip: CatalogSuggestion }) {
     <div className="sc-preview-facts">
       <p>{hip.saleName}</p>
       <p><strong>Hip {hip.hip}</strong></p>
-      <p>{[hip.sire, hip.dam].filter(Boolean).join(" × ")}</p>
+      <HorsePedigreeLine horse={hip} />
       {hip.year && <p>{hip.year}</p>}
     </div>
   );

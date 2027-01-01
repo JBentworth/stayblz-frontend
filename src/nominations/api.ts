@@ -9,6 +9,7 @@
 import { api, apiRaw, apiUpload, ApiError } from "../api";
 import { eventKindFrom, type EventKind } from "./format";
 import { displayHorseName } from "./horseName";
+import { resultFromRace, type StakeResult } from "./stakeWindow";
 
 export { ApiError };
 
@@ -29,7 +30,7 @@ export type NominationStatus =
   | "withdrawn"
   | "ineligible";
 
-export type ScheduleHorse = { id: string; name: string };
+export type ScheduleHorse = { id: string; name: string; sire?: string; dam?: string; damSire?: string };
 
 export type HorseOnDeadline = {
   id: string;
@@ -38,6 +39,9 @@ export type HorseOnDeadline = {
   expectedFoal?: boolean;
   damName?: string;
   foalYear?: number | null;
+  sire?: string;
+  dam?: string;
+  damSire?: string;
 };
 
 export type ScheduleItem = {
@@ -92,6 +96,20 @@ export type Suggestion = {
   formUrl: string;
   payable: boolean;
   closedLabel: string;
+  raceDateStart?: string | null;
+  raceDateEnd?: string | null;
+  ranOn?: string | null;
+  raceOn?: string | null;
+  window?: string;
+  statusBucket?: string;
+  latePayAvailable?: boolean | null;
+  latePayOpen?: boolean | null;
+  supplementalOpen?: boolean | null;
+  latePayDueOn?: string | null;
+  latePayDeadline?: string | null;
+  latePayAmountCents?: number | null;
+  latePayKind?: string;
+  result?: StakeResult | null;
 };
 
 export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[]; gaps: ProfileFix[] };
@@ -154,7 +172,10 @@ export type RaceSummary = {
   eligibilityNote: string;
   trialsText: string;
   finalsText: string;
+  raceDateStart: string | null;
   raceDateEnd: string | null;
+  ranOn: string | null;
+  raceOn: string | null;
   purseAddedCents: number | null;
   purseEstimatedCents: number | null;
   formUrl: string;
@@ -162,6 +183,16 @@ export type RaceSummary = {
   seedOnly: boolean;
   payable: boolean;
   closedLabel: string;
+  window: string;
+  statusBucket: string;
+  latePayAvailable: boolean | null;
+  latePayOpen: boolean | null;
+  supplementalOpen: boolean | null;
+  latePayDueOn: string | null;
+  latePayDeadline: string | null;
+  latePayAmountCents: number | null;
+  latePayKind: string;
+  result: StakeResult | null;
   distance: string;
   deadlines: RaceDeadline[];
   events: RaceDeadline[];
@@ -187,7 +218,10 @@ export type RaceDetail = {
   eligibilityNote: string;
   trialsText: string;
   finalsText: string;
+  raceDateStart: string | null;
   raceDateEnd: string | null;
+  ranOn: string | null;
+  raceOn: string | null;
   sexes: string[];
   ageMin: number | null;
   ageMax: number | null;
@@ -198,6 +232,16 @@ export type RaceDetail = {
   seedOnly: boolean;
   payable: boolean;
   closedLabel: string;
+  window: string;
+  statusBucket: string;
+  latePayAvailable: boolean | null;
+  latePayOpen: boolean | null;
+  supplementalOpen: boolean | null;
+  latePayDueOn: string | null;
+  latePayDeadline: string | null;
+  latePayAmountCents: number | null;
+  latePayKind: string;
+  result: StakeResult | null;
   officialPageUrl: string;
   sourceLabel: string;
   sourceUrl: string;
@@ -275,8 +319,22 @@ export type HubSeasonStake = {
   closedLabel: string;
   notice: string;
   estimate: { cents: number; basisYear: number; estimated: boolean } | null;
+  trialsText: string;
+  finalsText: string;
   deadlines: { id: string; label: string; dueOn: string | null; amountCents: number | null }[];
   horses: HubSeasonHorse[];
+  raceOn: string | null;
+  ranOn: string | null;
+  window: string;
+  statusBucket: string;
+  latePayAvailable: boolean | null;
+  latePayOpen: boolean | null;
+  supplementalOpen: boolean | null;
+  latePayDueOn: string | null;
+  latePayDeadline: string | null;
+  latePayAmountCents: number | null;
+  latePayKind: string;
+  result: StakeResult | null;
 };
 
 export type HubSeason = { year: number; closed: boolean; stakes: HubSeasonStake[] };
@@ -540,6 +598,9 @@ function eligibleHorsesOf(raw: Record<string, unknown>): ScheduleHorse[] {
         foalYear: num(pick(row, ["foalYear", "foal_year"])),
         expectedFoal: row.expectedFoal === true || row.expected_foal === true,
       }),
+      sire: str(pick(row, ["sire", "sireName", "sire_name"])),
+      dam: str(pick(row, ["dam", "damName", "dam_name"])),
+      damSire: str(pick(row, ["damSire", "dam_sire", "broodmareSire", "damsire"])),
     });
   }
   return horses;
@@ -645,6 +706,9 @@ function horseMark(value: unknown): HorseOnDeadline | null {
     expectedFoal,
     damName,
     foalYear,
+    sire: str(pick(raw, ["sire", "sireName", "sire_name"])),
+    dam: str(pick(raw, ["dam", "damName", "dam_name"])),
+    damSire: str(pick(raw, ["damSire", "dam_sire", "broodmareSire", "damsire"])),
   };
 }
 
@@ -694,7 +758,8 @@ function suggestion(value: unknown, fallbackHorseId: string): Suggestion {
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
     formUrl: httpUrl(str(pick(raw, ["formUrl", "form_url"]))),
     payable: raw.payable !== false,
-    closedLabel: str(raw.closedLabel),
+    closedLabel: str(raw.closedLabel) || str(race.closedLabel),
+    ...stakeExtras({ ...race, ...raw }),
   };
 }
 
@@ -806,6 +871,7 @@ function raceSummary(value: unknown): RaceSummary {
     seedOnly: raw.seedOnly === true || raw.seed_only === true,
     payable: raw.payable !== false,
     closedLabel: str(raw.closedLabel),
+    ...stakeExtras(raw),
     distance: str(raw.distance),
     deadlines,
     events,
@@ -834,6 +900,36 @@ function sexesOf(raw: Record<string, unknown>): string[] {
 }
 
 /** Backend #98 sends one `purseCents` (added, otherwise estimated). Specific fields still win. */
+function flagOrNull(value: unknown): boolean | null {
+  if (value === true || value === "true" || value === "on") return true;
+  if (value === false || value === "false" || value === "off") return false;
+  return null;
+}
+
+/** Optional Upcoming/Past, late-pay, and matched-result fields. Missing keys stay empty. */
+function stakeExtras(raw: Record<string, unknown>) {
+  const late = bag(pick(raw, ["latePay", "late_pay", "supplemental"]));
+  const statusBucket = str(pick(raw, ["statusBucket", "status_bucket"]));
+  const raceOn = str(pick(raw, ["raceOn", "race_on"])) || null;
+  const latePayAvailable = flagOrNull(pick(raw, ["latePayAvailable", "late_pay_available"]));
+  const latePayDeadline = str(pick(raw, ["latePayDeadline", "late_pay_deadline"]) || pick(late, ["dueOn", "due_on", "deadline"])) || null;
+  return {
+    raceDateStart: str(pick(raw, ["raceDateStart", "race_date_start"])) || null,
+    ranOn: str(pick(raw, ["ranOn", "ran_on"])) || raceOn,
+    raceOn,
+    window: statusBucket || str(pick(raw, ["window", "bucket", "stakeWindow", "stake_window", "when"])),
+    statusBucket,
+    latePayAvailable,
+    latePayOpen: latePayAvailable ?? flagOrNull(pick(raw, ["latePayOpen", "late_pay_open"]) ?? pick(late, ["open", "latePayOpen"])),
+    supplementalOpen: flagOrNull(pick(raw, ["supplementalOpen", "supplemental_open"]) ?? pick(late, ["supplementalOpen", "supplemental"])),
+    latePayDueOn: latePayDeadline || str(pick(raw, ["latePayDueOn", "late_pay_due_on"]) || pick(late, ["dueOn", "due_on", "deadline"])) || null,
+    latePayDeadline,
+    latePayAmountCents: num(pick(raw, ["latePayAmountCents", "late_pay_amount_cents"]) ?? pick(late, ["amountCents", "amount_cents"])),
+    latePayKind: str(pick(raw, ["latePayKind", "late_pay_kind"]) || pick(late, ["kind", "label"])),
+    result: resultFromRace(raw),
+  };
+}
+
 function listedPurse(raw: Record<string, unknown>): { added: number | null; estimated: number | null } {
   const added = num(pick(raw, ["purseAddedCents", "purse_added_cents"]));
   const estimated = num(pick(raw, ["purseEstimatedCents", "purse_estimated_cents"]));
@@ -861,6 +957,7 @@ function raceDetail(value: unknown): RaceDetail {
     trialsText: str(pick(race, ["trialsText", "trials_text"])),
     finalsText: str(pick(race, ["finalsText", "finals_text"])),
     raceDateEnd: str(pick(race, ["raceDateEnd", "race_date_end"])) || null,
+    ...stakeExtras(race),
     sexes: sexesOf(race),
     ageMin: num(pick(eligibilityOf(race), ["ageMin", "age_min"])),
     ageMax: num(pick(eligibilityOf(race), ["ageMax", "age_max"])),
@@ -1026,6 +1123,7 @@ function hubSeason(value: unknown): HubSeason | null {
     const estimate = bag(row.estimate);
     const cents = num(estimate.cents);
     const basisYear = num(estimate.basisYear);
+    const extras = stakeExtras(row);
     return {
       id: str(row.id) || name,
       name,
@@ -1036,6 +1134,8 @@ function hubSeason(value: unknown): HubSeason | null {
       closedLabel: str(row.closedLabel),
       notice: str(row.notice),
       estimate: cents != null && basisYear != null ? { cents, basisYear, estimated: estimate.estimated !== false } : null,
+      trialsText: str(pick(row, ["trialsText", "trials_text"])),
+      finalsText: str(pick(row, ["finalsText", "finals_text"])),
       deadlines: list(row.deadlines).map((deadline) => {
         const fact = bag(deadline);
         return { id: str(fact.id), label: str(fact.label), dueOn: str(fact.dueOn) || null, amountCents: num(fact.amountCents) };
@@ -1044,6 +1144,18 @@ function hubSeason(value: unknown): HubSeason | null {
         const mark = bag(horse);
         return { horse: str(mark.horse), status: str(mark.status), payment: str(mark.payment) };
       }).filter((horse) => horse.horse),
+      raceOn: extras.raceOn,
+      ranOn: extras.ranOn,
+      window: extras.window,
+      statusBucket: extras.statusBucket,
+      latePayAvailable: extras.latePayAvailable,
+      latePayOpen: extras.latePayOpen,
+      supplementalOpen: extras.supplementalOpen,
+      latePayDueOn: extras.latePayDueOn,
+      latePayDeadline: extras.latePayDeadline,
+      latePayAmountCents: extras.latePayAmountCents,
+      latePayKind: extras.latePayKind,
+      result: extras.result,
     };
   }).filter((item): item is HubSeasonStake => !!item);
   return { year, closed: raw.closed === true, stakes };
@@ -1075,9 +1187,9 @@ function hubDetail(value: unknown): HubTrack | null {
 }
 
 export const nominationsApi = {
-  mySchedule: (window: WindowFilter, signal?: AbortSignal) =>
+  mySchedule: (window: WindowFilter, signal?: AbortSignal, background = false) =>
     api
-      .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000 })
+      .get<unknown>(`/api/nominations/my-schedule?window=${window}`, { signal, timeoutMs: 8_000, background })
       .then((body) => rows(body, ["items", "schedule", "deadlines"]).map(scheduleItem)),
 
   /** Every future deadline for this member, one request, no window. */
@@ -1156,7 +1268,7 @@ export const nominationsApi = {
     });
   },
 
-  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; limit?: number; offset?: number; month?: string } = {}) => {
+  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; limit?: number; offset?: number; month?: string; status?: "all" | "upcoming" | "past" } = {}) => {
     const query = new URLSearchParams();
     if (filter.region) query.set("region", filter.region);
     if (filter.track) query.set("track", filter.track);
@@ -1166,6 +1278,7 @@ export const nominationsApi = {
     if (typeof filter.limit === "number" && Number.isFinite(filter.limit)) query.set("limit", String(Math.trunc(filter.limit)));
     if (typeof filter.offset === "number" && Number.isFinite(filter.offset)) query.set("offset", String(Math.max(0, Math.trunc(filter.offset))));
     if (filter.month && /^\d{4}-\d{2}$/.test(filter.month)) query.set("month", filter.month);
+    if (filter.status === "all" || filter.status === "upcoming" || filter.status === "past") query.set("status", filter.status);
     const suffix = query.toString() ? `?${query}` : "";
     return api.get<unknown>(`/api/nominations/races${suffix}`).then(raceCalendar);
   },

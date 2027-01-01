@@ -93,6 +93,13 @@ export function useProcessorSettled(): boolean {
   return value;
 }
 
+/** true only after the server itself reported the processor (a failed ask stays unknown). */
+export function useProcessorKnown(): boolean {
+  const value = useSyncExternalStore(subscribe, () => known);
+  useEffect(ask, []);
+  return value;
+}
+
 /** Bank accounts can be added and charged online. Stripe takes a US bank account through Financial Connections. */
 export const takesBanks = (c: ProcessorConfig) => c.provider === "test" || c.provider === "stripe";
 

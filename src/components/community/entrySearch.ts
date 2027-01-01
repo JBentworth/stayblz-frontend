@@ -1,3 +1,6 @@
+import { horseSharePagePath, isHorseShareId } from "../../share/horseShareId";
+import { formatHorsePedigree } from "../../horses/horsePedigree";
+
 export type EntryCode = "gallops" | "harness";
 export type EntryHit = {
   id: string;
@@ -13,6 +16,7 @@ export type EntryHit = {
   followName: string;
   sire: string;
   dam: string;
+  damSire: string;
   raceDate: string;
 };
 
@@ -22,8 +26,6 @@ export type EntrySearchPage = {
   hasMore: boolean;
   latestDate: string;
 };
-
-const HORSE_SHARE_ID = /^[A-Za-z0-9_-]{1,480}$/;
 
 function formfavShareId(input: { code: EntryCode; name: string; trainer: string; sire: string; dam: string }): string {
   const payload = {
@@ -126,9 +128,8 @@ export function horseNameKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s*\([a-z]{2,3}\)\s*$/i, "");
 }
 
-export function entryPedigree(sire: string, dam: string): string {
-  if (sire && dam) return `${sire} × ${dam}`;
-  return sire || dam;
+export function entryPedigree(sire: string, dam: string, damSire = ""): string {
+  return formatHorsePedigree({ sire, dam, damSire });
 }
 
 function inAppPath(value: unknown): string {
@@ -151,14 +152,14 @@ function usableProfilePath(value: unknown): string {
   const path = inAppPath(value);
   if (path.startsWith("/racing/horses/") || path.startsWith("/community/horses/")) return path;
   const id = horseShareId(path);
-  return id && HORSE_SHARE_ID.test(id) ? `/h/${id}` : "";
+  return id && isHorseShareId(id) ? horseSharePagePath(id) : "";
 }
 
 function horsePagePath(row: Record<string, unknown>, name: string, code: EntryCode, trainer: string, sire: string, dam: string): string {
   const fromApi = usableProfilePath(row.profilePath) || usableProfilePath(row.link);
   if (fromApi) return fromApi;
   const key = text(row.horseKey);
-  if (key.startsWith("ff_") || key.startsWith("mn_")) return `/h/${key}`;
+  if (key.startsWith("ff_") || key.startsWith("mn_")) return horseSharePagePath(key) || `/h/${encodeURIComponent(key)}`;
   if (name) return `/h/${formfavShareId({ code, name, trainer, sire, dam })}`;
   const track = text(row.track);
   const date = isoDay(row.raceDate ?? row.race_date);
@@ -206,6 +207,7 @@ export function entryPageFromBody(body: unknown): EntrySearchPage {
       const code: EntryCode = row.code === "harness" ? "harness" : "gallops";
       const sire = text(row.sire);
       const dam = text(row.dam);
+      const damSire = text(row.damSire ?? row.dam_sire ?? row.broodmareSire ?? row.damsire);
       const when = entryWhen(row.when, race.raceDate, Boolean(race.next), Boolean(race.last) && !race.next);
       const to = horsePagePath(row, name, code, race.trainer, sire, dam);
       const next = race.next;
@@ -234,13 +236,14 @@ export function entryPageFromBody(body: unknown): EntrySearchPage {
         when,
         subtitle,
         lastLine: lastLine ? `Last ran ${lastLine}` : "",
-        pedigree: entryPedigree(sire, dam),
+        pedigree: entryPedigree(sire, dam, damSire),
         badge: when === "future" ? "Entered" : "Last ran",
         to,
         trainer: race.trainer,
         followName,
         sire,
         dam,
+        damSire,
         raceDate: nextDate || race.raceDate,
       };
     })

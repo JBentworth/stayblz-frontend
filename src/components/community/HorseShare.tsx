@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import Modal from "../Modal";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { useBackToClose } from "../ui/useBackToClose";
 import { PlayIcon } from "../marketplace/ListingMedia";
 import {
@@ -19,6 +20,8 @@ import {
   type Post,
 } from "./api";
 import { Avatar, FollowButton, Icon, StatusBadge } from "./ui";
+import { careerView, honestStatLabels } from "../../horses/careerSummary";
+import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { usDistance } from "../stayblz-data/usDistance";
 
@@ -81,6 +84,7 @@ export function HorseShareBlock({ horse }: { horse: SharedHorse }) {
             {horse.name}
           </button>
         </h3>
+        <HorsePedigreeLine horse={horse} />
         {horse.breed && (
           <button type="button" className="cm-hshare-breed" onClick={() => setOpen(first)}>
             {horse.breed}
@@ -254,9 +258,15 @@ export function HorseViewer({
 }
 
 export function HorseInfo({ horse }: { horse: HorseDetail }) {
+  const flags = useFeatures();
+  const careerOn = horseCareerSummaryOn(flags);
+  const career = careerView(horse, careerOn);
+  const labels = honestStatLabels(career);
   const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const s = horse.stats;
-  const winRate = s.starts ? Math.round((s.wins / s.starts) * 100) : 0;
+  const startsForRate = careerOn ? career.figures.starts : s.starts;
+  const winsForRate = careerOn ? career.figures.wins : s.wins;
+  const winRate = startsForRate ? Math.round(((winsForRate ?? 0) / startsForRate) * 100) : 0;
   const facts = (
     [
       ["Breed", horse.breed],
@@ -276,14 +286,15 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
       <header className="cm-hv-title">
         <StatusBadge status={horse.status} />
         <h2>{horse.name}</h2>
+        <HorsePedigreeLine horse={horse} wrap />
         <p>{[horse.breed, ageYearsLabel(age), horse.sex ? racingSexLabel(horse.sex, age) : ""].filter(Boolean).join(" · ") || "Details not added yet"}</p>
       </header>
 
       <dl className="cm-hv-stats">
-        <div><dt>Starts</dt><dd>{s.starts}</dd></div>
-        <div><dt>W-P-S</dt><dd>{s.wins}-{s.places}-{s.shows}</dd></div>
-        <div><dt>Win rate</dt><dd>{s.starts ? `${winRate}%` : "—"}</dd></div>
-        <div><dt>Earnings</dt><dd className={s.earningsCents === null ? "is-hidden" : undefined}>{money(s.earningsCents, true)}</dd></div>
+        <div><dt>Starts</dt><dd>{careerOn ? labels.starts : s.starts}</dd></div>
+        <div><dt>W-P-S</dt><dd>{careerOn ? labels.record : `${s.wins}-${s.places}-${s.shows}`}</dd></div>
+        <div><dt>Win rate</dt><dd>{startsForRate ? `${winRate}%` : "—"}</dd></div>
+        <div><dt>Earnings</dt><dd className={!careerOn && s.earningsCents === null ? "is-hidden" : undefined}>{careerOn ? labels.earnings : money(s.earningsCents, true)}</dd></div>
       </dl>
 
       {!horse.owner.me && (

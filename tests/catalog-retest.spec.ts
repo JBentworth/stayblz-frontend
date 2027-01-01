@@ -117,8 +117,26 @@ async function install(page: Page, mode: "page" | "recent" | "drop" | "note") {
     }
     if (path === "/api/catalog/built") return route.fulfill({ json: { built: builtPage() } });
     if (path.endsWith("/posts")) return route.fulfill({ json: { posts: [], next: null } });
-    if (path.includes("/catalog-pages") || path.includes("/sales-history")) {
-      return route.fulfill({ json: path.includes("sales") ? { rows: [] } : { pages: [], suggested: [] } });
+    if (path.includes("/sales-history")) return route.fulfill({ json: { rows: [] } });
+    if (path.includes("/catalog-pages")) {
+      if (mode === "drop") return route.fulfill({ json: { pages: [], suggested: [] } });
+      return route.fulfill({
+        json: {
+          pages: [],
+          suggestions: [{
+            hipIndexId: HIP,
+            identity: "exact",
+            status: "confirmed",
+            name: exactHit.displayName,
+            hip: exactHit.hip,
+            sale: exactHit.sale,
+            sire: exactHit.sire,
+            dam: exactHit.dam,
+            foalingYear: exactHit.foalingYear,
+            officialUrl: exactHit.officialCatalogUrl,
+          }],
+        },
+      });
     }
     return route.fulfill({ json: {} });
   });
@@ -130,7 +148,7 @@ test("exact catalog hits open our generated page by id", async ({ page }) => {
   await page.goto(`/community/horses/${HORSE}`);
   const open = page.getByRole("link", { name: "Open catalog page" });
   await expect(open).toBeVisible();
-  await expect(open).toHaveAttribute("href", `/auction/catalog/hip/${HIP}`);
+  await expect(open).toHaveAttribute("href", `/auction/catalog/hip/${HIP}?horse=${HORSE}`);
   await expect(open).not.toHaveAttribute("href", new RegExp(encodeURIComponent(OFFICIAL)));
 
   await page.getByRole("button", { name: "Open search" }).click();
@@ -142,9 +160,8 @@ test("exact catalog hits open our generated page by id", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/auction/catalog/hip/${HIP}$`));
   await expect(page.getByRole("status")).toHaveText("Building catalog page…");
   await expect(page.getByRole("heading", { name: "Perfect Sting", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Source" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");
-  await expect(page.getByRole("link", { name: "Official catalog" })).toHaveCount(0);
   await expect(page).not.toHaveURL(new RegExp(encodeURIComponent("https://")));
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
   await expect(page.locator(".gx-pagebar")).toBeHidden();
@@ -162,13 +179,13 @@ test("built catalog pages show the legend, a spaced produce line, and sire and d
   for (const width of [390, 1280] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/auction/catalog/built?name=Perfect%20Sting&sire=Red%20Ransom&dam=Valid%20Victress&year=1997");
-    const sheet = page.locator(".sc-built");
+    const sheet = page.locator(".sc-facts");
     await expect(sheet.getByRole("heading", { name: "Perfect Sting", exact: true })).toBeVisible();
-    await expect(sheet.getByText("How to read this page")).toBeVisible();
-    await expect(sheet.locator(".sc-key")).not.toContainText("▸");
-    await expect(sheet.getByText("PERFECT STING (f. by Red Ransom).")).toBeVisible();
+    await expect(sheet.getByText(/PERFECT STING\s*\(f\. by Red Ransom\)\./)).toBeVisible();
     await expect(sheet.locator(".sc-ped")).toHaveCount(0);
-    await expect(sheet.getByText("Red Ransom × Valid Victress")).toBeVisible();
+    await expect(sheet.getByText("Red Ransom").first()).toBeVisible();
+    await expect(sheet.getByText("Valid Victress").first()).toBeVisible();
+    await expect(sheet.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
     await expect(sheet.getByText("Sire side")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
     if (width === 390) await expect(page.locator(".gx-pagebar")).toBeHidden();
@@ -193,17 +210,18 @@ test("recent catalog pages stay in last-opened order", async ({ page }) => {
   await page.screenshot({ path: `${ART}/catalog-retest-recent-1280.png`, animations: "disabled" });
 });
 
-test("a dropped catalog search keeps checking instead of an empty match", async ({ page }) => {
+test("a profile with no confirmed catalog renders no catalog section", async ({ page }) => {
   await install(page, "drop");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/community/horses/${HORSE}`);
-  const catalog = page.locator(".sc-catalog-block");
-  await expect(catalog.getByText("Checking sale catalogs…")).toBeVisible();
-  await expect(catalog.getByText("No catalog page found yet")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Perfect Sting", exact: true })).toBeVisible();
+  await expect(page.locator(".sc-catalog-block")).toHaveCount(0);
+  await expect(page.getByText("Checking sale catalogs")).toHaveCount(0);
+  await expect(page.getByText("didn't open")).toHaveCount(0);
   await page.screenshot({ path: `${ART}/catalog-retest-checking-390.png`, animations: "disabled" });
 });
 
-test("the notification note pads the page by the space it covers", async ({ page }) => {
+test("the notification note stays in the page flow and clear of catalog content", async ({ page }) => {
   await page.addInitScript(() => {
     if (!("Notification" in window)) return;
     try {
@@ -216,24 +234,22 @@ test("the notification note pads the page by the space it covers", async ({ page
   for (const width of [390, 1280] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/auction/catalog/built");
-    const note = page.locator(".brief-notice");
-    await expect(note).toBeVisible({ timeout: 8000 });
-    const covered = await page.evaluate(() => {
-      const host = document.getElementById("corner-notes");
-      const main = document.querySelector(".gx-main");
-      if (!host || !main) return { pad: 0, need: 1 };
-      const box = host.getBoundingClientRect();
-      const pad = parseFloat(getComputedStyle(main).paddingBottom);
-      return { pad, need: window.innerHeight - box.top };
-    });
-    expect(covered.pad).toBeGreaterThanOrEqual(covered.need - 1);
+    const note = page.getByRole("note", { name: "Turn on notifications" });
+    await expect(note).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator("#shell-note-slot").getByRole("note", { name: "Turn on notifications" })).toBeVisible();
+    await expect(page.locator(".brief-notice")).toHaveCount(0);
+    expect(await note.evaluate((node) => getComputedStyle(node).position)).not.toBe("fixed");
     const clear = await page.evaluate(() => {
-      const host = document.getElementById("corner-notes");
-      const last = document.querySelector(".sc-home-houses");
-      const scroller = document.scrollingElement;
-      if (!host || !last || !scroller) return false;
-      scroller.scrollTop = scroller.scrollHeight;
-      return last.getBoundingClientRect().bottom <= host.getBoundingClientRect().top + 8;
+      const noteEl = document.querySelector("#shell-note-slot .page-note");
+      const content = document.querySelector(".gx-content");
+      const houses = document.querySelector(".sc-home-houses");
+      if (!noteEl || !content) return false;
+      const noteBox = noteEl.getBoundingClientRect();
+      const contentBox = content.getBoundingClientRect();
+      const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      if (overlaps(noteBox, contentBox)) return false;
+      if (houses && overlaps(noteBox, houses.getBoundingClientRect())) return false;
+      return noteBox.bottom <= contentBox.top + 1;
     });
     expect(clear).toBe(true);
     await page.screenshot({ path: `${ART}/catalog-retest-note-${width}.png`, animations: "disabled" });

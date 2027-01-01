@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { useNavigate } from "react-router-dom";
 import { aiApi } from "./api";
 import { AI_BILLING, AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, cleanPrefill, hasSuite, isNotReady, paymentRequired, type AiStatus, type AiUsage, type ToolId } from "./contract";
@@ -61,6 +62,8 @@ export function AiProvider({ children }: { children: ReactNode }) {
     let gone = false;
     setPhase((current) => (current === "ready" || current === "missing" || current === "error" ? current : "loading"));
     setError("");
+    const stopIdle = afterShellBadgeIdle(() => {
+    if (gone) return;
     aiApi
       .status()
       .then((next) => {
@@ -109,13 +112,23 @@ export function AiProvider({ children }: { children: ReactNode }) {
         setError(reason instanceof Error ? reason.message : "Stayblz AI could not be opened.");
         setPhase("error");
       });
+    });
     return () => {
       gone = true;
+      stopIdle();
     };
   }, [tick]);
 
   useEffect(() => {
-    if (!hasSuite(status) || status?.usage) return;
+    if (!hasSuite(status)) return;
+    if (status?.usage && status.usage.features.length) return;
+    if (!((status?.usage?.used ?? 0) > 0)) {
+      if (status?.usage) {
+        setUsage(status.usage);
+        setUsageState("ready");
+      }
+      return;
+    }
     let gone = false;
     setUsageState("loading");
     aiApi
@@ -123,7 +136,17 @@ export function AiProvider({ children }: { children: ReactNode }) {
       .then((next) => {
         if (gone) return;
         if (next && next !== "missing") {
-          setUsage(next);
+          setUsage((current) => ({
+            used: next.used ?? current?.used ?? status?.usage?.used ?? null,
+            included: next.included ?? current?.included ?? status?.usage?.included ?? null,
+            remaining: next.remaining ?? current?.remaining ?? status?.usage?.remaining ?? null,
+            overage: next.overage ?? current?.overage ?? status?.usage?.overage ?? null,
+            cycle: next.cycle || current?.cycle || status?.usage?.cycle || "",
+            features: next.features.length ? next.features : current?.features ?? status?.usage?.features ?? [],
+          }));
+          setUsageState("ready");
+        } else if (status?.usage) {
+          setUsage(status.usage);
           setUsageState("ready");
         } else {
           setUsage(null);

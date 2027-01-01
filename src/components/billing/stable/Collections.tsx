@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../../../api";
+import { useConfirm } from "../../ui/Confirm";
 import { runPaidAction } from "../PaymentMethodRequired";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { money } from "../billingApi";
@@ -7,6 +8,7 @@ import { useLoad } from "../useLoad";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling, type CollectionChase, type CollectionSettings } from "./stableBillingApi";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
+import { invoiceMailError } from "./invoiceEmail";
 
 const BUCKETS = [
   { id: "current", label: "Current" },
@@ -42,6 +44,7 @@ function Toggle({ pressed, label, onClick }: { pressed: boolean; label: string; 
 
 export default function Collections() {
   const billing = useStableBilling();
+  const confirm = useConfirm();
   const flags = useFeatures();
   const board = useLoad(() => billing.collections(), [billing]);
   const [clientId, setClientId] = useState("");
@@ -59,6 +62,7 @@ export default function Collections() {
   const [promiseAmount, setPromiseAmount] = useState("");
   const [note, setNote] = useState("");
   const [taskOn, setTaskOn] = useState("");
+  const [pack, setPack] = useState("");
 
   const paid = usePaidFeature("ai_collections");
   const texting = usePaidFeature("sms");
@@ -71,7 +75,7 @@ export default function Collections() {
     try {
       await work();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Collections is unavailable right now.");
+      setError(invoiceMailError(caught, caught instanceof Error ? caught.message : "Collections is unavailable right now."));
     } finally {
       setBusy("");
     }
@@ -140,6 +144,37 @@ export default function Collections() {
         </div>
       </section>
 
+      {data.earlyWarnings?.length ? (
+        <section className="col-panel gx-glass" aria-labelledby="col-warn">
+          <h3 id="col-warn">Slow-payer warnings</h3>
+          <ul className="col-list">
+            {data.earlyWarnings.map((row) => (
+              <li key={row.clientId}>
+                <div>
+                  <strong>{row.clientName}</strong>
+                  <span className={`col-risk is-${row.risk}`}>{row.risk === "at_risk" ? "At risk" : "Slow"}</span>
+                  <p>{row.reason} {money(row.balanceCents)}</p>
+                </div>
+                <button
+                  type="button"
+                  className="col-go"
+                  disabled={busy === "pack"}
+                  onClick={() =>
+                    void run("pack", async () => {
+                      const evidence = await billing.collectionEvidence(row.clientId);
+                      setPack(`${evidence.clientName}: ${evidence.reason} ${money(evidence.balanceCents)}. ${evidence.invoices.map((invoice) => `${invoice.number || "Invoice"} ${money(invoice.balanceCents)}`).join("; ")}`);
+                    })
+                  }
+                >
+                  Evidence pack
+                </button>
+              </li>
+            ))}
+          </ul>
+          {pack ? <p>{pack}</p> : null}
+        </section>
+      ) : null}
+
       <section className="col-panel gx-glass" aria-labelledby="col-chase">
         <h3 id="col-chase">Who to chase today</h3>
         {data.chase.length === 0 ? (
@@ -200,10 +235,34 @@ export default function Collections() {
             disabled={!draft.trim() || busy === "send"}
             onClick={() => void run("send", async () => {
               setNeedPay(false);
+              const sendChannel = flags.sms ? channel : "email";
+              let address = "";
               try {
-                if (flags.sms && channel === "sms" && !(await texting.ensure())) return;
-                await billing.collectionSend({ clientId: selected.clientId, body: draft, channel: flags.sms ? channel : "email" });
-                setNotice(channel === "sms" && flags.sms ? `Text saved for ${selected.clientName}.` : `Reminder saved for ${selected.clientName}.`);
+                const page = await billing.client(selected.clientId);
+                address = sendChannel === "sms" ? (page.client.phone ?? "").trim() : (page.client.email ?? "").trim();
+              } catch {
+                address = "";
+              }
+              const ok = await confirm({
+                title: sendChannel === "sms" ? `Text ${selected.clientName}?` : `Email ${selected.clientName}?`,
+                message:
+                  sendChannel === "sms"
+                    ? address
+                      ? `This sends a text to ${address}.`
+                      : "This sends a text to the phone on file."
+                    : address
+                      ? `This emails ${address}.`
+                      : "This emails the address on file.",
+                confirmLabel: "Send",
+              });
+              if (!ok) return;
+              try {
+                if (sendChannel === "sms" && !(await texting.ensure())) return;
+                const sent = await billing.collectionSend({ clientId: selected.clientId, body: draft, channel: sendChannel, confirm: true });
+                if (sent.delivered === false || (sent.delivered !== true && sent.sent !== true)) {
+                  throw new Error("That didn't go through. Try again.");
+                }
+                setNotice(sent.deliveryNote || (sendChannel === "sms" ? `Text saved for ${selected.clientName}.` : `Reminder saved for ${selected.clientName}.`));
                 await board.reload();
               } catch (caught) {
                 if (smsBlock(caught) || (caught instanceof ApiError && caught.code === "PAYMENT_METHOD_REQUIRED")) setNeedPay(true);

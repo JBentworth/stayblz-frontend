@@ -4,8 +4,8 @@ export type TabId =
   | "dashboard"
   | "entries"
   | "claim"
-  | "ai"
   | "horses"
+  | "barnHorses"
   | "nominations"
   | "feeds"
   | "market"
@@ -28,19 +28,20 @@ export type TabDestination = {
   admin?: boolean;
   team?: boolean;
   nominations?: boolean;
+  barn?: boolean;
 };
 
 export const TAB_DESTINATIONS: TabDestination[] = [
   { id: "dashboard", to: "/dashboard", label: "Overview", name: "Dashboard" },
   { id: "entries", to: "/stayblz-data", label: "Entries", name: "Entries & Results" },
   { id: "claim", to: "/claim-game", label: "Claim", name: "Claim Game" },
-  { id: "ai", to: "/ai", label: "AI", name: "Stayblz AI" },
   { id: "horses", to: "/account/horses", label: "Horses", name: "My horses" },
+  { id: "barnHorses", to: "/inventory", label: "Barn", name: "Barn horses", barn: true },
   { id: "nominations", to: "/nominations", label: "Stakes", name: "Nominations", nominations: true },
-  { id: "feeds", to: "/community", label: "Feeds", name: "Feeds" },
+  { id: "feeds", to: "/community", label: "Community", name: "Community" },
   { id: "market", to: "/marketplace", label: "Market", name: "Marketplace" },
   { id: "auctions", to: "/auctions", label: "Sales", name: "Auctions & Catalogs" },
-  { id: "chat", to: "/messages", label: "Chat", name: "Stayblz Chat" },
+  { id: "chat", to: "/messages", label: "Chat", name: "Messages" },
   { id: "paddock", to: "/paddock", label: "Paddock", name: "Stayblz Paddock" },
   { id: "billing", to: "/billing", label: "Billing", name: "Billing" },
   { id: "tv", to: "/tv", label: "TV", name: "Stayblz TV" },
@@ -63,11 +64,12 @@ function announceTabs() {
   window.dispatchEvent(new Event(TAB_EVENT));
 }
 
-export function allowedTabs(opts: { admin: boolean; team: boolean; nominations: boolean }) {
+export function allowedTabs(opts: { admin: boolean; team: boolean; nominations: boolean; barn?: boolean }) {
   return TAB_DESTINATIONS.filter((tab) => {
     if (tab.admin && !opts.admin) return false;
     if (tab.team && !opts.team && !opts.admin) return false;
     if (tab.nominations && !opts.nominations) return false;
+    if (tab.barn && !opts.barn) return false;
     return true;
   });
 }

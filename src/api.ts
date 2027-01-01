@@ -1,11 +1,14 @@
-import { netStatus } from "./netStatus";
+import { netStatus, tracksSlowRequest } from "./netStatus";
 import { markPass } from "./passClock";
 import { apiGetCacheKey, clearApiGetCache, releaseApiGet, shareApiGet, shouldCacheGet } from "./apiGetCache";
+import { takePrimedClaimGet } from "./claimGamePrime";
 
 export { clearApiGetCache };
 
 const TOKEN_KEY = "stayblz.token";
 let memoryToken: string | null = null;
+/** Vite fills this in the browser. Node unit tests import this file without Vite, so treat a missing env as local. */
+const viteEnv = import.meta.env as ImportMetaEnv | undefined;
 
 export function getToken(): string | null {
   if (memoryToken) return memoryToken;
@@ -49,9 +52,9 @@ export class ApiError extends Error {
 
 // Production uses the same-origin /api proxy for HttpOnly session cookies.
 // VITE_API_URL only overrides the API host during local development.
-export const API_BASE = import.meta.env.PROD
+export const API_BASE = viteEnv?.PROD
   ? ""
-  : (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
+  : (viteEnv?.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
 
 /** Friendly words for failures. Raw server or browser errors are never shown. What each one means: /status. */
 export const friendly = {
@@ -114,28 +117,120 @@ function timeoutSignal(ms: number, outer?: AbortSignal | null) {
 let refreshPending: Promise<boolean> | null = null;
 /** The server said no to the last renewal (signed out elsewhere, cookie gone): not worth asking again. */
 export let renewRefused = false;
-/**
- * Renews the one-hour sign-in pass from the refresh cookie. One renewal at a time for the whole page;
- * `true` = renewed. Used after a 401 and, ahead of time, by sessionKeeper.ts (so most requests never see a 401).
- */
-export function renewPass(): Promise<boolean> {
-  if (!refreshPending)
-    refreshPending = fetch(`${API_BASE}/api/auth/refresh`, {
+/** A restarting API should not hang the signed-in tab on an unbounded refresh. */
+export const RENEW_TIMEOUT_MS = 9_000;
+/** One short wait before the single retry, so a proxy 502 can clear without logging anyone out. */
+export const RENEW_RETRY_MS = 1_300;
+
+type RenewAttempt = "ok" | "refused" | "transient" | "failed";
+
+function transientRenewStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+async function attemptRenew(): Promise<RenewAttempt> {
+  const limit = timeoutSignal(RENEW_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${API_BASE}/api/auth/refresh`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-    })
-      .then((response) => {
-        if (response.ok) markPass();
-        renewRefused = response.status === 401;
-        return response.ok;
-      })
-      .catch(() => false)
-      .finally(() => {
-        refreshPending = null;
-      });
+      signal: limit.signal,
+    });
+    if (response.ok) {
+      markPass();
+      renewRefused = false;
+      return "ok";
+    }
+    renewRefused = response.status === 401;
+    if (response.status === 401) return "refused";
+    return transientRenewStatus(response.status) ? "transient" : "failed";
+  } catch {
+    // Network drop or the bounded timeout: worth one retry. Do not treat this as a real sign-out.
+    return "transient";
+  } finally {
+    limit.done();
+  }
+}
+
+/**
+ * Renews the one-hour sign-in pass from the refresh cookie. One renewal at a time for the whole page;
+ * `true` = renewed. Used after a 401 and, ahead of time, by sessionKeeper.ts (so most requests never see a 401).
+ * A 502/503/504, timeout, or network error retries once. A real 401 is final (`renewRefused`).
+ */
+export function renewPass(): Promise<boolean> {
+  if (!refreshPending)
+    refreshPending = (async () => {
+      const first = await attemptRenew();
+      if (first === "ok") return true;
+      if (first !== "transient") return false;
+      await pause(RENEW_RETRY_MS);
+      return (await attemptRenew()) === "ok";
+    })().finally(() => {
+      refreshPending = null;
+    });
   return refreshPending;
 }
+/** True when a 503 body says `code: "schema_pending"`. Reads a clone so the real body is still readable. */
+async function schemaPendingBody(res: Response): Promise<boolean> {
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return false;
+    const bag = data as Record<string, unknown>;
+    if (bag.code === "schema_pending") return true;
+    const details = bag.details;
+    return !!details && typeof details === "object" && (details as Record<string, unknown>).code === "schema_pending";
+  } catch {
+    return false;
+  }
+}
+
+const AI_UNAVAILABLE_CODES = new Set([
+  "ai_unavailable",
+  "stayblz_ai_unavailable",
+  "ai_not_configured",
+  "model_unconfigured",
+  "model_key_missing",
+]);
+
+/** A Stayblz AI 503 is a settled workflow answer, not a restarting server. */
+async function aiUnavailableBody(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return false;
+    const bag = data as Record<string, unknown>;
+    const code = String(bag.code ?? "").toLowerCase();
+    if (AI_UNAVAILABLE_CODES.has(code)) return true;
+    const details = bag.details;
+    const nested = details && typeof details === "object" ? String((details as Record<string, unknown>).code ?? "").toLowerCase() : "";
+    return AI_UNAVAILABLE_CODES.has(nested);
+  } catch {
+    return false;
+  }
+}
+
+/** A 503 that is a settled billing answer, not a restarting server. */
+async function payoutBalanceUnavailableBody(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const data: unknown = await res.clone().json();
+    if (!data || typeof data !== "object") return false;
+    const bag = data as Record<string, unknown>;
+    const code = String(bag.code ?? "").toLowerCase();
+    if (code === "payout_balance_unavailable") return true;
+    const details = bag.details;
+    const nested = details && typeof details === "object" ? String((details as Record<string, unknown>).code ?? "").toLowerCase() : "";
+    return nested === "payout_balance_unavailable";
+  } catch {
+    return false;
+  }
+}
+
+async function settledUnavailable(res: Response): Promise<boolean> {
+  return (await schemaPendingBody(res)) || (await aiUnavailableBody(res)) || (await payoutBalanceUnavailableBody(res));
+}
+
 function pause(ms: number, signal?: AbortSignal | null) {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -161,14 +256,16 @@ async function request<T>(
   quietPass = 0,
 ): Promise<T> {
   const token = getToken();
-  // A long-poll waits on the server on purpose: it must never count as "slow" (the "Still working…" notice).
+  // A long-poll waits on the server on purpose: it must never count as "slow" (the "Still loading…" notice).
   // A background call (alerts, unread) is the same: one blip must not raise the connection notice.
   const { longPoll, timeoutMs, background, ...init } = options;
   options = init;
   const quiet = background === true;
-  const settle = longPoll || quiet ? () => undefined : netStatus.track();
-  const again = async () => {
+  const settle = tracksSlowRequest({ longPoll, background }) ? netStatus.track() : () => undefined;
+  const again = async (failed?: Response) => {
     if (!quiet || quietPass > 0) return null;
+    // A 503 `schema_pending` or Stayblz AI unavailable is a settled answer, not a restarting server.
+    if (failed && (await settledUnavailable(failed))) return null;
     await pause(700, options.signal);
     return request<T>(path, { ...options, longPoll, timeoutMs, background: true }, renewed, 1);
   };
@@ -187,6 +284,7 @@ async function request<T>(
       ...options,
       signal: limit.signal,
       credentials: "include",
+      priority: (options as RequestInit & { priority?: RequestPriority }).priority,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -196,13 +294,14 @@ async function request<T>(
   } catch (error) {
     finish();
     if (limit.timedOut()) {
+      if (!quiet) netStatus.noteTimeout();
       try {
         const retried = await again();
         if (retried) return retried;
       } catch (retryError) {
         if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
       }
-      if (!quiet) netStatus.unreachable();
+      // A single request hitting its own time limit is not an unreachable server.
       throw new ApiError(0, friendly.timeout, "timeout");
     }
     // Cancelled on purpose: let callers see the abort as before.
@@ -214,18 +313,18 @@ async function request<T>(
     } catch (retryError) {
       if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
     }
-    if (!quiet) netStatus.unreachable();
+    if (!quiet) netStatus.confirmDown();
     throw new ApiError(0, friendly.network, "network");
   }
   try {
     if ([502, 503, 504].includes(res.status)) {
       try {
-        const retried = await again();
+        const retried = await again(res);
         if (retried) return retried;
       } catch (retryError) {
         if (options.signal?.aborted || (retryError instanceof DOMException && retryError.name === "AbortError")) throw retryError;
       }
-      if (!quiet) netStatus.unreachable();
+      if (!quiet && !(await settledUnavailable(res))) netStatus.confirmDown();
     } else if (!quiet) netStatus.reachable();
     if (
       res.status === 401 &&
@@ -241,6 +340,7 @@ async function request<T>(
       data = await res.json();
     } catch {
       if (limit.timedOut() || options.signal?.aborted) {
+        if (limit.timedOut() && !quiet) netStatus.noteTimeout();
         throw new ApiError(0, friendly.timeout, "timeout");
       }
       // Not our JSON: a proxy page, a sleeping server, or a missing route.
@@ -308,14 +408,16 @@ export async function apiRaw(path: string, init: RequestInit = {}, renewed = fal
     });
   } catch (error) {
     if (init.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
-    netStatus.unreachable();
+    if (!path.startsWith("/api/avatars/lookup")) netStatus.confirmDown();
     throw new ApiError(0, friendly.network, "network");
   }
   if (res.status === 401 && !renewed && !init.signal?.aborted) {
     if (await renewPass()) return apiRaw(path, init, true);
   }
-  if ([502, 503, 504].includes(res.status)) netStatus.unreachable();
-  else netStatus.reachable();
+  const quietLookup = path.startsWith("/api/avatars/lookup");
+  if ([502, 503, 504].includes(res.status)) {
+    if (!quietLookup) netStatus.confirmDown();
+  } else if (!quietLookup) netStatus.reachable();
   if (!res.ok) {
     let details: Record<string, unknown> = {};
     try {
@@ -366,7 +468,7 @@ export async function apiUpload<T>(
       };
     xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText, retryAfter: xhr.getResponseHeader("Retry-After") });
     xhr.onerror = () => {
-      netStatus.unreachable();
+      netStatus.confirmDown();
       reject(new ApiError(0, friendly.network, "network"));
     };
     xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
@@ -375,7 +477,7 @@ export async function apiUpload<T>(
   if (answer.status === 401 && !renewed) {
     if (await renewPass()) return apiUpload<T>(path, body, headers, onProgress, true);
   }
-  if ([502, 503, 504].includes(answer.status)) netStatus.unreachable();
+  if ([502, 503, 504].includes(answer.status)) netStatus.confirmDown();
   else netStatus.reachable();
   let details: Record<string, unknown> = {};
   try {
@@ -445,28 +547,58 @@ export const api = {
   /** `longPoll`: the server holds this request until something changes (not counted as a slow request). */
   get: <T>(
     path: string,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache },
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; longPoll?: boolean; timeoutMs?: number; background?: boolean; cache?: RequestCache; priority?: RequestPriority },
   ) => {
     if (options?.longPoll || options?.cache === "no-store" || options?.cache === "reload" || !shouldCacheGet(path)) {
       return request<T>(path, options);
     }
     const key = apiGetCacheKey(path, options?.headers);
-    const shared = shareApiGet(key, path, (signal) => request<T>(path, { ...options, signal }));
-    return waitForSharedGet(shared.promise, key, options?.signal);
+    // Track at the waiter so a later primary caller still counts if a background widget started the same GET.
+    const shared = shareApiGet(key, path, (signal) => {
+      const primed = takePrimedClaimGet(path);
+      if (!primed) return request<T>(path, { ...options, signal, background: true });
+      return primed.then(
+        (body) => body as T,
+        () => request<T>(path, { ...options, signal, background: true }),
+      );
+    });
+    const foreground = options?.background !== true;
+    const settle = foreground ? netStatus.track() : () => undefined;
+    return waitForSharedGet(shared.promise, key, options?.signal).then(
+      (value) => {
+        settle();
+        if (foreground) netStatus.reachable();
+        return value;
+      },
+      (error) => {
+        settle();
+        if (foreground && error instanceof ApiError && error.code === "timeout") netStatus.noteTimeout();
+        if (
+          foreground &&
+          error instanceof ApiError &&
+          (error.code === "network" || error.code === "server_unavailable")
+        )
+          netStatus.confirmDown();
+        throw error;
+      },
+    );
   },
   /** `timeoutMs`: for the rare request that may run longer than REQUEST_TIMEOUT_MS (big admin imports). */
   post: <T>(
     path: string,
     body?: unknown,
-    options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number },
-  ) =>
-    mutate(() =>
+    options?: { signal?: AbortSignal; headers?: Record<string, string>; timeoutMs?: number; background?: boolean },
+  ) => {
+    const run = () =>
       request<T>(path, {
         method: "POST",
         ...options,
         body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-    ),
+      });
+    // Session checks are not data writes. Clearing GET cache here dropped the 60s Race Entries board.
+    if (path === "/api/auth/session" || path === "/api/auth/refresh") return run();
+    return mutate(run);
+  },
   patch: <T>(
     path: string,
     body: unknown,

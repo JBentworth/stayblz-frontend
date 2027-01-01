@@ -9,6 +9,8 @@ import { validateRealPersonName } from "../../realPersonName";
 import type { User } from "../../types";
 import ProfileNudge from "../account/ProfileNudge";
 import { community } from "../community/api";
+import InviteSheet from "../../invite/InviteSheet";
+import { inviteNativeShareData, memberInviteUrl, trackInviteShared } from "../../invite/memberInvite";
 import { dismissChecklist, loadGrowth, markVisit, type ChecklistStep, type GrowthSnapshot, type VisitItem } from "./growthApi";
 import { AlertsSheet, FollowHorseSheet } from "./OnboardingSheets";
 import {
@@ -21,6 +23,7 @@ import {
   writeOnboardingCollapsed,
 } from "./onboarding";
 import { raceWatch, type WatchHorse } from "./raceWatch";
+import { afterShellIdle } from "../../shellIdle";
 import "./growth.css";
 
 const FALLBACK: ChecklistStep[] = [
@@ -165,7 +168,7 @@ export function SinceLastVisit() {
   );
 }
 
-/** Getting started stays at the top of Overview. Collapse tucks it into a slim bar. */
+/** Getting started stays at the top of Overview until every step is done. Collapse tucks it into a slim bar. */
 export function GettingStarted() {
   const growth = useGrowth();
   const { user } = useAuth();
@@ -196,7 +199,7 @@ export function GettingStarted() {
   });
   const done = steps.filter((step) => step.done).length;
   const total = steps.length;
-  const finished = total > 0 && done === total;
+  const finished = total > 0 && done >= total;
 
   useEffect(() => {
     setLocalDone(user ? readOnboardingDone(user.id) : new Set());
@@ -211,21 +214,26 @@ export function GettingStarted() {
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
-    Promise.all([
-      raceWatch(controller.signal).catch(() => null),
-      community.me().catch(() => null),
-      claimApi.watchlist().catch(() => null),
-    ]).then(([watch, mine, watchlist]) => {
-      if (controller.signal.aborted) return;
-      const list = watch?.horses ?? [];
-      setAnchors({
-        horses: hasOwnedHorse(list) || (mine?.person?.horses ?? 0) > 0,
-        follows: hasFollowedHorse(list),
-        members: (mine?.person?.followingCount ?? 0) > 0,
-        watching: Array.isArray(watchlist) && watchlist.length > 0,
+    const stopIdle = afterShellIdle(() => {
+      Promise.all([
+        raceWatch(controller.signal, false, true).catch(() => null),
+        community.me({ background: true }).catch(() => null),
+        claimApi.watchlist({ background: true }).catch(() => null),
+      ]).then(([watch, mine, watchlist]) => {
+        if (controller.signal.aborted) return;
+        const list = watch?.horses ?? [];
+        setAnchors({
+          horses: hasOwnedHorse(list) || (mine?.person?.horses ?? 0) > 0,
+          follows: hasFollowedHorse(list),
+          members: (mine?.person?.followingCount ?? 0) > 0,
+          watching: Array.isArray(watchlist) && watchlist.length > 0,
+        });
       });
     });
-    return () => controller.abort();
+    return () => {
+      stopIdle();
+      controller.abort();
+    };
   }, [user?.id]);
 
   useEffect(() => {
@@ -294,65 +302,67 @@ export function GettingStarted() {
   const active = steps.find((step) => onboardingAction(step) === sheet);
   return (
     <>
-      <section className={`gd-start gx-glass${collapsed ? " is-collapsed" : ""}`} aria-labelledby="gd-start-title">
-        <header className="gd-start-head">
-          <div className="gd-start-lead">
-            <h2 id="gd-start-title">
-              <span>Getting started</span>
-              <b>{done} of {total} completed</b>
-            </h2>
-            <div
-              className="gd-progress"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-valuenow={done}
-              aria-label={`${done} of ${total} completed`}
-            >
-              <span style={{ width: `${pct}%` }} />
+      {!finished && (
+        <section className={`gd-start gx-glass${collapsed ? " is-collapsed" : ""}`} aria-labelledby="gd-start-title">
+          <header className="gd-start-head">
+            <div className="gd-start-lead">
+              <h2 id="gd-start-title">
+                <span>Getting started</span>
+                <b>{done} of {total} completed</b>
+              </h2>
+              <div
+                className="gd-progress"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={done}
+                aria-label={`${done} of ${total} completed`}
+              >
+                <span style={{ width: `${pct}%` }} />
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            className="gd-start-dismiss"
-            aria-expanded={!collapsed}
-            aria-controls="gd-start-steps"
-            onClick={toggleCollapsed}
-          >
-            {collapsed ? "Expand" : "Minimize"}
-          </button>
-        </header>
-        {!collapsed && (
-          <ol className="gd-start-grid" id="gd-start-steps">
-            {steps.map((step) => {
-              const className = step.done ? "is-done" : undefined;
-              const action = onboardingAction(step);
-              const inner = (
-                <>
-                  <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
-                  <span className="gd-step-copy">
-                    <strong>{step.label}</strong>
-                    {step.hint ? <small>{step.hint}</small> : null}
-                  </span>
-                </>
-              );
-              return (
-                <li key={step.key}>
-                  {action === "follow" || action === "alerts" ? (
-                    <button type="button" className={className} onClick={() => open(step, action)}>
-                      {inner}
-                    </button>
-                  ) : (
-                    <Link className={className} to={step.href || "/account"} onClick={() => visit(step)}>
-                      {inner}
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+            <button
+              type="button"
+              className="gd-start-dismiss"
+              aria-expanded={!collapsed}
+              aria-controls="gd-start-steps"
+              onClick={toggleCollapsed}
+            >
+              {collapsed ? "Expand" : "Minimize"}
+            </button>
+          </header>
+          {!collapsed && (
+            <ol className="gd-start-grid" id="gd-start-steps">
+              {steps.map((step) => {
+                const className = step.done ? "is-done" : undefined;
+                const action = onboardingAction(step);
+                const inner = (
+                  <>
+                    <span className="gd-step-mark" aria-hidden="true">{step.done ? "✓" : ""}</span>
+                    <span className="gd-step-copy">
+                      <strong>{step.label}</strong>
+                      {step.hint ? <small>{step.hint}</small> : null}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={step.key}>
+                    {action === "follow" || action === "alerts" ? (
+                      <button type="button" className={className} onClick={() => open(step, action)}>
+                        {inner}
+                      </button>
+                    ) : (
+                      <Link className={className} to={step.href || "/account"} onClick={() => visit(step)}>
+                        {inner}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
       {finished && !profileAnchored(user) ? <ProfileNudge /> : null}
       {sheet === "follow" && active && (
         <FollowHorseSheet onClose={() => setSheet(null)} onFollowed={() => mark(active.key, "follow", "onboarding_horse_followed")} />
@@ -369,6 +379,7 @@ export function InviteShareCard() {
   const [data, setData] = useState<GrowthSnapshot | null>(null);
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -380,8 +391,9 @@ export function InviteShareCard() {
     return () => controller.abort();
   }, [user?.id]);
 
-  const url = data?.inviteUrl ? (data.inviteUrl.startsWith("http") ? data.inviteUrl : `${window.location.origin}${data.inviteUrl}`) : "";
+  const url = user?.id ? memberInviteUrl(user.id) : "";
   const joined = data?.joined;
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   async function copy() {
     if (!url) return;
@@ -389,6 +401,7 @@ export function InviteShareCard() {
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setNote("Link copied");
+      trackInviteShared("copy");
     } catch {
       setCopied(false);
       setNote("Couldn't copy the link.");
@@ -396,13 +409,15 @@ export function InviteShareCard() {
   }
 
   async function share() {
-    if (!url || !navigator.share) {
+    if (!url) return;
+    if (!canShare) {
       await copy();
       return;
     }
     try {
-      await navigator.share({ title: "Stayblz", text: "Come see the horses I follow on Stayblz.", url });
+      await navigator.share(inviteNativeShareData(url));
       setNote("Shared");
+      trackInviteShared("native");
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       await copy();
@@ -413,15 +428,17 @@ export function InviteShareCard() {
     <section className="gd-card gx-glass" id="gd-invite" aria-labelledby="gd-invite-title">
       <span className="gd-kicker">Invite & share</span>
       <h2 id="gd-invite-title">Invite & Share Stayblz</h2>
-      {url ? <p className="gd-invite-url">{url}</p> : <p>Your personal invite link will show here when it's ready.</p>}
+      {url ? <p className="gd-invite-url">{url}</p> : <p>Sign in to get your personal invite link.</p>}
       <p className="gd-joined">
         {joined == null ? "Joined friends will be counted here." : joined === 1 ? "1 friend has joined" : `${joined} friends have joined`}
       </p>
       <div className="gd-growth-actions">
+        <button type="button" className="gd-btn" disabled={!url} onClick={() => setSheetOpen(true)}>Invite</button>
         <button type="button" className="gd-btn" disabled={!url} onClick={() => void copy()}>{copied ? "Copied" : "Copy link"}</button>
         <button type="button" className="gd-btn gd-btn-ghost" disabled={!url} onClick={() => void share()}>Share</button>
       </div>
       {note && <p role="status">{note}</p>}
+      {sheetOpen && <InviteSheet onClose={() => setSheetOpen(false)} />}
     </section>
   );
 }

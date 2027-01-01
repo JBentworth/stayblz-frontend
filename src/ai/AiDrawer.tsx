@@ -5,7 +5,7 @@ import ExplainPanel from "./explain";
 import ToolPanel from "./ToolPanel";
 import { useAi } from "./context";
 import { AI_INCLUDED_RUNS, AI_OVERAGE, AI_PRICE, hasSuite, toolById } from "./contract";
-import StayblzAiIcon from "./StayblzAiIcon";
+import { AI_UNLOCK } from "./homes";
 import "./ai.css";
 
 export default function AiDrawer() {
@@ -28,7 +28,7 @@ export default function AiDrawer() {
 
   if (!drawer) return null;
   const entitled = hasSuite(ai.status);
-  const onPage = pathname === "/ai";
+  const onPage = pathname === "/ai" || pathname.startsWith("/billing");
   const tool = drawer.kind === "tool" ? drawer.tool : "barn-copilot";
   const prefill = drawer.kind === "tool" ? drawer.prefill : {};
   const onApply = drawer.kind === "tool" ? drawer.onApply : undefined;
@@ -63,7 +63,7 @@ export default function AiDrawer() {
             {onPage ? (
               <p className="ai-copy">Use the agreement on this page to start.</p>
             ) : (
-              <Link className="ai-go" to="/ai" onClick={ai.closeDrawer}>Unlock Stayblz AI</Link>
+              <Link className="ai-go" to={AI_UNLOCK} onClick={ai.closeDrawer}>Unlock Stayblz AI</Link>
             )}
           </section>
         ) : drawer.kind === "explain" ? (
@@ -92,24 +92,4 @@ export default function AiDrawer() {
   );
 }
 
-export function AskStayblz() {
-  const ai = useAi();
-  const { pathname, search } = useLocation();
-  const hidden = /^\/(messages|team-messages)\/[^/]+$/.test(pathname) || /^\/paddock\/[a-z]{4}-[a-z]{4}$/.test(pathname);
-  const briefingOpen = pathname === "/ai" && new URLSearchParams(search).get("tool") === "race-briefing";
-  const chatList = pathname === "/messages" || pathname === "/team-messages" || pathname.startsWith("/auctions/");
-  const compact =
-    chatList ||
-    pathname === "/ai" ||
-    pathname === "/claim-game" ||
-    pathname.startsWith("/claim-game/") ||
-    pathname === "/stayblz-data" ||
-    pathname === "/administration";
-  if (hidden || briefingOpen || ai.drawer || ai.live !== true) return null;
-  return (
-    <button type="button" className={`ai-ask gx-glass${compact ? " is-compact" : ""}`} aria-label="Ask Stayblz AI" onClick={ai.openCopilot}>
-      <StayblzAiIcon size={28} />
-      {compact ? null : "Ask Stayblz AI"}
-    </button>
-  );
-}
+export { AskStayblz } from "./StayblzAiOrb";

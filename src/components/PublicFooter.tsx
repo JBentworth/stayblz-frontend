@@ -24,10 +24,12 @@ export default function PublicFooter() {
           <nav aria-label="Footer navigation">
             <span className="ld-kicker">EXPLORE</span>
             <Link to="/faq">Frequently asked questions</Link>
+            <Link to="/support">Support & contact</Link>
             <Link to="/status">Service status</Link>
             <Link to="/updates">Updates & news</Link>
-            <Link to="/terms">Terms of Use</Link>
+            <Link to="/terms">Terms of Service</Link>
             <Link to="/privacy">Privacy Notice</Link>
+            <Link to="/delete-account">Delete account</Link>
             <Link to={user ? "/dashboard" : "/login"}>{user ? "Your account" : "Log in"}</Link>
             {!user && <Link to="/signup">Create an account</Link>}
           </nav>

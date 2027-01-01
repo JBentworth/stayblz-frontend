@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { CatalogEntry } from "../auction/CatalogEntry";
+import { HorseCover } from "./horseCover";
 import { useAuth } from "../../auth";
 import { isShareablePost } from "../../share/links";
 import { warmFramedCards } from "../../share/warmCard";
@@ -10,6 +11,7 @@ import "../../care/care.css";
 import { useConfirm } from "../ui/Confirm";
 import { isEarningsNote } from "./earningsNote";
 import { displayBreed } from "../../displayBreed";
+import { horseSharePath } from "../../share/horseProfile";
 import { useBackToClose } from "../ui/useBackToClose";
 import AvatarFace from "../account/AvatarFace";
 import {
@@ -31,6 +33,12 @@ import {
   type Surface,
 } from "./api";
 import { HorseShareBlock } from "./HorseShare";
+import ReportButton from "../safety/ReportButton";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { careerView, catalogLinked, catalogPageUrl, honestStatLabels } from "../../horses/careerSummary";
+import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
+import { formatHorsePedigree } from "../../horses/horsePedigree";
+import { displayHorseName } from "../../nominations/horseName";
 import { usDistance } from "../stayblz-data/usDistance";
 import "./community-glass.css";
 import { fmtDateTime, fmtDayOrDate } from "../../appTime";
@@ -91,7 +99,7 @@ const initials = (name: string) =>
 /** Profile picture, or coloured initials; the hue comes from the id so each member keeps the same colour. */
 export function Avatar({ id, name, size = 40 }: { id: string; name: string; size?: number }) {
   let hash = 0;
-  for (const c of id) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  for (const c of id || "") hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
   const hue = hash % 360;
   return (
     <span
@@ -177,35 +185,12 @@ export function FollowButton({
   );
 }
 
-function pedigreeText(value: string | null | undefined) {
-  return (value ?? "").trim();
-}
-
 function Pedigree({ horse, canEdit }: { horse: Horse; canEdit: boolean }) {
-  const sire = pedigreeText(horse.sire);
-  const dam = pedigreeText(horse.dam);
-  const damSire = pedigreeText(horse.damSire);
-  if (!sire && !dam && !damSire && !canEdit) return null;
-  const edit = `/account/horses?edit=${horse.id}`;
-  if (!sire && !dam && !damSire) {
-    return (
-      <div className="cm-pedigree">
-        <Link className="cm-pedigree-add" to={edit}>Add pedigree</Link>
-      </div>
-    );
-  }
-  const row = (label: string, value: string) => (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value ? value : canEdit ? <Link to={edit}>Add</Link> : null}</dd>
-    </div>
-  );
+  if (formatHorsePedigree(horse) || !canEdit) return null;
   return (
-    <dl className="cm-pedigree">
-      {(sire || canEdit) && row("Sire", sire)}
-      {(dam || canEdit) && row("Dam", dam)}
-      {(damSire || canEdit) && row("Dam Sire", damSire)}
-    </dl>
+    <div className="cm-pedigree">
+      <Link className="cm-pedigree-add" to={`/account/horses?edit=${horse.id}`}>Add pedigree</Link>
+    </div>
   );
 }
 
@@ -218,6 +203,7 @@ export type HorseCardTrainer = {
   statusLabel?: string;
   acquired?: string;
   valueLabel?: string;
+  linkedLabel?: string;
 };
 
 export function HorseCard({
@@ -229,6 +215,7 @@ export function HorseCard({
   photoUrl,
   profileTo,
   trainer,
+  eagerPhoto = false,
 }: {
   horse: Horse;
   showOwnerTools?: boolean;
@@ -239,18 +226,29 @@ export function HorseCard({
   photoUrl?: string | null;
   profileTo?: string;
   trainer?: HorseCardTrainer;
+  /** First cards on a page load their cover immediately; later cards stay lazy. */
+  eagerPhoto?: boolean;
 }) {
+  const flags = useFeatures();
+  const careerOn = horseCareerSummaryOn(flags);
+  const career = careerView(horse, careerOn);
+  const labels = honestStatLabels(career);
   const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
   const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
   const canEdit = !!showOwnerTools && !!onEdit;
-  const href = profileTo || `/community/horses/${horse.id}`;
+  const ownerContext = Boolean(profileTo || showOwnerTools);
+  const publicHref = horse.raceData?.name && horse.raceData.code
+    ? horseSharePath(horse.raceData.code, horse.raceData.name, horse.trainer, { breed: horse.breed, sire: horse.sire, dam: horse.dam, damSire: horse.damSire })
+    : `/community/horses/${horse.id}?view=public`;
+  const href = profileTo || (ownerContext ? `/community/horses/${horse.id}` : publicHref);
   const picture = photoUrl || (horse.coverImageId ? horseImageUrl(horse.coverImageId) : "");
+  const shownName = displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear });
   return (
     <article className="cm-horse gx-glass">
-      <Link to={href} className="cm-horse-media" aria-label={`Open ${horse.name}'s profile`}>
+      <Link to={href} className="cm-horse-media" aria-label={`Open ${shownName}'s profile`}>
         {picture ? (
-          <img src={picture} alt="" loading="lazy" />
+          <HorseCover src={picture} eager={eagerPhoto} />
         ) : (
           <span className="cm-horse-placeholder" aria-hidden="true"><Icon.Horse /></span>
         )}
@@ -264,7 +262,7 @@ export function HorseCard({
       </Link>
       <div className="cm-horse-body">
         <div className="cm-horse-title">
-          <h3><Link to={href}>{horse.name}</Link></h3>
+          <h3><Link to={href}>{shownName}</Link></h3>
           {showOwnerTools && (onEdit || onShare) && (
             <span className="cm-horse-tools">
               {onShare && (
@@ -273,13 +271,14 @@ export function HorseCard({
                 </button>
               )}
               {onEdit && (
-                <button type="button" className="cm-icon-btn" onClick={onEdit} aria-label={`Edit ${horse.name}`} title="Edit">
+                <button type="button" className="cm-icon-btn" onClick={onEdit} aria-label={`Edit ${shownName}`} title="Edit">
                   <Icon.Edit />
                 </button>
               )}
             </span>
           )}
         </div>
+        <HorsePedigreeLine horse={horse} />
         <p className="cm-horse-meta">{[displayBreed(horse.breed), sex && sex !== "—" ? sex : "", age, horse.color].filter(Boolean).join(" · ") || "Details not added yet"}</p>
         {trainer && (
           <p className="cm-horse-trainer">
@@ -288,10 +287,11 @@ export function HorseCard({
             {trainer.stable ? <span>{trainer.stable}</span> : null}
             {trainer.acquired ? <span>Acquired {trainer.acquired}</span> : null}
             {trainer.valueLabel ? <span>{trainer.valueLabel}</span> : null}
+            {trainer.linkedLabel ? <span className="cm-tag is-muted">{trainer.linkedLabel}</span> : null}
           </p>
         )}
         <Pedigree horse={horse} canEdit={canEdit} />
-        <CatalogEntry show={horse.catalog} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear }} from="/account/horses" />
+        <CatalogEntry show={catalogLinked(horse.catalog)} href={catalogPageUrl(horse.catalog)} catalogPage={horse.catalogPage} horse={{ name: horse.name, sire: horse.sire, dam: horse.dam, year: horse.foaledYear, horseId: horse.id }} from="/account/horses" />
         {careHref && (
           <Link className="cm-btn cm-horse-care" to={careHref}>Care</Link>
         )}
@@ -311,9 +311,9 @@ export function HorseCard({
         )}
         {!(trainer && !(horse.stats?.starts) && !(horse.stats?.wins) && horse.stats?.earningsCents == null) && (
           <dl className="cm-horse-stats">
-            <div><dt>Starts</dt><dd>{horse.stats?.starts ?? 0}</dd></div>
-            <div><dt>Wins</dt><dd>{horse.stats?.wins ?? 0}</dd></div>
-            <div><dt>Earnings</dt><dd className={horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
+            <div><dt>Starts</dt><dd className={careerOn && career.kind === "unknown" ? "is-pending" : undefined}>{careerOn ? labels.starts : (horse.stats?.starts ?? 0)}</dd></div>
+            <div><dt>Wins</dt><dd>{careerOn ? labels.wins : (horse.stats?.wins ?? 0)}</dd></div>
+            <div><dt>Earnings</dt><dd className={!careerOn && horse.stats?.earningsCents === null ? "is-hidden" : undefined}>{careerOn ? labels.earnings : money(horse.stats?.earningsCents ?? 0, true)}</dd></div>
           </dl>
         )}
       </div>
@@ -499,6 +499,7 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           </span>
         </Link>
         {kind && <span className={`cm-kind is-${p.kind}`}>{kind.icon} {kind.label}</span>}
+        {!p.mine && user && <ReportButton targetType="post" targetId={p.id} />}
         {p.mine && (
           <div className="cm-menu">
             <button type="button" className="cm-icon-btn" aria-label="Post options" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon.More /></button>
@@ -564,10 +565,11 @@ export function PostCard({ post, onChange, onRemoved }: { post: Post; onChange?:
           <p className="cm-muted">This horse isn't available.</p>
         )
       ) : p.horse && (
-        <Link to={`/community/horses/${p.horse.id}`} className="cm-horse-chip">
+        <Link to={`/community/horses/${p.horse.id}?view=public`} className="cm-horse-chip">
           {p.horse.coverImageId ? <img src={horseImageUrl(p.horse.coverImageId)} alt="" /> : <span className="cm-horse-chip-icon"><Icon.Horse /></span>}
           <span>
             <strong>{p.horse.name}</strong>
+            <HorsePedigreeLine horse={p.horse} />
             <small>{[displayBreed(p.horse.breed), STATUS_LABELS[p.horse.status]].filter(Boolean).join(" · ")}</small>
           </span>
           <Icon.Arrow />
@@ -816,7 +818,8 @@ function HorseTagPicker({
                       setOpen(false);
                     }}
                   >
-                    {horse.name}
+                    <strong>{horse.name}</strong>
+                    <HorsePedigreeLine horse={horse} />
                   </button>
                 </li>
               ))}

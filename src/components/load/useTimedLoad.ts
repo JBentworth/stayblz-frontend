@@ -61,7 +61,7 @@ export function runTimed<T>(load: (signal: AbortSignal) => Promise<T>, ms = DATA
  * (this visit, and this browser tab) and reports an error the screen can retry.
  * Retry aborts the previous request and starts a new one.
  */
-export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>, deps: readonly unknown[], timeoutMs = DATA_TIMEOUT_MS) {
+export function useTimedLoad<T>(key: string, load: (signal: AbortSignal, meta: { retry: boolean }) => Promise<T>, deps: readonly unknown[], timeoutMs = DATA_TIMEOUT_MS) {
   const [data, setData] = useState<T | null>(() => (key ? readStored<T>(key) : null));
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(() => !!key && !readStored(key));
@@ -79,10 +79,10 @@ export function useTimedLoad<T>(key: string, load: (signal: AbortSignal) => Prom
     const controller = new AbortController();
     let live = true;
     let settled = false;
-    setLoading(true);
+    setLoading(!held);
     setError("");
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-    loadRef.current(controller.signal)
+    loadRef.current(controller.signal, { retry: attempt > 0 })
       .then((value) => {
         // A finished answer stays, even if the timeout signal fired in the same moment.
         if (!live) return;

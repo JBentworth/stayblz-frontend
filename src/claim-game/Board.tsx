@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { afterShellBadgeIdle } from "../shellIdle";
 import { useSearchParams } from "react-router-dom";
-import { fmtDayOrDate } from "../appTime";
+import { zoneDateInput } from "../appTime";
+import { ApiError } from "../api";
 import { StayblzLoading } from "../components/StartupLoader";
-import { claimApi, isMissingRoute, paymentRequired } from "./api";
-import { isAbortError } from "./cardDisplay";
-import PickCard, { BlackTypeBlock } from "./PickCard";
+import { DATA_TIMEOUT_MS, loadError } from "../components/load/useTimedLoad";
+import { rememberListReturn, useRestoreListScroll } from "../listReturn";
+import { markRouteReady } from "../routeReady";
+import { claimApi, consentRequired, isMissingRoute, paymentRequired } from "./api";
+import { prefetchRaceEntriesBoard, raceEntriesQueryFromSearch } from "./raceEntriesPrefetch";
+import PickCard from "./PickCard";
 import RaceEntries from "./RaceEntries";
-import TrackTrainers from "./TrackTrainers";
+import { OptionalClaimToggle } from "./EntryFilters";
+import type { OptionalClaimFilter } from "./raceEntryRules";
 import ScoutRulesBar from "./ScoutRulesBar";
+// My Targets cards (TargetCard) render the shared HorsePedigreeLine under each horse name.
+import TargetCard from "./TargetCard";
 import {
   attachWatchPicks,
   publishedLabel,
@@ -18,7 +26,19 @@ import {
   type PipelineStatus,
   type WatchItem,
 } from "./parse";
-import { weekLabel, type WeeklyPicks } from "./picks";
+import {
+  PICK_WINDOWS,
+  emptyTodayCopy,
+  emptyTodayFallbackCopy,
+  firstNonEmptyPickWindow,
+  readPickWindow,
+  shouldFallbackTodayToWeek,
+  weekLabel,
+  windowLabel,
+  windowTabLabel,
+  type PickWindow,
+  type WeeklyPicks,
+} from "./picks";
 import {
   DEFAULT_SCOUT_RULES,
   activeRuleChips,
@@ -28,6 +48,8 @@ import {
   matchCountLabel,
   readStoredScoutRules,
   removeScoutRule,
+  ruleLabel,
+  sameScoutRules,
   scoutRulesActive,
   writeStoredScoutRules,
   type RankedPick,
@@ -35,25 +57,6 @@ import {
   type ScoutRuleId,
   type ScoutRules,
 } from "./scoutRules";
-
-const TARGET_STATUSES: { status: PipelineStatus; label: string }[] = [
-  { status: "watching", label: "Watching" },
-  { status: "shortlisted", label: "Targeting" },
-  { status: "claimed", label: "Claimed" },
-  { status: "dismissed", label: "Passed" },
-];
-
-function countdown(entry: ClaimEntry): string {
-  if (!entry.postTime.includes("T")) return "";
-  const at = Date.parse(entry.postTime);
-  if (!Number.isFinite(at)) return "";
-  const minutes = Math.round((at - Date.now()) / 60000);
-  if (minutes < 0) return "Posted";
-  if (minutes < 60) return `${minutes} min to post`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours}h ${minutes % 60}m to post`;
-  return `${Math.floor(hours / 24)}d to post`;
-}
 
 function blankBoard(picks: ClaimEntry[]): ScoutBoard {
   return {
@@ -91,10 +94,21 @@ function boardFromWeekly(weekly: WeeklyPicks, rules: ScoutRules): ScoutBoard {
   );
 }
 
-export default function Board({ onPayment }: { onPayment: (href: string) => void }) {
+function raceDay(entry: ClaimEntry): string {
+  return /^(\d{4}-\d{2}-\d{2})/.exec(entry.raceDate)?.[1] ?? "";
+}
+
+function isPastRace(entry: ClaimEntry, today = zoneDateInput()): boolean {
+  const day = raceDay(entry);
+  return Boolean(day && day < today);
+}
+
+export default function Board({ onPayment, onConsentRequired }: { onPayment: (href: string) => void; onConsentRequired?: () => void }) {
   const [params, setParams] = useSearchParams();
   const rawTab = params.get("tab");
   const tab = rawTab === "targets" || rawTab === "watchlist" ? "targets" : rawTab === "entries" ? "entries" : "picks";
+  const [dayWindow, setDayWindow] = useState<PickWindow>(() => readPickWindow(params.get("window")) || "week");
+  const [pickSort, setPickSort] = useState<"rank" | "date" | "name">("rank");
   const [picks, setPicks] = useState<WeeklyPicks | null>(null);
   const [board, setBoard] = useState<ScoutBoard>(blankBoard([]));
   const [rules, setRules] = useState<ScoutRules>(() => readStoredScoutRules());
@@ -104,17 +118,33 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
   const [watchMissing, setWatchMissing] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [slow, setSlow] = useState(false);
   const [busy, setBusy] = useState("");
   const [rulesBusy, setRulesBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [openNotes, setOpenNotes] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [nearOpen, setNearOpen] = useState(false);
+  const [nearDismissedOnEmpty, setNearDismissedOnEmpty] = useState(false);
+  const [weekFallback, setWeekFallback] = useState(false);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [paintedWindow, setPaintedWindow] = useState<PickWindow | "">("");
+  const [weekPool, setWeekPool] = useState<ClaimEntry[]>([]);
+  const [optionalClaim, setOptionalClaim] = useState<OptionalClaimFilter>("all");
   const picksAbort = useRef<AbortController | null>(null);
+  const dayWindowRef = useRef<PickWindow>(dayWindow);
+  const userChoseWindow = useRef(false);
+  dayWindowRef.current = dayWindow;
+  useRestoreListScroll(tab === "picks" && !loading && board.picks.length > 0);
+
+  function pickSources(): ClaimEntry[] {
+    const extra = [...weekPool, ...(picks?.pool ?? []), ...(picks?.nearMisses ?? []), ...board.nearMisses];
+    return extra.length ? [...board.picks, ...extra] : board.picks;
+  }
 
   function withPicks(list: WatchItem[] | null): WatchItem[] | null {
     if (!list) return list;
-    return attachWatchPicks(list, board.picks);
+    return attachWatchPicks(list, pickSources());
   }
 
   async function reloadWatch() {
@@ -129,42 +159,97 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     }
   }
 
-  async function loadPicks(nextRules: ScoutRules) {
+  async function loadPicks(
+    nextRules: ScoutRules,
+    nextWindow: PickWindow = dayWindow,
+    options: { autoFallback?: boolean; refresh?: boolean } = {},
+  ) {
     picksAbort.current?.abort();
     const controller = new AbortController();
     picksAbort.current = controller;
     setLoading(true);
     setError("");
+    setSlow(false);
+    const slowTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) setSlow(true);
+    }, DATA_TIMEOUT_MS);
     try {
-      const weekly = await claimApi.picks(20, nextRules, controller.signal);
+      // Keep waiting past the old 8s cutoff so a slow but successful picks read can still open the board.
+      let weekly = await claimApi.picks(20, nextRules, controller.signal, nextWindow, { refresh: options.refresh === true });
       if (controller.signal.aborted) return;
+      let resolvedWindow: PickWindow = nextWindow;
+      let fellBack = false;
+      if (weekly && shouldFallbackTodayToWeek(nextWindow, weekly) && weekly.picks.length === 0) {
+        const week = await claimApi.picks(20, nextRules, controller.signal, "week");
+        if (controller.signal.aborted) return;
+        if (week) {
+          weekly = week;
+          fellBack = true;
+        }
+      } else if (weekly && shouldFallbackTodayToWeek(nextWindow, weekly) && weekly.picks.length > 0) {
+        fellBack = true;
+      } else if (options.autoFallback && nextWindow !== "today" && weekly && weekly.picks.length === 0) {
+        const fallbackWindow = firstNonEmptyPickWindow(nextWindow, weekly);
+        if (fallbackWindow) {
+          const alt = await claimApi.picks(20, nextRules, controller.signal, fallbackWindow);
+          if (controller.signal.aborted) return;
+          if (alt) {
+            weekly = alt;
+            resolvedWindow = fallbackWindow;
+            setDayWindow(fallbackWindow);
+            const copy = new URLSearchParams(params);
+            if (fallbackWindow === "today") copy.delete("window");
+            else copy.set("window", fallbackWindow);
+            setParams(copy, { replace: true });
+          }
+        }
+      }
       if (!weekly) {
         setPicks(null);
         setBoard(blankBoard([]));
+        setWeekFallback(false);
+        setPaintedWindow("");
         return;
       }
       setPicks(weekly);
       setBoard(boardFromWeekly(weekly, nextRules));
+      setWeekFallback(fellBack);
+      setPaintedWindow(resolvedWindow);
+      setNearDismissedOnEmpty(false);
+      if (resolvedWindow === "week" || fellBack) setWeekPool(weekly.pool.length ? weekly.pool : weekly.picks);
     } catch (reason: unknown) {
-      if (isAbortError(reason, controller.signal)) return;
+      if (controller.signal.aborted) return;
+      if (consentRequired(reason)) {
+        onConsentRequired?.();
+        return;
+      }
       const href = paymentRequired(reason);
       if (href) {
         onPayment(href);
         return;
       }
-      setError(reason instanceof Error ? reason.message : "This week's picks could not be loaded.");
+      setError(loadError(reason, reason instanceof ApiError && reason.code === "timeout"));
     } finally {
-      if (!controller.signal.aborted) setLoading(false);
+      window.clearTimeout(slowTimer);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setSlow(false);
+      }
     }
   }
 
   useEffect(() => {
     let gone = false;
     const boot = new AbortController();
+    const local = readStoredScoutRules();
+    const firstPicks = loadPicks(local, dayWindowRef.current, { autoFallback: !userChoseWindow.current });
+    void firstPicks.finally(() => {
+      if (!gone) markRouteReady();
+    });
     (async () => {
-      let next = readStoredScoutRules();
+      let next = local;
       try {
-        const remote = await claimApi.preferences();
+        const remote = await claimApi.preferences(boot.signal);
         if (remote) {
           next = remote;
           writeStoredScoutRules(remote);
@@ -175,26 +260,73 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
       if (gone || boot.signal.aborted) return;
       setRules(next);
       setDraft(next);
-      await loadPicks(next);
+      if (!sameScoutRules(next, local)) await loadPicks(next, dayWindowRef.current, { autoFallback: !userChoseWindow.current });
       if (gone || boot.signal.aborted) return;
-      await reloadWatch();
+      await firstPicks;
+      if (gone || boot.signal.aborted) return;
+      if (tab === "targets" || tab === "entries") await reloadWatch();
+      else {
+        afterShellBadgeIdle(() => {
+          if (!gone) void reloadWatch();
+        });
+      }
     })();
     return () => {
       gone = true;
       boot.abort();
       picksAbort.current?.abort();
     };
-  }, [onPayment]);
+  }, [onPayment, onConsentRequired]);
 
   useEffect(() => {
-    setWatch((current) => (current ? attachWatchPicks(current, board.picks) : current));
-  }, [board.picks]);
+    setWatch((current) => (current ? attachWatchPicks(current, pickSources()) : current));
+  }, [board.picks, board.nearMisses, picks, weekPool]);
+
+  useEffect(() => {
+    if (tab !== "targets" && tab !== "entries") return;
+    if (watch !== null || watchMissing) return;
+    void reloadWatch();
+  }, [tab, watch, watchMissing]);
+
+  useEffect(() => {
+    if (tab !== "targets" || weekPool.length) return;
+    let gone = false;
+    void claimApi.picks(20, rules, undefined, "week").then((weekly) => {
+      if (gone || !weekly) return;
+      setWeekPool(weekly.pool.length ? weekly.pool : weekly.picks);
+    }).catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [tab, weekPool.length, rules]);
+
+  useLayoutEffect(() => {
+    void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));
+  }, [params]);
+
+  function warmEntries() {
+    void prefetchRaceEntriesBoard(raceEntriesQueryFromSearch(params));
+  }
 
   function setTab(next: "picks" | "entries" | "targets") {
+    if (next === "entries") warmEntries();
     const copy = new URLSearchParams(params);
     if (next === "picks") copy.delete("tab");
     else copy.set("tab", next);
     setParams(copy, { replace: true });
+  }
+
+  function chooseWindow(next: PickWindow) {
+    if (next === dayWindow && !loading) return;
+    userChoseWindow.current = true;
+    dayWindowRef.current = next;
+    setDayWindow(next);
+    const copy = new URLSearchParams(params);
+    if (next === "today") copy.delete("window");
+    else copy.set("window", next);
+    setParams(copy, { replace: true });
+    setNearDismissedOnEmpty(false);
+    void loadPicks(rules, next, { autoFallback: false });
   }
 
   function applyWatch(saved: WatchItem | null) {
@@ -320,13 +452,39 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
     }
   }
 
-  const rows: RankedPick[] = board.picks;
-  const nearMisses: RankedPick[] = board.nearMisses ?? [];
+  const rows: RankedPick[] = board.picks.filter((entry) => (
+    optionalClaim === "all"
+    || (optionalClaim === "optional" && entry.isOptionalClaiming)
+    || (optionalClaim === "straight" && !entry.isOptionalClaiming)
+  )).slice().sort((left, right) => {
+    if (pickSort === "date") return (left.raceDate || "").localeCompare(right.raceDate || "") || left.horseName.localeCompare(right.horseName);
+    if (pickSort === "name") return left.horseName.localeCompare(right.horseName);
+    return 0;
+  });
+  const nearMisses: RankedPick[] = (board.nearMisses ?? []).filter((entry) => (
+    optionalClaim === "all"
+    || (optionalClaim === "optional" && entry.isOptionalClaiming)
+    || (optionalClaim === "straight" && !entry.isOptionalClaiming)
+  ));
   const rulesOn = scoutRulesActive(rules);
   const ruleChips = activeRuleChips(rules);
   const matchCount = rows.length;
   const updated = picks?.updatedAt ? publishedLabel(picks.updatedAt) : "";
-  const range = weekLabel(picks);
+  const range = weekFallback ? weekLabel(picks) : windowLabel(picks);
+  const windowsOn = Boolean(picks?.windowsSupported);
+  const todayEmpty = windowsOn && dayWindow === "today" && picks?.todayPickCount === 0 && !weekFallback;
+  const showPicks = !loading && paintedWindow === dayWindow;
+  const todayCount = picks?.todayPickCount ?? picks?.windows?.today.pickCount ?? 0;
+  const tomorrowCount = picks?.tomorrowPickCount ?? picks?.windows?.tomorrow.pickCount ?? 0;
+  const weekCount = picks?.weekPickCount ?? picks?.windows?.week.pickCount ?? 0;
+  const optionalFilteredAll = optionalClaim !== "all" && board.picks.length > 0 && rows.length === 0;
+  const relaxRuleId: ScoutRuleId | null = board.mostRestrictiveRule ?? (rulesOn ? ruleChips[0]?.id ?? null : null);
+  const relaxRuleLabel = board.mostRestrictiveLabel || (relaxRuleId ? ruleLabel(relaxRuleId, rules) : "");
+  const closestPicks: RankedPick[] = nearMisses.length
+    ? nearMisses
+    : (rows.length === 0 && optionalClaim !== "all" ? (board.nearMisses ?? []) : []);
+  const showClosestOnEmpty = rows.length === 0 && rulesOn && closestPicks.length > 0;
+  const nearExpanded = showClosestOnEmpty ? !nearDismissedOnEmpty : nearOpen;
 
   function resetRules() {
     const blank = { ...DEFAULT_SCOUT_RULES, sexes: DEFAULT_SCOUT_RULES.sexes.slice() };
@@ -348,7 +506,7 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
         <p className="cg-micro">Claim Game</p>
         <h2>Top 20 Value Picks of the Week</h2>
         <p className="cg-picks-week">
-          {range ? <span>{range}</span> : null}
+          {weekFallback ? <span>{emptyTodayFallbackCopy(picks)}</span> : range ? <span>{range}</span> : null}
           {updated ? <span className="cg-updated">Updated {updated}</span> : null}
         </p>
       </header>
@@ -356,7 +514,15 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "picks"} onClick={() => setTab("picks")}>
           Top 20 Picks
         </button>
-        <button type="button" className="cg-tab" role="tab" aria-selected={tab === "entries"} onClick={() => setTab("entries")}>
+        <button
+          type="button"
+          className="cg-tab"
+          role="tab"
+          aria-selected={tab === "entries"}
+          onPointerDown={warmEntries}
+          onMouseEnter={warmEntries}
+          onClick={() => setTab("entries")}
+        >
           Race Entries
         </button>
         <button type="button" className="cg-tab" role="tab" aria-selected={tab === "targets"} onClick={() => setTab("targets")}>
@@ -364,6 +530,40 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           {watch && watch.length > 0 ? <span className="cg-tab-count">{watch.length}</span> : null}
         </button>
       </div>
+
+      {tab === "picks" && windowsOn ? (
+        <div className="cg-day-toggle" role="tablist" aria-label="Pick day">
+          {PICK_WINDOWS.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              className="cg-day-tab"
+              role="tab"
+              aria-selected={dayWindow === row.id}
+              disabled={loading}
+              onClick={() => chooseWindow(row.id)}
+            >
+              {windowTabLabel(row.id, picks)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === "picks" ? (
+        <OptionalClaimToggle value={optionalClaim} onChange={(next) => { setOptionalClaim(next); setNearDismissedOnEmpty(false); }} />
+      ) : null}
+      {tab === "picks" ? (
+        <div className="cg-entries-bar cg-pick-sort">
+          <label>
+            Sort
+            <select value={pickSort} onChange={(event) => setPickSort(event.target.value as "rank" | "date" | "name")}>
+              <option value="rank">Board rank</option>
+              <option value="date">Race date</option>
+              <option value="name">Horse name</option>
+            </select>
+          </label>
+        </div>
+      ) : null}
 
       {tab === "picks" ? (
         <ScoutRulesBar
@@ -396,87 +596,57 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
           ) : watch && watch.length === 0 ? (
             <p className="cg-copy">No targets yet. Watch &amp; Alert on a pick saves that horse here.</p>
           ) : (
-            <ol className="cg-target-list">
-              {(watch ?? []).map((item) => {
-                const entry = item.entry;
-                const status = TARGET_STATUSES.some((row) => row.status === entry.status) ? entry.status : "watching";
-                const notesOpen = openNotes === item.id;
-                return (
-                  <li key={item.id} className="cg-target gx-glass">
-                    <div className="cg-target-top">
-                      <strong>{item.horseName}</strong>
-                      <span className="cg-status-pill">{TARGET_STATUSES.find((row) => row.status === status)?.label ?? "Watching"}</span>
-                    </div>
-                    <p className="cg-pick-strip">
-                      {[
-                        countdown(entry),
-                        entry.track,
-                        entry.raceNumber ? `Race ${entry.raceNumber}` : "",
-                        entry.raceDate ? fmtDayOrDate(entry.raceDate) : "",
-                        entry.postTimeLocal || entry.postTime,
-                      ].filter(Boolean).join(" · ")}
-                    </p>
-                    <BlackTypeBlock entry={entry} />
-                    {entry.track ? <TrackTrainers track={entry.track} /> : null}
-                    <button
-                      type="button"
-                      className={`cg-watch${item.postTimeAlert ? " is-on" : ""}`}
-                      aria-pressed={item.postTimeAlert}
-                      disabled={busy === item.id}
-                      onClick={() => void onAlert(item, !item.postTimeAlert)}
-                    >
-                      {item.postTimeAlert ? "Alert on · day of and 10 min before post" : "Alert off · day of and 10 min before post"}
-                    </button>
-                    <div className="cg-status-row" role="group" aria-label={`Claim status for ${item.horseName}`}>
-                      {TARGET_STATUSES.map((row) => (
-                        <button
-                          key={row.status}
-                          type="button"
-                          className="cg-status-btn"
-                          aria-pressed={status === row.status}
-                          disabled={busy === item.id}
-                          onClick={() => void onStatus(item, row.status)}
-                        >
-                          {row.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="cg-pick-actions">
-                      <button type="button" className="cg-quiet-link" aria-expanded={notesOpen} onClick={() => setOpenNotes(notesOpen ? "" : item.id)}>
-                        Barn and vet notes
-                      </button>
-                      <button type="button" className="cg-quiet-link" disabled={busy === item.id} onClick={() => void onRemove(item)}>
-                        Remove
-                      </button>
-                    </div>
-                    {notesOpen ? (
-                      <div className="cg-notes">
-                        <label>
-                          Notes
-                          <textarea
-                            value={drafts[item.id] ?? item.notes}
-                            onChange={(event) => setDrafts((prev) => ({ ...prev, [item.id]: event.target.value }))}
-                          />
-                        </label>
-                        <button type="button" className="cg-watch" disabled={busy === item.id} onClick={() => void saveNotes(item)}>
-                          Save notes
-                        </button>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
+            <>
+              <ol className="cg-target-list">
+                {(watch ?? []).filter((item) => !isPastRace(item.entry)).map((item) => (
+                  <TargetCard
+                    key={item.id}
+                    item={item}
+                    busy={busy === item.id}
+                    notesOpen={openNotes === item.id}
+                    notesDraft={drafts[item.id] ?? item.notes}
+                    onAlert={(on) => void onAlert(item, on)}
+                    onStatus={(status) => void onStatus(item, status)}
+                    onToggleNotes={() => setOpenNotes(openNotes === item.id ? "" : item.id)}
+                    onNotesDraft={(value) => setDrafts((prev) => ({ ...prev, [item.id]: value }))}
+                    onSaveNotes={() => void saveNotes(item)}
+                    onRemove={() => void onRemove(item)}
+                  />
+                ))}
+              </ol>
+              {(watch ?? []).some((item) => isPastRace(item.entry)) ? (
+                <details className="cg-past-targets" open={pastOpen} onToggle={(event) => setPastOpen((event.target as HTMLDetailsElement).open)}>
+                  <summary>Past races</summary>
+                  <ol className="cg-target-list">
+                    {(watch ?? []).filter((item) => isPastRace(item.entry)).map((item) => (
+                      <TargetCard
+                        key={item.id}
+                        item={item}
+                        busy={busy === item.id}
+                        notesOpen={openNotes === item.id}
+                        notesDraft={drafts[item.id] ?? item.notes}
+                        onAlert={(on) => void onAlert(item, on)}
+                        onStatus={(status) => void onStatus(item, status)}
+                        onToggleNotes={() => setOpenNotes(openNotes === item.id ? "" : item.id)}
+                        onNotesDraft={(value) => setDrafts((prev) => ({ ...prev, [item.id]: value }))}
+                        onSaveNotes={() => void saveNotes(item)}
+                        onRemove={() => void onRemove(item)}
+                      />
+                    ))}
+                  </ol>
+                </details>
+              ) : null}
+            </>
           )}
         </section>
       ) : tab === "entries" ? (
-        <RaceEntries watch={watch} busy={busy} onWatch={onWatch} onPayment={onPayment} />
-      ) : loading ? (
-        <StayblzLoading label="Loading this week's picks…" />
+        <RaceEntries watch={watch} busy={busy} onWatch={onWatch} onPayment={onPayment} onConsentRequired={onConsentRequired} />
+      ) : loading || !showPicks ? (
+        <StayblzLoading label={slow ? "Still loading this week's picks…" : "Loading this week's picks…"} />
       ) : error ? (
         <section className="cg-empty gx-glass cg-error" role="alert">
           <p className="cg-copy">{error}</p>
-          <button type="button" className="cg-go" onClick={() => void loadPicks(rules)}>Retry</button>
+          <button type="button" className="cg-go" onClick={() => void loadPicks(rules, dayWindow, { refresh: true })}>Retry</button>
         </section>
       ) : (
         <>
@@ -507,22 +677,100 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
 
           {rows.length === 0 ? (
             <section className="cg-empty gx-glass">
-              <h3>{rulesOn ? matchCountLabel(matchCount) : "No picks published yet"}</h3>
-              <p className="cg-copy">
-                {rulesOn
-                  ? "No horse on this week's board matches every Scout Rule. Reset the rules to see the full list."
-                  : picks?.emptyReason || "This week's value picks will appear here once they are published."}
-              </p>
-              {rulesOn ? (
-                <button type="button" className="cg-go" disabled={rulesBusy || loading} onClick={resetRules}>
-                  Reset rules
-                </button>
-              ) : null}
+              {todayEmpty ? (
+                <>
+                  <h3>No claiming picks today</h3>
+                  <p className="cg-copy">{emptyTodayCopy(picks?.nextActiveRacingDate ?? null)}</p>
+                </>
+              ) : optionalFilteredAll ? (
+                <>
+                  <h3>{optionalClaim === "straight" ? "No straight claiming picks here" : "No optional claiming picks here"}</h3>
+                  <p className="cg-copy">
+                    {optionalClaim === "straight" ? "Straight claiming" : "Optional claiming"} filtered out{" "}
+                    {board.picks.length} {board.picks.length === 1 ? "pick" : "picks"} on this board.
+                  </p>
+                </>
+              ) : rulesOn ? (
+                <>
+                  <h3>{matchCountLabel(matchCount)}</h3>
+                  <p className="cg-copy">
+                    {dayWindow === "tomorrow" && (weekCount > 0 || todayCount > 0)
+                      ? "No horse running tomorrow matches every Scout Rule. Jump to an active day or relax a rule below."
+                      : dayWindow === "today" && weekCount > 0
+                        ? "No horse running today matches every Scout Rule. View This Week or relax a rule below."
+                        : "No horse on this week's board matches every Scout Rule. Relax a rule or reset to see the full list."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3>{dayWindow === "tomorrow" ? "No claiming picks tomorrow" : "No picks published yet"}</h3>
+                  <p className="cg-copy">
+                    {dayWindow === "tomorrow" && (weekCount > 0 || todayCount > 0)
+                      ? "No claiming picks are scheduled for tomorrow. Jump to Today or This Week for active picks."
+                      : picks?.emptyReason || "This week's value picks will appear here once they are published."}
+                  </p>
+                </>
+              )}
+              <div className="cg-empty-jumps">
+                {optionalFilteredAll ? (
+                  <button type="button" className="cg-go" onClick={() => setOptionalClaim("all")}>
+                    Show All claiming ({board.picks.length})
+                  </button>
+                ) : null}
+                {windowsOn && dayWindow !== "week" && weekCount > 0 ? (
+                  <button type="button" className={optionalFilteredAll ? "cg-quiet" : "cg-go"} onClick={() => chooseWindow("week")}>
+                    View This Week ({weekCount})
+                  </button>
+                ) : null}
+                {windowsOn && dayWindow !== "today" && todayCount > 0 ? (
+                  <button type="button" className="cg-quiet" onClick={() => chooseWindow("today")}>
+                    View Today ({todayCount})
+                  </button>
+                ) : null}
+                {windowsOn && dayWindow !== "tomorrow" && tomorrowCount > 0 ? (
+                  <button type="button" className={todayEmpty ? "cg-go" : "cg-quiet"} onClick={() => chooseWindow("tomorrow")}>
+                    View Tomorrow ({tomorrowCount})
+                  </button>
+                ) : null}
+                {rulesOn && relaxRuleId && relaxRuleLabel ? (
+                  <button
+                    type="button"
+                    className="cg-quiet"
+                    disabled={rulesBusy || loading}
+                    onClick={() => {
+                      const next = loosenRule(rules, relaxRuleId);
+                      setDraft(next);
+                      setNearOpen(false);
+                      void commitRules(next);
+                    }}
+                  >
+                    Relax &lsquo;{relaxRuleLabel}&rsquo;
+                  </button>
+                ) : null}
+                {rulesOn ? (
+                  <button
+                    type="button"
+                    className={optionalFilteredAll || (windowsOn && (weekCount > 0 || todayCount > 0 || tomorrowCount > 0)) ? "cg-quiet" : "cg-go"}
+                    disabled={rulesBusy || loading}
+                    onClick={resetRules}
+                  >
+                    Reset rules
+                  </button>
+                ) : null}
+              </div>
             </section>
           ) : (
-            <ol className="cg-pick-list">
+            <ol
+              className="cg-pick-list"
+              onClickCapture={(event) => {
+                const link = (event.target as HTMLElement | null)?.closest("a");
+                if (!link) return;
+                const item = link.closest("li");
+                rememberListReturn(item?.id ?? "");
+              }}
+            >
               {rows.map((entry, index) => (
-                <li key={entry.id}>
+                <li key={entry.id} id={`cg-pick-${entry.id}`}>
                   <PickCard
                     entry={entry}
                     rank={entry.standoutRank ?? index + 1}
@@ -537,21 +785,37 @@ export default function Board({ onPayment }: { onPayment: (href: string) => void
             </ol>
           )}
 
-          {rulesOn && nearMisses.length ? (
-            <section className="cg-near-misses">
-              <button
-                type="button"
-                className="cg-near-toggle"
-                aria-expanded={nearOpen}
-                onClick={() => setNearOpen((open) => !open)}
-              >
-                {nearOpen
-                  ? `Hide ${nearMisses.length} near miss${nearMisses.length === 1 ? "" : "es"}`
-                  : `Show ${nearMisses.length} near miss${nearMisses.length === 1 ? "" : "es"}`}
-              </button>
-              {nearOpen ? (
+          {rulesOn && closestPicks.length ? (
+            <section className="cg-near-misses" aria-label={showClosestOnEmpty ? "Closest picks outside your Scout Rules" : "Near misses"}>
+              {showClosestOnEmpty ? (
+                <div className="cg-closest-head">
+                  <h3 className="cg-closest-title">Closest picks (outside your Scout Rules)</h3>
+                  <button
+                    type="button"
+                    className="cg-near-toggle"
+                    aria-expanded={nearExpanded}
+                    onClick={() => setNearDismissedOnEmpty((dismissed) => !dismissed)}
+                  >
+                    {nearExpanded
+                      ? `Hide ${closestPicks.length} near miss${closestPicks.length === 1 ? "" : "es"}`
+                      : `Show ${closestPicks.length} near miss${closestPicks.length === 1 ? "" : "es"}`}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="cg-near-toggle"
+                  aria-expanded={nearExpanded}
+                  onClick={() => setNearOpen((open) => !open)}
+                >
+                  {nearExpanded
+                    ? `Hide ${closestPicks.length} near miss${closestPicks.length === 1 ? "" : "es"}`
+                    : `Show ${closestPicks.length} near miss${closestPicks.length === 1 ? "" : "es"}`}
+                </button>
+              )}
+              {nearExpanded ? (
                 <ol className="cg-pick-list cg-near-list">
-                  {nearMisses.map((entry, index) => (
+                  {closestPicks.map((entry, index) => (
                     <li key={entry.id}>
                       <PickCard
                         entry={entry}

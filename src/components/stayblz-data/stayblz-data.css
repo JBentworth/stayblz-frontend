@@ -71,6 +71,20 @@
 .sd-horse-head .horse-portrait { flex: none; border-radius: 14px; }
 .sd-muted { margin: 0; color: var(--gx-muted); font-size: 0.86rem; }
 
+.sd-rate-cards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sd-rate-card { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--gx-border); border-radius: 16px; background: var(--gx-field); min-width: 0; }
+.sd-rate-name { margin: 0; font-weight: 750; overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.sd-rate-figures { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; color: var(--gx-muted); font-size: 0.84rem; }
+.sd-rate-figures span { white-space: nowrap; }
+.sd-rate-table { display: none; }
+.sd-rate-table .sd-table th,
+.sd-rate-table .sd-table td { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+.sd-rate-table .sd-table th,
+.sd-rate-table .sd-table td:not(:first-child) { white-space: nowrap; }
+@media (min-width: 768px) {
+  .sd-rate-cards { display: none; }
+  .sd-rate-table { display: block; }
+}
 .sd-table-wrap { overflow-x: auto; border: 1px solid var(--gx-border); border-radius: 12px; }
 .sd-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 .sd-table th, .sd-table td { padding: 8px 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--gx-border); }
@@ -101,8 +115,8 @@
 .sd-ff-toolbar .cm-seg { min-width: 0; }
 .sd-ff-grid { align-items: start; }
 @media (max-width: 900px) {
-  .sd-ff-grid,
-  .sd-results { padding-right: 64px; }
+  /* Track cards and Results use the same 12px shell inset as the rest of the phone layout.
+     The Stayblz AI orb sits over the corner, so the old 64px right gutter is gone. */
   .sd-ff-race-panel { padding-right: 0; padding-bottom: 88px; }
 }
 .cm.sd { padding-bottom: calc(var(--gx-tabbar-space, 0px) + 220px + env(safe-area-inset-bottom, 0px)); }
@@ -247,8 +261,9 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-ff-rname { overflow-wrap: anywhere; }
 .sd-ff-rmain small { overflow-wrap: anywhere; }
 .sd-ff-rmain small { font-size: 0.74rem; font-weight: 550; color: var(--gx-muted); }
-.sd-ff-rmain .sd-money { margin-top: 2px; gap: 4px; flex-wrap: nowrap; }
+.sd-ff-rmain .sd-money { margin-top: 2px; gap: 4px; flex-wrap: wrap; }
 .sd-ff-rmain .sd-money-pill { padding: 1px 7px; font-size: 0.68rem; }
+.sd-ff-rmain > .sd-sex-pill { align-self: flex-start; margin-top: 2px; padding: 1px 7px; font-size: 0.68rem; }
 .sd-ff-go { display: inline-flex; color: var(--gx-muted); }
 @media (max-width: 767px) {
   .sd-ff-race-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 72px; }
@@ -261,7 +276,7 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
     overflow-wrap: normal;
   }
   .sd-ff-rmain small.sd-num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sd-ff-rmain .sd-money { margin-top: 4px; max-width: 100%; }
+  .sd-ff-rmain .sd-money { margin-top: 4px; max-width: 100%; flex-wrap: wrap; }
   .sd-ff-race-actions { flex-direction: row; align-items: center; justify-content: flex-end; gap: 0; }
   .sd-ff-race .ai-launch.is-brief.is-row {
     position: relative;
@@ -324,6 +339,8 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-eq { min-width: 0; border: 1px solid var(--gx-border-strong, var(--gx-line)); border-radius: 14px; overflow: hidden; background: var(--gx-surface-solid, #fff); }
 .sd-eq-head, .sd-eq-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 46px; gap: 8px; align-items: start; min-width: 0; padding: 6px 8px; border-bottom: 1px solid var(--gx-border-strong, var(--gx-line)); }
 .sd-eq-row:last-child { border-bottom: 0; }
+/* SB-115: no runner has a morning line, so the M/L column is dropped and the horse column takes its space. */
+.sd-eq.is-no-ml .sd-eq-head, .sd-eq.is-no-ml .sd-eq-row { grid-template-columns: 32px minmax(0, 1fr); }
 .sd-eq-row:nth-child(even) { background: color-mix(in srgb, var(--gx-text) 6%, var(--gx-surface-solid, #fff)); }
 .sd-eq-row:nth-child(odd) { background: color-mix(in srgb, var(--gx-accent-2) 8%, var(--gx-surface-solid, #fff)); }
 .sd-eq-head { align-items: center; color: var(--gx-text-2); font-size: 0.62rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; background: color-mix(in srgb, var(--gx-text) 8%, var(--gx-surface-solid, #fff)); }
@@ -389,6 +406,18 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-money.is-head .sd-money-pill { padding: 4px 10px; font-size: 0.84rem; }
 .sd-money.is-head .sd-money-k { font-size: 0.62rem; }
 .sd-money-pill.is-tag { margin-top: 4px; padding: 1px 7px; font-size: 0.68rem; background: var(--gx-field); }
+.sd-sex-pill.is-female {
+  border-color: color-mix(in srgb, #c45b7a 38%, var(--gx-border));
+  background: color-mix(in srgb, #c45b7a 14%, var(--gx-field));
+  color: color-mix(in srgb, #8d3454 72%, var(--gx-text));
+}
+html[data-theme="dark"] .sd-sex-pill.is-female,
+.gx-shell[data-theme="dark"] .sd-sex-pill.is-female,
+.gx-layer[data-theme="dark"] .sd-sex-pill.is-female {
+  border-color: color-mix(in srgb, #e8a0b5 36%, var(--gx-border));
+  background: color-mix(in srgb, #c45b7a 22%, var(--gx-field));
+  color: color-mix(in srgb, #f3c5d2 78%, var(--gx-text));
+}
 .sd-table td .sd-money-pill.is-tag { display: inline-flex; vertical-align: middle; }
 .gd .ov-record-name { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; max-width: 100%; min-height: 44px; color: var(--gx-text); font-size: 0.88rem; text-decoration: none; }
 .gd .ov-record-name:hover { text-decoration: none; }
@@ -404,7 +433,7 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-card.sd-ff-row { gap: 4px; }
 .sd-entry-matches { display: grid; gap: 8px; margin: 0 0 12px; padding-bottom: 24px; }
 @media (max-width: 900px) {
-  .sd-entry-matches { padding-right: 72px; padding-bottom: 96px; }
+  .sd-entry-matches { padding-bottom: 96px; }
 }
 .sd-entry-row .sd-facts { white-space: normal; }
 .sd-card.sd-entry-row {
@@ -679,12 +708,15 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
 .sd-older-head p { margin: 2px 0 0; font-size: 0.82rem; color: var(--gx-muted, var(--muted)); }
 .sd-older-card .sd-track { color: var(--gx-warn, var(--gold)); }
 
-/* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page. */
+/* Entries & Results: slate ink and the teal-to-blue gradient. No flat green on this page.
+   overflow stays visible so the sticky page title can pin under the header; the glow is
+   kept inside the hero so it cannot widen the page by ~100px on a phone. */
 .cm.sd .cm-hero { overflow: visible; }
-/* The hero glow sits 100px past the card. With overflow visible it widened Results by 87px at 390px. */
 .cm.sd .cm-hero::after {
   right: 0;
-  width: min(380px, 100%);
+  top: -80px;
+  width: min(280px, 78%);
+  height: min(280px, 78%);
 }
 .cm.sd .cm-hero h1 {
   position: sticky;
@@ -811,3 +843,105 @@ html.has-corner-note .cm.sd { padding-bottom: calc(var(--corner-cover, 180px) + 
   white-space: nowrap;
 }
 .sd-ff-day-count::before { content: "·"; margin-right: 10px; font-weight: 500; }
+
+/* SB-090: Race Detail → Predictions. The shared table lets every cell break anywhere (overflow-wrap: anywhere), so on a
+   phone RANK stacked letter by letter, horse names split mid-word and "22%" dropped its % onto a second line. */
+.sd-pred { container-type: inline-size; min-width: 0; }
+.sd-pred-table th { white-space: nowrap; overflow-wrap: normal; }
+.sd-pred-table td.sd-pred-rank { white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.sd-pred-table td.sd-pred-runner,
+.sd-pred-table td.sd-pred-runner .sd-runner,
+.sd-pred-table td.sd-pred-runner strong { overflow-wrap: normal; word-break: normal; }
+.sd-pred .sd-ff-bar { white-space: nowrap; }
+.sd-pred .sd-ff-bar-track { flex: none; }
+.sd-pred-prob { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.sd-pred-prob-label { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gx-muted); }
+.sd-pred-cards { display: none; }
+@container (max-width: 639px) {
+  .sd-pred-table { display: none; }
+  .sd-pred-cards {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--gx-border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .sd-pred-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; border-bottom: 1px solid var(--gx-border); }
+  .sd-pred-card:last-child { border-bottom: 0; }
+  .sd-pred-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .sd-pred-card .sd-pred-rank { flex: none; min-width: 1.25em; text-align: center; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sd-pred-card .gx-towel { flex: none; }
+  .sd-pred-card .sd-pred-runner { flex: 1 1 auto; min-width: 0; font-weight: 750; overflow-wrap: normal; word-break: normal; }
+  .sd-pred-card .sd-pred-runner .sd-runner,
+  .sd-pred-card .sd-pred-runner strong { overflow-wrap: normal; word-break: normal; text-align: left; }
+  .sd-pred-card-probs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-left: calc(1.25em + 10px); }
+  .sd-pred-card .sd-pred-prob { display: flex; }
+  .sd-pred-card .sd-pred-prob .sd-ff-bar { display: flex; flex: 1 1 auto; min-width: 0; gap: 6px; }
+  .sd-pred-card .sd-pred-prob .sd-ff-bar-track { flex: 1 1 24px; width: auto; min-width: 18px; max-width: 72px; }
+  /* Percentages share one right edge per column, so 9.0% lines up under 22%. */
+  .sd-pred-card .sd-pred-prob .sd-ff-bar { justify-content: flex-start; }
+  .sd-pred-card .sd-pred-prob .sd-ff-bar-track { margin-right: auto; }
+}
+
+/* SB-089: previous / next race in the Race Detail modal, at the left of the sticky close bar. */
+/* Its own row above the race header (no overlap with the title), pinned while the modal scrolls. */
+.modal-close-bar.has-toolbar {
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  margin-bottom: 0;
+  padding: 10px 10px 6px;
+  background: var(--gx-surface-solid, #ffffff);
+}
+.sd-race-nav {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: calc(100% - 52px);
+  padding: 3px;
+  border-radius: 14px;
+  border: 1px solid var(--gx-border-strong, rgba(15, 23, 42, 0.18));
+  background: var(--gx-surface-solid, #ffffff);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+}
+.sd-race-nav-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--gx-text, #0b1324);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sd-race-nav-btn:hover:not(:disabled) { background: var(--gx-field-strong, #f4f6f8); }
+.sd-race-nav-btn:disabled { opacity: 0.38; cursor: default; }
+.sd-race-nav-pos {
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gx-text-2, var(--gx-muted));
+  white-space: nowrap;
+  text-align: center;
+}
+@media (max-width: 400px) {
+  .sd-race-nav-btn { padding: 0 9px; }
+  .sd-race-nav-pos { font-size: 0.74rem; padding: 0 2px; }
+}

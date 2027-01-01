@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useConfirm } from "../ui/Confirm";
 import {
   SEX_LABELS,
@@ -31,6 +32,8 @@ import { horseFieldDomId } from "./horseField";
 import FoalingStatePicker from "./FoalingStatePicker";
 import { foalingStateLabel } from "./foalingStates";
 import PublicFactsFill from "../../horses/PublicFactsFill";
+import { careerView, honestStatLabels } from "../../horses/careerSummary";
+import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import HorseAiFill from "../../horses/HorseAiFill";
 import { FindHorseButton, PublicLookupNotice } from "../../horses/PublicLookupNotice";
 import { foalingStateCode, sexCode, yearFrom, type PublicProfile } from "../../horses/publicProfile";
@@ -63,6 +66,7 @@ const blankHorse: HorseInput = {
   coverDate: "",
   description: "",
   visibility: "inherit",
+  registrationNumber: "",
 };
 const toInput = (h: HorseDetail): HorseInput => ({
   name: h.name,
@@ -81,13 +85,17 @@ const toInput = (h: HorseDetail): HorseInput => ({
   coverDate: h.coverDate || "",
   description: h.description,
   visibility: h.visibility ?? "inherit",
+  registrationNumber: h.registrationNumber ?? "",
 });
 const same = (a: HorseInput, b: HorseInput) => (Object.keys(a) as (keyof HorseInput)[]).every((k) => a[k] === b[k]);
 
 /** An API that has not shipped damSire yet must not receive the field on an empty save. */
 function pedigreeBody(input: HorseInput, damSireKnown: boolean): HorseInput {
-  if (damSireKnown || (input.damSire ?? "").trim()) return input;
-  const { damSire: _omit, ...rest } = input;
+  const next = { ...input };
+  // Community horse save does not store registrationNumber yet; keep it on the form only.
+  delete next.registrationNumber;
+  if (damSireKnown || (next.damSire ?? "").trim()) return next;
+  const { damSire: _omit, ...rest } = next;
   return rest;
 }
 
@@ -118,6 +126,8 @@ export default function HorseEditor({
   onRemoved: (id: string) => void;
 }) {
   const confirm = useConfirm();
+  const flags = useFeatures();
+  const careerOn = horseCareerSummaryOn(flags);
   const [id, setId] = useState(horseId);
   const [horse, setHorse] = useState<HorseDetail | null>(null);
   const [tab, setTab] = useState<Tab>(horseId ? startTab : "details");
@@ -213,7 +223,7 @@ export default function HorseEditor({
   const steps: { key: Tab; n: string; label: string; short: string; icon: ReactNode; meta?: string }[] = [
     { key: "details", n: "01", label: "Details", short: "Details", icon: <Icon.Edit /> },
     { key: "photos", n: "02", label: "Photos", short: "Photos", icon: <Icon.Photo />, meta: horse ? `${horse.images.length}/12` : undefined },
-    { key: "records", n: "03", label: "Race records", short: "Races", icon: <Icon.Flag />, meta: horse ? String(horse.records.length) : undefined },
+    { key: "records", n: "03", label: "Race records", short: "Races", icon: <Icon.Flag />, meta: horse ? String(Math.max(horse.records.filter((race) => !race.earningsSummary).length, horse.stats?.starts ?? 0)) : undefined },
     {
       key: "owners",
       n: "04",
@@ -225,8 +235,8 @@ export default function HorseEditor({
   ];
   const cover = horse?.coverImageId ? horseImageUrl(horse.coverImageId) : null;
 
-  return (
-    <div className="cm-sheet-wrap">
+  return createPortal(
+    <div className="cm-sheet-wrap gx-layer">
       <button type="button" className="cm-scrim" tabIndex={-1} aria-label="Close" onClick={() => void requestClose()} />
       <section className="cm-sheet cm-editor gx-glass" role="dialog" aria-modal="true" aria-labelledby="cm-editor-title">
         <span className="cm-sheet-grip" aria-hidden="true" />
@@ -244,9 +254,9 @@ export default function HorseEditor({
             {horse ? (
               <div className="cm-ed-meta">
                 <StatusBadge status={horse.status} />
-                <span>{horse.stats?.starts ?? 0} starts</span>
-                <span>{horse.stats?.wins ?? 0} wins</span>
-                <span className="is-money">{money(horse.stats?.earningsCents ?? 0)}</span>
+                <span>{careerOn ? honestStatLabels(careerView(horse, true)).starts : `${horse.stats?.starts ?? 0} starts`}</span>
+                <span>{careerOn ? `${honestStatLabels(careerView(horse, true)).wins} wins` : `${horse.stats?.wins ?? 0} wins`}</span>
+                <span className="is-money">{careerOn ? honestStatLabels(careerView(horse, true)).earnings : money(horse.stats?.earningsCents ?? 0)}</span>
               </div>
             ) : (
               !id && <p className="cm-ed-sub">Start with the basics. Photos and race records come next.</p>
@@ -321,7 +331,8 @@ export default function HorseEditor({
           )}
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -535,6 +546,7 @@ function DetailsForm({
           setSaved(false);
           setSent(false);
         }}
+        onMatched={() => lookup.dismissQuietNote()}
       />
       {horse?.mine ? (
         <PublicFactsFill
@@ -574,6 +586,16 @@ function DetailsForm({
             </div>
             {isNew ? <PublicLookupNotice busy={lookup.busy} note={lookup.note} found={lookup.found} onUndo={lookup.undo} /> : null}
           </div>
+          <label className={`cm-field${focusField === "registrationNumber" || focusField === "registration" ? " is-target" : ""}`}>
+            <span>Registration Number</span>
+            <input
+              id="horse-field-registrationNumber"
+              value={f.registrationNumber ?? ""}
+              maxLength={40}
+              onChange={(e) => set("registrationNumber", e.target.value)}
+              placeholder="e.g. 4847210"
+            />
+          </label>
           <label className={`cm-field${focusField === "breed" ? " is-target" : ""}`}>
             <span>Breed</span>
             <input id="horse-field-breed" value={f.breed} maxLength={60} list="cm-breeds" disabled={breedLocked} onChange={(e) => set("breed", e.target.value)} placeholder="Thoroughbred" />
@@ -950,14 +972,17 @@ function RecordsPanel({ horse, onChange }: { horse: HorseDetail; onChange: (h: H
   }
 
   const s = horse.stats;
+  const careerOn = horseCareerSummaryOn();
+  const labels = honestStatLabels(careerView(horse, careerOn));
+  const figures = careerView(horse, careerOn).figures;
   return (
     <div className="cm-ed-panel">
       <dl className="cm-ed-stats">
-        <div><dt>Starts</dt><dd>{s.starts}</dd></div>
-        <div><dt>1st</dt><dd className="is-gold">{s.wins}</dd></div>
-        <div><dt>2nd</dt><dd>{s.places}</dd></div>
-        <div><dt>3rd</dt><dd>{s.shows}</dd></div>
-        <div className="is-wide"><dt>Earnings</dt><dd className="is-money">{money(s.earningsCents)}</dd></div>
+        <div><dt>Starts</dt><dd>{careerOn ? labels.starts : s.starts}</dd></div>
+        <div><dt>1st</dt><dd className="is-gold">{careerOn ? (figures.wins ?? "—") : s.wins}</dd></div>
+        <div><dt>2nd</dt><dd>{careerOn ? (figures.seconds ?? "—") : s.places}</dd></div>
+        <div><dt>3rd</dt><dd>{careerOn ? (figures.thirds ?? "—") : s.shows}</dd></div>
+        <div className="is-wide"><dt>Earnings</dt><dd className="is-money">{careerOn ? labels.earnings : money(s.earningsCents)}</dd></div>
       </dl>
       {error && <p className="cm-error" role="alert">{error}</p>}
       {notice && <p className="cm-muted cm-ed-locked" role="status">{notice}</p>}

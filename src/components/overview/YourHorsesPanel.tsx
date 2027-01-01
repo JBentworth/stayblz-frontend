@@ -8,6 +8,7 @@ import type { RaceWhere } from "../stayblz-data/formfavApi";
 import { dateLabel } from "../racing/format";
 import { RACE_HORSES_PATH, todayIso } from "../virtual/api";
 import { finishOf, ordinal, shiftIso, useRaceWatch, watchHref, type WatchHorse, type WatchList } from "./raceWatch";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 type Filter = "all" | "entered" | "tracked" | "mine";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -51,6 +52,7 @@ export default function YourHorsesPanel({
     }
   });
   const all = data?.horses ?? [];
+  const mineCount = all.filter(isMine).length;
   const matches = (h: WatchHorse) =>
     !query ||
     [h.name, h.race?.nextEntry?.track, h.race?.lastStart?.track, h.race?.trainer, ...h.lists.map(listLabel)].some((v) =>
@@ -96,7 +98,11 @@ export default function YourHorsesPanel({
       <LoadNotice loading={loading} error={error} hasData loadingText="Loading your horses…" onRetry={retry} />
       <div className="gd-yh-headbar">
         <p className="gd-yh-count">
-          <strong>{all.length.toLocaleString("en-US")}</strong> {all.length === 1 ? "horse" : "horses"}
+          <strong>{all.length.toLocaleString("en-US")}</strong> racing {all.length === 1 ? "horse" : "horses"}
+          {" · "}
+          <Link to="/account/horses">
+            {mineCount.toLocaleString("en-US")} of your {mineCount === 1 ? "horse" : "horses"}
+          </Link>
           {shown.length > VISIBLE_CAP ? ` · showing ${VISIBLE_CAP}` : ""}
         </p>
         <Link to="/my-racing?tab=virtual">View all</Link>
@@ -157,6 +163,7 @@ export default function YourHorsesPanel({
                     <Link className="gd-yh-name" to={watchHref(h)}>
                       {h.name}
                     </Link>
+                    <HorsePedigreeLine horse={h} />
                     <button type="button" className="gd-yh-share" aria-label={`Share ${h.name}`} onClick={() => setShare(h)}>
                       <ShareGlyph />
                     </button>

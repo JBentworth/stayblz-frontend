@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import {
   useWorkspace,
   useStableApi,
@@ -7,10 +8,28 @@ import {
   type Teammate,
 } from "../workspace";
 import StableExitDialog from "../components/StableExitDialog";
+import AvatarFace from "../components/account/AvatarFace";
 import { useConfirm } from "../components/ui/Confirm";
 import "../components/stable-glass.css";
 import { fmtDate } from "../appTime";
+
+const ROLE_LABEL: Record<Stable["role"], string> = {
+  owner: "Owner",
+  manager: "Manager",
+  member: "Member",
+};
+const initialsOf = (name?: string) =>
+  (name ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.charAt(0))
+    .join("")
+    .toUpperCase() || "?";
+const memberEmail = (member: Teammate) =>
+  typeof member.email === "string" && member.email.trim() ? member.email.trim() : "";
 export default function Stables() {
+  const { user } = useAuth();
   const {
     active,
     stables,
@@ -19,6 +38,8 @@ export default function Stables() {
     reload,
     select,
   } = useWorkspace();
+  const stableId = active?.id ?? stables[0]?.id ?? "";
+  const stableRole = active?.role ?? stables[0]?.role;
   const stableApi = useStableApi();
   const confirm = useConfirm();
   const activeId = useRef(active?.id);
@@ -42,7 +63,7 @@ export default function Stables() {
   // when the active stable changes: here that change is the result.
   const [leaving, setLeaving] = useState<Stable | null>(null);
   const [leftNotice, setLeftNotice] = useState("");
-  const canManage = active?.role === "owner" || active?.role === "manager";
+  const canManage = stableRole === "owner" || stableRole === "manager";
   useEffect(() => {
     if (location.hash.includes("invite="))
       history.replaceState(null, "", location.pathname + location.search);
@@ -56,21 +77,23 @@ export default function Stables() {
   useEffect(() => {
     setMembers([]);
     setInvites([]);
-    if (!active) return;
+    if (!stableId) return;
     const controller = new AbortController();
+    const headers = { "X-Stayblz-Stable": stableId };
     void Promise.all([
-      stableApi
+      api
         .get<{ members: Teammate[] }>("/api/workspaces/members", {
           signal: controller.signal,
+          headers,
         })
         .then((d) => {
           if (!controller.signal.aborted) setMembers(Array.isArray(d.members) ? d.members : []);
         }),
       canManage
-        ? stableApi
+        ? api
             .get<{ invitations: typeof invites }>(
               "/api/workspaces/invitations",
-              { signal: controller.signal },
+              { signal: controller.signal, headers },
             )
             .then((d) => {
               if (!controller.signal.aborted) setInvites(Array.isArray(d.invitations) ? d.invitations : []);
@@ -85,7 +108,7 @@ export default function Stables() {
         );
     });
     return () => controller.abort();
-  }, [active?.id, active?.role, stableApi, version]);
+  }, [stableId, stableRole, version]);
   async function run(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -268,13 +291,23 @@ export default function Stables() {
             records. All members can post updates and message their conversation
             participants.
           </p>
-          <ul className="team-list">
-            {members.map((m) => (
-              <li key={m.id}>
-                <div>
-                  <strong>{m.displayName}</strong>
-                  <small>{m.role}</small>
+          <ul className="team-list team-members">
+            {members.map((m) => {
+              const email = canManage ? memberEmail(m) : "";
+              const you = m.id === user?.id;
+              return (
+              <li key={m.id} className="team-member">
+                <span className="gx-avatar team-avatar" aria-hidden="true">
+                  <AvatarFace id={m.id}>{initialsOf(m.displayName)}</AvatarFace>
+                </span>
+                <div className="team-member-main">
+                  <div className="team-member-name">
+                    <strong>{m.displayName}</strong>
+                    {you && <span className="team-you">You</span>}
+                  </div>
+                  {email && <span className="team-member-email">{email}</span>}
                 </div>
+                <span className={`team-role is-${m.role}`}>{ROLE_LABEL[m.role] ?? m.role}</span>
                 {active.role === "owner" && m.role !== "owner" && (
                   <select
                     aria-label={`Role for ${m.displayName}`}
@@ -318,7 +351,8 @@ export default function Stables() {
                     </button>
                   )}
               </li>
-            ))}
+              );
+            })}
           </ul>
           {canManage && (
             <>
@@ -362,15 +396,15 @@ export default function Stables() {
               )}
               <h3>Pending invitations</h3>
               {invites.length ? (
-                <ul className="team-list">
+                <ul className="team-list team-invites">
                   {invites.map((i) => (
-                    <li key={i.id}>
-                      <div>
-                        {i.email}
-                        <small>
-                          {i.role} · expires{" "}
-                          {fmtDate(i.expires_at)}
-                        </small>
+                    <li key={i.id} className="team-invite-row">
+                      <div className="team-invite-main">
+                        <strong>{i.email}</strong>
+                        <span className="team-invite-meta">
+                          <span className={`team-role is-${i.role}`}>{ROLE_LABEL[i.role as Stable["role"]] ?? i.role}</span>
+                          <span className="team-invite-expires">Expires {fmtDate(i.expires_at)}</span>
+                        </span>
                       </div>
                       {(active.role === "owner" || i.role === "member") && (
                         <button

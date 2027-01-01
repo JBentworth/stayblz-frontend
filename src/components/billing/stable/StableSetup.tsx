@@ -8,6 +8,7 @@ import { rememberProcessor, useProcessor } from "../processor/processor";
 import { useLoad } from "../useLoad";
 import PaymentsNotice from "./PaymentsNotice";
 import { paymentsReady, useStableBilling, type Rate } from "./stableBillingApi";
+import { SETUP_TIMING_NOTE } from "./payouts";
 
 const FEE_ROWS = [
   { id: "card", label: "Card (online or link)" },
@@ -44,7 +45,7 @@ function FeeSchedule({ fees }: { fees: Record<"card" | "bank" | "keyed" | "reade
   return (
     <div className="bl-card-note" aria-labelledby="sb-setup-fees-h">
       <strong id="sb-setup-fees-h">Stayblz fees on payments made through Stayblz</strong>
-      <p className="bl-muted">Taken from each payment your clients make through Stayblz. No monthly fee. Cash and cheques you record are free.</p>
+      <p className="bl-muted">Taken from each payment your clients make through Stayblz. No monthly fee. Cash and checks you record are free.</p>
       <ul className="bl-list">
         {FEE_ROWS.map(({ id, label }) => (
           <li key={id}>
@@ -68,7 +69,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
   const billing = useStableBilling();
   const setup = useLoad(() => billing.setup(), [billing]);
   const overview = useLoad(() => billing.overview(), [billing]);
-  const [form, setForm] = useState<null | { legalName: string; businessType: "individual" | "company"; email: string; phone: string; statementName: string; invoicePrefix: string; termsDays: string; defaultMemo: string; acceptCard: boolean; acceptBank: boolean }>(null);
+  const [form, setForm] = useState<null | { legalName: string; businessType: "individual" | "company"; email: string; phone: string; statementName: string; invoicePrefix: string; termsDays: string; defaultMemo: string; acceptCard: boolean; acceptBank: boolean; passCardFees: boolean }>(null);
   const [bank, setBank] = useState(emptyCard("bank"));
   const [changeBank, setChangeBank] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -79,6 +80,10 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
   const [bankField, setBankField] = useState<string>();
   const [errorField, setErrorField] = useState("");
   const [notice, setNotice] = useState("");
+  const [previewMessage, setPreviewMessage] = useState("");
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const [previewNotice, setPreviewNotice] = useState("");
   const [linking, setLinking] = useState(false);
   const bankFields = useRef<FieldsHandle>(null);
   const processor = useProcessor();
@@ -127,15 +132,47 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
       defaultMemo: m?.default_memo ?? "",
       acceptCard: m?.accept_card ?? true,
       acceptBank: m?.accept_bank ?? true,
+      passCardFees: typeof m?.pass_card_fees === "boolean" ? m.pass_card_fees : typeof (m as { passCardFees?: boolean } | null)?.passCardFees === "boolean" ? !!(m as { passCardFees?: boolean }).passCardFees : true,
     });
     setChangeBank(!m?.payout?.last4);
   }, [setup.data, form]);
+
+  useEffect(() => {
+    if (typeof setup.data?.payPreviewMessage === "string") setPreviewMessage(setup.data.payPreviewMessage);
+  }, [setup.data?.payPreviewMessage]);
 
   if (setup.error && !setup.data) return <p className="bl-error" role="alert">{setup.error}</p>;
   if (!setup.data || !form) return <p className="bl-muted" role="status">Loading…</p>;
   const merchant = setup.data.merchant;
   const needsNewSetup = setup.data.needsNewSetup === true;
+  const canEditPreviewMessage = role === "owner" || role === "manager";
+  const showPreviewMessage = !!merchant && typeof setup.data.payPreviewMessage === "string";
   const set = (patch: Partial<NonNullable<typeof form>>) => setForm((f) => (f ? { ...f, ...patch } : f));
+
+  async function savePreviewMessage() {
+    setPreviewError("");
+    setPreviewNotice("");
+    const next = previewMessage.replace(/[\r\n]/g, "").slice(0, 80);
+    setPreviewMessage(next);
+    setPreviewBusy(true);
+    try {
+      const saved = await billing.savePayPreviewMessage(next);
+      setPreviewMessage(saved.payPreviewMessage);
+      setPreviewNotice(saved.payPreviewMessage ? "Saved." : "Saved. Shared invoice links will hide the message.");
+    } catch (err) {
+      if (err instanceof ApiError && (err.code === "schema_pending" || err.status === 503)) {
+        setPreviewError("Invoice preview messages are not available yet.");
+      } else if (err instanceof ApiError && (err.code === "payments_not_set_up" || err.status === 409)) {
+        setPreviewError("Save the payment settings first.");
+      } else if (err instanceof ApiError && (err.code === "invalid_input" || err.status === 400)) {
+        setPreviewError(err.message || "That message can't be saved.");
+      } else {
+        setPreviewError(err instanceof Error ? err.message : "The message couldn't be saved.");
+      }
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
 
   return (
     <section className="bl-card gx-glass" aria-labelledby="sb-setup-h">
@@ -147,7 +184,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <strong>Finish payments setup again</strong>
           <p className="bl-muted">
             This stable set up payments before Stayblz switched to the current processor. Save these settings, then finish setup with {processor.label} so clients can pay by card or bank.
-            You can still send invoices and record cash and cheques.
+            You can still send invoices and record cash and checks.
           </p>
         </div>
       )}
@@ -157,7 +194,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <strong>{merchant.status === "pending" ? "Card and bank payments aren't switched on yet" : "Card and bank payments are paused"}</strong>
           <p className="bl-muted">
             {processor.label} needs {merchant.requirements?.length ? "a few more details" : "you to finish its setup"} before clients can pay by card or bank.
-            You can still send invoices and record cash and cheques.
+            You can still send invoices and record cash and checks.
           </p>
           {!!merchant.requirements?.length && (
             <ul>
@@ -224,7 +261,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           }
           setBusy(true);
           try {
-            await billing.saveSetup({ ...form, email, statementName, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant });
+            await billing.saveSetup({ ...form, email, statementName, termsDays, payoutToken, payoutHolder, acceptTerms: terms || !!merchant, passCardFees: form.passCardFees });
             setNotice(
               merchant
                 ? "Saved."
@@ -348,6 +385,10 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             <input type="checkbox" checked={form.acceptBank} onChange={(e) => set({ acceptBank: e.target.checked })} />
             <span>Accept bank transfers (ACH): the lowest fee, best for big bills</span>
           </label>
+          <label className="bl-check">
+            <input type="checkbox" checked={form.passCardFees} onChange={(e) => set({ passCardFees: e.target.checked })} />
+            <span>Pass credit-card processing fees to clients. A $10.00 invoice paid by credit card adds a 30-cent fee, capped at 3%. Debit cards and bank payments stay without that fee. Clients see the fee and the total before they pay.</span>
+          </label>
           {!paymentsReady(merchant) && (
             <p className="bl-hint">These choices apply after payments are switched on. Until then, clients cannot pay invoices by card or bank.</p>
           )}
@@ -356,6 +397,30 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             <textarea value={form.defaultMemo} maxLength={1000} onChange={(e) => set({ defaultMemo: e.target.value })} placeholder="Payment is due within 15 days. Thank you for your business." />
           </label>
         </fieldset>
+        {showPreviewMessage && (
+          <fieldset className="bl-form" disabled={!canEditPreviewMessage || previewBusy}>
+            <legend className="bl-label">Shared invoice links</legend>
+            <label className="bl-field">
+              <span>Message on shared invoice links</span>
+              <input
+                value={previewMessage}
+                maxLength={80}
+                onChange={(e) => setPreviewMessage(e.target.value.replace(/[\r\n]/g, "").slice(0, 80))}
+                placeholder="Thank you for your business."
+              />
+              <small className="bl-muted">{previewMessage.length}/80 · Leave empty to hide the message.</small>
+            </label>
+            {previewError && <p className="bl-error" role="alert">{previewError}</p>}
+            {previewNotice && <p className="bl-ok" role="status">{previewNotice}</p>}
+            {canEditPreviewMessage && (
+              <div className="bl-actions">
+                <button type="button" className="btn btn-quiet" onClick={() => void savePreviewMessage()} disabled={previewBusy}>
+                  {previewBusy ? "Saving…" : "Save message"}
+                </button>
+              </div>
+            )}
+          </fieldset>
+        )}
         <fieldset className="bl-form" disabled={!owner || busy}>
           <legend className="bl-label">Payout bank account</legend>
           {merchant?.payout?.last4 && !changeBank ? (
@@ -384,7 +449,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
           <label className="bl-check">
             <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
             <span>
-              I'm allowed to take payments for this stable, and I agree to Stayblz's fees on payments made through Stayblz and to the <Link to="/legal">Terms of Use</Link>.
+              I'm allowed to take payments for this stable, and I agree to Stayblz's fees on payments made through Stayblz and to the <Link to="/legal">Terms of Service</Link>.
             </span>
           </label>
         )}
@@ -393,6 +458,7 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
             ? "When live payments are connected, the payment processor will also ask the owner to confirm identity and business details before money can be paid out."
             : `${processor.label} asks the owner to confirm identity and business details before clients can pay by card or bank. A new owner always does this again.`}
         </p>
+        <p className="bl-hint">{SETUP_TIMING_NOTE}</p>
         {error && <p className="bl-error" role="alert">{error}</p>}
         {owner && (
           <div className="bl-actions">

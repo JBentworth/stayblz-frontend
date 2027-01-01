@@ -1,7 +1,572 @@
+# Results page width at 390px
+
+Before merge, main was `8598fe25062644ed2facbf9c1f1d0c5c01def60f`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Results page width. Main already keeps the hero glow inside the card. No schema or flag change.
+
+Rollback SHA: `8598fe25062644ed2facbf9c1f1d0c5c01def60f`.
+
+# Horse watch groups
+
+Before merge, main was `2cb6b4ff`. Watch groups stay hidden unless `/api/features` sends `horseWatchGroups` true. Members create a private group, invite partners, add horses with a target claim price, and comment. Needs backend `cursor/horse-watch-groups-9a5b` and migration `202701090001_horse_watch_groups`.
+
+Rollback SHA: `2cb6b4ff`.
+
+# Checked open
+
+Before merge, main was `6cbfd66c365231aeb48c0c5392a5955fa7606cc2`. Checked open stays hidden unless `/api/features` sends `pregnancyCheckedOpen` true. The Check timeline can add a Pregnant or Open result. Open asks for confirmation, then the mare leaves the foaling list and appears under Open mares with Start breeding. Needs backend #549 and migration `202701080004`. Papers live fixes, horse sheet settled splits, and the Papers card stay. Do not change Quezon's live record.
+
+Rollback SHA: `6cbfd66c365231aeb48c0c5392a5955fa7606cc2`.
+
+# Papers live fixes
+
+Before merge, main was `4012760d8ecfdd03fdda03b68868f14b50518a74`. After a squash-merge, git revert `<squash-sha>` restores the previous My horses spacing, career-summary requests, and horse page first-load handling. Horse sheet settled splits from #592 stay. No schema, flag, or production data change.
+
+Rollback SHA: `4012760d8ecfdd03fdda03b68868f14b50518a74`.
+
+# Horse sheet settled splits
+
+Before merge, main was `063817845a50b202545a8492b63ce13bae6c7c61`. After a squash-merge, git revert `<squash-sha>` restores the previous horse-sheet splits, race-history labels, and close-button layout. No schema, flag, or production data change.
+
+Rollback SHA: `063817845a50b202545a8492b63ce13bae6c7c61`.
+
+# Owner Papers card and My horses cleanup
+
+Before merge, main was `c31bcf32`. After a squash-merge, git revert `<squash-sha>` removes the Papers card and the My horses cleanup. Leaving `horsePapersCard1230` off hides the Papers card and the My horses Papers button without a revert. Papers saved while the flag is on stay in Care records. The Registration & papers filing flow is unchanged. This frontend needs the live care-record paper kinds API and migration `202701080003_care_record_paper_kinds`.
+
+Rollback SHA: `c31bcf32`.
+
+# Horse sheet split keys
+
+Before merge, main was `06a473fdc8c4d739890607715a03ea74e6b42ae9`. After a squash-merge, git revert `<squash-sha>` restores the previous horse-sheet splits and the phone start-card spacing beside the close button. No schema, flag, or production data change.
+
+Rollback SHA: `06a473fdc8c4d739890607715a03ea74e6b42ae9`.
+
+# Catalog facts and breeding status
+
+Before merge, main was `ab09d432`. After a squash-merge, git revert `<squash-sha>` restores the previous catalog sheet. Breeding status stays hidden unless `/api/features` sends `catalogBreedingStatus` true. Companion backend is the live catalog breeding API. No schema change.
+
+Rollback SHA: `ab09d432`.
+
+# Horse sheet career tables
+
+Before merge, main was `d2a7bfc1`. After a squash-merge, git revert `<squash-sha>` restores the Distances and Tracks tables on phones and the Career record line that can show a shorter Stayblz Racing Data record than the career figures above it. No schema, flag, or production data change.
+
+Rollback SHA: `d2a7bfc1`.
+
+# Sale catalog unlock card
+
+Before merge, main was `d2a7bfc184066db7a281f01b633951519ee3f545` and production was Vercel deployment `dpl_4suyh96Gh8Tms3ce94q1UWktYdMX`. After a squash-merge, git revert `<squash-sha>` restores the previous Sale catalog unlock card. With the catalog paywall off, catalog pages open free and keep the sale-company source link. No schema change. Companion backend is `cursor/catalog-unlock-start-7cce`.
+
+Rollback SHA: `d2a7bfc184066db7a281f01b633951519ee3f545`.
+Rollback deployment: `dpl_4suyh96Gh8Tms3ce94q1UWktYdMX`.
+
+# Horse sheet phone layout
+
+Before merge, main was `60e2e619` and production was Vercel deployment `dpl_Fi1bDTUCbP7YihoZiH48bmsQurvq`. After a squash-merge, git revert `<squash-sha>` restores the Starts and entries table on phones, the close button that can cover the horse name, and the career line that prints dashes when win-place-show counts are missing. No schema, flag, or production data change.
+
+Rollback SHA: `60e2e619`.
+Rollback deployment: `dpl_Fi1bDTUCbP7YihoZiH48bmsQurvq`.
+
+# Owner shares v2
+
+This branch sits on `main` after the reproduction sheet layout squash-merge `f0dad990`. After a squash-merge, git revert `<squash-sha>` restores the single-recipient Share with client sheet. Leave `ownerSharesV2` unset or anything other than `on` to keep today's sheet without a revert. Companion backend is the owner-shares v2 API.
+
+Rollback SHA: `f0dad990`.
+
+# Reproduction share sheet layout
+
+Before merge, main was `0a0417135e4efa8768c80ca3440469df97d3e29b`. After a squash-merge, git revert `<squash-sha>` restores the previous reproduction sheet padding and lets a phone sheet sit under the tab bar again. No schema, flag, or production data change.
+
+Rollback SHA: `0a0417135e4efa8768c80ca3440469df97d3e29b`.
+
+# Messages list layout
+
+Before merge, main was `9c1af7a2`. After a squash-merge, `git revert <squash-sha>` restores the shorter Messages list card, the overlaid chat-row menu, and the previous filter-chip clip. Chat actions, unread state, and message sending stay. No schema or production data change.
+
+Rollback SHA: `9c1af7a2625cc82d87520fba5ea6a6591a6b3f35`.
+
+# Generated catalog pages and live horse-page fixes
+
+Ready generated catalog pages render in sale-book style when `generatedCatalogPages` is on. A missing flag stays off. A thin page stays hidden. The Shanghai Tariff recreation follows the printed Hip 2746 PDF. Reverting restores the confirmed-only catalog cards. The same revert restores the duplicate catalog link, raw `not_mated` text, and the unlock card that could pick an older hip.
+
+Rollback SHA: 8431f81e.
+
+# Confirmed sale catalogs only
+
+Horse profiles, My Horses, and search now show a sale catalog only when the server already confirmed a page. Reverting restores live profile lookup, the **Checking sale catalogs…** spinner, and possible-match cards. Catalog search misses go back to **Nothing matched**.
+
+Rollback SHA: 8431f81e.
+
+# App Store readiness
+
+Before merge, this branch started from account-deletion commit `fc5525fa`. After a squash-merge, git revert `<squash-sha>` removes Sign in with Apple, Apple purchase buttons, Report controls, `/admin/reports`, the privacy manifest, and the listing draft. Website Stripe checkout is unchanged. Companion backend is stayblz-backend branch `cursor/ios-app-store-ready-8d2d`.
+
+# Catalog paywall unlock card
+
+A 403 `catalog_paywall` from `/api/catalog/built` now shows an unlock card instead of **This catalog page didn't open**. Reverting restores the generic error and Try again. Owners still need `horseId` on the built URL for the backend exemption.
+
+# Horse career summary
+
+Before merge, main was d7e4abfa. After a squash-merge, git revert `<squash-sha>` restores the community horse page that counted only listed races, showed 0 starts when the log was empty, and kept racing-only sections on breeding horses. Set `VITE_FLAG_HORSE_CAREER_SUMMARY=off` to keep the new code and restore today's behaviour without a revert.
+
+Rollback SHA: d7e4abfaedb371d9046ef0ce02737fc3bc03a3da.
+
+# Racing Challenge live e-sign consent
+
+Before merge, main was 288e62d0. After a squash-merge, git revert <squash-sha> restores the live Challenge signature POST that sent `esignConsent` / `signerLegalName` / `stallion_enrollment` and the receipt parser that ignored `consentAccepted` / `signerName` / `stallion_agreement`. Nomination, W-9, and mock Challenge data stay. No schema or production data change.
+
+Rollback SHA: 288e62d0.
+
+# Barn team layout and workspace switch
+
+Before merge, main was `23323e61fe13ee9a29d10c9c3afa1582a0a36a16`. After a squash-merge, `git revert <squash-sha>` restores the translucent sticky header, the previous footer padding, the bare Barn team member and invitation rows, the single Horses nav item, and the Personal switch that bounced back to the barn on `/inventory`. Invitation create/revoke and the members API are unchanged.
+
+Rollback SHA: `23323e61fe13ee9a29d10c9c3afa1582a0a36a16`.
+
+# OG helper modules published as Vercel functions
+
+This branch includes the #502 move. After a squash-merge, git revert <squash-sha> puts `logo.ts`, `jpeg.ts`, `raster.ts`, `renderCard.ts`, and `fonts/Archivo-SemiBold.ttf` back under `api/og/`. Those helper files have no default handler, so Vercel would again treat `/api/og/logo`, `/api/og/jpeg`, `/api/og/raster`, and `/api/og/renderCard` as serverless functions and return HTTP 500. The public share cards stay `/api/og/post/:id/:imageId` and `/api/og/pay/:token`.
+
+# Barn texting and pay page
+
+Before this change, main was 5fc448ce. After a squash-merge, git revert <squash-sha> hides **Turn on texting**, restores the previous public pay page, and restores the earlier pay-link preview title. The feature stays off unless `/api/features` sends `smsSelfServeNumbers: true` or `VITE_FLAG_SMS_SELF_SERVE_NUMBERS` is exactly `on`. Needs backend PR #503. No frontend schema.
+
+Rollback SHA: 5fc448ce8ab5a2df44d929b5397385bfc3346b98.
+
+# Jameson product-feedback assistant
+
+Before merge, main was `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`. After a squash-merge, git revert `<squash-sha>` removes the Jameson header pill, the Chat info toggle, and `/admin/jameson`. Companion backend is stayblz-backend branch `cursor/jameson-feedback-7eb2`. No production schema change from this frontend.
+
+Rollback SHA: `d7e4abfaedb371d9046ef0ce02737fc3bc03a3da`.
+
+# Barn Office Expenses & profit tab
+
+Before merge, main was 0f1a9765. After a squash-merge, git revert <squash-sha> restores the **Bank & profitability** tab name, the old bank-page lead, and the raw **Bank linking isn't available right now** error. `/workspace/billing/bank` stays. Payouts, money movement, and `bankLink` are unchanged.
+
+Rollback SHA: 0f1a9765.
+
+# Reproduction client mare in place
+
+Before merge, main was b12b1896. After a squash-merge, git revert `<squash-sha>` restores the Foaling carrying-mare picker that listed only enrolled mares, the Enroll a mare form that only picked inventory horses, and HorseEditor client saves that could send blank age and saddlecloth. Reproduction UI, inventory create payload, and HorseEditor only. No schema, flag, or production data change.
+
+Rollback SHA: b12b18968c563aad99a6cd4d78c983f9088bf8ba.
+
+# Barn Office payouts clarity
+
+Before merge, `main` was `b12b18968c563aad99a6cd4d78c983f9088bf8ba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn Office Payouts page, the Stripe Connect readiness heading, and the invoice fee line. No schema, flag, or production data change. Companion backend is stayblz-backend PR #498.
+
+Rollback SHA: `b12b18968c563aad99a6cd4d78c983f9088bf8ba`.
+
+# Barn Office invoice card readiness
+
+The #535 revert also restores the pay link note that treated a missing overview merchant as unfinished setup, and the Charge a card hide that used that same unloaded signal.
+
+# Barn Office invoice detail cleanups
+
+The same #535 revert also restores the Horse column on every invoice, the Live badge, Charge a card before payments setup, the older payment dialog order and title, and Replace pay link / Cancel invoice as separate buttons.
+
+# Barn Office invoice email
+
+Before merge, main was 805d7259814ba836d623201f1a80612522e847f2. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Email invoice, Email reminder, or Resend receipt, and restores Collections send without a confirm step or `confirm: true`. No schema, flag, or production data change. Companion backend is stayblz-backend PR #489.
+
+Rollback SHA: 805d7259814ba836d623201f1a80612522e847f2.
+
+# Message on shared invoice links
+
+Before this change, the card branch was add224fa. After a squash-merge, git revert <squash-sha> removes the Barn Office setting **Message on shared invoice links**. Pay preview cards stay. Payment logic is unchanged.
+
+Rollback SHA: add224fa18763754ce6f99c4044d2a977d625ab3.
+
+# Pay link cards without an Overdue label
+
+Before this change, the card branch was 77c88d02. After a squash-merge, git revert <squash-sha> restores the red Overdue label on the share card and in the share text, and removes the barn message line. Invoice number, amount due, due date, and Paid stay. Payment logic is unchanged.
+
+Rollback SHA: 77c88d02270afa71ec422dc7c7a84d8678982ad0.
+
+# Personalized invoice pay link cards
+
+Before merge, the pay-link branch was bf361e25. After a squash-merge, git revert <squash-sha> restores the generic `/images/og-pay.png` preview, the barn-only Open Graph title, and the crawler rewrite to `https://api.stayblz-app.com/api/share/pay/:token`. `/api/og/pay/:token` and `/api/og/pay-share/:token` go away. Payment logic is unchanged. Extra preview fields (`invoiceNumber`, `amountDueCents`, `dueOn`, `status`) are optional and unused after the revert.
+
+Rollback SHA: bf361e251b79dd2ef869bce7a2f3856a712f9d45.
+
+# Invoice pay link previews and short links
+
+Before merge, main was fbc6b967. After a squash-merge, git revert <squash-sha> restores 64-character pay URLs, the generic Stayblz link preview, and the previous public pay page styling. Needs the matching backend. No frontend schema change.
+
+Rollback SHA: fbc6b9675d814b4251c3755daa526f00f3e9a4b7.
+
+# Barn Office sent-invoice edit
+
+Before merge, main was 1e4590ea. After a squash-merge, git revert -m 1 <squash-sha> restores invoice detail without Edit on sent invoices, and pay pages that do not refresh on `409 invoice_changed`. Invoice email, the More menu, Barn Office Overview, and the quiet pay-page invite stay. No schema, flag, or production data change. Companion backend is stayblz-backend PR #494.
+
+Rollback SHA: 1e4590ea3662629eeadf8e3a808ee9af698b2602.
+
+# Barn Office invoice import guide
+
+Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-sha> restores the QuickBooks card inside the closed Setup checklist, the Connect QuickBooks Online button, and a preview that can confirm with 0 invoices. `/workspace/billing/import` goes away. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. No schema, flag, or production data change.
+
+Rollback SHA: 6a376589.
+
+# Barn Office invoice detail
+
+Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the previous invoice detail actions, card-first Take a payment dialog, Cheque wording on that dialog, and the Refunds card. No schema or production data change.
+
+Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
+
+# Drafted invoice line categories
+
+Before merge, main was 9843a0d7. After a squash-merge, git revert <squash-sha> restores drafted invoice lines that all open as Training / day rate. The parser and new-invoice editor only. No schema, flag, or production data change.
+
+Rollback SHA: 9843a0d7f596302efa8c1ce24348cfc92c146981.
+
+# SB-123 note draft retry and narrow Ask Anna
+
+Before merge, main was 3f4bf350. After a squash-merge, git revert -m 1 <squash-sha> restores the previous **Draft from a note** failure handling, including treating a 503 `ai_unavailable` as a down server, and the sticky **Ask Anna** button on narrow Barn Office pages. No schema, flag, or production data change.
+
+Rollback SHA: 3f4bf350a3a5aab411b4e8b8f3c4c5c8dccd9e34.
+
+# Quiet owner invite on the public pay page
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the previous paid-state signup button, the full public header on `/pay/:token`, and removes the quiet Join free invite. The dashboard My account check stays on `.gd-num`. Payment logic is unchanged. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+
+# SB-124 stacked invoice amounts and due label
+
+Before merge, main was a4d4f14a. After a squash-merge, git revert <squash-sha> restores overlapping total and balance on narrow invoices, the unlabelled stacked due date, and the wider client action buttons. CSS and one Playwright spec. No schema or production data change.
+
+Rollback SHA: a4d4f14abed59ef57092e14ee162b857ea942bce.
+
+# SB-123 Stayblz AI tools in context
+
+Before merge, main was 31eebe1e. After a squash-merge, git revert -m 1 <squash-sha> restores the Stayblz AI sidebar item, dashboard hub links, `/ai` tool hub, Scout hip opening `/ai?tool=sale-hip`, the always-on usage meter, and removes `/admin/ai-usage`. The review fixes keep the invoice working note off the client memo, send bare `/ai` to `/dashboard`, show the Stayblz AI paywall on billing only for unlock links, and open old race-briefing links on the race Briefing tab. In-place race, hip, and listing launchers stay in place. The #527 narrow invoice and client layout stays. Stallion Match, hip analysis paywalls, and suite access stay as they were before this change if the revert lands. No schema, flag, or production data change. Companion backend is stayblz-backend PR #483.
+
+Rollback SHA: 31eebe1ea0cc9fac205c751063c798698e576cab.
+
+# SB-124 and SB-126 Barn office narrow layout
+
+Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the six-column invoices table on phones, the per-cell overdue tint, the repeated header New invoice on the Invoices tab, and client row actions under the floating assistant. CSS, invoice list markup, and the invoices header button only. No schema or production data change.
+
+
+Rollback SHA: 3c698ca8b92ba9b4f7710587da0d8f0136330d1e.
+
+
+# SB-110, SB-111, and SB-122 follow-up
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores Scout hip opening the hip and starting analysis, the unnamed reproduction date rows, and the broader public-header button reset. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
+# Barn Office new invoice and client page
+
+Before merge, main was b9196479. After a squash-merge, git revert <squash-sha> restores the unsearchable new-invoice pickers, the payment-setup layout jump, the hidden usual due date, and the client page that put texting above the balance and hid horses that were only billed. Invoice editor, client page, and related tests only. No schema, flag, or production data change.
+
+Rollback SHA: b91964792961d2cdcc021ee1cb69370de228394e.
+
+# SB-122 signed-out marketplace
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the marketplace race where a signed-out 401 can hide the public listings, and the public header button border and logo spark on `/marketplace`. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
+# Wave 3 audit: SB-106, SB-108 to SB-113
+
+Before merge, main was c77cd567. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Claim Game race lines, pick cache, Race Entries scout default, Stayblz TV card rules, sidebar without Stayblz AI, Reproduction empty overview, Feeds and Stayblz Chat names, and the extra `/api/feature-flags` request. No schema or production data change.
+
+Rollback SHA: c77cd567b36f146f9c8ad03dbc0bd620ae8ffd27.
+
+# SB-121 public header scroll bleed
+
+Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the transparent sticky public header on pages that do not use `.faq-index`, so scrolled text can show through again on signed-out `/messages` and the other public pages that share that header. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Pay card Edge deploy fix
+
+Before merge, main was 36a5546f. After a squash-merge, git revert <squash-sha> restores the unresolved `../../renderPayCard.js` import in `/api/og/pay/:token`, the renderer at `api/og/renderPayCard.ts`, the full Regular/Bold/ExtraBold font files, and the contiguous `/api/og/pay/` share-image string. Production deploys fail again at the Edge middleware check. Pay links, card design, and payment logic stay as they were on 36a5546f after the revert. No schema, flag, or production data change.
+
+Rollback SHA: 36a5546fbc40b30fe5e57ae023d7ae070f44a496.
+
+# Wave 2 combined: barn office, race modal, and store screenshots
+
+This pull request holds #519, #520, and #518. Before merge, main was 34527623. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Anna intro card, invoice header button, setup cards above KPIs, owner-invite client link, separate race stats dialog, AI Race Briefing launch button, barrier labels, and missing glass tokens on a direct login or stallion visit. No schema or production data change.
+
+Rollback SHA: 34527623452add469c580dcf81dc061c8a15570a.
+
+# Barn Office Overview, header, and invoice list
+
+Before merge, `main` was `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Barn billing header, cash-first Overview, and invoice list without search, URL filters, or draft names. QuickBooks import, invoice detail, the new invoice form, and Collections Autopilot stay as they were. No schema, flag, or production data change.
+
+Rollback SHA: `3c698ca8b92ba9b4f7710587da0d8f0136330d1e`.
+
+# Store screenshot glass tokens, stallion location, and card spacing
+
+Before merge, `main` was `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`. After a squash-merge, `git revert -m 1 <squash-sha>` restores missing glass tokens on a direct visit to login, signup, join, and public stallion pages, the stray farm-contact location under the stallion breeding button, and the tighter directory card spacing. CSS and two imports, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: `a2c0523ed0bee17bff7a97c6c61e602cd7ceec62`.
+
+# Wave 2 race modal: SB-092, SB-095, SB-096
+
+Before merge, the parent wave 1 branch was bd415603. After a squash-merge, git revert -m 1 <squash-sha> restores race stats as a separate dialog, the AI Race Briefing launch button, and barrier labels on track bias. Dashboard race URLs go back to having no track/race/date query. No schema or production data change.
+
+Rollback SHA: bd4156034b4ae72e32f28b0da60751657daa8271.
+
+# Wave 1 fold: SB-099, SB-105, SB-107
+
+This pull request holds the dashboard Invite card, the one Notifications page, and the unified context switcher. Before merge, main was a2c0523e. After a squash-merge, git revert -m 1 <squash-sha> restores the previous Invite card, notification pages, Stable workspace menu, Inventory label, and dashboard Latest information card. Old `/inventory`, `/workspace`, `/tracker`, `/workspace/virtual`, `/settings/notifications`, and `/account/registry-memberships` URLs stay. The `/formfav/horse` redirect from #211 and the Louisiana Downs season-card dates from #512 stay. No schema or production data change. Optional backend field: `GET /api/workspaces` `stables[].kind` of `barn` or `partnership`.
+
+Rollback SHA: a2c0523ed0bee17bff7a97c6c61e602cd7ceec62.
+
+# Barn Office QuickBooks and Google Sheets invoice migration
+
+Before merge, `main` was `3e028b7be1b2214de425f33276655d4ddd255657`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous QuickBooks card with Connect always shown and Desktop upload only. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Companion backend is stayblz-backend PR #455. SMS opt-in from `#472` and `#473` stays in place. No schema, flag, or production data change.
+
+Rollback SHA: `3e028b7be1b2214de425f33276655d4ddd255657`.
+
+# Stakes Upcoming vs Past lists
+
+Before merge, main was 2c73e813 (Merge pull request #510 from JBentworth/cursor/store-compliance-pages-49c5). After a squash-merge, git revert -m 1 <squash-sha> removes the Upcoming | Past stakes toggle, late-pay badges, Past results blocks, track season-board split, `status=all` race-list reads, and the `stakesUpcomingPast` flag read. Leave the flag off to keep the mixed stakes list. No schema or production data change.
+
+Rollback SHA: 2c73e81308edbf7c2f8164ab485bbe4c7c1b2544.
+
+# SB-120 light-theme public header Sign up button
+
+Before merge, main was effb7e7c (Fix FAQ sticky header bleed and invisible gradient heading and footer text, #506). After a squash-merge, git revert -m 1 <squash-sha> restores the public header "Sign up" button (and other public `.ld-button-gold` / `.pg-primary` buttons) whose gradient fill depended on missing `--gx-*` tokens, so in the light theme the white label sat on the pale page with no visible button fill. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: effb7e7c8be21121fb3109c4247b23b4de57e2eb.
+
+# SB-119 / SB-117 / SB-118 public FAQ sticky header and gradient text
+
+Before merge, main was 62af2fc8 (Pin Claim Game browser test clock to the Dec 27 fixture date, #508). After a squash-merge, git revert -m 1 <squash-sha> restores the transparent "questions." heading on /faq, the transparent "Read the race." footer text on public pages, and the see-through sticky header and phone category row on a scrolled /faq. CSS only, plus one Playwright spec. No schema, flag, or production data change.
+
+Rollback SHA: 62af2fc84d5c2d3f917bbc9c1b8cff2847342410.
+
+# Claim Game browser tests pinned to their Dec 27 fixture date
+
+Before merge, main was c7566c9f. After a squash-merge, git revert -m 1 <squash-sha> removes the pinned page clock from tests/claim-game-gold-standard.spec.ts and tests/claim-game-rock-solid.spec.ts, so those three tests fail again on any day after Dec 27, 2026. Test-only; no site, schema, flag, or production data change.
+
+Rollback SHA: c7566c9f6297c96adb6a9fc1c25e3223bfe2fd31.
+
+# iPhone Menu drawer cut off around MY BARN
+
+Before merge, main was 886a2d87 (Keep the iPhone tab bar pinned and lift the AI orb off Menu, #501). After a squash-merge, git revert -m 1 <squash-sha> puts the phone Menu overlay back on `--vvh` with the keyboard down, and puts the Marketplace phone filters, horse editor, TV replay dialog, workout claim sheet, and Nominations state/photo sheets back inside the page. On iPhone the Menu drawer and scrim can again stop mid-screen around MY BARN, with the page and Stayblz AI orb showing below. No schema, flag, or production data change.
+
+Rollback SHA: 886a2d87ce11bc9d5c13d129139a88bbda8b7aaa.
+
+# iPhone tab bar float and Stayblz AI orb overlap
+
+Before merge, main was 251761e6 (Unify Anna orb, send active stable, and upgrade voice playback, #466). After a squash-merge, git revert -m 1 <squash-sha> puts the mobile bottom tab bar and Stayblz AI orb back inside `.gx-shell`, restores the previous orb spacing above the tab bar, and removes the portalled home-indicator strip. On iPhone Safari a long page such as Stakes / Nominations can again pin those fixed bars to the shell so they float mid-screen, and the orb can sit on the Menu tab. No schema, flag, or production data change.
+
+Rollback SHA: 251761e60fb1c26f38ff729f4fb6be92fba18bf3.
+
+# Horse handoff duplicate sends and mobile sheet fixes
+
+Before merge, main was 782e6d78 (Multi-horse handoff V1 UI, #493). After a squash-merge, git revert <squash-sha> removes the Send horse sheet double-tap lock and Idempotency-Key, the check for an already-created handoff after a lost answer, the Phone / Email row width fix, and the horse photo fallback on Horse handoffs. No schema, flag, or production data change.
+
+Rollback SHA: 782e6d78b3d857638703d78d5bffb7eefa0e1be1.
+
+# Multi-horse handoff V1 UI
+
+Before merge, main was 2e3ad164 (Add manual iOS and Android store release workflows, #498). After a squash-merge, git revert -m 1 <squash-sha> removes the Send horse sheet, the Horse handoffs status panel, `/handoff/:token`, and `/horses-in-my-care`. No schema, flag, or production data change in the frontend. The backend tables are separate and are not touched by this revert.
+
+Rollback SHA: 2e3ad16466fe0f165a3f6a4ee1d7825b2d306aaf.
+
+# Manual iOS and Android store release workflows
+
+Before merge, main was 9ae2330479f4ebb7f3448e104e143acb318cd662. After a squash-merge, git revert <squash-sha> removes `.github/workflows/ios-app-store-release.yml`, `.github/workflows/android-play-release.yml`, and the shared iOS `App` scheme, and restores `android/app/build.gradle` without the optional `STAYBLZ_UPLOAD_*` release signing and `STAYBLZ_VERSION_*` settings. The workflows only run when started by hand, so reverting does not change the live website. No schema, flag, or production data change.
+
+Rollback SHA: 9ae2330479f4ebb7f3448e104e143acb318cd662.
+
+# SB-116 duplicate link on iPhone Invite share + lowercase OG title
+
+Before merge, main was 4faf8b65293951807be4001756158cf446b63c15. After a squash-merge, git revert -m 1 <squash-sha> restores the Invite sheet share sheet passing the invite text that already contains the link together with url, so iOS Messages shows two identical stayblz-app.com preview cards, and restores the lowercase default og:title "Stayblz: horse racing, horses and stables in one place". No schema, flag, or production data change.
+
+Rollback SHA: 4faf8b65293951807be4001756158cf446b63c15.
+
+# Horse profile pedigree links, Quarter Horse yard-sprint label, and TV Today's Card to profile
+
+Before merge, main was 8523c1c3. After a squash-merge, git revert -m 1 <squash-sha> restores the previous yard-sprint breed label, plain-text Sire / Dam / Dam sire on `/h/:id`, and the Today's Card quick-view horse modal on Stayblz TV. Frontend only; no schema, flag, or data change.
+
+Rollback SHA: 8523c1c3 (origin/main before this branch).
+
+# Mobile bottom nav floating mid-screen
+
+Before merge, main was 198ee0eca2b413a069a88205c4886fffeecda025. After a squash-merge, git revert <squash-sha> restores `html`, `body`, and `#root` at `height: 100%` on every page except Hip Detail, which on iPhone Safari can anchor the fixed bottom tab bar and Stayblz AI orb to that one-viewport box so they float mid-screen while a long page scrolls. No schema, flag, or production data change.
+
+Rollback SHA: 198ee0eca2b413a069a88205c4886fffeecda025.
+# SB-115 Race Detail modal declutter
+
+Before merge, main was 6c2b4d9be6338258244ce60a34caf24a98e3bfb4. After a squash-merge, git revert -m 1 <squash-sha> restores the wager-pool pills in the Race Detail modal header and the M/L column that always showed, even when every runner's morning line was empty. No schema, flag, or production data change.
+
+Rollback SHA: 6c2b4d9be6338258244ce60a34caf24a98e3bfb4.
+
+# SB-093 /stayblz-data load hang & timeout retry
+
+Before merge, main was 51b38cfd8eac211930caa31d5c14b83baf979a66. After a squash-merge, git revert -m 1 <squash-sha> restores `/stayblz-data` without route/data preloading, with the unbounded `features.settled` skeleton gate and startup-restore race, without the 6s immediate Retry button or `cache: "reload"` retry bypass, and with un-aborted 45s default timeouts on FormFav detail dialogs and `PagedList`. No schema, flag, or production data change.
+
+Rollback SHA: 51b38cfd8eac211930caa31d5c14b83baf979a66.
+
+# Entries & Results close/back navigation and scroll spot
+
+Before merge, main was a0f060998bd1da23e964a04bd5f646c95b721988. After a squash-merge, git revert -m 1 <squash-sha> restores `FormFav.tsx` keeping open meetings and races only in local React state (no history entry, no scroll restoration) and `ResultsView.tsx` opening tracks with `replace: true`, where header/browser Back sent users back to `/dashboard`. No schema, flag, or production data change.
+
+Rollback SHA: a0f060998bd1da23e964a04bd5f646c95b721988.
+
+# Mobile header Invite button blank pill
+
+Before merge, main was d0c82ea2cf4b6ac2a3d6684a578d72523ee73bbf. After a squash-merge, git revert -m 1 <squash-sha> restores the header Invite button whose phone rule hid every span, so at <=520px it showed as an empty narrow vertical pill. No schema, flag, or production data change.
+
+Rollback SHA: d0c82ea2cf4b6ac2a3d6684a578d72523ee73bbf.
+
+# SB-089 previous / next race in the Race Detail modal
+
+Before merge, main was 6693e5ca59b84beaa7e82b6802826866aeac0f88. After a squash-merge, git revert -m 1 <squash-sha> restores the Race Detail modal with only the X close button, so moving through a track's card means closing and reopening each race. No schema, flag, or production data change.
+
+Rollback SHA: 6693e5ca59b84beaa7e82b6802826866aeac0f88.
+
+# SB-090 Predictions mobile layout
+
+Before merge, main was 8523c1c3f5b2ceaa968470480961dc51b4a62044. After a squash-merge, git revert -m 1 <squash-sha> restores the Race Detail → Predictions tab as the shared 5-column table at every width, where on phones RANK stacked letter by letter, horse names split mid-word and Win/Place percentages dropped the % onto a second line. No schema, flag, or production data change.
+
+Rollback SHA: 8523c1c3f5b2ceaa968470480961dc51b4a62044.
+
+# SB-088 dashboard Claim Game first-load failure
+
+Before merge, main was de4f50781d9f2d9160194b2d0c367a66e4b94717. After a squash-merge, git revert -m 1 <squash-sha> restores `ClaimStandouts` on `/dashboard` using the 8-second default `useTimedLoad` timeout and firing Claim Game GETs before startup `/api/auth/session` restore finishes. No schema, flag, or production data change.
+
+Rollback SHA: de4f50781d9f2d9160194b2d0c367a66e4b94717.
+
+# SB-086 empty new-invoice draft banner
+
+Before merge, main was 83ed9dcacdc63d5fb076af6459960a6eef4cb14d. After a squash-merge, git revert -m 1 <squash-sha> restores the new-invoice form that saved its automatic payment defaults as a browser draft, so /workspace/billing/invoices/new could show "We kept what you typed · Start over" when nothing was typed, and restores Cancel leaving that draft in place. No schema, flag, or production data change.
+
+Rollback SHA: 83ed9dcacdc63d5fb076af6459960a6eef4cb14d.
+
+# SB-087 TV Up next heading
+
+Before merge, main was ac31a27966e07d4a8ee28ad1895dc62c4198c034. After a squash-merge, git revert -m 1 <squash-sha> restores the /tv Up next card whose heading always said "Starting soon" for any scheduled broadcast, however many hours away. No schema, flag, or production data change.
+
+Rollback SHA: ac31a27966e07d4a8ee28ad1895dc62c4198c034.
+
+# SB-084 ICSI banner copy
+
+Before merge, main was 2fe454113715bdf4804bde05190b82653329e5f5. After a squash-merge, git revert -m 1 <squash-sha> restores the ICSI Sessions schema_pending banner that showed the API's "Reproduction records are not on this database yet" text and the developer hint to run the Apply reproduction migration workflow. No schema, flag, or production data change.
+
+Rollback SHA: 2fe454113715bdf4804bde05190b82653329e5f5.
+
+# SB-084 ICSI Sessions silent 503
+
+Before merge, main was 2a24c9308f186667984b706eeb0c74215fa6df41. After a squash-merge, git revert -m 1 <squash-sha> restores the ICSI Sessions tab that swallowed load errors and the shared-GET retry of schema_pending 503 responses. No schema, flag, or production data change.
+
+Rollback SHA: 2a24c9308f186667984b706eeb0c74215fa6df41.
+
+# Invite & Share card links to /join
+
+Before merge, `main` was `b00fe458`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the older dashboard Invite & Share Stayblz card showing the home-page `/?ref=` link. No schema, flag, or production data change.
+
+# Invite sheet button polish
+
+Before merge, `main` was `ac5d0143a1247a32b8c2c27b34cda25b4b7f8262`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the gold/brown primary buttons in the Invite sheet. No schema, flag, or production data change.
+
+Rollback SHA: `ac5d0143a1247a32b8c2c27b34cda25b4b7f8262`.
+
+# Member invite V1
+
+Before merge, `main` was `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Invite button and sheet, `/join`, and `/join/start`. Existing invite routes are unchanged. No schema, flag, or production data change.
+
+Rollback SHA: `91e350e8fbf2472766beadcdf7aaaa516eb0fb27`.
+
 # Rollback
 
-## Results page width at 390px
-Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous Results page width. No schema or flag change.
+## Challenge QA: 80/20 split, Founding 50 copy, and fee aliases
+Before merge, `main` was `81ea83ee`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier public Challenge split display, Founding 50 copy that did not read `foundingStallionSlots`, and config fee parsing without the `founding1Fee` / `founding2Fee` / `founding3Fee` aliases. The `/challenge` first-paint load order and shared read cache from `main` stay. Mock Challenge data stays the default. No schema or flag change.
+
+## Claim Game sales history, score slider, and optional claimers
+Before merge, `main` was `1f2139c3fccbed501f3b9e0e90a4292dd5bd94a3`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game cards without the auction-sales block, Race Entries without the Minimum Score slider or Optional Claimers control, and the earlier score-card layout. Add Horse AI Fill from that `main` stays. No schema, flag, or production data change.
+
+## Claim Game first paint and comps
+Before merge, `main` was `f5d40fcf7d3dfe65a81b4625eaaf3c3c67e24580`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 4s Claim Game route-ready timeout, delayed boot of status and picks until the app shell loads, and comps parsing that only reads `commercialValueEstimate`. No schema, flag, or production data change.
+
+## Transient session reconnect
+Before merge, `main` was `538b764ab66a71b82862fa73d5a18dd9ef5047b8`. After a squash-merge, `git revert -m 1 <squash-sha>` restores unbounded `renewPass()` with no retry, and a transient `/api/auth/session` 502/503/504 or timeout that drops a signed-in hint straight to the log in page. Real 401 / `signedOut` still opens log in. The AQHA Sign CSP fix on that `main` stays. No schema, flag, or production data change.
+
+## Claim Game pick card photos
+Before merge, `main` was `8da93b87a9886335f963f17a933b23c267a2cfda`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Claim Game pick cards with the Stayblz Score layout and no horse thumbnail or photo-credit control. Picks payloads without `photo` already render the earlier header. No schema, flag, or production data change.
+
+## Stayblz Score UI
+Before merge, `main` was `88eaf6f4b890d9c665b73d7a72f399a45ce88879`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Overall score meter, 8-factor scale, and public horse pages without a Stayblz Score card. Older picks payloads still parse. No schema, flag, or production data change.
+
+## Marketplace Followed horses tab
+Before merge, `main` was `d542bdfcc625b25a7d39d3870b834154b21ae273`. After a squash-merge, `git revert -m 1 <squash-sha>` restores `/marketplace` as for-sale listings only, with no **Followed horses** tab and no `?tab=followed` discovery list. For-sale filters, listing details, `/marketplace/:id` share pages, Virtual Stayblz public horses, and existing racing follows stay. Notification settings stop listing `pre_race_followed` and `pre_race_community` unless the server still sends those categories. No schema, flag, or production data change.
+
+## Claim Game pick card value UI
+Before merge, `main` was `e4b88beb6d433ccbe4805994223c8de8051427aa`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier pick-card value meter, Yes/No black-type table without the stakes-grade strip, and why-claim pills. Older picks payloads still parse. No schema, flag, or production data change.
+
+## Stayblz AI iPhone voice playback
+Before this follow-up, PR #401 was `7abf3af4`. Reverting the voice commit restores speech that can start while the mic session is still held, the emoji mute button, and voice turns that stay muted from the last session. Loop 2 choice pills, confirm states, Markdown, and reminder time preview stay until the whole PR is reverted. No schema, flag, or production data change.
+
+## Stayblz AI Loop 2 polish
+Before merge, `main` was `8da7a6a946512459100dbc1df924851c1f2251ba`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Stayblz AI replies that ignore structured `choices` pills, confirm cards that disappear after Confirm or Not now, Markdown without `h2`/`h3` headings, wrapping navigation chips, and the earlier Reminders date/time field without the Mountain Time preview. The Gemini Light Mode sheet, streaming chat, two-way voice, and reminder save path stay. No schema, flag, or production data change.
+
+## Claim Game open timeout
+Before merge, `main` was `d50497ff824fb41a73dc5e2a95d56a4ff2e8e46b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the 8s Claim Game status and picks abort that could show **Claim Game didn't open** while the server was still answering. `/claim-game` chunk preload, My Targets UUID attach from the picks pool, and Retry after a real status failure stay with this change until that revert. The Chiringo `scout_brief_not_found` PATCH is a backend lookup miss when the watch row has no value-entry UUID. No schema, flag, or production data change.
+
+## Immediate signup session
+Before merge, `main` was `1421f6598ba38abaac5e49ec6fd6cc07d015e229`. After a squash-merge, `git revert -m 1 <squash-sha>` restores signup that requires `requiresVerification: true` and shows **Registration could not be confirmed. Please try again.** when the API returns an immediate signed-in session. The **Check your inbox** path, `/auth/confirm`, `/auth/not-me`, resend, login `email_not_confirmed`, Google sign-in, passkeys, and password reset stay. No schema, flag, or production data change.
+
+## Stayblz TV mobile right-side dead space
+Before merge, `main` was `74468003bdf818d8e278f5576cb7b49dac8775db`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the `/tv` 68px right gutter below 900px. No schema, flag, or production data change.
+
+## SB-064 Top 20 initials, Surface Good, and scratch start counts
+Before merge, `main` was `f0d0c22522345544a4b8c38c28a5f5d3aade795c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores sentence-case after initials such as `Elba I.`, the race surface field that could show **Surface Good**, and career start counts that included scratches. No schema, flag, or production data change.
+
+## SB-065 Stayblz TV YouTube thumbnails
+Before merge, `main` was `dc896e11b597362163fbafcfd3b9aeacf707a1a5`. After a squash-merge, `git revert -m 1 <squash-sha>` restores `/tv` stills that request `maxresdefault.jpg` first and fall back to `hqdefault.jpg`. No schema, flag, or production data change.
+
+## SB-067 Stayblz AI sheet help-panel overflow
+Before merge, `main` was `e8dc2e686ebffe9a4844a7df435c2ec33b2f5dc7`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier Stayblz AI sheet scroll containment, the 32px **Got it** control, and header buttons without `title` tooltips. Streaming chat, two-way voice, keyboard lift, the one-row composer, the SB-066 prompt placement, and the SB-054 Claim Game load timeouts stay. No schema, flag, or production data change.
+
+## SB-054 Claim Game load timeouts
+Before merge, `main` was `74555a8dcc77e3a67ebe7a9b2e4c4a81d0bd99ca`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the untimed Claim Game status, picks, and dashboard standouts loads, including the sequential scout-rules wait on the weekly board. No schema, flag, or production data change.
+
+## SB-063 Stripe Connect and payout readiness
+Before merge, `main` was `51e368964326d14851dff013930e160d92d0995b`. After a squash-merge, `git revert -m 1 <squash-sha>` removes the Barn Office Stripe Connect & Payout Readiness card from Overview and Payouts, and restores invoice Save draft without the in-flight submit lock. No schema, flag, or production data change.
+
+## Claim Game trainer cards and track-trainer drawer
+Before merge, `main` was `51e36896`. After a squash-merge, `git revert -m 1 <squash-sha>` restores plain trainer names on Claim Game cards and the earlier `Trainers at [Track] (N)` list without search, Stayblz pins, or claim-request actions. Day tabs and the Value Meter from `#372` stay. Older backend payloads without trainer stats still work on this change. Companion backend PR https://github.com/JBentworth/stayblz-backend/pull/377. No schema or flag change.
+
+## Stayblz AI sheet header buttons and thinking indicator
+Before merge, `main` was `e467bda4eccc4f4242ec42bba399cd786c81792a`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the compact ghost header icons, the Chat/Reminders bar that shrinks with the header, and a send with no in-thread Thinking… bubble. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, page context, and the `#368` sheet surfaces stay. No schema or flag change.
+
+## Stayblz AI sheet visual redesign
+Before merge, `main` was `25de29e4e6f7f760fc1e02c44b32e713cc771748`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier frosted assistant sheet, mint and lavender chat bubbles, and outlined Chat/Reminders and header controls. Keyboard lift, one-row composer, dictation placeholder hide, toast stacking, and page context stay on that earlier sheet. No schema or flag change.
+
+## iPhone Stayblz AI keyboard, dictation, and page context
+Before merge, `main` was `2f982da5a5f0f4ace59fed0d3530646f34afe71b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the assistant sheet that stays pinned to the layout viewport, the composer that can keep its placeholder during iOS dictation, and page context without horse or stallion ids. No schema or flag change.
+
+## Getting started hides when complete
+Before merge, `main` was `630f2f6b35d1ec01e80aa73c883e053d78ba61d0`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the collapsed Getting started bar on Overview after all six steps are done. Incomplete checklists stay as they are. No schema or flag change.
+
+## Glass Aurora orb, compact bubble, and assistant sheet
+Before merge, `main` was `6227e949`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the earlier CSS orb, full-width speech card, and full-height assistant drawer. No schema or flag change.
+
+## Barn Office mobile orb and connection toast
+Before merge, `main` was `930fe3ec776f6bac065ae203755c03035c7a696c`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the floating 56px orb on Barn Office phones and the earlier connection-toast corner. No schema or flag change.
+
+## Billing consent, fee quotes, and Anna exploration
+Parent is the Barn Office extras UI branch (`cursor/barn-billing-ui-fd67`). After a squash-merge, `git revert -m 1 <squash-sha>` restores fail-open paid-feature checks, the earlier Anna paywall-on-open, pay-link quotes only after a typed card, signed-in Pay now without a surcharge quote, autopay without a mandate dialog, late-fee approval without the preview amounts, and Billing without the profile authorization list. Missing backend routes still fail closed or stay quiet: consent load errors block paid actions, a missing quote or `GET /api/billing/consents` 404 leaves payment and Billing usable, and `passCardFees` is optional on older setup payloads. No feature flag is flipped.
+
+## Barn billing extras and owner Anna
+Parent is the QuickBooks import UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes day rates, pass-through bills, late fees, owner statements, owner-side Anna, and spoken replies. These stay hidden unless `/api/features` sends `barnAssistant` true. Extras writes wait for a confirm card. Statement routes stay closed when the flag is off.
+
+## QuickBooks import
+Parent is the Anna Barn Office UI branch. After a squash-merge, `git revert -m 1 <squash-sha>` removes the QuickBooks card. The UI stays hidden unless `/api/features` sends `quickbooksImport` or `FEATURE_QUICKBOOKS_IMPORT` true. Import waits for Confirm. Undo appears only after a successful import and asks first. The later Sheets migration card is documented at the top of this file.
+
+## Anna Barn Office assistant
+Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores Barn Office without Anna. The UI stays hidden unless `/api/features` sends `barnAssistant` true.
+
+## Public horse race-data keys
+Before merge, `main` was `91d4c5cbb9b0e449ece3cc3a57f1430be8d9501b`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous `/h/:id` check that accepted only letters, digits, `_` and `-`. No schema or flag change.
 
 ## Pay link card processing fee
 Before merge, `main` was `f9fad4ec810ad7b95861fa0fd860d688149c7183`. After a squash-merge, `git revert -m 1 <squash-sha>` restores the previous pay-link payment and receipt. No schema or flag change.
@@ -485,7 +1050,7 @@ Added 2026-12-17 on top of main `d5b584c54f14a6b267e1cbcf7d804c61884c98d8`. `/da
 
 ## Bank linking
 
-Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link stays off until the owner checks the bank-connection consent. That box starts unchecked. The Privacy Policy link opens `/privacy`. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request.
+Bank & profitability appears on Barn office only when `GET /api/features` sends `bankLink: true`. A missing key hides the section and `/workspace/billing/bank` falls through to the rest of billing. Link stays off until the owner checks the bank-connection consent. That box starts unchecked. The Privacy Policy link opens `/privacy`. Refresh, unlink, categories, and the CSV download call `/api/workspace/billing/bank`. The Category and Horse lists portal onto the page so they stay above the Profitability cards. The access token never reaches this app. There is no schema here. To take the screen down, turn `FEATURE_BANK_LINK` off on the API or revert this pull request. To put the lists back inside the Transactions card, revert the SB-040 leftover pull request.
 
 ## Stable switcher
 
@@ -608,3 +1173,9 @@ To serve the previous PNG without reverting code, set `STAYBLZ_OG_JPEG=0` on the
 To remove the change, revert this pull request. The card address stays `/api/og/post/:id/:imageId`.
 
 This frontend has no Supabase or Vercel Blob credentials (see `.env.example`), so the JPEG is not written to a file bucket. The CDN copy is the cache. There is no Facebook app id in the repo, so `fb:app_id` is not set.
+
+# Barn texting server flag
+
+Before this change, main was 921c0d5e. After a squash-merge, git revert <squash-sha> restores the Vite switch for barn texting. Texting then turns on only when `/api/features` sends `smsSelfServeNumbers: true`. ACH stays the default payment method. No frontend schema.
+
+Rollback SHA: 921c0d5eac92191f5d531c75c0386c536bd6b5bf.

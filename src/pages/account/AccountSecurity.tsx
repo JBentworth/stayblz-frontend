@@ -6,6 +6,7 @@ import PasskeySettings from "../../components/account/PasskeySettings";
 import TwoStepSettings from "../../components/account/TwoStepSettings";
 import ViewAsSettings from "../../components/account/ViewAsSettings";
 import AccountHeader from "./AccountNav";
+import DeleteAccount from "./DeleteAccount";
 import PasswordField from "../../components/PasswordField";
 import { passwordRules } from "../../components/auth/inbox";
 import { useConfirm } from "../../components/ui/Confirm";
@@ -139,6 +140,7 @@ export default function AccountSecurity() {
         <PasskeySettings />
         <ChangePassword />
         <Devices />
+        <DeleteAccount compact />
         <ViewAsSettings />
       </div>
     </>

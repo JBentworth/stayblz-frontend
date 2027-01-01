@@ -2,6 +2,13 @@
 .ch-sire-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ch-sire-name { margin: 0; font-size: 1.05rem; font-weight: 750; overflow-wrap: anywhere; }
 .ch-sire .cm-facts dd { font-variant-numeric: tabular-nums; }
+.ch-sire .st-pricing-disclaimer {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gx-muted);
+  max-width: 72ch;
+}
 .ch-sire-link {
   display: inline-flex;
   align-items: center;

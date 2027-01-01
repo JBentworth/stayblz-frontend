@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { boxesSeparated, cardLayout, containSize, FRAME_BOX, FRAME_EDGE, FRAME_HEIGHT, FRAME_WIDTH, publicImageId } from "../src/share/frame";
-import { decodePng, encodePng, blurAndDarken } from "../api/og/raster";
-import { pngToJpeg } from "../api/og/jpeg";
+import { decodePng, encodePng, blurAndDarken } from "../api/_og/raster";
+import { pngToJpeg } from "../api/_og/jpeg";
 import { buildShareMeta, injectShareMeta, parsePublicPost, previewCardHtml, shareDescription, withFramedImage } from "../src/share/ogDocument";
 import { attributionFromSearch, isShareablePost, shareUrl } from "../src/share/links";
 import { examplePublicPost } from "../src/share/examples";
@@ -285,7 +285,7 @@ test("share links, attribution, and preview tags", () => {
   expect(out).toContain(`content="${meta.title}"`);
   expect(out).toContain('name="twitter:card" content="summary_large_image"');
   expect(out).toContain(`property="og:url" content="${meta.url}"`);
-  expect(out).not.toContain("horse racing, horses and stables in one place");
+  expect(out).not.toContain("Horse Racing, Horses, and Stables in One Place");
   expect([...out.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])).toEqual(before);
   const hash = "sha256-" + createHash("sha256").update(before[0]).digest("base64");
   const csp = JSON.parse(readFileSync("vercel.json", "utf8")).headers[0].headers.find(

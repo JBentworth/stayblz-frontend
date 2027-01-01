@@ -76,7 +76,7 @@ async function mockHorse(page: Page, examples: boolean, catalog: "fixture" | "ap
   }, examples);
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member, passSeconds: 3600 } });
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false, qhCatalogs: false } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
@@ -172,8 +172,10 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
   for (const width of widths) {
     await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
     await page.goto(`/racing/horses/${HORSE}`);
-    await expect(page.getByRole("region", { name: "Sale catalog" })).toBeVisible();
-    await expect(page.getByText("Hip 155")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Alpha Fixture" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Sale catalog" })).toHaveCount(0);
+    await expect(page.getByText("Checking sale catalogs")).toHaveCount(0);
+    await expect(page.getByText("didn't open")).toHaveCount(0);
     await noOverflow(page);
     if (width === 390) {
       const record = page.getByRole("heading", { name: "Record on Stayblz" });
@@ -196,6 +198,7 @@ test("the fixture catalog is the Hip 155 page and stays on the screen at every w
     await expect(page.locator(".sc-sheet-mark")).toBeVisible();
     await expect(page.locator(".sc-sheet-mark")).toContainText("STAYBLZ");
     await expect(page.locator(".sc-site")).toHaveText("stayblz-app.com");
+    await page.evaluate(() => document.fonts.ready);
     const markBox = await page.locator(".sc-sheet-mark").boundingBox();
     const barnBox = await page.locator(".sc-barn").boundingBox();
     expect((markBox?.y ?? 0) + (markBox?.height ?? 0)).toBeLessThanOrEqual((barnBox?.y ?? 0) + 1);
@@ -314,7 +317,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   await page.route("**/api/**", (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member, passSeconds: 3600 } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
     if (path === "/api/messages/unread") return route.fulfill({ json: { personal: 0, team: 0, requests: 0 } });
@@ -335,6 +338,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
             sire: "Omaha Beach",
             dam: "Blenheim Palace",
             matchReason: "sire_dam",
+            identity: "exact",
           }],
           suggestions: [],
         },
@@ -362,7 +366,7 @@ test("search shows catalog matches, and an empty search can save a horse in thre
   await expect(catalogs).toBeVisible();
   await expect(catalogs).toContainText("Omaha Beach – Blenheim Palace filly, 2022");
   await expect(catalogs).toContainText("Hip 155 · Kentucky October Yearlings 2023");
-  await expect(catalogs).toContainText("by Omaha Beach – Blenheim Palace");
+  await expect(catalogs).toContainText("Omaha Beach x Blenheim Palace");
   await expect(catalogs.getByText("Sire & dam")).toBeVisible();
   await expect(page.getByText("Searching members, horses and race data…")).toHaveCount(0);
   const row = catalogs.getByRole("option").first();
@@ -404,7 +408,7 @@ test("an unknown-emphasis catalog stays plain and points at the official page", 
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member, passSeconds: 3600 } });
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false, qhCatalogs: false } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });
@@ -500,7 +504,7 @@ async function mockSaleCatalog(page: Page) {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
-    if (path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member } });
+    if (path === "/api/auth/session" || path === "/api/auth/me" || path === "/api/auth/refresh") return route.fulfill({ json: { user: member, passSeconds: 3600 } });
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/updates") return route.fulfill({ json: { updates: [], pinned: [], hasMore: false, signedIn: true } });

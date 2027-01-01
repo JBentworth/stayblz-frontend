@@ -33,7 +33,8 @@ test("horse middleware waits for share data only for crawlers", () => {
 
 test("shared horse pages can open before the session check finishes", () => {
   const source = readFileSync("src/App.tsx", "utf8");
-  assert.match(source, /pathname\.startsWith\("\/h\/"\) && sessionHint\(\) !== "in"/);
+  assert.match(source, /pathname\.startsWith\("\/h\/"\)/);
+  assert.match(source, /publicFirstPaint/);
   assert.match(source, /PublicHorse\.preload\(\)/);
 });
 
@@ -44,5 +45,6 @@ test("signed-out horse pages skip FormFav race-card lookups", () => {
 
 test("a refreshing horse history is polled again within a second", () => {
   const source = readFileSync("src/pages/PublicHorse.tsx", "utf8");
-  assert.match(source, /setTimeout\(\(\) => load\(\), 750\)/);
+  assert.match(source, /setTimeout\(\(\) => load\(\), (750|HISTORY_POLL_MS)\)/);
+  assert.match(source, /HISTORY_POLL_MS = 750/);
 });

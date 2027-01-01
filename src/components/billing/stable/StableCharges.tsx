@@ -298,6 +298,7 @@ function BillOwnersDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
   const [through, setThrough] = useState(today());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [check, setCheck] = useState<{ ready: boolean; summary: string; items: { kind: string; horseName: string; on: string; detail: string }[] } | null>(null);
   const [result, setResult] = useState<{ invoices: Invoice[]; skipped: { chargeId: string; horseName: string; description: string; amount: number; reason: string }[] } | null>(null);
   return (
     <Modal label="Bill owners" onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
@@ -376,8 +377,37 @@ function BillOwnersDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
           </p>
           <label className="bl-field">
             <span>Bill charges up to</span>
-            <input type="date" value={through} onChange={(e) => setThrough(e.target.value)} required />
+            <input type="date" value={through} onChange={(e) => { setThrough(e.target.value); setCheck(null); }} required />
           </label>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError("");
+              void billing.billCheck(through).then(setCheck).catch((err) => setError(err instanceof Error ? err.message : "The bill check couldn't run.")).finally(() => setBusy(false));
+            }}
+          >
+            Check before bills go out
+          </button>
+          {check && (
+            <div role="status">
+              <p className={check.ready ? "bl-ok" : "bl-error"}>{check.summary}</p>
+              {check.items.length > 0 && (
+                <ul className="bl-list">
+                  {check.items.map((item, index) => (
+                    <li key={`${item.horseName}-${item.on}-${index}`}>
+                      <span className="bl-list-main">
+                        <strong>{item.horseName}</strong>
+                        <small>{item.detail}</small>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {error && <p className="bl-error" role="alert">{error}</p>}
           <div className="dlg-actions">
             <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy}>

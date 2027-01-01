@@ -10,10 +10,13 @@ import { displayDistance, horseSexLabel, resolveBreed } from "../../share/horseD
 import type { HorseCardFacts } from "../../share/horseCardFacts";
 import { formatPostTime } from "../../share/postTime";
 import {
+  currentTrainerName,
+  displaySurfaceName,
   enteredRaces,
   openUpcoming,
   pastRaces,
   raceTypeLabel,
+  resolveStoredCareerRecord,
   type ClaimCareerRecord,
   type HorseHistory,
   type HorseHistoryRace,
@@ -54,6 +57,9 @@ export type CommunityHorseView = {
   name: string;
   badge: string;
   subtitle: string;
+  sire: string;
+  dam: string;
+  damSire: string;
   photoUrl: string | null;
   photos: { url: string; label: string }[];
   starts: number | null;
@@ -85,7 +91,7 @@ function surfaceLabel(value: string): string {
   const raw = value.trim();
   if (!raw) return "";
   const key = raw.toLowerCase().replace(/\s+/g, "_") as keyof typeof surfaceLabels;
-  return surfaceLabels[key] || raw.charAt(0).toUpperCase() + raw.slice(1);
+  return surfaceLabels[key] || displaySurfaceName(raw);
 }
 
 function dayLabel(value: string): string {
@@ -168,14 +174,14 @@ function countFinishes(races: { finish: number | null; scratched?: boolean }[]) 
 
 function historyRaceRow(race: HorseHistoryRace): CommunityHorseRaceRow {
   const type = raceTypeLabel(race);
-  const raceName = race.raceClass || type || (race.raceNumber != null ? `Race ${race.raceNumber}` : "Race");
+  const raceName = race.raceClass || type || "Class not on file";
   const meta = [race.raceNumber != null ? `Race ${race.raceNumber}` : "", type && type !== raceName ? type : ""].filter(Boolean).join(" · ");
   return {
     id: race.id,
     date: race.date,
     dateLabel: race.date ? dayLabel(race.date) : "—",
     raceName,
-    raceMeta: meta || "Race",
+    raceMeta: meta || (race.raceNumber != null ? `Race ${race.raceNumber}` : "Race"),
     track: race.track || "—",
     distance: displayDistance(race.distance) || "—",
     surface: surfaceLabel(race.surface) || "—",
@@ -236,15 +242,16 @@ export function viewFromPublicHorse(input: {
   const { horse, history, claim, claimPedigree, claimSex, card, workouts } = input;
   const past = pastRaces(history);
   const counted = countFinishes(past.map((race) => ({ finish: race.finish, scratched: race.status === "scratched" })));
+  const stored = resolveStoredCareerRecord(horse, history, claim, { preferLoadedHistory: true });
   const career = history?.careerStats ?? horse.careerStats;
-  const starts = verifiedStarts(claim, knownNumber(career?.starts), counted?.starts ?? null, horse, history);
-  const wins = verifiedWins(starts, claim, knownNumber(career?.wins), counted?.wins ?? null, horse.wins);
-  const places = knownNumber(claim?.places) ?? counted?.places ?? null;
-  const shows = knownNumber(claim?.shows) ?? counted?.shows ?? null;
-  const earnings = moneyUsd(claim?.earnings) || moneyUsd(career?.earnings) || moneyUsd(horse.earnings);
+  const starts = stored.starts ?? verifiedStarts(claim, knownNumber(career?.starts), counted?.starts ?? null, horse, history);
+  const wins = stored.wins ?? verifiedWins(starts, claim, knownNumber(career?.wins), counted?.wins ?? null, horse.wins);
+  const places = stored.places ?? knownNumber(claim?.places) ?? counted?.places ?? null;
+  const shows = stored.shows ?? knownNumber(claim?.shows) ?? counted?.shows ?? null;
+  const earnings = moneyUsd(stored.earnings) || moneyUsd(claim?.earnings) || moneyUsd(career?.earnings) || moneyUsd(horse.earnings);
   const sire = horse.sire || history?.sire || claimPedigree.sire || card?.sire || "";
   const dam = horse.dam || history?.dam || claimPedigree.dam || card?.dam || "";
-  const damSire = history?.damSire || claimPedigree.damSire || card?.damSire || "";
+  const damSire = history?.damSire || horse.damSire || claimPedigree.damSire || card?.damSire || "";
   const entered = enteredRaces(history)[0];
   const upcoming = openUpcoming(history);
   const race = entered ?? past[0];
@@ -287,6 +294,9 @@ export function viewFromPublicHorse(input: {
     name: horse.name,
     badge: horse.raceData ? "Race data" : "Horse",
     subtitle: [breed, age, sex].filter(Boolean).join(" · "),
+    sire,
+    dam,
+    damSire,
     photoUrl: photos[0]?.url ?? null,
     photos,
     starts,
@@ -305,7 +315,7 @@ export function viewFromPublicHorse(input: {
       ["Sire", sire],
       ["Dam", dam],
       ["Dam Sire", damSire],
-      ["Trainer", horse.trainer || card?.trainer || upcoming?.trainer || ""],
+      ["Trainer", currentTrainerName(horse.trainer, history) || card?.trainer || upcoming?.trainer || ""],
     ]),
     about: horse.description.trim(),
     upcoming: upcomingRows,
@@ -403,6 +413,9 @@ export function viewFromRacingHorse(input: {
     name,
     badge: "Racing",
     subtitle: [breed, age, sex].filter(Boolean).join(" · "),
+    sire: horse.sire || "",
+    dam: horse.dam || "",
+    damSire: horse.damSire || "",
     photoUrl: null,
     photos: [],
     starts: startCount,

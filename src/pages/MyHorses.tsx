@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { rememberListReturn, useRestoreListScroll } from "../listReturn";
 import AccountHeader from "./account/AccountNav";
-import HorseEditor from "../components/community/HorseEditor";
-import ShareHorseDialog from "../components/community/ShareHorseDialog";
-import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
 import HorseInvites from "../components/community/HorseInvites";
 import { HorseCard, Icon, Skeletons, Empty } from "../components/community/ui";
+import { useAuth } from "../auth";
+import { prefetchRouteData } from "../routeDataPrefetch";
 import {
   community,
   errorText,
@@ -16,16 +16,47 @@ import {
   type HorseStats,
   type Person,
   type Settings,
+  type HorseStatus,
   type Visibility,
+  STATUS_LABELS,
 } from "../components/community/api";
 import { useFeatures } from "../features/flags";
-import UpcomingCard from "../nominations/UpcomingCard";
 import { displayBreed } from "../displayBreed";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
+import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import OwnerHandoffs from "../handoff/OwnerHandoffs";
+import ShareBarnToggle from "../horses/ShareBarnToggle";
+import HorsePapersAction from "../horses/HorsePapersAction";
+import { handoffs } from "../handoff/api";
+import { api, ApiError } from "../api";
+import { beginCareerSummaryLookup, careerSummaryLinked, careerSummaryMissed, careerView, endCareerSummaryLookup, rememberCareerSummaryMiss } from "../horses/careerSummary";
 import "../components/account/account.css";
 import "../care/care.css";
 
+const HorseEditor = lazy(() => import("../components/community/HorseEditor"));
+const ShareHorseDialog = lazy(() => import("../components/community/ShareHorseDialog"));
+const HorseShareSheet = lazy(() => import("../share/HorseShareSheet"));
+const UpcomingCard = lazy(() => import("../nominations/UpcomingCard"));
+
 const EMPTY_STATS: HorseStats = { starts: 0, wins: 0, places: 0, shows: 0, earningsCents: 0, lastRace: null };
+const MY_HORSES_FILTER = "stayblz.myHorses.status";
+
+function readHorseFilter(): string {
+  try {
+    return sessionStorage.getItem(MY_HORSES_FILTER) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeHorseFilter(next: string) {
+  try {
+    if (next) sessionStorage.setItem(MY_HORSES_FILTER, next);
+    else sessionStorage.removeItem(MY_HORSES_FILTER);
+  } catch {
+    /* Storage blocked: the in-memory filter still works for this visit. */
+  }
+}
 
 function horseStats(stats: HorseStats | null | undefined): HorseStats {
   return stats ?? EMPTY_STATS;
@@ -52,15 +83,19 @@ const AUDIENCE: { value: Visibility; label: string; hint: string }[] = [
 /** Account → My horses: the member's own horse inventory, with privacy settings. */
 export default function MyHorses() {
   const flags = useFeatures();
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [caring, setCaring] = useState<{ horseId: string; name: string; breed: string; providerType: "trainer" | "vet" | "farrier"; access: "view" | "edit_records" | "edit_records_and_bill" }[]>([]);
+  const [caring, setCaring] = useState<{ horseId: string; name: string; breed: string; providerType: "trainer" | "vet" | "farrier"; access: "view" | "edit_records" | "edit_records_and_bill"; sire?: string; dam?: string; damSire?: string }[]>([]);
   const [horses, setHorses] = useState<Horse[] | null>(null);
   const [me, setMe] = useState<Person | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState("");
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(readHorseFilter);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"name" | "status" | "earnings">("name");
+  const [handoffNotes, setHandoffNotes] = useState<Record<string, string>>({});
   const [sharing, setSharing] = useState<Horse | null>(null);
   const [feed, setFeed] = useState<Horse | null>(null);
   const editing = params.get("edit");
@@ -68,33 +103,105 @@ export default function MyHorses() {
   const editTab = (params.get("tab") as "details" | "photos" | "records" | "owners" | null) ?? "details";
   const loadSeq = useRef(0);
 
+  async function loadCareer(list: Horse[], seq: number) {
+    const missing = list.filter((horse) => {
+      if (!careerSummaryLinked(horse) || careerSummaryMissed(horse.id)) return false;
+      return careerView(horse, true).kind === "unknown";
+    });
+    for (let index = 0; index < missing.length; index += 4) {
+      if (seq !== loadSeq.current) return;
+      const batch = missing.slice(index, index + 4);
+      const loaded = await Promise.all(batch.map(async (horse) => {
+        beginCareerSummaryLookup(horse.id);
+        try {
+          const extras = await api.get<{ careerSummary?: unknown; seasons?: unknown; stakes?: unknown }>(`/api/horses/${horse.id}/career-summary`);
+          return { id: horse.id, extras };
+        } catch (error) {
+          if (error instanceof ApiError && (error.status === 404 || error.code === "horse_not_found")) {
+            rememberCareerSummaryMiss(horse.id);
+          }
+          return null;
+        } finally {
+          endCareerSummaryLookup(horse.id);
+        }
+      }));
+      if (seq !== loadSeq.current) return;
+      setHorses((current) => (current ?? []).map((horse) => {
+        const hit = loaded.find((row) => row?.id === horse.id);
+        if (!hit) return horse;
+        return { ...horse, careerSummary: hit.extras.careerSummary ?? horse.careerSummary, seasons: hit.extras.seasons ?? horse.seasons, stakes: hit.extras.stakes ?? horse.stakes };
+      }));
+    }
+  }
+
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
+    prefetchRouteData("/account/horses");
     try {
-      const mine = await community.me({ cache: "no-store" });
+      const guessedId = user?.id ?? "";
+      const horsesGuess = guessedId ? community.personHorses(guessedId) : null;
+      if (horsesGuess) {
+        void horsesGuess
+          .then((r) => {
+            if (seq !== loadSeq.current) return;
+            const nextHorses = (Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse));
+            setHorses(nextHorses);
+          })
+          .catch(() => undefined);
+      }
+      const mine = await community.me();
       if (seq !== loadSeq.current) return;
       setMe(mine.person);
       setSettings(mine.settings);
       if (mine.person) {
-        const r = await community.personHorses(mine.person.id, { cache: "no-store" });
+        const horsesPromise =
+          horsesGuess && mine.person.id === guessedId ? horsesGuess : community.personHorses(mine.person.id);
+        const caringPromise = flags.ownershipStates
+          ? care.caring().catch(() => ({ horses: [] }))
+          : Promise.resolve({ horses: [] as typeof caring });
+        const r = await horsesPromise;
         if (seq !== loadSeq.current) return;
-        setHorses((Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse)));
-      } else setHorses([]);
-      if (flags.ownershipStates && mine.person) {
-        const granted = await care.caring().catch(() => ({ horses: [] }));
-        if (seq !== loadSeq.current) return;
-        setCaring(Array.isArray(granted.horses) ? granted.horses : []);
-      } else setCaring([]);
-      setError("");
+        const nextHorses = (Array.isArray(r.horses) ? r.horses : []).map((horse) => asHorseCard(horse));
+        setHorses(nextHorses);
+        setError("");
+        void loadCareer(nextHorses, seq);
+        void handoffs.list().then((result) => {
+          if (seq !== loadSeq.current) return;
+          const notes: Record<string, string> = {};
+          for (const row of result.handoffs ?? []) {
+            const note = row.display.key === "canceled"
+              ? "The last handoff for this horse was canceled."
+              : row.display.key === "sent" || row.status === "sent"
+                ? "This horse is in a sent handoff."
+                : "";
+            if (!note) continue;
+            for (const horse of row.horses) notes[horse.id] = note;
+          }
+          setHandoffNotes(notes);
+        }).catch(() => undefined);
+        void caringPromise.then((granted) => {
+          if (seq !== loadSeq.current) return;
+          setCaring(Array.isArray(granted.horses) ? granted.horses : []);
+        });
+      } else {
+        setHorses([]);
+        setCaring([]);
+        setError("");
+      }
     } catch (e) {
       if (seq !== loadSeq.current) return;
       setError(errorText(e, "Your horses couldn't be loaded."));
       setHorses((h) => h ?? []);
     }
-  }, [flags.ownershipStates]);
+  }, [flags.ownershipStates, user?.id]);
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    void import("../components/community/HorseEditor");
+    void import("../components/community/ShareHorseDialog");
+    void import("../share/HorseShareSheet");
+  }, []);
 
   async function saveSettings(changes: Partial<Settings>) {
     if (!settings) return;
@@ -137,7 +244,20 @@ export default function MyHorses() {
     void load();
   }, [load]);
 
-  const shown = (horses ?? []).filter((h) => !filter || h.status === filter);
+  const shown = (horses ?? [])
+    .filter((h) => !filter || h.status === filter)
+    .filter((h) => {
+      const text = query.trim().toLowerCase();
+      if (!text) return true;
+      return [h.name, h.sire, h.dam, h.trainer].some((value) => (value ?? "").toLowerCase().includes(text));
+    })
+    .slice()
+    .sort((a, b) => {
+      if (sort === "status") return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
+      if (sort === "earnings") return (b.stats?.earningsCents ?? 0) - (a.stats?.earningsCents ?? 0) || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
+  useRestoreListScroll(horses !== null);
   const totals = (horses ?? []).reduce(
     (t, h) => {
       const stats = horseStats(h.stats);
@@ -145,14 +265,19 @@ export default function MyHorses() {
     },
     { starts: 0, wins: 0, earnings: 0 },
   );
-  const statuses = [...new Set((horses ?? []).map((h) => h.status))];
+  const statuses = (Object.keys(STATUS_LABELS) as HorseStatus[]).filter((status) => (horses ?? []).some((horse) => horse.status === status));
 
   return (
     <div className="cm cm-my">
-      <AccountHeader title="My horses" intro="Your horse inventory: profiles, photos and race records, shared the way you choose." />
-      <p className="cm-related">
-        <Link to="/my-racing">Virtual Stayblz &amp; notes</Link>
-      </p>
+      <AccountHeader
+        title="My horses"
+        intro={
+          horses
+            ? `${horses.length} of your ${horses.length === 1 ? "horse" : "horses"}. Profiles, photos and race records, shared the way you choose.`
+            : "Your horse inventory: profiles, photos and race records, shared the way you choose."
+        }
+        related={<Link to="/my-racing">Virtual Stayblz &amp; notes</Link>}
+      />
 
       <section className="cm-summary gx-glass">
         <dl className="cm-summary-stats">
@@ -174,11 +299,15 @@ export default function MyHorses() {
         </div>
       </section>
 
-      <UpcomingCard />
+      <Suspense fallback={null}>
+        <UpcomingCard />
+      </Suspense>
 
       {error && <p className="cm-error" role="alert">{error}</p>}
 
       <HorseInvites onAccepted={() => void load()} />
+
+      <OwnerHandoffs />
 
       {flags.ownershipStates && caring.length > 0 && (
         <section className="cm-card gx-glass care-caring" aria-labelledby="care-caring-title">
@@ -189,6 +318,7 @@ export default function MyHorses() {
                 <Link to={`/account/horses/${row.horseId}/care`}>
                   <span>
                     <strong>{row.name}</strong>
+                    <HorsePedigreeLine horse={row} />
                     <small>{[displayBreed(row.breed), PROVIDER_LABEL[row.providerType], ACCESS_LABEL[row.access]].filter(Boolean).join(" · ")}</small>
                   </span>
                   <span className="care-caring-open">Open care</span>
@@ -203,12 +333,26 @@ export default function MyHorses() {
         <section className="cm-my-main" aria-labelledby="cm-inventory-title">
           <header className="cm-section-head">
             <h2 id="cm-inventory-title">Inventory</h2>
+            <div className="cm-my-tools">
+              <label className="cm-my-search">
+                <span className="sr-only">Search horses</span>
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search horses" />
+              </label>
+              <label className="cm-my-sort">
+                <span>Sort</span>
+                <select value={sort} onChange={(event) => setSort(event.target.value as "name" | "status" | "earnings")} aria-label="Sort horses">
+                  <option value="name">Name</option>
+                  <option value="status">Status</option>
+                  <option value="earnings">Earnings</option>
+                </select>
+              </label>
+            </div>
             {statuses.length > 1 && (
-              <div className="cm-seg" role="group" aria-label="Filter by status">
-                <button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All</button>
+              <div className="cm-seg cm-seg-scroll" role="group" aria-label="Filter by status">
+                <button type="button" aria-pressed={!filter} onClick={() => { setFilter(""); writeHorseFilter(""); }}>All</button>
                 {statuses.map((s) => (
-                  <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>
-                    {s.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())}
+                  <button key={s} type="button" aria-pressed={filter === s} onClick={() => { setFilter(s); writeHorseFilter(s); }}>
+                    {STATUS_LABELS[s]}
                   </button>
                 ))}
               </div>
@@ -223,16 +367,27 @@ export default function MyHorses() {
               <button type="button" className="cm-btn cm-btn-primary" onClick={() => openEditor(null)}><Icon.Plus /> Add a horse</button>
             </Empty>
           ) : (
-            <div className="cm-grid">
-              {shown.map((h) => (
-                <HorseCard
-                  key={h.id}
-                  horse={h}
-                  showOwnerTools
-                  onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
-                  onShare={() => setSharing(h)}
-                  careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
-                />
+            <div
+              className="cm-grid"
+              onClickCapture={(event) => {
+                const link = (event.target as HTMLElement | null)?.closest("a");
+                if (!link) return;
+                rememberListReturn();
+              }}
+            >
+              {shown.map((h, index) => (
+                <div key={h.id} className="cm-my-horse">
+                  <HorseCard
+                    horse={h}
+                    showOwnerTools
+                    eagerPhoto={index < 6}
+                    onEdit={() => openEditor(h.id, h.pendingChanges ? "owners" : "details")}
+                    onShare={() => setSharing(h)}
+                    careHref={flags.ownershipStates ? `/account/horses/${h.id}/care` : undefined}
+                  />
+                  {flags.horsePapersCard1230 && h.role !== "coowner" ? <HorsePapersAction horseId={h.id} horseName={h.name} /> : null}
+                  <ShareBarnToggle horseId={h.id} horseName={h.name} shareNote={handoffNotes[h.id]} />
+                </div>
               ))}
             </div>
           )}
@@ -284,50 +439,56 @@ export default function MyHorses() {
       </div>
 
       {sharing && (
-        <HorseShareSheet
-          horse={previewFromHorse({
-            name: sharing.name,
-            breed: sharing.breed,
-            sex: sharing.sex,
-            foaledYear: sharing.foaledYear,
-            color: sharing.color,
-            sire: sharing.sire,
-            dam: sharing.dam,
-            trainer: sharing.trainer,
-            coverImageId: sharing.coverImageId,
-            communityHorseId: sharing.id,
-            starts: sharing.stats.starts,
-            wins: sharing.stats.wins,
-            earningsCents: sharing.stats.earningsCents,
-          })}
-          onClose={() => setSharing(null)}
-          onFeed={() => {
-            setFeed(sharing);
-            setSharing(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <HorseShareSheet
+            horse={previewFromHorse({
+              name: sharing.name,
+              breed: sharing.breed,
+              sex: sharing.sex,
+              foaledYear: sharing.foaledYear,
+              color: sharing.color,
+              sire: sharing.sire,
+              dam: sharing.dam,
+              trainer: sharing.trainer,
+              coverImageId: sharing.coverImageId,
+              communityHorseId: sharing.id,
+              starts: sharing.stats.starts,
+              wins: sharing.stats.wins,
+              earningsCents: sharing.stats.earningsCents,
+            })}
+            onClose={() => setSharing(null)}
+            onFeed={() => {
+              setFeed(sharing);
+              setSharing(null);
+            }}
+          />
+        </Suspense>
       )}
       {feed && (
-        <ShareHorseDialog
-          horse={feed}
-          inventoryVisibility={settings?.inventoryVisibility ?? "members"}
-          onClose={() => setFeed(null)}
-          onShared={(madeVisible) => {
-            if (madeVisible) setHorses((list) => (list ?? []).map((x) => (x.id === feed.id ? { ...x, visibility: "members" } : x)));
-          }}
-        />
+        <Suspense fallback={null}>
+          <ShareHorseDialog
+            horse={feed}
+            inventoryVisibility={settings?.inventoryVisibility ?? "members"}
+            onClose={() => setFeed(null)}
+            onShared={(madeVisible) => {
+              if (madeVisible) setHorses((list) => (list ?? []).map((x) => (x.id === feed.id ? { ...x, visibility: "members" } : x)));
+            }}
+          />
+        </Suspense>
       )}
 
       {editing && (
-        <HorseEditor
-          key={editing}
-          horseId={editing === "new" ? null : editing}
-          startTab={editTab}
-          focusField={focusField}
-          onClose={closeEditor}
-          onChanged={onChanged}
-          onRemoved={onRemoved}
-        />
+        <Suspense fallback={null}>
+          <HorseEditor
+            key={editing}
+            horseId={editing === "new" ? null : editing}
+            startTab={editTab}
+            focusField={focusField}
+            onClose={closeEditor}
+            onChanged={onChanged}
+            onRemoved={onRemoved}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -47,12 +47,12 @@ function useAdminList<T>(path: string, pick: (body: Record<string, unknown>) => 
         if (!controller.signal.aborted) setState({ data: pick(body), loading: false, error: "" });
       })
       .catch((reason) => {
-        if (!controller.signal.aborted)
-          setState((s) => ({
-            ...s,
-            loading: false,
-            error: reason instanceof Error ? reason.message : "This list could not be loaded.",
-          }));
+        if (controller.signal.aborted) return;
+        setState((s) => ({
+          ...s,
+          loading: false,
+          error: reason instanceof Error ? reason.message : "This list could not be loaded.",
+        }));
       });
     return () => controller.abort();
     // `pick` is a fixed mapper per call site, so it is not a dependency.
@@ -119,6 +119,30 @@ export default function Administration() {
         <p>Revenue, payments and refunds, plans and prices, promo codes, free access, and Stayblz's fees.</p>
         <Link className="btn btn-primary" to="/admin/billing">
           Open billing admin
+        </Link>
+      </section>
+
+      <section className="panel team-card" aria-labelledby="admin-ai-usage">
+        <h2 id="admin-ai-usage">Stayblz AI usage</h2>
+        <p>Runs and accounts per feature this month, repeat accounts, and follow-on counts. Members do not see this.</p>
+        <Link className="btn btn-primary" to="/admin/ai-usage">
+          Open Stayblz AI usage
+        </Link>
+      </section>
+
+      <section className="panel team-card" aria-labelledby="admin-jameson">
+        <h2 id="admin-jameson">Jameson feedback</h2>
+        <p>Customer messages from chats where Jameson is on, with status and a confirmed progress post.</p>
+        <Link className="btn btn-primary" to="/admin/jameson">
+          Open Jameson feedback
+        </Link>
+      </section>
+
+      <section className="panel team-card" aria-labelledby="admin-reports">
+        <h2 id="admin-reports">Content reports</h2>
+        <p>Reports of posts, messages, listings, and people, with a review action.</p>
+        <Link className="btn btn-primary" to="/admin/reports">
+          Open content reports
         </Link>
       </section>
 

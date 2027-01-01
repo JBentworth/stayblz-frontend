@@ -43,6 +43,14 @@ test("canonical horse share URLs drop promptFollow and other query values", () =
     `https://stayblz-app.com/h/${CHIRINGO}`,
   );
   assert.equal(cleanHorseShareUrl("/h/not a horse", CHIRINGO), `https://stayblz-app.com/h/${CHIRINGO}`);
+  assert.equal(
+    canonicalHorseShareUrl("gallops|classic legacy"),
+    "https://stayblz-app.com/h/gallops%7Cclassic%20legacy",
+  );
+  assert.equal(
+    cleanHorseShareUrl("https://stayblz-app.com/h/gallops%7Cclassic%20legacy?promptFollow=1"),
+    "https://stayblz-app.com/h/gallops%7Cclassic%20legacy",
+  );
 });
 
 test("text, email, Facebook, and chat bodies use the clean horse URL", () => {

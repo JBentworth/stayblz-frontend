@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { loadPdfJs } from "./pdfWorker";
 import { GlassDate } from "./DocumentCenter";
 import {
   applyFieldEdits,
@@ -232,8 +232,7 @@ function PdfCanvas({ bytes, active }: { bytes: Uint8Array; active: string }) {
     let cancel = false;
     const token = bytes;
     void (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+      const pdfjs = await loadPdfJs();
       const task = pdfjs.getDocument({ data: token.slice() });
       const doc = await task.promise;
       if (cancel || !hostRef.current) {

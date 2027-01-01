@@ -2,6 +2,7 @@
  * Clean horse-page share links. Shared URLs are the canonical /h/:id address:
  * promptFollow and other transient query values stay off the copied or sent link.
  */
+import { decodeHorseShareId, horseSharePagePath, isHorseShareId } from "./horseShareId";
 import { SHARE_ORIGIN } from "./links";
 import {
   resolveHeaderStats,
@@ -10,8 +11,6 @@ import {
   type HorseHistory,
   type StatsWindow,
 } from "./horseHistory";
-
-const HORSE_SHARE_ID = /^[A-Za-z0-9_-]{1,480}$/;
 
 export type HorseShareFacts = {
   id: string;
@@ -28,17 +27,16 @@ const TRANSIENT = new Set(["promptFollow"]);
 
 /** https://stayblz-app.com/h/<id> with no query string. */
 export function canonicalHorseShareUrl(id: string): string {
-  const clean = id.trim();
-  if (!HORSE_SHARE_ID.test(clean)) return `${SHARE_ORIGIN}/`;
-  return `${SHARE_ORIGIN}/h/${encodeURIComponent(clean)}`;
+  const path = horseSharePagePath(id);
+  return path ? `${SHARE_ORIGIN}${path}` : `${SHARE_ORIGIN}/`;
 }
 
 /** Drop promptFollow and any other query or hash from a horse page address. */
 export function cleanHorseShareUrl(href: string, fallbackId = ""): string {
   try {
     const url = new URL(href, SHARE_ORIGIN);
-    const id = decodeURIComponent(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
-    if (url.pathname.startsWith("/h/") && HORSE_SHARE_ID.test(id)) return canonicalHorseShareUrl(id);
+    const id = decodeHorseShareId(url.pathname.replace(/\/+$/, "").split("/")[2] ?? "");
+    if (url.pathname.startsWith("/h/") && isHorseShareId(id)) return canonicalHorseShareUrl(id);
   } catch {
     /* Use the fallback id. */
   }
@@ -137,7 +135,7 @@ export function horseShareChatBody(horse: Pick<HorseShareFacts, "id" | "name">, 
 }
 
 export function horseShareLoginPath(id: string): string {
-  const next = HORSE_SHARE_ID.test(id) ? `/h/${id}` : "/";
+  const next = horseSharePagePath(id) || "/";
   return `/login?returnTo=${encodeURIComponent(next)}`;
 }
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import StayblzAiIcon from "../../ai/StayblzAiIcon";
 import { RaceMoneyPills } from "../stayblz-data/RaceMoneyPills";
@@ -11,11 +11,12 @@ import { useFeatures } from "../../features/flags";
 import { horseNameMissing, shiftIso, useRaceWatch, type WatchHorse } from "./raceWatch";
 import { StayblzLoading } from "../StartupLoader";
 import { personasFor, personaLabel, overviewLead } from "./dashboardProfile";
-import ClaimStandouts from "./ClaimStandouts";
-import WorkoutPeek from "./WorkoutPeek";
+const ClaimStandouts = lazy(() => import("./ClaimStandouts"));
+const WorkoutPeek = lazy(() => import("./WorkoutPeek"));
 import type { User } from "../../types";
 import { zoneDateInput } from "../../appTime";
 import LiveTvPill from "../tv/LiveTvPill";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import type { LiveBroadcast } from "../../tv/liveBroadcasts";
 
@@ -206,6 +207,7 @@ export default function DashboardStage({
                         }}
                       >
                         <strong>{horse.name}</strong>
+                        <HorsePedigreeLine horse={horse} />
                         <small className="gd-entry-when">
                           {meta.line.join(" · ")}
                           {meta.day ? (
@@ -269,7 +271,9 @@ export default function DashboardStage({
                 ))}
               </ul>
             ) : (
-              <ClaimStandouts />
+              <Suspense fallback={<p className="gd-spot-empty">Loading Claim Game…</p>}>
+                <ClaimStandouts />
+              </Suspense>
             )}
             <Link className="gd-spot-more" to="/claim-game">
               Open Claim Game
@@ -280,7 +284,9 @@ export default function DashboardStage({
         {showWorkouts ? (
           <article className="gd-spot-card">
             <p className="gd-kicker">Workouts</p>
-            <WorkoutPeek />
+            <Suspense fallback={<p className="gd-spot-empty">Loading workouts…</p>}>
+              <WorkoutPeek />
+            </Suspense>
           </article>
         ) : null}
 
@@ -295,11 +301,11 @@ export default function DashboardStage({
         ) : null}
 
         {aiLive ? (
-          <Link className="gd-spot-card gd-spot-ai" to="/ai">
+          <Link className="gd-spot-card gd-spot-ai" to="/stayblz-data">
             <StayblzAiIcon size={32} />
             <span>
               <strong>Race briefing</strong>
-              <small>Stayblz AI <span className="gd-pill">AI</span></small>
+              <small>Open a race, then Briefing</small>
             </span>
           </Link>
         ) : null}

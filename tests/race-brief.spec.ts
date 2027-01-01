@@ -114,22 +114,38 @@ async function install(page: Page, entitled: boolean, briefing: Record<string, u
     if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
     if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
     if (path === "/api/stayblz-data/formfav/meetings") {
-      return route.fulfill({ json: { from: "2026-12-18", to: "2026-12-18", partial: false, meetings: [meeting] } });
+      return route.fulfill({
+        json: {
+          from: "2026-12-18",
+          to: "2026-12-20",
+          partial: false,
+          meetings: [
+            meeting,
+            { date: "2026-12-19", raceCode: "gallops", timezone: "America/Los_Angeles", track: "Los Alamitos", slug: "los-alamitos", country: "us", abandoned: false, races: [{ number: 6, name: "Allowance", distance: "320m", raceClass: "Allowance", abandoned: false, startTime: null, timezone: "America/Los_Angeles", runners: 2 }] },
+            { date: "2026-12-20", raceCode: "gallops", timezone: "America/Los_Angeles", track: "Los Alamitos", slug: "los-alamitos", country: "us", abandoned: false, races: [{ number: 8, name: "Race 8", distance: "320m", raceClass: "Allowance", abandoned: false, startTime: null, timezone: "America/Los_Angeles", runners: 2 }] },
+          ],
+        },
+      });
     }
     if (path === "/api/stayblz-data/formfav/race") {
+      const url = new URL(route.request().url());
+      const track = url.searchParams.get("track") || "remington-park";
+      const raceNumber = Number(url.searchParams.get("race") || "1");
+      const date = url.searchParams.get("date") || "2026-12-18";
+      const alamitos = /alamitos/i.test(track);
       return route.fulfill({
         json: {
           form: {
-            date: "2026-12-18",
-            track: "Remington Park",
-            raceNumber: 1,
-            raceName: "Maiden Claiming",
-            distance: "6f",
-            raceClass: "Maiden Claiming",
+            date,
+            track: alamitos ? "Los Alamitos" : "Remington Park",
+            raceNumber,
+            raceName: alamitos ? (raceNumber === 6 ? "Allowance" : `Race ${raceNumber}`) : "Maiden Claiming",
+            distance: alamitos ? "320m" : "6f",
+            raceClass: alamitos ? "Allowance" : "Maiden Claiming",
             surface: "Dirt",
-            numberOfRunners: 8,
-            startTime: "2026-12-18T19:00:00Z",
-            timezone: "America/Chicago",
+            numberOfRunners: alamitos ? 2 : 8,
+            startTime: alamitos ? null : "2026-12-18T19:00:00Z",
+            timezone: alamitos ? "America/Los_Angeles" : "America/Chicago",
             runners: [],
           },
           predictions: null,
@@ -178,32 +194,20 @@ test("a race already on the page briefs itself, with no fields to fill in", asyn
   const runs = await install(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ai?tool=race-briefing&race=Maiden%20Claiming&raceNumber=1&track=Remington%20Park&date=2026-12-18&distance=6f&runners=8");
-  const work = page.locator(".ai-work");
-  await expect(page.getByRole("heading", { name: "Race Briefing" })).toBeVisible();
-  await expect(work.locator("input, textarea")).toHaveCount(0);
-  await expect(work.getByRole("button", { name: "Run Stayblz AI" })).toHaveCount(0);
-  await expect(page.getByText("Maiden Claiming · Remington Park · Race 1 · Dec 18, 2026")).toBeVisible();
-  await expect(page.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
-  await expect(page.getByText("This can take a little while.")).toHaveCount(0);
-  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
-  await expect(page.getByText("no horse was named")).toBeVisible();
-  await expect.poll(() => runs.length).toBe(2);
+  const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.locator("input, textarea")).toHaveCount(0);
+  await expect(dialog.getByText("Maiden Claiming is the race on the card.")).toBeVisible();
+  await expect(page).not.toHaveURL(/briefing=1/);
+  await expect.poll(() => runs.length).toBe(1);
   expect(runs[0].body).toMatchObject({
-    trackName: "Remington Park",
-    raceDate: "2026-12-18",
-    raceNumber: 1,
-    mode: "pre_race",
-    factsOnly: true,
+    track: "Remington Park",
+    date: "2026-12-18",
+    raceNumber: "1",
   });
-  expect(runs[1].body).toMatchObject({
-    trackName: "Remington Park",
-    raceDate: "2026-12-18",
-    raceNumber: 1,
-    mode: "pre_race",
-  });
-  expect(runs[1].body).not.toHaveProperty("factsOnly");
-  expect(JSON.stringify(runs[0].body)).not.toContain("horseName");
-  await expect(page.locator(".ai-page")).not.toContainText("$");
+  expect(runs[0].body).not.toHaveProperty("factsOnly");
+  await expect(dialog).not.toContainText("$");
   await drawerFits(page);
 });
 
@@ -212,9 +216,9 @@ test("the race briefing page lists published races when nothing was opened from 
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
     await page.goto("/ai?tool=race-briefing");
-    await expect(page.getByRole("heading", { name: "Race Briefing" })).toBeVisible();
-    await expect(page.locator(".ai-work").locator("input, textarea")).toHaveCount(0);
-    const race = page.getByRole("button", { name: "Remington Park, race 1, Maiden Claiming, 2026-12-18" });
+    await expect(page).toHaveURL(/\/stayblz-data/);
+    await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
+    const race = page.getByRole("button", { name: "AI Briefing for Race 1" });
     await expect(race).toBeVisible();
     await drawerFits(page);
     if (width === 1440) {
@@ -288,7 +292,7 @@ test("a structured briefing shows overview, order, runners, connections, bets, a
     await expect(dialog.getByText("Primary Threat", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Live longshot", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Papered Mare").first()).toBeVisible();
-    await expect(dialog.getByText("Khozan × April Rain")).toBeVisible();
+    await expect(dialog.getByText("Khozan x April Rain")).toBeVisible();
     await expect(dialog.getByText("Trainer win")).toBeVisible();
     await expect(dialog.getByText("18%")).toBeVisible();
     await expect(dialog.getByText("Jockey ITM")).toBeVisible();
@@ -356,10 +360,10 @@ test("the race detail briefing button opens the same structured drawer", async (
   await page.goto("/stayblz-data");
   await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
   await page.getByRole("button", { name: /Maiden Claiming/ }).click();
-  await page.getByRole("dialog", { name: "Remington Park race 1" }).getByRole("button", { name: "AI Race Briefing" }).click();
-  const dialog = page.getByRole("dialog", { name: "Race Briefing" });
-  await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("$6 Win 3")).toBeVisible();
+  const raceDialog = page.getByRole("dialog", { name: "Remington Park race 1" });
+  await raceDialog.getByRole("button", { name: "Briefing" }).click();
+  await expect(raceDialog.getByText("Race overview", { exact: true })).toBeVisible();
+  await expect(raceDialog.getByText("$6 Win 3")).toBeVisible();
   await drawerFits(page);
 });
 
@@ -367,9 +371,10 @@ test("an unnamed race shows the race number once", async ({ page }) => {
   await install(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&race=Race%208&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
-  const line = page.locator(".ai-brief-context");
-  await expect(line).toHaveText("Got You Figured · Race 8 · Los Alamitos · Dec 20, 2026");
-  await expect(page.getByText("Race 8 · Los Alamitos · Race 8")).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Los Alamitos race 8" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("heading", { name: "Race 8" })).toBeVisible();
 });
 
 test("Virtual Stayblz opens a briefing whose header shows the race number once", async ({ page }) => {
@@ -455,6 +460,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
     }
     if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
     if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
     if (path === "/api/stayblz-data/formfav/meetings") {
       return route.fulfill({
         json: {
@@ -479,10 +485,7 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
             numberOfRunners: 2,
             startTime: null,
             timezone: "America/Los_Angeles",
-            runners: [
-              { number: 1, name: "Jo Lee", jockey: "Oscar Andrade Jr", trainer: "Elena Andrade", scratched: false },
-              { number: 4, name: "Got You Figured", jockey: "A Rider", trainer: "J. Gonzalez", scratched: false },
-            ],
+            runners: [],
           },
           predictions: null,
           results: null,
@@ -490,14 +493,8 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
       });
     }
     if (path === "/api/ai/race-briefing" && method === "POST") {
-      const body = route.request().postDataJSON() as { factsOnly?: boolean };
       posts += 1;
-      if (body.factsOnly === true) {
-        return route.fulfill({
-          json: { ...structuredBrief, factsOnly: true, source: "stored_facts", fallback: true, fallbackNote: "This view uses the stored race facts. The full briefing can follow." },
-        });
-      }
-      if (posts === 2) {
+      if (posts === 1) {
         await new Promise<void>((resolve) => {
           release = resolve;
         });
@@ -509,46 +506,14 @@ test("a slow briefing keeps a waiting state, then Try again after a timeout send
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ai?tool=race-briefing&horse=Got%20You%20Figured&raceNumber=8&track=Los%20Alamitos&date=2026-12-20");
-  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
-  await expect(page.getByText("This view uses the stored race facts. The full briefing can follow.")).toHaveCount(0);
-  await expect(page.getByText("stored-fact briefing")).toHaveCount(0);
-  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
-  await expect(page.locator(".ai-brief-crest")).toBeVisible();
-  await expect(page.getByText("Building your race briefing…")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Remington Park, race 1" })).toBeVisible();
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect.poll(async () => page.evaluate(() => {
-    const header = document.querySelector(".gx-header")?.getBoundingClientRect();
-    const wait = document.querySelector(".ai-brief-wait")?.getBoundingClientRect();
-    if (!header || !wait || wait.top < header.bottom) return false;
-    return ![...document.querySelectorAll(".gx-pagebar a, .gx-pagebar button, .ai-page h1, .ai-page p, .ai-page h2, .ai-page h3, .ai-page button, .ai-page span")].some((node) => {
-      const box = node.getBoundingClientRect();
-      if (box.height < 2 || box.bottom <= 1 || box.top >= header.bottom - 1) return false;
-      return !(box.top >= header.top && box.bottom <= header.bottom);
-    });
-  })).toBe(true);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".ai-brief-wait.is-compact")).toBeVisible();
-  await expect(page.locator(".ai-brief-orb")).toBeVisible();
-  await expect(page.getByText("This can take a little while.")).toHaveCount(0);
-  await expect.poll(async () => {
-    const waitBox = await page.locator(".ai-brief-wait.is-compact").boundingBox();
-    const factsBox = await page.getByText("Showing stored race facts while Stayblz AI writes the full briefing").boundingBox();
-    const tabbar = await page.locator(".gx-tabbar").boundingBox();
-    if (!waitBox || !factsBox || !tabbar) return false;
-    return waitBox.y > 48 && waitBox.y + waitBox.height < tabbar.y && factsBox.y + factsBox.height < tabbar.y;
-  }).toBe(true);
-  await expect(page.getByText("Race overview", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
-  await expect.poll(() => posts).toBe(2);
+  const dialog = page.getByRole("dialog", { name: "Los Alamitos race 8" });
+  await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
   release?.();
-  await expect(page.getByRole("alert")).toContainText("taking too long");
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Race overview", { exact: true })).toBeVisible();
-  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toHaveCount(0);
-  expect(posts).toBeGreaterThan(2);
+  await expect(dialog.getByRole("alert")).toContainText("taking too long");
+  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
+  expect(posts).toBe(2);
 });
 
 test("the briefing heading stays put when the full briefing replaces the stored facts", async ({ page }) => {
@@ -561,6 +526,13 @@ test("the briefing heading stays put when the full briefing replaces the stored 
     }
     if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
     if (path === "/api/ai/usage") return route.fulfill({ json: aiStatus().usage });
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      return route.fulfill({ json: { from: "2026-12-18", to: "2026-12-18", partial: false, meetings: [meeting] } });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({ json: { form: { date: "2026-12-18", track: "Remington Park", raceNumber: 1, raceName: "Maiden Claiming", distance: "6f", raceClass: "Maiden Claiming", surface: "Dirt", numberOfRunners: 8, startTime: "2026-12-18T19:00:00Z", timezone: "America/Chicago", runners: [] }, predictions: null, results: null } });
+    }
     if (path === "/api/ai/race-briefing" && method === "POST") {
       const body = route.request().postDataJSON() as { factsOnly?: boolean };
       if (body.factsOnly === true) {
@@ -577,18 +549,11 @@ test("the briefing heading stays put when the full briefing replaces the stored 
   });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
-  await expect(page.locator(".ai-brief-crest")).toBeVisible();
-  await expect(page.getByText("Building your race briefing…")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Remington Park, race 1" })).toBeVisible();
-  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
-  const headingBefore = await page.locator(".ai-result h3").evaluate((node) => node.getBoundingClientRect().top);
+  const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
+  await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
   release?.();
-  await expect(page.getByText("Key angle")).toBeVisible();
-  await expect(page.locator(".ai-result").getByText("Not checked")).toHaveCount(0);
-  await expect.poll(async () => {
-    const headingAfter = await page.locator(".ai-result h3").evaluate((node) => node.getBoundingClientRect().top);
-    return Math.abs(headingAfter - headingBefore);
-  }).toBeLessThan(4);
+  await expect(dialog.getByText("Key angle")).toBeVisible();
+  await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
 });
 
 test("an empty briefing response is shown as a miss, not a blank card", async ({ page }) => {
@@ -663,10 +628,10 @@ test("stored runner facts, new sections, and a stored-fact fallback render at ea
   for (const width of [390, 768, 1280, 1440]) {
     await page.setViewportSize({ width, height: width < 800 ? 844 : 900 });
     await page.goto("/ai?tool=race-briefing&horse=Jo%20Lee&raceNumber=6&track=Los%20Alamitos&date=2026-12-19");
-    await expect(page.locator(".ai-brief-context")).toHaveText("Jo Lee · Race 6 · Los Alamitos · Dec 19, 2026");
+    await expect(page.getByRole("dialog", { name: "Los Alamitos race 6" })).toBeVisible();
     await expect(page.getByText("This briefing uses the stored race facts.")).toBeVisible();
     await expect(page.getByText("Post Sat, Dec 19, 9:05 PM MST")).toBeVisible();
-    await expect(page.getByText("Pace setup", { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Los Alamitos race 6" }).getByText("Pace setup", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Two on-pace runners.")).toBeVisible();
     await expect(page.getByText("Won last start.")).toBeVisible();
     await expect(page.getByText("on file")).toHaveCount(0);
@@ -737,6 +702,13 @@ test("a stored-fact fallback in an error body is shown as a briefing", async ({ 
     }
     if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
     if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      return route.fulfill({ json: { from: "2026-12-19", to: "2026-12-19", partial: false, meetings: [{ date: "2026-12-19", raceCode: "gallops", timezone: "America/Los_Angeles", track: "Los Alamitos", slug: "los-alamitos", country: "us", abandoned: false, races: [{ number: 6, name: "Allowance", distance: "320m", raceClass: "Allowance", abandoned: false, startTime: null, timezone: "America/Los_Angeles", runners: 2 }] }] } });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({ json: { form: { date: "2026-12-19", track: "Los Alamitos", raceNumber: 6, raceName: "Allowance", distance: "320m", raceClass: "Allowance", surface: "", numberOfRunners: 2, startTime: null, timezone: "America/Los_Angeles", runners: [] }, predictions: null, results: null } });
+    }
     if (path === "/api/ai/race-briefing" && method === "POST") {
       return route.fulfill({ status: 503, json: { error: "Stayblz AI couldn't finish that. Try again.", ...storedFactBrief } });
     }
@@ -748,9 +720,8 @@ test("a stored-fact fallback in an error body is shown as a briefing", async ({ 
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("the Stayblz crest loader shows while the briefing is still being written", async ({ page }) => {
-  let releaseFacts: (() => void) | null = null;
-  let releaseFull: (() => void) | null = null;
+test("the race briefing tab shows a waiting state, then the structured briefing", async ({ page }) => {
+  let release: (() => void) | null = null;
   await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -760,18 +731,16 @@ test("the Stayblz crest loader shows while the briefing is still being written",
     }
     if (path === "/api/ai/status") return route.fulfill({ json: aiStatus() });
     if (path === "/api/ai/usage") return route.fulfill({ status: 404, json: { error: "Not found" } });
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      return route.fulfill({ json: { from: "2026-12-18", to: "2026-12-18", partial: false, meetings: [meeting] } });
+    }
+    if (path === "/api/stayblz-data/formfav/race") {
+      return route.fulfill({ json: { form: { date: "2026-12-18", track: "Remington Park", raceNumber: 1, raceName: "Maiden Claiming", distance: "6f", raceClass: "Maiden Claiming", surface: "Dirt", numberOfRunners: 8, startTime: "2026-12-18T19:00:00Z", timezone: "America/Chicago", runners: [] }, predictions: null, results: null } });
+    }
     if (path === "/api/ai/race-briefing" && method === "POST") {
-      const body = route.request().postDataJSON() as { factsOnly?: boolean };
-      if (body.factsOnly === true) {
-        await new Promise<void>((resolve) => {
-          releaseFacts = resolve;
-        });
-        return route.fulfill({
-          json: { ...structuredBrief, factsOnly: true, source: "stored_facts", fallback: true, fallbackNote: "This view uses the stored race facts. The full briefing can follow." },
-        });
-      }
       await new Promise<void>((resolve) => {
-        releaseFull = resolve;
+        release = resolve;
       });
       return route.fulfill({ json: structuredBrief });
     }
@@ -779,30 +748,18 @@ test("the Stayblz crest loader shows while the briefing is still being written",
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
-  const wait = page.locator(".ai-brief-wait:not(.is-compact)");
-  await expect(wait).toBeVisible();
-  await expect(wait.locator(".ai-brief-crest")).toBeVisible();
-  await expect(wait.getByText("Reading race card & stored form…")).toBeVisible();
-  await expect(wait.locator(".ai-brief-skel-card")).toHaveCount(2);
-  await expect(page.getByText("Writing the race briefing")).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
+  await expect(dialog.getByText("Loading the race briefing…")).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/race-brief-loading-390.png", fullPage: true });
-  await page.setViewportSize({ width: 768, height: 900 });
-  await expect(wait.locator(".ai-brief-crest")).toBeVisible();
-  await drawerFits(page);
-  releaseFacts?.();
-  await expect(page.getByText("Showing stored race facts while Stayblz AI writes the full briefing")).toBeVisible();
-  await expect(page.locator(".ai-brief-wait.is-compact")).toBeVisible();
-  await expect(page.locator(".ai-brief-wait.is-compact .ai-brief-crest")).toBeVisible();
-  await expect(page.getByText("Race overview", { exact: true })).toBeVisible();
-  releaseFull?.();
-  await expect(page.getByText("Value angles", { exact: true })).toBeVisible();
-  await expect(page.getByText("Watchouts", { exact: true })).toBeVisible();
-  await expect(page.getByText("Model track record")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
+  release?.();
+  await expect(dialog.getByText("Race overview", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Value angles", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Watchouts", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Model track record")).toBeVisible();
   await page.screenshot({ path: "/opt/cursor/artifacts/race-brief-loaded-390.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.getByText("Projected order", { exact: true })).toBeVisible();
-  await expect(page.getByText("Bet structures", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Projected order", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Bet structures", { exact: true })).toBeVisible();
   await drawerFits(page);
   await page.screenshot({ path: "/opt/cursor/artifacts/race-brief-loaded-1440.png", fullPage: true });
 });
@@ -810,7 +767,22 @@ test("the Stayblz crest loader shows while the briefing is still being written",
 test("a member who has not agreed does not get a briefing", async ({ page }) => {
   const runs = await install(page, false);
   await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
-  await expect(page.getByRole("button", { name: "Start Stayblz AI" })).toBeVisible();
+  await expect(page).toHaveURL(/\/stayblz-data/);
+  await expect(page.getByRole("dialog", { name: "Remington Park race 1" })).toBeVisible();
   await expect(page.getByText("Maiden Claiming is the race on the card.")).toHaveCount(0);
   expect(runs).toEqual([]);
+});
+
+test("briefing=1 is consumed so the next race the member opens stays on form", async ({ page }) => {
+  const runs = await install(page, true);
+  await page.goto("/ai?tool=race-briefing&raceNumber=1&track=Remington%20Park&date=2026-12-18");
+  await expect(page.getByRole("dialog", { name: "Remington Park race 1" }).getByRole("button", { name: "Briefing" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).not.toHaveURL(/briefing=1/);
+  await expect.poll(() => runs.length).toBe(1);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.locator(".sd-ff-meeting-toggle").filter({ hasText: "Remington Park" }).click();
+  await page.getByRole("button", { name: /Maiden Claiming/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Remington Park race 1" });
+  await expect(dialog.getByRole("button", { name: "Form" })).toHaveAttribute("aria-pressed", "true");
+  expect(runs.length).toBe(1);
 });

@@ -125,7 +125,7 @@ for (const width of [390, 768, 1280, 1440]) {
     await openSearch(page);
     const row = page.getByRole("option", { name: /Classic Legacy/ });
     await expect(row).toContainText("Oaklawn Park · Sat Dec 26 · Race 7 · Post 7");
-    await expect(row).toContainText("Into Mischief × Distorted Legacy");
+    await expect(row).toContainText("Into Mischief x Distorted Legacy");
     await expect(row.getByText("Entered", { exact: true })).toBeVisible();
     await expect(row.getByRole("button", { name: "Follow" })).toBeVisible();
     await expect(page.getByText("See all race entries")).toBeVisible();
@@ -160,7 +160,7 @@ test("follow from a search row and open the in-app horse page", async ({ page })
   await row.getByRole("button", { name: "Follow" }).click();
   await expect(row.getByRole("button", { name: "Following" })).toBeVisible();
   await row.click();
-  await expect(page).toHaveURL(/\/h\/ff_/);
+  await expect(page).toHaveURL(/\/h\/gallops(?:%7C|\|)classic(?:%20|\+)legacy/i);
   await expect(page.getByText("Classic Legacy").first()).toBeVisible();
 });
 
@@ -173,7 +173,7 @@ test("see all results opens the race horse search with the entry", async ({ page
   await expect(page).toHaveURL(/q=classic(\+|%20)legacy/i);
   await expect(page.getByRole("button", { name: /Classic Legacy/ })).toBeVisible();
   await expect(page.getByText("Oaklawn Park · Sat Dec 26 · Race 7 · Post 7")).toBeVisible();
-  await expect(page.getByText("Into Mischief × Distorted Legacy")).toBeVisible();
+  await expect(page.getByText("Into Mischief x Distorted Legacy")).toBeVisible();
   await expect(page.getByText("Trainer Cipriano Contreras")).toBeVisible();
   await expect(page.getByText("No horses match")).toHaveCount(0);
   await expect(page.getByText('No older US or Canada horse called "classic legacy".')).toHaveCount(0);
@@ -207,7 +207,7 @@ test("horses page card opens the profile and keeps Follow independent", async ({
   await expect(card.getByRole("button", { name: "Following" })).toBeVisible();
   await expect(page).toHaveURL(/tab=horses/);
   await card.getByRole("button", { name: /Classic Legacy/ }).click();
-  await expect(page).toHaveURL(/\/h\/ff_/);
+  await expect(page).toHaveURL(/\/h\/gallops(?:%7C|\|)classic(?:%20|\+)legacy/i);
 });
 
 test("Chiringo stays in Race entries when the 30-day race horse row matches", async ({ page }) => {

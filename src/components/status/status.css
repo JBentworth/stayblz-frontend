@@ -165,13 +165,18 @@
   }
 }
 
-/* Connection notice: bottom toast, never covers the whole page (glass tokens, old ones as fallback). */
+/* Connection notice: compact pill under the top header on every viewport. */
 .net-notice {
+  position: fixed;
+  top: calc(var(--gx-gap, 14px) + var(--gx-header-h, 64px) + 10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 72;
+  transform: translateX(-50%);
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  max-width: 100%;
+  max-width: min(330px, calc(100vw - 24px));
   min-height: 34px;
   padding: 4px 6px 4px 11px;
   border-radius: 999px;
@@ -184,6 +189,26 @@
   font: 13.5px/1.3 "Archivo", system-ui, sans-serif;
   white-space: nowrap;
   animation: net-in 160ms ease-out;
+}
+@media (max-width: 900px) {
+  /* Sit under the phone header, clear of the tab bar, AI orb, and card titles. */
+  .net-notice {
+    top: calc(8px + var(--gx-header-h, 58px) + 10px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: min(330px, calc(100vw - 24px));
+    animation-name: net-in;
+  }
+}
+body:has([aria-modal="true"]) .net-notice,
+html.kb-open .net-notice {
+  display: none;
+}
+html:has(.net-notice) .gx-main,
+html:has(.net-notice) .gx-public {
+  padding-top: 48px;
 }
 .net-notice.is-offline,
 .net-notice.is-down {
@@ -256,7 +281,12 @@
   cursor: default;
 }
 @keyframes net-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(-6px); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+@keyframes net-in-mobile {
   from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes net-pulse {
   50% { opacity: 0.35; }
@@ -317,9 +347,134 @@
   margin: 12px var(--pg-gutter, 14px) 0;
 }
 
+/* Newer build is live: a compact notice with Reload. Desktop sits in the corner;
+   phones dock a slim bar above the tab bar so it cannot float over the page. */
+.update-notice {
+  position: fixed;
+  left: max(16px, calc(var(--gx-side-w, 268px) + 16px));
+  bottom: 16px;
+  z-index: 72;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(330px, calc(100vw - 32px));
+  min-height: 44px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--gx-accent, #0d9f74) 45%, var(--gx-border-strong, var(--gold-dim)));
+  background: var(--gx-surface-strong, var(--surface));
+  -webkit-backdrop-filter: var(--gx-blur, none);
+  backdrop-filter: var(--gx-blur, none);
+  color: var(--gx-text, var(--ink));
+  box-shadow: var(--gx-shadow, 0 6px 18px rgba(0, 0, 0, 0.18));
+  font: 13.5px/1.3 "Archivo", system-ui, sans-serif;
+  animation: net-in 160ms ease-out;
+}
+.update-notice-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.update-notice-copy strong {
+  font-weight: 650;
+}
+.update-notice-copy span {
+  color: var(--gx-text-2, var(--gx-muted, inherit));
+  font-size: 12.5px;
+}
+.update-notice-reload {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--gx-accent, #0d9f74);
+  color: var(--gx-accent-ink, #fff);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.update-notice-hide {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gx-muted, inherit);
+  cursor: pointer;
+}
+.update-notice-hide:hover {
+  background: var(--gx-hover, var(--surface-2));
+  color: var(--gx-text, inherit);
+}
+@media (max-width: 900px) {
+  .update-notice {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    min-height: 48px;
+    padding: 4px 4px 4px 12px;
+    border-radius: 14px;
+    flex-wrap: nowrap;
+    animation-name: net-in-mobile;
+  }
+  body:has(.gx-tabbar) .update-notice {
+    /* Sit on the tab bar: 66px bar + home-indicator inset + 8px gap. */
+    bottom: calc(66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px);
+  }
+  .update-notice-copy {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .update-notice-copy span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .update-notice-reload,
+  .update-notice-hide {
+    min-height: 40px;
+  }
+  .update-notice-hide {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 767px) {
+  .update-notice-copy span {
+    display: none;
+  }
+}
+html.kb-open .update-notice,
+body:has([aria-modal="true"]) .update-notice,
+body:has(.ai-orb-drawer) .update-notice {
+  display: none;
+}
+/* iOS left the layout viewport offset: pin the bar to the visible bottom, same as the tab bar. */
+html.vv-drift .update-notice {
+  bottom: calc(100dvh - var(--vv-bottom, 100dvh) + 12px + env(safe-area-inset-bottom, 0px));
+}
+html.vv-drift body:has(.gx-tabbar) .update-notice {
+  bottom: calc(100dvh - var(--vv-bottom, 100dvh) + 66px + max(8px, env(safe-area-inset-bottom, 0px)) + 8px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .net-notice,
-  .net-dot {
+  .net-dot,
+  .update-notice {
     animation: none;
   }
 }
@@ -343,5 +498,48 @@
   opacity: 0.85;
 }
 .sb-startup-status:hover {
+  opacity: 1;
+}
+.sb-reconnect-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.sb-startup-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 18px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sb-accent, #2e8560);
+  color: #062016;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sb-startup-retry:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.sb-startup-switch {
+  display: block;
+  margin: 14px auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.sb-startup-switch:hover {
   opacity: 1;
 }

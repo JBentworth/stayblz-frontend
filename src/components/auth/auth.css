@@ -181,7 +181,7 @@
   border: 0;
   border-radius: 10px;
   background: none;
-  color: var(--gx-muted);
+  color: var(--gx-text-2, var(--gx-muted));
   font: 650 14px/1 "Archivo", system-ui, sans-serif;
   cursor: pointer;
   transition: color 160ms var(--gx-ease);
@@ -372,13 +372,14 @@
 .au-page .ld-password button {
   position: absolute;
   top: 50%;
-  right: 6px;
-  height: 36px;
-  padding: 0 10px;
+  right: 4px;
+  height: 44px;
+  min-width: 56px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: none;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   font: 650 12.5px/1 "Archivo", system-ui, sans-serif;
   transform: translateY(-50%);
   cursor: pointer;
@@ -456,12 +457,15 @@ html[data-theme="dark"] .au-check input:checked {
   color: var(--gx-muted);
   font-size: 13.5px;
 }
+/* Text buttons inside sentences: the readable accent, and an invisible 44px tap
+   area (padding taken back by the margin, so the line doesn't move). */
 .au-inline,
 .au-link {
-  padding: 0;
+  padding: 11px 0;
+  margin: -11px 0;
   border: 0;
   background: none;
-  color: var(--gx-accent);
+  color: var(--gx-accent-text);
   font: inherit;
   font-weight: 650;
   cursor: pointer;
@@ -599,6 +603,10 @@ html[data-theme="dark"] .au-check input:checked {
   color: var(--gx-muted);
   font-size: 13.5px;
   line-height: 1.5;
+}
+.au-legal-note a {
+  color: var(--gx-accent);
+  font-weight: 700;
 }
 
 /* ---------- Check your inbox ---------- */

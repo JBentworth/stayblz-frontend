@@ -13,6 +13,8 @@ export interface NotificationSettings {
   paddockCalls: boolean;
   previews: boolean;
   sound: boolean;
+  /** First views of owner shares. Missing stays on. */
+  ownerShareViews?: boolean;
   promptedAt: string | null;
   devices: number;
 }
@@ -35,7 +37,7 @@ export interface PushInfo {
   publicKey: string | null;
 }
 export type SettingsChange = Partial<
-  Pick<NotificationSettings, "enabled" | "chatMessages" | "chatRequests" | "chatMentions" | "chatReactions" | "paddockCalls" | "previews" | "sound">
+  Pick<NotificationSettings, "enabled" | "chatMessages" | "chatRequests" | "chatMentions" | "chatReactions" | "paddockCalls" | "previews" | "sound" | "ownerShareViews">
 > & {
   prompted?: boolean;
   categories?: Record<string, AlertLevel>;
@@ -140,7 +142,7 @@ export interface UnreadAnswer {
 
 export const notifyApi = {
   settings: (signal?: AbortSignal) =>
-    api.get<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", { signal }),
+    api.get<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", { signal, background: true }),
   save: (changes: SettingsChange) =>
     api.post<{ settings: NotificationSettings; categories?: NotificationCategory[]; push: PushInfo }>("/api/notifications/settings", changes),
   subscribe: (subscription: PushSubscriptionJSON) => api.post<{ ok: true; devices: number }>("/api/notifications/push/subscribe", subscription),

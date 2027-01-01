@@ -69,12 +69,21 @@ export function farmLabel(s: Pick<StallionCard, "farm" | "farmContact">) {
 }
 
 /** Phone, email, website and location. Empty fields are skipped. Nothing renders when all are empty. */
-export function FarmContactList({ contact, className = "st-contact" }: { contact?: FarmContact | null; className?: string }) {
+export function FarmContactList({
+  contact,
+  className = "st-contact",
+  hideLocation = false,
+}: {
+  contact?: FarmContact | null;
+  className?: string;
+  /** Stallion profiles already show where he stands, so a bare farm location is omitted there. */
+  hideLocation?: boolean;
+}) {
   if (!contact) return null;
   const web = safeWeb(contact.website);
   const phone = contact.phone?.trim() ?? "";
   const email = contact.email?.trim() ?? "";
-  const location = contact.location?.trim() ?? "";
+  const location = hideLocation ? "" : (contact.location?.trim() ?? "");
   const socials = farmSocials(contact);
   if (!phone && !email && !web && !location && !socials.length) return null;
   return (
@@ -148,6 +157,18 @@ export function FarmContactBrief({ contact }: { contact?: FarmContact | null }) 
  * The public photo, when this stallion has no owner-uploaded picture. An uploaded cover (photo or video)
  * wins, so a sourced image is never shown in its place.
  */
+/** True when the card or page can show a real picture, including a sourced photo. */
+export function hasStallionPhoto(stallion: Pick<StallionCard, "cover" | "photo" | "photoUrl">) {
+  return !!(stallionPicture(stallion.cover) || sourcedStallionPhoto(stallion));
+}
+
+/** Detail-page only: missing photo, description, or sire/dam. The directory grid does not use this. */
+export function stallionProfileIncomplete(
+  stallion: Pick<StallionProfile, "cover" | "photo" | "photoUrl" | "description" | "pedigree">,
+) {
+  return !hasStallionPhoto(stallion) || !stallion.description?.trim() || !stallion.pedigree?.s || !stallion.pedigree?.d;
+}
+
 export function sourcedStallionPhoto(
   stallion: Pick<StallionCard, "cover" | "photo" | "photoUrl">,
 ): StallionPhotoCredit | null {

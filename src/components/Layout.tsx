@@ -1,5 +1,6 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { catalogScreensOn, loadFeatures, useFeatures } from "../features/flags";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { loadFeatures, useFeatures } from "../features/flags";
 import {
   Link,
   Outlet,
@@ -13,7 +14,8 @@ import Brand from "./Brand";
 import Modal from "./Modal";
 import { parseStatus as parseClaimStatus } from "../claim-game/parse";
 import { useWorkspace } from "../workspace";
-import StableSwitcher from "./StableSwitcher";
+import ContextSwitcher from "./ContextSwitcher";
+import { contextChoices, defaultContextId, isBarnPath, pageForContextSwitch, readSavedContext, resolveContext, writeSavedContext } from "../nav/appContext";
 import "./team.css";
 import "./workspace.css";
 import "./my-racing/my-racing.css";
@@ -30,7 +32,7 @@ import { AlertOpenTracker, PushOptInPrompt } from "../alerts/AlertRuntime";
 import { InstallButton } from "../install/InstallGuide";
 import HeaderClock from "./HeaderClock";
 import PaddockAlerts from "../notifications/PaddockAlerts";
-import { CHAT_NAME, TEAM_CHAT_NAME } from "./messenger/brand";
+import { CHAT_NAME } from "./messenger/brand";
 import { PADDOCK_NAME } from "./paddock/brand";
 import { useActiveCall } from "./paddock/engine/store";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
@@ -47,10 +49,17 @@ import {
   writeTabIds,
   type TabId,
 } from "./tabBar";
-import { AiProvider, useAi } from "../ai/context";
-import StayblzAiIcon from "../ai/StayblzAiIcon";
-import AiDrawer, { AskStayblz } from "../ai/AiDrawer";
+import { AiProvider } from "../ai/context";
+import { afterShellBadgeIdle } from "../shellIdle";
+import { holdRouteReady, markRouteReady, whenRouteReady } from "../routeReady";
+import { noteNavigationIntent } from "../lazyPages";
+import { preloadForPath } from "../routePreload";
+import { prefetchRouteData } from "../routeDataPrefetch";
+import AiDrawer from "../ai/AiDrawer";
+import StayblzAiOrb from "../ai/StayblzAiOrb";
 import BackButton from "./ui/BackButton";
+import InviteSheet from "../invite/InviteSheet";
+import { peekListReturn } from "../listReturn";
 import { useConfirm } from "./ui/Confirm";
 import DialogHead from "./ui/DialogHead";
 import { DIRECT_KINDS, SearchSuggestions, useQuickSearch, type Suggestion } from "./community/SearchSuggestions";
@@ -86,23 +95,10 @@ const MessagesIcon = () => (
     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
   </svg>
 );
-const InventoryIcon = () => (
-  <svg {...ICON_PROPS}>
-    <path d="M3 7l9-4 9 4v10l-9 4-9-4z" />
-    <path d="M3 7l9 4 9-4" />
-    <path d="M12 11v10" />
-  </svg>
-);
 const VirtualIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
     <circle cx="12" cy="12" r="3" />
-  </svg>
-);
-const TrackerIcon = () => (
-  <svg {...ICON_PROPS}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
   </svg>
 );
 const UserIcon = () => (
@@ -134,14 +130,6 @@ const MarketIcon = () => (
     <circle cx="7.5" cy="7.5" r="1.5" />
   </svg>
 );
-/** A sale catalog (Auctions). */
-const CatalogIcon = () => (
-  <svg {...ICON_PROPS}>
-    <path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
-    <path d="M14 3v6h6" />
-    <path d="M8 13h8M8 17h6" />
-  </svg>
-);
 const ClaimIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M8 4h8a1 1 0 0 1 1 1v2H7V5a1 1 0 0 1 1-1z" />
@@ -149,11 +137,27 @@ const ClaimIcon = () => (
     <path d="M10 11h4" />
   </svg>
 );
-const AiIcon = () => <StayblzAiIcon size={28} />;
+const ChallengeIcon = () => (
+  <svg {...ICON_PROPS}>
+    <path d="M8 4h8v3a4 4 0 0 1-8 0V4z" />
+    <path d="M8 5H5.5A2.5 2.5 0 0 0 8 8.5" />
+    <path d="M16 5h2.5A2.5 2.5 0 0 1 16 8.5" />
+    <path d="M12 11v3" />
+    <path d="M9 20h6" />
+    <path d="M10 14h4v3a2 2 0 0 1-4 0v-3z" />
+  </svg>
+);
 const AuctionIcon = () => (
   <svg {...ICON_PROPS}>
     <path d="M6 3h9a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z" />
     <path d="M9 8h6M9 12h6" />
+  </svg>
+);
+const ReproIcon = () => (
+  <svg {...ICON_PROPS}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+    <path d="M6.2 6.2l2.1 2.1M15.7 15.7l2.1 2.1M17.8 6.2l-2.1 2.1M8.3 15.7l-2.1 2.1" />
   </svg>
 );
 /** A horse's head (Stayblz Stallions). */
@@ -259,11 +263,6 @@ const ShareIcon = () => (
     <path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7" />
   </svg>
 );
-const ChevronIcon = () => (
-  <svg {...ICON_PROPS} width={14} height={14} strokeWidth={2.4}>
-    <path d="M15 18l-6-6 6-6" />
-  </svg>
-);
 /** Panel icon: a sidebar pane plus an arrow that flips with the collapsed state (via CSS). */
 const SidebarIcon = () => (
   <svg {...ICON_PROPS}>
@@ -304,32 +303,40 @@ const initialsOf = (name?: string) =>
     .join("")
     .toUpperCase() || "?";
 
+const DASHBOARD_ITEM = { to: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> };
 const GROUPS = [
   {
-    label: "Racing",
+    label: "RACING",
     items: [
-      { to: "/dashboard", label: "Dashboard", icon: <DashboardIcon /> },
       { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
-      { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon />, pro: true },
-      { to: "/ai", label: "Stayblz AI", icon: <AiIcon />, ai: true },
+      { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
+      { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon /> },
+      { to: "/watch-groups", label: "Watch groups", icon: <ClaimIcon /> },
+      { to: "/challenge", label: "Racing Challenge", icon: <ChallengeIcon /> },
     ],
   },
   {
-    label: "My barn & sales",
+    label: "MY BARN",
     items: [
       { to: "/account/horses", label: "My horses", icon: <HorseIcon /> },
-      { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
-      { to: "/auctions", label: "Auctions & Catalogs", icon: <AuctionIcon /> },
-      { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
+      { to: "/my-racing", label: "Virtual Stayblz & notes", icon: <VirtualIcon /> },
     ],
   },
   {
-    label: "Community",
+    label: "BREEDING & SALES",
     items: [
-      { to: "/community", label: "Feeds", icon: <FeedIcon /> },
-      { to: "/community?tab=members", label: "Members", icon: <UsersIcon /> },
+      { to: "/stallions", label: "Stallions", icon: <StallionIcon /> },
+      { to: "/marketplace", label: "Marketplace", icon: <MarketIcon /> },
+      { to: "/auctions", label: "Auctions & Catalogs", icon: <AuctionIcon /> },
+    ],
+  },
+  {
+    label: "COMMUNITY",
+    items: [
+      { to: "/community", label: "Community", icon: <FeedIcon /> },
       { to: "/messages", label: CHAT_NAME, icon: <MessagesIcon /> },
       { to: "/paddock", label: PADDOCK_NAME, icon: <PaddockIcon /> },
+      { to: "/community?tab=members", label: "Members", icon: <UsersIcon /> },
     ],
   },
   {
@@ -342,22 +349,12 @@ const GROUPS = [
     ],
   },
 ];
-const WORKSPACE_ITEMS = [
-  { to: "/workspace", label: "Workspace overview", icon: <DashboardIcon /> },
-  { to: "/inventory", label: "Inventory", icon: <InventoryIcon /> },
-  { to: "/tracker", label: "Horse Tracker", icon: <TrackerIcon /> },
-  { to: "/workspace/virtual", label: "Virtual Stayblz", icon: <VirtualIcon /> },
-  { to: "/team-messages", label: TEAM_CHAT_NAME, icon: <MessagesIcon /> },
-  { to: "/stables", label: "My stables & team", icon: <StableIcon /> },
-  // Stable billing: only the stable's owner and managers see it (the API checks it too).
-  { to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon />, staffOnly: true },
-];
 const TAB_ICONS: Record<TabId, ReactNode> = {
   dashboard: <DashboardIcon />,
   entries: <DataIcon />,
   claim: <ClaimIcon />,
-  ai: <AiIcon />,
   horses: <HorseIcon />,
+  barnHorses: <HorseIcon />,
   nominations: <NomIcon />,
   feeds: <FeedIcon />,
   market: <MarketIcon />,
@@ -375,26 +372,28 @@ function useClaimLive() {
   const [live, setLive] = useState<boolean | null>(null);
   useEffect(() => {
     let gone = false;
-    api
-      .get<unknown>("/api/claim-game/status", { background: true })
-      .then((body) => {
-        const parsed = parseClaimStatus(body);
-        if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
-      })
-      .catch(() => {
-        if (!gone) setLive(false);
-      });
+    const stopIdle = afterShellBadgeIdle(() => {
+      api
+        .get<unknown>("/api/claim-game/status", { background: true })
+        .then((body) => {
+          const parsed = parseClaimStatus(body);
+          if (!gone) setLive(!!parsed && (parsed.available || parsed.complimentary));
+        })
+        .catch(() => {
+          if (!gone) setLive(false);
+        });
+    });
     return () => {
       gone = true;
+      stopIdle();
     };
   }, []);
   return live;
 }
 
 function LayoutFrame() {
-  const aiLive = useAi().live;
   const claimLive = useClaimLive();
-  const { active: stable, stables, select, error: stableError, reload: reloadStables } = useWorkspace();
+  const { active: stable, stables, select, error: stableError } = useWorkspace();
   const { user, logout } = useAuth();
   const { unread: unreadUpdates } = useUpdates();
   const activeCall = useActiveCall();
@@ -402,15 +401,21 @@ function LayoutFrame() {
   // Unread chat counts come from the notifications poll (one request feeds badges and alerts).
   const { counts: chats } = useNotifications();
   const featureFlags = useFeatures();
-  const catalogOn = catalogScreensOn(featureFlags);
+  const showBarnOffice =
+    stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable);
+  const [contextId, setContextId] = useState(() => defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? "")));
+  const choices = contextChoices(stables);
+  const currentContext = resolveContext(choices, contextId, stables);
+  const barnContext = currentContext.kind !== "personal" && !!stable;
   const tabChoices = useMemo(
     () =>
       allowedTabs({
         admin: canUse(user, "admin"),
         team: !!user?.teamTasks,
         nominations: featureFlags.nominationsCalendar,
+        barn: barnContext,
       }),
-    [user, featureFlags.nominationsCalendar],
+    [user, featureFlags.nominationsCalendar, barnContext],
   );
   const [tabIds, setTabIds] = useState<TabId[]>(() => readTabIds(user?.id, tabChoices));
   useEffect(() => {
@@ -422,20 +427,59 @@ function LayoutFrame() {
   const mobileTabs = tabIds
     .map((id) => tabChoices.find((tab) => tab.id === id))
     .filter((tab): tab is (typeof tabChoices)[number] => !!tab);
-  const relatedLinks: Record<string, { to: string; label: string; icon: ReactNode }[]> = {
-    "/account/horses": [{ to: "/my-racing", label: "Virtual Stayblz & notes", icon: <VirtualIcon /> }],
-    "/marketplace": [{ to: "/stallions", label: "Stallions", icon: <StallionIcon /> }],
-    "/auctions": catalogOn ? [{ to: "/auction/catalog/built", label: "Sale catalogs", icon: <CatalogIcon /> }] : [],
-  };
+  const navigate = useNavigate();
+  const location = useLocation();
+  const path = location.pathname;
+  const search = location.search;
+  const casual = stables.length === 0;
+  const holdPersonal = useRef(false);
+  useEffect(() => {
+    const next = defaultContextId(user?.profile?.racingRole, stables, readSavedContext(user?.id ?? ""));
+    setContextId((current) => {
+      const saved = readSavedContext(user?.id ?? "");
+      if (saved && choices.some((choice) => choice.id === saved)) return saved;
+      if (current !== "personal" && choices.some((choice) => choice.id === current)) return current;
+      return next;
+    });
+  }, [choices, stables, user?.id, user?.profile?.racingRole]);
+  function chooseContext(id: string) {
+    holdPersonal.current = id === "personal";
+    const dest = pageForContextSwitch(id, path);
+    // Leave the barn URL first so the deep-link effect cannot force the barn back.
+    if (dest && dest !== path) navigate(dest);
+    setContextId(id);
+    writeSavedContext(user?.id ?? "", id);
+    const choice = choices.find((item) => item.id === id);
+    if (choice?.stableId) select(choice.stableId);
+  }
   const navGroups = GROUPS.map((group) => {
     let items = group.items;
-    if (group.label === "Racing" && featureFlags.nominationsCalendar) {
-      items = [...items];
-      const at = items.findIndex((item) => item.to === "/claim-game");
-      items.splice(at + 1, 0, { to: "/nominations", label: "Nominations", icon: <NomIcon /> });
+    if (group.label === "RACING") {
+      items = items.filter((item) => item.to !== "/watch-groups" || featureFlags.horseWatchGroups);
     }
-    if (group.label === "Account" && featureFlags.uxPolish1222 && featureFlags.alertSettings) {
-      items = [...items, { to: "/settings/notifications", label: "Alert settings", icon: <AlertsIcon /> }];
+    if (group.label === "MY BARN") {
+      items = items.flatMap((item) => {
+        if (item.to !== "/account/horses") return [item];
+        if (!barnContext) return [{ ...item, label: "My horses" }];
+        return [
+          { ...item, to: "/inventory", label: "Barn horses" },
+          { ...item, to: "/account/horses", label: "My horses" },
+        ];
+      });
+      const extras: typeof items = [];
+      if (barnContext && showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
+      if (barnContext && featureFlags.reproduction) extras.push({ to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon /> });
+      if (barnContext) extras.push({ to: "/team-messages", label: "Chat", icon: <MessagesIcon /> });
+      if (barnContext) extras.push({ to: "/stables", label: "Barn team", icon: <StableIcon /> });
+      if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });
+      const at = Math.max(
+        items.findIndex((item) => item.to === "/inventory"),
+        items.findIndex((item) => item.to === "/account/horses"),
+      );
+      items.splice(at + 1, 0, ...extras);
+    }
+    if (group.label === "Account") {
+      items = [...items, { to: "/account/notifications", label: "Notifications", icon: <AlertsIcon /> }];
     }
     return { ...group, items };
   });
@@ -443,14 +487,24 @@ function LayoutFrame() {
     "/messages": chats.personal + chats.requests,
     "/team-messages": chats.team,
   };
-  const navigate = useNavigate();
-  const location = useLocation();
-  const path = location.pathname;
-  const search = location.search;
+  useLayoutEffect(() => {
+    if (path.startsWith("/claim-game")) holdRouteReady();
+    else markRouteReady();
+  }, [path]);
   const navActive = (to: string) => isNavActive(to, path, search);
+  useEffect(() => {
+    if (!stable) return;
+    if (holdPersonal.current) {
+      if (!isBarnPath(path) || contextId !== "personal") holdPersonal.current = false;
+      else return;
+    }
+    // Deep links onto a barn page still open that barn. A Personal choice holds until the barn URL is left.
+    if (isBarnPath(path) && contextId === "personal") chooseContext(stable.id);
+  }, [path, stable, contextId]);
   const liveTv = useLiveBroadcasts();
   const [open, setOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("stayblz.sidebar") === "collapsed";
@@ -469,7 +523,33 @@ function LayoutFrame() {
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    void loadFeatures();
+    const stop = whenRouteReady(() => {
+      void loadFeatures();
+    });
+    return stop;
+  }, []);
+
+  // Warm the destination as soon as a link is aimed at, and keep background page
+  // downloads from competing with the click that is about to change route.
+  useEffect(() => {
+    const warm = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      const link = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!link) return;
+      const href = link.getAttribute("href") || "";
+      if (!href.startsWith("/") || href.startsWith("//")) return;
+      if (event.type === "pointerdown" || event.type === "click") noteNavigationIntent();
+      preloadForPath(href);
+      prefetchRouteData(href);
+    };
+    document.addEventListener("pointerdown", warm, true);
+    document.addEventListener("pointerenter", warm, true);
+    document.addEventListener("focusin", warm);
+    return () => {
+      document.removeEventListener("pointerdown", warm, true);
+      document.removeEventListener("pointerenter", warm, true);
+      document.removeEventListener("focusin", warm);
+    };
   }, []);
 
   // Press "/" anywhere (outside a text field) to jump to search.
@@ -516,7 +596,9 @@ function LayoutFrame() {
     setSearchOpen(false);
     setSuggestOpen(false);
     setNotice("");
-    window.scrollTo(0, 0);
+    const pending = peekListReturn();
+    const href = `${location.pathname}${location.search}`;
+    if (!pending || pending.href !== href) window.scrollTo(0, 0);
   }, [path]);
   useEffect(() => {
     try {
@@ -539,7 +621,7 @@ function LayoutFrame() {
     if (!at.height) return;
     if (at.top < view.top) box.scrollTop -= view.top - at.top + 12;
     else if (at.bottom > view.bottom) box.scrollTop += at.bottom - view.bottom + 12;
-  }, [path, search, collapsed, featureFlags.nominationsCalendar, catalogOn]);
+  }, [path, search, collapsed, featureFlags.nominationsCalendar, showBarnOffice]);
   const suggestions = useQuickSearch(query, suggestOpen);
   function pickSuggestion(item: Suggestion) {
     setSuggestOpen(false);
@@ -606,47 +688,31 @@ function LayoutFrame() {
 
   const navigation = (
     <nav className="gx-nav" aria-label="Main">
-      <details
-        className="gx-workspace"
-        open={WORKSPACE_ITEMS.some((item) => navActive(item.to)) || undefined}
+      <ContextSwitcher choices={choices} activeId={currentContext.id} onSelect={chooseContext} casual={casual} />
+      {barnContext ? (
+        <Link
+          className={itemClass({ isActive: navActive("/workspace") })}
+          aria-current={navActive("/workspace") ? "page" : undefined}
+          to="/workspace"
+          aria-label="Barn home"
+          title="Barn home"
+          onClick={closeMenu}
+        >
+          <span className="gx-nav-icon"><StableIcon /></span>
+          <span className="gx-label">Barn home</span>
+        </Link>
+      ) : null}
+      <Link
+        to={DASHBOARD_ITEM.to}
+        aria-current={navActive(DASHBOARD_ITEM.to) ? "page" : undefined}
+        aria-label={DASHBOARD_ITEM.label}
+        title={collapsed ? DASHBOARD_ITEM.label : undefined}
+        className={itemClass({ isActive: navActive(DASHBOARD_ITEM.to) })}
+        onClick={closeMenu}
       >
-        <summary title="Stable workspace (optional)">
-          <span className="gx-nav-icon gx-workspace-icon">
-            <StableIcon />
-          </span>
-          <span className="gx-label gx-workspace-label">
-            Stable workspace<small>Optional for owners &amp; teams</small>
-          </span>
-          <span className="gx-label gx-workspace-chevron" aria-hidden="true">
-            <ChevronIcon />
-          </span>
-        </summary>
-        <div className="gx-workspace-body">
-          <StableSwitcher
-            stables={stables}
-            activeId={stable?.id ?? ""}
-            onSelect={select}
-            onNavigate={closeMenu}
-            loadError={stableError}
-            onRetry={() => void reloadStables()}
-          />
-          {WORKSPACE_ITEMS.filter((item) => !("staffOnly" in item) || stable?.role === "owner" || stable?.role === "manager" || (!!stableError && !stable)).map((item) => (
-            <Link
-              key={item.to}
-              className={itemClass({ isActive: navActive(item.to) })}
-              aria-current={navActive(item.to) ? "page" : undefined}
-              to={item.to}
-              aria-label={navBadge[item.to] ? `${item.label} (${navBadge[item.to]} unread)` : item.label}
-              title={item.label}
-              onClick={closeMenu}
-            >
-              <span className="gx-nav-icon">{item.icon}</span>
-              <span className="gx-label">{item.label}</span>
-              {badge(navBadge[item.to])}
-            </Link>
-          ))}
-        </div>
-      </details>
+        <span className="gx-nav-icon">{DASHBOARD_ITEM.icon}</span>
+        <span className="gx-label">{DASHBOARD_ITEM.label}</span>
+      </Link>
       {navGroups.map((g) => (
         <Fragment key={g.label}>
           <div className="gx-nav-group">
@@ -654,10 +720,9 @@ function LayoutFrame() {
           </div>
           {g.items.map((item) => {
             const active = navActive(item.to);
-            const extras = relatedLinks[item.to] ?? [];
             return (
-            <Fragment key={item.to}>
             <Link
+              key={item.to}
               to={item.to}
               aria-current={active ? "page" : undefined}
               aria-label={
@@ -675,31 +740,13 @@ function LayoutFrame() {
             >
               <span className="gx-nav-icon">{item.icon}</span>
               <span className="gx-label">{item.label}</span>
-              {("ai" in item && item.ai && aiLive === false) || ("pro" in item && item.pro && claimLive === false) ? (
+              {"pro" in item && item.pro && claimLive === false ? (
                 <span className="gx-soon" aria-hidden="true">Soon</span>
               ) : null}
               {"pro" in item && item.pro ? <span className="cg-nav-pro" aria-hidden="true">PRO</span> : null}
               {item.to === "/tv" && liveTv.anyLive ? <LiveTvNavMark collapsed={collapsed} /> : null}
               {item.to === "/updates" ? badge(unreadCount) : badge(navBadge[item.to])}
             </Link>
-            {extras.map((extra) => {
-              const extraActive = navActive(extra.to);
-              return (
-                <Link
-                  key={extra.to}
-                  to={extra.to}
-                  aria-current={extraActive ? "page" : undefined}
-                  aria-label={extra.label}
-                  title={collapsed ? extra.label : undefined}
-                  className={`${itemClass({ isActive: extraActive })} gx-nav-sub`}
-                  onClick={closeMenu}
-                >
-                  <span className="gx-nav-icon">{extra.icon}</span>
-                  <span className="gx-label">{extra.label}</span>
-                </Link>
-              );
-            })}
-            </Fragment>
             );
           })}
         </Fragment>
@@ -898,6 +945,33 @@ function LayoutFrame() {
         </form>
 
         <div className="gx-actions">
+          <button
+            type="button"
+            className="mi-invite-btn"
+            onClick={() => setInviteOpen(true)}
+            aria-haspopup="dialog"
+            aria-label="Invite"
+            title="Invite"
+          >
+            <svg
+              className="mi-invite-icon"
+              width={18}
+              height={18}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M19 8v6M22 11h-6" />
+            </svg>
+            <span className="mi-invite-label">Invite</span>
+          </button>
           <HeaderClock />
           <button
             type="button"
@@ -1017,6 +1091,16 @@ function LayoutFrame() {
                 Customize bottom bar
               </button>
               <InstallButton variant="pill" label="Install app" />
+              <button
+                type="button"
+                className="gx-pill"
+                onClick={() => {
+                  closeMenu();
+                  setInviteOpen(true);
+                }}
+              >
+                Invite
+              </button>
               <button type="button" className="gx-pill" onClick={share}>
                 <ShareIcon /> Share
               </button>
@@ -1032,6 +1116,8 @@ function LayoutFrame() {
           </div>
         </Modal>
       )}
+
+      {inviteOpen && <InviteSheet onClose={() => setInviteOpen(false)} />}
 
       <main
         id="workspace-content"
@@ -1058,6 +1144,7 @@ function LayoutFrame() {
             <Link to="/account/security">Switch view</Link>
           </p>
         )}
+        <div id="shell-note-slot" className="shell-note-slot" />
         <div
           className="gx-content"
           key={
@@ -1077,9 +1164,9 @@ function LayoutFrame() {
               </div>
             )}
             <div className="ws-page gx-page">
+              <PushOptInPrompt />
               {/* A page whose file is still arriving: the menu stays, a quiet placeholder holds its place. */}
               <Suspense fallback={<PageLoading />}>
-                <PushOptInPrompt />
                 <Outlet />
               </Suspense>
             </div>
@@ -1094,49 +1181,66 @@ function LayoutFrame() {
             <span className="gx-footer-links">
               <Link to="/updates">Updates</Link>
               <Link to="/faq">Help &amp; FAQ</Link>
+              <Link to="/support">Support</Link>
               <Link to="/status">Status</Link>
-              <Link to="/terms">Terms</Link>
+              <Link to="/terms">Terms of Service</Link>
               <Link to="/privacy">Privacy</Link>
+              <Link to="/delete-account">Delete account</Link>
             </span>
           </footer>
         )}
       </main>
 
-      {showTabbar && (
-        <nav className="gx-tabbar gx-glass" aria-label="Quick navigation">
-          {mobileTabs.map((tab) => (
-            <Link
-              key={tab.id}
-              to={tab.to}
-              aria-current={navActive(tab.to) ? "page" : undefined}
-              className={`gx-tab${navActive(tab.to) ? " active" : ""}`}
-              aria-label={
-                navBadge[tab.to]
-                  ? `${tab.name} (${navBadge[tab.to]} unread)`
-                  : tab.name
-              }
+      {/* Portalled to <body>: iPhone Safari can pin position:fixed to .gx-shell
+          (display:grid + isolation) so the tab bar rides up with a long page. */}
+      {showTabbar &&
+        createPortal(
+          <>
+            <nav
+              className="gx-tabbar gx-glass gx-layer"
+              data-theme={isDark ? "dark" : "light"}
+              aria-label="Quick navigation"
             >
-              <span className="gx-tab-icon">
-                {TAB_ICONS[tab.id]}
-                {badge(navBadge[tab.to])}
-              </span>
-              <span className="gx-tab-label">{tab.label}</span>
-            </Link>
-          ))}
-          <button
-            type="button"
-            className={`gx-tab${open ? " active" : ""}`}
-            onClick={() => setOpen(true)}
-            aria-label={unreadCount ? `Menu (${unreadCount} new updates)` : "Menu"}
-          >
-            <span className="gx-tab-icon">
-              <MenuIcon />
-              {badge(unreadCount)}
-            </span>
-            <span className="gx-tab-label">Menu</span>
-          </button>
-        </nav>
-      )}
+              {mobileTabs.map((tab) => (
+                <Link
+                  key={tab.id}
+                  to={tab.to}
+                  aria-current={navActive(tab.to) ? "page" : undefined}
+                  className={`gx-tab${navActive(tab.to) ? " active" : ""}`}
+                  aria-label={
+                    navBadge[tab.to]
+                      ? `${tab.name} (${navBadge[tab.to]} unread)`
+                      : tab.name
+                  }
+                >
+                  <span className="gx-tab-icon">
+                    {TAB_ICONS[tab.id]}
+                    {badge(navBadge[tab.to])}
+                  </span>
+                  <span className="gx-tab-label">{tab.label}</span>
+                </Link>
+              ))}
+              <button
+                type="button"
+                className={`gx-tab${open ? " active" : ""}`}
+                onClick={() => setOpen(true)}
+                aria-label={unreadCount ? `Menu (${unreadCount} new updates)` : "Menu"}
+              >
+                <span className="gx-tab-icon">
+                  <MenuIcon />
+                  {badge(unreadCount)}
+                </span>
+                <span className="gx-tab-label">Menu</span>
+              </button>
+            </nav>
+            <div
+              className="gx-tabbar-safe gx-layer"
+              data-theme={isDark ? "dark" : "light"}
+              aria-hidden="true"
+            />
+          </>,
+          document.body,
+        )}
 
       <BottomBarCustomizer
         open={customizeOpen}
@@ -1166,7 +1270,7 @@ function LayoutFrame() {
           <MiniCall />
         </Suspense>
       )}
-      <AskStayblz />
+      <StayblzAiOrb />
       <AiDrawer />
     </div>
   );

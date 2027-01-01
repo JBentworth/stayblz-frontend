@@ -1,4 +1,4 @@
-# Stayblz: search engines may read the public pages (home, Stallions, Updates, Help, legal, status).
+# Stayblz: search engines may read the public pages (home, Stallions, Updates, Help, legal, support, account deletion, status).
 # Signed-in areas and private links are left out; they need an account anyway.
 User-agent: *
 Allow: /
@@ -7,7 +7,8 @@ Allow: /api/og/
 Disallow: /api/
 Disallow: /auth/
 Disallow: /welcome
-Disallow: /pay/
+# Pay links stay noindex. Preview crawlers still need to read the Open Graph tags.
+Allow: /pay/
 Disallow: /messages
 Disallow: /team-messages
 Disallow: /paddock

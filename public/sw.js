@@ -213,13 +213,16 @@ self.addEventListener("pushsubscriptionchange", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  // Reload asks a waiting worker to take over. iPhone Home Screen apps can otherwise
+  // keep the previous controller after the notice's Reload tap.
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(VERSION)
-      .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting()),
-  );
+  // Take over immediately so a deploy is not stuck behind an old Home Screen client.
+  self.skipWaiting();
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)));
 });
 
 self.addEventListener("activate", (event) => {
@@ -249,14 +252,21 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/sw.js") return;
   // The Status page's speed check times these over the real network: never answer them from a saved copy.
   if (url.pathname.startsWith("/speed/")) return;
+  // Challenge explainer video uses Range requests; Cache Storage must not swallow those.
+  if (url.pathname.startsWith("/media/")) return;
+  // pdf.js worker: always take the network copy so a deploy cannot leave Step 9 on a stale worker.
+  if (url.pathname === "/pdf.worker.min.mjs") {
+    event.respondWith(fetch(request, { cache: "no-store" }).catch(() => caches.match(request).then((cached) => cached || Response.error())));
+    return;
+  }
 
   // Pages: the network, then the saved shell only when the network fails. A short timeout used to
   // open the saved shell while a new release was still downloading, so people kept the previous app.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then((response) => {
-          if (response.ok && !url.pathname.startsWith("/p/") && !url.pathname.startsWith("/h/")) {
+          if (response.ok && !url.pathname.startsWith("/p/") && !url.pathname.startsWith("/h/") && !url.pathname.startsWith("/pay/")) {
             const copy = response.clone();
             caches.open(VERSION).then((cache) => cache.put("/", copy));
           }

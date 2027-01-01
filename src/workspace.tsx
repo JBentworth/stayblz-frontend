@@ -11,6 +11,7 @@ import {
 import { Link } from "react-router-dom";
 import { api, clearApiGetCache } from "./api";
 import { useAuth } from "./auth";
+import { whenRouteReady } from "./routeReady";
 export interface Stable {
   id: string;
   name: string;
@@ -20,6 +21,8 @@ export interface Teammate {
   id: string;
   displayName: string;
   role: Stable["role"];
+  /** Present only when GET /api/workspaces/members includes it (owners and managers). */
+  email?: string;
 }
 interface WorkspaceState {
   stables: Stable[];
@@ -35,10 +38,8 @@ function cacheKey(userId: string) {
   return `stayblz.stables.${userId}`;
 }
 
-function readStableCache(userId: string): Stable[] {
-  if (!userId) return [];
+function parseStables(raw: string | null): Stable[] {
   try {
-    const raw = sessionStorage.getItem(cacheKey(userId));
     const parsed = raw ? (JSON.parse(raw) as Stable[]) : [];
     return Array.isArray(parsed) ? parsed.filter((s) => s && typeof s.id === "string" && typeof s.name === "string" && ["owner", "manager", "member"].includes(s.role)) : [];
   } catch {
@@ -46,12 +47,29 @@ function readStableCache(userId: string): Stable[] {
   }
 }
 
+function readStableCache(userId: string): Stable[] {
+  if (!userId) return [];
+  try {
+    const session = parseStables(sessionStorage.getItem(cacheKey(userId)));
+    if (session.length) return session;
+    return parseStables(localStorage.getItem(cacheKey(userId)));
+  } catch {
+    return [];
+  }
+}
+
 function writeStableCache(userId: string, stables: Stable[]) {
   if (!userId) return;
+  const raw = JSON.stringify(stables);
   try {
-    sessionStorage.setItem(cacheKey(userId), JSON.stringify(stables));
+    sessionStorage.setItem(cacheKey(userId), raw);
   } catch {
     /* The last barn is optional across reloads. */
+  }
+  try {
+    localStorage.setItem(cacheKey(userId), raw);
+  } catch {
+    /* A full store still keeps the in-memory list. */
   }
 }
 
@@ -73,13 +91,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const generation = useRef(0);
   const stablesRef = useRef<Stable[]>([]);
   stablesRef.current = stables;
+  const retryTimer = useRef(0);
+  const retries = useRef(0);
+  const autoRetry = useRef(false);
   const key = `stayblz.stable.${user?.id ?? ""}`;
   const reload = useCallback(async () => {
     const request = ++generation.current;
-    if (!stablesRef.current.length) setLoading(true);
-    setError("");
+    const retrying = autoRetry.current;
+    autoRetry.current = false;
+    if (!retrying) retries.current = 0;
+    if (!stablesRef.current.length && !retrying) setLoading(true);
+    if (!retrying) setError("");
     try {
-      const response = await api.get<{ stables: Stable[] }>("/api/workspaces");
+      const response = await api.get<{ stables: Stable[] }>("/api/workspaces", { background: true });
       if (
         !Array.isArray(response.stables) ||
         response.stables.some(
@@ -92,7 +116,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       )
         throw Error("The stable list could not be loaded.");
       if (request !== generation.current) return [];
-      setStables(response.stables);
+      retries.current = 0;
+      window.clearTimeout(retryTimer.current);
+      setError("");
+      setStables((current) =>
+        current.length === response.stables.length &&
+        current.every((row, index) => row.id === response.stables[index]?.id && row.name === response.stables[index]?.name && row.role === response.stables[index]?.role)
+          ? current
+          : response.stables,
+      );
       writeStableCache(user?.id ?? "", response.stables);
       setActiveId((old) => {
         let saved = "";
@@ -121,6 +153,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             ? reason.message
             : "Your stables could not be loaded.",
         );
+        if (retries.current < 3) {
+          retries.current += 1;
+          window.clearTimeout(retryTimer.current);
+          retryTimer.current = window.setTimeout(() => {
+            autoRetry.current = true;
+            void reload();
+          }, 700 * retries.current);
+        }
       }
       return stablesRef.current.length ? stablesRef.current : readStableCache(user?.id ?? "");
     } finally {
@@ -128,14 +168,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, [key, user?.id]);
   useEffect(() => {
-    void reload();
+    const stop = whenRouteReady(() => {
+      void reload();
+    });
     return () => {
+      stop();
       ++generation.current;
+      window.clearTimeout(retryTimer.current);
     };
   }, [reload]);
   const select = useCallback(
     (id: string) => {
-      if (!stables.some((s) => s.id === id)) return;
+      if (!stablesRef.current.some((s) => s.id === id)) return;
+      if (id === activeId) return;
       clearApiGetCache();
       setActiveId(id);
       try {
@@ -144,7 +189,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         /* Selection still works. */
       }
     },
-    [stables, key],
+    [activeId, key],
   );
   const value = useMemo(
     () => ({
@@ -169,7 +214,7 @@ export function useStableApi() {
   return useMemo(() => {
     const headers = { "X-Stayblz-Stable": active?.id ?? "" };
     return {
-      get: <T,>(path: string, options?: { signal?: AbortSignal; longPoll?: boolean }) =>
+      get: <T,>(path: string, options?: { signal?: AbortSignal; longPoll?: boolean; background?: boolean; timeoutMs?: number }) =>
         api.get<T>(path, { ...options, headers }),
       post: <T,>(path: string, body?: unknown) =>
         api.post<T>(path, body, { headers }),
@@ -180,20 +225,23 @@ export function useStableApi() {
 }
 export function StableGate({ children }: { children: ReactNode }) {
   const { active, loading, error, reload } = useWorkspace();
-  if (loading) return <div className="loading">Loading your stable…</div>;
-  if (error)
+  // Keep a barn that already painted on screen if the stable list refresh flickers.
+  if (loading && !active) return <div className="loading">Loading your stable…</div>;
+  if (error && !active)
     return (
-      <section className="panel ws-access">
+      <section className="ws-access">
+        <p className="ws-access-kicker">Your stable</p>
         <h1>Your stable could not be loaded</h1>
         <p role="alert">{error}</p>
-        <button className="ws-button" onClick={() => void reload()}>
+        <button type="button" className="ws-button" onClick={() => void reload()}>
           Try again
         </button>
       </section>
     );
   if (!active)
     return (
-      <section className="panel ws-access">
+      <section className="ws-access">
+        <p className="ws-access-kicker">Your stable</p>
         <h1>Start your stable</h1>
         <p>
           Create your own stable or accept a team invitation to use team messages,

@@ -215,6 +215,39 @@ test("entriesAhead opens a 28-day meetings window and day pills", async ({ page 
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
+test("cold Entries waits for features before the first meetings request", async ({ page }) => {
+  const requests: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("stayblz.theme", "light"));
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/auth/me" || path === "/api/auth/refresh" || path === "/api/auth/session") {
+      return route.fulfill({ json: { user: { id: "member", username: "member", displayName: "Racing Member", role: "member" } } });
+    }
+    if (path === "/api/features") {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return route.fulfill({ json: { entriesAhead: true } });
+    }
+    if (path === "/api/stayblz-data/formfav/status") return route.fulfill({ json: { enabled: true } });
+    if (path === "/api/stayblz-data/formfav/meetings") {
+      requests.push(path + url.search);
+      return route.fulfill({ json: meetings(url) });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/stayblz-data");
+  const end = shift(today(), 28);
+  await expect.poll(() => requests.length).toBeGreaterThan(0);
+  await expect(page.getByText("Parx Racing").first()).toBeVisible();
+  assertMeetingsWindow(requests, end);
+});
+
+function assertMeetingsWindow(requests: string[], end: string) {
+  expect(requests.length).toBe(1);
+  expect(requests[0]).toContain(`from=${today()}`);
+  expect(requests[0]).toContain(`to=${end}`);
+}
+
 test("without entriesAhead the meetings window stays at the current week", async ({ page }) => {
   const requests = await mock(page, false);
   await page.goto("/stayblz-data");
@@ -237,9 +270,9 @@ test("search finds a horse, jockey, or trainer and an HRN card shows the full ru
   await page.getByRole("button", { name: /R1 Santa Anita Allowance/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Open | 3 Year Olds And Up")).toBeVisible();
-  await expect(dialog.getByLabel("Wager menu")).toContainText("Exacta");
-  await expect(dialog.getByLabel("Wager menu")).toContainText("Pick 3");
-  await expect(dialog.getByLabel("Wager menu")).toContainText("Superfecta");
+  // SB-115: wager-pool pills are no longer shown in the Race Detail modal header.
+  await expect(dialog.getByLabel("Wager menu")).toHaveCount(0);
+  await expect(dialog.locator(".sd-detail-head .sd-ff-wager")).toHaveCount(0);
   const runner = dialog.getByRole("row", { name: /Jackson Road/ });
   await expect(runner).toContainText("Good Magic — Dark Before Dawn (Ghostzapper)");
   await expect(runner).toContainText("115 lb");

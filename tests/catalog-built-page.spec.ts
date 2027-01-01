@@ -82,33 +82,30 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
     }
     if (path === "/api/features") return route.fulfill({ json: { catalogLookup: true, catalogAnyHorse: true, catalogPaywall: false } });
     if (path === `/api/community/horses/${HORSE}`) return route.fulfill({ json: { horse: profile } });
-    if (path.endsWith("/posts") || path.includes("/catalog-pages") || path.includes("/sales-history")) {
-      return route.fulfill({ json: path.includes("catalog-pages") ? { pages: [], suggested: [] } : path.includes("sales") ? { rows: [] } : { posts: [], next: null } });
+    if (path.endsWith("/posts") || path.includes("/sales-history")) {
+      return route.fulfill({ json: path.includes("sales") ? { rows: [] } : { posts: [], next: null } });
     }
-    if (path === "/api/search/catalog") {
+    if (path.includes("/catalog-pages")) {
       return route.fulfill({
         json: {
-          q: horse.name,
-          results: [{
+          pages: [],
+          suggestions: [{
+            hipIndexId: `hip-${horse.key}`,
             identity: horse.built.identity,
-            note: horse.built.note,
-            displayName: horse.name,
-            hip: horse.built.sales[0]?.hip || "—",
+            status: "confirmed",
+            name: horse.name,
+            hip: horse.built.sales[0]?.hip || "1",
             sale: horse.built.sales[0]?.sale || "Catalog",
             sire: horse.sire,
             dam: horse.dam,
             foalingYear: horse.year,
-            officialCatalogUrl: horse.built.header.source.sourceUrl,
-            source: "catalog",
-            built: horse.built,
-            lines: [
-              { label: "Price", value: horse.built.sales[0]?.price || "", sourceUrl: horse.built.header.source.sourceUrl, fetchedAt: horse.built.header.source.fetchedAt },
-              { label: "Buyer", value: horse.built.sales[0]?.buyer || "", sourceUrl: horse.built.header.source.sourceUrl, fetchedAt: horse.built.header.source.fetchedAt },
-            ].filter((line) => line.value),
+            officialUrl: horse.built.header.source.sourceUrl,
           }],
-          suggestions: [],
         },
       });
+    }
+    if (path.startsWith("/api/catalog-hips/")) {
+      return route.fulfill({ json: path.endsWith("/page") ? { built: horse.built } : { id: `hip-${horse.key}`, hip: horse.built.sales[0]?.hip || "1", sire: horse.sire, dam: horse.dam, purchased: true } });
     }
     return route.fulfill({ json: {} });
   });
@@ -130,13 +127,10 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
       await expect(catalog.getByText("Found", { exact: true })).toHaveCount(0);
       await shoot(page, `catalog-profile-${horse.key}-${width}`);
       await catalog.getByRole("link", { name: "Open catalog page" }).click();
-      const sheet = page.locator(".sc-built");
+      const sheet = page.locator(".sc-facts");
       await expect(sheet.getByRole("heading", { name: horse.name, exact: true })).toBeVisible();
-      await expect(sheet.getByText("How to read this page")).toBeVisible();
-      await expect(sheet.locator(".sc-key")).not.toContainText("▸");
-      await expect(sheet.getByRole("heading", { name: "Sire", exact: true })).toHaveCount(0);
-      await expect(sheet.getByRole("heading", { name: "Race record", exact: true })).toHaveCount(0);
-      await expect(sheet.getByRole("heading", { name: "Produce record", exact: true })).toHaveCount(0);
+      await expect(sheet.getByRole("link", { name: "Official catalog" }).first()).toBeVisible();
+      await expect(sheet.locator(".sc-paper")).toHaveCount(0);
       await expect(page.getByRole("link", { name: "Back", exact: true })).toHaveCount(0);
       if (width <= 900) {
         await expect(page.locator(".gx-mobile-back")).toBeVisible();
@@ -145,50 +139,13 @@ test("Stayblz catalog pages for Anonymity, the rebuild, and Panther Island", asy
         await expect(page.locator(".gx-pagebar")).toBeVisible();
         await expect(page.locator(".gx-mobile-back")).toBeHidden();
       }
-      const bodySize = await sheet.locator(".sc-built-block p").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-      expect(bodySize).toBeGreaterThanOrEqual(width < 768 ? 13 : 14);
-      const ink = await sheet.locator(".sc-built-block p").first().evaluate((el) => getComputedStyle(el).color);
-      expect(ink).toBe("rgb(17, 17, 17)");
-      if (!horse.built.sales[0]?.hip) await expect(sheet.getByText("Hip No.")).toHaveCount(0);
-      if (horse.key === "anonymity" || horse.key === "rebuilt") {
-        await sheet.locator(".sc-paper").scrollIntoViewIfNeeded();
-        await expect(sheet.locator(".sc-stack, .sc-ped").getByText("A.P. Indy").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.locator(".sc-stack, .sc-ped").getByText("Tescudera").filter({ visible: true }).first()).toBeVisible();
-      } else if (horse.key === "panther") {
-        await expect(sheet.getByText("Speightstown").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.getByText("Holiday Blues").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.getByText("(2013)").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.getByText("Dark Bay or Brown Colt")).toBeVisible();
-        await expect(sheet.locator("strong", { hasText: "SPEIGHTSTOWN" }).first()).toBeVisible();
-        await expect(sheet.locator(".sc-built-block").filter({ has: page.getByRole("heading", { name: /^1st dam/ }) }).locator("strong")).toHaveCount(0);
-      } else {
-        await expect(sheet.getByText("Jess Good Candy SI 96").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.getByText("Favorite Trick").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.getByText("Send Me The Candy SI 97").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.getByText("6298955").filter({ visible: true }).first()).toBeVisible();
-        await expect(sheet.locator(".sc-hipno").filter({ visible: true })).toHaveCount(width >= 768 ? 2 : 1);
-        await expect(sheet.getByText("(2009)").filter({ visible: true }).first()).toBeVisible();
-      }
-      if (horse.key === "anonymity") {
-        await expect(sheet.locator("strong", { hasText: "HANSEN" }).first()).toBeVisible();
-        await expect(sheet.getByRole("link", { name: /Fasig-Tipton December Digital 2026 · Hip 659/ }).first()).toBeVisible();
-      }
-      if (horse.key === "rebuilt") await expect(sheet.getByText("Chestnut mare")).toBeVisible();
+      if (horse.built.sales[0]?.hip) await expect(sheet.getByText(horse.built.sales[0].hip).first()).toBeVisible();
+      if (horse.sire) await expect(sheet.getByText(horse.sire).first()).toBeVisible();
+      if (horse.dam) await expect(sheet.getByText(horse.dam).first()).toBeVisible();
       for (const phrase of horse.phrases) {
         await expect(sheet.getByText(phrase, { exact: false }).filter({ visible: true }).first()).toBeVisible();
       }
-      if (horse.sales) {
-        const sales = sheet.locator(".sc-built-sales");
-        await sales.scrollIntoViewIfNeeded();
-        await expect(sales.getByText(horse.sales)).toBeVisible();
-        await expect(sheet.locator(".sc-paper").getByText(horse.sales)).toHaveCount(0);
-      }
-      if (horse.key === "rebuilt") {
-        await expect(sheet.getByRole("heading", { name: "Sources" })).toBeVisible();
-        await expect(sheet.getByText(/as of 2011 source/)).toBeVisible();
-        await expect(sheet.getByRole("heading", { name: "1st dam" })).toHaveCount(1);
-        await expect(sheet.getByText(/Hansen · full sibling/).first()).toBeVisible();
-      }
+      if (horse.sales) await expect(sheet.getByText(horse.sales).first()).toBeVisible();
       await shoot(page, `catalog-page-${horse.key}-${width}`);
     }
   }

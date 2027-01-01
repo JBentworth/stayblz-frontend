@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { CatalogEntry } from "../auction/CatalogEntry";
 import { amount, dateText, furlongs, pct, surfaceLabel } from "./options";
 import type { Cross, Offspring, ProgenyStats, TopHorse } from "./types";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 
 /** Keep in step with what Stayblz racing data covers (CLAUDE.md "Current reality"). */
 export const DATA_COVERAGE =
@@ -74,8 +75,9 @@ export function TopTable({ horses, caption }: { horses: TopHorse[]; caption: str
             <tr key={h.id}>
               <th scope="row">
                 <Link to={`/racing/horses/${h.id}`}>{h.name}</Link>
+                <HorsePedigreeLine horse={h} />
                 {h.foaled && <small> {h.foaled}</small>}
-                <CatalogEntry show={h.catalog} horse={{ name: h.name, sire: h.sire, dam: h.dam, year: h.foaled }} from={loc.pathname} />
+                <CatalogEntry show={h.catalog} horse={{ name: h.name, sire: h.sire, dam: h.dam, year: h.foaled, horseId: h.id }} racing from={loc.pathname} />
               </th>
               <td>
                 {h.dam || "–"}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../../api";
 import { errorText } from "../../community/api";
@@ -11,6 +11,7 @@ import ClientDialog from "./ClientDialog";
 import InviteClientModal from "./InviteClientModal";
 import { inviteWhen, memberChatId, memberProfilePath } from "./clientStayblz";
 import { useStableBilling, type Client, type HorseOwners, type StayblzInvite } from "./stableBillingApi";
+import QuickbooksImportLink from "./QuickbooksImportLink";
 
 /** Clients (owners you bill), what each owes, and who owns what share of each horse. */
 export default function StableClients() {
@@ -73,6 +74,7 @@ export default function StableClients() {
               <button type="button" className="btn bl-glass-btn" onClick={() => setEditing("new")}>
                 Add a client
               </button>
+              {!archived ? <QuickbooksImportLink label="Bring clients and invoices over from QuickBooks or Google Sheets" /> : null}
             </div>
           </div>
         ) : (
@@ -156,6 +158,8 @@ export default function StableClients() {
           </ul>
         )}
       </section>
+
+      <SplitRulesCard clients={(clients.data ?? []).filter((c) => !c.archived)} horses={horses.data ?? []} />
 
       <section className="bl-card gx-glass" aria-labelledby="sb-owners-h">
         <h2 id="sb-owners-h">Who pays for each horse</h2>
@@ -306,5 +310,109 @@ function OwnersDialog({ horse, clients, onClose, onSaved }: { horse: HorseOwners
         </div>
       </form>
     </Modal>
+  );
+}
+
+const SPLIT_CATEGORIES = ["training", "board", "vet", "farrier", "transport", "race_fees", "jockey", "supplies", "breeding", "sale", "other"];
+
+function SplitRulesCard({ clients, horses }: { clients: Client[]; horses: HorseOwners[] }) {
+  const billing = useStableBilling();
+  const rules = useLoad(() => billing.splitRules().then((r) => r.rules).catch(() => []), [billing]);
+  const [category, setCategory] = useState("vet");
+  const [mode, setMode] = useState("shares");
+  const [clientId, setClientId] = useState(clients[0]?.id ?? "");
+  const [horseId, setHorseId] = useState(horses[0]?.id ?? "");
+  const [effectiveOn, setEffectiveOn] = useState("");
+  const [shareClient, setShareClient] = useState(clients[0]?.id ?? "");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!clients.some((client) => client.id === clientId) && clients[0]) setClientId(clients[0].id);
+    if (!clients.some((client) => client.id === shareClient) && clients[0]) setShareClient(clients[0].id);
+    if (!horses.some((horse) => horse.id === horseId) && horses[0]) setHorseId(horses[0].id);
+  }, [clients, horses, clientId, shareClient, horseId]);
+  return (
+    <section className="bl-card gx-glass" aria-labelledby="sb-split-h">
+      <h2 id="sb-split-h">Split rules and dated shares</h2>
+      <p className="bl-muted">A charge type can follow owner shares or bill one client. A dated share change applies to charges on and after that date.</p>
+      <label className="bl-field">
+        Charge type
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {SPLIT_CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+      </label>
+      <label className="bl-field">
+        Split
+        <select value={mode} onChange={(e) => setMode(e.target.value)}>
+          <option value="shares">Owner shares</option>
+          <option value="client">One client</option>
+        </select>
+      </label>
+      {mode === "client" ? (
+        <label className="bl-field">
+          Client
+          <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
+            {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+          </select>
+        </label>
+      ) : null}
+      <button
+        type="button"
+        className="btn btn-quiet"
+        onClick={() => {
+          setError("");
+          if (mode === "client" && !clientId) {
+            setError("Choose the client who pays this charge type.");
+            return;
+          }
+          void billing.saveSplitRule({ category, mode, clientId: mode === "client" ? clientId : null })
+            .then(() => { setNote("Split rule saved."); void rules.reload(); })
+            .catch((caught) => setError(caught instanceof Error ? caught.message : "The split rule couldn't be saved."));
+        }}
+      >
+        Save split rule
+      </button>
+      {rules.data?.length ? (
+        <ul className="bl-list">
+          {rules.data.map((rule) => (
+            <li key={rule.category}>{rule.category}: {rule.mode === "client" ? "one client" : "owner shares"}</li>
+          ))}
+        </ul>
+      ) : null}
+      <label className="bl-field">
+        Horse
+        <select value={horseId} onChange={(e) => setHorseId(e.target.value)}>
+          {horses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name}</option>)}
+        </select>
+      </label>
+      <label className="bl-field">
+        Shares start on
+        <input type="date" value={effectiveOn} onChange={(e) => setEffectiveOn(e.target.value)} />
+      </label>
+      <label className="bl-field">
+        Owner from that date
+        <select value={shareClient} onChange={(e) => setShareClient(e.target.value)}>
+          {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="btn btn-quiet"
+        onClick={() => {
+          setError("");
+          if (!horseId || !shareClient) {
+            setError("Choose the horse and the owner before saving dated shares.");
+            return;
+          }
+          void billing.saveShareChange(horseId, { effectiveOn, owners: [{ clientId: shareClient, shareBps: 10000 }] })
+            .then(() => setNote("Dated share change saved."))
+            .catch((caught) => setError(caught instanceof Error ? caught.message : "The dated shares couldn't be saved."));
+        }}
+      >
+        Save dated shares
+      </button>
+      {note ? <p className="bl-ok" role="status">{note}</p> : null}
+      {error ? <p className="bl-error" role="alert">{error}</p> : null}
+    </section>
   );
 }

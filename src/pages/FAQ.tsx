@@ -5,6 +5,7 @@ import PublicHeader from "../components/PublicHeader";
 import PublicFooter from "../components/PublicFooter";
 import BackButton from "../components/ui/BackButton";
 import { useAuth } from "../auth";
+import { useFeatures } from "../features/flags";
 import "./landing.css";
 import "./faq.css";
 
@@ -37,7 +38,12 @@ const topics = [
       {
         question: "How do I create an account?",
         answer:
-          "Choose Sign up, enter your name and email address, set a password and agree to the Terms. We email you a link: open it to verify your account. Then add your country and your part in racing on “Finish your profile” (you can skip it and do it later from your profile). Your part in racing is profile information. It does not change what you can access.",
+          "Choose Sign up, enter your name and email address, set a password and agree to the Terms of Service. We email you a link: open it to verify your account. Then add your country and your part in racing on “Finish your profile” (you can skip it and do it later from your profile). Your part in racing is profile information. It does not change what you can access.",
+      },
+      {
+        question: "Where are the Terms of Service?",
+        answer:
+          "The Terms of Service and Privacy Notice are on the Terms of Service page and the combined Terms & Privacy page. They apply to the public website and to the signed-in app. Using Stayblz means you agree to them. They prohibit copying Stayblz and using bots or other automated tools to access the service.",
       },
       {
         question: "Why hasn’t my confirmation email arrived?",
@@ -58,6 +64,16 @@ const topics = [
         question: "Where can I update my profile?",
         answer:
           "After logging in, open your account to update your name, country, and connection to racing. Profile changes do not change your permissions.",
+      },
+      {
+        question: "How do I delete my Stayblz account?",
+        answer:
+          "Stayblz LLC deletes a Stayblz account when you ask. There is no delete-account button in the signed-in app yet. Email jason@stayblz.com from the email address registered on the account, or follow the public steps at https://stayblz-app.com/delete-account. We confirm the request, then delete the account and associated personal data within 30 days. Some billing and tax records may be kept when the law or accounting rules require it.",
+      },
+      {
+        question: "How do I contact Stayblz support?",
+        answer:
+          "Email Stayblz LLC at jason@stayblz.com. You can also open Support & contact at https://stayblz-app.com/support. Write from the email address on your Stayblz account when you can.",
       },
     ],
   },
@@ -145,12 +161,24 @@ const topics = [
   },
 ];
 
+const DELETE_FAQ_IN_APP =
+  "Stayblz LLC deletes a Stayblz account when the signed-in owner asks. Sign in, open Account, then Delete account, type DELETE, and confirm with your password or a sign-in from the last 15 minutes. The public steps are at https://stayblz-app.com/delete-account. If you cannot sign in, email jason@stayblz.com from the email address registered on the account. Billing and tax records may be kept when the law or accounting rules require it.";
+
 export default function FAQ() {
   const pageRef = usePublicMotion();
   const signedIn = !!useAuth().user;
+  const flags = useFeatures();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
-  const filtered = topics
+  const source = flags.accountDeletion
+    ? topics.map((topic) => ({
+        ...topic,
+        questions: topic.questions.map((item) =>
+          item.question === "How do I delete my Stayblz account?" ? { ...item, answer: DELETE_FAQ_IN_APP } : item,
+        ),
+      }))
+    : topics;
+  const filtered = source
     .map((topic) => ({
       ...topic,
       questions: topic.questions.filter((item) =>

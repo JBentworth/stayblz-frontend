@@ -4,6 +4,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 // The backend's own tests (stayblz-backend/tests/billing.test.cjs) prove the money rules against real SQL.
 const stable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const TV = { id: "tv_monthly", kind: "plan", family: "tv", name: "STAYBLZ TV Pass", description: "Watch live race telecasts on STAYBLZ TV.", amount: 1200, currency: "usd", interval: "month", trialDays: 0, features: ["tv.watch"], effect: null, effectDays: null };
+const STALLIONS = { id: "stallions_monthly", kind: "plan", family: "stallions", name: "Stallion Showcase", description: "List your stallions in Stayblz Stallions.", amount: 1900, currency: "usd", interval: "month", trialDays: 0, features: ["stallions.list"], effect: null, effectDays: null };
 const FEATURE7 = { id: "listing_feature_7", kind: "product", family: "marketplace", name: "Featured listing - 7 days", description: "Shows first.", amount: 999, currency: "usd", interval: null, trialDays: 0, features: [], effect: "marketplace_feature", effectDays: 7 };
 const CARD = { id: "m1111111-1111-4111-8111-111111111111", type: "card", brand: "visa", last4: "4242", expMonth: 12, expYear: 2034, bankName: "", holderName: "Racing Member", test: true };
 
@@ -20,7 +21,7 @@ function overview(extra: Over = {}) {
     bills: [],
     autopay: [],
     billers: [],
-    catalog: [TV, FEATURE7],
+    catalog: [TV, STALLIONS, FEATURE7],
     ...extra,
   };
 }
@@ -74,19 +75,21 @@ async function signedIn(page: Page, { role = "member", theme = "light", handle }
   return calls;
 }
 
-test("Billing is in the Support menu; the old Subscription address opens Plans with the $12/month TV Pass", async ({ page }) => {
+test("Billing is in the Support menu; the old Subscription address opens Plans without the TV Pass", async ({ page }) => {
   await signedIn(page, { handle: (p, r) => (p === "/api/billing/overview" ? (r.fulfill({ json: overview() }), true) : false) });
   await page.goto("/dashboard");
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Billing", exact: true }).click();
   await expect(page).toHaveURL(/\/billing$/);
-  await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My bills & plans", level: 1 })).toBeVisible();
   await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your plans" })).toBeVisible();
+  await expect(page.getByText("STAYBLZ TV is free for every member.")).toBeVisible();
   await page.goto("/subscription");
   await expect(page).toHaveURL(/\/billing\/plans$/);
-  await expect(page.getByRole("heading", { name: "STAYBLZ TV Pass" })).toBeVisible();
-  await expect(page.getByText("$12.00").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stallion Showcase" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "STAYBLZ TV Pass" })).toHaveCount(0);
+  await expect(page.getByText("$12.00")).toHaveCount(0);
 });
 
 test("subscribe: a test card is turned into a token in the browser; the card number is never sent", async ({ page }) => {
@@ -104,7 +107,7 @@ test("subscribe: a test card is turned into a token in the browser; the card num
         return (
           r.fulfill({
             status: 201,
-            json: { subscription: { id: "s1", status: "active", planId: "tv_monthly", currentPeriodEnd: "2026-12-21T00:00:00Z" }, payment: { id: "p1", status: "succeeded", amount: 1200 } },
+            json: { subscription: { id: "s1", status: "active", planId: "stallions_monthly", currentPeriodEnd: "2026-12-21T00:00:00Z" }, payment: { id: "p1", status: "succeeded", amount: 1900 } },
           }),
           true
         );
@@ -114,26 +117,27 @@ test("subscribe: a test card is turned into a token in the browser; the card num
   });
   await page.goto("/billing/plans");
   await page.getByRole("button", { name: "Subscribe" }).click();
-  const dialog = page.getByRole("dialog", { name: "Subscribe to STAYBLZ TV Pass" });
-  await expect(dialog.getByText(/then \$12\.00\/month on the same day each month until you cancel/)).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Subscribe to Stallion Showcase" });
+  await expect(dialog.getByText(/then \$19\.00\/month on the same day each month until you cancel/)).toBeVisible();
   // A real-looking card that isn't a test card: refused here, nothing sent.
+  await dialog.getByRole("radio", { name: "Card", exact: true }).click();
   await dialog.getByLabel("Card number").fill("4111 1111 1111 1111");
   await dialog.getByLabel("Expiry").fill("1234");
   await dialog.getByLabel("Security code").fill("123");
   await dialog.getByLabel("Name on the card").fill("Racing Member");
-  await dialog.getByRole("button", { name: /Pay \$12\.00 and subscribe/ }).click();
+  await dialog.getByRole("button", { name: /Pay \$19\.00 and subscribe/ }).click();
   await expect(dialog.getByRole("alert")).toContainText("isn't a Stayblz test card");
   expect(added).toBe(0);
   // The test card works.
   await dialog.getByLabel("Card number").fill("4242424242424242");
-  await dialog.getByRole("button", { name: /Pay \$12\.00 and subscribe/ }).click();
+  await dialog.getByRole("button", { name: /Pay \$19\.00 and subscribe/ }).click();
   await expect(page.getByText(/You're subscribed/)).toBeVisible();
   const sent = JSON.stringify(calls.map((c) => c.body));
   expect(sent).not.toContain("4242424242424242");
   expect(sent).not.toContain("4111111111111111");
   expect(sent).not.toContain("4111 1111");
   expect(sent).toContain("tok_visa");
-  expect(subscribed).toMatchObject({ planId: "tv_monthly", methodId: CARD.id });
+  expect(subscribed).toMatchObject({ planId: "stallions_monthly", methodId: CARD.id });
   expect(typeof (subscribed as unknown as { key: string }).key).toBe("string");
 });
 
@@ -148,7 +152,7 @@ test("a declined card shows why; the next try uses a new key; a retry after a lo
         attempt++;
         if (attempt === 1) return r.fulfill({ status: 402, json: { code: "card_declined", error: "The card was declined." } }), true;
         if (attempt === 2) return r.abort("connectionreset"), true;
-        return r.fulfill({ status: 201, json: { subscription: { id: "s1", status: "active" }, payment: { status: "succeeded", amount: 1200 } } }), true;
+        return r.fulfill({ status: 201, json: { subscription: { id: "s1", status: "active" }, payment: { status: "succeeded", amount: 1900 } } }), true;
       }
       return false;
     },
@@ -157,7 +161,7 @@ test("a declined card shows why; the next try uses a new key; a retry after a lo
   await page.getByRole("button", { name: "Subscribe" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Visa •••• 4242")).toBeVisible();
-  const pay = dialog.getByRole("button", { name: /Pay \$12\.00/ });
+  const pay = dialog.getByRole("button", { name: /Pay \$19\.00/ });
   await pay.click();
   await expect(dialog.getByRole("alert")).toContainText("The card was declined.");
   await pay.click();
@@ -232,6 +236,7 @@ test("pay link, signed out: see the bill and pay it with a test card; declines s
   await expect(page.getByText("Day rate, November")).toBeVisible();
   await expect(page.getByText("50%")).toBeVisible();
   const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4000 0000 0000 0002");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
@@ -277,10 +282,16 @@ test("Barn office: members are told it's for owners and managers; a manager sees
   });
   await page.goto("/workspace/billing");
   await expect(page.getByText(/is for its owner and managers/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Billing sections" })).toHaveCount(0);
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Barn office" })).toHaveCount(0);
   role = "manager";
+  await page.evaluate(() => {
+    sessionStorage.clear();
+    localStorage.removeItem("stayblz.stables.m");
+  });
   await page.reload();
+  await expect(page.getByRole("navigation", { name: "Billing sections" })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("heading", { name: "Barn office", level: 1 })).toBeVisible();
   // Clients is the second tab, right after Overview (user, 2026-12-01).
   await expect(page.getByRole("navigation", { name: "Billing sections" }).getByRole("link")).toHaveText([
@@ -291,8 +302,9 @@ test("Barn office: members are told it's for owners and managers; a manager sees
     "Payouts",
     "Settings",
   ]);
-  await expect(page.getByText("$1,105.43")).toBeVisible();
-  await expect(page.getByText(/1 overdue \(\$593\.00\)/)).toBeVisible();
+  await expect(page.getByText("$593.00").first()).toBeVisible();
+  await expect(page.getByText(/1 overdue invoice/)).toBeVisible();
+  await page.getByText("Money in, profit, and bank").click();
   await expect(page.getByRole("heading", { name: "Net profit" })).toBeVisible();
 });
 
@@ -332,7 +344,8 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
     },
   });
   await page.goto("/workspace/billing/invoices/new");
-  await page.getByLabel("Bill to").selectOption("c1");
+  await page.getByRole("combobox", { name: "Bill to" }).click();
+  await page.getByRole("option", { name: "Eve Evans" }).click();
   await page.getByLabel("Description").fill("Day rate, December");
   await page.getByLabel("Qty").fill("31");
   await page.getByLabel("Price ($)").fill("95.50");
@@ -344,7 +357,7 @@ test("Barn office invoice: the editor totals lines with owner shares; sending as
   await expect(page).toHaveURL(new RegExp(`/workspace/billing/invoices/${invoice().id}$`));
   expect(sent).toBe(true);
   expect(saved).toMatchObject({ clientId: "c1", lines: [{ category: "training", description: "Day rate, December", quantity: 31, unitCents: 9550 }] });
-  await expect(page.getByRole("button", { name: "Take a payment" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record check or cash" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Pay link" })).toHaveValue(/\/pay\/c{64}$/);
 });
 
@@ -378,22 +391,21 @@ test("admin fees: the margin check shows where Stayblz would lose money (in-pers
   await expect(page.getByLabel(/Fee Card \(online, pay link\) percent/)).toBeDisabled();
 });
 
-test("STAYBLZ TV with paid access on: no pass shows the TV Pass offer instead of the player", async ({ page }) => {
+test("STAYBLZ TV stays free even when the server still marks paid access as missing", async ({ page }) => {
   await signedIn(page, {
     handle: (p, r) => {
       if (p === "/api/tv/status") return r.fulfill({ json: { state: "live", title: "Keeneland Race 7", startsAt: null, access: { allowed: false, reason: "required", plan: "tv_monthly" } } }), true;
       if (p === "/api/tv/youtube") return r.fulfill({ json: { channels: [], videos: [] } }), true;
-      if (p === "/api/tv/playback") return r.fulfill({ status: 402, json: { code: "subscription_required", error: "Live races need the STAYBLZ TV Pass." } }), true;
+      if (p === "/api/tv/playback") return r.fulfill({ json: { url: "https://www.youtube-nocookie.com/embed/KEENlive0001?autoplay=1", title: "Keeneland Race 7", kind: "embed", embeddable: true } }), true;
       if (p === "/api/billing/overview") return r.fulfill({ json: overview() }), true;
       return false;
     },
   });
+  await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
   await page.goto("/tv");
-  const offer = page.getByRole("region", { name: "STAYBLZ TV Pass" });
-  await expect(offer.getByRole("heading", { name: "Live now: Keeneland Race 7" })).toBeVisible();
-  await expect(offer.getByText("Watch every live race for $12.00/month. Cancel any time.")).toBeVisible();
-  await offer.getByRole("button", { name: "Get the TV Pass" }).click();
-  await expect(page.getByRole("dialog", { name: "Subscribe to STAYBLZ TV Pass" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "STAYBLZ TV Pass" })).toHaveCount(0);
+  await expect(page.getByText("Get the TV Pass")).toHaveCount(0);
+  await expect(page.locator(".tvg-screen iframe")).toHaveAttribute("src", /KEENlive0001/);
 });
 
 test("phone 320px dark: Billing fits, sections scroll inside, and the menu has Billing", async ({ page }) => {
@@ -401,7 +413,7 @@ test("phone 320px dark: Billing fits, sections scroll inside, and the menu has B
   await signedIn(page, { theme: "dark", handle: (p, r) => (p === "/api/billing/overview" ? (r.fulfill({ json: overview({ methods: [CARD] }) }), true) : false) });
   for (const path of ["/billing", "/billing/plans", "/billing/methods"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My bills & plans", level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
   await page.getByRole("button", { name: "Open menu" }).click();
@@ -476,6 +488,7 @@ test("pay link: a card whose bank wants a check (3-D Secure) is confirmed, then 
   });
   await page.goto(`/pay/${token}`);
   const box = page.getByRole("complementary", { name: "Payment" });
+  await box.getByRole("radio", { name: "Card" }).click();
   await box.getByLabel("Card number").fill("4242 4242 4242 4242");
   await box.getByLabel("Expiry").fill("12/34");
   await box.getByLabel("Security code").fill("123");
@@ -534,5 +547,6 @@ test("the test-mode notice shows once the server says it's the test processor, a
   });
   await page.goto(`/pay/${token}`);
   await expect(page.getByText("Test mode", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Payment" }).getByLabel("Card number")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Payment" }).getByRole("radio", { name: "Bank account (ACH)" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("complementary", { name: "Payment" }).getByText("Lowest fee")).toBeVisible();
 });

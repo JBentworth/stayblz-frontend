@@ -661,6 +661,9 @@ export default function StallionForm() {
 
         <section className="st-form-section gx-glass">
           <h2 className="st-panel-title">Photos, videos and documents</h2>
+          {editing && !media.some((item) => item.kind === "photo" || item.kind === "video") && (
+            <p className="st-muted">Add photos here so his directory card shows a picture. You can also fill in any missing details on this form.</p>
+          )}
           <MediaManager items={media} setItems={setMedia} disabled={busy} api={STALLION_MEDIA} audience="breeders" />
           <DocumentManager
             items={docs}
@@ -712,7 +715,7 @@ export default function StallionForm() {
           ) : (
             <label className="st-check st-confirm">
               <input type="checkbox" checked={form.confirm} onChange={(e) => set("confirm", e.target.checked)} />
-              I own or manage this stallion, and these details are true. I agree to the <Link to="/legal">Terms of Use</Link>.
+              I own or manage this stallion, and these details are true. I agree to the <Link to="/legal">Terms of Service</Link>.
             </label>
           )}
           {error && (

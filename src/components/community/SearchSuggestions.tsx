@@ -17,13 +17,15 @@ import {
   type VirtualHit,
 } from "./quickSearchSources";
 import SearchFollowButton from "./SearchFollowButton";
+import AddToGroupButton from "../../watch-groups/AddToGroupButton";
+import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import {
   catalogDisplayTitle,
   catalogHitLine,
   catalogHitPath,
-  catalogPedigreeLine,
   catalogReasonLabel,
+  confirmedCatalogHits,
   followCatalogSearch,
   type CatalogResolve,
   type CatalogSearchHit,
@@ -121,9 +123,9 @@ export function useQuickSearch(query: string, enabled: boolean) {
               setCatalogStatus(found.resolveStatus === "pending" ? "pending" : found.resolveStatus === "miss" ? "miss" : "ready");
               if (!reported) {
                 reported = true;
-                finish({ catalog: found.results });
+                finish({ catalog: confirmedCatalogHits(found.results) });
               } else {
-                setResults((prev) => (prev ? { ...prev, catalog: found.results } : prev));
+                setResults((prev) => (prev ? { ...prev, catalog: confirmedCatalogHits(found.results) } : prev));
               }
             });
           } catch {
@@ -213,7 +215,6 @@ export function SearchSuggestions({
   items,
   loading,
   failed,
-  catalogStatus = "",
   entriesPending = false,
   entriesFailed = false,
   active,
@@ -320,6 +321,7 @@ export function SearchSuggestions({
                 )}
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>
                     {[h.breed, h.mine ? "Your horse" : `Owned by ${h.owner.name}`].filter(Boolean).join(" · ")}
                   </small>
@@ -341,6 +343,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Horse /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>{[h.breed, "In your Virtual Stayblz list"].filter(Boolean).join(" · ")}</small>
                 </span>
               </div>
@@ -359,6 +362,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Flag /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>
                     {h.code === "harness" ? "Harness" : "Thoroughbred"} · In Entries &amp; Results
                   </small>
@@ -382,6 +386,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Flag /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>{h.facts}</small>
                 </span>
               </div>
@@ -390,12 +395,9 @@ export function SearchSuggestions({
         </div>
       )}
 
-      {(catalog.length > 0 || catalogStatus === "pending") && (
+      {catalog.length > 0 && (
         <div className="gx-suggest-group" role="group" aria-label="Sale catalogs">
           <div className="gx-suggest-head"><Icon.Horse /> Sale catalogs</div>
-          {catalogStatus === "pending" && (
-            <p className="gx-suggest-pending" role="status">Checking sale catalogs…</p>
-          )}
           {catalog.map((hit) => {
             const i = indexOf("catalog", `${hit.catalogPageId}:${hit.matchReason}`);
             return (
@@ -405,14 +407,14 @@ export function SearchSuggestions({
                   {hit.source === "index" ? (
                     <>
                       <strong><Highlight text={hit.sale || catalogDisplayTitle(hit)} query={text} /></strong>
+                      <HorsePedigreeLine horse={hit} />
                       <small>Hip {hit.hip}</small>
-                      <small>{[hit.sire, hit.dam].filter(Boolean).join(" × ")}</small>
                     </>
                   ) : (
                     <>
                       <strong><Highlight text={catalogDisplayTitle(hit)} query={text} /></strong>
+                      <HorsePedigreeLine horse={hit} />
                       <small>{catalogHitLine(hit)}</small>
-                      <small>{catalogPedigreeLine(hit)}</small>
                     </>
                   )}
                 </span>
@@ -433,6 +435,7 @@ export function SearchSuggestions({
                 <span className="gx-suggest-thumb is-empty" aria-hidden="true"><Icon.Trophy /></span>
                 <span className="gx-suggest-text">
                   <strong><Highlight text={h.name} query={text} /></strong>
+                  <HorsePedigreeLine horse={h} />
                   <small>{h.facts}</small>
                 </span>
               </div>
@@ -470,7 +473,10 @@ export function SearchSuggestions({
                   {h.lastLine ? <small>{h.lastLine}</small> : null}
                   {h.pedigree || h.trainer ? <small>{[h.pedigree, h.trainer].filter(Boolean).join(" · ")}</small> : null}
                 </span>
-                <SearchFollowButton hit={h} />
+                <span className="wg-add">
+                  <SearchFollowButton hit={h} />
+                  <AddToGroupButton horseName={h.followName || h.name} horseKey={h.code ? `${h.code}|${(h.followName || h.name).toLowerCase()}` : h.id} code={h.code} className="gx-suggest-follow" />
+                </span>
               </div>
             );
           })}

@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { isNavActive } from "../src/components/navActive.ts";
 
 const MENU = [
-  "/dashboard", "/stayblz-data", "/claim-game", "/nominations", "/ai", "/account/horses", "/my-racing", "/marketplace", "/stallions",
-  "/auctions", "/auction/catalog/built", "/tv", "/community", "/community?tab=members", "/messages", "/paddock", "/account", "/billing", "/updates", "/faq",
+  "/dashboard", "/stayblz-data", "/claim-game", "/nominations", "/account/horses", "/my-racing", "/marketplace", "/stallions",
+  "/auctions", "/tv", "/community", "/community?tab=members", "/messages", "/paddock", "/account", "/billing", "/updates", "/faq",
   "/tasks", "/admin/racing", "/administration", "/workspace", "/inventory", "/tracker", "/workspace/virtual", "/team-messages", "/stables",
   "/workspace/billing",
 ];
@@ -33,7 +33,9 @@ test("a page inside a section lights that section only", () => {
     ["/p/abc", "/community"],
     ["/auctions/some-sale", "/auctions"],
     ["/auction/hips/1", "/auctions"],
-    ["/auction/catalog/hip/1", "/auction/catalog/built"],
+    ["/auction/catalog/built", "/auctions"],
+    ["/auction/catalog/hip/1", "/auctions"],
+    ["/sale-catalogs", "/auctions"],
     ["/tv/workouts/1", "/tv"],
     ["/messages/1", "/messages"],
     ["/account/security", "/account"],

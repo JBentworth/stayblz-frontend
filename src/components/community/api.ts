@@ -1,4 +1,4 @@
-import { api, apiRaw } from "../../api";
+import { api, apiRaw, ApiError } from "../../api";
 import { inspectVideo, videoType } from "../marketplace/media";
 import { fmt } from "../../appTime";
 
@@ -87,8 +87,23 @@ export type Horse = {
   stats: HorseStats;
   /** The viewer owns it: as its lead owner or as a co-owner. */
   mine: boolean;
-  /** True when this horse has a Stayblz catalog page. Absent means no link. */
-  catalog?: boolean;
+  /** True when this horse has a Stayblz catalog page. Absent means no link. A catalog object with url is the sale page. */
+  catalog?: boolean | { url?: string; sale?: string; hip?: string | number; book?: string; session?: string } | null;
+  /** Present while generated catalog pages are on. Show the page only when ready is true. */
+  catalogPage?: { ready?: boolean; url?: string | null; kind?: "official_recreation" | "stayblz_generated" | null } | null;
+  /** Optional career payload. Absent means fall back to the race log and stats. */
+  careerSummary?: unknown;
+  seasons?: unknown;
+  stakes?: unknown;
+  highlights?: unknown;
+  sales?: unknown;
+  identity?: unknown;
+  pedigree?: unknown;
+  sireFacts?: unknown;
+  produce?: unknown;
+  inFoalStatus?: unknown;
+  trainers?: unknown;
+  racingOwners?: unknown;
   /** True when the owner granted this viewer stable-private actions. */
   granted?: boolean;
   /** True only when a Jockey Club or AQHA filing is on file. `owned` is the old name for the same flag. */
@@ -251,6 +266,9 @@ export type Post = {
     breed: string;
     status: HorseStatus;
     coverImageId: string | null;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
     /** Live photos and videos (main picture first, at most 5) and how many there are in all. */
     media?: HorseMedia[];
     mediaCount?: number;
@@ -274,6 +292,9 @@ export type SearchResults = {
     coverImageId: string | null;
     owner: { id: string; name: string };
     mine: boolean;
+    sire?: string | null;
+    dam?: string | null;
+    damSire?: string | null;
   }[];
 };
 export type Settings = { headline: string; inventoryVisibility: Visibility; showEarnings: boolean; listed: boolean };
@@ -297,6 +318,8 @@ export type HorseInput = {
   coverDate?: string;
   description: string;
   visibility: HorseVisibility;
+  /** Optional papers number. AI Fill can populate it when the lookup returns one. */
+  registrationNumber?: string;
 };
 export type RecordInput = {
   raceDate: string;
@@ -320,7 +343,8 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 };
 
 export const community = {
-  me: (opts?: { cache?: RequestCache }) => api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
+  me: (opts?: { cache?: RequestCache; background?: boolean }) =>
+    api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
   search: (text: string, signal?: AbortSignal) => api.get<SearchResults>(`${BASE}/search${q({ q: text })}`, { signal }),
   saveSettings: (changes: Partial<Settings>) => api.patch<{ settings: Settings }>(`${BASE}/me/settings`, changes),
 
@@ -336,7 +360,14 @@ export const community = {
   follow: (id: string, on: boolean) =>
     api.post<{ isFollowing: boolean; followers: number }>(`${BASE}/people/${id}/${on ? "follow" : "unfollow"}`, {}),
 
-  horse: (id: string) => api.get<{ horse: HorseDetail }>(`${BASE}/horses/${id}`),
+  horse: async (id: string) => {
+    const body = await api.get<{ horse?: HorseDetail | null }>(`${BASE}/horses/${id}`);
+    if (!body?.horse || typeof body.horse !== "object" || !body.horse.id) {
+      throw new ApiError(503, "This horse isn't available right now.", "horse_unavailable");
+    }
+    const { normalizeCommunityHorse } = await import("../../horses/horsePageFacts");
+    return { horse: normalizeCommunityHorse(body.horse as unknown as Record<string, unknown>) as unknown as HorseDetail };
+  },
   /** Horses every member can see (not your own), by name; `next` pages on. */
   publicHorses: (filters: PublicHorseFilters, before?: string | null, signal?: AbortSignal) =>
     api.get<{ horses: PublicHorse[]; next: string | null }>(

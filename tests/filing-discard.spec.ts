@@ -152,7 +152,9 @@ async function dialogOnTop(page: Page) {
   const cancel = dialog.getByRole("button", { name: "Cancel" });
   const discard = dialog.getByRole("button", { name: "Discard" });
   await page.evaluate(() => {
-    for (const animation of document.getAnimations()) animation.finish();
+    for (const animation of document.getAnimations()) {
+      try { animation.finish(); } catch { /* A looping animation has no end. */ }
+    }
   });
   for (const button of [cancel, discard]) {
     const tap = await button.boundingBox();

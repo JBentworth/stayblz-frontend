@@ -1,22 +1,27 @@
+import StayblzBriefLoader from "../../ai/StayblzBriefLoader";
 import { catalogProvenance } from "./saleCatalog";
 
 /** The lookup line. The status text stays stable so a slow page never looks like a blank spinner. */
 export function CatalogWait({ slow = false, detail = "" }: { slow?: boolean; detail?: string }) {
+  const label = detail || (slow ? "This is taking longer than usual." : "Finding catalog page…");
   return (
     <section className="sc-lookup gx-glass" aria-live="polite">
-      <p className="sc-lookup-status" role="status">Finding catalog page…</p>
-      <p>{detail || (slow ? "This is taking longer than usual." : "This usually takes a few seconds.")}</p>
+      <StayblzBriefLoader compact compactLabel="Finding catalog page…" />
+      {label !== "Finding catalog page…" ? <p>{label}</p> : null}
     </section>
   );
 }
 
-export function CatalogGiveUp({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function CatalogGiveUp({ message, onRetry, officialUrl = "" }: { message: string; onRetry: () => void; officialUrl?: string }) {
   const slow = /taking too long/i.test(message);
   return (
-    <section className="sc-lookup gx-glass" role="alert">
+    <section className="sc-lookup gx-glass" role="status">
       <h1>{slow ? "This catalog page is taking too long" : "This catalog page didn't open"}</h1>
       <p>{message || "Stayblz couldn't finish opening it."}</p>
       <button type="button" className="sc-tap" onClick={onRetry}>Try again</button>
+      {officialUrl ? (
+        <a className="sc-tap is-quiet" href={officialUrl} target="_blank" rel="noreferrer">Official catalog</a>
+      ) : null}
     </section>
   );
 }

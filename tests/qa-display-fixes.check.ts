@@ -120,17 +120,20 @@ test("photo credit never doubles a stored Photo prefix", () => {
   assert.equal(photoCreditName({ credit: "", source: "farm" }), "farm");
 });
 
-test("stallion photos prefer a stored Supabase copy and skip CSP-blocked farm hosts", () => {
+test("stallion photos prefer a stored Supabase copy and allow https farm hosts", () => {
   const stored = "https://sxeienenawvnysnrtgyd.supabase.co/storage/v1/object/public/stallion-photos/abc.jpg";
   const farm = "https://static.wixstatic.com/media/kiss.png";
-  assert.equal(cspSafeImage(farm), null);
+  const rockridge = "https://rockridgestud.com/messier/images/right-photo.jpg";
+  assert.equal(cspSafeImage(farm), farm);
+  assert.equal(cspSafeImage(rockridge), rockridge);
+  assert.equal(cspSafeImage("http://rockridgestud.com/messier/images/right-photo.jpg"), null);
   assert.equal(cspSafeImage(stored), stored);
   assert.equal(
     preferredStallionPhotoUrl({
       photoUrl: farm,
       photo: { url: farm, credit: "Photo: Scarlett Hill Farm", licenseUrl: "", pageUrl: "", source: "farm" },
     }),
-    null,
+    farm,
   );
   assert.equal(
     preferredStallionPhotoUrl({
@@ -159,6 +162,15 @@ test("why-claim prose capitalizes sentences and hides a $0 sale", () => {
     sentenceCaseProse("the dam has a black-type record. a past auction sale was $0. the start is at Belmont Park."),
     "The dam has a black-type record. The start is at Belmont Park.",
   );
+  assert.equal(
+    sentenceCaseProse("Elba I. is entered in the next claiming race."),
+    "Elba I. is entered in the next claiming race.",
+  );
+  assert.equal(
+    sentenceCaseProse("Dr. smith saddled the horse. mr. jones claimed it."),
+    "Dr. smith saddled the horse. Mr. jones claimed it.",
+  );
+  assert.equal(sentenceCaseProse("the start is at St. louis."), "The start is at St. louis.");
   const entry = parseEntry({
     id: "entry-zero-prose",
     horseName: "Zero Sale",

@@ -390,6 +390,10 @@
   opacity: 0.6;
   cursor: wait;
 }
+/* Fingers need a 44px target; a mouse keeps the compact 36px button. */
+@media (pointer: coarse) {
+  .ws-button { min-height: 44px; }
+}
 .ws-notice {
   background: var(--ws-soft);
   padding: 10px;
@@ -440,17 +444,79 @@
   display: block;
   padding-top: 10px;
 }
+/* "Start your stable" / "could not be loaded": shown on every barn page when
+   there is no stable yet. A glass card with the teal-to-blue main action. */
 .ws-access {
-  padding: 28px;
-  max-width: 780px;
+  position: relative;
+  overflow: hidden;
+  max-width: 640px;
+  padding: 28px 28px 26px;
+  background: var(--gx-surface-strong);
+  border: 1px solid var(--gx-border-strong);
+  border-radius: 22px;
+  box-shadow: var(--gx-shadow), inset 0 1px 0 var(--gx-highlight);
+  -webkit-backdrop-filter: var(--gx-blur);
+  backdrop-filter: var(--gx-blur);
+  color: var(--gx-text);
 }
-.ws-access p {
-  margin: 16px 0;
-  line-height: 1.8;
+.ws-access::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--gx-accent), var(--gx-accent-2));
+}
+.ws-access-kicker {
+  margin: 0 0 6px;
+  color: var(--gx-accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ws-access h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.ws-access p:not(.ws-access-kicker) {
+  margin: 10px 0 0;
+  max-width: 52ch;
+  color: var(--gx-text-2, var(--gx-muted));
+  line-height: 1.6;
 }
 .ws-access .ws-button {
-  margin-right: 10px;
-  margin-top: 10px;
+  min-height: 44px;
+  margin-top: 20px;
+  padding: 10px 20px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--gx-accent-ink);
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  box-shadow: 0 8px 22px -12px var(--gx-accent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 120ms ease;
+}
+.ws-access .ws-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  filter: brightness(1.06);
+}
+.ws-access .ws-button:active { transform: scale(0.985); }
+.ws-access .ws-button:focus-visible {
+  outline: 2px solid var(--gx-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .ws-access { padding: 22px 18px 20px; border-radius: 18px; }
+  .ws-access h1 { font-size: 22px; }
+  .ws-access .ws-button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-access .ws-button { transition: none; }
 }
 /* Phone menu: a panel that slides in from the left. */
 .workspace .modal.modal-drawer {

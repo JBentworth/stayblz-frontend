@@ -38,7 +38,21 @@ test.beforeEach(async ({ page }) => {
       url = new URL(req.url()),
       path = url.pathname,
       method = req.method();
-    if (path === "/api/auth/me") return route.fulfill({ json: { user: self } });
+    if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") return route.fulfill({ json: { user: self } });
+    if (path === "/api/features") return route.fulfill({ json: { alertSettings: true } });
+    if (path === "/api/notifications/settings") {
+      return route.fulfill({
+        json: {
+          settings: { enabled: true, chatMessages: true, chatRequests: true, paddockCalls: true, previews: true, sound: false, promptedAt: "2099-01-01T00:00:00Z", devices: 0 },
+          categories: [],
+          push: { available: false, publicKey: null },
+        },
+      });
+    }
+    if (path === "/api/notifications/alerts") return route.fulfill({ json: { items: [], unread: 0 } });
+    if (path === "/api/alerts/prefs") {
+      return route.fulfill({ json: { prefs: { timezone: "America/Denver", quietStart: 21, quietEnd: 7, dailyPushCap: 5, liveRacing: true } } });
+    }
     if (path === "/api/workspaces")
       return route.fulfill({
         status: 503,
@@ -257,7 +271,7 @@ test("the private notebook saves, edits, preserves failed drafts and confirms de
 test("alert choices persist and say how alerts arrive (email is not sent yet)", async ({
   page,
 }) => {
-  await page.goto("/my-racing?tab=alerts");
+  await page.goto("/account/notifications");
   await page.getByRole("checkbox", { name: /Race entries/ }).check();
   await page.getByRole("checkbox", { name: /Email delivery/ }).check();
   await expect(page.getByText("Not sent yet. We'll save your choice for when email alerts start.")).toBeVisible();
@@ -279,7 +293,7 @@ test("personal conversations and private invitations require an account but no s
 }) => {
   await page.goto("/messages");
   await expect(
-    page.getByRole("heading", { name: "Stayblz Chat", exact: true }),
+    page.getByRole("heading", { name: "Messages", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "New chat", exact: true }).first().click();
   // No one picked + a name = an empty group shared by invite link.

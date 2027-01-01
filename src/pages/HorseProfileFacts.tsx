@@ -1,4 +1,8 @@
-import type { HorseHistory, HorsePublicProfile } from "../share/horseHistory";
+import type { ClaimCareerRecord, HorseHistory } from "../share/horseHistory";
+import { currentTrainerName, reconcileFamilySummary, resolveStoredCareerRecord } from "../share/horseHistory";
+import type { HorseSharePreview } from "../share/horseLinks";
+import { resolvePedigreeHrefs, type PedigreeHrefs } from "../share/pedigreeLinks";
+import { PedigreeFactValue } from "../horses/HorsePedigreeLine";
 
 function dash(value: string | number | null | undefined) {
   if (value == null || value === "") return "Not on file";
@@ -15,16 +19,16 @@ function record(starts: number | null, wins: number | null, places: number | nul
   return `${starts}: ${wins ?? 0}-${places ?? 0}-${shows ?? 0}`;
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, href }: { label: string; value: string; href?: string }) {
   return (
     <div className="ph-fact">
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong>{href ? <PedigreeFactValue value={value} href={href} label={label} /> : value}</strong>
     </div>
   );
 }
 
-function SplitTable({ title, rows }: { title: string; rows: HorsePublicProfile["surfaceSplits"] }) {
+function SplitTable({ title, rows }: { title: string; rows: NonNullable<HorseHistory["profile"]>["surfaceSplits"] }) {
   if (!rows.length) {
     return (
       <section className="ph-profile-block">
@@ -62,13 +66,56 @@ function SplitTable({ title, rows }: { title: string; rows: HorsePublicProfile["
   );
 }
 
-export default function HorseProfileFacts({ history, loading }: { history: HorseHistory | null; loading: boolean }) {
+export default function HorseProfileFacts({
+  history,
+  loading,
+  horse,
+  claim = null,
+  preferLoadedHistory = false,
+  refreshing = false,
+  timedOut = false,
+  onRetry,
+}: {
+  history: HorseHistory | null;
+  loading: boolean;
+  horse?: HorseSharePreview | null;
+  claim?: ClaimCareerRecord | null;
+  preferLoadedHistory?: boolean;
+  refreshing?: boolean;
+  timedOut?: boolean;
+  onRetry?: () => void;
+}) {
   const profile = history?.profile ?? null;
+  const pedigreeHrefs: PedigreeHrefs | null = profile
+    ? resolvePedigreeHrefs({
+        code: horse?.code ?? null,
+        sire: profile.sire || "",
+        dam: profile.dam || "",
+        damSire: profile.damSire || "",
+        links: [history?.pedigreeLinks, horse?.pedigreeLinks],
+      })
+    : null;
+  const storedRecordReady =
+    profile?.career?.starts != null ||
+    profile?.career?.wins != null ||
+    profile?.career?.places != null ||
+    profile?.career?.shows != null;
   if (loading && !profile) {
     return (
       <section className="ph-card gx-glass ph-profile-facts" aria-labelledby="ph-profile-facts">
         <h2 id="ph-profile-facts">Horse profile</h2>
-        <p className="ph-quiet-note" role="status">Loading stored profile…</p>
+        {timedOut ? (
+          <p className="ph-quiet-note" role="alert">
+            This is taking too long to load.{" "}
+            {onRetry ? (
+              <button type="button" className="ph-quiet" onClick={onRetry}>
+                Try again
+              </button>
+            ) : null}
+          </p>
+        ) : (
+          <p className="ph-quiet-note" role="status">Loading stored profile…</p>
+        )}
       </section>
     );
   }
@@ -76,19 +123,61 @@ export default function HorseProfileFacts({ history, loading }: { history: Horse
     return (
       <section className="ph-card gx-glass ph-profile-facts" aria-labelledby="ph-profile-facts">
         <h2 id="ph-profile-facts">Horse profile</h2>
-        <p className="ph-quiet-note">Profile details are not on file yet.</p>
+        {timedOut ? (
+          <p className="ph-quiet-note" role="alert">
+            This is taking too long to load.{" "}
+            {onRetry ? (
+              <button type="button" className="ph-quiet" onClick={onRetry}>
+                Try again
+              </button>
+            ) : null}
+          </p>
+        ) : (
+          <p className="ph-quiet-note">Profile details are not on file yet.</p>
+        )}
       </section>
     );
   }
   const family = profile.family;
+  const career = horse
+    ? resolveStoredCareerRecord(horse, history, claim, { preferLoadedHistory })
+    : resolveStoredCareerRecord(
+        {
+          starts: history?.careerStats?.starts ?? profile.career?.starts ?? null,
+          wins: history?.careerStats?.wins ?? profile.career?.wins ?? null,
+          places: history?.careerStats?.places ?? profile.career?.places ?? null,
+          earnings: history?.careerStats?.earnings ?? null,
+          statsWindow: history?.statsWindow ?? null,
+          careerStats: history?.careerStats ?? null,
+        },
+        history,
+        claim,
+        { preferLoadedHistory },
+      );
+  const trainer = currentTrainerName(horse?.trainer ?? "", history) || profile.trainer;
+  const storedStarts = profile.career?.starts ?? null;
+  const careerNote =
+    career.starts != null && storedStarts != null && career.starts !== storedStarts
+      ? `Stored profile lists ${storedStarts} starts. The public racing record shows ${career.starts}.`
+      : "";
   return (
     <section className="ph-card gx-glass ph-profile-facts" aria-labelledby="ph-profile-facts">
       <header className="ph-history-head">
         <p className="ph-kicker">Stored racing record</p>
         <h2 id="ph-profile-facts">Horse profile</h2>
       </header>
-      {profile.refreshing || history?.profileRefreshing ? (
+      {refreshing ? (
         <p className="ph-quiet-note" role="status">Updating stored profile…</p>
+      ) : null}
+      {timedOut && !storedRecordReady ? (
+        <p className="ph-quiet-note" role="alert">
+          Stored profile update is taking too long.{" "}
+          {onRetry ? (
+            <button type="button" className="ph-quiet" onClick={onRetry}>
+              Try again
+            </button>
+          ) : null}
+        </p>
       ) : null}
       <div className="ph-fact-grid">
         <Fact label="Sex" value={dash(profile.sex)} />
@@ -98,25 +187,20 @@ export default function HorseProfileFacts({ history, loading }: { history: Horse
         <Fact label="Bred" value={dash([profile.stateBred, profile.country].filter(Boolean).join(", "))} />
         <Fact label="Breeder" value={dash(profile.breeder)} />
         <Fact label="Owner" value={dash(profile.owner)} />
-        <Fact label="Trainer" value={dash(profile.trainer)} />
+        <Fact label="Trainer" value={dash(trainer)} />
         <Fact label="Last jockey" value={dash(profile.jockey)} />
-        <Fact label="Sire" value={dash(profile.sire)} />
-        <Fact label="Dam" value={dash(profile.dam)} />
-        <Fact label="Dam sire" value={dash(profile.damSire)} />
+        <Fact label="Sire" value={dash(profile.sire)} href={profile.sire ? pedigreeHrefs?.sire : undefined} />
+        <Fact label="Dam" value={dash(profile.dam)} href={profile.dam ? pedigreeHrefs?.dam : undefined} />
+        <Fact label="Dam sire" value={dash(profile.damSire)} href={profile.damSire ? pedigreeHrefs?.damSire : undefined} />
         <Fact
           label="Career"
-          value={
-            history?.careerStats?.starts != null && (profile.career?.starts == null || history.careerStats.starts >= profile.career.starts)
-              ? record(history.careerStats.starts, history.careerStats.wins, history.careerStats.places, history.careerStats.shows)
-              : profile.career
-                ? record(profile.career.starts, profile.career.wins, profile.career.places, profile.career.shows)
-                : "Not on file"
-          }
+          value={career.starts != null ? record(career.starts, career.wins, career.places, career.shows) : "Not on file"}
         />
-        <Fact label="Earnings" value={history?.careerStats?.earnings || money(profile.career?.earnings)} />
+        <Fact label="Earnings" value={career.earnings || money(profile.career?.earnings)} />
         <Fact label="Best figure" value={dash(profile.career?.bestFigure)} />
         <Fact label="Sales" value={dash(profile.sales)} />
       </div>
+      {careerNote ? <p className="ph-quiet-note">{careerNote}</p> : null}
       {profile.yearStats.length ? (
         <section className="ph-profile-block">
           <h3>Year by year</h3>
@@ -196,7 +280,7 @@ export default function HorseProfileFacts({ history, loading }: { history: Horse
           <Fact label="Dosage" value={dash(family.dosage)} />
           <Fact label="Aptitude" value={dash(family.aptitude)} />
         </div>
-        <p>{family.summary || "Family summary is not on file yet."}</p>
+        <p>{reconcileFamilySummary(family.summary, career) || "Family summary is not on file yet."}</p>
       </section>
     </section>
   );

@@ -94,11 +94,13 @@ export function PostMeta({ post }: { post: UpdatePost }) {
     <div className="up-meta">
       <KindBadge kind={post.kind} />
       {post.version && <span className="up-version">v{post.version.replace(/^v/i, "")}</span>}
-      <time dateTime={post.publishedAt ?? undefined} title={post.publishedAt ? fmtDateTime(post.publishedAt, { dateStyle: "medium", timeStyle: "short" }) : undefined}>
-        {relativeDate(post.publishedAt)}
-      </time>
-      <span aria-hidden="true">·</span>
-      <span>{post.readMinutes} min read</span>
+      <span className="up-meta-when">
+        <time dateTime={post.publishedAt ?? undefined} title={post.publishedAt ? fmtDateTime(post.publishedAt, { dateStyle: "medium", timeStyle: "short" }) : undefined}>
+          {relativeDate(post.publishedAt)}
+        </time>
+        <span aria-hidden="true">·</span>
+        <span>{post.readMinutes} min read</span>
+      </span>
       {post.audience === "members" && <span className="up-members">Members only</span>}
     </div>
   );

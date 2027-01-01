@@ -773,6 +773,22 @@ export type StayblzBuiltPage = {
   blockedReason?: "" | "conflict" | "undated" | "shifted-index";
   official?: OfficialCatalogLink[];
   officialCatalogUrl?: string;
+  breedingStatus?: CatalogBreedingStatus;
+};
+
+export type CatalogBreedingStatus = {
+  coveringSire: string;
+  lastCoverDate: string;
+  pregnancyStatus: string;
+  estimatedDueDate: string;
+  estimatedDueWindowStart: string;
+  estimatedDueWindowEnd: string;
+  produce: { year: string; sex: string; sire: string; status: string }[];
+  produceNotes: string[];
+  asOf: string;
+  source: string;
+  officialUrl: string;
+  hip: string;
 };
 
 export interface CatalogSearchHit {
@@ -820,6 +836,7 @@ const FIXTURE_HITS: CatalogSearchHit[] = [
     dam: "Blenheim Palace",
     matchReason: "sire_dam",
     source: "stayblz",
+    identity: "exact",
   },
 ];
 
@@ -928,8 +945,36 @@ function builtFrom(value: unknown): StayblzBuiltPage | undefined {
   page.official = officialFrom(bag.official);
   const officialUrl = safeHttp(bag.officialCatalogUrl ?? bag.official_catalog_url);
   if (officialUrl) page.officialCatalogUrl = officialUrl;
+  const breeding = breedingFrom(bag.breedingStatus);
+  if (breeding) page.breedingStatus = breeding;
   if ((status === "emphasis-unknown" || page.emphasisKnown === false) && !str(page.note)) page.note = EMPHASIS_UNKNOWN_NOTE;
   return page;
+}
+
+function breedingFrom(value: unknown): CatalogBreedingStatus | undefined {
+  const bag = record(value);
+  if (!bag) return undefined;
+  const coveringSire = str(bag.coveringSire);
+  const lastCoverDate = str(bag.lastCoverDate);
+  const pregnancyStatus = str(bag.pregnancyStatus);
+  if (!coveringSire && !lastCoverDate && !pregnancyStatus) return undefined;
+  return {
+    coveringSire,
+    lastCoverDate,
+    pregnancyStatus,
+    estimatedDueDate: str(bag.estimatedDueDate),
+    estimatedDueWindowStart: str(bag.estimatedDueWindowStart),
+    estimatedDueWindowEnd: str(bag.estimatedDueWindowEnd),
+    produce: Array.isArray(bag.produce) ? bag.produce.map((row) => {
+      const item = record(row) ?? {};
+      return { year: str(item.year), sex: str(item.sex), sire: str(item.sire), status: str(item.status) };
+    }) : [],
+    produceNotes: Array.isArray(bag.produceNotes) ? bag.produceNotes.map((item) => str(item)).filter(Boolean) : [],
+    asOf: str(bag.asOf),
+    source: str(bag.source),
+    officialUrl: safeHttp(bag.officialUrl) ?? "",
+    hip: str(bag.hip),
+  };
 }
 
 /** The links a reader can open when Stayblz will not print the pedigree. */
@@ -1045,7 +1090,16 @@ export function catalogHitPath(hit: CatalogSearchHit, from = "/"): string {
   const id = hip || page;
   if (id) return `/auction/catalog/hip/${encodeURIComponent(id)}`;
   if (hit.built) return catalogBuiltPath({ name: hit.displayName, sire: hit.sire, dam: hit.dam, year: hit.foalingYear }, from);
-  return "/auction/catalog/built";
+  return "";
+}
+
+/** Search and profile links show a catalog only when the server marked the page as this horse. */
+export function catalogHitConfirmed(hit: CatalogSearchHit): boolean {
+  return hit.identity === "exact" && !!catalogHitPath(hit);
+}
+
+export function confirmedCatalogHits(hits: CatalogSearchHit[]): CatalogSearchHit[] {
+  return hits.filter(catalogHitConfirmed);
 }
 
 export function catalogHitLine(hit: CatalogSearchHit): string {
@@ -1251,6 +1305,7 @@ export interface CatalogSuggestion {
   cardFeeCents: number | null;
   purchased: boolean;
   canConfirm: boolean;
+  identity?: "exact" | "suggested";
 }
 
 export interface UnlockQuote {
@@ -1263,7 +1318,11 @@ export interface UnlockQuote {
 
 export type HipPageResult =
   | { ok: true; page: SaleCatalogPage | null; built: StayblzBuiltPage | null }
-  | { ok: false; pending?: boolean; withheld?: boolean; officialUrl?: string; waitMs?: number; message: string; charged: boolean };
+  | { ok: false; pending?: boolean; withheld?: boolean; preview?: boolean; priceCents?: number | null; cardFeeCents?: number | null; totalCents?: number | null; officialUrl?: string; waitMs?: number; message: string; charged: boolean };
+
+export type CatalogUnlockStart =
+  | { kind: "quote"; quote: UnlockQuote }
+  | { kind: "page" };
 
 const PENDING_STATES = new Set(["pending", "resolving", "working", "queued", "background", "building", "generating"]);
 
@@ -1382,7 +1441,15 @@ function suggestionFrom(value: unknown, canConfirm: boolean, needsBoth = true): 
     cardFeeCents: centsOf(bag.cardFeeCents ?? bag.card_fee_cents),
     purchased: bag.purchased === true,
     canConfirm: bag.canConfirm === true || bag.can_confirm === true || canConfirm,
+    identity: bag.identity === "exact" ? "exact" : bag.identity === "suggested" ? "suggested" : undefined,
   };
+}
+
+/** Stored catalog-pages rows that the server already confirmed, or marked identity exact. */
+export function confirmedCatalogSuggestion(item: CatalogSuggestion): boolean {
+  if (item.status === "dismissed") return false;
+  if (!item.id && !/^https?:\/\//i.test(item.officialCatalogUrl)) return false;
+  return item.status === "confirmed" || item.identity === "exact";
 }
 
 export function suggestionsFrom(body: unknown): CatalogSuggestion[] {
@@ -1456,12 +1523,9 @@ export async function loadHorseCatalog(
     const body = await api.get<unknown>(`/api/horses/${encodeURIComponent(horseId)}/catalog-pages`, { signal });
     const pages = newest(pagesFrom(body));
     const suggested = suggestionsFrom(body);
-    if (pages.length || suggested.length) return { pages, suggested, example: false };
-    if (auctionExamplesEnabled()) return { pages: [fixtureCatalogPage()], suggested: [], example: true };
-    return { pages: [], suggested: [], example: false };
+    return { pages, suggested, example: false };
   } catch (error) {
     if (signal?.aborted) throw error;
-    if (auctionExamplesEnabled() && auctionMissing(error)) return { pages: [fixtureCatalogPage()], suggested: [], example: true };
     return { pages: [], suggested: [], example: false };
   }
 }
@@ -1507,7 +1571,7 @@ export function unlockQuoteFrom(body: unknown): UnlockQuote | null {
   const bag = record(body);
   if (!bag) return null;
   const priceCents = centsOf(bag.priceCents ?? bag.price_cents);
-  const cardFeeCents = centsOf(bag.cardFeeCents ?? bag.card_fee_cents);
+  const cardFeeCents = centsOf(bag.cardFeeCents ?? bag.card_fee_cents ?? bag.feeCents ?? bag.fee_cents);
   if (priceCents == null || cardFeeCents == null) return null;
   return {
     clientSecret: str(bag.clientSecret ?? bag.client_secret),
@@ -1518,11 +1582,47 @@ export function unlockQuoteFrom(body: unknown): UnlockQuote | null {
   };
 }
 
+function unlockIdempotencyKey(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `catalog-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+}
+
+function friendlyUnlockError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return "Sign in to unlock this catalog page.";
+    if (error.status === 429) return "Too many unlock tries. Wait a moment and try again.";
+    if (error.message && !/could not start this unlock/i.test(error.message)) return error.message;
+  }
+  return "Checkout could not start. You were not charged. Try again.";
+}
+
 export async function unlockCatalogHip(id: string): Promise<UnlockQuote> {
-  const body = await api.post<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/unlock`, {});
-  const quote = unlockQuoteFrom(body);
-  if (!quote) throw new Error("Stayblz could not start this unlock.");
-  return quote;
+  const started = await startCatalogUnlock(id);
+  if (started.kind !== "quote") throw new Error("This catalog page is already open.");
+  return started.quote;
+}
+
+/** Starts checkout, or reports that the page is already free or owned. Never charges by itself. */
+export async function startCatalogUnlock(id: string): Promise<CatalogUnlockStart> {
+  try {
+    const body = await api.post<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/unlock`, { idempotencyKey: unlockIdempotencyKey() });
+    const bag = record(body);
+    const state = str(bag?.state).toLowerCase();
+    if (state === "page") return { kind: "page" };
+    if (state === "unavailable") {
+      const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
+      throw new Error(warnings || "This catalog page isn't available. You were not charged.");
+    }
+    const quote = unlockQuoteFrom(body);
+    if (!quote || !quote.clientSecret) throw new Error("Checkout could not start. You were not charged. Try again.");
+    return { kind: "quote", quote };
+  } catch (error) {
+    if (error instanceof Error && !(error instanceof ApiError)) throw error;
+    throw new Error(friendlyUnlockError(error));
+  }
 }
 
 /** Optional pause while a test-mode payment authorizes. A missing route is not an error. */
@@ -1542,6 +1642,18 @@ export async function fetchCatalogHipPage(id: string, signal?: AbortSignal): Pro
     const body = await api.get<unknown>(`/api/catalog-hips/${encodeURIComponent(id)}/page`, { signal, timeoutMs: 40_000 });
     const bag = record(body);
     const state = str(bag?.state).toLowerCase();
+    if (state === "preview") {
+      return {
+        ok: false,
+        preview: true,
+        priceCents: centsOf(bag?.priceCents ?? bag?.price_cents),
+        cardFeeCents: centsOf(bag?.cardFeeCents ?? bag?.card_fee_cents ?? bag?.feeCents ?? bag?.fee_cents),
+        totalCents: centsOf(bag?.totalCents ?? bag?.total_cents),
+        officialUrl: safeHttp(bag?.officialUrl ?? bag?.officialCatalogUrl ?? bag?.official_url) ?? "",
+        message: "",
+        charged: false,
+      };
+    }
     if (state === "unavailable") {
       const warnings = Array.isArray(bag?.warnings) ? bag.warnings.map((item) => str(item)).filter(Boolean).join(" ") : "";
       return {
@@ -1684,7 +1796,15 @@ function conflictBuilt(body: unknown): StayblzBuiltPage | undefined {
   });
 }
 
-export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<{ built: StayblzBuiltPage | null; missing: boolean; error: string; choose: CatalogChoice[] }> {
+export type BuiltCatalogResult = {
+  built: StayblzBuiltPage | null;
+  missing: boolean;
+  error: string;
+  choose: CatalogChoice[];
+  paywall: boolean;
+};
+
+export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSignal): Promise<BuiltCatalogResult> {
   const deadline = Date.now() + 15_000;
   for (;;) {
     let body: unknown;
@@ -1692,27 +1812,30 @@ export async function loadBuiltCatalog(query: URLSearchParams, signal?: AbortSig
       body = await api.get<unknown>(`/api/catalog/built?${query}`, { signal, timeoutMs: 12_000 });
     } catch (error) {
       if (signal?.aborted) throw error;
+      const paywall = error instanceof ApiError && (error.code === "catalog_paywall" || error.status === 403 && /catalog_paywall|from its sale/i.test(error.message));
+      if (paywall) return { built: null, missing: false, error: "", choose: [], paywall: true };
       const timedOut = error instanceof ApiError && error.code === "timeout";
       return {
         built: null,
         missing: false,
         error: timedOut ? "This catalog page is taking too long to open." : error instanceof Error && error.message ? error.message : "This catalog page could not be loaded.",
         choose: [],
+        paywall: false,
       };
     }
     const choose = catalogChoicesFrom(body);
-    if (choose.length > 1) return { built: null, missing: false, error: "", choose };
+    if (choose.length > 1) return { built: null, missing: false, error: "", choose, paywall: false };
     const conflict = conflictBuilt(body);
-    if (conflict) return { built: conflict, missing: false, error: "", choose: [] };
+    if (conflict) return { built: conflict, missing: false, error: "", choose: [], paywall: false };
     const built = builtFrom(record(body)?.built ?? body);
-    if (built) return { built, missing: false, error: "", choose: [] };
+    if (built) return { built, missing: false, error: "", choose: [], paywall: false };
     const wait = pendingWait(body);
     if (wait != null && Date.now() + wait < deadline) {
       await waitFor(wait, signal);
       continue;
     }
-    if (wait != null) return { built: null, missing: false, error: "This catalog page is taking too long to open.", choose: [] };
-    return { built: null, missing: true, error: "", choose: [] };
+    if (wait != null) return { built: null, missing: false, error: "This catalog page is taking too long to open.", choose: [], paywall: false };
+    return { built: null, missing: true, error: "", choose: [], paywall: false };
   }
 }
 

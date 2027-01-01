@@ -1,11 +1,19 @@
 /* Rich race-data horse popup. Frosted glass, 44px taps, one gradient action. */
 .modal.sd-modal.hp-modal {
+  display: flex;
+  flex-direction: column;
   max-width: min(760px, calc(100vw - 16px));
   max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--gx-surface-solid, #fff);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
+}
+.hp-modal .sd-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 8px;
 }
 .modal-overlay:has(.hp-modal) {
   z-index: 100;
@@ -137,8 +145,77 @@
   min-width: 0;
 }
 .hp-race p { margin: 0; overflow-wrap: anywhere; }
-.hp-race-when { font-weight: 750; }
+.hp-race-when { font-weight: 750; padding-right: 52px; }
+.hp-race { padding-right: 52px; }
 .hp-nowrap { white-space: nowrap; }
+.hp-modal .modal-close-bar {
+  position: relative;
+  flex: none;
+  margin-bottom: 0;
+  background: var(--gx-surface-solid, #fff);
+}
+.hp-start-cards {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hp-start {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  min-width: 0;
+}
+.hp-start p { margin: 0; overflow-wrap: break-word; word-break: normal; }
+.hp-start-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  /* The sheet close button is sticky over the top-right. Keep the date, track, and finish badge out from under it. */
+  padding-right: 52px;
+}
+.hp-start-when {
+  min-width: 0;
+  font-weight: 750;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.hp-start-fin {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-surface-solid, #fff);
+  font-size: 0.74rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.hp-start-fin.is-entered { color: var(--gx-accent); }
+.hp-start-race {
+  justify-self: start;
+  min-height: 44px;
+  white-space: normal;
+  text-align: left;
+}
+.hp-start.is-scratched { color: var(--gx-muted); text-decoration: line-through; }
+.hp-start-table { display: none; }
+.hp-start-table .sd-table th,
+.hp-start-table .sd-table td {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+.hp-start-table .sd-table th { white-space: nowrap; }
+@media (min-width: 768px) {
+  .hp-start-cards { display: none; }
+  .hp-start-table { display: block; }
+  .hp-start-top { padding-right: 0; }
+}
 .hp-open {
   display: inline-flex;
   align-items: center;

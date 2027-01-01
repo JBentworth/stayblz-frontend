@@ -1,0 +1,65 @@
+.cm-papers-card { scroll-margin-top: calc(var(--gx-header-h, 64px) + 16px); display: grid; gap: 12px; margin-bottom: 72px; }
+.cm-papers-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cm-papers-card-head h2 { margin: 0; font-size: 1.15rem; }
+.cm-papers-card-head p { margin: 4px 0 0; color: var(--gx-muted); font-size: 0.84rem; }
+.cm-papers-card-head .cm-btn { flex: none; min-height: 44px; }
+.cm-papers-card-types { display: flex; flex-wrap: wrap; gap: 8px; }
+.cm-papers-card-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border);
+  background: transparent;
+  color: var(--gx-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.cm-papers-card-chip[aria-pressed="true"] { border-color: var(--gx-accent); color: var(--gx-accent); background: var(--gx-field); }
+.cm-papers-card-empty { margin: 0; color: var(--gx-muted); line-height: 1.45; }
+.cm-papers-card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cm-papers-card-list li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: start; }
+.cm-papers-card-thumb {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--gx-muted);
+}
+.cm-papers-card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cm-papers-card-body { display: grid; gap: 4px; min-width: 0; }
+.cm-papers-card-name {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 750;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+.cm-papers-card-body input {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--gx-border);
+  background: var(--gx-field);
+  color: inherit;
+  font: inherit;
+  padding: 0 10px;
+}
+.cm-papers-card-body small { color: var(--gx-muted); }
+.cm-papers-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cm-papers-card-viewer-body { min-height: 40vh; display: grid; place-items: center; }
+.cm-papers-card-viewer-body img,
+.cm-papers-card-viewer-body iframe { width: 100%; max-height: 75vh; border: 0; object-fit: contain; background: #111; }
+@media (max-width: 520px) {
+  .cm-papers-card-head { flex-direction: column; }
+  .cm-papers-card-head .cm-btn { width: 100%; }
+}

@@ -1,0 +1,148 @@
+.pay-sheet {
+  width: min(100%, 720px);
+  gap: 14px;
+}
+.pay-sheet-card {
+  display: grid;
+  gap: 16px;
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: var(--gx-radius, 20px);
+}
+.pay-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pay-sheet-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.pay-sheet-mark {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  color: var(--gx-accent-ink);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.pay-sheet-brand h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 4vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--gx-text);
+  overflow-wrap: anywhere;
+}
+.pay-sheet-brand p {
+  margin: 2px 0 0;
+  color: var(--gx-muted);
+  font-size: 14px;
+}
+.pay-sheet-chip {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gx-border-strong);
+  background: var(--gx-field);
+  color: var(--gx-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pay-sheet-chip.is-paid {
+  color: var(--gx-accent-text);
+  border-color: color-mix(in srgb, var(--gx-accent) 40%, var(--gx-border));
+  background: var(--gx-accent-soft);
+}
+.pay-sheet-due {
+  display: grid;
+  gap: 4px;
+}
+.pay-sheet-due span {
+  color: var(--gx-muted);
+  font-size: 13px;
+}
+.pay-sheet-due strong {
+  font-size: clamp(2rem, 8vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  background-image: linear-gradient(135deg, var(--gx-accent), var(--gx-accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.pay-sheet-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-sheet-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--gx-border);
+  border-radius: 12px;
+  background: var(--gx-field);
+}
+.pay-sheet-lines strong {
+  color: var(--gx-text);
+  font-weight: 650;
+}
+.pay-sheet-lines small {
+  display: block;
+  color: var(--gx-muted);
+  font-size: 12.5px;
+}
+.pay-sheet-lines .num {
+  font-variant-numeric: tabular-nums;
+  color: var(--gx-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pay-sheet .bl-pay-box {
+  position: static;
+}
+.pay-sheet .bl-pay-box .btn-primary {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+}
+.pay-sheet-foot {
+  margin: 4px 0 0;
+  text-align: center;
+  color: var(--gx-muted);
+  font-size: 13px;
+}
+.pay-sheet .bl-invoice {
+  display: block;
+}
+.pay-sheet .bl-pay-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pay-sheet .bl-pay-box {
+  order: 0;
+}
+@media (max-width: 860px) {
+  .pay-sheet .bl-pay-grid {
+    align-items: stretch;
+  }
+  .pay-sheet .bl-pay-grid > * {
+    width: 100%;
+  }
+}
+@media (max-width: 420px) {
+  .pay-sheet-head {
+    flex-wrap: wrap;
+  }
+}

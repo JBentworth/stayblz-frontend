@@ -5,6 +5,8 @@ import ThemeSwitch from "../ThemeSwitch";
 import { PublicAmbient } from "../PublicHeader";
 import { InstallButton } from "../../install/InstallGuide";
 import { VERSION_LABEL, VERSION_TITLE } from "../../version";
+// Signed-out account pages do not load the app shell, so pull in the glass tokens (--gx-*).
+import "../layout-glass.css";
 import "./auth.css";
 
 /**
@@ -35,8 +37,9 @@ export default function AuthLayout({ children, className = "" }: { children: Rea
       </main>
       <footer className="au-foot">
         <nav aria-label="More from Stayblz">
-          <Link to="/legal">Terms &amp; Privacy</Link>
+          <Link to="/legal">Terms of Service &amp; Privacy</Link>
           <Link to="/faq">Help</Link>
+          <Link to="/support">Support</Link>
           <Link to="/updates">Updates</Link>
         </nav>
         <span title={VERSION_TITLE}>© Stayblz · {VERSION_LABEL}</span>
