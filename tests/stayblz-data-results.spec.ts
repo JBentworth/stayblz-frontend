@@ -292,7 +292,7 @@ test("Entries stays the default and Results lists every track without a date pic
   expect(firstCard && firstCard.y < 780).toBeTruthy();
 });
 
-test("day pills, search, and track drill-down show full charts", async ({ page }) => {
+test("day pills, search, and track drill-down show full charts", { tag: "@flaky" }, async ({ page }) => {
   await mock(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data?view=results");

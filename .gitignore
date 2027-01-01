@@ -8,6 +8,7 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+smoke-results.json
 public/pdf.worker.min.mjs
 CLAUDE.md
 

@@ -201,7 +201,7 @@ async function mockApi(page: Page) {
   });
 }
 
-test("catalog lookup cards, on-demand pages, and the paywall", async ({ page }) => {
+test("catalog lookup cards, on-demand pages, and the paywall", { tag: "@flaky" }, async ({ page }) => {
   test.setTimeout(120000);
   await mkdir(SHOTS, { recursive: true });
   await mockApi(page);

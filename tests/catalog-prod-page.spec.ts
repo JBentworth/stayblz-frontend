@@ -109,7 +109,7 @@ async function install(page: Page, pages: Record<string, unknown>, hips: Record<
   return urlIds;
 }
 
-test("live catalog pages render the generated sheet, sales history, and the phone search button", async ({ page }) => {
+test("live catalog pages render the generated sheet, sales history, and the phone search button", { tag: "@flaky" }, async ({ page }) => {
   test.setTimeout(180_000);
   const pages: Record<string, unknown> = {};
   const hips: Record<string, unknown> = {};
