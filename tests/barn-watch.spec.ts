@@ -337,10 +337,10 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       const actionMatch = path.match(new RegExp(`^/api/barn-watch/${stable}/alerts/([^/]+)/action$`));
       if (actionMatch && route.request().method() === "POST") {
         const eventId = actionMatch[1] ?? "";
-        const body = route.request().postDataJSON() as { action?: string; pauseMinutes?: number };
+        const body = route.request().postDataJSON() as { action?: string; pauseMinutes?: number; reason?: string; note?: string };
         actionPosts.push({ path, body });
         const event = liveEvents.find((row) => row.id === eventId) ?? { id: eventId, cameraId, type: "restless", cameraName: "Foaling stall" };
-        const action = body.action === "cleaning" || body.action === "normal" || body.action === "real" ? body.action : "real";
+        const action = body.action === "cleaning" || body.action === "normal" || body.action === "real" || body.action === "false_alarm" ? body.action : "real";
         event.acknowledged = true;
         event.acknowledgedBy = member.displayName;
         event.action = action;
@@ -351,7 +351,14 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           pausedUntil = new Date(Date.now() + minutes * 60_000).toISOString();
           pauseState.set(String(event.cameraId ?? cameraId), { pausedUntil, pausedBy: member.id });
         }
-        if (action === "normal") quietUntil = new Date(Date.now() + 60 * 60_000).toISOString();
+        if (action === "normal" || action === "false_alarm") quietUntil = new Date(Date.now() + 60 * 60_000).toISOString();
+        if (action === "false_alarm") {
+          event.feedback = "false_alarm";
+          event.feedbackReason = body.reason ?? "";
+        }
+        const severity = String(event.severity ?? "").toLowerCase();
+        const critical = severity === "critical" || severity === "high" || ["down_long", "foaling", "foaling_suspected", "mare_down_prolonged"].includes(String(event.type ?? ""));
+        if (action === "false_alarm" && critical) quietUntil = null;
         return json({
           eventId,
           cameraId: event.cameraId ?? cameraId,
@@ -363,7 +370,10 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           pausedUntil,
           pausedBy: pausedUntil ? member.id : null,
           quietUntil,
-          quietTapCount: action === "normal" ? 1 : 0,
+          quietTapCount: action === "normal" || (action === "false_alarm" && !critical) ? 1 : 0,
+          reason: action === "false_alarm" ? body.reason ?? null : null,
+          note: action === "false_alarm" ? body.note ?? null : null,
+          feedbackReason: action === "false_alarm" ? body.reason ?? null : null,
         });
       }
       if (path === `/api/barn-watch/${stable}/alerts/clear-all` && route.request().method() === "POST") {
@@ -546,7 +556,7 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByRole("heading", { name: "Foaling · Foaling stall" })).toBeVisible();
     await expect(page.getByText("Foaling alarm")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cleaning / handling" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cleaning" })).toHaveCount(0);
     await page.screenshot({ path: `${ART}/barn-watch-alarm-${width}.png`, fullPage: true });
     const alarmBar = page.getByRole("button", { name: "1 alarm" });
     if ((await alarmBar.getAttribute("aria-expanded")) !== "true") await alarmBar.click();
@@ -661,7 +671,7 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByRole("button", { name: "Barn chores / turnout / walker" })).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-alert-card-${width}.png` });
     await page.getByRole("button", { name: "Barn chores / turnout / walker" }).click();
-    await expect(page.getByText("Marked false alarm")).toBeVisible();
+    await expect(page.getByText("Marked false: barn chores")).toBeVisible();
     await noHorizontalOverflow(page);
   });
 }
@@ -936,28 +946,28 @@ for (const width of [360, 390] as const) {
     await expect(page.getByRole("heading", { name: "Stall 1 · Restless" })).toBeVisible();
     await expect(page.getByText("Foaling alarm")).toHaveCount(0);
     await expect(page.getByText(`x 3 since ${alertClock("2027-01-01T20:05:00.000Z")}`)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Normal movement for Stall 1" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "False alarm for Stall 1" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Down a long time · Stall 2" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Normal movement for Stall 2" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Real, I'm on it for Stall 2" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cleaning / handling for Stall 2" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "False alarm for Stall 2" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "It's real for Stall 2" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cleaning for Stall 2" })).toBeVisible();
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${ART}/barn-watch-alert-controls-${width}.png`, fullPage: true });
 
     await page.getByRole("button", { name: "Clear all non-serious alerts", exact: true }).click();
-    await expect(page.getByRole("status").filter({ hasText: "1 cleared, 1 serious alert still needs you" })).toBeVisible();
+    await expect(page.getByText("1 cleared, 1 serious alert still needs you")).toBeVisible();
     await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible();
     if ((await page.getByRole("button", { name: "1 alarm" }).getAttribute("aria-expanded")) !== "true") {
       await page.getByRole("button", { name: "1 alarm" }).click();
     }
     await expect(page.getByRole("heading", { name: "Down a long time · Stall 2" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cleaning / handling for Stall 1" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cleaning for Stall 1" })).toHaveCount(0);
     await page.screenshot({ path: `${ART}/barn-watch-alert-clear-${width}.png`, fullPage: true });
 
-    await page.getByRole("button", { name: "Cleaning / handling for Stall 2" }).click();
+    await page.getByRole("button", { name: "Cleaning for Stall 2" }).click();
     await expect(page.getByRole("button", { name: "30 minutes, default" })).toBeVisible();
     await page.getByRole("button", { name: "30 minutes, default" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Stall 2 paused until / })).toBeVisible();
+    await expect(page.getByText(/Stall 2 paused until /)).toBeVisible();
     expect(mock.actionPosts.some((row) => (row.body as { action?: string; pauseMinutes?: number })?.action === "cleaning")).toBeTruthy();
     await expect(page.getByText(/Cleaning: alerts paused until /)).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-alert-cleaning-${width}.png`, fullPage: true });
@@ -982,9 +992,9 @@ for (const width of [360, 390] as const) {
     await page.goto("/workspace/barn-watch");
     await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: "1 alarm" }).click();
-    await expect(page.getByRole("button", { name: "Real, I'm on it for Stall 2" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Normal movement for Stall 2" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Real, I'm on it for Stall 2" }).click();
+    await expect(page.getByRole("button", { name: "It's real for Stall 2" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "False alarm for Stall 2" })).toBeVisible();
+    await page.getByRole("button", { name: "It's real for Stall 2" }).click();
     await expect(page.getByText("Stall 2: you're on it")).toBeVisible();
     expect(mock.actionPosts.some((row) => (row.body as { action?: string })?.action === "real")).toBeTruthy();
     await noHorizontalOverflow(page);
@@ -1053,9 +1063,10 @@ for (const width of [360, 390] as const) {
     await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: "1 alarm" }).click();
     await expect(page.getByRole("heading", { name: "Stall 1 · Up and down" })).toBeVisible();
-    await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Quiet on Stall 1 up and down until / })).toBeVisible();
-    expect(mock.actionPosts.some((row) => (row.body as { action?: string })?.action === "normal")).toBeTruthy();
+    await page.getByRole("button", { name: "False alarm for Stall 1" }).click();
+    await page.getByRole("button", { name: "Horse is standing" }).click();
+    await expect(page.getByText("Thanks, marked as false alarm · quiet for 1 hour")).toBeVisible();
+    expect(mock.actionPosts.some((row) => (row.body as { action?: string })?.action === "false_alarm")).toBeTruthy();
 
     await page.getByRole("button", { name: "Pause alerts for Stall 1" }).click();
     await page.getByRole("group", { name: "Pause duration for Stall 1" }).getByRole("button", { name: "15 minutes" }).click();
@@ -1099,7 +1110,7 @@ test("alert controls stay hidden and I've got it remains when the new endpoints 
   await page.getByRole("button", { name: "1 alarm" }).click();
   await expect(page.getByRole("heading", { name: "Stall 1 · Restless" })).toBeVisible();
   await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Cleaning / handling for Stall 1" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cleaning for Stall 1" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pause alerts for Stall 1" })).toHaveCount(0);
   await page.screenshot({ path: `${ART}/barn-watch-alert-404-390.png`, fullPage: true });
@@ -1150,10 +1161,11 @@ test("ten alerts collapse, group, and keep cameras above the alarm bar on a phon
   const headings = panel.getByRole("heading");
   await expect(headings.first()).toHaveText("Down a long time · Stall 2");
   await expect(page.getByRole("heading", { name: "Stall 1 · Restless ×9" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Normal movement for Stall 2" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "False alarm for Stall 2" })).toBeVisible();
   await page.screenshot({ path: `${ART}/barn-watch-ten-alerts-expanded-390.png` });
-  await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /Quiet on Stall 1 restless until / })).toBeVisible();
+  await page.getByRole("button", { name: "False alarm for Stall 1" }).click();
+  await page.getByRole("button", { name: "Horse is standing" }).click();
+  await expect(page.getByText("Thanks, marked as false alarm · quiet for 1 hour")).toBeVisible();
   await noHorizontalOverflow(page);
 });
 
@@ -1254,7 +1266,7 @@ test("horse not in view and during cleaning pause labels stay distinct from lyin
   await expect(page.getByRole("heading", { name: /Horse not in view/ })).not.toContainText("Down");
   await expect(page.getByText(/lying down/i)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Down a long time · Stall 2 · during cleaning pause" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Normal movement for Stall 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "False alarm for Stall 1" })).toBeVisible();
   await page.screenshot({ path: `${ART}/barn-watch-horse-not-in-view-390.png`, fullPage: true });
   await noHorizontalOverflow(page);
 });
@@ -1288,7 +1300,7 @@ test("pause and action 400 codes show the backend wording", async ({ page }) => 
     return route.fulfill({ status: 400, json: { error: "Choose cleaning, normal, or real.", code: "barn_watch_alert_action_invalid" } });
   });
   await page.getByRole("button", { name: "1 alarm" }).click();
-  await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
+  await page.getByRole("button", { name: "It's real for Stall 1" }).click();
   await expect(page.getByText("Choose cleaning, normal, or real.")).toBeVisible();
 });
 
@@ -1462,6 +1474,62 @@ test("returning from a hidden tab keeps the last frame and shows no reconnect co
   await page.screenshot({ path: `${ART}/barn-watch-tab-return-390.png` });
 });
 
+test("false alarm sheet, snapshot, and past reason work at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, {
+    alertControls: true,
+    camerasBody: controlCameras(),
+    alertEvents: [
+      {
+        id: restlessId,
+        cameraId,
+        cameraName: "Stall 1",
+        type: "restless",
+        severity: "warning",
+        createdAt: "2027-01-01T20:05:00.000Z",
+        hasSnapshot: true,
+        snapshotPath: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
+        snapshotUrl: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
+      },
+      {
+        id: downId,
+        cameraId: stall2,
+        cameraName: "Stall 2",
+        type: "down_long",
+        severity: "critical",
+        createdAt: "2027-01-01T20:06:00.000Z",
+        hasSnapshot: true,
+        snapshotPath: `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`,
+      },
+    ],
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByRole("button", { name: "2 alarms" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "2 alarms" }).click();
+  await expect(page.locator(".bw-alarm-shot").first()).toBeVisible();
+  const criticalActions = page.getByRole("group", { name: "Alert actions for Stall 2" }).getByRole("button");
+  await expect(criticalActions.first()).toHaveText("False alarm");
+  await page.getByRole("button", { name: "False alarm for Stall 2" }).click();
+  await expect(page.getByRole("button", { name: "Horse is standing" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Normal movement for Stall 2" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Horse is standing" }).click();
+  await expect(page.getByText("Thanks, marked as false alarm")).toBeVisible();
+  await expect(page.getByText("quiet for 1 hour")).toHaveCount(0);
+  await page.screenshot({ path: `${ART}/barn-watch-false-alarm-390.png` });
+
+  const stall2History = page.locator(".bw-tile").filter({ hasText: "Stall 2" }).getByRole("button", { name: "History" });
+  await stall2History.scrollIntoViewIfNeeded();
+  await stall2History.click();
+  await expect(page.getByText("Marked false: horse standing")).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-false-alarm-history-390.png` });
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await page.screenshot({ path: `${ART}/barn-watch-false-alarm-390-dark.png` });
+  await noHorizontalOverflow(page);
+});
+
 test("barn watch mobile polish keeps controls readable at 390px", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1518,7 +1586,8 @@ test("barn watch mobile polish keeps controls readable at 390px", async ({ page 
   const modeBox = await tile.locator(".bw-mode").boundingBox();
   const tileBox = await tile.boundingBox();
   expect(nameBox && badgeBox && modeBox && tileBox).toBeTruthy();
-  expect(badgeBox!.y).toBeLessThan(modeBox!.y + 1);
+  expect(nameBox!.y + nameBox!.height).toBeLessThanOrEqual(modeBox!.y + 1);
+  expect(badgeBox!.y).toBeGreaterThanOrEqual(modeBox!.y - 1);
   expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(tileBox!.x + tileBox!.width + 1);
   const badgeCase = await badge.evaluate((node) => getComputedStyle(node).textTransform);
   expect(badgeCase).toBe("none");

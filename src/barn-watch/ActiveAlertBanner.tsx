@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ApiError } from "../api";
+import { API_BASE, ApiError } from "../api";
+import BriefNotice from "../components/ui/BriefNotice";
 import { useAuth } from "../auth";
 import AlertActionButtons from "./AlertActionButtons";
 import AlertSnapshot from "./AlertSnapshot";
@@ -7,6 +8,8 @@ import { ackWatchEvent, clearWatchAlerts, listWatchEvents, sendAlertAction } fro
 import {
   actionFeedback,
   alertControlErrorMessage,
+  falseAlarmToast,
+  isCriticalAlert,
   alertGroupLabel,
   alarmsBarLabel,
   clearAllCopy,
@@ -86,15 +89,16 @@ export default function ActiveAlertBanner({
 
   const actMany = async (
     rows: WatchEvent[],
-    action: "cleaning" | "normal" | "real",
+    action: "cleaning" | "normal" | "real" | "false_alarm",
     pauseMinutes: PauseMinutes | undefined,
     busyKey: string,
+    falseAlarm?: { reason: string; note?: string },
   ) => {
     setBusy(busyKey);
     setError("");
     try {
       let last = null as Awaited<ReturnType<typeof sendAlertAction>> | null;
-      for (const event of rows) last = await sendAlertAction(barnId, event.id, action, pauseMinutes);
+      for (const event of rows) last = await sendAlertAction(barnId, event.id, action, pauseMinutes, falseAlarm);
       const who = user?.displayName || "You";
       const ids = new Set(rows.map((row) => row.id));
       applyRows(
@@ -111,7 +115,8 @@ export default function ActiveAlertBanner({
             : row,
         ),
       );
-      if (last && rows[0]) setFeedback(actionFeedback(action, rows[0], last));
+      if (action === "false_alarm" && rows[0]) setFeedback(falseAlarmToast(isCriticalAlert(rows[0])));
+      else if (last && rows[0]) setFeedback(actionFeedback(action, rows[0], last));
       if (action === "cleaning" && rows[0]?.cameraId) onCameraPause?.(rows[0].cameraId, last?.pausedUntil ?? null, last?.pausedBy ?? null);
     } catch (caught) {
       setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
@@ -139,9 +144,9 @@ export default function ActiveAlertBanner({
   return (
     <div className="bw-alerts-stack" data-testid="barn-watch-alarms">
       {feedback ? (
-        <p className="bw-alert-feedback" role="status">
-          {feedback}
-        </p>
+        <BriefNotice title={feedback} seconds={6} onClose={() => setFeedback("")}>
+          {null}
+        </BriefNotice>
       ) : null}
       {active.length ? (
         <div className="bw-alarm-bar">
@@ -189,6 +194,9 @@ export default function ActiveAlertBanner({
           {error ? <p className="bw-error-text">{error}</p> : null}
           {grouped.critical.map((event) => (
             <section key={event.id} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${event.id}`}>
+              {event.snapshotPath || event.snapshotUrl ? (
+                <img className="bw-alarm-shot" alt="" src={`${API_BASE}${event.snapshotPath || event.snapshotUrl}`} />
+              ) : null}
               <p className="bw-alarm-kicker">{eventTypeLabel(event.type)}</p>
               <h2 id={`bw-alarm-${event.id}`}>{eventHeading(event)}</h2>
               <AlertSnapshot barnId={barnId} event={event} stallName={event.cameraName} compact />
@@ -196,7 +204,7 @@ export default function ActiveAlertBanner({
                 <AlertActionButtons
                   event={event}
                   busy={busy === event.id}
-                  onAction={(action, minutes) => void actMany([event], action, minutes, event.id)}
+                  onAction={(action, minutes, falseAlarm) => void actMany([event], action, minutes, event.id, falseAlarm)}
                 />
               ) : (
                 <button type="button" className="bw-alarm-ack" disabled={busy === event.id} onClick={() => void ackMany([event], event.id)}>
@@ -210,6 +218,9 @@ export default function ActiveAlertBanner({
             const label = alertGroupLabel(group);
             return (
               <section key={group.key} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${group.key}`}>
+                {lead.snapshotPath || lead.snapshotUrl ? (
+                  <img className="bw-alarm-shot" alt="" src={`${API_BASE}${lead.snapshotPath || lead.snapshotUrl}`} />
+                ) : null}
                 <p className="bw-alarm-kicker">{eventTypeLabel(group.type)}</p>
                 <h2 id={`bw-alarm-${group.key}`}>{duringCleaningPause(lead) ? `${label} · during cleaning pause` : label}</h2>
                 <AlertSnapshot barnId={barnId} event={lead} stallName={lead.cameraName} compact />
@@ -218,7 +229,7 @@ export default function ActiveAlertBanner({
                   <AlertActionButtons
                     event={lead}
                     busy={busy === group.key}
-                    onAction={(action, minutes) => void actMany(group.events, action, minutes, group.key)}
+                    onAction={(action, minutes, falseAlarm) => void actMany(group.events, action, minutes, group.key, falseAlarm)}
                   />
                 ) : (
                   <button

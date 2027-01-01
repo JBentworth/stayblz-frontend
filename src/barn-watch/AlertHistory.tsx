@@ -3,7 +3,7 @@ import { ApiError } from "../api";
 import AlertActionButtons from "./AlertActionButtons";
 import AlertSnapshot from "./AlertSnapshot";
 import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
-import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
+import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, falseAlarmToast, isCriticalAlert, markedFalseCopy, rollupCopy, suppressedReasonLabel } from "./alertCopy";
 import { formatBarnTime, severityLabel } from "./parse";
 import WatchSheet from "./WatchSheet";
 import type { BarnCamera, FalseAlarmReason, PauseMinutes, WatchEvent, WatchFeedback } from "./types";
@@ -77,19 +77,32 @@ export default function AlertHistory({
     }
   };
 
-  const act = async (event: WatchEvent, action: "cleaning" | "normal" | "real", pauseMinutes?: PauseMinutes) => {
+  const act = async (
+    event: WatchEvent,
+    action: "cleaning" | "normal" | "real" | "false_alarm",
+    pauseMinutes?: PauseMinutes,
+    falseAlarm?: { reason: string; note?: string },
+  ) => {
     setBusy(event.id);
     setError("");
     try {
-      const saved = await sendAlertAction(barnId, event.id, action, pauseMinutes);
+      const saved = await sendAlertAction(barnId, event.id, action, pauseMinutes, falseAlarm);
       setEvents((rows) =>
         rows.map((row) =>
           row.id === event.id
-            ? { ...row, acknowledged: saved.acknowledged !== false, action, actionBy: saved.actionBy, actionAt: saved.actionAt }
+            ? {
+                ...row,
+                acknowledged: saved.acknowledged !== false,
+                action,
+                actionBy: saved.actionBy,
+                actionAt: saved.actionAt,
+                feedback: action === "false_alarm" ? "false_alarm" : row.feedback,
+                feedbackReason: (saved.feedbackReason || falseAlarm?.reason || row.feedbackReason) as WatchEvent["feedbackReason"],
+              }
             : row,
         ),
       );
-      setFeedback(actionFeedback(action, event, saved));
+      setFeedback(action === "false_alarm" ? falseAlarmToast(isCriticalAlert(event)) : actionFeedback(action, event, saved));
       if (action === "cleaning") onCameraPause?.(camera.id, saved.pausedUntil, saved.pausedBy);
     } catch (caught) {
       setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
@@ -186,8 +199,11 @@ export default function AlertHistory({
                 ) : null}
                 {event.feedback ? (
                   <span className="bw-muted">
-                    {event.feedback === "real" ? "Marked real" : event.feedback === "missed" ? "Marked missed" : "Marked false alarm"}
-                    {event.feedbackReason ? ` · ${FALSE_ALARM_REASONS.find((row) => row.id === event.feedbackReason)?.label ?? event.feedbackReason}` : ""}
+                    {event.feedback === "real"
+                      ? "Marked real"
+                      : event.feedback === "missed"
+                        ? "Marked missed"
+                        : markedFalseCopy(event.feedbackReason)}
                   </span>
                 ) : null}
                 {alertControls && !event.acknowledged ? (
