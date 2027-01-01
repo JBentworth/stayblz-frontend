@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { fmtDayOrDate } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import { rememberListReturn, useRestoreListScroll } from "../listReturn";
-import { claimApi, consentRequired, paymentRequired } from "./api";
+import { claimApi, consentRequired, paymentRequired, subscriptionRequired } from "./api";
 import { forgetRaceEntriesBoard, loadRaceEntriesBoard, peekRaceEntriesBoard } from "./raceEntriesPrefetch";
 import { isAbortError } from "./cardDisplay";
 import { EntriesToolbar, FiltersDrawer, MinScoreSlider, OptionalClaimToggle } from "./EntryFilters";
@@ -103,12 +103,14 @@ export default function RaceEntries({
   onWatch,
   onPayment,
   onConsentRequired,
+  onLocked,
 }: {
   watch: WatchItem[] | null;
   busy: string;
   onWatch: (entry: ClaimEntry, on: boolean) => void;
   onPayment: (href: string) => void;
   onConsentRequired?: () => void;
+  onLocked?: () => void;
 }) {
   const [params, setParams] = useSearchParams();
   const viewParams = useMemo(() => raceEntriesSearchForReturn(params), [params]);
@@ -207,6 +209,10 @@ export default function RaceEntries({
           onConsentRequired?.();
           return;
         }
+        if (subscriptionRequired(reason)) {
+          onLocked?.();
+          return;
+        }
         const href = paymentRequired(reason);
         if (href) {
           payRef.current(href);
@@ -222,7 +228,7 @@ export default function RaceEntries({
     return () => {
       live = false;
     };
-  }, [query, pageSize, attempt, onConsentRequired]);
+  }, [query, pageSize, attempt, onConsentRequired, onLocked]);
 
   const pending = loading || raceEntriesQuery(boardQuery) !== raceEntriesQuery(query);
   const view = board ? presentRacePage(board, query) : null;
@@ -256,6 +262,10 @@ export default function RaceEntries({
       })
       .catch((reason: unknown) => {
         if (isAbortError(reason, controller.signal)) return;
+        if (subscriptionRequired(reason)) {
+          onLocked?.();
+          return;
+        }
         const href = paymentRequired(reason);
         if (href) payRef.current(href);
       })

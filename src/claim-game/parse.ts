@@ -407,6 +407,11 @@ export type ClaimStatus = {
   hasPaymentMethod: boolean;
   /** Admin or owner comp. Skips the Claim Game gate. */
   complimentary: boolean;
+  /**
+   * True while Claim Game is the free beta. Missing on an older status payload
+   * stays true so the page keeps today's free behavior.
+   */
+  free: boolean;
   planName: string;
   priceCents: number | null;
   priceFormatted: string;
@@ -414,6 +419,10 @@ export type ClaimStatus = {
   consentVersion: string;
   consentText: string;
   billingReturnPath: string;
+  /** Catalog plan to buy in paid mode. Null when the plan is missing. */
+  planId: string | null;
+  subscriptionStatus: string;
+  purchasable: boolean;
 };
 
 export type ScoutingProfile = {
@@ -2407,33 +2416,60 @@ export function priceLine(status: ClaimStatus): string {
   return "";
 }
 
-/** Claim Game stays free while the board is being refined. */
+/**
+ * Default while status is unknown or an older payload omits `free`.
+ * Paid mode is only `status.free === false`.
+ */
 export const CLAIM_GAME_FREE = true;
 export const CLAIM_GAME_PRICE = "Free";
 export const CLAIM_GAME_FREE_COPY = "Claim Game is free right now while we refine it.";
 
-export function subscriptionPrice(_status?: ClaimStatus): string {
-  if (CLAIM_GAME_FREE) return CLAIM_GAME_PRICE;
-  const status = _status;
+/** Free unless the backend status says Claim Game is paid. */
+export function claimGameIsFree(status?: { free?: boolean } | null): boolean {
+  if (status?.free === false) return false;
+  return CLAIM_GAME_FREE;
+}
+
+export function subscriptionPrice(status?: Pick<ClaimStatus, "free" | "priceFormatted" | "interval" | "priceCents"> | null): string {
+  if (claimGameIsFree(status)) return CLAIM_GAME_PRICE;
   if (!status) return CLAIM_GAME_PRICE;
   const formatted = status.priceFormatted.trim();
   const monthly = /month/i.test(status.interval) || /month/i.test(formatted);
-  if (formatted && monthly && !/month/i.test(formatted)) return `${formatted.replace(/\s*per month/i, "").trim()}/month`;
   if (status.priceCents != null && monthly) return `${money(status.priceCents / 100)}/month`;
+  if (formatted && monthly && !/month/i.test(formatted)) return `${formatted.replace(/\s*per month/i, "").trim()}/month`;
   if (formatted) return formatted;
   if (status.priceCents != null) return money(status.priceCents / 100);
-  return CLAIM_GAME_PRICE;
+  return "";
 }
 
 export function claimConsentCopy(status: ClaimStatus): string {
   const text = status.consentText.trim();
-  if (CLAIM_GAME_FREE || /\$\s*99/i.test(text) || /billed monthly/i.test(text)) return CLAIM_GAME_FREE_COPY;
+  if (claimGameIsFree(status)) return CLAIM_GAME_FREE_COPY;
   return text;
 }
 
 export function claimHasBoardAccess(status: ClaimStatus | null | undefined): boolean {
-  if (CLAIM_GAME_FREE) return true;
+  if (claimGameIsFree(status)) return true;
   return Boolean(status && (status.hasAccess || status.complimentary));
+}
+
+/** Plan the Subscribe button can buy. Null when paid mode has no usable catalog plan. */
+export function claimGameCheckoutPlan(status: ClaimStatus | null | undefined): {
+  id: string;
+  name: string;
+  amount: number;
+  interval: "month" | "year";
+} | null {
+  if (!status || claimGameIsFree(status) || status.complimentary || status.hasAccess) return null;
+  const id = status.planId?.trim() ?? "";
+  if (!id || status.purchasable === false) return null;
+  if (status.priceCents == null || status.priceCents <= 0) return null;
+  return {
+    id,
+    name: status.planName.trim() || "Stayblz Claim Game",
+    amount: status.priceCents,
+    interval: status.interval.trim().toLowerCase() === "year" ? "year" : "month",
+  };
 }
 
 export function intervalWords(interval: string): string {
@@ -2462,12 +2498,15 @@ export function parseStatus(value: unknown): ClaimStatus | null {
   if (!obj) return null;
   if (typeof obj.available !== "boolean" && typeof obj.hasAccess !== "boolean" && typeof obj.has_access !== "boolean") return null;
   const available = obj.available === false ? false : true;
+  const planId = pick(obj, ["planId", "plan_id"]) || null;
+  const paid = obj.free === false || obj.free === 0 || obj.free === "0" || obj.free === "false" || obj.free === "off";
   return {
     available,
     hasAccess: flag(obj.hasAccess ?? obj.has_access),
     hasConsent: flag(obj.hasConsent ?? obj.has_consent),
     hasPaymentMethod: flag(obj.hasPaymentMethod ?? obj.has_payment_method),
     complimentary: flag(obj.complimentary),
+    free: !paid,
     planName: pick(obj, ["planName", "plan_name"]),
     priceCents: num(obj.priceCents ?? obj.price_cents),
     priceFormatted: pick(obj, ["priceFormatted", "price_formatted"]),
@@ -2475,6 +2514,9 @@ export function parseStatus(value: unknown): ClaimStatus | null {
     consentVersion: pick(obj, ["consentVersion", "consent_version"]),
     consentText: pick(obj, ["consentText", "consent_text"]),
     billingReturnPath: billingHref(pick(obj, ["billingReturnPath", "billing_return_path"])),
+    planId,
+    subscriptionStatus: pick(obj, ["subscriptionStatus", "subscription_status"]),
+    purchasable: obj.purchasable == null ? Boolean(planId) && paid : flag(obj.purchasable),
   };
 }
 

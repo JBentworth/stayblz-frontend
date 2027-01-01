@@ -1,10 +1,10 @@
 import { ApiError, api, apiRaw } from "../api";
 import { onAccountChange } from "../accountMemory";
-import { claimAccessBlocked, consentRequired, paymentRequired } from "./access";
+import { claimAccessBlocked, consentRequired, paymentRequired, subscriptionRequired } from "./access";
 import {
-  CLAIM_GAME_FREE,
   billingHref,
   boardQuery,
+  claimGameIsFree,
   matchTracked,
   parseBoard,
   parseEntry,
@@ -38,7 +38,17 @@ import {
   type ScoutRules,
 } from "./scoutRules";
 
-export { claimAccessBlocked, consentRequired, paymentRequired };
+export { claimAccessBlocked, consentRequired, paymentRequired, subscriptionRequired };
+
+/** Last status payload. Missing `free` stays on the free beta. */
+let lastStatusFree = true;
+onAccountChange(() => {
+  lastStatusFree = true;
+});
+
+function rememberFreeMode(status: { free?: boolean } | null) {
+  lastStatusFree = claimGameIsFree(status);
+}
 
 export function isMissingRoute(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 501);
@@ -74,16 +84,19 @@ onAccountChange(() => picksCache.clear());
 export const claimApi = {
   status: async (signal?: AbortSignal): Promise<ClaimStatus | null> => {
     try {
-      return parseStatus(await api.get<unknown>("/api/claim-game/status", { signal, priority: "high" }));
+      const parsed = parseStatus(await api.get<unknown>("/api/claim-game/status", { signal, priority: "high" }));
+      rememberFreeMode(parsed);
+      return parsed;
     } catch (error) {
       if (signal?.aborted) throw error;
-      if (CLAIM_GAME_FREE && error instanceof ApiError && error.status === 402) {
+      if (lastStatusFree && error instanceof ApiError && error.status === 402) {
         return {
           available: true,
           hasAccess: !consentRequired(error),
           hasConsent: !consentRequired(error),
           hasPaymentMethod: true,
           complimentary: true,
+          free: true,
           planName: "Claim Game",
           priceCents: 0,
           priceFormatted: "Free",
@@ -91,13 +104,22 @@ export const claimApi = {
           consentVersion: "",
           consentText: "",
           billingReturnPath: billingHref(),
+          planId: null,
+          subscriptionStatus: "",
+          purchasable: false,
         };
       }
       throw error;
     }
   },
-  consent: async (consentVersion = ""): Promise<ClaimStatus | null> =>
-    parseStatus(await api.post<unknown>("/api/claim-game/consent", consentVersion ? { accepted: true, consentVersion } : { accepted: true })),
+  rememberStatus: (status: ClaimStatus | null) => {
+    rememberFreeMode(status);
+  },
+  consent: async (consentVersion = ""): Promise<ClaimStatus | null> => {
+    const parsed = parseStatus(await api.post<unknown>("/api/claim-game/consent", consentVersion ? { accepted: true, consentVersion } : { accepted: true }));
+    rememberFreeMode(parsed);
+    return parsed;
+  },
   reports: async () => {
     try {
       return parseReports(await api.get<unknown>("/api/claim-game/reports"));
@@ -134,7 +156,7 @@ export const claimApi = {
       if (parsed && parsed.picks.length > 0) picksCache.set(withWindow, { at: Date.now(), value: parsed });
     } catch (error) {
       if (signal?.aborted) throw error;
-      if (CLAIM_GAME_FREE && error instanceof ApiError && error.status === 402 && !consentRequired(error) && !paymentRequired(error)) {
+      if (lastStatusFree && error instanceof ApiError && error.status === 402 && !consentRequired(error) && !paymentRequired(error) && !subscriptionRequired(error)) {
         parsed = emptyWeekly({ picks: [], emptyReason: "", pool: [] });
       }
       const rejectedWindow = window && error instanceof ApiError && error.status === 400;
