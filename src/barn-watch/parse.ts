@@ -14,11 +14,14 @@ import type {
   WatchInviteCreated,
   WatchInviteList,
   WatchInvitePreview,
+  WatchInviteAccepted,
   WatchOnCall,
   DiscoveredCamera,
   PairingCode,
   WatchDevice,
   WatchViewer,
+  WatchFeedback,
+  WatchFeedbackResult,
 } from "./types";
 
 const STATUSES = new Set<CameraStatus>(["live", "offline", "test"]);
@@ -50,9 +53,13 @@ export function camerasFrom(body: unknown): BarnCamera[] | null {
     cameras.push({
       id,
       name,
+      hasMain: bag.hasMain === true,
+      hasSnapshot: bag.hasSnapshot === true,
       status,
       isTest: bag.isTest === true || status === "test",
       playbackPath: text(bag.playbackPath),
+      mainPlaybackPath: text(bag.mainPlaybackPath),
+      snapshotPath: text(bag.snapshotPath),
     });
   }
   return cameras;
@@ -64,7 +71,7 @@ export function tokenFrom(body: unknown): CameraToken | null {
   const token = text(bag.token);
   const expiresAt = text(bag.expiresAt);
   if (!token) return null;
-  return { token, expiresAt };
+  return { token, expiresAt, playbackPath: text(bag.playbackPath) };
 }
 
 export function cameraBadge(camera: Pick<BarnCamera, "status" | "isTest">): CameraBadge {
@@ -83,8 +90,9 @@ function inviteFrom(row: unknown): WatchInvite | null {
     name: text(bag.name),
     email: text(bag.email),
     phone: text(bag.phone),
-    status: text(bag.status) || "pending",
-    link: text(bag.link),
+    status: text(bag.status) || (text(bag.acceptedAt) || text(bag.acceptedUserId) ? "accepted" : "pending"),
+    link: text(bag.inviteUrl) || text(bag.copyableLink) || text(bag.link),
+    acceptedUserId: text(bag.acceptedUserId),
   };
 }
 
@@ -111,24 +119,36 @@ export function watchInvitesFrom(body: unknown): WatchInviteList {
       : Array.isArray(bag?.pending)
         ? bag!.pending
         : [];
+  const invites = inviteRows.map(inviteFrom).filter((row): row is WatchInvite => !!row && row.status !== "revoked");
   const viewerRows = Array.isArray(bag?.viewers) ? bag!.viewers : Array.isArray(bag?.watchers) ? bag!.watchers : [];
-  return {
-    invites: inviteRows.map(inviteFrom).filter((row): row is WatchInvite => !!row && row.status !== "revoked"),
-    viewers: viewerRows.map(viewerFrom).filter((row): row is WatchViewer => !!row),
-  };
+  const viewers = viewerRows.map(viewerFrom).filter((row): row is WatchViewer => !!row);
+  for (const invite of invites) {
+    if (invite.status !== "accepted" || !invite.acceptedUserId) continue;
+    if (viewers.some((row) => row.id === invite.acceptedUserId)) continue;
+    viewers.push({
+      id: invite.acceptedUserId,
+      name: invite.name || invite.email || invite.phone || "Viewer",
+      email: invite.email,
+      phone: invite.phone,
+    });
+  }
+  return { invites, viewers };
 }
 
 export function watchInviteCreatedFrom(body: unknown): WatchInviteCreated | null {
   const bag = asRecord(body);
   if (!bag) return null;
   const id = text(bag.id);
-  const link = text(bag.link);
+  const link = text(bag.copyableLink) || text(bag.inviteUrl) || text(bag.link);
   if (!id || !link) return null;
   const sent = asRecord(bag.sent) ?? {};
   return {
     id,
     link,
-    sent: { email: sent.email === true, sms: sent.sms === true },
+    sent: {
+      email: sent.email === true || bag.emailSent === true,
+      sms: sent.sms === true || bag.smsSent === true,
+    },
   };
 }
 
@@ -159,6 +179,21 @@ function ackName(value: unknown): string {
   return text(bag?.name) || text(bag?.displayName);
 }
 
+function feedbackFrom(value: unknown): WatchFeedback {
+  const label = text(value);
+  return label === "real" || label === "false_alarm" || label === "missed" ? label : "";
+}
+
+function eventMessage(bag: Record<string, unknown>): string {
+  const given = text(bag.message) || text(bag.title);
+  if (given) return given;
+  const cameraName = text(bag.cameraName) || text(bag.camera);
+  const type = text(bag.type);
+  if (type === "foaling") return cameraName ? `Foaling alarm in ${cameraName}` : "Foaling alarm";
+  if (type) return cameraName ? `${type} · ${cameraName}` : type;
+  return "Barn Watch alarm";
+}
+
 function eventFrom(row: unknown): WatchEvent | null {
   const bag = asRecord(row);
   if (!bag) return null;
@@ -168,14 +203,17 @@ function eventFrom(row: unknown): WatchEvent | null {
   const acknowledged = bag.acknowledged === true || bag.acked === true || !!acknowledgedBy || text(bag.status) === "acked";
   return {
     id,
-    message: text(bag.message) || text(bag.title) || "Foaling alarm",
+    message: eventMessage(bag),
     cameraId: text(bag.cameraId),
     cameraName: text(bag.cameraName) || text(bag.camera),
+    type: text(bag.type),
+    severity: text(bag.severity),
+    createdAt: text(bag.createdAt),
     acknowledged,
     acknowledgedBy,
     clipUrl: text(bag.clipUrl),
     snapshotUrl: text(bag.snapshotUrl),
-    feedback: text(bag.feedback) === "real" || text(bag.feedback) === "false_alarm" ? (text(bag.feedback) as "real" | "false_alarm") : "",
+    feedback: feedbackFrom(bag.feedback) || feedbackFrom(bag.label),
   };
 }
 
@@ -185,49 +223,64 @@ const SENS = new Set<MonitorSensitivity>(["low", "med", "high"]);
 export const DEFAULT_MONITORING: CameraMonitoring = {
   mode: "watch",
   sensitivity: "med",
-  schedule: { always: true, windows: [] },
+  threshold: 0.65,
+  timezone: "America/Denver",
+  schedule: "always",
   zones: [],
   recipients: null,
 };
 
-function windowFrom(row: unknown): MonitorWindow | null {
+function windowFrom(row: unknown): MonitorWindow[] {
   const bag = asRecord(row);
-  if (!bag) return null;
-  const days = Array.isArray(bag.days) ? bag.days.map((day) => Number(day)).filter((day) => day >= 0 && day <= 6) : [];
+  if (!bag) return [];
   const start = text(bag.start) || "22:00";
   const end = text(bag.end) || "05:00";
-  return { days, start, end };
+  if (Number.isInteger(Number(bag.weekday))) {
+    const weekday = Number(bag.weekday);
+    return weekday >= 0 && weekday <= 6 ? [{ weekday, start, end }] : [];
+  }
+  const days = Array.isArray(bag.days) ? bag.days.map((day) => Number(day)).filter((day) => day >= 0 && day <= 6) : [];
+  return days.map((weekday) => ({ weekday, start, end }));
 }
 
 function zoneFrom(row: unknown): MonitorZone | null {
   const bag = asRecord(row);
   if (!bag) return null;
-  const type = text(bag.type) === "exclude" ? "exclude" : "include";
-  const points: [number, number][] = [];
+  const include = bag.include !== false && text(bag.type) !== "exclude";
+  const points: { x: number; y: number }[] = [];
   if (Array.isArray(bag.points)) {
     for (const point of bag.points) {
-      if (!Array.isArray(point) || point.length < 2) continue;
-      const x = Number(point[0]);
-      const y = Number(point[1]);
+      const pair = Array.isArray(point) ? point : null;
+      const rec = asRecord(point);
+      const x = Number(pair ? pair[0] : rec?.x);
+      const y = Number(pair ? pair[1] : rec?.y);
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-      points.push([Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]);
+      points.push({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) });
     }
   }
-  return { type, points };
+  return { include, points };
 }
 
 export function monitoringFrom(body: unknown): CameraMonitoring {
   const bag = asRecord(body) ?? {};
   const mode = text(bag.mode) as MonitorMode;
   const sensitivity = text(bag.sensitivity) as MonitorSensitivity;
-  const schedule = asRecord(bag.schedule) ?? {};
-  const windows = Array.isArray(schedule.windows) ? schedule.windows.map(windowFrom).filter((row): row is MonitorWindow => !!row) : [];
+  const scheduleBag = asRecord(bag.schedule);
+  const windows = Array.isArray(scheduleBag?.windows)
+    ? scheduleBag!.windows.flatMap(windowFrom)
+    : Array.isArray(bag.schedule)
+      ? []
+      : [];
+  const always = bag.schedule === "always" || bag.schedule == null || (scheduleBag?.always === true && windows.length === 0);
   const zones = Array.isArray(bag.zones) ? bag.zones.map(zoneFrom).filter((row): row is MonitorZone => !!row) : [];
   const recipients = Array.isArray(bag.recipients) ? bag.recipients.map((id) => text(id)).filter(Boolean) : null;
+  const threshold = Number(bag.threshold);
   return {
     mode: MODES.has(mode) ? mode : "watch",
     sensitivity: SENS.has(sensitivity) ? sensitivity : "med",
-    schedule: { always: schedule.always !== false && windows.length === 0 ? true : schedule.always === true, windows },
+    threshold: Number.isFinite(threshold) ? threshold : DEFAULT_MONITORING.threshold,
+    timezone: text(bag.timezone) || DEFAULT_MONITORING.timezone,
+    schedule: always ? "always" : { windows },
     zones,
     recipients: bag.recipients === null || bag.recipients === undefined ? null : recipients,
   };
@@ -250,8 +303,16 @@ export function watchDevicesFrom(body: unknown): WatchDevice[] {
     if (!item) continue;
     const id = text(item.id) || text(item.deviceId);
     if (!id) continue;
-    const status = text(item.status).toLowerCase() === "online" || item.online === true ? "online" : "offline";
-    devices.push({ id, name: text(item.name) || "Barn box", status });
+    const online = item.online === true || text(item.status).toLowerCase() === "online";
+    const hwInfo = asRecord(item.hwInfo) ?? {};
+    devices.push({
+      id,
+      name: text(item.name) || "Barn box",
+      hwInfo,
+      pairedAt: text(item.pairedAt),
+      lastSeenAt: text(item.lastSeenAt),
+      online,
+    });
   }
   return devices;
 }
@@ -267,7 +328,7 @@ export function discoveredCamerasFrom(body: unknown): DiscoveredCamera[] {
     if (!id) continue;
     cameras.push({
       id,
-      name: text(item.name) || "Camera",
+      name: text(item.name) || text(item.model) || text(item.manufacturer) || "Camera",
       needsCredentials: item.needsCredentials === true,
     });
   }
@@ -315,10 +376,38 @@ export function watchInvitePreviewFrom(body: unknown): WatchInvitePreview {
   const bag = asRecord(body) ?? {};
   const barnName = text(bag.barnName) || text(bag.stableName) || text(bag.name);
   const barnId = text(bag.barnId) || text(bag.stableId);
+  const status = text(bag.status);
+  const valid = status ? status === "pending" || status === "accepted" : bag.valid !== false && (!!barnName || !!barnId || bag.valid === true);
   return {
-    valid: bag.valid !== false && (!!barnName || !!barnId || bag.valid === true),
+    valid,
     barnId,
     barnName: barnName || "this barn",
+    inviterName: text(bag.inviterName),
+    status: status || (valid ? "pending" : "expired"),
+    cameraId: text(bag.cameraId),
+  };
+}
+
+export function watchInviteAcceptedFrom(body: unknown): WatchInviteAccepted | null {
+  const bag = asRecord(body);
+  if (!bag) return null;
+  const barnId = text(bag.barnId);
+  const livePath = text(bag.livePath);
+  if (!barnId && !livePath) return null;
+  return { barnId, livePath, access: text(bag.access) || "viewer" };
+}
+
+export function watchFeedbackFrom(body: unknown): WatchFeedbackResult | null {
+  const bag = asRecord(body);
+  if (!bag) return null;
+  const label = feedbackFrom(bag.label);
+  if (!label) return null;
+  const threshold = Number(bag.threshold);
+  return {
+    eventId: text(bag.eventId),
+    label,
+    note: text(bag.note),
+    threshold: Number.isFinite(threshold) ? threshold : 0,
     cameraId: text(bag.cameraId),
   };
 }

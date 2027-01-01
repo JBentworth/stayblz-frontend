@@ -11,6 +11,20 @@ import type { BarnCamera, CameraMonitoring, MonitorSensitivity, WatchViewer } fr
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SENS: MonitorSensitivity[] = ["low", "med", "high"];
 
+function groupWindows(windows: { weekday: number; start: string; end: string }[]) {
+  const groups: { key: string; days: number[]; start: string; end: string }[] = [];
+  for (const window of windows) {
+    const key = `${window.start}-${window.end}`;
+    const existing = groups.find((row) => row.key === key);
+    if (existing) {
+      if (!existing.days.includes(window.weekday)) existing.days.push(window.weekday);
+    } else {
+      groups.push({ key, days: [window.weekday], start: window.start, end: window.end });
+    }
+  }
+  return groups;
+}
+
 export default function CameraSettings({
   barnId,
   camera,
@@ -97,15 +111,22 @@ export default function CameraSettings({
         <label className="bw-toggle">
           <input
             type="checkbox"
-            checked={form.schedule.always}
-            onChange={(event) => setForm((current) => ({ ...current, schedule: { ...current.schedule, always: event.target.checked } }))}
+            checked={form.schedule === "always"}
+            onChange={(event) =>
+              setForm((current) => ({
+                ...current,
+                schedule: event.target.checked
+                  ? "always"
+                  : { windows: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "22:00", end: "05:00" })) },
+              }))
+            }
           />
           Always
         </label>
-        {!form.schedule.always && (
+        {form.schedule !== "always" && (
           <div className="bw-windows">
-            {form.schedule.windows.map((window, index) => (
-              <div key={index} className="bw-window">
+            {groupWindows(form.schedule.windows).map((window) => (
+              <div key={window.key} className="bw-window">
                 <div className="bw-days">
                   {DAYS.map((label, day) => (
                     <label key={label} className="bw-toggle">
@@ -114,12 +135,15 @@ export default function CameraSettings({
                         checked={window.days.includes(day)}
                         onChange={() =>
                           setForm((current) => {
-                            const windows = current.schedule.windows.map((row, i) => {
-                              if (i !== index) return row;
-                              const days = row.days.includes(day) ? row.days.filter((item) => item !== day) : [...row.days, day];
-                              return { ...row, days };
-                            });
-                            return { ...current, schedule: { ...current.schedule, windows } };
+                            if (current.schedule === "always") return current;
+                            const kept = current.schedule.windows.filter((row) => !(row.start === window.start && row.end === window.end));
+                            const days = window.days.includes(day) ? window.days.filter((item) => item !== day) : [...window.days, day];
+                            return {
+                              ...current,
+                              schedule: {
+                                windows: [...kept, ...days.map((weekday) => ({ weekday, start: window.start, end: window.end }))],
+                              },
+                            };
                           })
                         }
                       />
@@ -133,13 +157,17 @@ export default function CameraSettings({
                     type="time"
                     value={window.start}
                     onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        schedule: {
-                          ...current.schedule,
-                          windows: current.schedule.windows.map((row, i) => (i === index ? { ...row, start: event.target.value } : row)),
-                        },
-                      }))
+                      setForm((current) => {
+                        if (current.schedule === "always") return current;
+                        return {
+                          ...current,
+                          schedule: {
+                            windows: current.schedule.windows.map((row) =>
+                              row.start === window.start && row.end === window.end ? { ...row, start: event.target.value } : row,
+                            ),
+                          },
+                        };
+                      })
                     }
                   />
                 </label>
@@ -149,13 +177,17 @@ export default function CameraSettings({
                     type="time"
                     value={window.end}
                     onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        schedule: {
-                          ...current.schedule,
-                          windows: current.schedule.windows.map((row, i) => (i === index ? { ...row, end: event.target.value } : row)),
-                        },
-                      }))
+                      setForm((current) => {
+                        if (current.schedule === "always") return current;
+                        return {
+                          ...current,
+                          schedule: {
+                            windows: current.schedule.windows.map((row) =>
+                              row.start === window.start && row.end === window.end ? { ...row, end: event.target.value } : row,
+                            ),
+                          },
+                        };
+                      })
                     }
                   />
                 </label>
@@ -167,7 +199,12 @@ export default function CameraSettings({
               onClick={() =>
                 setForm((current) => ({
                   ...current,
-                  schedule: { always: false, windows: [...current.schedule.windows, { days: [0, 1, 2, 3, 4, 5, 6], start: "22:00", end: "05:00" }] },
+                  schedule: {
+                    windows: [
+                      ...(current.schedule === "always" ? [] : current.schedule.windows),
+                      ...[0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "22:00", end: "05:00" })),
+                    ],
+                  },
                 }))
               }
             >
@@ -209,7 +246,7 @@ export default function CameraSettings({
 
         <h3>Zones</h3>
         <ZoneEditor
-          snapshotUrl={`${API_BASE}${snapshotPath(barnId, camera.id)}`}
+          snapshotUrl={camera.hasSnapshot ? `${API_BASE}${snapshotPath(barnId, camera.id, camera.snapshotPath)}` : ""}
           zones={form.zones}
           onChange={(zones) => setForm((current) => ({ ...current, zones }))}
         />

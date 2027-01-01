@@ -85,7 +85,11 @@ export default function CameraTile({
         <div className="bw-tile-media">
           {thumbnails ? (
             visible ? (
-              <img className="bw-tile-shot" alt="" src={`${API_BASE}${snapshotPath(barnId, camera.id)}?n=${shot}`} />
+              camera.hasSnapshot ? (
+                <img className="bw-tile-shot" alt="" src={`${API_BASE}${snapshotPath(barnId, camera.id, camera.snapshotPath)}?n=${shot}`} />
+              ) : (
+                <div className="bw-preview">No snapshot</div>
+              )
             ) : (
               <div className="bw-preview">Waiting</div>
             )

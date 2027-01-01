@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api";
 import { addDiscoveredCamera, listDiscoveredCameras, listWatchDevices, requestPairingCode } from "./api";
 import { KIT_PRICE_NOTE, kitForCameraCount, money } from "./kit";
+import { formatCountdown } from "./playback";
 import ModePicker from "./ModePicker";
 import WatchSheet from "./WatchSheet";
 import type { DiscoveredCamera, MonitorMode, PairingCode, WatchDevice } from "./types";
@@ -35,7 +36,7 @@ export default function SetupBarnWatch({
   const [drafts, setDrafts] = useState<Record<string, { name: string; mode: MonitorMode; password: string }>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const boxOnline = devices.some((device) => device.status === "online");
+  const boxOnline = devices.some((device) => device.online);
 
   useEffect(() => {
     if (!pairing) return;
@@ -233,7 +234,7 @@ export default function SetupBarnWatch({
               <p className="bw-pair-code" data-testid="barn-watch-pair-code">
                 {pairing.code}
               </p>
-              <p className="bw-muted">{left > 0 ? `Code expires in ${left}s` : "This code has expired. Get a new one."}</p>
+              <p className="bw-muted">{left > 0 ? `Code expires in ${formatCountdown(left)}` : "This code has expired. Get a new one."}</p>
               {left === 0 ? (
                 <button type="button" className="bw-btn" onClick={() => void getCode()}>
                   Get code

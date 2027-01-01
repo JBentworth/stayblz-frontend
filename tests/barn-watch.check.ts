@@ -18,7 +18,7 @@ import {
   shouldGiveUpReconnect,
   snapshotPath,
   tokenRefreshDelayMs,
-  withStreamQuality,
+  formatCountdown,
 } from "../src/barn-watch/playback.ts";
 import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
@@ -38,9 +38,10 @@ test("camerasFrom accepts the barn camera list and rejects a stub object", () =>
 });
 
 test("tokenFrom reads the playback token payload", () => {
-  assert.deepEqual(tokenFrom({ token: "abc", expiresAt: "2027-01-01T04:00:00.000Z" }), {
+  assert.deepEqual(tokenFrom({ token: "abc", expiresAt: "2027-01-01T04:00:00.000Z", playbackPath: "/api/barns/b1/cameras/c1/hls/index.m3u8?t=abc" }), {
     token: "abc",
     expiresAt: "2027-01-01T04:00:00.000Z",
+    playbackPath: "/api/barns/b1/cameras/c1/hls/index.m3u8?t=abc",
   });
   assert.equal(tokenFrom({ expiresAt: "2027-01-01T04:00:00.000Z" }), null);
 });
@@ -59,8 +60,9 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
     "/api/barns/b1/cameras/c1/hls/seg0.ts?t=fresh",
   );
   assert.equal(hlsPlaylistPath("barn 1", "cam/1"), "/api/barns/barn%201/cameras/cam%2F1/hls/index.m3u8");
-  assert.equal(withStreamQuality("/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok", "sub"), "/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok&q=sub");
+  assert.equal(hlsPlaylistPath("b1", "c1", "", "main"), "/api/barns/b1/cameras/c1/hls/main/index.m3u8");
   assert.equal(snapshotPath("b1", "c1"), "/api/barns/b1/cameras/c1/snapshot.jpg");
+  assert.equal(formatCountdown(601), "10:01");
 });
 
 test("grid defaults and alarm cameras move to the front", () => {
@@ -71,8 +73,8 @@ test("grid defaults and alarm cameras move to the front", () => {
   assert.equal(preferThumbnails({ type: "wifi" }), false);
   const ordered = camerasForGrid(
     [
-      { id: "a", name: "Aisle", status: "live", isTest: false, playbackPath: "" },
-      { id: "b", name: "Foaling stall", status: "live", isTest: false, playbackPath: "" },
+      { id: "a", name: "Aisle", hasMain: false, hasSnapshot: false, status: "live", isTest: false, playbackPath: "", mainPlaybackPath: "", snapshotPath: "" },
+      { id: "b", name: "Foaling stall", hasMain: false, hasSnapshot: false, status: "live", isTest: false, playbackPath: "", mainPlaybackPath: "", snapshotPath: "" },
     ],
     new Set(["b"]),
   );
@@ -80,10 +82,12 @@ test("grid defaults and alarm cameras move to the front", () => {
 });
 
 test("camera monitoring defaults and mode labels", () => {
-  const parsed = monitoringFrom({ mode: "foaling", sensitivity: "high", schedule: { always: false, windows: [{ days: [1, 2], start: "22:00", end: "05:00" }] } });
+  const parsed = monitoringFrom({ mode: "foaling", sensitivity: "high", threshold: 0.5, timezone: "America/Denver", schedule: { windows: [{ weekday: 1, start: "22:00", end: "05:00" }] } });
   assert.equal(parsed.mode, "foaling");
   assert.equal(parsed.sensitivity, "high");
-  assert.equal(parsed.schedule.always, false);
+  assert.equal(parsed.threshold, 0.5);
+  assert.equal(parsed.timezone, "America/Denver");
+  assert.equal(parsed.schedule === "always", false);
   assert.equal(modeLabel("vet_alert"), "Vet alert");
   assert.equal(monitoringFrom({}).mode, "watch");
 });
@@ -95,7 +99,7 @@ test("setup kit totals and pairing payloads parse", () => {
   assert.equal(Number(four.total.toFixed(2)), Number((84.99 * 4 + 119.99 + 299).toFixed(2)));
   assert.equal(kitForCameraCount(9).lines[2]?.id, "switch-16");
   assert.equal(pairingCodeFrom({ code: "ab12cd", expiresAt: "2027-01-01T04:00:00.000Z" })?.code, "AB12CD");
-  assert.equal(watchDevicesFrom({ devices: [{ id: "box-1", status: "online" }] })[0]?.status, "online");
+  assert.equal(watchDevicesFrom([{ id: "box-1", name: "Barn box", hwInfo: {}, pairedAt: "2027-01-01T03:00:00.000Z", lastSeenAt: "2027-01-01T03:01:00.000Z", online: true }])[0]?.online, true);
   assert.equal(discoveredCamerasFrom([{ id: "d1", needsCredentials: true }])[0]?.needsCredentials, true);
 });
 
@@ -114,7 +118,7 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   });
   assert.equal(list.viewers[0]?.name, "Sam");
   assert.equal(list.invites[0]?.email, "pat@example.test");
-  assert.deepEqual(watchInviteCreatedFrom({ id: "i2", link: "/barn-watch/invite/xyz", sent: { email: false, sms: false } }), {
+  assert.deepEqual(watchInviteCreatedFrom({ id: "i2", copyableLink: "/barn-watch/invite/xyz", emailSent: false, smsSent: false }), {
     id: "i2",
     link: "/barn-watch/invite/xyz",
     sent: { email: false, sms: false },
@@ -127,7 +131,7 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   });
   assert.deepEqual(watchOnCallFrom({ userIds: ["b", "a", "b"] }).userIds, ["b", "a"]);
   assert.deepEqual(moveId(["a", "b", "c"], "b", -1), ["b", "a", "c"]);
-  assert.equal(watchEventsFrom({ events: [{ id: "e1", message: "Mare is foaling", acknowledgedBy: { name: "Ada" } }] })[0]?.acknowledgedBy, "Ada");
+  assert.equal(watchEventsFrom([{ id: "e1", cameraId: "c1", cameraName: "Foaling stall", type: "foaling", severity: "high", createdAt: "2027-01-01T08:00:00.000Z" }])[0]?.message, "Foaling alarm in Foaling stall");
 });
 
 test("reconnect uses exponential backoff and then stops", () => {

@@ -12,26 +12,23 @@ export function attachPlaybackToken(url: string, token: string, base = "http://s
   }
 }
 
-export function hlsPlaylistPath(barnId: string, cameraId: string, playbackPath = ""): string {
+export function hlsPlaylistPath(barnId: string, cameraId: string, playbackPath = "", quality: "sub" | "main" = "sub"): string {
   const given = playbackPath.trim();
   if (given.startsWith("/")) return given.split("?")[0] ?? given;
-  return `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/hls/index.m3u8`;
+  const base = `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/hls`;
+  return quality === "main" ? `${base}/main/index.m3u8` : `${base}/index.m3u8`;
 }
 
-export function withStreamQuality(url: string, quality: "sub" | "main", base = "http://stayblz.local"): string {
-  try {
-    const next = new URL(url, base);
-    next.searchParams.set("q", quality);
-    if (/^https?:\/\//i.test(url)) return next.toString();
-    return `${next.pathname}${next.search}${next.hash}`;
-  } catch {
-    const join = url.includes("?") ? "&" : "?";
-    return `${url}${join}q=${quality}`;
-  }
-}
-
-export function snapshotPath(barnId: string, cameraId: string): string {
+export function snapshotPath(barnId: string, cameraId: string, given = ""): string {
+  const path = given.trim();
+  if (path.startsWith("/")) return path.split("?")[0] ?? path;
   return `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/snapshot.jpg`;
+}
+
+export function formatCountdown(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** Refresh this long before `expiresAt`. Tokens last about 10 minutes. */

@@ -25,7 +25,7 @@ export default function DevicePill({ barnId }: { barnId: string }) {
   }, [barnId]);
 
   if (!devices?.length) return null;
-  const online = devices.some((device) => device.status === "online");
+  const online = devices.some((device) => device.online);
   return (
     <p className={`bw-device ${online ? "is-online" : "is-offline"}`} data-testid="barn-watch-device">
       {online ? "Barn box online" : "Barn box offline"}

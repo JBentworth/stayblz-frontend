@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { barnWatchAvailable } from "./api";
 
-/** Show Barn Watch only after GET /cameras returns 200 for the current barn. */
+/** Show Barn Watch only when /api/features says barnWatch and GET /cameras returns 200. */
 export function useBarnWatchNav(barnId: string | undefined, barnContext: boolean): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {

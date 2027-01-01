@@ -7,6 +7,8 @@ import {
   watchEventsFrom,
   watchInviteCreatedFrom,
   watchInvitePreviewFrom,
+  watchInviteAcceptedFrom,
+  watchFeedbackFrom,
   watchInvitesFrom,
   discoveredCamerasFrom,
   monitoringFrom,
@@ -22,6 +24,9 @@ import type {
   WatchInviteCreated,
   WatchInviteList,
   WatchInvitePreview,
+  WatchInviteAccepted,
+  WatchFeedback,
+  WatchFeedbackResult,
   CameraMonitoring,
   DiscoveredCamera,
   MonitorMode,
@@ -45,9 +50,12 @@ export async function listBarnCameras(barnId: string, signal?: AbortSignal): Pro
   return cameras;
 }
 
-/** True only when the cameras endpoint answers 200 with a camera list. */
+/** True only when /api/features says barnWatch and the cameras endpoint answers 200 with a camera list. */
 export async function barnWatchAvailable(barnId: string, signal?: AbortSignal): Promise<boolean> {
   try {
+    const { loadFeatures } = await import("../features/flags");
+    const flags = await loadFeatures();
+    if (!flags.barnWatch) return false;
     const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/cameras`, {
       signal,
       headers: barnHeaders(barnId),
@@ -122,21 +130,16 @@ export async function previewWatchInvite(token: string, signal?: AbortSignal): P
     });
     return watchInvitePreviewFrom(body);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return { valid: false, barnId: "", barnName: "", cameraId: "" };
+    if (error instanceof ApiError && error.status === 404) return { valid: false, barnId: "", barnName: "", inviterName: "", status: "expired", cameraId: "" };
     throw error;
   }
 }
 
-export async function acceptWatchInvite(token: string): Promise<WatchInvitePreview> {
-  try {
-    const body = await api.post<unknown>(`/api/barn-watch/invites/${encodeURIComponent(token)}/accept`, {});
-    return watchInvitePreviewFrom(body);
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
-      return previewWatchInvite(token);
-    }
-    throw error;
-  }
+export async function acceptWatchInvite(token: string): Promise<WatchInviteAccepted> {
+  const body = await api.post<unknown>(`/api/barns/watch-invites/${encodeURIComponent(token)}/accept`, {});
+  const accepted = watchInviteAcceptedFrom(body);
+  if (!accepted) throw new ApiError(500, "The invite accept response could not be read.");
+  return accepted;
 }
 
 export async function getWatchOnCall(barnId: string, signal?: AbortSignal): Promise<WatchOnCall> {
@@ -157,9 +160,10 @@ export async function saveWatchOnCall(barnId: string, userIds: string[]): Promis
   return watchOnCallFrom(body ?? { userIds });
 }
 
-export async function listWatchEvents(barnId: string, signal?: AbortSignal): Promise<WatchEvent[]> {
+export async function listWatchEvents(barnId: string, signal?: AbortSignal, activeOnly = false): Promise<WatchEvent[]> {
   try {
-    const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-events`, {
+    const query = activeOnly ? "?active=1" : "";
+    const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-events${query}`, {
       signal,
       headers: barnHeaders(barnId),
       cache: "no-store",
@@ -172,13 +176,15 @@ export async function listWatchEvents(barnId: string, signal?: AbortSignal): Pro
   }
 }
 
-export async function ackWatchEvent(barnId: string, eventId: string): Promise<WatchEvent | null> {
+export async function ackWatchEvent(barnId: string, eventId: string): Promise<{ acknowledged: boolean; eventId: string } | null> {
   const body = await api.post<unknown>(
     `/api/barns/${encodeURIComponent(barnId)}/watch-events/${encodeURIComponent(eventId)}/ack`,
     {},
     { headers: barnHeaders(barnId) },
   );
-  return watchEventFrom(body);
+  const bag = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+  if (!bag) return watchEventFrom(body) ? { acknowledged: true, eventId } : null;
+  return { acknowledged: bag.acknowledged !== false, eventId: typeof bag.eventId === "string" ? bag.eventId : eventId };
 }
 
 export async function getCameraMonitoring(barnId: string, cameraId: string, signal?: AbortSignal): Promise<CameraMonitoring> {
@@ -203,10 +209,18 @@ export async function saveCameraMonitoring(barnId: string, cameraId: string, mon
   return monitoringFrom(body ?? monitoring);
 }
 
-export async function sendWatchFeedback(barnId: string, eventId: string, label: "real" | "false_alarm"): Promise<void> {
-  await api.post(`/api/barns/${encodeURIComponent(barnId)}/watch-events/${encodeURIComponent(eventId)}/feedback`, { label }, {
-    headers: barnHeaders(barnId),
-  });
+export async function sendWatchFeedback(
+  barnId: string,
+  eventId: string,
+  label: Exclude<WatchFeedback, "">,
+  note?: string,
+): Promise<WatchFeedbackResult | null> {
+  const body = await api.post<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/watch-events/${encodeURIComponent(eventId)}/feedback`,
+    { label, ...(note ? { note } : {}) },
+    { headers: barnHeaders(barnId) },
+  );
+  return watchFeedbackFrom(body);
 }
 
 export async function requestPairingCode(barnId: string): Promise<PairingCode> {

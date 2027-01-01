@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../api";
+import { useAuth } from "../auth";
 import { ackWatchEvent, listWatchEvents } from "./api";
 import type { WatchEvent } from "./types";
 
@@ -10,6 +11,7 @@ export default function ActiveAlertBanner({
   barnId: string;
   onEvents?: (events: WatchEvent[]) => void;
 }) {
+  const { user } = useAuth();
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -17,7 +19,7 @@ export default function ActiveAlertBanner({
   useEffect(() => {
     const controller = new AbortController();
     const load = () => {
-      void listWatchEvents(barnId, controller.signal)
+      void listWatchEvents(barnId, controller.signal, true)
         .then((rows) => {
           if (controller.signal.aborted) return;
           setEvents(rows);
@@ -42,10 +44,11 @@ export default function ActiveAlertBanner({
     setError("");
     try {
       const next = await ackWatchEvent(barnId, event.id);
+      const who = user?.displayName || "You";
       setEvents((rows) =>
         rows.map((row) =>
           row.id === event.id
-            ? next ?? { ...row, acknowledged: true, acknowledgedBy: "You" }
+            ? { ...row, acknowledged: next?.acknowledged !== false, acknowledgedBy: who }
             : row,
         ),
       );

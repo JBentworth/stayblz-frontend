@@ -8,26 +8,29 @@ const cameraId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const member = { id: "11111111-1111-4111-8111-111111111111", displayName: "Ada Owner", role: "member" };
 const fixtureDir = join(process.cwd(), "tests/fixtures/barn-watch");
 
-const cameras = [
-  {
-    id: cameraId,
-    name: "Foaling stall",
-    status: "test",
+const viewerSam = "22222222-2222-4222-8222-222222222222";
+const viewerRiley = "33333333-3333-4333-8333-333333333333";
+
+function cameraRow(id: string, name: string) {
+  return {
+    id,
+    name,
+    hasMain: false,
+    hasSnapshot: false,
+    status: "test" as const,
     isTest: true,
-    playbackPath: `/api/barns/${stable}/cameras/${cameraId}/hls/index.m3u8`,
-  },
-];
+    playbackPath: `/api/barns/${stable}/cameras/${id}/hls/index.m3u8`,
+    mainPlaybackPath: null,
+    snapshotPath: null,
+  };
+}
+
+const cameras = [cameraRow(cameraId, "Foaling stall")];
 
 function manyCameras(count: number) {
   return Array.from({ length: count }, (_, index) => {
     const id = index === 0 ? cameraId : `dddddddd-dddd-4ddd-8ddd-${String(index).padStart(12, "0")}`;
-    return {
-      id,
-      name: index === 0 ? "Foaling stall" : `Stall ${index + 1}`,
-      status: "test" as const,
-      isTest: true,
-      playbackPath: `/api/barns/${stable}/cameras/${id}/hls/index.m3u8`,
-    };
+    return cameraRow(id, index === 0 ? "Foaling stall" : `Stall ${index + 1}`);
   });
 }
 
@@ -38,6 +41,7 @@ type MockOpts = {
   alarm?: boolean;
   history?: boolean;
   empty?: boolean;
+  barnWatch?: boolean;
 };
 
 async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
@@ -54,7 +58,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     const path = url.pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: member, passSeconds: 3600 });
-    if (path === "/api/features") return json({ barnAssistant: true, reproduction: true });
+    if (path === "/api/features") return json({ barnAssistant: true, reproduction: true, barnWatch: opts.barnWatch !== false, barnWatchCalls: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Supreme Q Racing", role: "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/feed") return json({ posts: [] });
@@ -67,20 +71,58 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       return json(opts.empty ? [] : (opts.camerasBody ?? cameras));
     }
     if (path === `/api/barns/${stable}/watch-invites` && route.request().method() === "GET") {
-      return json({
-        viewers: [
-          { id: "viewer-1", name: "Sam Watcher", email: "sam@example.test" },
-          { id: "viewer-2", name: "Riley Night", email: "riley@example.test" },
-        ],
-        invites: [{ id: "invite-1", name: "Pat", email: "pat@example.test", status: "pending", link: `http://127.0.0.1:5178/barn-watch/invite/inviteTok1` }],
-      });
+      return json([
+        {
+          id: "44444444-4444-4444-8444-444444444441",
+          name: "Sam Watcher",
+          email: "sam@example.test",
+          phone: null,
+          inviteUrl: `http://127.0.0.1:5178/barn-watch/invite/inviteTokSam`,
+          createdAt: "2027-01-01T03:00:00.000Z",
+          acceptedAt: "2027-01-01T03:10:00.000Z",
+          acceptedUserId: viewerSam,
+          livePath: `/barn-watch/${stable}`,
+        },
+        {
+          id: "44444444-4444-4444-8444-444444444442",
+          name: "Riley Night",
+          email: "riley@example.test",
+          phone: null,
+          inviteUrl: `http://127.0.0.1:5178/barn-watch/invite/inviteTokRiley`,
+          createdAt: "2027-01-01T03:00:00.000Z",
+          acceptedAt: "2027-01-01T03:10:00.000Z",
+          acceptedUserId: viewerRiley,
+          livePath: `/barn-watch/${stable}`,
+        },
+        {
+          id: "44444444-4444-4444-8444-444444444443",
+          name: "Pat",
+          email: "pat@example.test",
+          phone: null,
+          inviteUrl: `http://127.0.0.1:5178/barn-watch/invite/inviteTok1`,
+          createdAt: "2027-01-01T03:00:00.000Z",
+          acceptedAt: null,
+          acceptedUserId: null,
+          livePath: `/barn-watch/${stable}`,
+        },
+      ]);
     }
     if (path === `/api/barns/${stable}/watch-invites` && route.request().method() === "POST") {
       return json({
-        id: "invite-2",
-        link: `http://127.0.0.1:5178/barn-watch/invite/inviteTok2`,
-        sent: { email: false, sms: false },
-      });
+        id: "44444444-4444-4444-8444-444444444444",
+        email: "new@example.test",
+        phone: null,
+        name: null,
+        inviteUrl: `http://127.0.0.1:5178/barn-watch/invite/inviteTok2`,
+        createdAt: "2027-01-01T03:20:00.000Z",
+        acceptedAt: null,
+        acceptedUserId: null,
+        livePath: `/barn-watch/${stable}`,
+        delivered: false,
+        emailSent: false,
+        smsSent: false,
+        copyableLink: `http://127.0.0.1:5178/barn-watch/invite/inviteTok2`,
+      }, 201);
     }
     if (path.startsWith(`/api/barns/${stable}/watch-invites/`) && route.request().method() === "DELETE") {
       return json({ ok: true });
@@ -91,37 +133,37 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     if (path === `/api/barns/${stable}/watch-oncall`) {
       if (route.request().method() === "PUT") return json(route.request().postDataJSON());
-      return json({ userIds: ["viewer-1", "viewer-2"] });
+      return json({ userIds: [viewerSam, viewerRiley] });
     }
     if (path === `/api/barns/${stable}/watch-events`) {
-      return json({
-        events: opts.alarm || opts.history
-          ? [{
-              id: "event-1",
-              cameraId,
-              message: "Mare is foaling in the foaling stall",
-              cameraName: "Foaling stall",
-              acknowledged: false,
-              clipUrl: `/api/barns/${stable}/cameras/${cameraId}/clip.mp4`,
-              snapshotUrl: `/api/barns/${stable}/cameras/${cameraId}/snapshot.jpg`,
-            }]
-          : [],
-      });
+      const activeOnly = url.searchParams.get("active") === "1";
+      const rows = opts.alarm || opts.history
+        ? [{
+            id: "event-1",
+            cameraId,
+            cameraName: "Foaling stall",
+            type: "foaling",
+            severity: "high",
+            createdAt: "2027-01-01T08:00:00.000Z",
+          }]
+        : [];
+      return json(activeOnly ? rows.filter((row) => !("acknowledgedBy" in row)) : rows);
     }
     if (path === `/api/barns/${stable}/watch-events/event-1/feedback` && route.request().method() === "POST") {
-      return json({ ok: true });
+      const body = route.request().postDataJSON() as { label?: string };
+      return json({ eventId: "event-1", label: body.label ?? "real", note: null, threshold: 0.7, cameraId });
     }
     if (path === `/api/barns/${stable}/watch-devices/pairing-code` && route.request().method() === "POST") {
       setup.paired = true;
-      return json({ code: "AB12CD", expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() });
+      return json({ code: "AB12CD", expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() });
     }
     if (path === `/api/barns/${stable}/watch-devices`) {
-      return json({ devices: [{ id: "box-1", name: "Barn box", status: setup.paired ? "online" : "offline" }] });
+      return json(setup.paired ? [{ id: "box-1", name: "Barn box", hwInfo: {}, pairedAt: "2027-01-01T03:00:00.000Z", lastSeenAt: "2027-01-01T03:01:00.000Z", online: true }] : []);
     }
     if (path === `/api/barns/${stable}/discovered-cameras`) {
-      return json({ cameras: setup.added ? [] : [{ id: "disc-1", name: "New stall cam", needsCredentials: true }] });
+      return json(setup.added ? [] : [{ id: "55555555-5555-4555-8555-555555555555", ip: "10.0.0.8", mac: "aa:bb:cc:dd:ee:ff", model: "New stall cam", manufacturer: "Reolink", rtspOk: true, onvifOk: true, needsCredentials: true, added: false, addedCameraId: null, seenAt: "2027-01-01T03:00:00.000Z" }]);
     }
-    if (path === `/api/barns/${stable}/discovered-cameras/disc-1/add` && route.request().method() === "POST") {
+    if (path === `/api/barns/${stable}/discovered-cameras/55555555-5555-4555-8555-555555555555/add` && route.request().method() === "POST") {
       setup.added = true;
       return json({ ok: true });
     }
@@ -131,29 +173,36 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       return json({
         mode: monitoringMatch[1] === cameraId ? "foaling" : "watch",
         sensitivity: "med",
-        schedule: { always: true, windows: [] },
+        threshold: 0.65,
+        timezone: "America/Denver",
+        schedule: "always",
         zones: [],
         recipients: null,
       });
     }
     if (path === `/api/barns/${stable}/watch-events/event-1/ack` && route.request().method() === "POST") {
-      return json({ id: "event-1", message: "Mare is foaling in the foaling stall", acknowledged: true, acknowledgedBy: { name: "Ada Owner" } });
+      return json({ acknowledged: true, eventId: "event-1", via: "app", already: false });
     }
     if (path.startsWith("/api/public/barn-watch/invites/")) {
-      return json({ valid: true, barnId: stable, barnName: "Supreme Q Racing", cameraId });
+      return json({ barnName: "Supreme Q Racing", inviterName: "Ada Owner", status: "pending" });
     }
-    if (path.startsWith("/api/barn-watch/invites/") && path.endsWith("/accept")) {
-      return json({ valid: true, barnId: stable, barnName: "Supreme Q Racing", cameraId });
+    if (path.startsWith("/api/barns/watch-invites/") && path.endsWith("/accept")) {
+      return json({ barnId: stable, livePath: `/barn-watch/${stable}`, access: "viewer" });
     }
     const tokenMatch = path.match(new RegExp(`^/api/barns/${stable}/cameras/([^/]+)/token$`));
     if (tokenMatch) {
       const token = `tok-${tokens.length + 1}`;
       tokens.push(token);
-      return json({ token, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() });
+      const id = tokenMatch[1] ?? cameraId;
+      return json({
+        token,
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+        playbackPath: `/api/barns/${stable}/cameras/${id}/hls/index.m3u8?t=${token}`,
+      });
     }
     const hlsMatch = path.match(new RegExp(`^/api/barns/${stable}/cameras/([^/]+)/hls/`));
     if (hlsMatch) {
-      hlsHits.push({ id: hlsMatch[1] ?? "", quality: url.searchParams.get("q") ?? "", path });
+      hlsHits.push({ id: hlsMatch[1] ?? "", quality: path.includes("/hls/main/") ? "main" : "sub", path });
       if (opts.hlsStatus && opts.hlsStatus !== 200) return route.fulfill({ status: opts.hlsStatus, body: "bad gateway" });
       const name = path.split("/").pop() || "index.m3u8";
       const file = join(fixtureDir, name);
@@ -282,7 +331,7 @@ for (const width of [390, 1440] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await mockBarnWatch(page, { alarm: true });
     await page.goto("/workspace/barn-watch");
-    await expect(page.getByRole("heading", { name: "Mare is foaling in the foaling stall" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Foaling alarm in Foaling stall" })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-alarm-${width}.png`, fullPage: true });
     await page.getByRole("button", { name: "I've got it" }).click();
@@ -296,7 +345,7 @@ for (const width of [390, 1440] as const) {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/auth/session" || path === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "signed out" } });
       if (path.startsWith("/api/public/barn-watch/invites/")) {
-        return route.fulfill({ json: { valid: true, barnId: stable, barnName: "Supreme Q Racing" } });
+        return route.fulfill({ json: { barnName: "Supreme Q Racing", inviterName: "Ada Owner", status: "pending" } });
       }
       return route.fulfill({ json: {} });
     });
@@ -332,7 +381,7 @@ for (const width of [390, 1440] as const) {
     await page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" }).click();
     await expect(page.getByTestId("barn-watch-fullscreen")).toBeVisible();
     await expect(page.getByTestId("barn-watch-player")).toBeVisible();
-    await expect.poll(() => mock.hlsHits.some((hit) => hit.quality === "main")).toBeTruthy();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.quality === "sub")).toBeTruthy();
     await page.getByRole("button", { name: "Next camera" }).click();
     await expect(page.getByTestId("barn-watch-fullscreen").getByRole("heading", { name: "Stall 2" }).first()).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-full-${width}.png` });
@@ -340,8 +389,7 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByTestId("barn-watch-grid")).toBeVisible();
 
     await page.getByRole("button", { name: "Thumbnails" }).click();
-    await expect(page.locator(".bw-tile-shot").first()).toBeVisible();
-    await expect.poll(() => mock.snapshots.length).toBeGreaterThan(0);
+    await expect(page.locator(".bw-tile .bw-preview").filter({ hasText: "No snapshot" }).first()).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-thumbs-${width}.png`, fullPage: true });
   });
 }
@@ -398,6 +446,7 @@ for (const width of [390, 1440] as const) {
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Get code" }).click();
     await expect(page.getByTestId("barn-watch-pair-code")).toHaveText("AB12CD");
+    await expect(page.getByText(/Code expires in \d+:\d{2}/)).toBeVisible();
     await expect(page.getByText("Barn box online")).toBeVisible({ timeout: 10_000 });
     await page.screenshot({ path: `${ART}/barn-watch-setup-pair-${width}.png` });
     await page.getByRole("button", { name: "Next" }).click();
@@ -489,5 +538,5 @@ test("signed-in invite continues to the Barn Watch live view", async ({ page }) 
   await mockBarnWatch(page);
   await page.goto("/barn-watch/invite/inviteTok1");
   await expect(page.getByRole("heading", { name: "Barn Watch" })).toBeVisible({ timeout: 20_000 });
-  await expect(page).toHaveURL(/\/workspace\/barn-watch/);
+  await expect(page).toHaveURL(new RegExp(`/workspace/barn-watch\\?barn=${stable}`));
 });

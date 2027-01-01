@@ -11,7 +11,6 @@ import {
   reconnectDelayMs,
   shouldGiveUpReconnect,
   tokenRefreshDelayMs,
-  withStreamQuality,
 } from "./playback";
 import type { BarnCamera, StreamQuality } from "./types";
 
@@ -66,10 +65,10 @@ export default function CameraPlayer({
     let stopped = false;
     tokenRef.current = "";
 
-    const playlistUrl = (token: string) => {
-      const path = hlsPlaylistPath(barnId, camera.id, camera.playbackPath);
-      const withQuality = withStreamQuality(`${API_BASE}${path}`, quality, window.location.origin);
-      return attachPlaybackToken(withQuality, token, window.location.origin);
+    const playlistUrl = (token: string, tokenPath = "") => {
+      const given = quality === "main" ? camera.mainPlaybackPath : camera.playbackPath || tokenPath;
+      const path = hlsPlaylistPath(barnId, camera.id, given, quality === "main" && camera.hasMain ? "main" : "sub");
+      return attachPlaybackToken(`${API_BASE}${path}`, token, window.location.origin);
     };
 
     const showOffline = () => {
@@ -103,7 +102,7 @@ export default function CameraPlayer({
         if (stopped) return;
         tokenRef.current = next.token;
         armRefresh(next.expiresAt);
-        const url = playlistUrl(next.token);
+        const url = playlistUrl(next.token, next.playbackPath);
         if (hls) hls.loadSource(url);
         else if (element.canPlayType("application/vnd.apple.mpegurl")) {
           element.src = url;
@@ -133,7 +132,7 @@ export default function CameraPlayer({
       if (stopped) return;
       tokenRef.current = issued.token;
       armRefresh(issued.expiresAt);
-      const url = playlistUrl(issued.token);
+      const url = playlistUrl(issued.token, issued.playbackPath);
 
       if (element.canPlayType("application/vnd.apple.mpegurl")) {
         element.addEventListener("error", onNativeError);
@@ -189,7 +188,7 @@ export default function CameraPlayer({
       element.removeAttribute("src");
       element.load();
     };
-  }, [active, attempt, barnId, camera.id, camera.playbackPath, camera.status, quality]);
+  }, [active, attempt, barnId, camera.hasMain, camera.id, camera.mainPlaybackPath, camera.playbackPath, camera.status, quality]);
 
   const unmute = () => {
     const element = video.current;

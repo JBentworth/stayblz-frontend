@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api";
 import { listWatchEvents, sendWatchFeedback } from "./api";
 import WatchSheet from "./WatchSheet";
-import type { BarnCamera, WatchEvent } from "./types";
+import type { BarnCamera, WatchEvent, WatchFeedback } from "./types";
 
 export default function AlertHistory({
   barnId,
@@ -31,10 +31,10 @@ export default function AlertHistory({
     return () => controller.abort();
   }, [barnId, camera.id, camera.name]);
 
-  const mark = async (event: WatchEvent, label: "real" | "false_alarm") => {
+  const mark = async (event: WatchEvent, label: Exclude<WatchFeedback, "">) => {
     try {
-      await sendWatchFeedback(barnId, event.id, label);
-      setEvents((rows) => rows.map((row) => (row.id === event.id ? { ...row, feedback: label } : row)));
+      const saved = await sendWatchFeedback(barnId, event.id, label);
+      setEvents((rows) => rows.map((row) => (row.id === event.id ? { ...row, feedback: saved?.label ?? label } : row)));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Feedback could not be saved.");
     }
@@ -59,7 +59,11 @@ export default function AlertHistory({
               </a>
             ) : null}
             <strong>{event.message}</strong>
-            {event.feedback ? <span className="bw-muted">{event.feedback === "real" ? "Marked real" : "Marked false alarm"}</span> : null}
+            {event.feedback ? (
+              <span className="bw-muted">
+                {event.feedback === "real" ? "Marked real" : event.feedback === "missed" ? "Marked missed" : "Marked false alarm"}
+              </span>
+            ) : null}
             {canTrain && !event.feedback ? (
               <div className="bw-actions">
                 <button type="button" className="bw-btn" onClick={() => void mark(event, "real")}>
@@ -67,6 +71,9 @@ export default function AlertHistory({
                 </button>
                 <button type="button" className="bw-btn-quiet" onClick={() => void mark(event, "false_alarm")}>
                   False alarm
+                </button>
+                <button type="button" className="bw-btn-quiet" onClick={() => void mark(event, "missed")}>
+                  Missed
                 </button>
               </div>
             ) : null}

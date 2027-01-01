@@ -3,14 +3,19 @@ export type CameraStatus = "live" | "offline" | "test";
 export type BarnCamera = {
   id: string;
   name: string;
+  hasMain: boolean;
+  hasSnapshot: boolean;
   status: CameraStatus;
   isTest: boolean;
   playbackPath: string;
+  mainPlaybackPath: string;
+  snapshotPath: string;
 };
 
 export type CameraToken = {
   token: string;
   expiresAt: string;
+  playbackPath: string;
 };
 
 export type CameraBadge = "LIVE" | "Offline" | "TEST FEED";
@@ -22,6 +27,7 @@ export type WatchInvite = {
   phone: string;
   status: string;
   link: string;
+  acceptedUserId: string;
 };
 
 export type WatchViewer = {
@@ -53,36 +59,43 @@ export type WatchOnCall = {
   userIds: string[];
 };
 
+export type WatchFeedback = "" | "real" | "false_alarm" | "missed";
+
 export type WatchEvent = {
   id: string;
   message: string;
   cameraId: string;
   cameraName: string;
+  type: string;
+  severity: string;
+  createdAt: string;
   acknowledged: boolean;
   acknowledgedBy: string;
   clipUrl: string;
   snapshotUrl: string;
-  feedback: "" | "real" | "false_alarm";
+  feedback: WatchFeedback;
 };
 
 export type MonitorMode = "watch" | "foaling" | "security" | "vet_alert";
 export type MonitorSensitivity = "low" | "med" | "high";
 
 export type MonitorWindow = {
-  days: number[];
+  weekday: number;
   start: string;
   end: string;
 };
 
 export type MonitorZone = {
-  type: "include" | "exclude";
-  points: [number, number][];
+  include: boolean;
+  points: { x: number; y: number }[];
 };
 
 export type CameraMonitoring = {
   mode: MonitorMode;
   sensitivity: MonitorSensitivity;
-  schedule: { always: boolean; windows: MonitorWindow[] };
+  threshold: number;
+  timezone: string;
+  schedule: "always" | { windows: MonitorWindow[] };
   zones: MonitorZone[];
   recipients: string[] | null;
 };
@@ -94,7 +107,15 @@ export type WatchInvitePreview = {
   valid: boolean;
   barnId: string;
   barnName: string;
+  inviterName: string;
+  status: string;
   cameraId: string;
+};
+
+export type WatchInviteAccepted = {
+  barnId: string;
+  livePath: string;
+  access: string;
 };
 
 export type PairingCode = {
@@ -105,11 +126,22 @@ export type PairingCode = {
 export type WatchDevice = {
   id: string;
   name: string;
-  status: "online" | "offline";
+  hwInfo: Record<string, unknown>;
+  pairedAt: string;
+  lastSeenAt: string;
+  online: boolean;
 };
 
 export type DiscoveredCamera = {
   id: string;
   name: string;
   needsCredentials: boolean;
+};
+
+export type WatchFeedbackResult = {
+  eventId: string;
+  label: Exclude<WatchFeedback, "">;
+  note: string;
+  threshold: number;
+  cameraId: string;
 };

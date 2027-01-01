@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../api";
+import { useFeatures } from "../features/flags";
 import { getWatchAlerts, saveWatchAlerts } from "./api";
 import type { WatchAlerts } from "./types";
 
 const EMPTY: WatchAlerts = { inApp: true, sms: false, email: false, call: false };
 
 export default function WatchAlertsPanel({ barnId }: { barnId: string }) {
+  const flags = useFeatures();
   const [alerts, setAlerts] = useState<WatchAlerts>(EMPTY);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -56,7 +58,9 @@ export default function WatchAlertsPanel({ barnId }: { barnId: string }) {
             ["email", "Email"],
             ["call", "Phone call"],
           ] as const
-        ).map(([key, label]) => (
+        )
+          .filter(([key]) => key !== "call" || flags.barnWatchCalls)
+          .map(([key, label]) => (
           <label key={key} className="bw-toggle">
             <input type="checkbox" checked={alerts[key]} disabled={saving} onChange={() => void toggle(key)} />
             {label}

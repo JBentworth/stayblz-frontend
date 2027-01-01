@@ -14,7 +14,9 @@ export default function BarnWatchInvite() {
   const navigate = useNavigate();
   const tokenOk = TOKEN.test(token);
   const back = `/barn-watch/invite/${token}`;
-  const [preview, setPreview] = useState<WatchInvitePreview | null>(tokenOk ? null : { valid: false, barnId: "", barnName: "", cameraId: "" });
+  const [preview, setPreview] = useState<WatchInvitePreview | null>(
+    tokenOk ? null : { valid: false, barnId: "", barnName: "", inviterName: "", status: "expired", cameraId: "" },
+  );
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function BarnWatchInvite() {
         if (!controller.signal.aborted) setPreview(next);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setPreview({ valid: true, barnId: "", barnName: "this barn", cameraId: "" });
+        if (!controller.signal.aborted) setPreview({ valid: true, barnId: "", barnName: "this barn", inviterName: "", status: "pending", cameraId: "" });
       });
     return () => controller.abort();
   }, [token, tokenOk]);
@@ -44,9 +46,8 @@ export default function BarnWatchInvite() {
     void acceptWatchInvite(token)
       .then((accepted) => {
         if (gone) return;
-        const barnId = accepted.barnId || preview.barnId;
-        const cameraId = accepted.cameraId || preview.cameraId;
-        navigate(barnWatchLivePath(barnId, cameraId), { replace: true });
+        const livePath = accepted.livePath || barnWatchLivePath(accepted.barnId || preview.barnId);
+        navigate(livePath, { replace: true });
       })
       .catch((caught) => {
         if (!gone) setError(caught instanceof Error ? caught.message : "This invite couldn't be opened.");
