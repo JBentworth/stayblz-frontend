@@ -15,12 +15,12 @@ function cameraRow(id: string, name: string) {
   return {
     id,
     name,
-    hasMain: false,
+    hasMain: true,
     hasSnapshot: false,
     status: "test" as const,
     isTest: true,
     playbackPath: `/api/barns/${stable}/cameras/${id}/hls/index.m3u8`,
-    mainPlaybackPath: null,
+    mainPlaybackPath: `/api/barns/${stable}/cameras/${id}/hls/main/index.m3u8`,
     snapshotPath: null,
   };
 }
@@ -265,8 +265,8 @@ for (const width of [390, 1440] as const) {
     await page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" }).click();
     const player = page.getByTestId("barn-watch-player");
     await expect(player).toBeVisible();
-    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/hls/index.m3u8"))).toBeTruthy();
-    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/hls/stream.m3u8"))).toBeTruthy();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/index.m3u8"))).toBeTruthy();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/hls/stream.m3u8") || hit.path.endsWith("/hls/main/stream.m3u8"))).toBeTruthy();
     expect(mock.hlsHits.every((hit) => hit.path.startsWith(`/api/barns/${stable}/cameras/`))).toBeTruthy();
     await expect(page.getByTestId("barn-watch-fullscreen").locator(".bw-badge", { hasText: "TEST FEED" })).toBeVisible();
     await expect(player).toHaveJSProperty("muted", true);
@@ -280,7 +280,7 @@ for (const width of [390, 1440] as const) {
     await page.goto(`/workspace/barn-watch/${cameraId}`);
     const player = page.getByTestId("barn-watch-player");
     await expect(player).toBeVisible({ timeout: 20_000 });
-    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/hls/index.m3u8"))).toBeTruthy();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/index.m3u8"))).toBeTruthy();
     await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/init.mp4") || hit.path.endsWith(".m4s"))).toBeTruthy();
     expect(mock.hlsHits.every((hit) => hit.search.includes("t="))).toBeTruthy();
     await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.2);
@@ -407,13 +407,14 @@ for (const width of [390, 1440] as const) {
     expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThanOrEqual(4);
     expect(await page.locator(".bw-tile").count()).toBeLessThan(rows.length);
     expect(mock.hlsHits.some((hit) => hit.quality === "sub")).toBeTruthy();
+    expect(mock.hlsHits.every((hit) => hit.quality === "sub")).toBeTruthy();
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${ART}/barn-watch-grid-${width}.png`, fullPage: true });
 
     await page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" }).click();
     await expect(page.getByTestId("barn-watch-fullscreen")).toBeVisible();
     await expect(page.getByTestId("barn-watch-player")).toBeVisible();
-    await expect.poll(() => mock.hlsHits.some((hit) => hit.quality === "sub")).toBeTruthy();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.quality === "main")).toBeTruthy();
     await page.getByRole("button", { name: "Next camera" }).click();
     await expect(page.getByTestId("barn-watch-fullscreen").getByRole("heading", { name: "Stall 2" }).first()).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-full-${width}.png` });

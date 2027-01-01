@@ -26,7 +26,12 @@ import {
 import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import { kitForCameraCount } from "../src/barn-watch/kit.ts";
-import { hlsAuthConfig, hlsFatalNetworkRecovery } from "../src/barn-watch/hlsLoader.ts";
+import {
+  bufferedAheadSeconds,
+  hlsAuthConfig,
+  hlsFatalNetworkRecovery,
+  hlsLivePlaybackConfig,
+} from "../src/barn-watch/hlsLoader.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
   const cameras = camerasFrom([
@@ -182,6 +187,17 @@ test("hls fetchSetup rewrites playlist requests against a relative production pl
   assert.equal(request.url, "https://stayblz.test/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok-2");
   assert.equal(context.url, request.url);
   assert.equal(request.credentials, "include");
+});
+
+test("Barn Watch live HLS stays a few seconds behind the edge", () => {
+  const config = hlsLivePlaybackConfig();
+  assert.equal(config.lowLatencyMode, false);
+  assert.equal(config.liveSyncDuration, 3);
+  assert.equal("liveSyncDurationCount" in config, false);
+  assert.equal(config.maxLiveSyncPlaybackRate, 1.1);
+  assert.equal(config.backBufferLength, 10);
+  assert.equal(bufferedAheadSeconds({ length: 0, end: () => 0 }, 0), 0);
+  assert.equal(bufferedAheadSeconds({ length: 1, end: () => 2.4 }, 0.9), 1.5);
 });
 
 test("fatal manifest network errors reload the playlist instead of startLoad", () => {

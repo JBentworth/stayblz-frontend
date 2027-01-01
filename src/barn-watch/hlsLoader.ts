@@ -31,6 +31,26 @@ export function hlsFatalNetworkRecovery(details: string, hasResponse: boolean): 
   return "start-load";
 }
 
+/** Live Barn Watch playback. go2rtc is regular HLS, not LL-HLS, and Starlink needs a few seconds of cushion. */
+export const BARN_WATCH_STARTUP_BUFFER_S = 1.5;
+export const BARN_WATCH_STARTUP_WAIT_MS = 2500;
+
+export function hlsLivePlaybackConfig() {
+  return {
+    enableWorker: false,
+    lowLatencyMode: false,
+    liveSyncDuration: 3,
+    maxLiveSyncPlaybackRate: 1.1,
+    backBufferLength: 10,
+    maxBufferLength: 12,
+  };
+}
+
+export function bufferedAheadSeconds(buffered: { length: number; end: (index: number) => number }, currentTime: number): number {
+  if (!buffered.length) return 0;
+  return Math.max(0, buffered.end(buffered.length - 1) - currentTime);
+}
+
 /** Keep the playback token on every playlist and segment request. Relative variants resolve against the master playlist. */
 export function hlsAuthConfig(getToken: () => string, origin: string, getPlaylistUrl: () => string) {
   return {
