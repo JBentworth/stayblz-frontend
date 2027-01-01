@@ -55,7 +55,7 @@ const metres = (figure: string) => Number(figure.replace(/,/g, ""));
  * too: "1000-1200m" → "5f–6f", "Sprint (<1200m)" → "Sprint (<6f)". Anything else (furlongs already, typed text) as it is.
  */
 export function usDistance(text: string | null | undefined): string {
-  const t = (text ?? "").trim();
+  const t = (typeof text === "string" ? text : text == null ? "" : String(text)).trim();
   const whole = new RegExp(`^(?:\\d+½?f\\s*\\()?\\s*${FIGURE}${UNIT}\\s*\\)?$`, "i").exec(t);
   if (whole) return fromMetres(metres(whole[1])) || t;
   return t

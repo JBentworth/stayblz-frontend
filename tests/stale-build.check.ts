@@ -262,7 +262,8 @@ test("stale chunk errors match browser and Vite module-load failures", () => {
     isStaleBuildError(new Error('Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of "text/html".')),
     true,
   );
-  assert.equal(isStaleBuildError(new Error("Cannot read properties of undefined (reading 'default')")), false);
+  assert.equal(isStaleBuildError(new Error("Cannot read properties of undefined (reading 'default')")), true);
+  assert.equal(isStaleBuildError(new Error("Minified React error #306; visit https://reactjs.org/docs/error-decoder.html?invariant=306")), true);
   assert.equal(isStaleBuildError(new Error("network down")), false);
 });
 
