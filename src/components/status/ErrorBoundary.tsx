@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import StatusPage, { type StatusKind } from "./StatusPage";
 import { hideAppUpdateNotice } from "../../appUpdate";
-import { isStaleBuildError, reloadAppForUpdate } from "../../staleBuild";
+import { isStaleBuildError, reloadAppForUpdate, reloadForUpdate } from "../../staleBuild";
 
 interface Props {
   children: ReactNode;
@@ -31,7 +31,15 @@ export default class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     // Only the developer console sees details. The outdated screen is the recovery path (SB-036 / SB-055).
     console.error("Stayblz page error", error, info.componentStack);
-    if (isStaleBuildError(error)) hideAppUpdateNotice();
+    if (isStaleBuildError(error)) {
+      hideAppUpdateNotice();
+      // One automatic reload fetches the current page file after a release or a dropped first download.
+      reloadForUpdate();
+      return;
+    }
+    // The first draw of a signed-in page can fail while the shell is still settling.
+    // Draw it once more before showing the error page. A second failure stays on that page.
+    if (this.state.tries === 0) this.setState({ failed: null, tries: 1 });
   }
 
   /**

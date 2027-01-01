@@ -21,7 +21,7 @@ export function onPushPrompt(hear: (request: PushPromptRequest) => void) {
 /** Stored or registered horse name, with no title-casing. Empty when nothing was stored. */
 export function sheetHorseName(...candidates: Array<string | null | undefined>): string {
   for (const value of candidates) {
-    const name = (value ?? "").trim();
+    const name = typeof value === "string" ? value.trim() : "";
     if (name) return name;
   }
   return "";

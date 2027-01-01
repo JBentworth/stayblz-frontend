@@ -26,7 +26,9 @@ type UpdateWatchTest = {
 
 export function isStaleBuildError(error: unknown): boolean {
   const text = String((error as { message?: unknown } | null)?.message ?? error ?? "");
-  return /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|Loading (CSS )?chunk [\w-]+ failed|ChunkLoadError|Failed to load module script|Expected a JavaScript(?:-or-Wasm)? module script/i.test(
+  // A missing page file sometimes resolves to an empty module. React then throws
+  // "reading 'default'" or minified error #306 instead of the browser's chunk message.
+  return /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|Loading (CSS )?chunk [\w-]+ failed|ChunkLoadError|Failed to load module script|Expected a JavaScript(?:-or-Wasm)? module script|reading 'default'|Minified React error #306|Element type is invalid/i.test(
     text,
   );
 }
