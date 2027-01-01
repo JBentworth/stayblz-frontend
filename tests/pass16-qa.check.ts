@@ -10,7 +10,7 @@ import type { HorseNomination, ScheduleItem } from "../src/nominations/api";
 import type { InventoryItem, TrackedHorse } from "../src/types";
 
 test("placeholder horse names use the dam and foal year", () => {
-  assert.equal(displayHorseName("Pending", { damName: "Monicas Favorite", foalYear: 2026 }), "Monicas Favorite 2026 foal");
+  assert.equal(displayHorseName("Pending", { damName: "Monicas Favorite", foalYear: 2026 }), "Name pending · Unregistered · Monicas Favorite · 2026");
   assert.equal(displayHorseName("B Grateful"), "B Grateful");
 });
 

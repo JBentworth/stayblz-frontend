@@ -81,10 +81,11 @@ test("alert settings shows category toggles, quiet hours, and the SMS opt-in", a
   await page.goto("/settings/notifications");
   await expect(page).toHaveURL(/\/account\/notifications/);
   await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText("Live racing")).toBeVisible();
+  await expect(page.getByText("Horses about to run")).toBeVisible();
+  await expect(page.getByText("Horses you follow", { exact: true })).toBeVisible();
   await expect(page.getByText("Your week on Stayblz")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Text message" })).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: "Live racing" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("switch", { name: "Horses about to run" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("switch", { name: "Email" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("switch", { name: "Push" })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
