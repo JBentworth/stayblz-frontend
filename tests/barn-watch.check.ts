@@ -52,6 +52,8 @@ import {
   alertGroupLabel,
   alarmsBarLabel,
   groupActiveAlerts,
+  alertControlErrorMessage,
+  duringCleaningPause,
 } from "../src/barn-watch/alertCopy.ts";
 import { alertActionFrom, cameraPauseFrom, clearAllFrom } from "../src/barn-watch/api.ts";
 import { fmtTime } from "../src/appTime.ts";
@@ -255,7 +257,19 @@ test("alert labels, critical hiding, rollup, quiet reasons, and action copy", ()
   assert.equal(eventTypeLabel("down_long"), "Down a long time");
   assert.equal(eventTypeLabel("foal_watch_offline"), "Camera stopped watching");
   assert.equal(eventTypeLabel("no_video"), "Camera stopped watching");
+  assert.equal(eventTypeLabel("horse_not_visible"), "Horse not in view");
+  assert.equal(eventHeading({ type: "horse_not_visible", cameraName: "Stall 1" }), "Horse not in view · Stall 1");
+  assert.equal(eventHeading({ type: "horse_not_visible", cameraName: "Stall 1" }).toLowerCase().includes("down"), false);
+  assert.equal(eventHeading({ type: "horse_not_visible", cameraName: "Stall 1" }).toLowerCase().includes("lying"), false);
+  assert.equal(isCriticalAlert({ type: "horse_not_visible", severity: "info" }), false);
   assert.equal(eventHeading({ type: "restless", cameraName: "Stall 1" }), "Restless · Stall 1");
+  assert.equal(
+    eventHeading({ type: "down_long", cameraName: "Stall 2", title: "Stall 2: down_long during cleaning pause" }),
+    "Down a long time · Stall 2 · during cleaning pause",
+  );
+  assert.equal(duringCleaningPause({ title: "Stall 2: down_long during cleaning pause" }), true);
+  assert.equal(alertControlErrorMessage("barn_watch_pause_invalid", "x"), "Pause minutes must be 15, 30, or 60.");
+  assert.equal(alertControlErrorMessage("barn_watch_alert_action_invalid", "x"), "Choose cleaning, normal, or real.");
   assert.equal(isCriticalAlert({ type: "restless", severity: "warning" }), false);
   assert.equal(isCriticalAlert({ type: "down_long", severity: "warning" }), true);
   assert.equal(isCriticalAlert({ type: "no_video", severity: "warning" }), true);
@@ -297,6 +311,39 @@ test("alert labels, critical hiding, rollup, quiet reasons, and action copy", ()
   assert.equal(cameraPauseFrom({}), null);
   assert.equal(alertActionFrom({ eventId: "e1", action: "real", acknowledged: true })?.action, "real");
   assert.deepEqual(clearAllFrom({ cleared: ["a"], skippedCritical: ["b"], cameraId: null }), { cleared: ["a"], skippedCritical: ["b"], cameraId: null });
+});
+
+test("alert control client matches backend #628 paths, bodies, and 400 codes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const api = readFileSync(new URL("../src/barn-watch/api.ts", import.meta.url), "utf8");
+  assert.match(api, /\/api\/barn-watch\/\$\{encodeURIComponent\(barnId\)\}\/alerts\/\$\{encodeURIComponent\(eventId\)\}\/action/);
+  assert.match(api, /pauseMinutes: pauseMinutes \?\? 30/);
+  assert.match(api, /\/api\/barn-watch\/\$\{encodeURIComponent\(barnId\)\}\/alerts\/clear-all/);
+  assert.match(api, /cameraId \? \{ cameraId \} : \{\}/);
+  assert.match(api, /\/cameras\/\$\{encodeURIComponent\(cameraId\)\}\/pause/);
+  assert.match(api, /\{ minutes \}/);
+  const parsed = watchEventsFrom([{
+    id: "e9",
+    cameraId: "c1",
+    cameraName: "Stall 2",
+    type: "down_long",
+    severity: "critical",
+    title: "Stall 2: down_long during cleaning pause",
+    action: "cleaning",
+    actionBy: "user-1",
+    actionAt: "2027-01-01T20:10:00.000Z",
+    suppressedReason: null,
+    rollupCount: 1,
+    rollupSince: null,
+    rollupParentId: null,
+    rollupLabel: null,
+  }])[0];
+  assert.equal(parsed?.action, "cleaning");
+  assert.equal(parsed?.actionBy, "user-1");
+  assert.equal(parsed?.title, "Stall 2: down_long during cleaning pause");
+  const quiet = watchEventsFrom([{ id: "e10", type: "restless", suppressedReason: "quieted", rollupCount: 2, rollupSince: "2027-01-01T20:05:00.000Z", rollupParentId: "e9", rollupLabel: "x 2 since 1:05 PM" }])[0];
+  assert.equal(quiet?.suppressedReason, "quieted");
+  assert.equal(quiet?.rollupParentId, "e9");
 });
 
 test("alert control UI hides new buttons on a 404 and keeps I've got it", async () => {

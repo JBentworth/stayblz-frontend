@@ -5,9 +5,11 @@ import AlertActionButtons from "./AlertActionButtons";
 import { ackWatchEvent, clearWatchAlerts, listWatchEvents, sendAlertAction } from "./api";
 import {
   actionFeedback,
+  alertControlErrorMessage,
   alertGroupLabel,
   alarmsBarLabel,
   clearAllCopy,
+  duringCleaningPause,
   eventHeading,
   eventTypeLabel,
   groupActiveAlerts,
@@ -75,7 +77,7 @@ export default function ActiveAlertBanner({
       for (const event of rows) await ackWatchEvent(barnId, event.id);
       markAcked(new Set(rows.map((row) => row.id)));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "The alarm could not be acknowledged.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alarm could not be acknowledged.");
     } finally {
       setBusy("");
     }
@@ -111,7 +113,7 @@ export default function ActiveAlertBanner({
       if (last && rows[0]) setFeedback(actionFeedback(action, rows[0], last));
       if (action === "cleaning" && rows[0]?.cameraId) onCameraPause?.(rows[0].cameraId, last?.pausedUntil ?? null, last?.pausedBy ?? null);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "The alert could not be updated.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
     } finally {
       setBusy("");
     }
@@ -125,7 +127,7 @@ export default function ActiveAlertBanner({
       markAcked(new Set(saved.cleared), { action: "clear_all" });
       setFeedback(clearAllCopy(saved.cleared.length, saved.skippedCritical.length));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Alerts could not be cleared.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "Alerts could not be cleared.");
     } finally {
       setBusy("");
     }
@@ -207,7 +209,7 @@ export default function ActiveAlertBanner({
             return (
               <section key={group.key} className="bw-alarm" role="alert" aria-labelledby={`bw-alarm-${group.key}`}>
                 <p className="bw-alarm-kicker">{eventTypeLabel(group.type)}</p>
-                <h2 id={`bw-alarm-${group.key}`}>{label}</h2>
+                <h2 id={`bw-alarm-${group.key}`}>{duringCleaningPause(lead) ? `${label} · during cleaning pause` : label}</h2>
                 {rollupCopy(lead) ? <p className="bw-alarm-rollup">{rollupCopy(lead)}</p> : null}
                 {alertControls ? (
                   <AlertActionButtons

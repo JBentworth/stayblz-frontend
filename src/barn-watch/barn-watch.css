@@ -8,6 +8,15 @@
   padding-bottom: calc(var(--gx-tabbar-space, 86px) + 72px);
 }
 
+@media (max-width: 899px) {
+  .bw-page > .bw-head { order: 1; }
+  .bw-page > .bw-tabs { order: 2; }
+  .bw-page > [role="tabpanel"],
+  .bw-page > .bw-empty,
+  .bw-page > .bw-error { order: 3; }
+  .bw-page > .bw-alerts-stack { order: 4; }
+}
+
 .bw-head h1 {
   margin: 4px 0 6px;
   font-size: clamp(28px, 4vw, 34px);

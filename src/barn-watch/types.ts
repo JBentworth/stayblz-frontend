@@ -70,6 +70,7 @@ export type PauseMinutes = 15 | 30 | 60;
 export type WatchEvent = {
   id: string;
   message: string;
+  title: string;
   cameraId: string;
   cameraName: string;
   type: string;

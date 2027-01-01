@@ -4,7 +4,7 @@ import CameraPlayer from "./CameraPlayer";
 import CameraPauseControl from "./CameraPauseControl";
 import SettingsCog from "./SettingsCog";
 import { resumeCamera } from "./api";
-import { isPauseLive, pauseStripCopy } from "./alertCopy";
+import { alertControlErrorMessage, isPauseLive, pauseStripCopy } from "./alertCopy";
 import { modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
 import { badgeClass, playbackBadge, tileIdleLabel, type PlaybackHealth } from "./recover";
@@ -90,7 +90,7 @@ export default function CameraTile({
       const saved = await resumeCamera(barnId, camera.id);
       onCameraPause(camera.id, saved.pausedUntil, saved.pausedBy);
     } catch (caught) {
-      setResumeError(caught instanceof ApiError ? caught.message : "Alerts could not be resumed.");
+      setResumeError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "Alerts could not be resumed.");
     } finally {
       setResumeBusy(false);
     }

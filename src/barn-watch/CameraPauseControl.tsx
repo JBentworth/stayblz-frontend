@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../api";
 import { pauseCamera } from "./api";
-import { DEFAULT_PAUSE_MINUTES, PAUSE_CHOICES } from "./alertCopy";
+import { DEFAULT_PAUSE_MINUTES, PAUSE_CHOICES, alertControlErrorMessage } from "./alertCopy";
 import type { BarnCamera, PauseMinutes } from "./types";
 
 export default function CameraPauseControl({
@@ -29,7 +29,7 @@ export default function CameraPauseControl({
       onChange(camera.id, saved.pausedUntil, saved.pausedBy);
       setOpen(false);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "The stall could not be paused.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The stall could not be paused.");
     } finally {
       setBusy(false);
     }

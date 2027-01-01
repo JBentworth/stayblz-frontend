@@ -13,6 +13,7 @@ export function eventTypeLabel(type: string): string {
   if (value === "down_long") return "Down a long time";
   if (value === "foal_watch_offline" || value === "no_video" || value === "offline") return "Camera stopped watching";
   if (value === "foaling") return "Foaling";
+  if (value === "horse_not_visible") return "Horse not in view";
   if (!value) return "Alert";
   return value.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 }
@@ -21,9 +22,14 @@ export function eventTypeWord(type: string): string {
   return eventTypeLabel(type).toLowerCase();
 }
 
-export function eventHeading(event: Pick<WatchEvent, "type" | "cameraName">): string {
+export function duringCleaningPause(event: { title?: string; message?: string }): boolean {
+  return `${event.title ?? ""} ${event.message ?? ""}`.toLowerCase().includes("during cleaning pause");
+}
+
+export function eventHeading(event: { type: string; cameraName: string; title?: string; message?: string }): string {
   const label = eventTypeLabel(event.type);
-  return event.cameraName ? `${label} · ${event.cameraName}` : label;
+  const heading = event.cameraName ? `${label} · ${event.cameraName}` : label;
+  return duringCleaningPause(event) ? `${heading} · during cleaning pause` : heading;
 }
 
 export type AlertGroup = {
@@ -66,8 +72,15 @@ export function groupActiveAlerts(events: WatchEvent[]): { critical: WatchEvent[
 export function isCriticalAlert(event: Pick<WatchEvent, "type" | "severity">): boolean {
   const type = event.type.trim().toLowerCase();
   const severity = event.severity.trim().toLowerCase();
+  if (type === "horse_not_visible") return false;
   if (severity === "critical" || severity === "high") return true;
   return CRITICAL_TYPES.has(type);
+}
+
+export function alertControlErrorMessage(code: string | undefined, fallback: string): string {
+  if (code === "barn_watch_pause_invalid") return "Pause minutes must be 15, 30, or 60.";
+  if (code === "barn_watch_alert_action_invalid") return "Choose cleaning, normal, or real.";
+  return fallback;
 }
 
 export function suppressedReasonLabel(reason: WatchSuppressedReason | string): string {

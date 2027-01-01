@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { API_BASE, ApiError } from "../api";
 import AlertActionButtons from "./AlertActionButtons";
 import { clearWatchAlerts, listWatchEvents, listWatchTraining, resetWatchTraining, sendAlertAction, sendWatchFeedback } from "./api";
-import { actionFeedback, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
+import { actionFeedback, alertControlErrorMessage, clearAllCopy, eventHeading, rollupCopy, suppressedReasonLabel } from "./alertCopy";
 import { formatBarnTime, severityLabel } from "./parse";
 import WatchSheet from "./WatchSheet";
 import type { BarnCamera, FalseAlarmReason, PauseMinutes, WatchEvent, WatchFeedback } from "./types";
@@ -91,7 +91,7 @@ export default function AlertHistory({
       setFeedback(actionFeedback(action, event, saved));
       if (action === "cleaning") onCameraPause?.(camera.id, saved.pausedUntil, saved.pausedBy);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "The alert could not be updated.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "The alert could not be updated.");
     } finally {
       setBusy("");
     }
@@ -106,7 +106,7 @@ export default function AlertHistory({
       setEvents((rows) => rows.map((row) => (cleared.has(row.id) ? { ...row, acknowledged: true, action: "clear_all" } : row)));
       setFeedback(clearAllCopy(saved.cleared.length, saved.skippedCritical.length));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Alerts could not be cleared.");
+      setError(caught instanceof ApiError ? alertControlErrorMessage(caught.code, caught.message) : "Alerts could not be cleared.");
     } finally {
       setBusy("");
     }

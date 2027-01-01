@@ -520,6 +520,8 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Cleaning / handling" })).toHaveCount(0);
     await page.screenshot({ path: `${ART}/barn-watch-alarm-${width}.png`, fullPage: true });
+    const alarmBar = page.getByRole("button", { name: "1 alarm" });
+    if ((await alarmBar.getAttribute("aria-expanded")) !== "true") await alarmBar.click();
     await page.getByRole("button", { name: "I've got it" }).click();
     await expect(page.getByRole("button", { name: "1 alarm" })).toHaveCount(0);
     await noHorizontalOverflow(page);
@@ -1134,4 +1136,74 @@ test("off-screen live tiles stay idle and Foaling tiles start within the live ca
   await expect(foalingTile).toHaveAttribute("data-live", "true");
   await page.screenshot({ path: `${ART}/barn-watch-offscreen-390.png`, fullPage: true });
   await noHorizontalOverflow(page);
+});
+
+test("horse not in view and during cleaning pause labels stay distinct from lying down", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, {
+    alertControls: true,
+    camerasBody: controlCameras(),
+    alertEvents: [
+      {
+        id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeee21",
+        cameraId,
+        cameraName: "Stall 1",
+        type: "horse_not_visible",
+        severity: "info",
+        createdAt: "2027-01-01T20:05:00.000Z",
+      },
+      {
+        id: downId,
+        cameraId: stall2,
+        cameraName: "Stall 2",
+        type: "down_long",
+        severity: "critical",
+        title: "Stall 2: down_long during cleaning pause",
+        createdAt: "2027-01-01T20:06:00.000Z",
+      },
+    ],
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByRole("button", { name: "2 alarms" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "2 alarms" }).click();
+  await expect(page.getByRole("heading", { name: "Stall 1 · Horse not in view" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Horse not in view/ })).not.toContainText("Down");
+  await expect(page.getByText(/lying down/i)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Down a long time · Stall 2 · during cleaning pause" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Normal movement for Stall 1" })).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-horse-not-in-view-390.png`, fullPage: true });
+  await noHorizontalOverflow(page);
+});
+
+test("pause and action 400 codes show the backend wording", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page, {
+    alertControls: true,
+    camerasBody: controlCameras(),
+    alertEvents: [{
+      id: restlessId,
+      cameraId,
+      cameraName: "Stall 1",
+      type: "restless",
+      severity: "warning",
+      createdAt: "2027-01-01T20:05:00.000Z",
+    }],
+  });
+  await page.route("**/api/barn-watch/**/pause", async (route) => {
+    if (route.request().method() === "POST") {
+      return route.fulfill({ status: 400, json: { error: "Pause minutes must be 15, 30, or 60.", code: "barn_watch_pause_invalid" } });
+    }
+    return route.fallback();
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByRole("button", { name: "Pause alerts for Stall 1" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Pause alerts for Stall 1" }).click();
+  await page.getByRole("group", { name: "Pause duration for Stall 1" }).getByRole("button", { name: "30 minutes, default" }).click();
+  await expect(page.getByText("Pause minutes must be 15, 30, or 60.")).toBeVisible();
+  await page.route("**/api/barn-watch/**/action", async (route) => {
+    return route.fulfill({ status: 400, json: { error: "Choose cleaning, normal, or real.", code: "barn_watch_alert_action_invalid" } });
+  });
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
+  await expect(page.getByText("Choose cleaning, normal, or real.")).toBeVisible();
 });

@@ -255,6 +255,7 @@ function eventFrom(row: unknown): WatchEvent | null {
   return {
     id,
     message: eventMessage(bag),
+    title: text(bag.title),
     cameraId: text(bag.cameraId),
     cameraName: text(bag.cameraName) || text(bag.camera),
     type: text(bag.type),
