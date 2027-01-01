@@ -16,6 +16,9 @@ import { briefingHasVisibleContent, hasSuite, type AiResult } from "../../ai/con
 import { AI_UNLOCK } from "../../ai/homes";
 import { RaceBriefDisclosure, RaceBriefView } from "../../ai/ResultActions";
 import { RunnerCards } from "./runnerSheet";
+import { careerBestLine, laterDay } from "./personStats";
+import { formatPersonName } from "../../share/personName";
+import { StayblzLoading } from "../StartupLoader";
 import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
@@ -359,14 +362,16 @@ function RaceDialogBody({
       </>
     );
   };
-  const person = (kind: "jockey" | "trainer", name: string | null) =>
-    name ? (
-      <button type="button" className="cm-link" onClick={() => setNested({ kind, name, code: where.code })}>
-        {name}
+  const person = (kind: "jockey" | "trainer", name: string | null) => {
+    const shown = formatPersonName(name);
+    return shown ? (
+      <button type="button" className="cm-link" onClick={() => setNested({ kind, name: shown, code: where.code })}>
+        {shown}
       </button>
     ) : (
       "—"
     );
+  };
   return (
     <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef}>
       {nested ? (
@@ -523,7 +528,7 @@ function RaceDialogBody({
                           <RunnerClaimTag race={form} runner={runnerPrice(p)} />
                         </>,
                         formatRaceMargin(p.margin) || "—",
-                        p.startingPrice !== null ? `$${p.startingPrice.toFixed(2)}` : "—",
+                        p.startingPrice != null ? `$${Number(p.startingPrice).toFixed(2)}` : "—",
                         person("jockey", p.jockey),
                       ],
                     }))}
@@ -568,11 +573,19 @@ export function PersonStatsView({
   );
   const career = data && !data.noStats ? data : null;
   const s = target.summary;
+  const lastRide = laterDay(s?.lastRide, data?.history?.lastRide);
+  const bestLine = career ? careerBestLine(career) : null;
+  const historyCoversSameRides =
+    !!s &&
+    !!data?.history &&
+    s.rides === data.history.rides &&
+    !!data.history.firstRide &&
+    Date.parse(`${data.history.firstRide}T12:00:00Z`) < Date.now() - 30 * 24 * 60 * 60 * 1000;
   return (
     <>
       <header className="sd-detail-head">
         <span className="sd-track">{target.kind}</span>
-        <h2>{data?.name ?? target.name}</h2>
+        <h2>{formatPersonName(data?.name ?? target.name)}</h2>
         {career && (
           <p className="sd-facts">
             FormFav career: {n(career.totalStarts)} {career.totalStarts === 1 ? "start" : "starts"} · {n(career.totalWins)} {career.totalWins === 1 ? "win" : "wins"} · {pct(career.winRate)} win · {pct(career.placeRate)} place
@@ -585,11 +598,7 @@ export function PersonStatsView({
         )}
         {data?.noStats && <p className="sd-facts">No career stats are on file for this person. Counts below are from races Stayblz already saved.</p>}
         {data?.countryConfirmed === false && <span className="sd-pill">Where this person rides is not confirmed</span>}
-        {career && (career.bestCondition || career.worstCondition) && (
-          <p className="sd-facts">
-            Best on {text(career.bestCondition)} · weakest on {text(career.worstCondition)}
-          </p>
-        )}
+        {bestLine && <p className="sd-facts">{bestLine}</p>}
         {data?.ambiguous && <span className="sd-pill">Shared name: these stats may mix people</span>}
       </header>
       {data?.history && (
@@ -602,7 +611,7 @@ export function PersonStatsView({
               ["Top 3", n(data.history.places)],
               ["Tracks", n(data.history.tracks)],
               ["First", data.history.firstRide ? dateLabel(data.history.firstRide, "short") : "—"],
-              ["Last", data.history.lastRide ? dateLabel(data.history.lastRide, "short") : "—"],
+              ["Last", lastRide ? dateLabel(lastRide, "short") : "—"],
             ]}
           />
         </>
@@ -610,6 +619,12 @@ export function PersonStatsView({
       {s && (
         <>
           <h3>US &amp; Canada, last 30 days</h3>
+          {historyCoversSameRides ? (
+            <p className="sd-muted">
+              These last-30-days counts match Stayblz history from {dateLabel(data!.history!.firstRide!, "short")} to{" "}
+              {lastRide ? dateLabel(lastRide, "short") : "the latest saved ride"}.
+            </p>
+          ) : null}
           <Facts
             items={[
               [target.kind === "jockey" ? "Last 30 days rides" : "Last 30 days runners", n(s.rides)],
@@ -630,8 +645,10 @@ export function PersonStatsView({
               Try again
             </button>
           </div>
-        ) : (
+        ) : error ? (
           <DetailState error={error} retry={retry} />
+        ) : (
+          <StayblzLoading label="Loading career stats…" />
         )
       ) : !career ? null : (
         <>

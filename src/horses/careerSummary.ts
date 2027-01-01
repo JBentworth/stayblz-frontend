@@ -85,6 +85,8 @@ export type CareerHorseInput = {
     finish?: number | null;
     earningsSummary?: boolean;
     raceName?: string;
+    raceDate?: string;
+    track?: string;
   }> | null;
 };
 
@@ -267,9 +269,50 @@ export function parseSeasons(value: unknown): CareerSeason[] {
     .filter((row): row is CareerSeason => !!row && (row.year != null || row.starts != null));
 }
 
-export function parseStakes(value: unknown): CareerStake[] {
+function stakeKey(row: CareerStake): string {
+  return `${row.race.trim().toLowerCase()}|${row.track.trim().toLowerCase()}|${row.finish ?? ""}`;
+}
+
+function recordDateForStake(row: CareerStake, records: CareerHorseInput["records"]): string {
+  const race = row.race.trim().toLowerCase();
+  const track = row.track.trim().toLowerCase();
+  for (const record of records ?? []) {
+    if (record.earningsSummary) continue;
+    const name = (record.raceName ?? "").trim().toLowerCase();
+    if (!name || (name !== race && !name.includes(race) && !race.includes(name))) continue;
+    if (track && record.track && record.track.trim().toLowerCase() !== track) continue;
+    if (row.finish != null && record.finish != null && row.finish !== record.finish) continue;
+    const date = (record.raceDate ?? "").trim();
+    if (date) return date.slice(0, 10);
+  }
+  return "";
+}
+
+/** Same stakes line twice is one result. Missing dates come from the horse's race log when the names match. */
+export function dedupeStakes(rows: CareerStake[], records?: CareerHorseInput["records"]): CareerStake[] {
+  const filled = rows.map((row) => ({ ...row, date: row.date || recordDateForStake(row, records) }));
+  const best = new Map<string, CareerStake>();
+  for (const row of filled) {
+    const key = stakeKey(row);
+    const prev = best.get(key);
+    if (!prev) {
+      best.set(key, row);
+      continue;
+    }
+    best.set(key, {
+      race: prev.race || row.race,
+      grade: prev.grade || row.grade,
+      track: prev.track || row.track,
+      date: prev.date || row.date,
+      finish: prev.finish ?? row.finish,
+    });
+  }
+  return [...best.values()];
+}
+
+export function parseStakes(value: unknown, records?: CareerHorseInput["records"]): CareerStake[] {
   if (!Array.isArray(value)) return [];
-  return value
+  const rows = value
     .map((row) => {
       const item = asRecord(row);
       if (!item) return null;
@@ -279,11 +322,12 @@ export function parseStakes(value: unknown): CareerStake[] {
         race,
         grade: asText(item.grade ?? item.gradeLabel, 24),
         track: asText(item.track, 80),
-        date: asText(item.date ?? item.raceDate, 32),
+        date: asText(item.date ?? item.raceDate ?? item.race_date, 32),
         finish: knownInt(item.finish),
       } satisfies CareerStake;
     })
     .filter((row): row is CareerStake => !!row);
+  return dedupeStakes(rows, records);
 }
 
 export function parseHighlights(value: unknown): string[] {
@@ -445,7 +489,7 @@ export function careerView(horse: CareerHorseInput, enabled: boolean): CareerVie
   if (summary && lookup && !summary.status) summary.status = lookup;
   if (summary && lookup === "pending") summary.status = "pending";
   const seasons = parseSeasons(horse.seasons);
-  const stakes = parseStakes(horse.stakes);
+  const stakes = parseStakes(horse.stakes, horse.records);
   const highlights = parseHighlights(horse.highlights);
   const sales = parseSales(horse.sales);
   const catalog = parseCatalogPage(horse.catalog);

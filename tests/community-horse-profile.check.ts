@@ -76,16 +76,16 @@ test("ISO post times render as a clock time with a zone, never the raw instant",
     horse: horse({ starts: 0, wins: 0, places: 0, statsWindow: "none", careerStats: null }),
     history: parseHorseHistory({
       statsWindow: "none",
-      races: [{ date: "2026-12-26", track: "Oaklawn Park", raceNumber: 7, status: "entered" }],
+      races: [{ date: "2027-01-15", track: "Oaklawn Park", raceNumber: 7, status: "entered" }],
     }),
     claim: null,
     claimPedigree: { sire: "", dam: "", damSire: "" },
     claimSex: "",
-    card: { post: "2026-12-26T21:25:00.000Z", track: "Oaklawn Park" },
+    card: { post: "2027-01-15T21:25:00.000Z", track: "Oaklawn Park" },
     workouts: [],
   });
   assert.equal(view.upcoming.find((row) => row.label === "Post time")?.value, "2:25 PM MST");
-  assert.equal(view.upcoming.some((row) => row.value.includes("2026-12-26T")), false);
+  assert.equal(view.upcoming.some((row) => row.value.includes("2027-01-15T")), false);
 });
 
 test("missing career figures stay blank when the share window is none", () => {
@@ -174,7 +174,7 @@ test("FormFav nextEntry fills Race data without treating starts 0 as a career re
 test("unknown earnings and a zero-start horse stay blank instead of invented figures", () => {
   const view = viewFromPublicHorse({
     horse: horse({ starts: null, wins: null, earnings: null, careerStats: null, age: "", sex: "", color: "", sire: "", dam: "", trainer: "" }),
-    history: parseHorseHistory({ races: [], upcoming: { status: "entered", track: "Oaklawn Park", raceNumber: 7, date: "2026-12-26" } }),
+    history: parseHorseHistory({ races: [], upcoming: { status: "entered", track: "Oaklawn Park", raceNumber: 7, date: "2027-01-15" } }),
     claim: null,
     claimPedigree: { sire: "", dam: "", damSire: "" },
     claimSex: "",

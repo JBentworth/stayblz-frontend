@@ -230,7 +230,7 @@ export default function NotesPanel() {
               </article>
             ))
           )}
-          <p className="ov-footnote">Showing your most recent 100 notes.</p>
+          {notes.length >= 100 ? <p className="ov-footnote">Showing your most recent 100 notes.</p> : null}
         </div>
       </div>
     </section>

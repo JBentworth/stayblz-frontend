@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { fmtDay } from "../appTime";
 import { StayblzLoading } from "../components/StartupLoader";
 import {
   formatCount,
@@ -265,7 +266,7 @@ export function StakesAndHighlights({ view }: { view: CareerView }) {
                   {row.grade ? ` (${row.grade})` : ""}
                 </strong>
                 <p className="hc-note">
-                  {[row.track, row.date, row.finish != null ? `Finished ${row.finish}` : ""].filter(Boolean).join(" · ")}
+                  {[row.track, row.date ? fmtDay(row.date.slice(0, 10)) : "", row.finish != null ? `Finished ${row.finish}` : ""].filter(Boolean).join(" · ")}
                 </p>
               </li>
             ))}
