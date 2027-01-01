@@ -277,6 +277,9 @@ export default function StableInvoices() {
         <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
           Export (CSV)
         </button>
+        <button type="button" className="btn btn-quiet" onClick={() => void billing.exportXlsx("invoices")}>
+          Excel
+        </button>
         <AiLaunch tool="note-to-invoice" label="Draft from a note" prefill={{ source: "barn-office" }} />
       </div>
       {flags.barnAssistant ? (

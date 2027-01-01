@@ -225,6 +225,35 @@ export interface CollectionDraft {
   sms: boolean;
   clientId: string;
 }
+export type AgingBucketId = "current" | "d1_30" | "d31_60" | "d61_90" | "d90";
+export interface AgingReportData {
+  asOf: string;
+  timeZone: "America/Denver";
+  outstandingCents: number;
+  invoiceCount: number;
+  clientCount: number;
+  buckets: Record<AgingBucketId, number>;
+  clients: {
+    clientId: string;
+    clientName: string;
+    outstandingCents: number;
+    oldestDays: number;
+    invoiceCount: number;
+    buckets: Record<AgingBucketId, number>;
+    invoices: {
+      id: string;
+      number: string | null;
+      dueOn: string | null;
+      daysOverdue: number;
+      bucket: AgingBucketId;
+      bucketLabel: string;
+      balanceCents: number;
+      totalCents: number;
+      paidCents: number;
+      status: string;
+    }[];
+  }[];
+}
 
 export interface AnnaOffer {
   monthlyCents: number;
@@ -376,6 +405,8 @@ export function useStableBilling() {
       payout: (body: { amountCents?: number; key: string }) =>
         post<{ payout: { status: string; amount_cents: number; arrives_on: string | null; failure_message?: string | null; failureMessage?: string | null } }>("/payouts", body),
       exportCsv: (kind: "payments" | "invoices") => downloadCsv(`${BASE}/export.csv?kind=${kind}`, `stayblz-${kind}.csv`, headers),
+      exportXlsx: (kind: "payments" | "invoices" | "aging") => downloadCsv(`${BASE}/export.xlsx?kind=${kind}`, `stayblz-${kind}.xlsx`, headers),
+      aging: () => get<AgingReportData>("/aging"),
       collections: (clientId = "") => get<CollectionBoard>(`/collections${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`),
       collectionDraft: (body: { clientId: string; tone: string }) => post<CollectionDraft>("/collections/draft", body),
       collectionSend: (body: { clientId: string; body: string; channel?: "email" | "sms"; confirm: true }) =>

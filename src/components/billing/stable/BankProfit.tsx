@@ -6,6 +6,7 @@ import { runPaidAction } from "../PaymentMethodRequired";
 import { PaidFeatureRecord, usePaidFeature } from "../PaidFeature";
 import { useStableApi } from "../../../workspace";
 import { api, apiRaw } from "../../../api";
+import { downloadCsv } from "../billingApi";
 import { useWorkspace } from "../../../workspace";
 import GlassSelect from "../../stallions/GlassSelect";
 import "./bank.css";
@@ -360,6 +361,13 @@ export default function BankProfit() {
           })}
         >
           Download CSV
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet"
+          onClick={() => void downloadCsv(`/api/workspace/billing/bank/export.xlsx?from=${span.from}&to=${span.to}`, "profit.xlsx", headers)}
+        >
+          Excel
         </button>
       </section>
       </>
