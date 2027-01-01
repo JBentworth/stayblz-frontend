@@ -1,7 +1,7 @@
 /** Category toggles on /settings/notifications. Keys match the engagement alert types where the bell already has one. */
 export const ALERT_CATEGORIES = [
-  { key: "tv_live", label: "Live racing", hint: "When a followed horse is about to run, or a track goes live." },
-  { key: "racing", label: "Follows", hint: "Entries, scratches, results, and workouts for horses you follow." },
+  { key: "tv_live", label: "Horses about to run", hint: "When a followed horse is about to run, or a track goes live." },
+  { key: "racing", label: "Horses you follow", hint: "Entries, scratches, results, and workouts for horses you follow." },
   { key: "new_members", label: "New on Stayblz", hint: "New members who match you." },
   { key: "welcome", label: "Welcome", hint: "A short welcome series after you join." },
   { key: "horse_added", label: "Horses added", hint: "When someone adds a horse." },
