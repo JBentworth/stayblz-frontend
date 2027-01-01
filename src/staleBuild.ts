@@ -1,7 +1,6 @@
 // After a new release, a tab opened earlier still asks for the old page files, which no longer exist, so a lazy page
-// fails to load ("Failed to fetch dynamically imported module"). An active navigation shows the outdated recovery
-// screen; a background preload offers the "New version ready" notice. Automatic reloads are skipped so a cancelled
-// Vite preload cannot resolve to undefined and hang the open tab (SB-055).
+// fails to load ("Failed to fetch dynamically imported module"). The first miss unregisters service workers, clears
+// Cache Storage, revalidates failed chunks, and opens a cache-busted URL. A second miss shows the recovery screen.
 // Open tabs also compare this build with the live /sw.js stamp (sw.js is never cached) and offer a Reload notice
 // when a newer build is live, without interrupting the page.
 
@@ -13,10 +12,12 @@ const KEY = `stayblz.reloadedForUpdate.${BUILD}`;
 const SETTLE_MS = 8_000;
 const INTERVAL_MS = 5 * 60_000;
 /** Query flag used only for the update navigation so a cached index.html cannot come back. */
-export const UPDATE_CACHE_BUST_PARAM = "_sv";
+export const UPDATE_CACHE_BUST_PARAM = "v";
+const LEGACY_CACHE_BUST_PARAM = "_sv";
 const UPDATE_RELOAD_AT = "stayblz.updateReloadAt";
 const UPDATE_RELOAD_GUARD_MS = 8_000;
 const ACTIVATE_WAIT_MS = 1_500;
+const CHUNK_RECOVERY_KEY = "stayblz.chunkRecovery";
 
 type UpdateWatchTest = {
   runningBuild?: string;
@@ -56,7 +57,7 @@ export function resetActiveLazyLoadForTests() {
 /** Background chunk 404: keep the current page and offer Reload on the update notice. */
 export function noteBackgroundStaleChunk() {
   armAppUpdateNotice();
-  markAppUpdateAvailable();
+  markAppUpdateAvailable("", true);
 }
 
 function currentUrl(): URL | null {
@@ -68,11 +69,19 @@ function currentUrl(): URL | null {
   }
 }
 
+function cacheBustValue(url: URL) {
+  const current = url.searchParams.get(UPDATE_CACHE_BUST_PARAM);
+  if (current && /^\d+$/.test(current)) return current;
+  return url.searchParams.get(LEGACY_CACHE_BUST_PARAM);
+}
+
 /** Drop the cache-busting query flag after the fresh document has loaded. */
 export function stripUpdateCacheBustParam() {
   const url = currentUrl();
-  if (!url || !url.searchParams.has(UPDATE_CACHE_BUST_PARAM)) return;
-  url.searchParams.delete(UPDATE_CACHE_BUST_PARAM);
+  if (!url || !cacheBustValue(url)) return;
+  const current = url.searchParams.get(UPDATE_CACHE_BUST_PARAM);
+  if (current && /^\d+$/.test(current)) url.searchParams.delete(UPDATE_CACHE_BUST_PARAM);
+  url.searchParams.delete(LEGACY_CACHE_BUST_PARAM);
   const next = `${url.pathname}${url.search}${url.hash}` || "/";
   try {
     window.history.replaceState(window.history.state, "", next);
@@ -164,23 +173,69 @@ function navigateFresh() {
     window.location.reload();
     return;
   }
+  url.searchParams.delete(LEGACY_CACHE_BUST_PARAM);
   url.searchParams.set(UPDATE_CACHE_BUST_PARAM, String(Date.now()));
   const next = url.toString();
   if (typeof window.location.replace === "function") window.location.replace(next);
   else window.location.href = next;
 }
 
-/** Reloads the page and returns true, unless offline or this build already reloaded in this tab. */
-export function reloadForUpdate(): boolean {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+function failedAssetUrls(): string[] {
+  const urls = new Set<string>();
   try {
-    if (sessionStorage.getItem(KEY)) return false;
-    sessionStorage.setItem(KEY, String(Date.now()));
-    markUpdateReload();
+    for (const entry of performance.getEntriesByType("resource") as PerformanceResourceTiming[]) {
+      if (!entry.name.includes("/assets/")) continue;
+      const status = entry.responseStatus;
+      if (status === 404 || status === 0) urls.add(entry.name);
+    }
+  } catch {
+    /* Resource timing is optional. */
+  }
+  return [...urls];
+}
+
+/** Replace a cached immutable 404 with the live file so the next document load can import it. */
+async function revalidateFailedAssets() {
+  const urls = failedAssetUrls();
+  if (!urls.length) {
+    try {
+      await fetch("/index.html", { cache: "reload", credentials: "same-origin" });
+    } catch {
+      /* Reload anyway. */
+    }
+    return;
+  }
+  await Promise.all(
+    urls.map((url) =>
+      fetch(url, { cache: "reload", credentials: "same-origin" }).catch(() => null),
+    ),
+  );
+}
+
+function alreadyRecoveredFromChunkMiss() {
+  try {
+    return sessionStorage.getItem(CHUNK_RECOVERY_KEY) === "1" || !!sessionStorage.getItem(KEY);
   } catch {
     return false;
   }
-  window.location.reload();
+}
+
+function markChunkRecovery() {
+  try {
+    sessionStorage.setItem(CHUNK_RECOVERY_KEY, "1");
+    sessionStorage.setItem(KEY, String(Date.now()));
+    markUpdateReload();
+  } catch {
+    /* Reload anyway. */
+  }
+}
+
+/** Reloads the page and returns true, unless offline or this tab already recovered once. */
+export function reloadForUpdate(): boolean {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+  if (alreadyRecoveredFromChunkMiss()) return false;
+  markChunkRecovery();
+  void reloadAppForUpdate();
   return true;
 }
 
@@ -192,7 +247,7 @@ export function reloadForUpdate(): boolean {
  */
 export async function reloadAppForUpdate(): Promise<void> {
   const url = currentUrl();
-  const alreadyBusted = !!url?.searchParams.has(UPDATE_CACHE_BUST_PARAM);
+  const alreadyBusted = !!(url && cacheBustValue(url));
   if (alreadyBusted && recentlyReloadedForUpdate()) {
     // A second click while the first cache-bust navigation is still in flight must not loop.
     return;
@@ -200,9 +255,19 @@ export async function reloadAppForUpdate(): Promise<void> {
   const deployed = await readDeployedBuildId();
   rememberReloadedUpdate(deployed || "unknown");
   markUpdateReload();
+  markChunkRecovery();
   await activateWaitingWorker();
   await clearAppCachesAndWorkers();
+  await revalidateFailedAssets();
   navigateFresh();
+}
+
+function recoverFromChunkMiss() {
+  if (activeLazyLoadPending()) {
+    reloadForUpdate();
+    return;
+  }
+  if (!reloadForUpdate()) noteBackgroundStaleChunk();
 }
 
 /** Vite reports a failed page-file load here first. */
@@ -211,7 +276,10 @@ export function watchStaleBuild() {
     // Leave the event uncancelled. Vite's preload helper resolves to undefined when
     // vite:preloadError is preventDefaulted, and React.lazy then throws a generic
     // "Cannot read properties of undefined (reading 'default')" instead of the stale-chunk error.
-    if (!activeLazyLoadPending()) noteBackgroundStaleChunk();
+    recoverFromChunkMiss();
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    if (isStaleBuildError(event.reason)) recoverFromChunkMiss();
   });
 }
 

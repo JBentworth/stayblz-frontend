@@ -176,28 +176,27 @@ test("duplicate GETs on dashboard, listing detail, and entries share one in-flig
   expect(counts.get("/api/notifications/alerts") ?? 0).toBe(1);
 });
 
-test("vite:preloadError offers the update notice and does not reload-loop", async ({ page }) => {
+test("vite:preloadError recovers once and does not reload-loop", async ({ page }) => {
   await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: "Sign in" } }));
-  let loads = 0;
-  page.on("load", () => {
-    loads += 1;
-  });
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-  const firstLoads = loads;
   const prevented = await page.evaluate(() => {
     const event = new Event("vite:preloadError", { cancelable: true });
     window.dispatchEvent(event);
     return event.defaultPrevented;
   });
   expect(prevented).toBe(false);
-  await expect(page.getByRole("status", { name: "New version available" })).toBeVisible();
+  await page.waitForEvent("load");
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&](?:v|_sv)=/);
+  const before = await page.evaluate(() => performance.timeOrigin);
   await page.evaluate(() => {
     window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
   });
   await page.waitForTimeout(600);
-  expect(loads).toBe(firstLoads);
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  const after = await page.evaluate(() => performance.timeOrigin);
+  expect(after).toBe(before);
+  await expect(page.getByRole("status", { name: "New version available" })).toBeVisible();
 });
 
 test("legacy /my-horses and /sale-catalogs redirect to the existing pages", async ({ page }) => {

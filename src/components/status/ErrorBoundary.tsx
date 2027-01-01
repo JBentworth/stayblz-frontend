@@ -33,7 +33,7 @@ export default class ErrorBoundary extends Component<Props, State> {
     console.error("Stayblz page error", error, info.componentStack);
     if (isStaleBuildError(error)) {
       hideAppUpdateNotice();
-      // One automatic reload fetches the current page file after a release or a dropped first download.
+      // One automatic recovery fetches the current page file after a release or a dropped first download.
       reloadForUpdate();
       return;
     }

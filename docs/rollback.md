@@ -1,3 +1,9 @@
+# SB-095 stale shell after deploy
+
+Before merge, main was `c1df244440d4aa8f563c6478ff67f40171570156`. After a squash-merge, git revert `<squash-sha>` restores the previous service worker shell cache, chunk-miss Reload path, and deploy asset set. No schema, flag, or production data change.
+
+Rollback SHA: `c1df244440d4aa8f563c6478ff67f40171570156`.
+
 # Horse watch groups
 
 Before merge, main was `2cb6b4ff`. Watch groups stay hidden unless `/api/features` sends `horseWatchGroups` true. Members create a private group, invite partners, add horses with a target claim price, and comment. Needs backend `cursor/horse-watch-groups-9a5b` and migration `202701090001_horse_watch_groups`.

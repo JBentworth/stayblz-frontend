@@ -15,6 +15,7 @@ import { statusHeadline } from "../components/status/statusHeadline";
 import "./landing.css";
 import "./service-status.css";
 import { fmtTime } from "../appTime";
+import { reloadAppForUpdate } from "../staleBuild";
 
 type Server = "checking" | "up" | "slow" | "down";
 interface Check {
@@ -91,14 +92,7 @@ function ago(totalSeconds: number) {
 
 /** Clears this device's saved copies of Stayblz's files and reloads. Sign-in and notifications stay as they are. */
 async function refreshApp() {
-  try {
-    if ("caches" in window) await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
-    const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-    await Promise.all(registrations.map((r) => r.update().catch(() => undefined)));
-  } catch {
-    /* reload anyway */
-  }
-  window.location.reload();
+  await reloadAppForUpdate();
 }
 
 /**

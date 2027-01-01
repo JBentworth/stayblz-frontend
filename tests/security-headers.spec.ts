@@ -133,6 +133,17 @@ test("the API is reached only through the same-origin /api proxy", () => {
   expect(spa?.source).toBe("/((?!api/|assets/|fonts/|images/|icons/|media/|\\.well-known/|pdf\\.worker\\.min\\.mjs).*)");
 });
 
+test("index.html and SPA fallbacks are never cached, and hashed assets stay immutable", () => {
+  const headers = config().headers as { source: string; headers: { key: string; value: string }[] }[];
+  const cache = (source: string) =>
+    headers.find((entry) => entry.source === source)?.headers.find((header) => header.key === "Cache-Control")?.value;
+  expect(cache("/")).toBe("no-cache, no-store, must-revalidate");
+  expect(cache("/index.html")).toBe("no-cache, no-store, must-revalidate");
+  expect(cache("/assets/(.*)")).toBe("public, max-age=31536000, immutable");
+  const spa = headers.find((entry) => entry.source.startsWith("/((?!api/|assets/"));
+  expect(spa?.headers.find((header) => header.key === "Cache-Control")?.value).toBe("no-cache, no-store, must-revalidate");
+});
+
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

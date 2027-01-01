@@ -10,7 +10,9 @@
 const VERSION = "stayblz-v14";
 /* Each page is its own small file since v0.32, so one release is about 90 files. Room for two releases. */
 const MAX_ASSETS = 220;
-const SHELL = ["/", "/startup.css", "/boot.js", "/fonts/archivo-latin.woff2", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
+/* Do not precache "/" or index.html. A saved app shell keeps asking for hashed chunks that a later deploy removed. */
+const SHELL = ["/startup.css", "/boot.js", "/fonts/archivo-latin.woff2", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
+const OFFLINE_PAGE = "<!doctype html><title>Stayblz</title><p>Stayblz needs an internet connection. Reconnect and reload.</p>";
 const PICTURE_MAX_BYTES = 1_500_000;
 
 /* Apple's push service (Safari, iPhone/iPad Home Screen apps) cancels a device's registration when pushes arrive
@@ -260,37 +262,40 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Pages: the network, then the saved shell only when the network fails. A short timeout used to
-  // open the saved shell while a new release was still downloading, so people kept the previous app.
+  // Pages: always the network, never a saved index.html. Serving yesterday's shell after a deploy
+  // asks for hashed chunks that now 404, and a normal reload cannot escape that loop.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request, { cache: "no-store" })
-        .then((response) => {
-          if (response.ok && !url.pathname.startsWith("/p/") && !url.pathname.startsWith("/h/") && !url.pathname.startsWith("/pay/")) {
-            const copy = response.clone();
-            caches.open(VERSION).then((cache) => cache.put("/", copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("/").then((cached) => cached || Response.error())),
+      fetch(request, { cache: "no-store" }).catch(
+        () =>
+          new Response(OFFLINE_PAGE, {
+            status: 503,
+            headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+          }),
+      ),
     );
     return;
   }
 
-  // Built files have a content hash in their name, so a cached copy is always right.
+  // Built files have a content hash in their name, so a cached 200 is always right.
+  // Missing files are answered with Cache-Control: immutable on this host, so a 404 can stick
+  // in the HTTP cache after the next deploy puts a same-named file back, or after a brief miss.
+  // Reload from the network and never store a failed response.
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(VERSION).then((cache) => cache.put(request, copy).then(() => trimAssets(cache)));
-            }
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request, { cache: "reload" }).then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(request, copy).then(() => trimAssets(cache)));
             return response;
-          }),
-      ),
+          }
+          const headers = new Headers(response.headers);
+          headers.set("Cache-Control", "no-store");
+          return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+        });
+      }),
     );
     return;
   }

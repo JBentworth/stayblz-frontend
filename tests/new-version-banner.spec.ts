@@ -66,7 +66,7 @@ test("Reload on the notice refreshes the page", async ({ page }) => {
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reload" }).click()]);
   const after = await page.evaluate(() => performance.timeOrigin);
   expect(after).not.toBe(before);
-  await expect(page).not.toHaveURL(/[?&]_sv=/);
+  await expect(page).not.toHaveURL(/[?&](?:v|_sv)=/);
 });
 
 test("the notice fits a phone and a desktop without covering the page heading", async ({ page }) => {
@@ -160,7 +160,7 @@ test("Reload activates once and does not bring the same prompt back in a loop", 
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Reload" }).click()]);
   const after = await page.evaluate(() => performance.timeOrigin);
   expect(after).not.toBe(before);
-  await expect(page).not.toHaveURL(/[?&]_sv=/);
+  await expect(page).not.toHaveURL(/[?&](?:v|_sv)=/);
   await page.waitForTimeout(900);
   await expect(page.getByRole("status", { name: "New version available" })).toHaveCount(0);
   await expect(page.getByText("Reload to update Stayblz.")).toHaveCount(0);

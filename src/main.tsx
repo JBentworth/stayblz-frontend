@@ -26,7 +26,7 @@ stripUpdateCacheBustParam();
 listenForInstall();
 // Phones: keep chat, sheets and the tab bar inside the visible area when the keyboard opens and closes.
 startViewportWatch();
-// After a release, a missing page file shows recovery instead of hanging the open tab.
+// After a release, a missing page file recovers once, then shows the reload screen if it is still missing.
 watchStaleBuild();
 // Open tabs keep preloaded page files; a later /sw.js check offers Reload when a new build is live.
 watchDeployedBuild();

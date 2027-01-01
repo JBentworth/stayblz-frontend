@@ -146,13 +146,22 @@ function installBrowser(options: { online?: boolean } = {}) {
 
 const sourceWorker = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 
+async function flushRecovery() {
+  await new Promise((resolve) => setTimeout(resolve, 30));
+}
+
 test("a stale build reloads once per tab and never loops", async () => {
   const browser = installBrowser();
   assert.equal(reloadForUpdate(), true);
+  await flushRecovery();
   assert.equal(browser.reloads(), 1);
   assert.equal(browser.session.getItem("stayblz.skipServiceWorkerReload"), "1");
+  assert.equal(browser.session.getItem("stayblz.chunkRecovery"), "1");
   assert.equal(reloadForUpdate(), false);
+  await flushRecovery();
   assert.equal(browser.reloads(), 1);
+  const next = new URL(browser.replaced());
+  assert.ok(next.searchParams.get(UPDATE_CACHE_BUST_PARAM));
 });
 
 test("a stale build does not reload while offline", async () => {
@@ -164,22 +173,42 @@ test("a stale build does not reload while offline", async () => {
 test("the outdated-screen Reload still refreshes after the automatic recovery reload", async () => {
   const browser = installBrowser();
   assert.equal(reloadForUpdate(), true);
+  await flushRecovery();
   assert.equal(browser.reloads(), 1);
   assert.equal(reloadForUpdate(), false);
+  stripUpdateCacheBustParam();
   await reloadAppForUpdate();
   assert.equal(browser.reloads(), 2);
   const next = new URL(browser.replaced());
   assert.equal(next.pathname, "/dashboard");
   assert.equal(next.searchParams.get("tab"), "overview");
   assert.ok(next.searchParams.get(UPDATE_CACHE_BUST_PARAM));
-  assert.deepEqual(browser.unregistered(), ["https://stayblz.test/", "https://stayblz.test/legacy/"]);
-  assert.deepEqual(browser.deletedCaches(), ["stayblz-v14-old", "workbox-precache", "other-app"]);
+  assert.deepEqual(browser.unregistered(), [
+    "https://stayblz.test/",
+    "https://stayblz.test/legacy/",
+    "https://stayblz.test/",
+    "https://stayblz.test/legacy/",
+  ]);
+  assert.deepEqual(browser.deletedCaches(), [
+    "stayblz-v14-old",
+    "workbox-precache",
+    "other-app",
+    "stayblz-v14-old",
+    "workbox-precache",
+    "other-app",
+  ]);
 });
 
 test("the service worker skips waiting on install and fetches navigations with no-store", () => {
   assert.match(sourceWorker, /self\.addEventListener\("install"[\s\S]*self\.skipWaiting\(\)/);
+  assert.match(sourceWorker, /self\.clients\.claim\(\)/);
   assert.match(sourceWorker, /event\.data\.type === "SKIP_WAITING"/);
   assert.match(sourceWorker, /request\.mode === "navigate"[\s\S]*fetch\(request, \{ cache: "no-store" \}\)/);
+  assert.doesNotMatch(sourceWorker, /cache\.put\("\/"/);
+  assert.doesNotMatch(sourceWorker, /caches\.match\("\/"\)/);
+  assert.doesNotMatch(sourceWorker, /SHELL = \["\/"/);
+  assert.match(sourceWorker, /fetch\(request, \{ cache: "reload" \}\)/);
+  assert.match(sourceWorker, /headers\.set\("Cache-Control", "no-store"\)/);
 });
 
 test("the cache-busting update flag is removed after reload and a second click does not loop", async () => {
@@ -187,7 +216,7 @@ test("the cache-busting update flag is removed after reload and a second click d
   await reloadAppForUpdate();
   assert.equal(browser.reloads(), 1);
   stripUpdateCacheBustParam();
-  assert.equal(browser.location.search.includes(UPDATE_CACHE_BUST_PARAM), false);
+  assert.equal(new URL(browser.location.href).searchParams.has(UPDATE_CACHE_BUST_PARAM), false);
   assert.equal(browser.location.search.includes("tab=overview"), true);
 
   browser.location.href = `https://stayblz.test/dashboard?${UPDATE_CACHE_BUST_PARAM}=1`;
@@ -274,24 +303,48 @@ test("a background stale chunk shows the update notice and does not reload", () 
   assert.equal(browser.reloads(), 0);
 });
 
-test("vite:preloadError is left uncancelled so the import can reject", () => {
+test("a second background chunk miss still offers Reload after the automatic recovery", () => {
+  const browser = installBrowser();
+  rememberReloadedUpdate("unknown");
+  noteBackgroundStaleChunk();
+  assert.equal(appUpdate.get(), true);
+  assert.equal(browser.reloads(), 0);
+});
+
+test("an unhandled stale chunk rejection recovers once", async () => {
+  const browser = installBrowser();
+  watchStaleBuild();
+  window.dispatchEvent(new Event("unhandledrejection"));
+  await flushRecovery();
+  assert.equal(browser.reloads(), 0);
+  const rejection = new Event("unhandledrejection");
+  Object.defineProperty(rejection, "reason", {
+    value: new Error("Failed to fetch dynamically imported module: /assets/brand-OLD.js"),
+  });
+  window.dispatchEvent(rejection);
+  await flushRecovery();
+  assert.equal(browser.reloads(), 1);
+});
+
+test("vite:preloadError is left uncancelled so the import can reject", async () => {
   const browser = installBrowser();
   watchStaleBuild();
   const event = new Event("vite:preloadError", { cancelable: true });
   window.dispatchEvent(event);
   assert.equal(event.defaultPrevented, false);
-  assert.equal(appUpdate.get(), true);
-  assert.equal(browser.reloads(), 0);
+  await flushRecovery();
+  assert.equal(browser.reloads(), 1);
 });
 
-test("vite:preloadError during an active lazy page does not replace the recovery screen with the notice", () => {
+test("vite:preloadError during an active lazy page recovers once and does not show the notice", async () => {
   const browser = installBrowser();
   watchStaleBuild();
   beginActiveLazyLoad();
   assert.equal(activeLazyLoadPending(), true);
   window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
   assert.equal(appUpdate.get(), false);
-  assert.equal(browser.reloads(), 0);
+  await flushRecovery();
+  assert.equal(browser.reloads(), 1);
   endActiveLazyLoad();
   assert.equal(activeLazyLoadPending(), false);
 });
