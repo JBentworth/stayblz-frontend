@@ -1192,7 +1192,7 @@ html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
   html:has(.ai-orb.ai-ask:not(.is-docked)) .update-notice {
     bottom: calc(16px + 56px + 16px);
   }
-  body:has(.ai-orb) .gx-main {
+  body:has(.ai-orb) .bl-page {
     padding-right: 84px;
   }
 }
@@ -1219,11 +1219,10 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
 @media (max-width: 900px) {
   body:has(.ai-orb) .gx-main {
     padding-bottom: calc(var(--gx-tabbar-space, 82px) + 92px);
-    padding-right: 76px;
   }
   body:has(.ai-orb) .bl-page {
     padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px));
-    padding-right: 8px;
+    padding-right: 72px;
   }
 }
 @media (max-width: 640px) {
