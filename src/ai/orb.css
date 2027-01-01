@@ -1175,7 +1175,8 @@ html[data-theme="dark"] .ai-orb.ai-ask {
 }
 html.has-corner-note .ai-orb.ai-ask,
 html.has-corner-note .ai-orb-bubble {
-  bottom: calc(var(--gx-tabbar-space, 0px) + 16px + var(--corner-note-h, 72px) + 12px + env(safe-area-inset-bottom, 0px));
+  /* The update note stays in the left corner, so the orb keeps the bottom-right seat above the tab bar. */
+  bottom: calc(var(--gx-tabbar-space, 0px) + 12px + env(safe-area-inset-bottom, 0px));
 }
 body:has(.as-prompt) .ai-orb-bubble { display: none; }
 html:has(.ai-orb.ai-ask:not(.is-docked)):has(.net-notice) .corner-notes {
@@ -1190,6 +1191,9 @@ html:has(.ai-orb.ai-ask:not(.is-docked)):has(.update-notice) .ai-orb-bubble {
 @media (min-width: 901px) {
   html:has(.ai-orb.ai-ask:not(.is-docked)) .update-notice {
     bottom: calc(16px + 56px + 16px);
+  }
+  body:has(.ai-orb) .bl-page {
+    padding-right: 84px;
   }
 }
 @media (max-width: 900px) {
@@ -1218,6 +1222,7 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
   }
   body:has(.ai-orb) .bl-page {
     padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+    padding-right: 72px;
   }
 }
 @media (max-width: 640px) {
