@@ -206,6 +206,12 @@ Before merge, main was 6a376589. After a squash-merge, git revert -m 1 <squash-s
 
 Rollback SHA: 6a376589.
 
+# Barn Office new invoice and client page follow-up
+
+Before merge, main was d7e4abfa. After a squash-merge, git revert `<squash-sha>` restores the CLIENT kicker, the narrower summary cards, the no-phone texting note before a client is picked, and the kept-draft banner on a blank restored form. Overdue amounts stay on the backend. Barn Office UI only. No schema, flag, or production data change.
+
+Rollback SHA: d7e4abfa.
+
 # Barn Office invoice detail
 
 Before merge, main was 3c698ca8. After a squash-merge, git revert -m 1 <squash-sha> restores the previous invoice detail actions, card-first Take a payment dialog, Cheque wording on that dialog, and the Refunds card. No schema or production data change.

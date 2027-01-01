@@ -226,10 +226,10 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
 
   return (
     <section className="bl-card gx-glass" aria-labelledby={invoice ? "sb-edit-h" : undefined}>
-      {(invoice || (restored && !invoice)) && (
+      {(invoice || (restored && !invoice && !draftIsEmpty(form))) && (
       <div className="bl-card-head">
         {invoice ? <h2 id="sb-edit-h">Edit draft invoice</h2> : null}
-        {restored && !invoice && (
+        {restored && !invoice && !draftIsEmpty(form) && (
           <p className="bl-hint" role="status">
             We kept what you typed.{" "}
             <button
@@ -473,7 +473,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
           </div>
         </dl>
         {flags.sms && <SmsNotice />}
-        {flags.sms && !clientList.find((c) => c.id === form.clientId)?.phone && form.clientId && <p>This client has no phone number, so a text cannot be sent.</p>}
+        {flags.sms && selectedClient && !selectedClient.phone && <p>This client has no phone number, so a text cannot be sent.</p>}
         <SmsPayLink show={needPay} />
         {error && (
           <p className="bl-error" role="alert">

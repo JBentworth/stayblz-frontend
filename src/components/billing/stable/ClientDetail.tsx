@@ -84,7 +84,6 @@ export default function ClientDetail({ id }: { id: string }) {
       <section className="bl-card gx-glass" aria-labelledby="sb-client-h">
         <div className="bl-card-head">
           <div>
-            <span className="bl-kicker">CLIENT</span>
             <h2 id="sb-client-h">
               {client.name} {client.archived && <span className="bl-pill">Archived</span>}
             </h2>
@@ -105,7 +104,7 @@ export default function ClientDetail({ id }: { id: string }) {
         </p>
         {client.notes && <p className="bl-memo">{client.notes}</p>}
       </section>
-      <section className="bl-stats" aria-label="Account">
+      <section className="bl-stats is-fill" aria-label="Account">
         <div className={`bl-stat${totals.overdue ? " is-warn" : ""}`}>
           <span>Still owes</span>
           <strong>{money(totals.owed)}</strong>
