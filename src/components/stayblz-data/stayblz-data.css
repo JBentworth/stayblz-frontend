@@ -945,3 +945,80 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   .sd-race-nav-btn { padding: 0 9px; }
   .sd-race-nav-pos { font-size: 0.74rem; padding: 0 2px; }
 }
+
+/* Race Detail sheet. The horse-sheet shell is a flex column with a scrolling body.
+   Flex items whose overflow is not visible can shrink to nothing, so the Form /
+   Predictions / Result / Briefing strip collapsed to an empty bar and the runner
+   list (overflow: hidden) clipped after a couple of horses. The body never grew
+   past its box, so touch scrolling had nowhere to go. Keep every block at its
+   natural height and let the body be the one scroller. */
+.modal.sd-modal.hp-modal.sd-race-modal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sd-race-modal .modal-close-bar.has-toolbar {
+  position: sticky;
+  top: 0;
+  flex: none;
+  z-index: 6;
+}
+.sd-race-modal .sd-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.sd-race-modal .sd-modal-body > * {
+  flex-shrink: 0;
+}
+.sd-race-modal .sd-detail-head {
+  padding-right: 0;
+}
+.sd-race-modal .cm-seg {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.sd-race-modal .cm-seg button {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 44px;
+  height: 44px;
+}
+.sd-race-modal .sd-eq,
+.sd-race-modal .sd-pred,
+.sd-race-modal .sd-table-wrap {
+  min-height: min-content;
+}
+
+@media (max-width: 560px) {
+  .modal-overlay:has(.modal.sd-race-modal.hp-modal) {
+    place-items: end stretch;
+    align-items: end;
+    padding: var(--safe-top, env(safe-area-inset-top, 0px)) 0 0;
+  }
+  .modal.sd-modal.hp-modal.sd-race-modal {
+    width: 100%;
+    max-width: none;
+    height: min(92dvh, calc(var(--vvh, 100dvh) - var(--safe-top, env(safe-area-inset-top, 0px)) - 8px));
+    max-height: min(92dvh, calc(var(--vvh, 100dvh) - var(--safe-top, env(safe-area-inset-top, 0px)) - 8px));
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+  }
+  .sd-race-modal .sd-modal-body {
+    padding: 12px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+  .sd-race-modal .sd-saved {
+    border-radius: 14px;
+  }
+  .sd-race-modal .sd-eq-row {
+    padding: 8px 10px;
+  }
+}
