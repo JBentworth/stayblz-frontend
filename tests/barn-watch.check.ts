@@ -90,9 +90,10 @@ test("camera monitoring defaults and mode labels", () => {
 
 test("setup kit totals and pairing payloads parse", () => {
   const four = kitForCameraCount(4);
-  assert.equal(four.lines[1]?.id, "switch-8");
+  assert.equal(four.lines[0]?.id, "box");
+  assert.equal(four.lines[2]?.id, "switch-8");
   assert.equal(Number(four.total.toFixed(2)), Number((84.99 * 4 + 119.99 + 299).toFixed(2)));
-  assert.equal(kitForCameraCount(9).lines[1]?.id, "switch-16");
+  assert.equal(kitForCameraCount(9).lines[2]?.id, "switch-16");
   assert.equal(pairingCodeFrom({ code: "ab12cd", expiresAt: "2027-01-01T04:00:00.000Z" })?.code, "AB12CD");
   assert.equal(watchDevicesFrom({ devices: [{ id: "box-1", status: "online" }] })[0]?.status, "online");
   assert.equal(discoveredCamerasFrom([{ id: "d1", needsCredentials: true }])[0]?.needsCredentials, true);

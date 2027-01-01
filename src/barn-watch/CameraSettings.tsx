@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_BASE, ApiError } from "../api";
-import Modal from "../components/Modal";
-import DialogHead from "../components/ui/DialogHead";
 import { getCameraMonitoring, listWatchInvites, saveCameraMonitoring } from "./api";
+import WatchSheet from "./WatchSheet";
 import { DEFAULT_MONITORING, inviteContactLabel } from "./parse";
 import { snapshotPath } from "./playback";
 import ModePicker from "./ModePicker";
@@ -59,9 +58,19 @@ export default function CameraSettings({
   const sensitivityIndex = Math.max(0, SENS.indexOf(form.sensitivity));
 
   return (
-    <Modal onClose={onClose} label={`${camera.name} monitoring`} className="modal-wide gx-layer">
-      <DialogHead kicker="Camera settings" title={camera.name} onClose={onClose} />
-      <div className="bw-settings" data-testid="barn-watch-settings">
+    <WatchSheet
+      kicker="Camera settings"
+      title={camera.name}
+      onClose={onClose}
+      testId="barn-watch-settings"
+      stacked
+      footer={
+        <button type="button" className="bw-btn" disabled={saving} onClick={() => void save()}>
+          {saving ? "Saving…" : "Save settings"}
+        </button>
+      }
+    >
+      <div className="bw-settings">
         {error ? (
           <p className="bw-error-text" role="alert">
             {error}
@@ -167,13 +176,6 @@ export default function CameraSettings({
           </div>
         )}
 
-        <h3>Zones</h3>
-        <ZoneEditor
-          snapshotUrl={`${API_BASE}${snapshotPath(barnId, camera.id)}`}
-          zones={form.zones}
-          onChange={(zones) => setForm((current) => ({ ...current, zones }))}
-        />
-
         <h3>Who gets alerts</h3>
         <label className="bw-toggle">
           <input
@@ -205,10 +207,13 @@ export default function CameraSettings({
           </div>
         )}
 
-        <button type="button" className="bw-btn" disabled={saving} onClick={() => void save()}>
-          {saving ? "Saving…" : "Save settings"}
-        </button>
+        <h3>Zones</h3>
+        <ZoneEditor
+          snapshotUrl={`${API_BASE}${snapshotPath(barnId, camera.id)}`}
+          zones={form.zones}
+          onChange={(zones) => setForm((current) => ({ ...current, zones }))}
+        />
       </div>
-    </Modal>
+    </WatchSheet>
   );
 }

@@ -18,6 +18,8 @@ import { useWorkspace } from "../workspace";
 import "../barn-watch/barn-watch.css";
 import "../components/stable-glass.css";
 
+type WatchTab = "cameras" | "alerts" | "people";
+
 export default function BarnWatch() {
   const { cameraId } = useParams();
   const [params] = useSearchParams();
@@ -39,6 +41,7 @@ export default function BarnWatch() {
   const [historyId, setHistoryId] = useState("");
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupOffered, setSetupOffered] = useState(false);
+  const [tab, setTab] = useState<WatchTab>("cameras");
 
   useEffect(() => {
     const previous = document.title;
@@ -96,7 +99,7 @@ export default function BarnWatch() {
 
   const camera = cameras?.find((row) => row.id === cameraId) ?? null;
   const settingsCamera = cameras?.find((row) => row.id === settingsId) ?? null;
-  const historyCamera = cameras?.find((row) => row.id === (historyId || cameraId)) ?? null;
+  const historyCamera = cameras?.find((row) => row.id === historyId) ?? null;
   const barnName = useMemo(() => barn?.name ?? "this barn", [barn?.name]);
   const alarmIds = useMemo(() => alarmCameraIds(events, cameras ?? []), [cameras, events]);
   const ordered = useMemo(() => camerasForGrid(cameras ?? [], alarmIds), [alarmIds, cameras]);
@@ -152,7 +155,32 @@ export default function BarnWatch() {
 
       {!unavailable && !error && cameras === null && <StayblzLoading label="Loading cameras…" />}
 
-      {!unavailable && !error && cameras && cameras.length === 0 && !setupOpen && (
+      {!unavailable && !error && cameras ? (
+        <div className="bw-tabs" role="tablist" aria-label="Barn Watch">
+          {(
+            [
+              ["cameras", "Cameras"],
+              ["alerts", "Alerts"],
+              ...(owner ? ([["people", "People"]] as const) : []),
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`bw-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`bw-panel-${id}`}
+              className={`bw-tab${tab === id ? " is-on" : ""}`}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {!unavailable && !error && cameras && tab === "cameras" && cameras.length === 0 && !setupOpen && (
         <section className="gx-glass bw-empty">
           <p>No cameras are set up for this barn yet.</p>
           {canManage ? (
@@ -160,6 +188,43 @@ export default function BarnWatch() {
               Set up Barn Watch
             </button>
           ) : null}
+        </section>
+      )}
+
+      {!unavailable && !error && cameras && tab === "cameras" && cameras.length > 0 && (
+        <div role="tabpanel" id="bw-panel-cameras" aria-labelledby="bw-tab-cameras">
+          <CameraGrid
+            barnId={barnId}
+            cameras={cameras}
+            alarmIds={alarmIds}
+            modes={modes}
+            canManage={!!canManage}
+            paused={!!cameraId}
+            onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
+            onSettings={setSettingsId}
+            onHistory={setHistoryId}
+          />
+        </div>
+      )}
+
+      {!unavailable && !error && cameras && tab === "alerts" && (
+        <div role="tabpanel" id="bw-panel-alerts" aria-labelledby="bw-tab-alerts">
+          <WatchAlertsPanel barnId={barnId} />
+        </div>
+      )}
+
+      {!unavailable && !error && cameras && tab === "people" && owner ? (
+        <div role="tabpanel" id="bw-panel-people" aria-labelledby="bw-tab-people">
+          <WhoCanWatch barnId={barnId} />
+        </div>
+      ) : null}
+
+      {!unavailable && !error && cameras && cameraId && !camera && (
+        <section className="gx-glass bw-empty">
+          <p>That camera isn't on this barn.</p>
+          <Link className="bw-btn-quiet bw-back" to={`/workspace/barn-watch${barnQuery}`}>
+            All cameras
+          </Link>
         </section>
       )}
 
@@ -174,29 +239,6 @@ export default function BarnWatch() {
         />
       ) : null}
 
-      {!unavailable && !error && cameras && cameras.length > 0 && (
-        <CameraGrid
-          barnId={barnId}
-          cameras={cameras}
-          alarmIds={alarmIds}
-          modes={modes}
-          canManage={!!canManage}
-          paused={!!cameraId}
-          onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
-          onSettings={setSettingsId}
-          onHistory={setHistoryId}
-        />
-      )}
-
-      {!unavailable && !error && cameras && cameraId && !camera && (
-        <section className="gx-glass bw-empty">
-          <p>That camera isn't on this barn.</p>
-          <Link className="bw-btn-quiet bw-back" to={`/workspace/barn-watch${barnQuery}`}>
-            All cameras
-          </Link>
-        </section>
-      )}
-
       {!unavailable && !error && camera && barnId && cameras && (
         <FullscreenWatch
           barnId={barnId}
@@ -210,15 +252,8 @@ export default function BarnWatch() {
       )}
 
       {!unavailable && !error && historyCamera && barnId ? (
-        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} />
+        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} onClose={() => setHistoryId("")} />
       ) : null}
-
-      {!unavailable && !error && cameras && (
-        <>
-          <WatchAlertsPanel barnId={barnId} />
-          {owner ? <WhoCanWatch barnId={barnId} /> : null}
-        </>
-      )}
 
       {settingsCamera && canManage ? (
         <CameraSettings

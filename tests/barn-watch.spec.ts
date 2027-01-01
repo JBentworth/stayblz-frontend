@@ -175,6 +175,32 @@ async function noHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+async function inViewport(page: Page, locator: ReturnType<Page["locator"]>) {
+  const box = await locator.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box).toBeTruthy();
+  expect(viewport).toBeTruthy();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual((viewport?.height ?? 0) + 1);
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual((viewport?.width ?? 0) + 1);
+}
+
+async function assertSheetScroll(page: Page, sheet: ReturnType<Page["getByTestId"]>, last: ReturnType<Page["locator"]>) {
+  const close = sheet.getByRole("button", { name: "Close", exact: true });
+  await expect(close).toBeVisible();
+  await inViewport(page, close);
+  const body = sheet.getByTestId("barn-watch-sheet-body");
+  await body.evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+  });
+  await expect(close).toBeVisible();
+  await inViewport(page, close);
+  await expect(last).toBeVisible();
+  await inViewport(page, last);
+  await expect(last).toBeEnabled();
+}
+
 for (const width of [390, 1440] as const) {
   test(`Barn Watch player mounts with a badge at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -226,21 +252,26 @@ for (const width of [390, 1440] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await mockBarnWatch(page);
     await page.goto("/workspace/barn-watch");
-    await expect(page.getByRole("heading", { name: "Who can watch" })).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".bw-people").getByText("Sam Watcher")).toBeVisible();
-    await expect(page.getByText("pat@example.test")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Cameras" })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("tab", { name: "Alerts" }).click();
     await expect(page.getByRole("heading", { name: "Alerts" })).toBeVisible();
     await expect(page.getByText("Text, email, and phone call alerts need the barn's messaging set up.")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "On-call order" })).toBeVisible();
     await expect(page.getByLabel("Phone call")).toBeVisible();
+    await page.getByRole("tab", { name: "People" }).click();
+    await expect(page.getByRole("heading", { name: "Who can watch" })).toBeVisible();
+    await expect(page.locator(".bw-people").getByText("Sam Watcher")).toBeVisible();
+    await expect(page.getByText("pat@example.test")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "On-call order" })).toBeVisible();
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByText("Enter an email or a phone number.")).toBeVisible();
     await page.getByRole("textbox", { name: "Email" }).fill("new@example.test");
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByText("Text and email aren't set up for this barn. Copy the link and send it yourself.")).toBeVisible();
     await expect(page.getByLabel("Invite link")).toHaveValue(/barn-watch\/invite\/inviteTok2/);
+    await page.getByRole("tab", { name: "Alerts" }).click();
     await page.getByRole("checkbox", { name: "Text" }).check();
     await page.getByRole("checkbox", { name: "Phone call" }).check();
+    await page.getByRole("tab", { name: "People" }).click();
     await page.getByRole("button", { name: "Down" }).first().click();
     await expect(page.locator(".bw-oncall li").first()).toContainText("Riley Night");
     await noHorizontalOverflow(page);
@@ -303,8 +334,8 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByTestId("barn-watch-player")).toBeVisible();
     await expect.poll(() => mock.hlsHits.some((hit) => hit.quality === "main")).toBeTruthy();
     await page.getByRole("button", { name: "Next camera" }).click();
-    await expect(page.getByTestId("barn-watch-fullscreen").getByRole("heading", { name: "Stall 2" })).toBeVisible();
-    await page.screenshot({ path: `${ART}/barn-watch-full-${width}.png`, fullPage: true });
+    await expect(page.getByTestId("barn-watch-fullscreen").getByRole("heading", { name: "Stall 2" }).first()).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-full-${width}.png` });
     await page.getByRole("button", { name: "All cameras" }).click();
     await expect(page.getByTestId("barn-watch-grid")).toBeVisible();
 
@@ -329,7 +360,7 @@ for (const width of [390, 1440] as const) {
     await expect(settings.getByRole("button", { name: /Foaling/ })).toBeVisible();
     await expect(settings.getByRole("button", { name: /Security/ })).toBeVisible();
     await expect(settings.getByRole("button", { name: /Vet high alert/ })).toBeVisible();
-    await page.screenshot({ path: `${ART}/barn-watch-modes-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${ART}/barn-watch-settings-top-${width}.png` });
     await settings.getByRole("button", { name: /Security/ }).click();
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByTestId("barn-watch-settings")).toHaveCount(0);
@@ -339,7 +370,7 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByTestId("barn-watch-history")).toBeVisible();
     await expect(page.getByText("Your feedback trains this camera.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Real" })).toBeVisible();
-    await page.screenshot({ path: `${ART}/barn-watch-history-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${ART}/barn-watch-history-${width}.png` });
     await page.getByRole("button", { name: "Real" }).click();
     await expect(page.getByText("Marked real")).toBeVisible();
     await noHorizontalOverflow(page);
@@ -353,24 +384,102 @@ for (const width of [390, 1440] as const) {
     await page.goto("/workspace/barn-watch");
     await expect(page.getByTestId("barn-watch-setup")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("heading", { name: "Get the gear" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "View on Amazon" }).first()).toHaveAttribute("href", /amazon\.com\/dp\/B07K74GWX5/);
-    await expect(page.getByText("Prices as of Dec 31, 2026, may change")).toBeVisible();
-    await page.screenshot({ path: `${ART}/barn-watch-setup-gear-${width}.png`, fullPage: true });
+    await expect(page.locator('a[href*="amazon.com/dp/B07K74GWX5"]')).toBeVisible();
+    await expect(page.getByTestId("barn-watch-kit-box")).toBeVisible();
+    await expect(page.getByTestId("barn-watch-kit-box").getByText("Barn box", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("barn-watch-kit-box").getByRole("heading", { name: /Beelink/ })).toBeVisible();
+    await expect(page.getByTestId("barn-watch-kit-total")).toBeVisible();
+    await expect(page.getByText("Prices as of Dec 31, 2026, may change").first()).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-setup-gear-${width}.png` });
     await page.getByRole("button", { name: "Next" }).click();
     await expect(page.getByTestId("barn-watch-setup-plug")).toBeVisible();
     await expect(page.getByText("Plug each camera into the PoE switch.")).toBeVisible();
-    await page.screenshot({ path: `${ART}/barn-watch-setup-plug-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${ART}/barn-watch-setup-plug-${width}.png` });
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Get code" }).click();
     await expect(page.getByTestId("barn-watch-pair-code")).toHaveText("AB12CD");
     await expect(page.getByText("Barn box online")).toBeVisible({ timeout: 10_000 });
-    await page.screenshot({ path: `${ART}/barn-watch-setup-pair-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${ART}/barn-watch-setup-pair-${width}.png` });
     await page.getByRole("button", { name: "Next" }).click();
     await expect(page.getByTestId("barn-watch-setup-add")).toBeVisible();
     await page.getByLabel("Camera password").fill("secret");
-    await page.screenshot({ path: `${ART}/barn-watch-setup-add-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${ART}/barn-watch-setup-add-${width}.png` });
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(page.getByText("No new cameras found yet. You can finish and add them later.")).toBeVisible();
+    await noHorizontalOverflow(page);
+  });
+}
+
+for (const width of [390, 1440] as const) {
+  test(`Barn Watch sheets scroll and keep close in view at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await mockBarnWatch(page, { history: true });
+    await page.goto("/workspace/barn-watch");
+    await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+
+    await page.getByRole("button", { name: "Settings for Foaling stall" }).click();
+    const settings = page.getByTestId("barn-watch-settings");
+    await expect(settings).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-settings-top-${width}.png` });
+    const zone = settings.getByTestId("barn-watch-zone-editor");
+    await zone.scrollIntoViewIfNeeded();
+    const box = await zone.boundingBox();
+    expect(box).toBeTruthy();
+    for (const [dx, dy] of [
+      [0.2, 0.2],
+      [0.8, 0.2],
+      [0.5, 0.8],
+    ] as const) {
+      await page.mouse.click(box!.x + box!.width * dx, box!.y + box!.height * dy);
+    }
+    const saveZone = settings.getByRole("button", { name: "Save zone" });
+    await assertSheetScroll(page, settings, saveZone);
+    await page.screenshot({ path: `${ART}/barn-watch-settings-bottom-${width}.png` });
+    await saveZone.click();
+    await settings.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(settings).toHaveCount(0);
+
+    await page.getByRole("button", { name: "History" }).click();
+    const history = page.getByTestId("barn-watch-history");
+    await expect(history).toBeVisible();
+    await assertSheetScroll(page, history, history.getByRole("button", { name: "False alarm" }));
+    await history.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(history).toHaveCount(0);
+
+    await page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" }).click();
+    const full = page.getByTestId("barn-watch-fullscreen");
+    await expect(full).toBeVisible();
+    await assertSheetScroll(page, full, full.getByRole("button", { name: "Next camera" }));
+    await full.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(full).toHaveCount(0);
+    await noHorizontalOverflow(page);
+  });
+
+  test(`setup wizard sheet keeps Next and Add in view at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await mockBarnWatch(page, { empty: true });
+    await page.goto("/workspace/barn-watch");
+    const setup = page.getByTestId("barn-watch-setup");
+    await expect(setup).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "Who can watch" })).toHaveCount(0);
+    await expect(setup.getByTestId("barn-watch-kit-box")).toBeVisible();
+    await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Next" }));
+    await setup.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByTestId("barn-watch-setup-plug")).toBeVisible();
+    await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Next" }));
+    await setup.getByRole("button", { name: "Next" }).click();
+    await setup.getByRole("button", { name: "Get code" }).click();
+    await expect(page.getByText("Barn box online")).toBeVisible({ timeout: 10_000 });
+    await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Next" }));
+    await setup.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByTestId("barn-watch-setup-add")).toBeVisible();
+    await page.getByLabel("Camera password").fill("secret");
+    await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Add", exact: true }));
+    await setup.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByText("No new cameras found yet. You can finish and add them later.")).toBeVisible();
+    await assertSheetScroll(page, setup, setup.getByRole("button", { name: "Done" }));
+    await setup.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(setup).toHaveCount(0);
     await noHorizontalOverflow(page);
   });
 }

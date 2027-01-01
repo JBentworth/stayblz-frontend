@@ -63,9 +63,9 @@ export function kitForCameraCount(count: number, extras: { ups?: boolean; cat6?:
   const ups = BARN_WATCH_KIT.find((item) => item.id === "ups")!;
   const cat6 = BARN_WATCH_KIT.find((item) => item.id === "cat6")!;
   const lines = [
+    { ...box, qty: 1, lineTotal: box.price },
     { ...camera, qty: cameras, lineTotal: camera.price * cameras },
     { ...sw, qty: 1, lineTotal: sw.price },
-    { ...box, qty: 1, lineTotal: box.price },
   ];
   if (extras.ups) lines.push({ ...ups, qty: 1, lineTotal: ups.price });
   if (extras.cat6) lines.push({ ...cat6, qty: cameras, lineTotal: cat6.price * cameras });

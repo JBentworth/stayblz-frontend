@@ -23,12 +23,14 @@ export default function CameraPlayer({
   quality = "main",
   active = true,
   compact = false,
+  hideTitle = false,
 }: {
   barnId: string;
   camera: BarnCamera;
   quality?: StreamQuality;
   active?: boolean;
   compact?: boolean;
+  hideTitle?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -208,7 +210,7 @@ export default function CameraPlayer({
     <div className={`bw-watch${compact ? " is-compact" : ""}`}>
       {!compact && (
         <div className="bw-toolbar">
-          <h2>{camera.name}</h2>
+          {hideTitle ? null : <h2>{camera.name}</h2>}
           <span className={`bw-badge ${badge === "LIVE" ? "is-live" : badge === "TEST FEED" ? "is-test" : "is-offline"}`}>{badge}</span>
           <div className="bw-actions">
             <button type="button" className="bw-btn-quiet" onClick={goFullscreen}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import CameraPlayer from "./CameraPlayer";
+import WatchSheet from "./WatchSheet";
 import type { BarnCamera } from "./types";
 
 export default function FullscreenWatch({
@@ -32,7 +33,6 @@ export default function FullscreenWatch({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
       if (event.key === "ArrowRight") step(1);
       if (event.key === "ArrowLeft") step(-1);
     };
@@ -43,13 +43,16 @@ export default function FullscreenWatch({
   if (!camera) return null;
 
   return (
-    <div className="bw-full gx-layer" data-testid="barn-watch-fullscreen">
-      <div className="bw-full-bar">
-        <button type="button" className="bw-btn-quiet" onClick={onClose}>
-          All cameras
-        </button>
-        <strong>{camera.name}</strong>
-        <div className="bw-actions">
+    <WatchSheet
+      kicker="Barn Watch"
+      title={camera.name}
+      onClose={onClose}
+      testId="barn-watch-fullscreen"
+      footer={
+        <div className="bw-full-bar">
+          <button type="button" className="bw-btn-quiet" onClick={onClose}>
+            All cameras
+          </button>
           <button type="button" className="bw-btn-quiet" onClick={() => step(-1)} aria-label="Previous camera">
             Prev
           </button>
@@ -62,7 +65,8 @@ export default function FullscreenWatch({
             </button>
           ) : null}
         </div>
-      </div>
+      }
+    >
       <div
         className="bw-full-stage"
         onTouchStart={(event) => {
@@ -74,8 +78,8 @@ export default function FullscreenWatch({
           if (dx < -50) step(1);
         }}
       >
-        <CameraPlayer key={`${barnId}:${camera.id}:main`} barnId={barnId} camera={camera} quality="main" />
+        <CameraPlayer key={`${barnId}:${camera.id}:main`} barnId={barnId} camera={camera} quality="main" hideTitle />
       </div>
-    </div>
+    </WatchSheet>
   );
 }

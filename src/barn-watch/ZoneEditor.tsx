@@ -50,9 +50,6 @@ export default function ZoneEditor({
         <button type="button" className="bw-btn-quiet" onClick={() => setDraft([])}>
           Clear points
         </button>
-        <button type="button" className="bw-btn" disabled={draft.length < 3} onClick={closeZone}>
-          Save zone
-        </button>
       </div>
       <p className="bw-muted">Tap the picture to draw a zone. Add at least 3 points, then Save zone.</p>
       <div
@@ -87,6 +84,9 @@ export default function ZoneEditor({
           ))}
         </ul>
       )}
+      <button type="button" className="bw-btn" disabled={draft.length < 3} onClick={closeZone}>
+        Save zone
+      </button>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { ApiError } from "../api";
 import { addDiscoveredCamera, listDiscoveredCameras, listWatchDevices, requestPairingCode } from "./api";
 import { KIT_PRICE_NOTE, kitForCameraCount, money } from "./kit";
 import ModePicker from "./ModePicker";
+import WatchSheet from "./WatchSheet";
 import type { DiscoveredCamera, MonitorMode, PairingCode, WatchDevice } from "./types";
 
 const STEPS = ["Get the gear", "Plug in", "Pair", "Add cameras"] as const;
@@ -118,18 +119,36 @@ export default function SetupBarnWatch({
   const left = pairing ? secondsLeft(pairing.expiresAt, now) : 0;
 
   return (
-    <section className="gx-glass bw-setup" data-testid="barn-watch-setup">
-      <div className="bw-setup-head">
-        <div>
-          <p className="bw-kicker">Set up Barn Watch</p>
-          <h2>{STEPS[step]}</h2>
+    <WatchSheet
+      kicker="Set up Barn Watch"
+      title={STEPS[step] ?? "Set up Barn Watch"}
+      onClose={onClose ?? onDone}
+      testId="barn-watch-setup"
+      footer={
+        <div className="bw-setup-foot">
+          {step === 0 ? (
+            <p className="bw-kit-total" data-testid="barn-watch-kit-total">
+              Kit total {money(kit.total)}. {KIT_PRICE_NOTE}.
+            </p>
+          ) : null}
+          <div className="bw-setup-nav">
+            <button type="button" className="bw-btn-quiet" disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))}>
+              Back
+            </button>
+            {step < 3 ? (
+              <button type="button" className="bw-btn" disabled={step === 2 && !boxOnline} onClick={() => setStep((n) => Math.min(3, n + 1))}>
+                Next
+              </button>
+            ) : (
+              <button type="button" className="bw-btn" onClick={onDone}>
+                Done
+              </button>
+            )}
+          </div>
         </div>
-        {onClose ? (
-          <button type="button" className="bw-btn-quiet" onClick={onClose}>
-            Close
-          </button>
-        ) : null}
-      </div>
+      }
+    >
+    <section className="bw-setup">
       <ol className="bw-setup-steps">
         {STEPS.map((label, index) => (
           <li key={label} className={index === step ? "is-on" : ""}>
@@ -152,7 +171,8 @@ export default function SetupBarnWatch({
           </label>
           <div className="bw-kit">
             {kit.lines.map((line) => (
-              <article key={line.id} className="bw-kit-card">
+              <article key={line.id} className={`bw-kit-card${line.id === "box" ? " is-box" : ""}`} data-testid={line.id === "box" ? "barn-watch-kit-box" : undefined}>
+                {line.id === "box" ? <p className="bw-kicker">Barn box</p> : null}
                 <h3>
                   {line.qty > 1 ? `${line.qty} × ` : ""}
                   {line.name}
@@ -173,9 +193,6 @@ export default function SetupBarnWatch({
             <input type="checkbox" checked={cat6} onChange={(event) => setCat6(event.target.checked)} />
             Optional: outdoor Cat6 100ft · {money(53.98)} each
           </label>
-          <p className="bw-kit-total">
-            Kit total {money(kit.total)}. {KIT_PRICE_NOTE}.
-          </p>
         </div>
       )}
 
@@ -265,25 +282,7 @@ export default function SetupBarnWatch({
         </div>
       )}
 
-      <div className="bw-setup-nav">
-        <button type="button" className="bw-btn-quiet" disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))}>
-          Back
-        </button>
-        {step < 3 ? (
-          <button
-            type="button"
-            className="bw-btn"
-            disabled={step === 2 && !boxOnline}
-            onClick={() => setStep((n) => Math.min(3, n + 1))}
-          >
-            Next
-          </button>
-        ) : (
-          <button type="button" className="bw-btn" onClick={onDone}>
-            Done
-          </button>
-        )}
-      </div>
     </section>
+    </WatchSheet>
   );
 }
