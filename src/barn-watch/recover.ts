@@ -69,5 +69,13 @@ export function badgeClass(label: string): string {
   if (label === "LIVE") return "is-live";
   if (label === "TEST FEED") return "is-test";
   if (label === "Offline" || label === "Feed interrupted") return "is-offline";
+  if (label === "Tap to view") return "is-idle";
   return "is-reconnect";
+}
+
+/** Off-screen tiles that have not started are idle, not a reconnect failure. */
+export function tileIdleLabel(input: { offscreen: boolean; waitingToPlay: boolean }): string | null {
+  if (input.offscreen) return "Tap to view";
+  if (input.waitingToPlay) return "Tap to view";
+  return null;
 }

@@ -26,6 +26,43 @@ export function eventHeading(event: Pick<WatchEvent, "type" | "cameraName">): st
   return event.cameraName ? `${label} · ${event.cameraName}` : label;
 }
 
+export type AlertGroup = {
+  key: string;
+  cameraId: string;
+  cameraName: string;
+  type: string;
+  events: WatchEvent[];
+};
+
+export function alertGroupKey(event: Pick<WatchEvent, "cameraId" | "cameraName" | "type">): string {
+  return `${event.cameraId || event.cameraName}|${event.type}`;
+}
+
+export function alertGroupLabel(group: Pick<AlertGroup, "cameraName" | "type" | "events">): string {
+  const camera = group.cameraName || "Camera";
+  const type = eventTypeLabel(group.type);
+  return group.events.length > 1 ? `${camera} · ${type} ×${group.events.length}` : `${camera} · ${type}`;
+}
+
+export function alarmsBarLabel(count: number): string {
+  return count === 1 ? "1 alarm" : `${count} alarms`;
+}
+
+/** Unacked alerts: critical rows stay individual and first; the rest group by camera + type. */
+export function groupActiveAlerts(events: WatchEvent[]): { critical: WatchEvent[]; groups: AlertGroup[] } {
+  const active = events.filter((row) => !row.acknowledged);
+  const critical = active.filter((row) => isCriticalAlert(row));
+  const grouped = new Map<string, AlertGroup>();
+  for (const event of active) {
+    if (isCriticalAlert(event)) continue;
+    const key = alertGroupKey(event);
+    const current = grouped.get(key);
+    if (current) current.events.push(event);
+    else grouped.set(key, { key, cameraId: event.cameraId, cameraName: event.cameraName, type: event.type, events: [event] });
+  }
+  return { critical, groups: [...grouped.values()] };
+}
+
 export function isCriticalAlert(event: Pick<WatchEvent, "type" | "severity">): boolean {
   const type = event.type.trim().toLowerCase();
   const severity = event.severity.trim().toLowerCase();

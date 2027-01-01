@@ -49,6 +49,9 @@ import {
   pauseStripCopy,
   rollupCopy,
   suppressedReasonLabel,
+  alertGroupLabel,
+  alarmsBarLabel,
+  groupActiveAlerts,
 } from "../src/barn-watch/alertCopy.ts";
 import { alertActionFrom, cameraPauseFrom, clearAllFrom } from "../src/barn-watch/api.ts";
 import { fmtTime } from "../src/appTime.ts";
@@ -65,6 +68,7 @@ import {
   hlsErrorNeedsRecovery,
   playbackBadge,
   playbackHasStalled,
+  tileIdleLabel,
 } from "../src/barn-watch/recover.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
@@ -272,6 +276,23 @@ test("alert labels, critical hiding, rollup, quiet reasons, and action copy", ()
     `Stall 2 paused until ${fmtTime("2027-01-01T20:45:00.000Z")}`,
   );
   assert.equal(clearAllCopy(2, 1), "2 cleared, 1 serious alerts still need you");
+  const grouped = groupActiveAlerts([
+    { id: "c1", cameraId: "stall-2", cameraName: "Stall 2", type: "down_long", severity: "critical", acknowledged: false } as never,
+    { id: "a1", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: false } as never,
+    { id: "a2", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: false } as never,
+    { id: "a3", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: false } as never,
+    { id: "a4", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: false } as never,
+    { id: "acked", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: true } as never,
+  ]);
+  assert.equal(grouped.critical.length, 1);
+  assert.equal(grouped.critical[0]?.id, "c1");
+  assert.equal(grouped.groups.length, 1);
+  assert.equal(grouped.groups[0]?.events.length, 4);
+  assert.equal(alertGroupLabel(grouped.groups[0]!), "Stall 1 · Restless ×4");
+  assert.equal(alarmsBarLabel(10), "10 alarms");
+  assert.equal(alarmsBarLabel(1), "1 alarm");
+  assert.equal(tileIdleLabel({ offscreen: true, waitingToPlay: false }), "Tap to view");
+  assert.equal(tileIdleLabel({ offscreen: false, waitingToPlay: false }), null);
   assert.equal(cameraPauseFrom({ cameraId: "c1", pausedUntil: "2027-01-01T20:45:00.000Z", pausedBy: "u1" })?.pausedUntil, "2027-01-01T20:45:00.000Z");
   assert.equal(cameraPauseFrom({}), null);
   assert.equal(alertActionFrom({ eventId: "e1", action: "real", acknowledged: true })?.action, "real");

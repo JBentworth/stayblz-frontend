@@ -69,7 +69,13 @@ export default function CameraGrid({
       return current;
     });
   }, []);
-  const liveIds = paused || thumbnails ? [] : visibleIds.slice(0, LIVE_TILE_CAP);
+  const foalingIds = visible
+    .filter((camera) => {
+      const mode = modeStates[camera.id];
+      return mode?.status === "ready" && mode.mode === "foaling";
+    })
+    .map((camera) => camera.id);
+  const liveIds = paused || thumbnails ? [] : [...new Set([...foalingIds, ...visibleIds])].slice(0, LIVE_TILE_CAP);
 
   return (
     <section className="bw-grid-wrap" aria-label="Barn cameras">

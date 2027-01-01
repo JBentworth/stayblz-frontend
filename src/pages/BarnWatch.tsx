@@ -47,6 +47,13 @@ export default function BarnWatch() {
   const [setupOffered, setSetupOffered] = useState(false);
   const [tab, setTab] = useState<WatchTab>("cameras");
   const [alertControls, setAlertControls] = useState(false);
+  const [phone, setPhone] = useState(() => (typeof window === "undefined" ? false : window.innerWidth < 900));
+
+  useEffect(() => {
+    const onResize = () => setPhone(window.innerWidth < 900);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const onCameraPause = useCallback((cameraId: string, pausedUntil: string | null, pausedBy: string | null) => {
     setCameras((rows) => (rows ? rows.map((camera) => (camera.id === cameraId ? { ...camera, pausedUntil, pausedBy } : camera)) : rows));
@@ -191,7 +198,7 @@ export default function BarnWatch() {
         ) : null}
       </header>
 
-      {!unavailable && barnId ? (
+      {!phone && !unavailable && barnId ? (
         <ActiveAlertBanner barnId={barnId} alertControls={alertControls} onEvents={onEvents} onCameraPause={onCameraPause} />
       ) : null}
 
@@ -269,6 +276,10 @@ export default function BarnWatch() {
           />
         </div>
       )}
+
+      {phone && !unavailable && barnId ? (
+        <ActiveAlertBanner barnId={barnId} alertControls={alertControls} onEvents={onEvents} onCameraPause={onCameraPause} />
+      ) : null}
 
       {!unavailable && !error && cameras && tab === "alerts" && (
         <div role="tabpanel" id="bw-panel-alerts" aria-labelledby="bw-tab-alerts">

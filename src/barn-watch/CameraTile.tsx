@@ -7,7 +7,7 @@ import { resumeCamera } from "./api";
 import { isPauseLive, pauseStripCopy } from "./alertCopy";
 import { modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
-import { badgeClass, playbackBadge, type PlaybackHealth } from "./recover";
+import { badgeClass, playbackBadge, tileIdleLabel, type PlaybackHealth } from "./recover";
 import { SNAPSHOT_REFRESH_MS } from "./grid";
 import type { BarnCamera, CameraModeState } from "./types";
 
@@ -49,8 +49,13 @@ export default function CameraTile({
   const [health, setHealth] = useState<PlaybackHealth>("idle");
   const [resumeBusy, setResumeBusy] = useState(false);
   const [resumeError, setResumeError] = useState("");
-  const stream = visible && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
-  const badge = playbackBadge(camera, stream ? health : camera.status === "live" ? "reconnecting" : "idle");
+  const foaling = modeState.status === "ready" && modeState.mode === "foaling";
+  const eager = foaling && !thumbnails && camera.status !== "offline";
+  const stream = (visible || eager) && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
+  const offscreen = !visible && !stream && !thumbnails && camera.status !== "offline";
+  const waitingToPlay = visible && !thumbnails && camera.status !== "offline" && !canStream && !forcePlay;
+  const idleLabel = tileIdleLabel({ offscreen, waitingToPlay });
+  const badge = idleLabel ?? playbackBadge(camera, stream ? health : "idle");
   const alertsPaused = alertControls && isPauseLive(camera.pausedUntil);
 
   useEffect(() => {
@@ -76,7 +81,7 @@ export default function CameraTile({
     return () => window.clearInterval(timer);
   }, [thumbnails, visible]);
 
-  const paused = visible && !thumbnails && camera.status !== "offline" && !canStream && !forcePlay;
+  const paused = waitingToPlay;
 
   const resume = async () => {
     setResumeBusy(true);
@@ -98,6 +103,8 @@ export default function CameraTile({
       data-camera-id={camera.id}
       data-live={stream ? "true" : "false"}
       data-visible={visible ? "true" : "false"}
+      data-offscreen={offscreen ? "true" : "false"}
+      data-foaling={foaling ? "true" : "false"}
     >
       <button
         type="button"
@@ -127,8 +134,10 @@ export default function CameraTile({
             <div className="bw-preview">paused, tap to play</div>
           ) : stream ? (
             <CameraPlayer barnId={barnId} camera={camera} quality="sub" active compact onHealth={setHealth} />
+          ) : offscreen ? (
+            <div className="bw-preview">Paused (off screen)</div>
           ) : (
-            <div className="bw-preview">Waiting</div>
+            <div className="bw-preview">Tap to view</div>
           )}
         </div>
         <div className="bw-tile-meta">

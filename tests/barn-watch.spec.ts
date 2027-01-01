@@ -48,6 +48,7 @@ type MockOpts = {
   alertControls?: boolean;
   alertEvents?: Record<string, unknown>[];
   camerasPausedUntil?: string | null;
+  foalingIds?: string[];
 };
 
 async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
@@ -243,8 +244,8 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
       if (opts.monitoringDelay) await opts.monitoringDelay;
       if (opts.monitoringControl?.fail) return json({ error: "Camera settings could not be loaded." }, 500);
       return json({
-        mode: monitoringMatch[1] === cameraId ? "foaling" : "watch",
-        sensitivity: monitoringMatch[1] === cameraId ? "high" : "med",
+        mode: (opts.foalingIds ?? [cameraId]).includes(monitoringMatch[1] ?? "") ? "foaling" : "watch",
+        sensitivity: (opts.foalingIds ?? [cameraId]).includes(monitoringMatch[1] ?? "") ? "high" : "med",
         threshold: 0.65,
         timezone: "America/Denver",
         schedule: "always",
@@ -512,13 +513,15 @@ for (const width of [390, 1440] as const) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await mockBarnWatch(page, { alarm: true });
     await page.goto("/workspace/barn-watch");
-    await expect(page.getByRole("heading", { name: "Foaling · Foaling stall" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "1 alarm" }).click();
+    await expect(page.getByRole("heading", { name: "Foaling · Foaling stall" })).toBeVisible();
     await expect(page.getByText("Foaling alarm")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Cleaning / handling" })).toHaveCount(0);
     await page.screenshot({ path: `${ART}/barn-watch-alarm-${width}.png`, fullPage: true });
     await page.getByRole("button", { name: "I've got it" }).click();
-    await expect(page.getByText("Ada Owner has it.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "1 alarm" })).toHaveCount(0);
     await noHorizontalOverflow(page);
   });
 
@@ -885,7 +888,9 @@ for (const width of [360, 390] as const) {
       ],
     });
     await page.goto("/workspace/barn-watch");
-    await expect(page.getByRole("heading", { name: "Restless · Stall 1" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "2 alarms" })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "2 alarms" }).click();
+    await expect(page.getByRole("heading", { name: "Stall 1 · Restless" })).toBeVisible();
     await expect(page.getByText("Foaling alarm")).toHaveCount(0);
     await expect(page.getByText(`x 3 since ${alertClock("2027-01-01T20:05:00.000Z")}`)).toBeVisible();
     await expect(page.getByRole("button", { name: "Normal movement for Stall 1" })).toBeVisible();
@@ -898,9 +903,12 @@ for (const width of [360, 390] as const) {
 
     await page.getByRole("button", { name: "Clear all non-serious alerts", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "1 cleared, 1 serious alerts still need you" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible();
+    if ((await page.getByRole("button", { name: "1 alarm" }).getAttribute("aria-expanded")) !== "true") {
+      await page.getByRole("button", { name: "1 alarm" }).click();
+    }
     await expect(page.getByRole("heading", { name: "Down a long time · Stall 2" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Cleaning / handling for Stall 1" })).toHaveCount(0);
-    await expect(page.getByText("Ada Owner has it.")).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-alert-clear-${width}.png`, fullPage: true });
 
     await page.getByRole("button", { name: "Cleaning / handling for Stall 2" }).click();
@@ -929,7 +937,9 @@ for (const width of [360, 390] as const) {
       }],
     });
     await page.goto("/workspace/barn-watch");
-    await expect(page.getByRole("button", { name: "Real, I'm on it for Stall 2" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "1 alarm" }).click();
+    await expect(page.getByRole("button", { name: "Real, I'm on it for Stall 2" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Normal movement for Stall 2" })).toHaveCount(0);
     await page.getByRole("button", { name: "Real, I'm on it for Stall 2" }).click();
     await expect(page.getByText("Stall 2: you're on it")).toBeVisible();
@@ -997,7 +1007,9 @@ for (const width of [360, 390] as const) {
       ],
     });
     await page.goto("/workspace/barn-watch");
-    await expect(page.getByRole("heading", { name: "Up and down · Stall 1" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "1 alarm" }).click();
+    await expect(page.getByRole("heading", { name: "Stall 1 · Up and down" })).toBeVisible();
     await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
     await expect(page.getByRole("status").filter({ hasText: /Quiet on Stall 1 up and down until / })).toBeVisible();
     expect(mock.actionPosts.some((row) => (row.body as { action?: string })?.action === "normal")).toBeTruthy();
@@ -1040,12 +1052,86 @@ test("alert controls stay hidden and I've got it remains when the new endpoints 
     }],
   });
   await page.goto("/workspace/barn-watch");
-  await expect(page.getByRole("heading", { name: "Restless · Stall 1" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "1 alarm" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "1 alarm" }).click();
+  await expect(page.getByRole("heading", { name: "Stall 1 · Restless" })).toBeVisible();
   await expect(page.getByRole("button", { name: "I've got it" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cleaning / handling for Stall 1" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pause alerts for Stall 1" })).toHaveCount(0);
   await page.screenshot({ path: `${ART}/barn-watch-alert-404-390.png`, fullPage: true });
   await page.getByRole("button", { name: "I've got it" }).click();
-  await expect(page.getByText("Ada Owner has it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 alarm" })).toHaveCount(0);
+});
+
+test("ten alerts collapse, group, and keep cameras above the alarm bar on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const events = Array.from({ length: 9 }, (_, index) => ({
+    id: `eeeeeeee-eeee-4eee-8eee-eeeeeeeeee${String(index + 10).padStart(2, "0")}`,
+    cameraId,
+    cameraName: "Stall 1",
+    type: "restless",
+    severity: "warning",
+    createdAt: "2027-01-01T20:05:00.000Z",
+  }));
+  events.push({
+    id: downId,
+    cameraId: stall2,
+    cameraName: "Stall 2",
+    type: "down_long",
+    severity: "critical",
+    createdAt: "2027-01-01T20:06:00.000Z",
+  });
+  await mockBarnWatch(page, {
+    alertControls: true,
+    camerasBody: [cameraRow(cameraId, "Stall 1", true), cameraRow(stall2, "Stall 2", true)],
+    alertEvents: events,
+  });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByRole("button", { name: "10 alarms" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible();
+  const gridBox = await page.getByTestId("barn-watch-grid").boundingBox();
+  const alarmBox = await page.getByTestId("barn-watch-alarms").boundingBox();
+  expect(gridBox && alarmBox && gridBox.y < alarmBox.y).toBeTruthy();
+  await expect(page.locator(".bw-tile").first()).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-ten-alerts-390.png`, fullPage: true });
+  await page.setViewportSize({ width: 360, height: 844 });
+  await expect(page.getByRole("button", { name: "10 alarms" })).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-ten-alerts-360.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "10 alarms" }).click();
+  const panel = page.locator("#bw-alarm-panel");
+  await expect(panel).toBeVisible();
+  const panelBox = await panel.boundingBox();
+  expect(panelBox && panelBox.height <= 844 * 0.4 + 2).toBeTruthy();
+  const headings = panel.getByRole("heading");
+  await expect(headings.first()).toHaveText("Down a long time · Stall 2");
+  await expect(page.getByRole("heading", { name: "Stall 1 · Restless ×9" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Normal movement for Stall 2" })).toHaveCount(0);
+  await page.screenshot({ path: `${ART}/barn-watch-ten-alerts-expanded-390.png` });
+  await page.getByRole("button", { name: "Normal movement for Stall 1" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Quiet on Stall 1 restless until / })).toBeVisible();
+  await noHorizontalOverflow(page);
+});
+
+test("off-screen live tiles stay idle and Foaling tiles start within the live cap", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 520 });
+  const rows = manyCameras(8).map((row, index) => cameraRow(row.id, row.name, true));
+  const foalingId = rows[7]!.id;
+  await mockBarnWatch(page, { camerasBody: rows, foalingIds: [foalingId] });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "16", exact: true }).click();
+  await expect(page.locator(".bw-tile")).toHaveCount(8);
+  await expect.poll(() => page.locator('.bw-tile[data-offscreen="true"]').count()).toBeGreaterThan(0);
+  const offscreen = page.locator('.bw-tile[data-offscreen="true"]').first();
+  await expect(offscreen.getByText("Paused (off screen)")).toBeVisible();
+  await expect(offscreen.getByText("Tap to view")).toBeVisible();
+  await expect(offscreen.getByText("Reconnecting…")).toHaveCount(0);
+  await expect(offscreen.getByText("Waiting")).toHaveCount(0);
+  const foalingTile = page.locator(`.bw-tile[data-camera-id="${foalingId}"]`);
+  await expect(foalingTile).toHaveAttribute("data-foaling", "true");
+  await expect(foalingTile).toHaveAttribute("data-live", "true");
+  await page.screenshot({ path: `${ART}/barn-watch-offscreen-390.png`, fullPage: true });
+  await noHorizontalOverflow(page);
 });
