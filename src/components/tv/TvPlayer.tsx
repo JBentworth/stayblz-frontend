@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { api, ApiError } from "../../api";
 import { TV_PASS_REQUIRED } from "../../tv/tvAccess";
+import { hlsPlaybackMode } from "../../barn-watch/playback";
 import { withPlayerApi } from "./VolumeControl";
 
 /**
@@ -16,8 +17,8 @@ const AUTO_RETRIES = 3;
 
 /**
  * The live player. Asks the server for the stream address (GET /api/tv/playback, the step the
- * paywall will guard), then plays the HLS stream: natively where the browser can (Safari, iOS),
- * otherwise through hls.js, loaded only when a broadcast is actually live.
+ * paywall will guard), then plays the HLS stream through hls.js when MSE is available, and
+ * natively only when hls.js cannot run (iOS Safari). hls.js loads only when a broadcast is live.
  *
  * Starts muted because browsers block autoplay with sound; a button turns the sound on.
  * `onOffAir` tells the page the broadcast ended so it can refresh what's on.
@@ -87,17 +88,19 @@ export default function TvPlayer({ channel, onOffAir }: { channel?: string; onOf
         return;
       }
 
-      // Safari and iOS play HLS themselves (and iOS has no Media Source Extensions for hls.js).
-      if (element.canPlayType("application/vnd.apple.mpegurl")) {
+      // The light build (no captions, alternate audio or DRM) is about half the size; switch to "hls.js" if those are needed.
+      const { default: HlsPlayer } = await import("hls.js/light");
+      if (stopped) return;
+      // Prefer hls.js whenever MSE is available. Desktop Chrome says it can play HLS natively,
+      // but that pipeline fails on fragmented MP4. Native playback is the iOS Safari fallback.
+      const mode = hlsPlaybackMode(HlsPlayer.isSupported(), element.canPlayType("application/vnd.apple.mpegurl"));
+      if (mode === "native") {
         element.addEventListener("error", onNativeError);
         element.src = playback.url;
         element.play().catch(() => undefined);
         return;
       }
-      // The light build (no captions, alternate audio or DRM) is about half the size; switch to "hls.js" if those are needed.
-      const { default: HlsPlayer } = await import("hls.js/light");
-      if (stopped) return;
-      if (!HlsPlayer.isSupported()) {
+      if (mode !== "hls") {
         setPhase("unsupported");
         return;
       }
