@@ -7,7 +7,7 @@ import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
 import { CommunityFollowPrompt } from "../components/racing/FollowPrompt";
 import { useAuth } from "../auth";
-import { fmtDay, zoneParts } from "../appTime";
+import { fmtDay } from "../appTime";
 import {
   racingSexLabel,
   SURFACE_LABELS,
@@ -45,6 +45,7 @@ import SuggestedRaces from "../nominations/SuggestedRaces";
 import PublicFactsFill from "../horses/PublicFactsFill";
 import HorseChallengeNominate from "../challenge/HorseChallengeNominate";
 import { horseCareerSummaryOn } from "../features/flags";
+import { racingAge } from "../nominations/racingAge";
 import {
   CAREER_POLL_LIMIT_MS,
   CAREER_POLL_MS,
@@ -275,7 +276,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
   const current = images[active];
   const photoUrl = current ? urls[active] : "";
   const showPhoto = !!current && brokenPhoto !== photoUrl;
-  const age = horse.foaledYear ? zoneParts().year - horse.foaledYear : null;
+  const age = racingAge(horse.foaledYear);
   const displayStarts = careerOn ? career.figures.starts : stats.starts;
   const displayWins = careerOn ? career.figures.wins : stats.wins;
   const displaySeconds = careerOn ? career.figures.seconds : stats.places;
@@ -578,7 +579,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           )}
           {flags.nominationsCalendar && !hideRacing && (
             <SectionBoundary label="Suggested races">
-              <SuggestedRaces horseId={horse.id} horseName={horse.name} />
+              <SuggestedRaces horseId={horse.id} horseName={horse.name} foaledYear={horse.foaledYear} />
             </SectionBoundary>
           )}
           {horse.description && (
