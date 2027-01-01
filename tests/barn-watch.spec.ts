@@ -358,7 +358,17 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
           if (body.cameraId && event.cameraId !== body.cameraId) continue;
           const severity = String(event.severity ?? "").toLowerCase();
           const type = String(event.type ?? "");
-          const critical = severity === "critical" || severity === "high" || type === "down_long" || type === "foal_watch_offline" || type === "no_video";
+          const critical =
+            severity === "critical" ||
+            severity === "high" ||
+            type === "foaling" ||
+            type === "foaling_suspected" ||
+            type === "mare_down_prolonged" ||
+            type === "down_long" ||
+            type === "foal_watch_offline" ||
+            type === "no_video" ||
+            type === "offline" ||
+            type === "test_alert";
           if (critical) skippedCritical.push(String(event.id));
           else {
             event.acknowledged = true;

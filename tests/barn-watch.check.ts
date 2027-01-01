@@ -274,6 +274,19 @@ test("alert labels, critical hiding, rollup, quiet reasons, and action copy", ()
   assert.equal(isCriticalAlert({ type: "down_long", severity: "warning" }), true);
   assert.equal(isCriticalAlert({ type: "no_video", severity: "warning" }), true);
   assert.equal(isCriticalAlert({ type: "restless", severity: "critical" }), true);
+  for (const type of ["foaling", "foaling_suspected", "mare_down_prolonged"] as const) {
+    assert.equal(isCriticalAlert({ type, severity: "" }), true);
+    assert.equal(isCriticalAlert({ type, severity: "normal" }), true);
+    assert.equal(isCriticalAlert({ type, severity: "warning" }), true);
+    const grouped = groupActiveAlerts([
+      { id: `${type}-1`, cameraId: "stall-1", cameraName: "Stall 1", type, severity: "warning", acknowledged: false } as never,
+      { id: "restless-1", cameraId: "stall-1", cameraName: "Stall 1", type: "restless", severity: "warning", acknowledged: false } as never,
+    ]);
+    assert.equal(grouped.critical.length, 1);
+    assert.equal(grouped.critical[0]?.type, type);
+    assert.equal(grouped.groups.length, 1);
+    assert.equal(grouped.groups[0]?.type, "restless");
+  }
   assert.equal(suppressedReasonLabel("paused"), "Paused for cleaning");
   assert.equal(suppressedReasonLabel("quieted"), "Quieted (normal movement)");
   assert.equal(suppressedReasonLabel("rolled_up"), "Grouped with earlier alert");

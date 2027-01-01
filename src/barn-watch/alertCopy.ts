@@ -4,7 +4,16 @@ import type { PauseMinutes, WatchEvent, WatchSuppressedReason } from "./types";
 export const PAUSE_CHOICES: PauseMinutes[] = [15, 30, 60];
 export const DEFAULT_PAUSE_MINUTES: PauseMinutes = 30;
 
-const CRITICAL_TYPES = new Set(["down_long", "foal_watch_offline", "no_video", "offline", "test_alert"]);
+const CRITICAL_TYPES = new Set([
+  "foaling",
+  "foaling_suspected",
+  "mare_down_prolonged",
+  "down_long",
+  "foal_watch_offline",
+  "no_video",
+  "offline",
+  "test_alert",
+]);
 
 export function eventTypeLabel(type: string): string {
   const value = type.trim().toLowerCase();
@@ -13,6 +22,8 @@ export function eventTypeLabel(type: string): string {
   if (value === "down_long") return "Down a long time";
   if (value === "foal_watch_offline" || value === "no_video" || value === "offline") return "Camera stopped watching";
   if (value === "foaling") return "Foaling";
+  if (value === "foaling_suspected") return "Foaling suspected";
+  if (value === "mare_down_prolonged") return "Mare down prolonged";
   if (value === "horse_not_visible") return "Horse not in view";
   if (!value) return "Alert";
   return value.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
@@ -69,12 +80,11 @@ export function groupActiveAlerts(events: WatchEvent[]): { critical: WatchEvent[
   return { critical, groups: [...grouped.values()] };
 }
 
-export function isCriticalAlert(event: Pick<WatchEvent, "type" | "severity">): boolean {
-  const type = event.type.trim().toLowerCase();
-  const severity = event.severity.trim().toLowerCase();
-  if (type === "horse_not_visible") return false;
-  if (severity === "critical" || severity === "high") return true;
-  return CRITICAL_TYPES.has(type);
+export function isCriticalAlert(event: { type?: string; severity?: string | null }): boolean {
+  const type = String(event.type ?? "").trim().toLowerCase();
+  const severity = String(event.severity ?? "").trim().toLowerCase();
+  if (CRITICAL_TYPES.has(type)) return true;
+  return severity === "critical" || severity === "high";
 }
 
 export function alertControlErrorMessage(code: string | undefined, fallback: string): string {
