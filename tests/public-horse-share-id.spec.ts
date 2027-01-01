@@ -27,10 +27,10 @@ async function mockGuest(page: Page) {
     if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") {
       return route.fulfill({ status: 401, json: { error: "Sign in" } });
     }
-    if (path === `/api/public/horses/${RACE}/share` || path === `/api/public/horses/${FF}/share`) {
+    if (path.endsWith("/share") && (path.includes("/api/public/horses/") || path === "/api/public/racing-horses/share")) {
       return route.fulfill({ json: share });
     }
-    if (path === `/api/public/horses/${RACE}/claim-value` || path === `/api/public/horses/${FF}/claim-value`) {
+    if (path.endsWith("/claim-value")) {
       return route.fulfill({ json: { stored: false } });
     }
     if (path === "/api/public/racing-horses/history") {
@@ -60,8 +60,9 @@ test("encoded and decoded race-data horse links load the public profile", async 
   const follow = page.locator(".ph-actions").getByRole("link", { name: "Follow", exact: true });
   await expect(follow).toHaveAttribute("href", /returnTo=/);
   const href = await follow.getAttribute("href");
-  expect(href).toContain(encodeURIComponent(`/h/${ENCODED}`));
+  expect(href).toContain(encodeURIComponent("/h/gallops%7CClassic%20Legacy"));
   expect(href).not.toContain("gallops|classic");
+  await expect(page).toHaveURL(/\/h\/gallops%7CClassic(%20|\+)Legacy/);
 });
 
 test("legacy ff_ horse links still preview", async ({ page }) => {

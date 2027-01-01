@@ -168,7 +168,7 @@ export default function HorseProfileFacts({
         <h2 id="ph-profile-facts">Horse profile</h2>
       </header>
       {refreshing ? (
-        <p className="ph-quiet-note" role="status">Updating stored profile…</p>
+        <p className="ph-updating">Updating…</p>
       ) : null}
       {timedOut && !storedRecordReady ? (
         <p className="ph-quiet-note" role="alert">

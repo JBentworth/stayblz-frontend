@@ -138,6 +138,7 @@ export default function PublicHorseHistory({
   horseName = "",
   code = null,
   signedIn = false,
+  refreshing = false,
 }: {
   history: HorseHistory | null;
   loading: boolean;
@@ -153,6 +154,7 @@ export default function PublicHorseHistory({
   horseName?: string;
   code?: "gallops" | "harness" | null;
   signedIn?: boolean;
+  refreshing?: boolean;
 }) {
   const titleId = useId();
   const playerRef = useRef<HTMLDivElement>(null);
@@ -174,6 +176,8 @@ export default function PublicHorseHistory({
   const playingRace = visible.find((race) => race.id === playing) ?? races.find((race) => race.id === playing) ?? null;
   const showBackfill = Boolean(backfill && history?.canBackfillWithWeb);
   const backfillLabel = "Search full career";
+  const storedHistoryVisible = races.length > 0 || !!upcoming || entered.length > 0;
+  const backgroundRefresh = refreshing || !!history?.historyRefreshing || !!history?.profileRefreshing || !!history?.profile?.refreshing;
 
   useEffect(() => {
     if (!playing) return;
@@ -305,7 +309,7 @@ export default function PublicHorseHistory({
           )
         ) : null}
       </header>
-      {loading && !(historyPage && races.length > 0) ? (
+      {loading && !storedHistoryVisible && !(historyPage && races.length > 0) ? (
         historyPage ? (
           <StayblzBriefLoader compact steps={["Loading full career history…"]} compactLabel="Loading full career history…" />
         ) : (
@@ -315,7 +319,10 @@ export default function PublicHorseHistory({
       {backfillBusy ? <p className="ph-quiet-note" role="status">Searching public career records…</p> : null}
       {backfillNotice ? <p className="ph-quiet-note" role="status">{backfillNotice}</p> : null}
       {backfillError ? <p className="ph-follow-error" role="alert">{backfillError}</p> : null}
-      {!historyPage && history?.historyRefreshing ? (
+      {!loading && backgroundRefresh && storedHistoryVisible ? (
+        <p className="ph-updating">Updating…</p>
+      ) : null}
+      {!historyPage && backgroundRefresh && !storedHistoryVisible && !loading ? (
         <p className="ph-refresh-pill" role="status">Loading full career history…</p>
       ) : null}
       {upcoming ? <UpcomingEntry entry={upcoming} /> : null}

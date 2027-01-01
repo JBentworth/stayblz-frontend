@@ -53,6 +53,21 @@ export function isRaceDataHorseShareId(raw: string): boolean {
   return isHorseShareId(id) && (id.startsWith("ff_") || parseRaceHorseShareId(id) != null);
 }
 
+/** True when a code|name key still uses an all-lowercase legacy horse name. */
+export function isLowercaseRaceHorseShareId(raw: string): boolean {
+  const race = parseRaceHorseShareId(raw);
+  if (!race) return false;
+  return race.name === race.name.toLowerCase() && race.name !== race.name.toUpperCase();
+}
+
+/** Canonical gallops|Name or harness|Name, using the stored horse name. Empty when the name is missing. */
+export function canonicalRaceHorseShareId(code: "gallops" | "harness", name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "";
+  const id = `${code}|${trimmed}`;
+  return isHorseShareId(id) ? id : "";
+}
+
 /** In-app /h/<encoded-id> path. Empty when the id is not a horse share id. */
 export function horseSharePagePath(raw: string, search = ""): string {
   const id = decodeHorseShareId(raw);

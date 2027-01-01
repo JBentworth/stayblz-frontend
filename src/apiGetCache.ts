@@ -59,13 +59,24 @@ export function shouldCacheGet(path: string): boolean {
   return !path.startsWith("/api/auth/");
 }
 
+function profileIsRefreshing(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const bag = value as Record<string, unknown>;
+  if (bag.profileRefreshing === true || bag.profile_refreshing === true) return true;
+  const profile = bag.profile;
+  if (profile && typeof profile === "object" && (profile as Record<string, unknown>).refreshing === true) return true;
+  return false;
+}
+
 /** Polling answers such as `{ status: "building" }` must not be reused by the next poll. */
 export function isTransientGetValue(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const bag = value as Record<string, unknown>;
   const status = String(bag.status ?? bag.state ?? "").toLowerCase();
   if (PENDING_STATES.has(status)) return true;
-  return bag.historyRefreshing === true || bag.building === true;
+  if (bag.historyRefreshing === true || bag.building === true) return true;
+  if (profileIsRefreshing(bag)) return true;
+  return profileIsRefreshing(bag.horse);
 }
 
 export function apiGetCacheKey(path: string, headers?: Record<string, string>): string {

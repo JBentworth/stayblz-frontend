@@ -47,4 +47,29 @@ test("a refreshing horse history is polled again within a second", () => {
   const source = readFileSync("src/pages/PublicHorse.tsx", "utf8");
   assert.match(source, /setTimeout\(\(\) => load\(\), (750|HISTORY_POLL_MS)\)/);
   assert.match(source, /HISTORY_POLL_MS = 750/);
+  assert.match(source, /cache: polls > 1 \? "no-store"/);
+});
+
+test("stored horse content stays visible while background refresh continues", () => {
+  const facts = readFileSync("src/pages/HorseProfileFacts.tsx", "utf8");
+  const history = readFileSync("src/pages/PublicHorseHistory.tsx", "utf8");
+  assert.match(facts, /Updating…/);
+  assert.doesNotMatch(facts, /Updating stored profile/);
+  assert.match(history, /storedHistoryVisible/);
+  assert.match(history, /Updating…/);
+});
+
+test("UUID horse pages start claim-value with the route id", () => {
+  const source = readFileSync("src/pages/PublicHorse.tsx", "utf8");
+  assert.match(source, /\/api\/public\/horses\/\$\{encodeURIComponent\(id\)\}\/claim-value/);
+  assert.match(source, /if \(!isHorseShareId\(id\)\) \{\s*setClaimCareer\(null\);/s);
+});
+
+test("boot.js starts public horse share and claim-value on /h/ loads", () => {
+  const boot = readFileSync("public/boot.js", "utf8");
+  const api = readFileSync("src/api.ts", "utf8");
+  assert.match(boot, /__stayblzHorseGets/);
+  assert.match(boot, /\/api\/public\/horses\//);
+  assert.match(boot, /claim-value/);
+  assert.match(api, /takePrimedHorseGet/);
 });

@@ -350,9 +350,11 @@ test("historyRefreshing shows a status pill and reloads career starts once", asy
     return route.fulfill({ status: 404, json: { error: "missing" } });
   });
   await page.goto(`/h/${ID}`);
-  await expect(page.getByText("Loading full career history…")).toBeVisible();
   await expect(page.getByText("2 races in the log")).toBeVisible();
+  await expect(page.getByText("Updating…")).toBeVisible();
+  await expect(page.getByText("Loading full career history…")).toHaveCount(0);
   await expect(page.getByText("12 races in the log")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText("Updating…")).toHaveCount(0);
   await expect(page.getByText("Loading full career history…")).toHaveCount(0);
   expect(calls).toBeGreaterThanOrEqual(2);
   expect(calls).toBeLessThanOrEqual(8);

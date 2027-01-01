@@ -11,6 +11,13 @@ import {
   STAYBLZ_DATA_STATUS_TIMEOUT_MS,
   buildDefaultMeetingsPrefetchPath,
 } from "./components/stayblz-data/stayblzDataLoad";
+import {
+  decodeHorseShareId,
+  isHorseShareId,
+  isLowercaseRaceHorseShareId,
+  parseRaceHorseShareId,
+  previewFromShareId,
+} from "./share/horseLinks";
 
 const started = new Map<string, number>();
 const PREFETCH_TTL_MS = 4_000;
@@ -151,6 +158,28 @@ export function prefetchRouteData(href: string) {
     once(`stayblz-data:${meetingsPath}`, () => {
       void api.get("/api/stayblz-data/formfav/status", { timeoutMs: STAYBLZ_DATA_STATUS_TIMEOUT_MS, background: true }).catch(() => undefined);
       void api.get(meetingsPath, { timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, background: true }).catch(() => undefined);
+    });
+    return;
+  }
+
+  if (path.startsWith("/h/")) {
+    const id = decodeHorseShareId(path.slice(3));
+    if (!isHorseShareId(id)) return;
+    once(`horse:${id}`, () => {
+      void api.get(`/api/public/horses/${encodeURIComponent(id)}/share`).catch(() => undefined);
+      void api.get(`/api/public/horses/${encodeURIComponent(id)}/claim-value`).catch(() => undefined);
+      if (isLowercaseRaceHorseShareId(id)) return;
+      const race = parseRaceHorseShareId(id);
+      const preview = previewFromShareId(id);
+      const code = race?.code || preview?.code;
+      const name = (race?.name || preview?.name || "").trim();
+      if (code && name) {
+        const params = new URLSearchParams({ code, name });
+        void api.get(`/api/public/racing-horses/history?${params.toString()}`).catch(() => undefined);
+      }
+      if (name.length >= 2) {
+        void api.get(`/api/search/catalog?q=${encodeURIComponent(name)}`, { background: true }).catch(() => undefined);
+      }
     });
     return;
   }

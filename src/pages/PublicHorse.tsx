@@ -12,12 +12,15 @@ import BackButton from "../components/ui/BackButton";
 import { useVirtualApis } from "../components/virtual/api";
 import { attributionFromSearch, attributionSearch } from "../share/links";
 import {
+  canonicalRaceHorseShareId,
   decodeHorseShareId,
   horseSharePagePath,
   isHorseProfilePath,
   isHorseShareId,
+  isLowercaseRaceHorseShareId,
   isRaceDataHorseShareId,
   parseHorseSharePayload,
+  parseRaceHorseShareId,
   previewFromShareId,
   type HorseSharePreview,
 } from "../share/horseLinks";
@@ -75,10 +78,13 @@ export default function PublicHorse() {
   const { id: rawId = "" } = useParams();
   const id = decodeHorseShareId(rawId);
   const raceDataId = isRaceDataHorseShareId(id);
+  const raceKey = parseRaceHorseShareId(id);
+  const lowercaseLegacy = isLowercaseRaceHorseShareId(id);
   const location = useLocation();
   const seed = isHorseShareId(id) ? previewFromShareId(id) : null;
   const [horse, setHorse] = useState<HorseSharePreview | null>(seed && seed.name ? seed : null);
   const [phase, setPhase] = useState<"loading" | "ready" | "missing">(seed?.name ? "ready" : "loading");
+  const [shareSettled, setShareSettled] = useState(!lowercaseLegacy);
   const [history, setHistory] = useState<HorseHistory | null>(null);
   const [historyLoading, setHistoryLoading] = useState(raceDataId);
   const [historyTimedOut, setHistoryTimedOut] = useState(false);
@@ -102,6 +108,7 @@ export default function PublicHorse() {
       return;
     }
     setStayblzScore(null);
+    setShareSettled(!lowercaseLegacy);
     const local = previewFromShareId(id);
     const controller = new AbortController();
     const apply = (body: unknown) => {
@@ -116,9 +123,11 @@ export default function PublicHorse() {
       });
       setStayblzScore(publicStayblzScore(body, { sex: parsed.sex }));
       setPhase("ready");
+      setShareSettled(true);
       return true;
     };
     const finishFromSeed = () => {
+      setShareSettled(true);
       if (local?.name) {
         setHorse(local);
         setPhase("ready");
@@ -156,7 +165,7 @@ export default function PublicHorse() {
     };
     loadShare(0);
     return () => controller.abort();
-  }, [id, loadAttempt]);
+  }, [id, loadAttempt, lowercaseLegacy]);
 
   useEffect(() => {
     const local = previewFromShareId(id);
@@ -170,6 +179,13 @@ export default function PublicHorse() {
     if (!code) {
       setHistory(null);
       setHistoryLoading(false);
+      return;
+    }
+    if (lowercaseLegacy && !shareSettled) {
+      setHistoryLoading((current) => current || !historyRef.current);
+      return;
+    }
+    if (raceKey && horse?.name && horse.name !== raceKey.name) {
       return;
     }
     const controller = new AbortController();
@@ -200,7 +216,11 @@ export default function PublicHorse() {
     const load = () => {
       polls += 1;
       api
-        .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, { signal: controller.signal, timeoutMs: HORSE_PAGE_TIMEOUT_MS })
+        .get<unknown>(`/api/public/racing-horses/history?${params.toString()}`, {
+          signal: controller.signal,
+          timeoutMs: HORSE_PAGE_TIMEOUT_MS,
+          cache: polls > 1 ? "no-store" : undefined,
+        })
         .then((body) => {
           if (controller.signal.aborted) return;
           const parsed = parseHorseHistory(body);
@@ -243,10 +263,10 @@ export default function PublicHorse() {
       window.clearTimeout(refreshTimer);
       window.clearTimeout(timeoutTimer);
     };
-  }, [horse?.code, horse?.name, id, raceDataId, loadAttempt]);
+  }, [horse?.code, horse?.name, id, raceDataId, loadAttempt, lowercaseLegacy, shareSettled, raceKey?.name]);
 
   useEffect(() => {
-    if (!raceDataId) {
+    if (!isHorseShareId(id)) {
       setClaimCareer(null);
       setClaimPedigree({ sire: "", dam: "", damSire: "" });
       setClaimSex("");
@@ -268,12 +288,24 @@ export default function PublicHorse() {
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        if (!raceDataId) return;
         setClaimCareer(null);
         setClaimPedigree({ sire: "", dam: "", damSire: "" });
         setClaimSex("");
       });
     return () => controller.abort();
   }, [id, raceDataId]);
+
+  useEffect(() => {
+    const name = (horse?.name || seed?.name || "").trim();
+    if (name.length < 2) return;
+    if (lowercaseLegacy && !shareSettled) return;
+    const controller = new AbortController();
+    api
+      .get<unknown>(`/api/search/catalog?q=${encodeURIComponent(name)}`, { signal: controller.signal, background: true })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [horse?.name, seed?.name, lowercaseLegacy, shareSettled]);
 
   useEffect(() => {
     if (!raceDataId || !horse?.name || !horse.code) {
@@ -325,6 +357,11 @@ export default function PublicHorse() {
   }, [communityProfile, horse?.name]);
 
   const destination = horseReturn(id, location.search, horse);
+  if (raceKey && horse?.name && horse.name !== raceKey.name) {
+    const canonicalId = canonicalRaceHorseShareId(raceKey.code, horse.name);
+    const canonicalPath = canonicalId ? horseSharePagePath(canonicalId, location.search) : "";
+    if (canonicalPath) return <Navigate to={canonicalPath} replace />;
+  }
   if (user && horse && isHorseProfilePath(horse.profilePath)) {
     const next = allowedDestination(horse.profilePath) ? horse.profilePath : `/community/horses/${id}?promptFollow=1`;
     return <Navigate to={next} replace />;
@@ -441,7 +478,7 @@ export default function PublicHorse() {
           ) : null}
           <div className={`ph-board${showHistory ? " is-split" : ""}`}>
             <aside className="ph-secondary ph-card gx-glass">
-              <ClaimValuePanel id={horse.id} />
+              <ClaimValuePanel id={horse.id || id} />
             </aside>
             {showHistory ? (
               <div className="ph-primary">
@@ -452,6 +489,7 @@ export default function PublicHorse() {
                   historyPage={historyPage}
                   horseName={horse.name}
                   code={horse.code}
+                  refreshing={profileRefreshing}
                   signedIn={!!user}
                   backfill={
                     horse.code
