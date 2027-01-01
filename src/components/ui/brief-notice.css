@@ -187,10 +187,15 @@ body:has([aria-modal="true"]) #shell-note-slot { display: none; }
 @media (max-width: 900px) {
   .corner-notes {
     left: 8px;
-    right: 80px;
-    max-width: none;
+    right: auto;
+    max-width: min(240px, calc(100vw - 88px));
     bottom: calc(var(--gx-tabbar-space, 86px) + 8px);
-    align-items: stretch;
+    align-items: flex-start;
+  }
+  .brief-notice {
+    max-width: 240px;
+    padding: 6px 4px 7px 8px;
+    font-size: 12.5px;
   }
   html.has-corner-note .gx-main,
   html.has-corner-note .cm-horse-page {
