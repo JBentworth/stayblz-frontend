@@ -25,7 +25,13 @@ export function attachGuards(page: Page): PageGuard {
   });
   page.on("response", (response) => {
     const url = response.url();
-    const api = url.includes("api.stayblz-app.com") || /\/api\//.test(url);
+    let api = false;
+    try {
+      const parsed = new URL(url);
+      api = parsed.hostname === "api.stayblz-app.com" || parsed.pathname === "/api" || parsed.pathname.startsWith("/api/");
+    } catch {
+      api = false;
+    }
     if (api && response.status() >= 500) guard.api5xx.push(`${response.status()} ${url}`);
   });
   return guard;
