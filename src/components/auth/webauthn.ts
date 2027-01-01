@@ -1,5 +1,6 @@
 import { api } from "../../api";
 import type { User } from "../../types";
+import { faceIdMissingMessage, markPasskeyJustUsed, rememberThisDevicePasskey } from "./passkeyPrompt";
 
 /**
  * Device sign-in uses a WebAuthn passkey (Face ID, Touch ID, fingerprint, or Windows Hello).
@@ -163,6 +164,19 @@ export function readPasskeyList(body: unknown): SavedPasskey[] {
 const signInFailed = "Device sign-in didn't finish. Try again, or use your email and password.";
 const saveFailed = "This device couldn't be saved. Try again.";
 
+/** Shown when this device has no Stayblz passkey, or Face ID / the passkey prompt is refused. */
+export function noPasskeyMessage(): string {
+  return faceIdMissingMessage();
+}
+
+export function passkeySignInProblem(reason: unknown): string {
+  if (reason instanceof DOMException && reason.name === "AbortError") return "Device sign-in was cancelled.";
+  if (reason instanceof DOMException && reason.name === "NotAllowedError") return noPasskeyMessage();
+  if (reason instanceof Error && reason.message === noPasskeyMessage()) return noPasskeyMessage();
+  if (reason instanceof Error && reason.message) return reason.message;
+  return signInFailed;
+}
+
 export async function signInWithPasskey(remember: boolean): Promise<{ user: User; token?: string }> {
   const started = await api.post<unknown>("/api/auth/passkeys/login/options", {});
   const options = readOptions(started, "Stayblz couldn't start device sign-in.");
@@ -173,21 +187,29 @@ export async function signInWithPasskey(remember: boolean): Promise<{ user: User
     throw new Error("Stayblz couldn't start device sign-in.");
   }
   const allow = descriptors(options.allowCredentials);
-  const credential = (await navigator.credentials.get({
-    publicKey: {
-      challenge: challengeBytes,
-      timeout: typeof options.timeout === "number" ? options.timeout : 60_000,
-      rpId: typeof options.rpId === "string" ? options.rpId : undefined,
-      userVerification: "required",
-      ...(allow.length ? { allowCredentials: allow } : {}),
-    },
-  })) as PublicKeyCredential | null;
+  let credential: PublicKeyCredential | null;
+  try {
+    credential = (await navigator.credentials.get({
+      publicKey: {
+        challenge: challengeBytes,
+        timeout: typeof options.timeout === "number" ? options.timeout : 60_000,
+        rpId: typeof options.rpId === "string" ? options.rpId : undefined,
+        userVerification: "required",
+        ...(allow.length ? { allowCredentials: allow } : {}),
+      },
+    })) as PublicKeyCredential | null;
+  } catch (reason) {
+    if (reason instanceof DOMException && reason.name === "NotAllowedError") throw new Error(noPasskeyMessage());
+    throw reason;
+  }
   if (!credential) throw new Error("Device sign-in was cancelled.");
   const answer = await api.post<{ user?: User; token?: string }>("/api/auth/passkeys/login/verify", {
     remember,
     credential: credentialJSON(credential),
   });
   if (!answer.user?.id) throw new Error(signInFailed);
+  rememberThisDevicePasskey(credential.id);
+  markPasskeyJustUsed();
   return { user: answer.user, token: answer.token };
 }
 
@@ -240,5 +262,6 @@ export async function registerPasskey(label: string): Promise<SavedPasskey> {
   });
   const saved = readPasskey(answer && typeof answer === "object" ? (answer as { passkey?: unknown }).passkey : null);
   if (!saved) throw new Error(saveFailed);
+  rememberThisDevicePasskey(saved.id);
   return saved;
 }

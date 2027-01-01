@@ -15,6 +15,7 @@ import { immediateSignupUser, signupLanding, type SignupAnswer } from "./signup"
 import { attributionFromSearch } from "../../share/links";
 import { REAL_PERSON_NAME_MESSAGE, isInvalidPersonName, personNameApiMessage, validateRealPersonName } from "../../realPersonName";
 import OtherSignIn from "./OtherSignIn";
+import { clearPasskeyJustUsed } from "./passkeyPrompt";
 import "../../pages/legal.css";
 
 /** What people type is kept on this device until the account exists (never passwords). */
@@ -158,6 +159,7 @@ export default function AuthForm({ mode, onModeChange, destination, intent, goog
     setBusy(true);
     setError("");
     setNotice("");
+    clearPasskeyJustUsed();
     const current = ++operation.current;
     try {
       await login(username.trim(), password, remember);

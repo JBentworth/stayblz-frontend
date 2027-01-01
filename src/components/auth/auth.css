@@ -257,6 +257,7 @@
 }
 .au-passkey {
   cursor: pointer;
+  text-decoration: none;
 }
 .au-passkey:hover:not(:disabled) {
   border-color: var(--gx-text-2);

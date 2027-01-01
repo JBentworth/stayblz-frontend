@@ -6,6 +6,8 @@ import { useAuth } from "./auth";
 const loadLayout = () => loadPageModule(() => import("./components/Layout"));
 const Layout = lazy(loadLayout);
 import Login from "./pages/Login";
+import PasskeySetupCard from "./components/auth/PasskeySetupCard";
+import { loadPasskeySetupOffer } from "./components/auth/passkeyOffer";
 import StartupLoader from "./components/StartupLoader";
 import SessionReconnect from "./components/SessionReconnect";
 import PageLoading from "./components/ui/PageLoading";
@@ -252,9 +254,21 @@ function SignedInHome() {
     if (allowedDestination(query)) return query;
     return storedAuthReturn() || "/dashboard";
   });
+  const [setup, setSetup] = useState<"check" | "offer" | "go">("check");
   useEffect(() => {
     clearAuthReturn();
   }, []);
+  useEffect(() => {
+    let live = true;
+    loadPasskeySetupOffer().then((offer) => {
+      if (live) setSetup(offer ? "offer" : "go");
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (setup === "check") return <PageLoading standalone />;
+  if (setup === "offer") return <PasskeySetupCard onDone={() => setSetup("go")} />;
   return <Navigate to={destination} replace />;
 }
 

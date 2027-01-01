@@ -225,8 +225,116 @@ test("cancelling the device prompt stays on the form", async ({ page }) => {
   );
   await page.goto("/login");
   await page.getByRole("button", { name: DEVICE }).click();
-  await expect(page.getByRole("alert")).toHaveText("Device sign-in was cancelled.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Device sign-in isn't set up for Stayblz on this device yet. Sign in with your email once and we'll help you turn it on.",
+  );
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeEnabled();
+});
+
+test.describe("iPhone home-screen Google sign-in", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("standalone mode sends Google sign-in to Safari and keeps Face ID", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "standalone", { configurable: true, get: () => true });
+    });
+    await providers(page, true, true);
+    await page.goto("/login");
+    await expect(page.getByRole("note")).toHaveText("Google sign-in opens in Safari");
+    const safari = page.getByRole("link", { name: "Open Stayblz in Safari" });
+    await expect(safari).toHaveAttribute("href", "https://stayblz-app.com/login");
+    await expect(safari).toHaveAttribute("target", "_blank");
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign in with Face ID" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+  });
+});
+
+test("after email sign-in, an empty passkey list offers Face ID setup", async ({ page }) => {
+  await providers(page, false, true);
+  await page.route("**/api/auth/login", (route) => route.fulfill({ json: { user } }));
+  await page.route((url) => url.pathname === "/api/auth/passkeys", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({ json: { passkeys: [] } });
+  });
+  await page.goto("/login?returnTo=/account");
+  await page.getByLabel("Email", { exact: true }).fill("member@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sign in faster with this device" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn on this device" })).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
+});
+
+test("Turn on Face ID after email sign-in saves this device", async ({ page }) => {
+  await providers(page, false, true);
+  await page.route("**/api/auth/login", (route) => route.fulfill({ json: { user } }));
+  await page.route((url) => url.pathname === "/api/auth/passkeys", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({ json: { passkeys: [] } });
+  });
+  await page.route((url) => url.pathname === "/api/auth/passkeys/register/options", (route) =>
+    route.fulfill({
+      json: {
+        options: {
+          challenge: "AQIDBAUGBwg",
+          rp: { name: "Stayblz", id: "stayblz-app.com" },
+          user: { id: "AQIDBAUGBwg", name: user.email, displayName: user.displayName },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          timeout: 60000,
+          excludeCredentials: [],
+        },
+      },
+    }),
+  );
+  await page.route((url) => url.pathname === "/api/auth/passkeys/register/verify", (route) =>
+    route.fulfill({
+      json: { passkey: { id: "device-passkey", name: "This device", createdAt: "2027-01-01T00:00:00.000Z", lastUsedAt: null } },
+    }),
+  );
+  await page.goto("/login?returnTo=/account");
+  await page.getByLabel("Email", { exact: true }).fill("member@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("TestOnlyPassword123");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await page.getByRole("button", { name: "Turn on this device" }).click();
+  await expect(page.getByText("This device is on. Next time, tap Sign in with this device.")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/account");
+});
+
+test.describe("iPhone Face ID setup copy", () => {
+  test.use({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("a missing Face ID passkey keeps email sign-in on the page", async ({ page }) => {
+    await providers(page, false, true);
+    await page.addInitScript(() => {
+      navigator.credentials.get = async () => {
+        throw new DOMException("no credential", "NotAllowedError");
+      };
+    });
+    await page.route("**/api/auth/passkeys/login/options", (route) =>
+      route.fulfill({
+        json: { options: { challenge: "AQIDBAUGBwg", rpId: "stayblz-app.com", userVerification: "required" } },
+      }),
+    );
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Sign in with Face ID" }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "Face ID isn't set up for Stayblz on this iPhone yet. Sign in with your email once and we'll help you turn it on.",
+    );
+    await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+  });
 });
 
 test("a browser without passkeys says so", async ({ page }) => {
@@ -277,11 +385,11 @@ test("security can add and remove a passkey", async ({ page }) => {
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto("/account/security");
-  await expect(page.getByRole("heading", { name: "Device sign-in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Face ID / Touch ID sign-in" })).toBeVisible();
   await expect(page.getByText("No photo of your face is taken or stored.")).toBeVisible();
   await expect(page.getByText("iPhone")).toBeVisible();
-  await page.getByRole("button", { name: "Add this device" }).click();
-  await expect(page.getByRole("status")).toHaveText("This device can sign you in now.");
+  await page.getByRole("button", { name: "Turn on this device" }).click();
+  await expect(page.getByRole("status")).toHaveText("This device is on. Next time, tap Sign in with this device.");
   expect(savedLabel.length).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Remove iPhone" }).click();
   await page.getByRole("alertdialog", { name: "Remove iPhone?" }).getByRole("button", { name: "Remove", exact: true }).click();
@@ -293,9 +401,9 @@ test("device sign-in stays honest when the account route is missing", async ({ p
   await page.route("**/api/auth/session", (route) => route.fulfill({ json: { user } }));
   await page.route(pathIs("/api/auth/passkeys"), (route) => route.fulfill({ status: 404, json: { code: "passkeys_unconfigured", error: "Passkeys are not available." } }));
   await page.goto("/account/security");
-  await expect(page.getByRole("heading", { name: "Device sign-in" })).toBeVisible();
-  await expect(page.getByText("Device sign-in isn't available on Stayblz yet.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add this device" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Face ID / Touch ID sign-in" })).toBeVisible();
+  await expect(page.getByText("Face ID sign-in isn't available on Stayblz yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Turn on/ })).toHaveCount(0);
 });
 
 test.describe("sign-in screen fit", () => {

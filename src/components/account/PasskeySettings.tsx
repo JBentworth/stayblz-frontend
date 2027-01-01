@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api";
 import { fmtDate } from "../../appTime";
 import { useConfirm } from "../ui/Confirm";
+import {
+  faceIdReadyMessage,
+  faceIdStandaloneUnsupportedMessage,
+  faceIdTurnOnLabel,
+  iosHomeScreenApp,
+  passkeySetupFixMessage,
+} from "../auth/passkeyPrompt";
 import { deviceName, platformPasskeyReady, readPasskeyList, registerPasskey, type SavedPasskey } from "../auth/webauthn";
 
 /**
@@ -32,7 +39,7 @@ export default function PasskeySettings() {
           setState("off");
           return;
         }
-        setError(reason instanceof Error ? reason.message : "Device sign-in couldn't be loaded.");
+        setError(reason instanceof Error ? reason.message : "Face ID sign-in couldn't be loaded.");
         setState("error");
       });
     return () => {
@@ -48,7 +55,7 @@ export default function PasskeySettings() {
     try {
       const saved = await registerPasskey(deviceName());
       setRows((current) => [saved, ...current.filter((row) => row.id !== saved.id)]);
-      setNotice("This device can sign you in now.");
+      setNotice(faceIdReadyMessage());
     } catch (reason) {
       if (reason instanceof ApiError && (reason.status === 404 || reason.code === "route_not_found" || reason.code === "passkeys_unconfigured")) {
         setState("off");
@@ -58,11 +65,7 @@ export default function PasskeySettings() {
         setError("This device is already saved on your account.");
         return;
       }
-      if (reason instanceof DOMException && (reason.name === "NotAllowedError" || reason.name === "AbortError")) {
-        setError("Adding this device was cancelled.");
-        return;
-      }
-      setError(reason instanceof Error ? reason.message : "This device couldn't be saved.");
+      setError(passkeySetupFixMessage(reason));
     } finally {
       setBusy(false);
     }
@@ -97,14 +100,14 @@ export default function PasskeySettings() {
 
   return (
     <section className="panel account-profile acct-section" aria-labelledby="passkey-title">
-      <p className="pk-kicker">Passkey</p>
-      <h2 id="passkey-title">Device sign-in</h2>
+      <p className="pk-kicker">Face ID</p>
+      <h2 id="passkey-title">Face ID / Touch ID sign-in</h2>
       <p>
-        Stayblz asks this phone or computer to confirm it's you with Face ID, a fingerprint, or the device's own
-        check. No photo of your face is taken or stored.
+        Stayblz asks this phone or computer to confirm it's you with Face ID, Touch ID, a fingerprint, or the device's
+        own check. No photo of your face is taken or stored.
       </p>
       {state === "loading" && <p>Loading saved devices…</p>}
-      {state === "off" && <p>Device sign-in isn't available on Stayblz yet.</p>}
+      {state === "off" && <p>Face ID sign-in isn't available on Stayblz yet.</p>}
       {state === "error" && error && (
         <p className="form-error" role="alert">
           {error}
@@ -123,7 +126,7 @@ export default function PasskeySettings() {
             </p>
           )}
           {rows.length === 0 ? (
-            <p>No device is saved yet.</p>
+            <p>No device is saved yet. Turn on Face ID or Touch ID to sign in without a password next time.</p>
           ) : (
             <ul className="pk-list">
               {rows.map((row) => {
@@ -149,11 +152,15 @@ export default function PasskeySettings() {
           {canAdd ? (
             <div className="acct-actions pk-actions">
               <button type="button" className="btn btn-quiet" onClick={() => void add()} disabled={busy}>
-                {busy ? "Waiting for this device…" : "Add this device"}
+                {busy ? "Waiting for this device…" : faceIdTurnOnLabel()}
               </button>
             </div>
           ) : (
-            <p>This browser can't save a passkey. You can still remove a device that was added somewhere else.</p>
+            <p>
+              {iosHomeScreenApp()
+                ? faceIdStandaloneUnsupportedMessage()
+                : "This browser can't save Face ID or Touch ID. You can still remove a device that was added somewhere else."}
+            </p>
           )}
         </>
       )}

@@ -16,7 +16,7 @@ Called only when `googleSignIn` is true.
 
 Ready **200**: `{ "enabled": true, "clientId": "<web client id ending in .apps.googleusercontent.com>" }`.
 
-The page then loads `https://accounts.google.com/gsi/client` and posts the ID token.
+The page then loads `https://accounts.google.com/gsi/client` and posts the ID token. The site sends `Referrer-Policy: strict-origin-when-cross-origin` so Google receives the origin. An iPhone or iPad home-screen app cannot finish the Google popup, so that mode asks the person to open `https://stayblz-app.com/login` in Safari. Email, password, and Face ID stay on the home-screen form.
 
 ## `POST /api/auth/google`
 
@@ -61,7 +61,7 @@ Signed in.
 }
 ```
 
-`id` is `[A-Za-z0-9_-]`, up to 128 characters. `404` or `passkeys_unconfigured` shows “Device sign-in isn't available on Stayblz yet.”
+`id` is `[A-Za-z0-9_-]`, up to 128 characters. `404` or `passkeys_unconfigured` shows “Face ID sign-in isn't available on Stayblz yet.” After email or Google sign-in, a device with a platform authenticator and no saved passkey for this device is offered Face ID setup. Account → Security labels that section Face ID / Touch ID sign-in.
 
 ## `POST /api/auth/passkeys/register/options`
 
