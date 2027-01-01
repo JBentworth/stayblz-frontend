@@ -35,6 +35,10 @@ export function canCacheUserSnapshot(user: SnapshotUser | null | undefined): use
   return true;
 }
 
+function snapshotText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 function snapshotFrom(user: User): User {
   // Shell-only fields. Email, password-setup, and MFA state stay off the device cache;
   // /api/auth/session fills those in when it revalidates.
@@ -47,13 +51,13 @@ function snapshotFrom(user: User): User {
   if (user.platformRole) next.platformRole = user.platformRole;
   if (user.profile) {
     next.profile = {
-      firstName: user.profile.firstName,
-      lastName: user.profile.lastName,
-      country: user.profile.country,
-      racingRole: user.profile.racingRole,
+      firstName: snapshotText(user.profile.firstName),
+      lastName: snapshotText(user.profile.lastName),
+      country: snapshotText(user.profile.country),
+      racingRole: snapshotText(user.profile.racingRole),
       communityRoles: user.profile.communityRoles,
-      organisation: user.profile.organisation,
-      city: user.profile.city,
+      organisation: snapshotText(user.profile.organisation),
+      city: snapshotText(user.profile.city),
     };
   }
   if (typeof user.teamTasks === "boolean") next.teamTasks = user.teamTasks;
