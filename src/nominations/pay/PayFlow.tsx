@@ -4,6 +4,7 @@ import { ApiError } from "../../api";
 import { useFeatures } from "../../features/flags";
 import { nominationsApi } from "../api";
 import { moneyCents } from "../format";
+import { displayHorseName } from "../horseName";
 import { createCheckPayment, digitalPrice, horsesForPay, loadKit, officialDocumentId, postKit } from "./api";
 import { FACT_LABELS, type CheckPayment, type PayKit } from "./contract";
 import { buildCoverSheet, downloadPdf } from "./kitPdf";
@@ -220,7 +221,7 @@ export default function PayFlow() {
                     aria-pressed={horse.id === horseId}
                     onClick={() => { setHorseId(horse.id); setStep("review"); }}
                   >
-                    {horse.name}
+                    {displayHorseName(horse.name)}
                   </button>
                 ))}
               </div>

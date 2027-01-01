@@ -6,6 +6,7 @@ import { useLoad } from "../useLoad";
 import { lineAmount } from "./InvoiceEditor";
 import { invoiceEditErrorMessage, isInvoiceChanged, sentInvoiceSaveConfirm, unitCentsForKeptTotal } from "./invoiceEdit";
 import { useStableBilling, type HorseOwners, type LineDraft } from "./stableBillingApi";
+import { displayHorseName } from "../../../nominations/horseName";
 
 type Row = {
   key: string;
@@ -258,10 +259,10 @@ export default function SentInvoiceEditor({
                     }}
                   >
                     <option value="">{horses.data && horseList.length === 0 && !r.horseId ? "No horses yet" : "—"}</option>
-                    {r.horseId && !horseList.some((h) => h.id === r.horseId) && <option value={r.horseId}>{r.horseName || "Saved horse"}</option>}
+                    {r.horseId && !horseList.some((h) => h.id === r.horseId) && <option value={r.horseId}>{displayHorseName(r.horseName) || "Saved horse"}</option>}
                     {horseList.map((h) => (
                       <option key={h.id} value={h.id}>
-                        {h.name}
+                        {displayHorseName(h.name)}
                       </option>
                     ))}
                   </select>

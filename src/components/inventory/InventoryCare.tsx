@@ -6,6 +6,7 @@ import { stablePhotoUrl } from "../stablePhoto";
 import { useStableApi } from "../../workspace";
 import type { InventoryItem } from "../../types";
 import HorseChallengeNominate from "../../challenge/HorseChallengeNominate";
+import { displayHorseName } from "../../nominations/horseName";
 
 export type TrainerDetails = Record<string, string | number>;
 export type LinkedHorse = {
@@ -149,8 +150,15 @@ export default function InventoryCare({
   const email = textOf(details, "email");
   const year = typeof details.foalYear === "number" ? details.foalYear : linked?.foalYear ?? null;
   const age = year ? new Date().getFullYear() - year : item.age > 0 ? item.age : null;
-  const registered = linked?.name || item.horseName;
   const barnName = textOf(details, "barnName");
+  const registered = displayHorseName(linked?.name || item.horseName, {
+    sire: item.sire || linked?.sire,
+    dam: item.dam || linked?.dam,
+    foalYear: year,
+    color: item.coatColor || linked?.color,
+    sex: item.sex || linked?.sex,
+    barnName,
+  });
   const meta = [item.breed || linked?.breed, item.sex || linked?.sex, age ? (age === 1 ? "1 yr" : `${age} yrs`) : ""].filter(Boolean).join(" · ");
 
   function openEditor() {

@@ -81,7 +81,7 @@ test("search and status filters keep matching horse names", () => {
   );
   assert.deepEqual(
     visibleMyHorses(horses, "all", "mare").map((horse) => horse.name),
-    ["Race Mare", "Rest Mare", "Old Mare"],
+    ["Brood Star", "Race Mare", "Rest Mare", "Old Mare"],
   );
 });
 

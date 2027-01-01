@@ -66,7 +66,7 @@ function asHorse(item: InventoryItem): Horse {
     breed: item.breed,
     sex,
     foaledYear: item.age > 0 ? new Date().getFullYear() - item.age : null,
-    color: "",
+    color: item.coatColor || "",
     sire: item.sire ?? "",
     dam: item.dam ?? "",
     damSire: item.damSire ?? "",

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFeatures } from "../../../features/flags";
 import { useStableBilling } from "./stableBillingApi";
+import { displayHorseName } from "../../../nominations/horseName";
 
 type PassThroughLine = { horseName: string; description: string; costCents: number; horseId: string | null };
 
@@ -375,7 +376,7 @@ export default function BarnBillingExtras() {
               Horse
               <select value={purseHorseId} onChange={(e) => setPurseHorseId(e.target.value)}>
                 {horses.map((horse) => (
-                  <option key={horse.id} value={horse.id}>{horse.name}</option>
+                  <option key={horse.id} value={horse.id}>{displayHorseName(horse.name)}</option>
                 ))}
               </select>
             </label>
