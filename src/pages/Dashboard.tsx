@@ -23,6 +23,7 @@ import "../components/overview/overview.css";
 import "../components/overview/overview-glass.css";
 import "../components/overview/growth.css";
 import { fmtTime, zoneDateInput } from "../appTime";
+import { upcomingRaces } from "../components/overview/upcomingRaces";
 
 const DashboardDialogs = lazy(() => import("../components/overview/DashboardDialogs"));
 const RecordDialog = lazy(() => import("../components/overview/RacingSections").then((mod) => ({ default: mod.RecordDialog })));
@@ -130,9 +131,9 @@ export default function Dashboard() {
     !query || values.some((v) => v?.toLocaleLowerCase().includes(query));
   const raceMatch = (r: OverviewRace) =>
     has(r.track, r.raceName, r.raceClass, ...("placings" in r ? (r as OverviewResult).placings.flatMap((p) => [p.name, p.jockey, p.trainer]) : []));
-  const upcoming = (data?.upcoming ?? []).filter(raceMatch);
+  const upcoming = upcomingRaces(data?.upcoming ?? []).filter(raceMatch);
   const results = (data?.results ?? []).filter(raceMatch);
-  const stakesUpcoming = (data?.stakes.upcoming ?? []).filter(raceMatch);
+  const stakesUpcoming = upcomingRaces(data?.stakes.upcoming ?? []).filter(raceMatch);
   const stakesResults = (data?.stakes.results ?? []).filter(raceMatch);
   const horseLeaders = (data?.leaders.horses ?? []).filter((h) => has(h.name, h.trainer, h.jockey));
   const peopleLeaders = (kind: "jockeys" | "trainers") => (data?.leaders[kind] ?? []).filter((p) => has(p.name));
