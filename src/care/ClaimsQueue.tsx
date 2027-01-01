@@ -10,6 +10,7 @@ import {
   type TransferStatus,
   type OwnershipTransfer,
 } from "./api";
+import { evidenceConfidencePercent, evidenceKindLabel, evidenceSourceLabel } from "./evidenceDisplay";
 import "./care.css";
 
 const CLAIM_FILTERS = ["claim_pending", "held", "registry_documented", "rejected"] as const;
@@ -204,15 +205,15 @@ export function EvidenceQueue() {
   return (
     <section className="care-card gx-glass" aria-labelledby="care-evidence-title">
       <h2 id="care-evidence-title">Registry evidence</h2>
-      <p className="care-note">Automatic matches that did not land. A confidence of 1 is a full name, number, and registry match.</p>
+      <p className="care-note">Automatic matches that did not land. A confidence of 100% is a full name, number, and registry match.</p>
       {error && <p className="cm-error" role="alert">{error}</p>}
       {rows === null ? <p role="status">Loading…</p> : rows.length === 0 ? <p className="care-note">No unmatched filings.</p> : (
         <ul className="care-timeline">
           {rows.map((row) => (
             <li key={row.id}>
-              <strong>{row.itemType === "email" ? "Confirmation email" : row.itemType === "certificate" ? "Certificate" : "Evidence"} · {row.registry} {row.registrationNumber}</strong>
-              <small>{row.ownerNameOnRecord} · {row.event} · {row.source}{row.needsReview ? " · needs review" : ""}{row.ownerMismatch ? " · owner name differs" : ""}{row.authentication ? ` · ${row.authentication}` : ""}</small>
-              <small>Confidence {Math.round(row.matchConfidence * 100)}%</small>
+              <strong>{evidenceKindLabel(row.itemType)} · {row.registry} {row.registrationNumber}</strong>
+              <small>{row.ownerNameOnRecord} · {row.event} · {evidenceSourceLabel(row.source)}{row.needsReview ? " · needs review" : ""}{row.ownerMismatch ? " · owner name differs" : ""}{row.authentication ? ` · ${row.authentication}` : ""}</small>
+              <small>Confidence {evidenceConfidencePercent(row.matchConfidence)}%</small>
             </li>
           ))}
         </ul>
