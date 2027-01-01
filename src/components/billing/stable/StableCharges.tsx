@@ -7,6 +7,7 @@ import { CHARGE_CATEGORIES, categoryLabel, centsToInput, dateText, money, parseD
 import { useLoad } from "../useLoad";
 import { lineAmount } from "./InvoiceEditor";
 import { useStableBilling, type Charge, type Client, type HorseOwners } from "./stableBillingApi";
+import { displayHorseName } from "../../../nominations/horseName";
 import { zoneDateInput } from "../../../appTime";
 
 const today = () => zoneDateInput();
@@ -214,7 +215,7 @@ function ChargeDialog({ charge, horses, clients, onClose, onSaved }: { charge?: 
               {horses.length === 0 && <option value="">No horses yet</option>}
               {horses.map((h) => (
                 <option key={h.id} value={h.id}>
-                  {h.name}
+                  {displayHorseName(h.name)}
                   {h.owners.length ? ` (${h.owners.map((o) => o.name).join(", ")})` : " (no owners yet)"}
                 </option>
               ))}
@@ -245,7 +246,7 @@ function ChargeDialog({ charge, horses, clients, onClose, onSaved }: { charge?: 
         )}
         {form.billTo === "horse" && horse && horse.owners.length === 0 && (
           <p className="bl-hint">
-            {horse.name} has no owners yet: the charge waits until you add them in <Link to="/workspace/billing/clients">Clients</Link>.
+            {displayHorseName(horse.name)} has no owners yet: the charge waits until you add them in <Link to="/workspace/billing/clients">Clients</Link>.
           </p>
         )}
         <div className="bl-row2">
@@ -333,7 +334,7 @@ function BillOwnersDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
                 {result.skipped.map((s) => (
                   <li key={s.chargeId}>
                     <span className="bl-list-main">
-                      <strong>{s.horseName || "No horse"}</strong>
+                        <strong>{s.horseName ? displayHorseName(s.horseName) : "No horse"}</strong>
                       <small>{s.description}</small>
                     </span>
                     <span className="bl-amount">{money(s.amount)}</span>
@@ -399,7 +400,7 @@ function BillOwnersDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
                   {check.items.map((item, index) => (
                     <li key={`${item.horseName}-${item.on}-${index}`}>
                       <span className="bl-list-main">
-                        <strong>{item.horseName}</strong>
+                        <strong>{displayHorseName(item.horseName)}</strong>
                         <small>{item.detail}</small>
                       </span>
                     </li>

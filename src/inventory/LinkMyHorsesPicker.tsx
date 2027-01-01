@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Modal from "../components/Modal";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import { displayHorseName } from "../nominations/horseName";
 import { useStableApi, useWorkspace } from "../workspace";
 import { useStableBilling, type Client } from "../components/billing/stable/stableBillingApi";
 import {
@@ -198,6 +199,7 @@ export default function LinkMyHorsesPicker({
           {visible.map((horse) => {
             const checked = selected.has(horse.ownerHorseId);
             const facts = [horse.sex, horse.breed, statusLabel(horse.status)].filter(Boolean).join(" · ");
+            const shownName = displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foalYear, color: horse.color, sex: horse.sex });
             return (
               <li key={horse.ownerHorseId}>
                 <label className={`lmh-row${horse.alreadyLinked ? " is-linked" : ""}`}>
@@ -206,10 +208,10 @@ export default function LinkMyHorsesPicker({
                     checked={horse.alreadyLinked ? false : checked}
                     disabled={horse.alreadyLinked || busy}
                     onChange={() => toggle(horse.ownerHorseId, horse.alreadyLinked)}
-                    aria-label={horse.alreadyLinked ? `${horse.name} is already in this workspace` : `Select ${horse.name}`}
+                    aria-label={horse.alreadyLinked ? `${shownName} is already in this workspace` : `Select ${shownName}`}
                   />
                   <span>
-                    <p className="lmh-name">{horse.name}</p>
+                    <p className="lmh-name">{shownName}</p>
                     <HorsePedigreeLine horse={horse} wrap />
                     {facts ? <p className="lmh-empty">{facts}</p> : null}
                     <span className="lmh-meta">

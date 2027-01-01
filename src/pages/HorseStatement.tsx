@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useStableBilling, type HorseStatement as Statement } from "../components/billing/stable/stableBillingApi";
+import { displayHorseName } from "../nominations/horseName";
 
 function money(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -35,7 +36,7 @@ export default function HorseStatement() {
           <ul className="bl-list">
             {horses.map((horse) => (
               <li key={horse.id}>
-                <Link to={`/workspace/billing/statements/${horse.id}`}>{horse.name}</Link>
+                <Link to={`/workspace/billing/statements/${horse.id}`}>{displayHorseName(horse.name)}</Link>
               </li>
             ))}
           </ul>

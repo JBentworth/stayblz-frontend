@@ -10,6 +10,7 @@ import TransferOwnership from "./TransferOwnership";
 import { useFeatures } from "../features/flags";
 import "./care.css";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
+import { displayHorseName } from "../nominations/horseName";
 
 const PANELS = ["claim", "transfer", "send", "records", "access"] as const;
 type Panel = (typeof PANELS)[number];
@@ -92,7 +93,7 @@ export default function CarePage() {
         <>
           <header className="care-head">
             <p className="care-kicker">Care</p>
-            <h1>{horse.name}</h1>
+            <h1>{displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear, color: horse.color, sex: horse.sex })}</h1>
             <HorsePedigreeLine horse={horse} wrap />
             {flags.ownershipStates && <p className={badgeClass(ownership)}>{CLAIM_LABEL[ownership]}</p>}
             {flags.ownershipStates && ownership === "registry_documented" && papers && <p className="care-note">{papers}</p>}
