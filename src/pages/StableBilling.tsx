@@ -22,6 +22,7 @@ import QuickbooksImportEntry from "../components/billing/stable/QuickbooksImport
 import { QB_IMPORT_PATH } from "../components/billing/stable/quickbooksImportPreview";
 import BarnBillingExtras from "../components/billing/stable/BarnBillingExtras";
 import HorseStatement from "./HorseStatement";
+import HorsePnl from "../components/billing/stable/HorsePnl";
 import { useFeatureGate } from "../features/flags";
 import { billingOverviewVisitKey, peekVisit, rememberVisit } from "../visitCache";
 import "../components/billing/billing.css";
@@ -76,6 +77,7 @@ function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/settings")) return "Settings";
   if (pathname.startsWith("/workspace/billing/bank")) return "Expenses & profit";
   if (pathname.startsWith("/workspace/billing/statements")) return "Owner statements";
+  if (pathname.startsWith("/workspace/billing/pnl")) return "Horse profit";
   if (pathname.startsWith("/workspace/billing/import")) return "Move invoices over";
   return "Barn office";
 }
@@ -152,7 +154,11 @@ export default function StableBilling() {
   const billing = useStableBilling();
   const { flags, ready: flagsReady } = useFeatureGate();
   const bankOn = flags.bankLink;
-  const sections = bankOn ? [...SECTIONS, { to: "/workspace/billing/bank", label: "Expenses & profit" }] : SECTIONS;
+  const sections = [
+    ...SECTIONS,
+    ...(flags.barnAssistant ? [{ to: "/workspace/billing/pnl", label: "Horse profit" }] : []),
+    ...(bankOn ? [{ to: "/workspace/billing/bank", label: "Expenses & profit" }] : []),
+  ];
   const allowed = active?.role === "owner" || active?.role === "manager";
   const overviewKey = billingOverviewVisitKey(billing.stableId);
   const overview = useLoad(
@@ -286,6 +292,7 @@ export default function StableBilling() {
             </>
           }
         />
+        <Route path="pnl" element={flags.barnAssistant ? <HorsePnl /> : <Navigate to="/workspace/billing" replace />} />
         <Route path="statements" element={<StatementsRoute />} />
         <Route path="statements/:horseId" element={<StatementsRoute />} />
         {bankOn ? <Route path="bank" element={<BankProfit />} /> : flagsReady ? null : <Route path="bank" element={<p className="bl-muted" role="status">Loading Barn Office…</p>} />}

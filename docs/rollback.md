@@ -1,8 +1,8 @@
 # Race detail sheet on a phone
 
-Before merge, main was `8598fe25`. After a squash-merge, git revert `<squash-sha>` restores the previous race sheet, where the runner list could shrink and clip on a phone. No schema, flag, or production data change.
+Before merge, main was `810ce660`. After a squash-merge, git revert `<squash-sha>` restores the previous race sheet, where the runner list could shrink and clip on a phone. No schema, flag, or production data change.
 
-Rollback SHA: `8598fe25`.
+Rollback SHA: `810ce660`.
 
 # Horse watch groups
 
