@@ -14,6 +14,7 @@ import {
   showMeetingsLoading,
 } from "./stayblzDataLoad";
 import { cachedRaceDetail, formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
+import { normalizeMeetingsPayload } from "./normalizeMeetings";
 import { useFeatureGate } from "../../features/flags";
 import { trackSlugFromName } from "../../nominations/trackMedia";
 import {
@@ -144,8 +145,8 @@ function meetingWord(count: number) {
   return count === 1 ? "meeting" : "meetings";
 }
 
-function meetingCountry(country: string | null | undefined) {
-  const value = (country ?? "").trim().toLowerCase();
+function meetingCountry(country: unknown) {
+  const value = (typeof country === "string" ? country : "").trim().toLowerCase();
   if (value === "usa" || value === "us") return "us";
   if (value === "can" || value === "ca") return "ca";
   return value;
@@ -161,13 +162,19 @@ function meetingPanelKey(meeting: Meeting) {
   return `${meeting.date}-${meeting.raceCode}-${meeting.country}-${meeting.slug}`;
 }
 
+/** Date prefix of `?meeting=2026-12-31-gallops-us-belmont-park`. */
+function urlMeetingDate(key: string | null) {
+  const day = (key ?? "").slice(0, 10);
+  return isISODate(day) ? day : null;
+}
+
 /** Race cards already opened in this session. Search can use them without requesting the rest of the card. */
 function cachedMeetingCards(meetings: Meeting[]) {
   const details = new Map<string, RaceDetail>();
   for (const meeting of meetings) {
-    if (!meeting.slug) continue;
+    if (!meeting.slug || !Array.isArray(meeting.races)) continue;
     for (const race of meeting.races) {
-      if (race.number == null) continue;
+      if (!race || race.number == null) continue;
       const detail = cachedRaceDetail({
         date: meeting.date,
         code: meeting.raceCode,
@@ -212,9 +219,20 @@ function MeetingsView({
   const rawTo = params.get("to");
   // No from/to in the address means every upcoming day the search can cover. A chosen date, including today, stays put.
   const custom = inWindow(rawFrom) || inWindow(rawTo);
-  const queryFrom = !custom ? today : inWindow(rawFrom) ? rawFrom : today;
+  const linkedDate = urlMeetingDate(params.get("meeting"));
+  const queryFrom = !custom
+    ? linkedDate && inWindow(linkedDate) && linkedDate < today
+      ? linkedDate
+      : today
+    : inWindow(rawFrom)
+      ? rawFrom
+      : today;
   const queryCap = [max, shiftDate(queryFrom, maxSpan - 1)].sort()[0];
-  const queryTo = !custom ? horizon : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap ? rawTo : queryFrom;
+  const queryTo = !custom
+    ? horizon
+    : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap
+      ? rawTo
+      : queryFrom;
   const codes = listParam(params.get("codes"), CODES);
   const zones = listParam(params.get("tz"), ZONES);
   const countries = listParam(params.get("country"), COUNTRIES);
@@ -235,6 +253,8 @@ function MeetingsView({
   const pushedMeetingRef = useRef(false);
   const pushedRaceRef = useRef(false);
   const prevUrlRaceRef = useRef<string | null>(urlRace);
+  const openedUrlRaceRef = useRef(false);
+  const holdUrlRaceRef = useRef(false);
   const raceWhere = (meeting: Meeting, r: MeetingRace): RaceWhere | null => {
     if (!meeting.slug || r.number === null) return null;
     return {
@@ -271,7 +291,7 @@ function MeetingsView({
     formFav.prefetchRace(where);
     setHorse(null);
     setBriefOnOpen(briefing);
-    setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
+    setRaceCard((Array.isArray(meeting.races) ? meeting.races : []).map((item) => item.number).filter((n): n is number => n !== null));
     setRace(where);
     if (pushHistory) {
       pushedRaceRef.current = true;
@@ -285,6 +305,7 @@ function MeetingsView({
       navigate(-1);
       return;
     }
+    holdUrlRaceRef.current = true;
     setRace(null);
     setBriefOnOpen(false);
     if (params.get("race") || params.get("track")) {
@@ -299,7 +320,7 @@ function MeetingsView({
     [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
-  const data = meetings.data;
+  const data = meetings.data ? normalizeMeetingsPayload(meetings.data) : null;
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
@@ -313,8 +334,9 @@ function MeetingsView({
     });
     if (!meeting) return;
     if (linkDate && meeting.date !== linkDate) return;
-    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : meeting.races.find((item) => item.number != null)?.number;
-    const chosen = meeting.races.find((item) => item.number === raceNumber);
+    const races = Array.isArray(meeting.races) ? meeting.races : [];
+    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : races.find((item) => item.number != null)?.number;
+    const chosen = races.find((item) => item.number === raceNumber);
     if (chosen) openRace(meeting, chosen, false);
   }, [data, linkTrack, linkRace, linkDate]);
   useEffect(() => {
@@ -363,14 +385,14 @@ function MeetingsView({
   const groups = useMemo(() => groupByDate(shown), [shown]);
   const openMeeting = shown.find((meeting) => meetingPanelKey(meeting) === openMeetingKey) ?? null;
   useEffect(() => {
-    if (!data) return;
+    if (!data || meetings.loading) return;
     if (urlMeetingKey && !openMeeting) {
       pushedMeetingRef.current = false;
       set({ meeting: "", race: "" }, { replace: true });
     } else if (autoMeetingKey && !openMeeting) {
       setAutoMeetingKey(null);
     }
-  }, [data, openMeeting, urlMeetingKey, autoMeetingKey]);
+  }, [data, meetings.loading, openMeeting, urlMeetingKey, autoMeetingKey]);
   useEffect(() => {
     if (!filter.trim()) {
       if (autoMeetingKey) setAutoMeetingKey(null);
@@ -398,14 +420,20 @@ function MeetingsView({
   useEffect(() => {
     const prev = prevUrlRaceRef.current;
     prevUrlRaceRef.current = urlRace;
+    if (!urlRace) {
+      openedUrlRaceRef.current = false;
+      holdUrlRaceRef.current = false;
+    }
     if (prev && !urlRace) {
       pushedRaceRef.current = false;
       setRace(null);
-    } else if (urlRace && openMeeting && !race) {
-      // A fresh load of ?meeting=…&race=2 must open that race, not only a later click.
+    } else if (urlRace && openMeeting && !race && !openedUrlRaceRef.current && !holdUrlRaceRef.current) {
       const num = Number(urlRace);
-      const chosen = Number.isInteger(num) ? openMeeting.races.find((item) => item.number === num) : null;
-      if (chosen) openRace(openMeeting, chosen, false);
+      const chosen = Number.isInteger(num) ? (Array.isArray(openMeeting.races) ? openMeeting.races : []).find((item) => item.number === num) : null;
+      if (chosen) {
+        openedUrlRaceRef.current = true;
+        openRace(openMeeting, chosen, false);
+      }
     }
   }, [urlRace, openMeeting, race]);
 
@@ -422,6 +450,7 @@ function MeetingsView({
       set({ from: value, to: value });
       return;
     }
+    // Keep the chosen From. A To past the span cap stays on the last day that range can cover.
     set({ from: displayFrom, to: value > toCap ? toCap : value });
   };
 
@@ -600,12 +629,14 @@ function MeetingsView({
           }}
           onStats={(t) => {
             pushedRaceRef.current = false;
+            holdUrlRaceRef.current = true;
             setRace(null);
             if (params.get("race")) set({ race: "" }, { replace: true });
             onStats(t);
           }}
           onHorse={(h) => {
             pushedRaceRef.current = false;
+            holdUrlRaceRef.current = true;
             setRace(null);
             if (params.get("race")) set({ race: "" }, { replace: true });
             setHorse(h);
@@ -631,6 +662,7 @@ function MeetingsView({
 }
 
 function textField(raw: MeetingRace, keys: string[]): string | null {
+  if (!raw || typeof raw !== "object") return null;
   const row = raw as MeetingRace & Record<string, unknown>;
   for (const key of keys) {
     const value = row[key];
@@ -649,10 +681,11 @@ function MeetingHead({
   open?: boolean;
 }) {
   const liveTv = useLiveBroadcasts();
+  const races = Array.isArray(meeting.races) ? meeting.races : [];
   const live = liveTv.forTrack(meeting.track ?? meeting.slug);
-  const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
+  const first = clock(races.find((r) => r.startTime)?.startTime ?? null);
   const code = CODES.find((c) => c.value === meeting.raceCode)?.label;
-  const surfaces = [...new Set(meeting.races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
+  const surfaces = [...new Set(races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
   const title = meeting.track ?? meeting.slug;
   return (
     <div className={`sd-ff-meeting-head${open ? " is-open" : ""}${live ? " has-live" : ""}`}>
@@ -662,7 +695,7 @@ function MeetingHead({
             <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
             <strong className="sd-title">{title}</strong>
             <span className="sd-facts">
-              {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+              {races.length} {races.length === 1 ? "race" : "races"}
               {code && ` · ${code}`}
               {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
             </span>
@@ -673,7 +706,7 @@ function MeetingHead({
             <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
             <strong className="sd-title">{title}</strong>
             <span className="sd-facts">
-              {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+              {races.length} {races.length === 1 ? "race" : "races"}
               {code && ` · ${code}`}
               {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
             </span>
@@ -729,7 +762,7 @@ function MeetingRacePanel({
       <div className="sd-card sd-ff-meeting gx-glass">
         <MeetingHead meeting={meeting} open />
         <ul className="sd-ff-races" id={listId}>
-          {races.map((r) => (
+          {races.filter((r) => r && typeof r === "object").map((r) => (
             <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onPrefetch={onPrefetch} />
           ))}
         </ul>
