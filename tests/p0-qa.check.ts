@@ -22,6 +22,9 @@ test("status headline stays honest when errors or delay are on the page", () => 
   assert.match(errors.text, /24.6%/);
   assert.match(errors.text, /17.7 s/);
   assert.notEqual(errors.title, "Everything's working");
+  assert.equal(statusHeadline({ ...healthy, stallionsState: "failing" }).title, "Service degraded");
+  assert.equal(statusHeadline({ ...healthy, claimGameState: "failing" }).title, "Service degraded");
+  assert.equal(statusHeadline({ ...healthy, stallionsState: "working", claimGameState: "working" }).title, "Everything's working");
 });
 
 test("claim game reads a paginated board and an unpaginated board", () => {

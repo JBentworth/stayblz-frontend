@@ -42,7 +42,7 @@ export function aiHomeFromSearch(search: string): string {
     return `/stayblz-data?${next.toString()}`;
   }
   if (params.get("stayblzAi") === "1") return AI_UNLOCK;
-  return "/dashboard";
+  return "/dashboard?ask=1";
 }
 
 /** In-app launch target when the Stayblz AI drawer is not used. */

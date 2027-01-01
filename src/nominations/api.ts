@@ -112,7 +112,7 @@ export type Suggestion = {
   result?: StakeResult | null;
 };
 
-export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[]; gaps: ProfileFix[] };
+export type Suggestions = { eligible: Suggestion[]; unclear: Suggestion[]; gaps: ProfileFix[]; eligibleCount: number | null; breed: string };
 
 export type DeadlineFact = {
   id: string;
@@ -766,7 +766,7 @@ function suggestion(value: unknown, fallbackHorseId: string): Suggestion {
   };
 }
 
-function parseSuggestions(body: unknown, horseId: string): Suggestions {
+export function parseSuggestions(body: unknown, horseId: string): Suggestions {
   const raw = bag(body);
   const root = bag(raw.suggestions ?? raw);
   const eligible = list(pick(root, ["eligible", "matches", "clear"]));
@@ -774,10 +774,15 @@ function parseSuggestions(body: unknown, horseId: string): Suggestions {
   const named = "eligible" in root || "eligible" in raw;
   const fallback = !named && !eligible.length && !unclear.length ? rows(body, ["suggestions", "races", "items"]) : [];
   const gapRows = list(pick(root, ["gaps", "missing"])).concat(list(pick(raw, ["gaps", "missing"])));
+  const countRaw = pick(root, ["eligibleCount", "eligible_count"]) ?? pick(raw, ["eligibleCount", "eligible_count"]);
+  const eligibleCount = typeof countRaw === "number" && Number.isFinite(countRaw) ? Math.max(0, Math.trunc(countRaw)) : null;
+  const breed = str(pick(root, ["breed"]) ?? pick(raw, ["breed"]) ?? bag(pick(raw, ["horse"])).breed);
   return {
     eligible: (eligible.length ? eligible : fallback).map((item) => suggestion(item, horseId)),
     unclear: unclear.map((item) => suggestion(item, horseId)),
     gaps: fixesOf({ fixes: gapRows }, horseId),
+    eligibleCount,
+    breed,
   };
 }
 
@@ -1271,13 +1276,14 @@ export const nominationsApi = {
     });
   },
 
-  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; limit?: number; offset?: number; month?: string; status?: "all" | "upcoming" | "past" } = {}) => {
+  races: (filter: { region?: string; track?: string; q?: string; state?: string; breed?: string; horseId?: string; limit?: number; offset?: number; month?: string; status?: "all" | "upcoming" | "past" } = {}) => {
     const query = new URLSearchParams();
     if (filter.region) query.set("region", filter.region);
     if (filter.track) query.set("track", filter.track);
     if (filter.q) query.set("q", filter.q);
     if (filter.state) query.set("state", filter.state);
     if (filter.breed) query.set("breed", filter.breed);
+    if (filter.horseId) query.set("horseId", filter.horseId);
     if (typeof filter.limit === "number" && Number.isFinite(filter.limit)) query.set("limit", String(Math.trunc(filter.limit)));
     if (typeof filter.offset === "number" && Number.isFinite(filter.offset)) query.set("offset", String(Math.max(0, Math.trunc(filter.offset))));
     if (filter.month && /^\d{4}-\d{2}$/.test(filter.month)) query.set("month", filter.month);

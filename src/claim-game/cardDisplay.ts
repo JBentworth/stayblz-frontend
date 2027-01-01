@@ -1,6 +1,7 @@
 import type { ClaimEntry, FactorTone, ValueFactor } from "./parse";
 import { MISSING_FACTOR } from "../stayblz/stayblzScore";
 import { hasSaleHistory, saleHistoryLines } from "./saleHistory";
+import { claimPercentFromRange } from "./rankDisplay";
 
 export type BlackTypeFlag = boolean | null;
 
@@ -180,13 +181,15 @@ export function stakesGradeFor(entry: ClaimEntry): {
   if (!highest) return null;
   const winCount = entry.stakesWins;
   const placedCount = entry.stakesPlaced;
+  const winner = entry.ownStakesWinner === true || (winCount != null && winCount > 0);
+  const placed = !winner && (entry.ownStakesPlaced === true || (placedCount != null && placedCount > 0));
   const bits = [
-    winCount != null ? `${winCount} win${winCount === 1 ? "" : "s"}` : entry.ownStakesWinner === true ? "Stakes winner" : "",
-    placedCount != null ? `${placedCount} placed` : entry.ownStakesPlaced === true && entry.ownStakesWinner !== true ? "Stakes placed" : "",
+    winCount != null ? `${winCount} win${winCount === 1 ? "" : "s"}` : winner ? "Stakes winner" : "",
+    placedCount != null ? `${placedCount} placed` : placed ? "Stakes placed" : "",
   ].filter(Boolean);
   const gradeBit = highest === "Black-Type"
-    ? (entry.ownStakesWinner === true ? "Black-type winner" : entry.ownStakesPlaced === true ? "Black-type placed" : "Black-type")
-    : `${highest} ${entry.ownStakesWinner === true ? "Winner" : entry.ownStakesPlaced === true ? "Placed" : ""}`.trim();
+    ? (winner ? "Black-type winner" : placed ? "Black-type placed" : "Black-type")
+    : `${highest} ${winner ? "Winner" : placed ? "Placed" : ""}`.trim();
   const countNote = placedCount != null && entry.ownStakesPlaced === true && winCount == null
     ? `${gradeBit} (${placedCount})`
     : winCount != null && entry.ownStakesWinner === true
@@ -326,14 +329,10 @@ export function commercialValueView(entry: ClaimEntry): {
     if (saleOnFile) return null;
     return entry.commercialValuePresent ? { label: "Comps pending", vsClaim: "", vsClaimTone: "", basis: "", pending: true } : null;
   }
-  let pct: number | null = null;
-  if (estimate.vsClaimPercent != null) {
+  const fromRange = claimPercentFromRange(estimate.lowUsd, estimate.highUsd, entry.claimingPrice);
+  let pct: number | null = fromRange;
+  if (pct == null && estimate.vsClaimPercent != null) {
     pct = Math.round(estimate.vsClaimPercent);
-  } else if (entry.claimingPrice != null && entry.claimingPrice > 0) {
-    const mid = estimate.lowUsd != null && estimate.highUsd != null
-      ? (estimate.lowUsd + estimate.highUsd) / 2
-      : estimate.lowUsd ?? estimate.highUsd;
-    if (mid != null) pct = Math.round(((mid - entry.claimingPrice) / entry.claimingPrice) * 100);
   }
   const claimBit = entry.claimingPrice != null && entry.claimingPrice > 0
     ? `${compactMoney(entry.claimingPrice)} claim`

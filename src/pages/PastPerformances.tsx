@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Link,
   Navigate,
@@ -21,6 +22,7 @@ import { useAuth } from "../auth";
 import PPPreview from "../components/pps/PPPreview";
 import PPPageNav from "../components/pps/PPPageNav";
 import useRacingOverview from "../components/landing/useRacingOverview";
+import { formFav } from "../components/stayblz-data/formfavApi";
 import "../components/pps/pps.css";
 
 function usePPFilters() {
@@ -81,6 +83,7 @@ function ProductCard({ product }: { product: PPProduct }) {
 }
 
 function TrackBrowser() {
+  const { user } = useAuth();
   const { data, error, refreshing, refresh } = useRacingOverview();
   const { pathname, search } = useLocation();
   const { params, change, clear } = usePPFilters();
@@ -89,25 +92,56 @@ function TrackBrowser() {
   const setDate = (value: string) => change("date", value);
   const setQuery = (value: string) => change("q", value);
   const group = params.get("type") === "Harness" ? "Harness" : "Thoroughbred";
+  const [formfavTracks, setFormfavTracks] = useState<string[] | null>(null);
+  const [formfavNote, setFormfavNote] = useState("");
+  const [formfavTick, setFormfavTick] = useState(0);
+  useEffect(() => {
+    if (!user) {
+      setFormfavTracks(null);
+      return;
+    }
+    const controller = new AbortController();
+    formFav
+      .overview({}, controller.signal, formfavTick > 0)
+      .then((overview) => {
+        if (controller.signal.aborted) return;
+        const names = (overview.tracks ?? [])
+          .map((track) => (track.name || track.slug || "").trim())
+          .filter(Boolean);
+        setFormfavTracks([...new Set(names)].sort());
+        setFormfavNote("");
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setFormfavTracks(null);
+        setFormfavNote("US and Canadian meetings from Entries & Results could not be loaded. Showing the public race-entry list.");
+      });
+    return () => controller.abort();
+  }, [user, formfavTick]);
   const cards = recordsForDiscipline(data?.sections.racecards ?? [], group);
-  const tracks = [
+  const publicTracks = [
     ...new Set(
       cards
         .filter((card) => !date || card.date === date)
         .flatMap((card) => (card.track ? [card.track] : [])),
     ),
-  ]
+  ];
+  const sourceTracks = formfavTracks?.length ? formfavTracks : publicTracks;
+  const tracks = sourceTracks
     .sort()
     .filter((track) =>
       track.toLowerCase().includes(query.trim().toLowerCase()),
     );
+  const coverage = formfavTracks?.length
+    ? "Tracks come from Entries & Results meetings, including US and Canadian cards."
+    : "This public list currently shows the tracks on the public race-entry feed. Entries & Results covers US and Canadian meetings when you are signed in.";
   return (
     <section className="pp-panel">
-      <h2>Shop by track</h2>
       <p>
         Choose a track from the available race entries. PP files and prices are
         not available yet.
       </p>
+      <p className="pp-footnote">{formfavNote || coverage}</p>
       <div className="pp-filters">
         <label>
           Race type
@@ -144,7 +178,14 @@ function TrackBrowser() {
         >
           Clear filters
         </button>
-        <button className="ws-button" onClick={refresh} disabled={refreshing}>
+        <button
+          className="ws-button"
+          onClick={() => {
+            refresh();
+            setFormfavTick((n) => n + 1);
+          }}
+          disabled={refreshing}
+        >
           Refresh tracks
         </button>
       </div>
@@ -153,7 +194,7 @@ function TrackBrowser() {
           {error} {data && "Showing previously loaded tracks."}
         </p>
       )}
-      {!data ? (
+      {!data && !formfavTracks?.length ? (
         <p className="pp-empty" role="status">
           {error
             ? "Tracks could not be loaded. Try Refresh tracks."
