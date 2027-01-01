@@ -83,7 +83,8 @@ describe("stakes upcoming vs past", () => {
 
   it("trusts a backend statusBucket when it is upcoming or past", () => {
     assert.equal(stakeWindow({ statusBucket: "past", nextDueOn: "2027-01-01" }, today), "past");
-    assert.equal(stakeWindow({ statusBucket: "upcoming", closedLabel: "Ran Jul 2026" }, today), "upcoming");
+    assert.equal(stakeWindow({ statusBucket: "upcoming", closedLabel: "Ran Jul 2026" }, today), "past");
+    assert.equal(stakeWindow({ statusBucket: "upcoming", raceOn: "2027-07-18" }, today), "upcoming");
     assert.equal(stakeWindow({ window: "past", nextDueOn: "2027-01-01" }, today), "past");
   });
 

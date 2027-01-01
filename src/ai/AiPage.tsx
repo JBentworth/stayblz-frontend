@@ -9,7 +9,7 @@ import { aiHomeFromSearch } from "./homes";
 import { usageNearLimit } from "./usageNearLimit";
 import "./ai.css";
 
-/** Stallion Match keeps its old deep link. Every other `/ai` visit redirects. */
+/** Stallion Match keeps its old deep link. Bare `/ai` opens the Stayblz AI panel. */
 export default function AiPage() {
   const ai = useAi();
   const [params] = useSearchParams();
