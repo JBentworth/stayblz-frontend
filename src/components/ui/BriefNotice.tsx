@@ -53,6 +53,7 @@ export default function BriefNotice({
   title,
   children,
   onClose,
+  inline = false,
 }: {
   storageKey?: string;
   everyDays?: number;
@@ -61,9 +62,12 @@ export default function BriefNotice({
   title: string;
   children?: ReactNode;
   onClose?: () => void;
+  /** Sit in the page flow instead of floating over fields and amounts. */
+  inline?: boolean;
 }) {
   const [open, setOpen] = useState(() => !storageKey || Date.now() - readAt(storageKey) > everyDays * 86_400_000);
   const [leaving, setLeaving] = useState(false);
+  const [inlineHost, setInlineHost] = useState<HTMLElement | null>(null);
   const held = useRef(false);
   const timer = useRef(0);
 
@@ -78,7 +82,7 @@ export default function BriefNotice({
     if (seconds > 0) timer.current = window.setTimeout(() => !held.current && close(false), ms);
   };
   useEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     const root = document.documentElement;
     const measure = () => {
       root.classList.add("has-corner-note");
@@ -107,13 +111,17 @@ export default function BriefNotice({
         }
       }, 220);
     };
-  }, [open]);
+  }, [open, inline]);
   useEffect(() => {
     if (!open) return;
     if (storageKey) markShown(storageKey);
     start(seconds * 1000);
     return () => window.clearTimeout(timer.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!inline || !open) return;
+    setInlineHost(document.getElementById("shell-note-slot"));
+  }, [inline, open]);
 
   if (!open) return null;
   const hold = () => {
@@ -124,9 +132,11 @@ export default function BriefNotice({
     held.current = false;
     start(3500);
   };
+  const host = inline ? inlineHost : cornerHost();
+  if (!host) return null;
   return createPortal(
     <div
-      className={`brief-notice${leaving ? " is-leaving" : ""}`}
+      className={`brief-notice${inline ? " is-inline" : ""}${leaving ? " is-leaving" : ""}`}
       // A note, not a live "status": it must never compete with a page's own status messages ("Profile saved.").
       role="note"
       aria-label={title.replace(/[.:]$/, "")}
@@ -149,6 +159,6 @@ export default function BriefNotice({
       </button>
       {seconds > 0 && <span className="brief-notice-timer" style={{ animationDuration: `${seconds}s` }} aria-hidden="true" />}
     </div>,
-    cornerHost(),
+    host,
   );
 }
