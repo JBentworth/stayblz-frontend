@@ -78,6 +78,17 @@ const Billing = page(() => import("./pages/Billing"));
 const BillingInvoice = page(() => import("./pages/BillingInvoice"));
 const PayLink = page(() => import("./pages/PayLink"));
 const StableBilling = page(() => import("./pages/StableBilling"));
+const BarnWatch = page(() => import("./pages/BarnWatch"));
+const BarnWatchInvite = page(() => import("./pages/BarnWatchInvite"));
+
+function BarnWatchLiveRedirect() {
+  const { barnId = "" } = useParams();
+  const location = useLocation();
+  const camera = new URLSearchParams(location.search).get("camera") ?? "";
+  const query = barnId ? `?barn=${encodeURIComponent(barnId)}` : "";
+  const to = camera ? `/workspace/barn-watch/${encodeURIComponent(camera)}${query}` : `/workspace/barn-watch${query}`;
+  return <Navigate to={to} replace />;
+}
 const Reproduction = page(() => import("./pages/Reproduction"));
 const ReproShare = page(() => import("./pages/ReproShare"));
 const PastPerformances = page(() => import("./pages/PastPerformances"));
@@ -412,6 +423,7 @@ export default function App() {
         <Route path="/invite/client/:token" element={<ClientInvitePage />} />
         <Route path="/handoff/:token" element={<HandoffClaimPage />} />
         <Route path="/watch-groups/join/:token" element={<WatchGroupJoin />} />
+        <Route path="/barn-watch/invite/:token" element={<BarnWatchInvite />} />
         <Route path="/repro/share/:token" element={<ReproShare />} />
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/auction/catalog/built" element={<StayblzCatalogRoute />} />
@@ -442,6 +454,7 @@ export default function App() {
       <Route path="/join/start" element={<JoinStart />} />
       <Route path="/faq" element={<FAQ />} />
       <Route path="/repro/share/:token" element={<ReproShare />} />
+      <Route path="/barn-watch/invite/:token" element={<BarnWatchInvite />} />
       <Route path="/status" element={<ServiceStatus />} />
       <Route path="/terms" element={<Legal kind="terms" />} />
       <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
@@ -618,6 +631,9 @@ export default function App() {
           }
         />
         <Route path="/workspace" element={<StableWorkspace />} />
+        <Route path="/workspace/barn-watch" element={<BarnWatch />} />
+        <Route path="/workspace/barn-watch/:cameraId" element={<BarnWatch />} />
+        <Route path="/barn-watch/:barnId" element={<BarnWatchLiveRedirect />} />
         <Route
           path="/workspace/virtual"
           element={
