@@ -3,6 +3,7 @@ import type { BarnCamera, GridLayout, WatchEvent } from "./types";
 export const GRID_LAYOUTS: GridLayout[] = [1, 4, 9, 16];
 export const LIVE_TILE_CAP = 16;
 export const SNAPSHOT_REFRESH_MS = 4_000;
+export const OFFSCREEN_DETACH_MS = 10_000;
 
 type ConnectionInfo = { saveData?: boolean; type?: string; effectiveType?: string };
 
@@ -105,11 +106,3 @@ export function camerasForGrid(cameras: BarnCamera[], alarmIds: Set<string>): Ba
   return [...alarmed, ...rest];
 }
 
-export function pageCount(total: number, layout: GridLayout): number {
-  return Math.max(1, Math.ceil(total / layout));
-}
-
-export function pageSlice<T>(rows: T[], page: number, layout: GridLayout): T[] {
-  const start = Math.max(0, page) * layout;
-  return rows.slice(start, start + layout);
-}

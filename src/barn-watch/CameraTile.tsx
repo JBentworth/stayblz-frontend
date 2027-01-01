@@ -3,7 +3,7 @@ import { API_BASE } from "../api";
 import CameraPlayer from "./CameraPlayer";
 import { cameraBadge, modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
-import { SNAPSHOT_REFRESH_MS } from "./grid";
+import { OFFSCREEN_DETACH_MS, SNAPSHOT_REFRESH_MS } from "./grid";
 import type { BarnCamera, MonitorMode } from "./types";
 
 export default function CameraTile({
@@ -33,10 +33,12 @@ export default function CameraTile({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [held, setHeld] = useState(false);
   const [forcePlay, setForcePlay] = useState(false);
   const [shot, setShot] = useState(0);
   const badge = cameraBadge(camera);
-  const stream = visible && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
+  const onScreen = visible || held;
+  const stream = onScreen && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
 
   useEffect(() => {
     const node = root.current;
@@ -56,12 +58,26 @@ export default function CameraTile({
   useEffect(() => () => onVisibleChange(camera.id, false), [camera.id, onVisibleChange]);
 
   useEffect(() => {
-    if (!thumbnails || !visible) return;
+    if (visible) {
+      setHeld(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setHeld(false), OFFSCREEN_DETACH_MS);
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+
+  useEffect(() => {
+    if (stream || !visible) return;
     const timer = window.setInterval(() => setShot((n) => n + 1), SNAPSHOT_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [thumbnails, visible]);
+  }, [stream, visible]);
 
   const paused = visible && !thumbnails && camera.status !== "offline" && !canStream && !forcePlay;
+  const poster = camera.hasSnapshot ? (
+    <img className="bw-tile-shot" alt="" src={`${API_BASE}${snapshotPath(barnId, camera.id, camera.snapshotPath)}?n=${shot}`} />
+  ) : (
+    <div className="bw-preview">{visible ? "No snapshot" : "Waiting"}</div>
+  );
 
   return (
     <div
@@ -84,15 +100,7 @@ export default function CameraTile({
       >
         <div className="bw-tile-media">
           {thumbnails ? (
-            visible ? (
-              camera.hasSnapshot ? (
-                <img className="bw-tile-shot" alt="" src={`${API_BASE}${snapshotPath(barnId, camera.id, camera.snapshotPath)}?n=${shot}`} />
-              ) : (
-                <div className="bw-preview">No snapshot</div>
-              )
-            ) : (
-              <div className="bw-preview">Waiting</div>
-            )
+            poster
           ) : camera.status === "offline" ? (
             <div className="bw-preview">Offline</div>
           ) : paused ? (
@@ -100,7 +108,7 @@ export default function CameraTile({
           ) : stream ? (
             <CameraPlayer barnId={barnId} camera={camera} quality="sub" active compact />
           ) : (
-            <div className="bw-preview">Waiting</div>
+            poster
           )}
         </div>
         <div className="bw-tile-meta">
