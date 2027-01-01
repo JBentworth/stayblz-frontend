@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api";
-import { money, watchGroupsApi, type WatchComment, type WatchGroup, type WatchHorse } from "./api";
+import { formatUsdInput, money, parseUsdInput, watchGroupsApi, type WatchComment, type WatchGroup, type WatchHorse } from "./api";
+import GroupChat from "./GroupChat";
+import HorseSearchField, { type HorsePick } from "./HorseSearchField";
+import InvitePanel from "./InvitePanel";
 import "./watch-groups.css";
 
 export default function WatchGroupPage() {
@@ -12,10 +15,10 @@ export default function WatchGroupPage() {
   const openHorse = params.get("horse");
   const [group, setGroup] = useState<WatchGroup | null>(null);
   const [error, setError] = useState("");
-  const [invite, setInvite] = useState("");
   const [rename, setRename] = useState("");
   const [horseName, setHorseName] = useState("");
-  const [target, setTarget] = useState("20000");
+  const [horsePick, setHorsePick] = useState<HorsePick | null>(null);
+  const [target, setTarget] = useState("$20,000");
   const [comment, setComment] = useState("");
 
   const load = () => {
@@ -23,6 +26,7 @@ export default function WatchGroupPage() {
     void watchGroupsApi.get(id, sort, controller.signal).then((answer) => {
       setGroup(answer.group);
       setRename(answer.group.name);
+      setError("");
     }).catch((err: unknown) => setError(err instanceof ApiError ? err.message : "This group could not be loaded."));
     return controller;
   };
@@ -36,17 +40,25 @@ export default function WatchGroupPage() {
   const tagged = useMemo(() => horses.filter((horse) => horse.atOrBelowTarget), [horses]);
 
   if (!group && !error) return <div className="wg-page"><p className="wg-note">Loading group…</p></div>;
-  if (!group) return <div className="wg-page"><p className="wg-error">{error}</p></div>;
+  if (!group) return <div className="wg-page"><p className="wg-error">{error}</p><Link className="wg-back" to="/watch-groups">All groups</Link></div>;
 
   return (
     <div className="wg-page">
       <header className="wg-head">
-        <div>
-          <p className="wg-kicker">Watch group</p>
-          <h1>{group.name}</h1>
-          <p className="wg-note">{group.members.length} member{group.members.length === 1 ? "" : "s"} · alerts when a horse is entered or listed for sale</p>
+        <Link className="wg-back" to="/watch-groups">All groups</Link>
+        <div className="wg-head-row">
+          <div>
+            <p className="wg-kicker">Watch group</p>
+            <h1>{group.name}</h1>
+            <p className="wg-note">{group.members.length} member{group.members.length === 1 ? "" : "s"}</p>
+            <p className="wg-note">Alerts when a horse is entered or listed for sale.</p>
+          </div>
         </div>
-        <Link className="btn-quiet" to="/watch-groups">All groups</Link>
+        <nav className="wg-jump" aria-label="Group sections">
+          <a href="#horses">Horses</a>
+          <a href="#members">Members</a>
+          <a href="#chat">Chat</a>
+        </nav>
       </header>
 
       {tagged.length ? (
@@ -56,7 +68,8 @@ export default function WatchGroupPage() {
         </section>
       ) : null}
 
-      <section className="gx-glass wg-card">
+      <section className="gx-glass wg-card" id="horses">
+        <h2>Horses</h2>
         <div className="wg-sort">
           <label className="wg-field">
             Sort
@@ -77,64 +90,84 @@ export default function WatchGroupPage() {
           {horses.filter((horse) => !horse.atOrBelowTarget).map((horse) => (
             <HorseCard key={horse.id} groupId={group.id} horse={horse} open={openHorse === horse.id} onChanged={load} />
           ))}
-          {horses.length === 0 ? <p className="wg-note">No horses yet. Add one from search or a horse page.</p> : null}
+          {horses.length === 0 ? <p className="wg-note">No horses yet. Search for a horse below, or add one from a horse page.</p> : null}
         </div>
       </section>
 
       <section className="gx-glass wg-card">
         <h2>Add a horse</h2>
+        <p className="wg-note">Search Stayblz, set a target claim price, and add a note if you want.</p>
         <form
           className="wg-form"
           onSubmit={(event) => {
             event.preventDefault();
-            const price = Number(target.replace(/[$,]/g, ""));
+            const price = parseUsdInput(target);
+            const pick = horsePick && horsePick.horseName === horseName.trim()
+              ? horsePick
+              : { horseName: horseName.trim(), horseKey: `gallops|${horseName.trim().toLowerCase()}`, code: "gallops" };
             void watchGroupsApi.addHorse(group.id, {
-              horseName,
-              horseKey: `gallops|${horseName.trim().toLowerCase()}`,
-              code: "gallops",
-              targetClaimUsd: Number.isFinite(price) ? price : null,
+              horseName: pick.horseName,
+              horseKey: pick.horseKey,
+              code: pick.code,
+              targetClaimUsd: price,
               comment: comment.trim() || undefined,
             }).then(() => {
               setHorseName("");
+              setHorsePick(null);
               setComment("");
               load();
             }).catch((err: unknown) => setError(err instanceof ApiError ? err.message : "The horse could not be added."));
           }}
         >
-          <label>Horse name<input value={horseName} onChange={(event) => setHorseName(event.target.value)} /></label>
-          <label>Target max claim price<input inputMode="numeric" value={target} onChange={(event) => setTarget(event.target.value)} /></label>
-          <label>Reasoning<textarea value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+          <HorseSearchField
+            value={horseName}
+            onChange={(value) => {
+              setHorseName(value);
+              setHorsePick(null);
+            }}
+            onPick={(pick) => {
+              setHorsePick(pick);
+              setHorseName(pick.horseName);
+            }}
+          />
+          <label>
+            Target max claim price
+            <input
+              inputMode="numeric"
+              value={target}
+              onChange={(event) => setTarget(formatUsdInput(event.target.value))}
+              placeholder="$20,000"
+            />
+          </label>
+          <label>
+            Reasoning (optional)
+            <textarea value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Why this horse is on the list" />
+          </label>
           <button className="btn-primary" type="submit" disabled={!horseName.trim()}>Add horse</button>
         </form>
       </section>
 
-      <section className="gx-glass wg-card">
+      <section className="gx-glass wg-card" id="members">
         <h2>Members</h2>
         <ul className="wg-list">
           {group.members.map((member) => (
             <li key={member.userId} className="wg-row">
-              <span><strong>{member.name}</strong><span className="wg-meta">{member.role}</span></span>
+              <span>
+                <strong>{member.name}</strong>
+                <span className="wg-meta">{member.role}</span>
+              </span>
               {group.role === "owner" && member.role !== "owner" ? (
                 <button type="button" className="btn-quiet" onClick={() => void watchGroupsApi.removeMember(group.id, member.userId).then(load)}>Remove</button>
               ) : null}
             </li>
           ))}
         </ul>
-        <form
-          className="wg-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void watchGroupsApi.invite(group.id, invite).then((answer) => {
-              setInvite("");
-              setError(answer.invite.pendingSignup ? `Invite link: ${answer.invite.inviteUrl}` : "");
-              load();
-            }).catch((err: unknown) => setError(err instanceof ApiError ? err.message : "The invite could not be sent."));
-          }}
-        >
-          <label>Invite by email or member name<input value={invite} onChange={(event) => setInvite(event.target.value)} /></label>
-          <button className="btn-primary" type="submit" disabled={!invite.trim()}>Send invite</button>
-        </form>
-        {group.inviteUrl ? <p className="wg-note">Share link: {group.inviteUrl}</p> : null}
+        <InvitePanel group={group} onChanged={load} />
+      </section>
+
+      <section className="gx-glass wg-card" id="chat">
+        <h2>Chat</h2>
+        <GroupChat groupId={group.id} />
       </section>
 
       {group.role === "owner" ? (
@@ -162,7 +195,7 @@ function HorseCard({ groupId, horse, open, onChanged }: { groupId: string; horse
   const [comments, setComments] = useState<WatchComment[]>([]);
   const [body, setBody] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
-  const [target, setTarget] = useState(horse.targetClaimUsd != null ? String(horse.targetClaimUsd) : "");
+  const [target, setTarget] = useState(horse.targetClaimUsd != null ? formatUsdInput(String(horse.targetClaimUsd)) : "");
   const entry = horse.nextEntry;
 
   useEffect(() => {
@@ -174,7 +207,7 @@ function HorseCard({ groupId, horse, open, onChanged }: { groupId: string; horse
 
   return (
     <article className={`wg-horse${horse.atOrBelowTarget ? " is-tag" : ""}`}>
-      <div className="wg-head">
+      <div className="wg-head-row">
         <div>
           <h2><Link to={horse.horsePath}>{horse.horseName}</Link></h2>
           <p className="wg-meta">Added by {horse.addedBy} · {new Date(horse.addedAt).toLocaleString()}</p>
@@ -191,10 +224,9 @@ function HorseCard({ groupId, horse, open, onChanged }: { groupId: string; horse
       {entry?.racePath ? <Link to={entry.racePath}>Open race</Link> : null}
       <form className="wg-form" onSubmit={(event) => {
         event.preventDefault();
-        const price = target.trim() ? Number(target.replace(/[$,]/g, "")) : null;
-        void watchGroupsApi.updateHorse(groupId, horse.id, Number.isFinite(price as number) ? price : null).then(onChanged);
+        void watchGroupsApi.updateHorse(groupId, horse.id, parseUsdInput(target)).then(onChanged);
       }}>
-        <label>Target max claim<input inputMode="numeric" value={target} onChange={(event) => setTarget(event.target.value)} /></label>
+        <label>Target max claim<input inputMode="numeric" value={target} onChange={(event) => setTarget(formatUsdInput(event.target.value))} /></label>
         <button className="btn-quiet" type="submit">Save target</button>
       </form>
       <details open={open}>
@@ -220,19 +252,6 @@ function HorseCard({ groupId, horse, open, onChanged }: { groupId: string; horse
           <button className="btn-primary" type="submit" disabled={!body.trim()}>Post</button>
         </form>
       </details>
-      <button
-        type="button"
-        className="btn-quiet"
-        onClick={() => void watchGroupsApi.simulate(groupId, horse.id, {
-          track: "Oaklawn",
-          raceNumber: 4,
-          claimingPrice: horse.targetClaimUsd ?? 20000,
-          raceKind: "claiming",
-          postTime: "2:15 PM",
-        }).then(onChanged)}
-      >
-        Simulate entry alert
-      </button>
     </article>
   );
 }
