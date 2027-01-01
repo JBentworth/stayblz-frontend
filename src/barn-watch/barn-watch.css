@@ -5,7 +5,14 @@
   min-width: 0;
   max-width: 100%;
   overflow-x: hidden;
-  padding-bottom: calc(var(--gx-tabbar-space, 86px) + 96px);
+  padding-bottom: calc(var(--gx-tabbar-h, 66px) + env(safe-area-inset-bottom, 0px) + 24px);
+}
+
+@media (max-width: 899px) {
+  .bw-page {
+    padding-right: 80px;
+    padding-bottom: calc(var(--gx-tabbar-h, 66px) + env(safe-area-inset-bottom, 0px) + 28px);
+  }
 }
 
 @media (max-width: 899px) {
@@ -586,7 +593,7 @@
 
 @media (max-width: 899px) {
   .bw-alerts-stack {
-    margin-right: 62px;
+    margin-right: 0;
   }
 }
 

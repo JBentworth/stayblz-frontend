@@ -178,6 +178,14 @@ test("grid defaults and stall names sort in natural order", () => {
     again.map((row) => row.name),
     ["Stall 1", "Stall 2"],
   );
+  const foaling = camerasForGrid(
+    [camera("b", "Foaling Stall 2"), camera("a", "Foaling Stall 1"), camera("d", "Stall 10"), camera("c", "Stall 2")],
+    new Set(["b"]),
+  );
+  assert.deepEqual(
+    foaling.map((row) => row.name),
+    ["Foaling Stall 1", "Foaling Stall 2", "Stall 2", "Stall 10"],
+  );
 });
 
 test("camera monitoring defaults and mode labels", () => {
