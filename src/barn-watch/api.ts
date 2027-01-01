@@ -15,6 +15,8 @@ import {
   pairingCodeFrom,
   watchDevicesFrom,
   watchOnCallFrom,
+  barnWatchSettingsFrom,
+  cameraLearnedFrom,
 } from "./parse";
 import type {
   BarnCamera,
@@ -33,6 +35,8 @@ import type {
   PairingCode,
   WatchDevice,
   WatchOnCall,
+  BarnWatchSettings,
+  CameraLearned,
 } from "./types";
 
 function barnHeaders(barnId: string) {
@@ -214,13 +218,60 @@ export async function sendWatchFeedback(
   eventId: string,
   label: Exclude<WatchFeedback, "">,
   note?: string,
+  reason?: string,
 ): Promise<WatchFeedbackResult | null> {
   const body = await api.post<unknown>(
     `/api/barns/${encodeURIComponent(barnId)}/watch-events/${encodeURIComponent(eventId)}/feedback`,
-    { label, ...(note ? { note } : {}) },
+    { label, ...(note ? { note } : {}), ...(reason ? { reason } : {}) },
     { headers: barnHeaders(barnId) },
   );
   return watchFeedbackFrom(body);
+}
+
+export async function getBarnWatchSettings(barnId: string, signal?: AbortSignal): Promise<BarnWatchSettings> {
+  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-settings`, {
+    signal,
+    headers: barnHeaders(barnId),
+    cache: "no-store",
+  });
+  return barnWatchSettingsFrom(body);
+}
+
+export async function saveBarnWatchSettings(barnId: string, settings: BarnWatchSettings): Promise<BarnWatchSettings> {
+  const body = await api.put<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-settings`, settings, {
+    headers: barnHeaders(barnId),
+  });
+  return barnWatchSettingsFrom(body ?? settings);
+}
+
+export async function getCameraLearned(barnId: string, cameraId: string, signal?: AbortSignal): Promise<CameraLearned> {
+  const body = await api.get<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/learned`,
+    { signal, headers: barnHeaders(barnId), cache: "no-store" },
+  );
+  return cameraLearnedFrom(body, cameraId);
+}
+
+export async function resetCameraLearned(barnId: string, cameraId: string): Promise<CameraLearned> {
+  const body = await api.post<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/learned/reset`,
+    {},
+    { headers: barnHeaders(barnId) },
+  );
+  return cameraLearnedFrom(body, cameraId);
+}
+
+export async function loadEventSnapshot(path: string, signal?: AbortSignal): Promise<string> {
+  const { API_BASE, getToken } = await import("../api");
+  const token = getToken();
+  const response = await fetch(`${API_BASE}${path}`, {
+    signal,
+    credentials: "include",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) throw new Error("The alert snapshot could not be loaded.");
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
 }
 
 export async function requestPairingCode(barnId: string): Promise<PairingCode> {

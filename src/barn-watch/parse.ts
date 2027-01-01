@@ -213,7 +213,11 @@ function eventFrom(row: unknown): WatchEvent | null {
     acknowledgedBy,
     clipUrl: text(bag.clipUrl),
     snapshotUrl: text(bag.snapshotUrl),
-    feedback: feedbackFrom(bag.feedback) || feedbackFrom(bag.label),
+    snapshotPath: text(bag.snapshotPath),
+    barnTimezone: text(bag.barnTimezone),
+    label: text(bag.label) || text(bag.title),
+    barnWorkHours: bag.barnWorkHours === true,
+    feedback: feedbackFrom(bag.feedback) || feedbackFrom(asRecord(bag.feedback)?.label) || feedbackFrom(bag.label),
   };
 }
 
@@ -388,6 +392,34 @@ export function watchInvitePreviewFrom(body: unknown): WatchInvitePreview {
   };
 }
 
+export function barnWatchSettingsFrom(body: unknown): import("./types").BarnWatchSettings {
+  const bag = asRecord(body) ?? {};
+  const windows = Array.isArray(asRecord(bag.schedule)?.windows) ? (asRecord(bag.schedule)!.windows as unknown[]) : [];
+  return {
+    timezone: text(bag.timezone),
+    schedule: {
+      windows: windows.flatMap((row) => {
+        const item = asRecord(row);
+        if (!item) return [];
+        const weekday = Number(item.weekday);
+        const start = text(item.start);
+        const end = text(item.end);
+        if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6 || !start || !end) return [];
+        return [{ weekday, start, end, label: text(item.label) || "Barn work" }];
+      }),
+    },
+  };
+}
+
+export function cameraLearnedFrom(body: unknown, cameraId: string): import("./types").CameraLearned {
+  const bag = asRecord(body) ?? {};
+  return {
+    cameraId: text(bag.cameraId) || cameraId,
+    summary: text(bag.summary) || "Barn Watch has not changed restless alerts for this camera.",
+    resetAt: text(bag.resetAt),
+  };
+}
+
 export function watchInviteAcceptedFrom(body: unknown): WatchInviteAccepted | null {
   const bag = asRecord(body);
   if (!bag) return null;
@@ -409,6 +441,8 @@ export function watchFeedbackFrom(body: unknown): WatchFeedbackResult | null {
     note: text(bag.note),
     threshold: Number.isFinite(threshold) ? threshold : 0,
     cameraId: text(bag.cameraId),
+    applied: bag.applied === true,
+    reason: text(bag.reason),
   };
 }
 

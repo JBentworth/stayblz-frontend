@@ -142,16 +142,38 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
             id: "event-1",
             cameraId,
             cameraName: "Foaling stall",
-            type: "foaling",
-            severity: "high",
-            createdAt: "2027-01-01T08:00:00.000Z",
+            type: opts.history ? "restless" : "foaling",
+            severity: opts.history ? "warning" : "high",
+            createdAt: opts.history ? "2027-01-01T13:35:00.000Z" : "2027-01-01T08:00:00.000Z",
+            barnTimezone: "America/Denver",
+            snapshotPath: opts.history ? `/api/barns/${stable}/watch-events/event-1/snapshot.jpg` : "",
+            hasSnapshot: Boolean(opts.history),
+            label: opts.history ? "During barn work hours - likely chores" : "",
+            barnWorkHours: Boolean(opts.history),
           }]
         : [];
       return json(activeOnly ? rows.filter((row) => !("acknowledgedBy" in row)) : rows);
     }
+    if (path === `/api/barns/${stable}/watch-events/event-1/snapshot.jpg`) {
+      return route.fulfill({
+        status: 200,
+        contentType: "image/jpeg",
+        body: readFileSync(join(fixtureDir, "snapshot.jpg")),
+      });
+    }
     if (path === `/api/barns/${stable}/watch-events/event-1/feedback` && route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { label?: string };
-      return json({ eventId: "event-1", label: body.label ?? "real", note: null, threshold: 0.7, cameraId });
+      const body = route.request().postDataJSON() as { label?: string; reason?: string };
+      return json({ eventId: "event-1", label: body.label ?? "real", reason: body.reason ?? null, note: null, threshold: 0.65, cameraId, applied: true });
+    }
+    if (path === `/api/barns/${stable}/watch-settings`) {
+      if (route.request().method() === "PUT") return json(route.request().postDataJSON());
+      return json({ timezone: "America/Denver", schedule: { windows: [{ weekday: 5, start: "06:00", end: "09:00", label: "Morning feed" }] } });
+    }
+    if (path === `/api/barns/${stable}/cameras/${cameraId}/learned`) {
+      return json({ cameraId, summary: "Barn Watch has not changed restless alerts for this camera.", resetAt: null });
+    }
+    if (path === `/api/barns/${stable}/cameras/${cameraId}/learned/reset` && route.request().method() === "POST") {
+      return json({ cameraId, summary: "Barn Watch has not changed restless alerts for this camera.", resetAt: "2027-01-01T14:00:00.000Z" });
     }
     if (path === `/api/barns/${stable}/watch-devices/pairing-code` && route.request().method() === "POST") {
       setup.paired = true;
@@ -448,11 +470,16 @@ for (const width of [390, 1440] as const) {
 
     await page.getByRole("button", { name: "History" }).click();
     await expect(page.getByTestId("barn-watch-history")).toBeVisible();
-    await expect(page.getByText("Your feedback trains this camera.")).toBeVisible();
+    await expect(page.getByText("Only the owner or a manager can change restless sensitivity")).toBeVisible();
+    await expect(page.getByText("6:35 AM MT")).toBeVisible();
+    await expect(page.getByText("warning")).toBeVisible();
     await expect(page.getByRole("button", { name: "Real" })).toBeVisible();
     await page.screenshot({ path: `${ART}/barn-watch-history-${width}.png` });
-    await page.getByRole("button", { name: "Real" }).click();
-    await expect(page.getByText("Marked real")).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-alert-card-${width}.png` });
+    await page.getByRole("button", { name: "False alarm" }).click();
+    await expect(page.getByRole("button", { name: "Barn chores / turnout / walker" })).toBeVisible();
+    await page.getByRole("button", { name: "Barn chores / turnout / walker" }).click();
+    await expect(page.getByText("Marked false alarm")).toBeVisible();
     await noHorizontalOverflow(page);
   });
 }
@@ -564,6 +591,35 @@ for (const width of [390, 1440] as const) {
     await noHorizontalOverflow(page);
   });
 }
+
+test("alert times follow a viewer in another zone and still show barn time", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:5178",
+    viewport: { width: 390, height: 844 },
+    timezoneId: "America/New_York",
+  });
+  const page = await context.newPage();
+  await mockBarnWatch(page, { history: true });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(page.getByText("8:35 AM ET")).toBeVisible();
+  await expect(page.getByText("barn 6:35 AM MT")).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-alert-card-390-et.png` });
+  await context.close();
+});
+
+test("Barn Watch Alerts tab can edit the barn schedule", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockBarnWatch(page);
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("tab", { name: "Alerts" }).click();
+  await expect(page.getByRole("heading", { name: "Barn schedule" })).toBeVisible();
+  await expect(page.getByLabel("Barn time zone")).toHaveValue("America/Denver");
+  await expect(page.getByText("What Barn Watch learned")).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-alerts-schedule-390.png` });
+});
 
 test("signed-in invite continues to the Barn Watch live view", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

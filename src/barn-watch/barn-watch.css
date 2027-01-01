@@ -908,11 +908,58 @@
   border: 1px solid var(--gx-border);
 }
 
-.bw-history img {
+.bw-history img,
+.bw-history-snap {
   width: 96px;
   height: 54px;
   object-fit: cover;
   border-radius: 8px;
+}
+
+.bw-history-card {
+  align-items: flex-start;
+}
+
+.bw-history-body,
+.bw-reasons,
+.bw-schedule,
+.bw-learned {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bw-history-meta {
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bw-history-snap.is-empty {
+  display: grid;
+  place-items: center;
+  background: var(--gx-field-strong);
+  color: var(--gx-muted);
+  font-size: 0.72rem;
+}
+
+.bw-schedule label,
+.bw-window label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--gx-text-2);
+}
+
+.bw-schedule input[type="text"],
+.bw-schedule input:not([type]),
+.bw-schedule input[type="time"],
+.bw-window input {
+  min-height: 44px;
+  font-size: 16px;
 }
 
 .bw-head .bw-btn-quiet {

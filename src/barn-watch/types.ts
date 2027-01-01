@@ -73,7 +73,29 @@ export type WatchEvent = {
   acknowledgedBy: string;
   clipUrl: string;
   snapshotUrl: string;
+  snapshotPath: string;
+  barnTimezone: string;
+  label: string;
+  barnWorkHours: boolean;
   feedback: WatchFeedback;
+};
+
+export type BarnWorkWindow = {
+  weekday: number;
+  start: string;
+  end: string;
+  label: string;
+};
+
+export type BarnWatchSettings = {
+  timezone: string;
+  schedule: { windows: BarnWorkWindow[] };
+};
+
+export type CameraLearned = {
+  cameraId: string;
+  summary: string;
+  resetAt: string;
 };
 
 export type MonitorMode = "watch" | "foaling" | "security" | "vet_alert";
@@ -144,4 +166,6 @@ export type WatchFeedbackResult = {
   note: string;
   threshold: number;
   cameraId: string;
+  applied: boolean;
+  reason: string;
 };

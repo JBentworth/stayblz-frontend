@@ -237,7 +237,7 @@ export default function BarnWatch() {
 
       {!unavailable && !error && cameras && tab === "alerts" && (
         <div role="tabpanel" id="bw-panel-alerts" aria-labelledby="bw-tab-alerts">
-          <WatchAlertsPanel barnId={barnId} />
+          <WatchAlertsPanel barnId={barnId} canManage={!!canManage} />
         </div>
       )}
 
@@ -280,7 +280,7 @@ export default function BarnWatch() {
       )}
 
       {!unavailable && !error && historyCamera && barnId ? (
-        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} onClose={() => setHistoryId("")} />
+        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={true} onClose={() => setHistoryId("")} />
       ) : null}
 
       {settingsCamera && canManage ? (
