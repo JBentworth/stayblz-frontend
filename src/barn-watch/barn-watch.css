@@ -129,6 +129,10 @@
   color: var(--gx-danger);
 }
 
+.bw-badge.is-reconnect {
+  color: var(--gx-warn);
+}
+
 .bw-watch {
   display: flex;
   flex-direction: column;

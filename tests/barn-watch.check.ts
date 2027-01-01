@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import {
   cameraBadge,
   camerasFrom,
@@ -20,11 +20,24 @@ import {
   isBarnWatchProxyUrl,
   reconnectDelayMs,
   shouldGiveUpReconnect,
+  shouldMintPlaybackToken,
+  shouldResetBackoff,
   snapshotPath,
   tokenNeedsRefresh,
   tokenRefreshDelayMs,
+  tokenStillValid,
   formatCountdown,
 } from "../src/barn-watch/playback.ts";
+import { runScheduledTokenRefresh } from "../src/barn-watch/tokenRefresh.ts";
+import {
+  fetchCameraTokenGated,
+  noteTokenRateLimit,
+  resetTokenFetchGate,
+  tokenFetchesForFailingTiles,
+  tokenFetchesInWindow,
+  tokenGateCooldownRemainingMs,
+} from "../src/barn-watch/tokenGate.ts";
+import { ApiError } from "../src/api.ts";
 import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import { kitForCameraCount } from "../src/barn-watch/kit.ts";
@@ -35,6 +48,12 @@ import {
   hlsLivePlaybackConfig,
   hlsSessionRestart,
 } from "../src/barn-watch/hlsLoader.ts";
+import {
+  feedInterrupted,
+  hlsErrorNeedsRecovery,
+  playbackBadge,
+  playbackHasStalled,
+} from "../src/barn-watch/recover.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
   const cameras = camerasFrom([
@@ -149,9 +168,13 @@ test("setup kit totals and pairing payloads parse", () => {
 test("token refresh runs before the 10 minute expiry", () => {
   const now = Date.parse("2027-01-01T03:00:00.000Z");
   const expires = "2027-01-01T03:10:00.000Z";
-  assert.equal(tokenRefreshDelayMs(expires, now), 9 * 60_000);
-  assert.equal(tokenRefreshDelayMs("not-a-date", now), 8 * 60_000);
-  assert.equal(tokenRefreshDelayMs("2027-01-01T03:00:10.000Z", now), 5_000);
+  assert.equal(tokenRefreshDelayMs(expires, now, undefined, () => 0), 9 * 60_000);
+  assert.equal(tokenRefreshDelayMs(expires, now, undefined, () => 1), 9 * 60_000 + 30_000);
+  assert.equal(tokenRefreshDelayMs("not-a-date", now, undefined, () => 0), 8 * 60_000);
+  assert.equal(tokenRefreshDelayMs("2027-01-01T03:00:10.000Z", now, undefined, () => 0), 5_000);
+  const first = tokenRefreshDelayMs(expires, now, undefined, () => 0.1);
+  const second = tokenRefreshDelayMs(expires, now, undefined, () => 0.9);
+  assert.notEqual(first, second);
 });
 
 test("watch invite lists, created invites, and alert prefs parse cleanly", () => {
@@ -243,11 +266,183 @@ test("fatal manifest network errors reload the playlist instead of startLoad", (
   assert.equal(hlsFatalNetworkRecovery("fragLoadError", true), "start-load");
 });
 
-test("reconnect uses exponential backoff and then stops", () => {
-  assert.equal(reconnectDelayMs(1), 1000);
-  assert.equal(reconnectDelayMs(2), 2000);
-  assert.equal(reconnectDelayMs(3), 4000);
-  assert.equal(reconnectDelayMs(8), 15_000);
+test("reconnect uses jittered exponential backoff and keeps retrying", () => {
+  const mid = () => 0.5;
+  assert.equal(reconnectDelayMs(1, mid), 3000);
+  assert.equal(reconnectDelayMs(2, mid), 6000);
+  assert.equal(reconnectDelayMs(3, mid), 12_000);
+  assert.equal(reconnectDelayMs(8, mid), 45_000);
+  assert.equal(reconnectDelayMs(1, () => 0), 2250);
+  assert.equal(reconnectDelayMs(1, () => 1), 3750);
+  assert.ok(reconnectDelayMs(1, () => 0) >= 2000 && reconnectDelayMs(1, () => 1) <= 5000);
+  assert.ok(reconnectDelayMs(20, () => 1) <= 60_000);
   assert.equal(shouldGiveUpReconnect(3), false);
-  assert.equal(shouldGiveUpReconnect(4), true);
+  assert.equal(shouldGiveUpReconnect(4), false);
+  assert.equal(shouldGiveUpReconnect(40), false);
+});
+
+test("backoff resets only after sustained advancing playback", () => {
+  assert.equal(shouldResetBackoff(0, 20_000), false);
+  assert.equal(shouldResetBackoff(1_000, 12_999), false);
+  assert.equal(shouldResetBackoff(1_000, 13_000), true);
+});
+
+test("a still-valid token is reused until 401, 403, or near expiry", () => {
+  const later = "2027-01-01T04:10:00.000Z";
+  const now = Date.parse("2027-01-01T04:00:00.000Z");
+  assert.equal(shouldMintPlaybackToken({ token: "tok", expiresAt: later, now }), false);
+  assert.equal(shouldMintPlaybackToken({ token: "", expiresAt: later, now }), true);
+  assert.equal(shouldMintPlaybackToken({ token: "tok", expiresAt: later, status: 500, now }), false);
+  assert.equal(shouldMintPlaybackToken({ token: "tok", expiresAt: later, status: 401, now }), true);
+  assert.equal(shouldMintPlaybackToken({ token: "tok", expiresAt: later, status: 403, now }), true);
+  assert.equal(shouldMintPlaybackToken({ token: "tok", expiresAt: "2027-01-01T04:00:30.000Z", now }), true);
+});
+
+test("a shared 429 cooldown honors Retry-After and otherwise waits 30s", () => {
+  resetTokenFetchGate(1_000);
+  assert.equal(noteTokenRateLimit(12, 1_000), 12_000);
+  assert.equal(tokenGateCooldownRemainingMs(5_000), 8_000);
+  resetTokenFetchGate(1_000);
+  assert.equal(noteTokenRateLimit(0, 1_000), 30_000);
+  resetTokenFetchGate(0);
+});
+
+test("token fetches for one camera are de-duplicated and 429 starts the shared cooldown", async () => {
+  resetTokenFetchGate(0);
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return { token: "tok", expiresAt: "2027-01-01T04:10:00.000Z", playbackPath: "" };
+  };
+  const [a, b] = await Promise.all([
+    fetchCameraTokenGated("b1", "c1", undefined, fetcher),
+    fetchCameraTokenGated("b1", "c1", undefined, fetcher),
+  ]);
+  assert.equal(calls, 1);
+  assert.equal(a.token, "tok");
+  assert.equal(b.token, "tok");
+
+  resetTokenFetchGate(0);
+  await assert.rejects(
+    () =>
+      fetchCameraTokenGated("b1", "c2", undefined, async () => {
+        throw new ApiError(429, "busy", "rate_limited", 12);
+      }),
+    (error: unknown) => error instanceof ApiError && error.status === 429,
+  );
+  assert.ok(tokenGateCooldownRemainingMs() >= 11_000);
+  resetTokenFetchGate(0);
+});
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+}
+
+test("16 tiles facing a 503 token endpoint stay at or under 20 fetches in any 60s window", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  resetTokenFetchGate(0);
+  const fetchAt: number[] = [];
+  const fetcher = async () => {
+    fetchAt.push(Date.now());
+    throw new ApiError(503, "restarting", "server_unavailable", 15);
+  };
+  const tiles = Array.from({ length: 16 }, (_, index) => {
+    const cameraId = `cam-${index}`;
+    return (async () => {
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        try {
+          await fetchCameraTokenGated("barn-1", cameraId, undefined, fetcher);
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, reconnectDelayMs(attempt + 1, () => 0.5)));
+        }
+      }
+    })();
+  });
+  for (let elapsed = 0; elapsed <= 90_000; elapsed += 250) {
+    mock.timers.tick(250);
+    await flushMicrotasks();
+    let maxInWindow = 0;
+    for (const start of fetchAt) {
+      const count = fetchAt.filter((at) => at >= start && at < start + 60_000).length;
+      if (count > maxInWindow) maxInWindow = count;
+    }
+    assert.ok(maxInWindow <= 20, `window starting ${fetchAt[0]} had ${maxInWindow} fetches`);
+    assert.ok(tokenFetchesInWindow(Date.now()) <= 20);
+  }
+  await Promise.race([Promise.allSettled(tiles), Promise.resolve()]);
+  mock.timers.reset();
+  resetTokenFetchGate(0);
+  assert.ok(fetchAt.length > 20, `expected retries after the first wave, got ${fetchAt.length}`);
+  assert.ok(fetchAt.some((at) => at >= 60_000), "expected the budget to release fetches after 60s");
+});
+
+test("a failed scheduled refresh with a valid token keeps the player from recovering", async () => {
+  resetTokenFetchGate(0);
+  const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
+  assert.equal(tokenStillValid(expiresAt), true);
+  const result = await runScheduledTokenRefresh({
+    barnId: "barn-1",
+    cameraId: "cam-1",
+    expiresAt,
+    random: () => 0.5,
+    fetcher: async () => {
+      throw new ApiError(429, "busy", "rate_limited", 12);
+    },
+  });
+  assert.equal(result.action, "retry");
+  if (result.action === "retry") assert.ok(result.delayMs >= 12_000);
+  resetTokenFetchGate(0);
+  const expired = await runScheduledTokenRefresh({
+    barnId: "barn-1",
+    cameraId: "cam-2",
+    expiresAt: new Date(Date.now() - 1_000).toISOString(),
+    fetcher: async () => {
+      throw new ApiError(503, "restarting");
+    },
+  });
+  assert.equal(expired.action, "recover");
+  resetTokenFetchGate(0);
+});
+
+test("16 failing tiles stay well under 30 token requests per minute", () => {
+  const reused = tokenFetchesForFailingTiles({
+    tiles: 16,
+    durationMs: 60_000,
+    reuseValidToken: true,
+    retryDelayMs: (attempt) => reconnectDelayMs(attempt, () => 0.5),
+  });
+  const reminted = tokenFetchesForFailingTiles({
+    tiles: 16,
+    durationMs: 60_000,
+    reuseValidToken: false,
+    retryDelayMs: (attempt) => reconnectDelayMs(attempt, () => 0.5),
+  });
+  assert.equal(reused, 16);
+  assert.ok(reused < 30);
+  assert.ok(reminted > 30);
+});
+
+test("a stuck camera recovers after stalls, fatal errors, or failed playlist responses", () => {
+  assert.equal(playbackHasStalled(1_000, 10_999), false);
+  assert.equal(playbackHasStalled(1_000, 11_000), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 2 }), false);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "bufferStalledError", stallCount: 3 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: true, details: "manifestLoadError", stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 401, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 403, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "levelLoadError", status: 404, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 429, stallCount: 0 }), true);
+  assert.equal(hlsErrorNeedsRecovery({ fatal: false, details: "fragLoadError", status: 503, stallCount: 0 }), true);
+  assert.equal(feedInterrupted(1_000, 60_999), false);
+  assert.equal(feedInterrupted(1_000, 61_000), true);
+});
+
+test("LIVE shows only while frames are advancing", () => {
+  const live = { status: "live" as const, isTest: false };
+  assert.equal(playbackBadge(live, "live"), "LIVE");
+  assert.equal(playbackBadge(live, "reconnecting"), "Reconnecting…");
+  assert.equal(playbackBadge(live, "interrupted"), "Feed interrupted");
+  assert.equal(playbackBadge(live, "idle"), "Reconnecting…");
+  assert.equal(cameraBadge(live), "LIVE");
 });

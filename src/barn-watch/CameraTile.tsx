@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { API_BASE } from "../api";
 import CameraPlayer from "./CameraPlayer";
-import { cameraBadge, modeLabel } from "./parse";
+import { modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
+import { badgeClass, playbackBadge, type PlaybackHealth } from "./recover";
 import { SNAPSHOT_REFRESH_MS } from "./grid";
 import type { BarnCamera, CameraModeState } from "./types";
 
@@ -37,8 +38,9 @@ export default function CameraTile({
   const [visible, setVisible] = useState(false);
   const [forcePlay, setForcePlay] = useState(false);
   const [shot, setShot] = useState(0);
-  const badge = cameraBadge(camera);
+  const [health, setHealth] = useState<PlaybackHealth>("idle");
   const stream = visible && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
+  const badge = playbackBadge(camera, stream ? health : camera.status === "live" ? "reconnecting" : "idle");
 
   useEffect(() => {
     const node = root.current;
@@ -100,7 +102,7 @@ export default function CameraTile({
           ) : paused ? (
             <div className="bw-preview">paused, tap to play</div>
           ) : stream ? (
-            <CameraPlayer barnId={barnId} camera={camera} quality="sub" active compact />
+            <CameraPlayer barnId={barnId} camera={camera} quality="sub" active compact onHealth={setHealth} />
           ) : (
             <div className="bw-preview">Waiting</div>
           )}
@@ -116,7 +118,7 @@ export default function CameraTile({
               Loading…
             </span>
           )}
-          <span className={`bw-badge ${badge === "LIVE" ? "is-live" : badge === "TEST FEED" ? "is-test" : "is-offline"}`}>{badge}</span>
+          <span className={`bw-badge ${badgeClass(badge)}`}>{badge}</span>
         </div>
       </button>
       <div className="bw-tile-tools">
