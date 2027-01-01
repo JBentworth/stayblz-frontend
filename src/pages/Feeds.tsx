@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth";
 import { canUse } from "../components/account/roles";
-import { community, errorText, money, type Person, type Post } from "../components/community/api";
+import { community, errorText, isTopEarner, money, type Person, type Post } from "../components/community/api";
 import { exampleFeedPost, shareExamplesOn } from "../share/examples";
 import { Avatar, Composer, Empty, FollowButton, Icon, PersonCard, PostCard, Skeletons, type ComposerHorse } from "../components/community/ui";
 import { StayblzLoading } from "../components/StartupLoader";
@@ -334,10 +334,33 @@ function MeCard({ me }: { me: Person | null }) {
   );
 }
 
+async function loadTopEarners(signal: AbortSignal) {
+  const listed = await community.people({ sort: "earnings", page: 1 }, signal);
+  const candidates = listed.people.filter((person) => !person.me);
+  const confirmed = await Promise.all(
+    candidates.map(async (person) => {
+      try {
+        const next = await community.person(person.id, signal);
+        if (!next.person) return person;
+        return { ...person, ...next.person, earningsCents: next.person.earningsCents };
+      } catch {
+        return person;
+      }
+    }),
+  );
+  return confirmed
+    .filter((person) => isTopEarner(person.earningsCents))
+    .sort((a, b) => (b.earningsCents ?? 0) - (a.earningsCents ?? 0))
+    .slice(0, 5);
+}
+
 function TopOwners({ title, sort, showEarnings }: { title: string; sort: string; showEarnings?: boolean }) {
   const load = useTimedLoad(
-    `people:${sort}:${showEarnings ? "earn" : "follow"}`,
-    (signal) => community.people({ sort, page: 1 }, signal).then((r) => r.people.filter((p) => !p.me && (showEarnings ? (p.earningsCents ?? 0) > 0 : !p.isFollowing)).slice(0, 5)),
+    `people:${sort}:${showEarnings ? "earn-v2" : "follow"}`,
+    (signal) =>
+      showEarnings
+        ? loadTopEarners(signal)
+        : community.people({ sort, page: 1 }, signal).then((r) => r.people.filter((p) => !p.me && !p.isFollowing).slice(0, 5)),
     [sort, showEarnings],
   );
   const people = load.data;
