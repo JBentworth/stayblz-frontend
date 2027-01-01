@@ -936,6 +936,8 @@ function LayoutFrame() {
               loading={suggestions.loading}
               failed={suggestions.failed}
               catalogStatus={suggestions.catalogStatus}
+              catalogFailed={suggestions.catalogFailed}
+              publishedFailed={suggestions.publishedFailed}
               entriesPending={suggestions.entriesPending}
               entriesFailed={suggestions.entriesFailed}
               active={activeSuggestion}

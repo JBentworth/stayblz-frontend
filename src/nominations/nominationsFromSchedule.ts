@@ -16,7 +16,8 @@ export function nominationsFromSchedule(horseId: string, schedule: ScheduleItem[
     const eligibleOnly = mark?.status === "eligible" && !item.pointed;
     // The horse schedule is already limited to this horse. A deadline on that schedule is a nomination
     // unless the horse is marked eligible and not pointed. The header strip counts those same rows.
-    const onThisHorse = !item.horseId || item.horseId === horseId || !!mark;
+    // Schedule rows can carry a barn or racing id that is not the community horse id on this page.
+    const onThisHorse = true;
     const nominated =
       !eligibleOnly &&
       onThisHorse &&
@@ -24,7 +25,8 @@ export function nominationsFromSchedule(horseId: string, schedule: ScheduleItem[
         mark?.status === "paid" ||
         item.pointed ||
         item.paymentStatus !== "not_applicable" ||
-        item.eventKind === "deadline");
+        item.eventKind === "deadline" ||
+        !!item.deadlineId);
     if (!nominated) continue;
     extra.set(item.raceId, {
       raceId: item.raceId,

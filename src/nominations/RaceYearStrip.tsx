@@ -38,7 +38,8 @@ export default function RaceYearStrip({ horseId }: { horseId: string }) {
         const years = [...new Set(rows.map((row) => Number(String(row.date ?? "").slice(0, 4))).filter((year) => year > 1900))];
         const year = years.includes(Number(today.slice(0, 4))) ? Number(today.slice(0, 4)) : (years.sort()[0] ?? Number(today.slice(0, 4)));
         const summary = raceYearSummary(rows, year, today);
-        setSummary({ ...summary, raceCount: new Set(pointed.map((item) => item.raceId).filter(Boolean)).size });
+        const raceCount = Math.max(summary.raceCount, new Set(pointed.map((item) => item.raceId).filter(Boolean)).size);
+        setSummary({ ...summary, raceCount });
         setTarget(pointed.length ? "#race-year" : "#nominations");
         setState("ready");
       })
