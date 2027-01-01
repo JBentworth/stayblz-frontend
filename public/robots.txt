@@ -20,5 +20,14 @@ Disallow: /administration
 Disallow: /stallions/manage
 Disallow: /stallions/requests
 Disallow: /stallions/mares
+Disallow: /pps
+Disallow: /entries
+Disallow: /results
+Disallow: /statistics
+Disallow: /stakes
+Disallow: /speed-figures
+Disallow: /betting
+Disallow: /racing-records
+Disallow: /racing/
 
 Sitemap: https://stayblz-app.com/sitemap.xml

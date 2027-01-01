@@ -29,6 +29,7 @@ async function signedIn(page: Page) {
           nominationsHub: true,
           barnAssistant: true,
           auctionArchive: true,
+          pps: true,
         },
       });
     }

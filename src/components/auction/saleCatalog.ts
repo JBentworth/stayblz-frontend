@@ -122,7 +122,7 @@ function horseFrom(value: unknown): CatalogHorse {
   if (!bag) return { ...EMPTY_HORSE };
   const horseId = str(bag.horseId ?? bag.horse_id);
   const href = str(bag.href);
-  const safe = href.startsWith("/") && !href.startsWith("//") ? href : horseId ? `/racing/horses/${horseId}` : "";
+  const safe = href.startsWith("/") && !href.startsWith("//") ? href : horseId ? `/h/${horseId}` : "";
   return {
     name: str(bag.name ?? bag.horseName) || "",
     year: str(bag.year ?? bag.yob) || undefined,
@@ -206,7 +206,7 @@ function entryFrom(value: unknown): CatalogEntry | null {
   const newValue = str(updatedBag?.new);
   const href = str(bag.href);
   const horseId = str(bag.horseId ?? bag.horse_id);
-  const safe = href.startsWith("/") && !href.startsWith("//") ? href : horseId ? `/racing/horses/${horseId}` : "";
+  const safe = href.startsWith("/") && !href.startsWith("//") ? href : horseId ? `/h/${horseId}` : "";
   const grades = Array.isArray(bag.grades) ? bag.grades.map((item) => str(item)).filter(Boolean) : [];
   return {
     name,
@@ -369,7 +369,7 @@ export function pageFrom(value: unknown): SaleCatalogPage | null {
     racingAs: racing && str(racing.name)
       ? {
           name: str(racing.name),
-          href: racingHref.startsWith("/") && !racingHref.startsWith("//") ? racingHref : racingHorse ? `/racing/horses/${racingHorse}` : undefined,
+          href: racingHref.startsWith("/") && !racingHref.startsWith("//") ? racingHref : racingHorse ? `/h/${racingHorse}` : undefined,
           record: recordFrom(racing.record),
         }
         : null,

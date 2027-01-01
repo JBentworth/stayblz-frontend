@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useEffect } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Icon, Skeletons } from "../components/community/ui";
 import FormFav from "../components/stayblz-data/FormFav";
 import "../components/stayblz-data/stayblz-data.css";
@@ -9,49 +9,57 @@ const ResultsView = lazy(() => import("../components/stayblz-data/ResultsView"))
 type Tab = "meeting" | "horses" | "stats";
 type Mode = "entries" | "results";
 
+function keptQuery(params: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  next.delete("view");
+  next.delete("ff");
+  const query = next.toString();
+  return query ? `?${query}` : "";
+}
+
 /**
- * /stayblz-data (Explore → Stayblz Data): FormFav racing for the United States and Canada — Meeting (meetings, race
- * form, predictions, results), Horses (A–Z) and Stats (jockeys and trainers A–Z). components/stayblz-data/FormFav.tsx.
- * The Equibase Races / Horses tabs are hidden (components/stayblz-data/EquibaseTabs.tsx).
+ * Stayblz Data: /stayblz-data/entries and /stayblz-data/results are the racing destinations.
+ * Horses and Stats stay on the entries page. Older /stayblz-data links still open.
  */
 export default function StayblzData() {
-  const [params, setParams] = useSearchParams();
-  // Older links: ?tab=formfav&ff=stats → Stats; ?tab=races / formfav → Meeting.
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const raw = params.get("tab");
   const tab: Tab = raw === "horses" ? "horses" : raw === "stats" || params.get("ff") === "stats" ? "stats" : "meeting";
-  const mode: Mode = tab === "meeting" && params.get("view") === "results" ? "results" : "entries";
+  const mode: Mode = pathname.startsWith("/stayblz-data/results") || params.get("view") === "results" ? "results" : "entries";
+
+  useEffect(() => {
+    if (pathname !== "/stayblz-data") return;
+    const next = new URLSearchParams(params);
+    const results = next.get("view") === "results";
+    next.delete("view");
+    next.delete("ff");
+    const query = next.toString();
+    navigate(`${results ? "/stayblz-data/results" : "/stayblz-data/entries"}${query ? `?${query}` : ""}`, { replace: true });
+  }, [pathname, params, navigate]);
 
   const show = (next: Tab) => {
     const p = new URLSearchParams(params);
     p.delete("ff");
+    p.delete("view");
     if (next === "meeting") p.delete("tab");
     else {
       p.set("tab", next);
-      p.delete("view");
       p.delete("day");
       p.delete("date");
       p.delete("track");
       p.delete("meeting");
       p.delete("race");
     }
-    setParams(p);
+    navigate(`/stayblz-data/entries${p.toString() ? `?${p}` : ""}`);
   };
 
   const showMode = (next: Mode) => {
-    const p = new URLSearchParams(params);
-    p.delete("ff");
-    p.delete("tab");
-    p.delete("day");
-    p.delete("date");
-    p.delete("track");
-    p.delete("meeting");
-    p.delete("race");
-    p.delete("from");
-    p.delete("to");
-    if (next === "results") p.set("view", "results");
-    else p.delete("view");
-    setParams(p);
+    navigate(`${next === "results" ? "/stayblz-data/results" : "/stayblz-data/entries"}${keptQuery(params)}`);
   };
+
+  if (pathname === "/stayblz-data") return <Skeletons kind="card" count={6} />;
 
   return (
     <div className={`cm sd${mode === "results" ? " is-results" : ""}`}>
@@ -61,27 +69,30 @@ export default function StayblzData() {
             <span className="cm-pulse" aria-hidden="true" /> Explore
           </span>
           <h1>
-            Entries &amp; Results<span>.</span>
+            {mode === "results" ? "Results" : "Entries"}
+            <span>.</span>
           </h1>
           <p>
             Racing in the United States and Canada: meetings, race form, results and model predictions, every horse A–Z, and jockey
             and trainer stats. Stayblz Racing Data.
           </p>
         </div>
-        <nav className="cm-seg cm-hero-tabs" aria-label="Entries & Results sections">
-          <button type="button" aria-pressed={tab === "meeting"} onClick={() => show("meeting")}>
-            <Icon.Flag /> Meeting
-          </button>
-          <button type="button" aria-pressed={tab === "horses"} onClick={() => show("horses")}>
-            <Icon.Horse /> Horses
-          </button>
-          <button type="button" aria-pressed={tab === "stats"} onClick={() => show("stats")}>
-            <Icon.Search /> Stats
-          </button>
-        </nav>
+        {mode === "entries" ? (
+          <nav className="cm-seg cm-hero-tabs" aria-label="Entries sections">
+            <button type="button" aria-pressed={tab === "meeting"} onClick={() => show("meeting")}>
+              <Icon.Flag /> Meeting
+            </button>
+            <button type="button" aria-pressed={tab === "horses"} onClick={() => show("horses")}>
+              <Icon.Horse /> Horses
+            </button>
+            <button type="button" aria-pressed={tab === "stats"} onClick={() => show("stats")}>
+              <Icon.Search /> Stats
+            </button>
+          </nav>
+        ) : null}
       </header>
 
-      {tab === "meeting" ? (
+      {tab === "meeting" || mode === "results" ? (
         <div className="sd-mode-switch cm-seg" role="group" aria-label="Entries or Results">
           <button type="button" aria-pressed={mode === "entries"} onClick={() => showMode("entries")}>
             Entries
@@ -93,7 +104,7 @@ export default function StayblzData() {
       ) : null}
 
       <Suspense fallback={<Skeletons kind="card" count={6} />}>
-        {tab === "meeting" && mode === "results" ? <ResultsView /> : <FormFav view={tab === "meeting" ? "meetings" : tab} />}
+        {mode === "results" ? <ResultsView /> : <FormFav view={tab === "meeting" ? "meetings" : tab} />}
       </Suspense>
     </div>
   );

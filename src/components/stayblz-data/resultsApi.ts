@@ -64,6 +64,8 @@ export interface ResultRaceChart {
   scratches?: string[];
   tripNote?: string | null;
   chartUrl?: string | null;
+  status?: string | null;
+  startTime?: string | null;
 }
 
 export interface ResultTrack {

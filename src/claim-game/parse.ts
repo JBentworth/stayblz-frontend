@@ -2096,7 +2096,7 @@ function formfavProfilePath(code: "gallops" | "harness", name: string, trainer: 
 export function profileHref(entry: ClaimEntry): string {
   if (entry.profilePath) return plainProfilePath(entry.profilePath);
   if (entry.communityHorseId) return `/community/horses/${encodeURIComponent(entry.communityHorseId)}`;
-  if (entry.racingHorseId) return `/racing/horses/${encodeURIComponent(entry.racingHorseId)}`;
+  if (entry.racingHorseId) return `/h/${encodeURIComponent(entry.racingHorseId)}`;
   if (entry.formfavCode && entry.horseName) return formfavProfilePath(entry.formfavCode, entry.horseName, entry.trainer);
   return "";
 }

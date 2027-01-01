@@ -308,11 +308,11 @@ function candidateHref(bag: Record<string, unknown>): string | null {
   const community = str(bag.community_horse_id ?? bag.communityHorseId);
   if (community) return `/community/horses/${encodeURIComponent(community)}`;
   const racing = str(bag.racing_horse_id ?? bag.racingHorseId);
-  if (racing) return `/racing/horses/${encodeURIComponent(racing)}`;
+  if (racing) return `/h/${encodeURIComponent(racing)}`;
   const horse = record(bag.horse);
   if (horse) {
     if (str(horse.kind) === "stallion" && str(horse.id)) return `/stallions/${encodeURIComponent(str(horse.id)!)}`;
-    if (str(horse.id)) return `/racing/horses/${encodeURIComponent(str(horse.id)!)}`;
+    if (str(horse.id)) return `/h/${encodeURIComponent(str(horse.id)!)}`;
   }
   return null;
 }

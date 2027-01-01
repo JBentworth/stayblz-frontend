@@ -497,7 +497,7 @@ export default function Dashboard() {
               );
             if (id === "workouts")
               return (
-                <Section key={id} id="workouts" number={number} title="Workouts" subtitle="Published morning work" link="/racing-records/workouts">
+                <Section key={id} id="workouts" number={number} title="Workouts" subtitle="Published morning work" link="/workouts">
                   <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading workouts…</p>}>
                     <Suspense fallback={<p className="gd-empty" role="status">Loading workouts…</p>}>
                       <WorkoutPeek />
@@ -668,7 +668,7 @@ export default function Dashboard() {
               );
             if (id === "racing-notes")
               return (
-          <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/racing-records/notes">
+          <Section key={id} id="racing-notes" number={number} title="Racing news" subtitle="News and race updates" link="/stayblz-data">
             <WhenVisible eager={eagerSection(id, index)} fallback={<p className="gd-empty" role="status">Loading racing news…</p>}>
               <Suspense fallback={<p className="gd-empty" role="status">Loading racing news…</p>}>
                 <RacingNotes query={query} refreshRef={notesRefresh} onOpen={setNote} />

@@ -60,7 +60,7 @@ export default function WorkoutPeek() {
     return (
       <div className="gd-empty">
         <p>{error}</p>
-        <Link className="gd-btn" to="/racing-records/workouts">
+        <Link className="gd-btn" to="/workouts">
           Open workouts
         </Link>
       </div>
@@ -80,7 +80,7 @@ export default function WorkoutPeek() {
     <ul className="gd-focus-list">
       {rows.map((row) => (
         <li key={row.id}>
-          <Link to="/racing-records/workouts">
+          <Link to="/workouts">
             <strong>{row.name}</strong>
             <HorsePedigreeLine horse={row} />
             <small>{[row.track, row.time, row.distance].filter(Boolean).join(" · ")}</small>

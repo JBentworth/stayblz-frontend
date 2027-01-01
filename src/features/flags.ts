@@ -122,6 +122,10 @@ export type FeatureFlags = {
   barnWatch: boolean;
   /** Barn Watch foaling voice calls. On only when /api/features sends barnWatchCalls true. A missing key stays off. */
   barnWatchCalls: boolean;
+  /** Past Performances screens at /pps. On only when /api/features sends pps true or "on". A missing key stays off. */
+  pps: boolean;
+  /** Standalone /stakes page. On only when /api/features sends stakesPage true or "on". A missing key stays off. */
+  stakesPage: boolean;
 };
 
 const OFF: FeatureFlags = {
@@ -188,6 +192,8 @@ const OFF: FeatureFlags = {
   horseWatchGroups: false,
   barnWatch: false,
   barnWatchCalls: false,
+  pps: false,
+  stakesPage: false,
 };
 
 function flagOn(value: unknown) {
@@ -319,7 +325,14 @@ function readFlags(body: unknown): FeatureFlags {
   next.horseWatchGroups = flagOn(source.horseWatchGroups);
   next.barnWatch = flagOn(source.barnWatch);
   next.barnWatchCalls = flagOn(source.barnWatchCalls);
+  next.pps = flagOn(source.pps) || flagOn(source.FEATURE_PPS);
+  next.stakesPage = flagOn(source.stakesPage) || flagOn(source.FEATURE_STAKES_PAGE);
   return next;
+}
+
+/** Past Performances stays hidden unless /api/features says pps is on. */
+export function ppsOn(flags?: Pick<FeatureFlags, "pps"> | null): boolean {
+  return flags?.pps === true;
 }
 
 /** Preview switch for the owner Papers card. A missing value stays off. */

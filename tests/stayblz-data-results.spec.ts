@@ -265,21 +265,22 @@ test("Entries stays the default and Results lists every track without a date pic
   const requests = await mock(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data");
+  await expect(page).toHaveURL(/\/stayblz-data\/entries/);
   await expect(page.getByRole("button", { name: "Entries", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("group", { name: "Day by" })).toBeVisible();
   await expect(page.getByText("Del Mar").first()).toBeVisible();
+  await page.screenshot({ path: `${ARTIFACTS}/entries-390.png` });
 
   await page.getByRole("button", { name: "Results", exact: true }).click();
-  await expect(page).toHaveURL(/view=results/);
+  await expect(page).toHaveURL(/\/stayblz-data\/results/);
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Yesterday" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Yesterday" })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Result days" }).getByRole("button", { name: "Yesterday", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Belmont Park/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Gulfstream Park/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Meadowlands/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Los Alamitos/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Parx Racing/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Woodbine/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Los Alamitos/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Meadowlands/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Woodbine/ })).toHaveCount(0);
   await expect(page.getByText("R1 Bourbon Madness $4.06")).toBeVisible();
   await expect(page.getByRole("button", { name: /Belmont Park/ })).toContainText("2 races");
   await expect(page.getByRole("group", { name: "Day by" })).toHaveCount(0);
@@ -295,7 +296,7 @@ test("Entries stays the default and Results lists every track without a date pic
 test("day pills, search, and track drill-down show full charts", async ({ page }) => {
   await mock(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/stayblz-data?view=results");
+  await page.goto("/stayblz-data/results");
   await page.getByRole("button", { name: "Yesterday", exact: true }).click();
   await expect(page.getByRole("button", { name: /Meadowlands/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Belmont Park/ })).toHaveCount(0);
@@ -321,13 +322,13 @@ test("day pills, search, and track drill-down show full charts", async ({ page }
   await expect(red.locator("small")).toContainText("by ¾");
   await expect(page.locator(".sd-results-podium li", { hasText: "Red State" })).not.toContainText("by ¾");
   await expect(page.getByText("2 races")).toBeVisible();
-  await page.getByRole("button", { name: "Back to results" }).click();
+  await page.getByRole("button", { name: "Back to results", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 });
 
 test("Results falls back to FormFav meetings when the archive flag is off", async ({ page }) => {
   const requests = await mock(page, { archive: false });
-  await page.goto("/stayblz-data?view=results");
+  await page.goto("/stayblz-data/results");
   await expect(page.getByText("Full stored charts appear when the results archive is on.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Del Mar/ }).first()).toBeVisible();
   expect(requests.some((row) => row.startsWith("/api/stayblz-data/results"))).toBe(false);
@@ -340,9 +341,9 @@ test("Results first page and race charts fit 390, 768, and 1440", async ({ page 
   await mock(page);
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await page.goto("/stayblz-data?view=results");
+    await page.goto("/stayblz-data/results");
     await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Woodbine/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Belmont Park/ })).toBeVisible();
     await noOverflow(page);
     await page.screenshot({ path: `${ARTIFACTS}/results-list-${width}.png` });
     await page.screenshot({ path: `${ARTIFACTS}/results-list-${width}-full.png`, fullPage: true });

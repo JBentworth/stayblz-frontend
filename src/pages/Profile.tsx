@@ -480,7 +480,7 @@ export default function Profile() {
             <h2>Racing records</h2>
             <p>View racing records, save notes, follow horses, and send private messages. You can also create a stable or join a team.</p>
             <div className="pf-next-actions">
-              <Link className="pf-btn pf-btn-primary" to="/entries">
+              <Link className="pf-btn pf-btn-primary" to="/stayblz-data">
                 View racecards <Arrow />
               </Link>
               <Link className="pf-btn" to="/updates">

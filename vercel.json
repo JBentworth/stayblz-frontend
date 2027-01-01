@@ -1,5 +1,20 @@
 {
   "redirects": [
+    {"source":"/pps","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/pps/:path*","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/entries","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/results","destination":"/stayblz-data/results","permanent":false},
+    {"source":"/statistics","destination":"/stayblz-data/entries?tab=stats","permanent":false},
+    {"source":"/stakes","destination":"/nominations?tab=shop","permanent":false},
+    {"source":"/speed-figures","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/betting","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/racing-records/workouts","destination":"/workouts","permanent":false},
+    {"source":"/racing-records","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/racing-records/:path*","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/racing/horses/:id","destination":"/h/:id","permanent":false},
+    {"source":"/racing/people/:id","destination":"/stayblz-data/entries?tab=stats","permanent":false},
+    {"source":"/racing/races/:id","destination":"/stayblz-data/entries","permanent":false},
+    {"source":"/racing/days/:id","destination":"/stayblz-data/entries","permanent":false},
     {"source":"/:path*","has":[{"type":"host","value":"stayblz-frontend.vercel.app"}],"destination":"https://stayblz-app.com/:path*","permanent":true}
   ],
   "rewrites": [

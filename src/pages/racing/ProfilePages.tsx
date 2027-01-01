@@ -398,7 +398,7 @@ export function WorkoutTable({ workouts, showHorse = true }: { workouts: Workout
               <td>{dateLabel(work.date, "short")}</td>
               {showHorse && (
                 <td>
-                  <Link to={`/racing/horses/${work.horse.id}`}>{work.horse.name}</Link>
+                  <Link to={`/h/${encodeURIComponent(work.horse.id)}`}>{work.horse.name}</Link>
                 </td>
               )}
               <td title={work.track.name}>{work.track.code}</td>

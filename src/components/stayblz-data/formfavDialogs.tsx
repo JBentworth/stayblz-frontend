@@ -11,7 +11,7 @@ import { claimRunner, positiveAmount, raceMoneyView, readRaceMoney } from "./rac
 import { Bar, Facts, RateSplit, Table, clock, countWord, label, mergeCareerTracks, mergeDistanceSplits, mergeSplitRows, n, pct, rateCols, savedRacingNote, savedRacingWarns, text, type StatsTarget } from "./formfavUi";
 import { splitConditionRows } from "./conditionSplits";
 import { fromMetres, hasMetres, usDistance } from "./usDistance";
-import { fmt } from "../../appTime";
+import { fmt, fmtTime } from "../../appTime";
 import SaddleTowel from "../SaddleTowel";
 import { aiApi } from "../../ai/api";
 import { useAiOptional } from "../../ai/context";
@@ -25,6 +25,7 @@ import { StayblzLoading } from "../StartupLoader";
 import { raceConditions } from "./meetingSearch";
 import { factsFromRunner, type HorseOpen } from "../../share/horseCardFacts";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { useFeatures } from "../../features/flags";
 
 /** Stayblz Data → FormFav dialogs: one race (form, predictions, result) and jockey / trainer / runner / track stats. */
 
@@ -283,6 +284,7 @@ function RaceDialogBody({
   barRef: React.RefObject<HTMLDivElement>;
 }) {
   const ai = useAiOptional();
+  const flags = useFeatures();
   const cached = cachedRaceDetail(where);
   const { data: loaded, error, retry } = useDetail(() => formFav.race(where));
   const data = loaded ?? cached;
@@ -437,12 +439,14 @@ function RaceDialogBody({
               >
                 Track bias
               </button>
-              <Link
-                className="sd-glass-pill"
-                to={`/pps/by-track?track=${encodeURIComponent(form.track || where.track)}&date=${encodeURIComponent(where.date)}`}
-              >
-                Past performances
-              </Link>
+              {flags.pps ? (
+                <Link
+                  className="sd-glass-pill"
+                  to={`/pps/by-track?track=${encodeURIComponent(form.track || where.track)}&date=${encodeURIComponent(where.date)}`}
+                >
+                  Past performances
+                </Link>
+              ) : null}
             </p>
           </header>
 
@@ -529,7 +533,7 @@ function RaceDialogBody({
             (data.results && data.results.placings.length ? (
               <>
                 <p className="sd-muted">
-                  {label(data.results.status)} result{data.results.revised && " (revised)"}
+                  {/unofficial|interim/i.test(data.results.status ?? "") ? "Unofficial" : "Official"} result{data.results.revised && " (revised)"}
                 </p>
                 <div className={`sd-result-table${resultColumnFlags(data.results.placings).margin ? " has-margin" : ""}${resultColumnFlags(data.results.placings).startingPrice ? " has-sp" : ""}`}>
                   {(() => {
@@ -561,7 +565,16 @@ function RaceDialogBody({
                 </div>
               </>
             ) : (
-              <p className="sd-muted">No result yet.</p>
+              <div className="sd-muted" role="status">
+                <p>
+                  {form?.startTime && fmtTime(form.startTime)
+                    ? `Not run yet, post time ${fmtTime(form.startTime)} MT`
+                    : "Not run yet"}
+                </p>
+                <button type="button" className="sd-glass-pill" onClick={() => setView("form")}>
+                  Open this race's entry
+                </button>
+              </div>
             ))}
         </>
       )}

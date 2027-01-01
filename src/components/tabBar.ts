@@ -33,7 +33,7 @@ export type TabDestination = {
 
 export const TAB_DESTINATIONS: TabDestination[] = [
   { id: "dashboard", to: "/dashboard", label: "Overview", name: "Dashboard" },
-  { id: "entries", to: "/stayblz-data", label: "Entries", name: "Entries & Results" },
+  { id: "entries", to: "/stayblz-data/entries", label: "Entries", name: "Entries" },
   { id: "claim", to: "/claim-game", label: "Claim", name: "Claim Game" },
   { id: "horses", to: "/account/horses", label: "Horses", name: "My horses" },
   { id: "barnHorses", to: "/inventory", label: "Barn", name: "Barn horses", barn: true },

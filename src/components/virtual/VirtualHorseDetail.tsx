@@ -222,7 +222,7 @@ export default function VirtualHorseDetail({
   const age = horse.foaledYear ? racingAgeYears(horse.foaledYear) : null;
   const facts = [horse.breed, horse.sex && racingSexLabel(horse.sex, age), age !== null ? `${ageYearsLabel(age)} (${horse.foaledYear})` : "", horse.color].filter(Boolean);
   const cover = community?.coverImageId;
-  const sourceLink = horse.communityHorseId && community ? `/community/horses/${horse.communityHorseId}` : horse.racingHorseId && racing ? `/racing/horses/${horse.racingHorseId}` : null;
+  const sourceLink = horse.communityHorseId && community ? `/community/horses/${horse.communityHorseId}` : horse.racingHorseId && racing ? `/h/${encodeURIComponent(horse.racingHorseId)}` : null;
 
   return (
     <div className="vs-detail">

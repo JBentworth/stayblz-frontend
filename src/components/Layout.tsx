@@ -310,7 +310,8 @@ const GROUPS = [
   {
     label: "RACING",
     items: [
-      { to: "/stayblz-data", label: "Entries & Results", icon: <DataIcon /> },
+      { to: "/stayblz-data/entries", label: "Entries", icon: <DataIcon /> },
+      { to: "/stayblz-data/results", label: "Results", icon: <EntriesIcon /> },
       { to: "/pps", label: "Past performances", icon: <EntriesIcon /> },
       { to: "/tv", label: "Stayblz TV", icon: <TvIcon /> },
       { to: "/claim-game", label: "Claim Game", icon: <ClaimIcon /> },
@@ -463,6 +464,7 @@ function LayoutFrame() {
     let items = group.items;
     if (group.label === "RACING") {
       items = items.filter((item) => item.to !== "/watch-groups" || featureFlags.horseWatchGroups);
+      items = items.filter((item) => item.to !== "/pps" || featureFlags.pps);
     }
     if (group.label === "MY BARN") {
       items = items.flatMap((item) => {

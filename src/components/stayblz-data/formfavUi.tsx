@@ -11,6 +11,15 @@ export const CODES: { value: RaceCode; key: string; label: string }[] = [
   { value: "harness", key: "harness", label: "Harness" },
   { value: "greyhounds", key: "greyhounds", label: "Greyhounds" },
 ];
+
+/** Hide Greyhounds for US members. A missing country hides the filter for everyone. */
+export function meetingCodes(country?: string | null) {
+  const raw = (country ?? "").trim().toUpperCase();
+  if (!raw || raw === "US" || raw === "USA" || raw === "UNITED STATES") {
+    return CODES.filter((code) => code.value !== "greyhounds");
+  }
+  return CODES;
+}
 /** FormFav decides which racing falls on a date by the time zone; Stayblz covers North America. */
 export const ZONES: { value: Zone; key: string; label: string }[] = [
   { value: "America/New_York", key: "ny", label: "New York" },

@@ -66,6 +66,18 @@ export function winnerStripText(winners: ResultWinner[] | undefined, limit = 8) 
   return `${labels.slice(0, limit).join(" · ")} …`;
 }
 
+/** A results chart is official when it has a finishing order or a named winner. */
+export function raceHasOfficialResult(race: ResultRaceChart) {
+  return Boolean(race.winner) || (race.finishingOrder ?? []).some((row) => row.finish != null && row.finish >= 1);
+}
+
+export function resultStatusLabel(status?: string | null) {
+  const raw = (status ?? "").trim().toLowerCase();
+  if (raw === "unofficial" || raw === "interim") return "Unofficial";
+  if (raw === "official" || raw === "final" || !raw) return "Official";
+  return raw.replace(/^./, (c) => c.toUpperCase());
+}
+
 export function raceFacts(race: ResultRaceChart) {
   return [race.distance, race.surface, race.trackCondition, race.purse].filter(Boolean).join(" · ");
 }

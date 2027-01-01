@@ -565,7 +565,6 @@ const SCREENS: Screen[] = [
   { name: "Stakes", path: "/stakes", auth: "in" },
   { name: "Statistics", path: "/statistics", auth: "in" },
   { name: "Speed figures", path: "/speed-figures", auth: "in" },
-  { name: "Past performances", path: "/pps", auth: "in" },
   { name: "FAQ signed in", path: "/faq", auth: "in" },
   { name: "Updates signed in", path: "/updates", auth: "in" },
   { name: "Menu", path: "/dashboard", auth: "in", act: "menu" },
