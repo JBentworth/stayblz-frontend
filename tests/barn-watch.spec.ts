@@ -42,12 +42,15 @@ type MockOpts = {
   history?: boolean;
   empty?: boolean;
   barnWatch?: boolean;
+  monitoringDelay?: Promise<void>;
+  monitoringControl?: { fail: boolean };
 };
 
 async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
   const tokens: string[] = [];
   const hlsHits: { id: string; quality: string; path: string; search: string }[] = [];
   const snapshots: string[] = [];
+  const monitoringPuts: unknown[] = [];
   const setup = { paired: false, added: false };
   await page.addInitScript(() => {
     localStorage.setItem("stayblz.theme", "light");
@@ -208,10 +211,16 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     const monitoringMatch = path.match(new RegExp(`^/api/barns/${stable}/cameras/([^/]+)/monitoring$`));
     if (monitoringMatch) {
-      if (route.request().method() === "PUT") return json(route.request().postDataJSON());
+      if (route.request().method() === "PUT") {
+        const body = route.request().postDataJSON();
+        monitoringPuts.push(body);
+        return json(body);
+      }
+      if (opts.monitoringDelay) await opts.monitoringDelay;
+      if (opts.monitoringControl?.fail) return json({ error: "Camera settings could not be loaded." }, 500);
       return json({
         mode: monitoringMatch[1] === cameraId ? "foaling" : "watch",
-        sensitivity: "med",
+        sensitivity: monitoringMatch[1] === cameraId ? "high" : "med",
         threshold: 0.65,
         timezone: "America/Denver",
         schedule: "always",
@@ -259,7 +268,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     return json({});
   });
-  return { tokens, hlsHits, snapshots };
+  return { tokens, hlsHits, snapshots, monitoringPuts };
 }
 
 async function noHorizontalOverflow(page: Page) {
@@ -610,6 +619,74 @@ for (const width of [390, 1440] as const) {
     await noHorizontalOverflow(page);
   });
 }
+
+test("camera cards and settings wait for saved monitoring and never write defaults on load", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let release!: () => void;
+  const monitoringDelay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const mock = await mockBarnWatch(page, { monitoringDelay });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".bw-mode.is-loading")).toHaveText("Loading…");
+  await expect(page.locator(".bw-mode.is-watch")).toHaveCount(0);
+  await expect(page.locator(".bw-mode.is-foaling")).toHaveCount(0);
+  await expect(page.getByText("Just watch")).toHaveCount(0);
+  await page.screenshot({ path: `${ART}/barn-watch-settings-loading-card.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Settings for Foaling stall" }).click();
+  const settings = page.getByTestId("barn-watch-settings");
+  await expect(settings).toBeVisible();
+  await expect(settings.getByRole("status", { name: "Loading settings…" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: /Just watch/ })).toHaveCount(0);
+  await expect(settings.getByText("Medium")).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  expect(mock.monitoringPuts).toEqual([]);
+  await page.screenshot({ path: `${ART}/barn-watch-settings-loading-dialog.png` });
+
+  release();
+  await expect(page.locator(".bw-mode.is-foaling")).toHaveText("Foaling");
+  await expect(settings.getByRole("button", { name: /Foaling/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(settings.getByText("High", { exact: true })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Save settings" })).toBeEnabled();
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(settings).toHaveCount(0);
+  expect(mock.monitoringPuts).toEqual([]);
+});
+
+test("failed camera monitoring load shows retry and never falls back to defaults", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const monitoringControl = { fail: true };
+  const mock = await mockBarnWatch(page, { monitoringControl });
+  await page.goto("/workspace/barn-watch");
+  await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".bw-mode.is-error")).toHaveText("Couldn't load");
+  await expect(page.locator(".bw-mode.is-watch")).toHaveCount(0);
+  await expect(page.getByText("Just watch")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.screenshot({ path: `${ART}/barn-watch-settings-error-card.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Settings for Foaling stall" }).click();
+  const settings = page.getByTestId("barn-watch-settings");
+  await expect(settings.getByRole("alert")).toBeVisible();
+  await expect(settings.getByRole("button", { name: /Just watch/ })).toHaveCount(0);
+  await expect(settings.getByText("Medium")).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  expect(mock.monitoringPuts).toEqual([]);
+  await page.screenshot({ path: `${ART}/barn-watch-settings-error-dialog.png` });
+
+  monitoringControl.fail = false;
+  await settings.getByRole("button", { name: "Try again" }).click();
+  await expect(settings.getByRole("button", { name: /Foaling/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(settings.getByText("High", { exact: true })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Save settings" })).toBeEnabled();
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".bw-mode.is-foaling")).toHaveText("Foaling");
+  expect(mock.monitoringPuts).toEqual([]);
+});
 
 test("signed-in invite continues to the Barn Watch live view", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

@@ -12,7 +12,7 @@ import WatchAlertsPanel from "../barn-watch/WatchAlertsPanel";
 import WhoCanWatch from "../barn-watch/WhoCanWatch";
 import { getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
 import { alarmCameraIds, camerasForGrid } from "../barn-watch/grid";
-import type { BarnCamera, MonitorMode, WatchEvent } from "../barn-watch/types";
+import type { BarnCamera, CameraModeState, WatchEvent } from "../barn-watch/types";
 import { StayblzLoading } from "../components/StartupLoader";
 import { useFeatureGate } from "../features/flags";
 import { useWorkspace } from "../workspace";
@@ -39,7 +39,8 @@ export default function BarnWatch() {
   const owner = barn?.role === "owner";
   const canManage = barn?.role === "owner" || barn?.role === "manager";
   const onEvents = useCallback((rows: WatchEvent[]) => setEvents(rows), []);
-  const [modes, setModes] = useState<Record<string, MonitorMode>>({});
+  const [modeStates, setModeStates] = useState<Record<string, CameraModeState>>({});
+  const [modeReload, setModeReload] = useState(0);
   const [settingsId, setSettingsId] = useState("");
   const [historyId, setHistoryId] = useState("");
   const [setupOpen, setSetupOpen] = useState(false);
@@ -80,19 +81,26 @@ export default function BarnWatch() {
   }, [barnId, barnWatchOn, features.ready, reload]);
 
   useEffect(() => {
-    if (!barnId || !cameras?.length) return;
+    if (!barnId || !cameras?.length) {
+      setModeStates({});
+      return;
+    }
     const controller = new AbortController();
+    setModeStates(Object.fromEntries(cameras.map((camera) => [camera.id, { status: "loading" } satisfies CameraModeState])));
     void Promise.all(
       cameras.map((camera) =>
         getCameraMonitoring(barnId, camera.id, controller.signal)
-          .then((monitoring) => [camera.id, monitoring.mode] as const)
-          .catch(() => [camera.id, "watch"] as const),
+          .then((monitoring) => [camera.id, { status: "ready", mode: monitoring.mode } satisfies CameraModeState] as const)
+          .catch((caught) => {
+            const message = caught instanceof ApiError ? caught.message : "Camera settings could not be loaded.";
+            return [camera.id, { status: "error", message } satisfies CameraModeState] as const;
+          }),
       ),
     ).then((rows) => {
-      if (!controller.signal.aborted) setModes(Object.fromEntries(rows));
+      if (!controller.signal.aborted) setModeStates(Object.fromEntries(rows));
     });
     return () => controller.abort();
-  }, [barnId, cameras]);
+  }, [barnId, cameras, modeReload]);
 
   useEffect(() => {
     if (setupOffered || !canManage || !cameras || cameras.length > 0) return;
@@ -225,12 +233,13 @@ export default function BarnWatch() {
             barnId={barnId}
             cameras={cameras}
             alarmIds={alarmIds}
-            modes={modes}
+            modeStates={modeStates}
             canManage={!!canManage}
             paused={!!cameraId}
             onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
             onSettings={setSettingsId}
             onHistory={setHistoryId}
+            onRetryMode={() => setModeReload((n) => n + 1)}
           />
         </div>
       )}
@@ -288,7 +297,9 @@ export default function BarnWatch() {
           barnId={barnId}
           camera={settingsCamera}
           onClose={() => setSettingsId("")}
-          onSaved={(next) => setModes((current) => ({ ...current, [settingsCamera.id]: next.mode }))}
+          onSaved={(next) =>
+            setModeStates((current) => ({ ...current, [settingsCamera.id]: { status: "ready", mode: next.mode } }))
+          }
         />
       ) : null}
     </div>

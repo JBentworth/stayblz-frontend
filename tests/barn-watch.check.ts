@@ -121,6 +121,20 @@ test("camera monitoring defaults and mode labels", () => {
   assert.equal(monitoringFrom({}).mode, "watch");
 });
 
+test("camera monitoring GET does not treat a failed load as saved defaults", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../src/barn-watch/api.ts", import.meta.url), "utf8");
+  const getter = source.slice(source.indexOf("export async function getCameraMonitoring"), source.indexOf("export async function saveCameraMonitoring"));
+  assert.equal(getter.includes("status === 404"), false);
+  assert.equal(getter.includes("monitoringFrom({})"), false);
+  const page = readFileSync(new URL("../src/pages/BarnWatch.tsx", import.meta.url), "utf8");
+  assert.equal(page.includes('?? "watch"'), false);
+  assert.equal(page.includes('[camera.id, "watch"]'), false);
+  const settings = readFileSync(new URL("../src/barn-watch/CameraSettings.tsx", import.meta.url), "utf8");
+  assert.equal(settings.includes("DEFAULT_MONITORING"), false);
+  assert.match(settings, /if \(!form\) return;/);
+});
+
 test("setup kit totals and pairing payloads parse", () => {
   const four = kitForCameraCount(4);
   assert.equal(four.lines[0]?.id, "box");

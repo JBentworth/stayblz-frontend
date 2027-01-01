@@ -1,3 +1,9 @@
+# Barn Watch camera settings load
+
+Before merge, main was `ee31459b706a9b4c2d28c3079e0200486f8ea20c`. After a squash-merge, git revert `<squash-sha>` restores the previous Barn Watch cards and settings dialog, which showed Just watch / Medium until saved monitoring arrived. No schema or production data change.
+
+Rollback SHA: `ee31459b706a9b4c2d28c3079e0200486f8ea20c`.
+
 # SB-111 and SB-112 phone sheets
 
 Before merge, main was `949d0e4dfb0cddd8fb7591f91970b2c805b4397e`. After a squash-merge, git revert `<squash-sha>` restores the previous Add to group sheet and the fixed phone horse profile. No schema or production data change.

@@ -191,16 +191,11 @@ export async function ackWatchEvent(barnId: string, eventId: string): Promise<{ 
 }
 
 export async function getCameraMonitoring(barnId: string, cameraId: string, signal?: AbortSignal): Promise<CameraMonitoring> {
-  try {
-    const body = await api.get<unknown>(
-      `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/monitoring`,
-      { signal, headers: barnHeaders(barnId), cache: "no-store" },
-    );
-    return monitoringFrom(body);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return monitoringFrom({});
-    throw error;
-  }
+  const body = await api.get<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/monitoring`,
+    { signal, headers: barnHeaders(barnId), cache: "no-store" },
+  );
+  return monitoringFrom(body);
 }
 
 export async function saveCameraMonitoring(barnId: string, cameraId: string, monitoring: CameraMonitoring): Promise<CameraMonitoring> {
