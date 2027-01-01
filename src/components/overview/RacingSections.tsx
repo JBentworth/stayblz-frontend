@@ -162,7 +162,7 @@ export function RecordDialog({
         </dl>
         {record.summary && <p>{record.summary}</p>}
         {record.body && <p className="ov-note-body">{record.body}</p>}
-        <Link to={`/racing-records/${kind}`}>
+        <Link to={kind === "workouts" ? "/workouts" : kind === "horses" ? "/stayblz-data?tab=horses" : kind === "jockeys" || kind === "trainers" ? "/stayblz-data?tab=stats" : kind === "results" ? "/stayblz-data/results" : kind === "stakes" ? "/nominations?tab=shop" : "/stayblz-data/entries"}>
           All {sectionNames[kind].toLowerCase()} ↗
         </Link>
       </div>

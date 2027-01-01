@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import SectionNav from "../components/SectionNav";
+import { useFeatures } from "../features/flags";
 import type {
   RacingRecord,
   SectionKey,
@@ -42,6 +43,7 @@ export default function PublishedRacing({
   title: string;
   kinds: SectionKey[];
 }) {
+  const flags = useFeatures();
   const generation = useRef(0);
   const moreController = useRef<AbortController | null>(null);
   const [kind, setKind] = useState(kinds[0]);
@@ -153,13 +155,12 @@ export default function PublishedRacing({
         label="Racing pages"
         links={[
           { to: "/dashboard", label: "Overview" },
-          { to: "/pps", label: "PPs" },
-          { to: "/entries", label: "Entries" },
-          { to: "/results", label: "Results" },
+          ...(flags.pps ? [{ to: "/pps", label: "PPs" }] : []),
+          { to: "/stayblz-data/entries", label: "Entries" },
+          { to: "/stayblz-data/results", label: "Results" },
           { to: "/workouts", label: "Workouts" },
-          { to: "/speed-figures", label: "Speed figures" },
-          { to: "/statistics", label: "Statistics" },
-          { to: "/stakes", label: "Stakes" },
+          { to: "/stayblz-data?tab=stats", label: "Statistics" },
+          { to: "/nominations?tab=shop", label: "Stakes" },
         ]}
       />
       {kinds.length > 1 && (

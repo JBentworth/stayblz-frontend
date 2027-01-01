@@ -62,6 +62,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", (route) => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/api/auth/me") return route.fulfill({ json: { user } });
+    if (pathname === "/api/features") return route.fulfill({ json: { pps: true } });
     if (pathname === "/api/workspaces")
       return route.fulfill({ json: { stables: [] } });
     if (pathname === "/api/public/racing-overview")

@@ -71,8 +71,8 @@ function mergeHorses(horses: VirtualListHorse[], follows: Follow[]): HubHorse[] 
   return out;
 }
 function profileHref(item: HubHorse) {
-  if (item.follow?.horse) return `/racing/horses/${item.follow.horse.id}`;
-  if (item.virtual?.racingHorseId) return `/racing/horses/${item.virtual.racingHorseId}`;
+  if (item.follow?.horse) return `/h/${encodeURIComponent(item.follow.horse.id)}`;
+  if (item.virtual?.racingHorseId) return `/h/${encodeURIComponent(item.virtual.racingHorseId)}`;
   if (item.virtual?.communityHorseId) return `/community/horses/${item.virtual.communityHorseId}`;
   if (item.virtual) return virtualHorsePath("personal", item.virtual.id);
   return "/my-racing?tab=virtual";
@@ -120,7 +120,7 @@ function StartLine({ label, start, follow }: { label: string; start: Start; foll
   return (
     <p className="vs-hub-line">
       <span className="vs-hub-kicker">{label}</span>
-      <Link className="vs-hub-race" to={`/racing/races/${start.raceId}`}>
+      <Link className="vs-hub-race" to={`/stayblz-data?date=${encodeURIComponent(start.date)}&track=${encodeURIComponent(start.track || start.trackCode)}&race=${encodeURIComponent(String(start.race))}`}>
         {other && <strong>{start.horse.name} · </strong>}
         {result && <strong>{result} · </strong>}
         Race {start.race} · <abbr title={start.track}>{start.trackCode}</abbr> · {dateLabel(start.date, "short")}
@@ -374,9 +374,9 @@ export default function TrackedHub({
             </p>
           )}
           <div className="vs-hub-links">
-            <Link className="vs-hub-pill" to="/entries">Entries</Link>
-            <Link className="vs-hub-pill" to="/results">Results</Link>
-            <Link className="vs-hub-pill" to="/statistics">Leaders</Link>
+            <Link className="vs-hub-pill" to="/stayblz-data/entries">Entries</Link>
+            <Link className="vs-hub-pill" to="/stayblz-data/results">Results</Link>
+            <Link className="vs-hub-pill" to="/stayblz-data?tab=stats">Leaders</Link>
           </div>
         </div>
       ) : (
@@ -518,7 +518,7 @@ export default function TrackedHub({
 function FollowCard({ follow, busy, onUnfollow }: { follow: Follow; busy: boolean; onUnfollow: () => void }) {
   const horse = follow.horse;
   const person = follow.person;
-  const to = horse ? `/racing/horses/${horse.id}` : person ? `/racing/people/${person.id}` : null;
+  const to = horse ? `/h/${encodeURIComponent(horse.id)}` : person ? `/stayblz-data?tab=stats&q=${encodeURIComponent(person.name)}` : null;
   const label = follow.kind === "family" ? "Family" : roleLabel[person?.kind ?? ""] ?? "Person";
   const detail =
     follow.kind === "family"

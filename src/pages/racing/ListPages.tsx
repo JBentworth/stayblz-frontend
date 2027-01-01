@@ -137,18 +137,18 @@ export function StakesPage() {
                   <tr key={race.id}>
                     <td>{dateLabel(race.date, "short")}</td>
                     <td>
-                      <Link to={`/racing/races/${race.id}`}>{race.name || `Race ${race.number}`}</Link>
+                      <Link to={`/stayblz-data?date=${encodeURIComponent(race.date)}&track=${encodeURIComponent(race.track.name)}&race=${race.number}`}>{race.name || `Race ${race.number}`}</Link>
                       <small className="rc-pedigree">{breedLabels[race.breed]}</small>
                     </td>
                     <td>{race.grade ? `G${race.grade}` : "—"}</td>
                     <td>
-                      <Link to={`/racing/days/${race.dayId}`}>{race.track.name}</Link>
+                      <Link to={`/stayblz-data?date=${encodeURIComponent(race.date)}&track=${encodeURIComponent(race.track.name)}`}>{race.track.name}</Link>
                     </td>
                     <td>{race.distance || "—"}</td>
                     <td>{money(race.purse, race.currency)}</td>
                     <td>
                       {race.winner ? (
-                        <Link to={`/racing/horses/${race.winner.horseId}`}>{race.winner.horse}</Link>
+                        <Link to={`/h/${encodeURIComponent(race.winner.horseId)}`}>{race.winner.horse}</Link>
                       ) : (
                         `${race.runnerCount} runners`
                       )}
@@ -244,7 +244,7 @@ export function LeadersPage() {
                 <tr key={row.id}>
                   <td>{index + 1}</td>
                   <td>
-                    <Link to={role === "horse" ? `/racing/horses/${row.id}` : `/racing/people/${row.id}`}>{row.name}</Link>
+                    <Link to={role === "horse" ? `/h/${encodeURIComponent(row.id)}` : `/stayblz-data?tab=stats&q=${encodeURIComponent(row.name)}`}>{row.name}</Link>
                   </td>
                   <td>{row.starts}</td>
                   <td>

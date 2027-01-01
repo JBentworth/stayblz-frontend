@@ -18,7 +18,7 @@ export function parentOf(pathname: string, signedIn = true): { to: string; label
   if (pathname.startsWith("/workspace/reproduction")) return { to: "/workspace", label: "Workspace overview" };
   if (/^\/workspace\/barn-watch\/.+/.test(pathname)) return { to: "/workspace/barn-watch", label: "Barn Watch" };
   if (pathname.startsWith("/workspace/barn-watch")) return { to: "/workspace", label: "Workspace overview" };
-  if (pathname.startsWith("/racing/")) return { to: "/entries", label: "Entries" };
+  if (pathname.startsWith("/racing/")) return { to: "/stayblz-data", label: "Entries & Results" };
   if (/^\/stallions\/manage\/.+/.test(pathname)) return signedIn ? { to: "/stallions/manage", label: "My stallions" } : { to: "/stallions", label: "Stallions" };
   if (/^\/stallions\/[0-9a-f-]{36}$/.test(pathname)) return rememberedDirectory() ?? { to: "/stallions", label: "Stallions" };
   if (pathname.startsWith("/stallions/")) return { to: "/stallions", label: "Stallions" };
@@ -80,9 +80,9 @@ export default function BackButton({
   const hasHistory = typeof idx === "number" ? idx > 0 : location.key !== "default";
   const parent = fallback ?? parentOf(location.pathname, signedIn);
   // Barn office pages keep one Back label so the chip never repeats the page title.
-  const searchParams = location.pathname === "/stayblz-data" ? new URLSearchParams(location.search) : null;
+  const searchParams = location.pathname.startsWith("/stayblz-data") ? new URLSearchParams(location.search) : null;
   const inEntriesDrilldown = Boolean(searchParams?.has("meeting"));
-  const inResultsDrilldown = Boolean(searchParams?.get("view") === "results" && searchParams.has("track"));
+  const inResultsDrilldown = Boolean(location.pathname.startsWith("/stayblz-data/results") && searchParams?.has("track"));
   const drilldownLabel = inEntriesDrilldown ? "Entries" : inResultsDrilldown ? "Results" : null;
   const barnOffice = location.pathname === "/workspace/billing" || location.pathname.startsWith("/workspace/billing/");
   const plain = parent.label === "Back" || barnOffice;

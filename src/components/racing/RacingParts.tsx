@@ -7,18 +7,24 @@ import type { Race, Runner } from "./types";
 import "./racing.css";
 import SaddleTowel from "../SaddleTowel";
 import AiLaunch from "../../ai/AiLaunch";
+import { useFeatures } from "../../features/flags";
 
 export const racingLinks = [
   { to: "/dashboard", label: "Overview" },
-  { to: "/entries", label: "Entries" },
-  { to: "/results", label: "Results" },
+  { to: "/stayblz-data/entries", label: "Entries" },
+  { to: "/stayblz-data/results", label: "Results" },
   { to: "/workouts", label: "Workouts" },
-  { to: "/stakes", label: "Stakes" },
-  { to: "/statistics", label: "Leaders" },
+  { to: "/nominations?tab=shop", label: "Stakes" },
+  { to: "/stayblz-data?tab=stats", label: "Leaders" },
   { to: "/pps", label: "PPs" },
 ];
 
+export function racingNavLinks(pps: boolean) {
+  return pps ? racingLinks : racingLinks.filter((link) => link.to !== "/pps");
+}
+
 export function RacingHead({ eyebrow, title, sub, actions }: { eyebrow: string; title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+  const flags = useFeatures();
   return (
     <>
       <header className="page-head rc-head">
@@ -29,7 +35,7 @@ export function RacingHead({ eyebrow, title, sub, actions }: { eyebrow: string; 
         </div>
         {actions && <div className="rc-head-actions">{actions}</div>}
       </header>
-      <SectionNav label="Racing pages" links={racingLinks} />
+      <SectionNav label="Racing pages" links={racingNavLinks(flags.pps)} />
     </>
   );
 }
@@ -216,7 +222,7 @@ export function DateNav({ date, onChange, racingDates }: { date: string; onChang
 }
 
 const personLink = (person: Runner["jockey"]) =>
-  person ? <Link to={`/racing/people/${person.id}`}>{person.name}</Link> : <span className="rc-muted">—</span>;
+  person ? <Link to={`/stayblz-data?tab=stats&q=${encodeURIComponent(person.name)}`}>{person.name}</Link> : <span className="rc-muted">—</span>;
 
 /** Entries (before the race) or the result chart (once official). */
 export function RaceView({ race, compact = false, card }: { race: Race; compact?: boolean; card?: { track: string; date: string } }) {
@@ -231,7 +237,23 @@ export function RaceView({ race, compact = false, card }: { race: Race; compact?
         </div>
         <div>
           <h2 id={`race-${race.id}`}>
-            {compact ? <Link to={`/racing/races/${race.id}`}>{raceTitle(race)}</Link> : raceTitle(race)}
+            {compact ? (
+              <Link
+                to={
+                  card?.date || card?.track
+                    ? `/stayblz-data?${new URLSearchParams({
+                        ...(card?.date ? { date: card.date } : {}),
+                        ...(card?.track ? { track: card.track } : {}),
+                        race: String(race.number),
+                      }).toString()}`
+                    : `/racing/races/${race.id}`
+                }
+              >
+                {raceTitle(race)}
+              </Link>
+            ) : (
+              raceTitle(race)
+            )}
           </h2>
           <p className="rc-facts">
             {race.postTime && <span>Post {race.postTime}</span>}
@@ -295,7 +317,7 @@ export function RaceView({ race, compact = false, card }: { race: Race; compact?
                     <SaddleTowel program={runner.program} />
                   </td>
                   <td>
-                    <Link to={`/racing/horses/${runner.horse.id}`} className="rc-horse">
+                    <Link to={`/h/${encodeURIComponent(runner.horse.id)}`} className="rc-horse">
                       {runner.horse.name}
                       {runner.horse.country && <small> ({runner.horse.country})</small>}
                     </Link>

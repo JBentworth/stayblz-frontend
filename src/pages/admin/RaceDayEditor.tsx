@@ -122,7 +122,7 @@ export default function RaceDayEditor() {
         </div>
         <div className="up-hero-actions">
           {published && (
-            <Link className="btn btn-quiet" to={`/racing/days/${day.id}`}>
+            <Link className="btn btn-quiet" to={`/stayblz-data?date=${encodeURIComponent(day.date)}&track=${encodeURIComponent(day.track.name)}`}>
               View public card
             </Link>
           )}

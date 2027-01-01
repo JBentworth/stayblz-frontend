@@ -374,7 +374,7 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
       id: input.racingHorseId,
       raceData: false,
       code: null,
-      profilePath: `/racing/horses/${input.racingHorseId}?promptFollow=1`,
+      profilePath: `/h/${encodeURIComponent(input.racingHorseId)}?promptFollow=1`,
     };
   }
   const id = manualShareId({ name, breed: shared.breed, trainer: shared.trainer, sire: shared.sire, dam: shared.dam });

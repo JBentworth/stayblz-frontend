@@ -353,7 +353,7 @@ function startRaceRow(start: Start): CommunityHorseRaceRow {
     finishLabel: finishLabel(start.finish, start.scratched),
     scratched: start.scratched,
     earnings: start.earnings != null ? racingMoney(start.earnings, start.currency) : "—",
-    chartHref: start.raceId ? `/racing/races/${start.raceId}` : "",
+    chartHref: start.date || start.track ? `/stayblz-data?${new URLSearchParams({ ...(start.date ? { date: start.date } : {}), ...(start.track ? { track: start.track } : {}), ...(start.race ? { race: String(start.race) } : {}) }).toString()}` : "",
     videoHref: "",
     videoLabel: "",
   };

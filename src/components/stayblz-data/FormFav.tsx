@@ -40,6 +40,7 @@ import LiveTvPill from "../tv/LiveTvPill";
 import { useLiveBroadcasts } from "../../tv/useLiveBroadcasts";
 import {
   CODES,
+  meetingCodes,
   COUNTRIES,
   MIN_DAYS,
   ZONES,
@@ -200,7 +201,8 @@ function MeetingsView({
   onStats: (t: StatsTarget) => void;
 }) {
   const navigate = useNavigate();
-  const { restoring, retryRestore } = useAuth();
+  const { restoring, retryRestore, user } = useAuth();
+  const visibleCodes = meetingCodes(user?.profile?.country);
   const features = useFeatureGate();
   const [briefOnOpen, setBriefOnOpen] = useState(false);
   const [featuresFallbackReady, setFeaturesFallbackReady] = useState(false);
@@ -234,10 +236,10 @@ function MeetingsView({
     : inWindow(rawTo) && rawTo >= queryFrom && rawTo <= queryCap
       ? rawTo
       : queryFrom;
-  const codes = listParam(params.get("codes"), CODES);
+  const codes = listParam(params.get("codes"), visibleCodes);
   const zones = listParam(params.get("tz"), ZONES);
   const countries = listParam(params.get("country"), COUNTRIES);
-  const narrowed = codes.length < CODES.length || zones.length < ZONES.length || countries.length < COUNTRIES.length;
+  const narrowed = codes.length < visibleCodes.length || zones.length < ZONES.length || countries.length < COUNTRIES.length;
   const [filter, setFilter] = useState("");
   // A race card, or a horse opened from one (its own races open the race again).
   const [race, setRace] = useState<RaceWhere | null>(null);
@@ -534,7 +536,7 @@ function MeetingsView({
             </button>
           )}
         </div>
-        <Toggles label="Code" options={CODES} value={codes} onChange={(v) => set({ codes: listValue(v, CODES) })} />
+        <Toggles label="Code" options={visibleCodes} value={codes} onChange={(v) => set({ codes: listValue(v, visibleCodes) })} />
         <Toggles label="Day by" options={ZONES} value={zones} onChange={(v) => set({ tz: listValue(v, ZONES) })} />
         <Toggles label="Country" options={COUNTRIES} value={countries} onChange={(v) => set({ country: listValue(v, COUNTRIES) })} />
         <label className="cm-search">

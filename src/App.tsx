@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
-import { Navigate, Route, Routes, useLocation, useParams, Link } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { canonicalPPPath } from "./components/pps/legacyRoutes";
 import { isPPDestination } from "./components/pps/catalog";
 import { useAuth } from "./auth";
@@ -29,6 +29,18 @@ import { formfavHorseRedirectTo } from "./share/horseLinks";
 import { bindRoutePrefetch, prefetchNavChunks, prefetchPath, registerRoutePrefetch } from "./routePrefetch";
 import { prefetchRouteData } from "./routeDataPrefetch";
 import { holdRouteReady, markRouteReady, whenRouteReady } from "./routeReady";
+import { useFeatureGate } from "./features/flags";
+import {
+  RacingDayRedirect,
+  RacingHorseRedirect,
+  RacingPersonRedirect,
+  RacingRaceRedirect,
+  RacingRecordsRedirect,
+  ResultsRedirect,
+  StakesRedirect,
+  StatisticsRedirect,
+  StayblzDataRedirect,
+} from "./retiredRacing";
 
 // Only the frame of the app (the layout, the log in card, error pages) is in the first download. Every page
 // below is its own small file: the one being opened is fetched first, the rest quietly a moment later
@@ -52,12 +64,6 @@ const Inventory = page(() => import("./pages/Inventory"));
 const InventoryHorse = page(() => import("./pages/InventoryHorse"));
 const HorseTracker = page(() => import("./pages/HorseTracker"));
 const StableVirtualStayblz = page(() => import("./pages/StableVirtualStayblz"));
-const RaceDays = page(() => import("./pages/racing/RaceDays"));
-const RaceDayPage = page(() => import("./pages/racing/RaceDayPage"));
-const RacePage = page(() => import("./pages/racing/RacePage"));
-const HorsePage = page(() => import("./pages/racing/ProfilePages").then((m) => ({ default: m.HorsePage })));
-const PersonPage = page(() => import("./pages/racing/ProfilePages").then((m) => ({ default: m.PersonPage })));
-const LeadersPage = page(() => import("./pages/racing/ListPages").then((m) => ({ default: m.LeadersPage })));
 const StakesPage = page(() => import("./pages/racing/ListPages").then((m) => ({ default: m.StakesPage })));
 const WorkoutsPage = page(() => import("./pages/racing/ListPages").then((m) => ({ default: m.WorkoutsPage })));
 const StayblzData = page(() => import("./pages/StayblzData"));
@@ -94,7 +100,6 @@ function BarnWatchLiveRedirect() {
 const Reproduction = page(() => import("./pages/Reproduction"));
 const ReproShare = page(() => import("./pages/ReproShare"));
 const PastPerformances = page(() => import("./pages/PastPerformances"));
-const PublishedRacing = page(() => import("./pages/PublishedRacing"));
 const FAQ = page(() => import("./pages/FAQ"));
 const ServiceStatus = page(() => import("./pages/ServiceStatus"));
 const Legal = page(() => import("./pages/Legal"));
@@ -236,6 +241,21 @@ function PPLoginRedirect() {
       }}
     />
   );
+}
+
+/** Past Performances stays in the tree, and stays hidden while /api/features leaves pps off. */
+function PastPerformancesGate({ signedOut = false }: { signedOut?: boolean }) {
+  const { flags, settled } = useFeatureGate();
+  if (!flags.pps && !settled) return <PageLoading standalone={signedOut} />;
+  if (!flags.pps) return <Navigate to="/stayblz-data/entries" replace />;
+  return signedOut ? <PPLoginRedirect /> : <PastPerformances />;
+}
+
+function StakesGate() {
+  const { flags, settled } = useFeatureGate();
+  if (!flags.stakesPage && !settled) return <PageLoading />;
+  if (!flags.stakesPage) return <StakesRedirect />;
+  return <StakesPage />;
 }
 
 /** Old "Manage Updates" links keep working. */
@@ -407,7 +427,20 @@ export default function App() {
             <PayLink standalone />
           }
         />
-        <Route path="/pps/*" element={<PPLoginRedirect />} />
+        <Route path="/pps" element={<PastPerformancesGate signedOut />} />
+        <Route path="/pps/*" element={<PastPerformancesGate signedOut />} />
+        <Route path="/entries" element={<StayblzDataRedirect />} />
+        <Route path="/results" element={<ResultsRedirect />} />
+        <Route path="/statistics" element={<StatisticsRedirect />} />
+        <Route path="/stakes" element={<StakesRedirect />} />
+        <Route path="/speed-figures" element={<StayblzDataRedirect />} />
+        <Route path="/betting" element={<StayblzDataRedirect />} />
+        <Route path="/racing-records" element={<RacingRecordsRedirect />} />
+        <Route path="/racing-records/*" element={<RacingRecordsRedirect />} />
+        <Route path="/racing/days/:id" element={<RacingDayRedirect />} />
+        <Route path="/racing/races/:id" element={<RacingRaceRedirect />} />
+        <Route path="/racing/horses/:id" element={<RacingHorseRedirect />} />
+        <Route path="/racing/people/:id" element={<RacingPersonRedirect />} />
         {/* Stallion pages are public, so owners can share them; listing and requests ask to log in. */}
         <Route
           path="/stallions/*"
@@ -483,14 +516,14 @@ export default function App() {
       <Route path="/welcome" element={<Welcome />} />
       <Route element={<Layout />}>
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/pps" element={<PastPerformances />} />
-        <Route path="/pps/compare" element={<PastPerformances />} />
-        <Route path="/pps/by-track" element={<PastPerformances />} />
-        <Route path="/pps/day-passes" element={<PastPerformances />} />
-        <Route path="/pps/store" element={<PastPerformances />} />
-        <Route path="/pps/cart" element={<PastPerformances />} />
-        <Route path="/pps/:productId" element={<PastPerformances />} />
-        <Route path="/pps/:productId/:view" element={<PastPerformances />} />
+        <Route path="/pps" element={<PastPerformancesGate />} />
+        <Route path="/pps/compare" element={<PastPerformancesGate />} />
+        <Route path="/pps/by-track" element={<PastPerformancesGate />} />
+        <Route path="/pps/day-passes" element={<PastPerformancesGate />} />
+        <Route path="/pps/store" element={<PastPerformancesGate />} />
+        <Route path="/pps/cart" element={<PastPerformancesGate />} />
+        <Route path="/pps/:productId" element={<PastPerformancesGate />} />
+        <Route path="/pps/:productId/:view" element={<PastPerformancesGate />} />
         <Route path="/account" element={<Profile />} />
         <Route path="/account/security" element={<AccountSecurity />} />
         <Route path="/account/delete" element={<AccountDelete />} />
@@ -522,6 +555,8 @@ export default function App() {
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/community" element={<Feeds />} />
         <Route path="/stayblz-data" element={<StayblzData />} />
+        <Route path="/stayblz-data/entries" element={<StayblzData />} />
+        <Route path="/stayblz-data/results" element={<StayblzData />} />
         <Route path="/community/people/:id" element={<MemberProfile />} />
         <Route path="/community/horses/:id" element={<HorseProfile />} />
         <Route path="/community/posts/:id" element={<CommunityPost />} />
@@ -541,38 +576,8 @@ export default function App() {
           element={canUse(user, "admin") ? <UpdatesAdmin /> : <StatusPage kind="not-found" />}
         />
         <Route path="/bulletin" element={<Navigate to="/updates" replace />} />
-        <Route
-          path="/racing-records/racecards"
-          element={<PublishedRacing title="Racecards" kinds={["racecards"]} />}
-        />
-        <Route
-          path="/racing-records/results"
-          element={<PublishedRacing title="Results" kinds={["results"]} />}
-        />
-        <Route
-          path="/racing-records/workouts"
-          element={<PublishedRacing title="Workouts" kinds={["workouts"]} />}
-        />
-        <Route
-          path="/racing-records/horses"
-          element={<PublishedRacing title="Horses" kinds={["horses"]} />}
-        />
-        <Route
-          path="/racing-records/jockeys"
-          element={<PublishedRacing title="Jockeys" kinds={["jockeys"]} />}
-        />
-        <Route
-          path="/racing-records/trainers"
-          element={<PublishedRacing title="Trainers" kinds={["trainers"]} />}
-        />
-        <Route
-          path="/racing-records/stakes"
-          element={<PublishedRacing title="Stakes" kinds={["stakes"]} />}
-        />
-        <Route
-          path="/racing-records/notes"
-          element={<PublishedRacing title="Racing notes" kinds={["notes"]} />}
-        />
+        <Route path="/racing-records" element={<RacingRecordsRedirect />} />
+        <Route path="/racing-records/*" element={<RacingRecordsRedirect />} />
         <Route
           path="/messages/:chatId?"
           element={
@@ -682,30 +687,16 @@ export default function App() {
             </StableGate>
           }
         />
-        <Route path="/entries" element={<RaceDays mode="entries" />} />
-        <Route path="/results" element={<RaceDays mode="results" />} />
+        <Route path="/entries" element={<StayblzDataRedirect />} />
+        <Route path="/results" element={<ResultsRedirect />} />
         <Route path="/workouts" element={<WorkoutsPage />} />
-        <Route path="/stakes" element={<StakesPage />} />
-        <Route path="/statistics" element={<LeadersPage />} />
-        <Route
-          path="/speed-figures"
-          element={
-            <StatusPage
-              kind="unavailable"
-              title="Speed figures aren't available yet"
-              message="Stayblz doesn't publish its own speed figures yet. Official results, charts and leaders are available now."
-              actions={
-                <Link className="btn btn-primary status-primary" to="/results">
-                  See results
-                </Link>
-              }
-            />
-          }
-        />
-        <Route path="/racing/days/:id" element={<RaceDayPage />} />
-        <Route path="/racing/races/:id" element={<RacePage />} />
-        <Route path="/racing/horses/:id" element={<HorsePage />} />
-        <Route path="/racing/people/:id" element={<PersonPage />} />
+        <Route path="/stakes" element={<StakesGate />} />
+        <Route path="/statistics" element={<StatisticsRedirect />} />
+        <Route path="/speed-figures" element={<StayblzDataRedirect />} />
+        <Route path="/racing/days/:id" element={<RacingDayRedirect />} />
+        <Route path="/racing/races/:id" element={<RacingRaceRedirect />} />
+        <Route path="/racing/horses/:id" element={<RacingHorseRedirect />} />
+        <Route path="/racing/people/:id" element={<RacingPersonRedirect />} />
         <Route
           path="/virtual-stable"
           element={<Navigate to="/my-racing" replace />}
@@ -742,21 +733,7 @@ export default function App() {
             )
           }
         />
-        <Route
-          path="/betting"
-          element={
-            <StatusPage
-              kind="unavailable"
-              title="Wagering isn't available"
-              message="Wagering, deposits and payments are not connected. No real-money bets can be placed on Stayblz."
-              actions={
-                <Link className="btn btn-primary status-primary" to="/entries">
-                  Explore racecards
-                </Link>
-              }
-            />
-          }
-        />
+        <Route path="/betting" element={<StayblzDataRedirect />} />
         <Route path="*" element={<StatusPage kind="not-found" />} />
       </Route>
     </Routes>

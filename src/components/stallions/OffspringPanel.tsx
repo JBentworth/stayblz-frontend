@@ -74,7 +74,7 @@ export function TopTable({ horses, caption }: { horses: TopHorse[]; caption: str
           {horses.map((h) => (
             <tr key={h.id}>
               <th scope="row">
-                <Link to={`/racing/horses/${h.id}`}>{h.name}</Link>
+                <Link to={`/h/${encodeURIComponent(h.id)}`}>{h.name}</Link>
                 <HorsePedigreeLine horse={h} />
                 {h.foaled && <small> {h.foaled}</small>}
                 <CatalogEntry show={h.catalog} horse={{ name: h.name, sire: h.sire, dam: h.dam, year: h.foaled, horseId: h.id }} racing from={loc.pathname} />
@@ -189,7 +189,7 @@ export function OwnRecord({ racing }: { racing: NonNullable<import("./types").St
     <div className="st-own-record">
       <p>
         <span className="st-tag is-data">Stayblz racing data</span>{" "}
-        <Link to={`/racing/horses/${racing.id}`}>{racing.name}</Link>: {racing.starts} starts, {racing.wins} wins, {racing.places} seconds,{" "}
+        <Link to={`/h/${encodeURIComponent(racing.id)}`}>{racing.name}</Link>: {racing.starts} starts, {racing.wins} wins, {racing.places} seconds,{" "}
         {racing.shows} thirds
         {racing.stakesWinners ? ", a stakes winner" : ""}
         {racing.earnings?.length ? `, earned ${racing.earnings.map((e) => amount(e.amount, e.currency)).join(" + ")} on Stayblz cards` : ""}.

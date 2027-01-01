@@ -39,6 +39,7 @@ async function signedIn(page: Page, theme: "light" | "dark" = "light") {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") return route.fulfill({ json: { user: me, passSeconds: 3600 } });
+    if (path === "/api/features") return route.fulfill({ json: { pps: true } });
     if (path.startsWith("/api/workspaces")) return route.fallback();
     if (path === "/api/community/people") return route.fulfill({ json: { people: [person], page: 1, hasNext: false } });
     return route.fulfill({ json: {} });

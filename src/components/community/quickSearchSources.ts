@@ -110,7 +110,7 @@ export async function searchPublishedHorses(text: string, signal: AbortSignal): 
     id: h.id,
     name: h.name,
     facts: [h.country?.toUpperCase(), h.sire || h.dam ? `${h.sire ?? "?"} – ${h.dam ?? "?"}` : null].filter(Boolean).join(" · "),
-    to: `/racing/horses/${encodeURIComponent(h.id)}`,
+    to: `/h/${encodeURIComponent(h.id)}`,
   }));
 }
 

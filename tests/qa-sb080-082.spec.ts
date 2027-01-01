@@ -119,16 +119,17 @@ test("phone notification banner keeps dismiss inline", async ({ page }) => {
   expect(Math.abs((closeBox!.y + closeBox!.height / 2) - (setupBox!.y + setupBox!.height / 2))).toBeLessThan(8);
 });
 
-test("phone Stayblz AI orb stays clear of the Greyhounds filter", async ({ page }) => {
+test("phone Stayblz AI orb stays clear of the Harness filter", async ({ page }) => {
   await mockApp(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/stayblz-data");
-  const greyhounds = page.getByRole("button", { name: "Greyhounds" });
-  await expect(greyhounds).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByRole("button", { name: "Greyhounds" })).toHaveCount(0);
+  const harness = page.getByRole("button", { name: "Harness" });
+  await expect(harness).toBeVisible({ timeout: 12_000 });
   const orb = page.locator(".ai-orb.ai-ask");
   await expect(orb).toBeVisible({ timeout: 12_000 });
-  await greyhounds.scrollIntoViewIfNeeded();
-  const chip = await greyhounds.boundingBox();
+  await harness.scrollIntoViewIfNeeded();
+  const chip = await harness.boundingBox();
   const ball = await orb.boundingBox();
   expect(chip && ball).toBeTruthy();
   const overlapX = Math.min(chip!.x + chip!.width, ball!.x + ball!.width) - Math.max(chip!.x, ball!.x);

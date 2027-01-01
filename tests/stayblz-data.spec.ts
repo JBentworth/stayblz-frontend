@@ -275,7 +275,7 @@ async function mockFormFav(page: Page, opts: { enabled?: boolean; meetingsStatus
   return requests;
 }
 
-const ALL = "race_codes=gallops%2Charness%2Cgreyhounds&timezones=America%2FNew_York%2CAmerica%2FLos_Angeles&countries=us%2Cca";
+const ALL = "race_codes=gallops%2Charness&timezones=America%2FNew_York%2CAmerica%2FLos_Angeles&countries=us%2Cca";
 /** Furthest day the meetings search will ask for from today (MAX_DAYS and MAX_SPAN - 1). */
 const horizon = () => [shift(today(), 7), shift(today(), 6)].sort()[0];
 
@@ -293,7 +293,8 @@ test("FormFav tab lists US and Canada meetings, filters them and opens a race wi
   // Default: today through the furthest upcoming day, every code, both zones, both countries.
   expect(requests).toContain(`/api/stayblz-data/formfav/meetings?from=${today()}&to=${horizon()}&${ALL}`);
   await expect(page.getByRole("button", { name: "All available" })).toHaveCount(0);
-  for (const name of ["Thoroughbreds", "Harness", "Greyhounds", "New York", "Los Angeles", "United States", "Canada"])
+  await expect(page.getByRole("button", { name: "Greyhounds", exact: true })).toHaveCount(0);
+  for (const name of ["Thoroughbreds", "Harness", "New York", "Los Angeles", "United States", "Canada"])
     await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("group", { name: "Country" }).getByRole("button")).toHaveCount(2);
   await expect(page.getByRole("group", { name: "Day by" }).getByRole("button")).toHaveCount(2);
@@ -419,9 +420,7 @@ test("FormFav codes and time zones: one, two or all", async ({ page }) => {
   const requests = await mockFormFav(page);
   await page.goto("/stayblz-data");
   await expect(page.getByRole("status").filter({ hasText: "21 meetings" })).toBeVisible();
-  await page.getByRole("button", { name: "Greyhounds", exact: true }).click();
-  await expect(page).toHaveURL(/codes=gallops%2Charness|codes=gallops,harness/);
-  await expect.poll(() => requests.at(-1)).toContain("race_codes=gallops%2Charness&");
+  await expect(page.getByRole("button", { name: "Greyhounds", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Thoroughbreds", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "7 meetings" })).toBeVisible();
   await expect(page.getByText("Mohawk", { exact: true }).first()).toBeVisible();

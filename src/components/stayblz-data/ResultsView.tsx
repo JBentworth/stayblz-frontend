@@ -1,8 +1,9 @@
 import { restoreWindowScroll } from "./scrollRestore";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Empty, Icon, Skeletons } from "../community/ui";
 import { isISODate, shiftDate, todayISO } from "../racing/format";
+import { fmtTime } from "../../appTime";
 import { ApiError } from "../../api";
 import { useFeatureGate } from "../../features/flags";
 import LoadNotice from "../load/LoadNotice";
@@ -10,7 +11,8 @@ import { MEETINGS_TIMEOUT_MS, useTimedLoad } from "../load/useTimedLoad";
 import { formFav, type Meeting, type MeetingRace, type RaceWhere } from "./formfavApi";
 import { RaceSexPill } from "./RaceMoneyPills";
 import { RaceDialog } from "./formfavDialogs";
-import { CODES, COUNTRIES, ZONES } from "./formfavUi";
+import { meetingCodes, COUNTRIES, ZONES } from "./formfavUi";
+import { useAuth } from "../../auth";
 import { usDistance } from "./usDistance";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
 import {
@@ -28,6 +30,8 @@ import {
   horseNameWithoutMargin,
   payoutFor,
   raceFacts,
+  raceHasOfficialResult,
+  resultStatusLabel,
   resultsDayHeading,
   resultsDayPill,
   uniqueResultDays,
@@ -74,7 +78,6 @@ function ArchiveResults() {
 
   const set = (values: Record<string, string>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(params);
-    next.set("view", "results");
     for (const [k, v] of Object.entries(values)) {
       if (v) next.set(k, v);
       else next.delete(k);
@@ -162,11 +165,24 @@ function ArchiveResults() {
   }, [query]);
 
   const fallback = Boolean(list.data && "fallback" in list.data && list.data.fallback);
-  const days = useMemo(() => uniqueResultDays(list.data?.days ?? []), [list.data]);
+  const days = useMemo(() => {
+    return uniqueResultDays(list.data?.days ?? [])
+      .map((day) => ({
+        ...day,
+        tracks: day.tracks
+          .map((track) => ({ ...track, raceCount: track.races.filter(raceHasOfficialResult).length }))
+          .filter((track) => track.raceCount > 0 || (track.winners ?? []).length > 0),
+      }))
+      .filter((day) => day.tracks.length > 0)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [list.data]);
+  const latestDay = days[0]?.date ?? "";
   const shownDays = useMemo(() => {
+    if (dayFilter === "all") return days;
     if (dayFilter && isISODate(dayFilter)) return days.filter((day) => day.date === dayFilter);
+    if (latestDay) return days.filter((day) => day.date === latestDay);
     return days;
-  }, [days, dayFilter]);
+  }, [days, dayFilter, latestDay]);
 
   if (fallback) return <FallbackResults />;
 
@@ -181,6 +197,7 @@ function ArchiveResults() {
         date={openDate}
         slug={openSlug}
         preview={listedTrack?.track ?? null}
+        raceNumber={Number(params.get("race")) || 0}
         onBack={closeTrack}
       />
     );
@@ -192,9 +209,9 @@ function ArchiveResults() {
         <div className="sd-ff-pills" role="list" aria-label="Result days">
           <button
             type="button"
-            className={`sd-ff-pill${!dayFilter ? " is-on" : ""}`}
-            aria-pressed={!dayFilter}
-            onClick={() => set({ day: "" })}
+            className={`sd-ff-pill${dayFilter === "all" ? " is-on" : ""}`}
+            aria-pressed={dayFilter === "all"}
+            onClick={() => set({ day: "all" })}
           >
             All days
           </button>
@@ -202,8 +219,8 @@ function ArchiveResults() {
             <button
               key={day.date}
               type="button"
-              className={`sd-ff-pill${dayFilter === day.date ? " is-on" : ""}`}
-              aria-pressed={dayFilter === day.date}
+              className={`sd-ff-pill${(dayFilter === day.date || (!dayFilter && day.date === latestDay)) ? " is-on" : ""}`}
+              aria-pressed={dayFilter === day.date || (!dayFilter && day.date === latestDay)}
               onClick={() => set({ day: day.date })}
             >
               {resultsDayPill(day.date, today)}
@@ -406,11 +423,13 @@ function TrackDrillDown({
   date,
   slug,
   preview,
+  raceNumber,
   onBack,
 }: {
   date: string;
   slug: string;
   preview: ResultTrack | null;
+  raceNumber: number;
   onBack: () => void;
 }) {
   const today = todayISO();
@@ -445,13 +464,41 @@ function TrackDrillDown({
             </p>
           </header>
           <div className="sd-results-races">
-            {track.races.map((race) => (
+            {raceNumber > 0 && !track.races.some((race) => race.raceNumber === raceNumber && raceHasOfficialResult(race)) ? (
+              <NotRunYet date={date} slug={slug} raceNumber={raceNumber} startTime={track.races.find((race) => race.raceNumber === raceNumber)?.startTime} />
+            ) : null}
+            {track.races.filter(raceHasOfficialResult).map((race) => (
               <RaceChart key={race.raceNumber} race={race} />
             ))}
           </div>
         </>
       )}
     </div>
+  );
+}
+
+function postTimeMt(iso?: string | null) {
+  if (!iso) return "";
+  const time = fmtTime(iso);
+  return time ? `${time} MT` : "";
+}
+
+function NotRunYet({ date, slug, raceNumber, startTime }: { date: string; slug: string; raceNumber: number; startTime?: string | null }) {
+  const post = postTimeMt(startTime);
+  const entry = `/stayblz-data/entries?date=${encodeURIComponent(date)}&track=${encodeURIComponent(slug)}&race=${raceNumber}`;
+  return (
+    <article className="sd-results-race gx-glass" role="status">
+      <header className="sd-results-race-head">
+        <span className="sd-ff-rno">R{raceNumber}</span>
+        <div>
+          <strong>Race {raceNumber}</strong>
+          <p className="sd-facts">{post ? `Not run yet, post time ${post}` : "Not run yet"}</p>
+        </div>
+      </header>
+      <p>
+        <Link to={entry}>Open this race's entry</Link>
+      </p>
+    </article>
   );
 }
 
@@ -468,6 +515,7 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
         <div>
           <strong>{race.raceClass ?? `Race ${race.raceNumber}`}</strong>
           <p className="sd-facts">{raceFacts(race) || "Chart details pending"}</p>
+          <p className="sd-muted">{resultStatusLabel(race.status)}</p>
         </div>
       </header>
       {podium.length ? (
@@ -586,6 +634,8 @@ function RaceChart({ race }: { race: ResultRaceChart }) {
 }
 
 function FallbackResults() {
+  const { user } = useAuth();
+  const visibleCodes = meetingCodes(user?.profile?.country);
   const today = todayISO();
   const from = shiftDate(today, -(RESULTS_DEFAULT_DAYS - 1));
   const [race, setRace] = useState<RaceWhere | null>(null);
@@ -599,7 +649,7 @@ function FallbackResults() {
         {
           from,
           to: today,
-          codes: CODES.map((c) => c.value),
+          codes: visibleCodes.map((c) => c.value),
           zones: ZONES.map((z) => z.value),
           countries: COUNTRIES.map((c) => c.value),
         },

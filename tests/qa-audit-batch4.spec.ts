@@ -9,7 +9,7 @@ async function signedIn(page: Page) {
     if (path === "/api/auth/me" || path === "/api/auth/session" || path === "/api/auth/refresh") {
       return route.fulfill({ json: { user: member } });
     }
-    if (path === "/api/features") return route.fulfill({ json: { nominationsCalendar: true, catalogLookup: true, catalogAnyHorse: true, barnAssistant: true, stakesUpcomingPast: true } });
+    if (path === "/api/features") return route.fulfill({ json: { nominationsCalendar: true, catalogLookup: true, catalogAnyHorse: true, barnAssistant: true, stakesUpcomingPast: true, pps: true } });
     if (path === "/api/workspaces") return route.fulfill({ json: { stables: [] } });
     if (path === "/api/ai/status") {
       return route.fulfill({ json: { available: true, configured: true, complimentary: true, subscribed: true, hasConsent: true } });

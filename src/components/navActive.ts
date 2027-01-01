@@ -4,7 +4,8 @@
  * An entry ending in "/" matches everything under it; any other entry matches that page and the pages under it.
  */
 const SECTIONS: Record<string, string[]> = {
-  "/stayblz-data": ["/stayblz-data", "/entries", "/results", "/racing/days", "/racing/races"],
+  "/stayblz-data/entries": ["/stayblz-data/entries", "/stayblz-data", "/entries", "/racing/days", "/racing/races"],
+  "/stayblz-data/results": ["/stayblz-data/results", "/results"],
   "/nominations": ["/nominations"],
   "/account/horses": ["/account/horses", "/community/horses/"],
   "/inventory": ["/inventory"],
@@ -18,6 +19,8 @@ const SECTIONS: Record<string, string[]> = {
 
 /** Pages that sit under an item's address but belong to another item. */
 const EXCEPT: Record<string, string[]> = {
+  "/stayblz-data": ["/stayblz-data/results"],
+  "/stayblz-data/entries": ["/stayblz-data/results"],
   "/account": ["/account/horses"],
   "/community": ["/community/horses/"],
   "/workspace": ["/workspace/virtual", "/workspace/billing", "/workspace/reproduction", "/workspace/barn-watch"],

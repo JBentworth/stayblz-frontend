@@ -102,7 +102,7 @@ function DaysTab({ tracks }: { tracks: Track[] }) {
               </div>
               <div className="up-admin-actions">
                 {day.status === "published" && (
-                  <Link className="btn btn-quiet" to={`/racing/days/${day.id}`}>
+                  <Link className="btn btn-quiet" to={`/stayblz-data?date=${encodeURIComponent(day.date)}&track=${encodeURIComponent(day.track.name)}`}>
                     View
                   </Link>
                 )}

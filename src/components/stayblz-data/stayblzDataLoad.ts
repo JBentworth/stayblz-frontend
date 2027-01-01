@@ -19,7 +19,7 @@ export const STAYBLZ_DATA_MEETINGS_TIMEOUT_MS = MEETINGS_TIMEOUT_MS;
 /** Fresh /stayblz-data loads stop waiting and offer Retry after this long. */
 export const STAYBLZ_DATA_PAGE_TIMEOUT_MS = 15_000;
 
-const DEFAULT_CODES = "gallops,harness,greyhounds";
+const DEFAULT_CODES = "gallops,harness";
 const DEFAULT_ZONES = "America/New_York,America/Los_Angeles";
 const DEFAULT_COUNTRIES = "us,ca";
 
