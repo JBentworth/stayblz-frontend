@@ -40,6 +40,18 @@ import {
 import { ApiError } from "../src/api.ts";
 import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
+import {
+  actionFeedback,
+  clearAllCopy,
+  eventHeading,
+  eventTypeLabel,
+  isCriticalAlert,
+  pauseStripCopy,
+  rollupCopy,
+  suppressedReasonLabel,
+} from "../src/barn-watch/alertCopy.ts";
+import { alertActionFrom, cameraPauseFrom, clearAllFrom } from "../src/barn-watch/api.ts";
+import { fmtTime } from "../src/appTime.ts";
 import { kitForCameraCount } from "../src/barn-watch/kit.ts";
 import {
   bufferedAheadSeconds,
@@ -66,6 +78,9 @@ test("camerasFrom accepts the barn camera list and rejects a stub object", () =>
   assert.equal(cameraBadge(cameras![1]!), "Offline");
   assert.equal(camerasFrom({}), null);
   assert.equal(camerasFrom(null), null);
+  const paused = camerasFrom([{ id: "cam-3", name: "Stall 2", status: "live", pausedUntil: "2027-01-01T20:45:00.000Z", pausedBy: "user-1" }]);
+  assert.equal(paused?.[0]?.pausedUntil, "2027-01-01T20:45:00.000Z");
+  assert.equal(paused?.[0]?.pausedBy, "user-1");
 });
 
 test("tokenFrom reads the playback token payload", () => {
@@ -209,6 +224,70 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   assert.equal(restless?.snapshotPath, "/api/barns/b1/watch-events/e2/snapshot.jpg");
   assert.equal(formatBarnTime("2027-01-01T13:12:00.000Z", "America/Denver"), "Jan 1, 6:12 AM");
   assert.equal(severityLabel("warning"), "Warning");
+  const rolled = watchEventsFrom([{
+    id: "e3",
+    cameraId: "c1",
+    cameraName: "Stall 1",
+    type: "restless",
+    severity: "warning",
+    at: "2027-01-01T20:05:00.000Z",
+    action: "normal",
+    actionBy: "user-1",
+    actionAt: "2027-01-01T20:10:00.000Z",
+    suppressedReason: "quieted",
+    rollupCount: 3,
+    rollupSince: "2027-01-01T20:05:00.000Z",
+    rollupParentId: "e2",
+    rollupLabel: "x 3 since 13:05",
+  }])[0];
+  assert.equal(rolled?.action, "normal");
+  assert.equal(rolled?.suppressedReason, "quieted");
+  assert.equal(rolled?.rollupCount, 3);
+});
+
+test("alert labels, critical hiding, rollup, quiet reasons, and action copy", () => {
+  assert.equal(eventTypeLabel("restless"), "Restless");
+  assert.equal(eventTypeLabel("up_down"), "Up and down");
+  assert.equal(eventTypeLabel("down_long"), "Down a long time");
+  assert.equal(eventTypeLabel("foal_watch_offline"), "Camera stopped watching");
+  assert.equal(eventTypeLabel("no_video"), "Camera stopped watching");
+  assert.equal(eventHeading({ type: "restless", cameraName: "Stall 1" }), "Restless · Stall 1");
+  assert.equal(isCriticalAlert({ type: "restless", severity: "warning" }), false);
+  assert.equal(isCriticalAlert({ type: "down_long", severity: "warning" }), true);
+  assert.equal(isCriticalAlert({ type: "no_video", severity: "warning" }), true);
+  assert.equal(isCriticalAlert({ type: "restless", severity: "critical" }), true);
+  assert.equal(suppressedReasonLabel("paused"), "Paused for cleaning");
+  assert.equal(suppressedReasonLabel("quieted"), "Quieted (normal movement)");
+  assert.equal(suppressedReasonLabel("rolled_up"), "Grouped with earlier alert");
+  assert.equal(suppressedReasonLabel("watch_mode"), "Just watch mode");
+  assert.equal(rollupCopy({ rollupCount: 1, rollupSince: "", at: "2027-01-01T20:05:00.000Z", createdAt: "" }), "");
+  assert.equal(rollupCopy({ rollupCount: 3, rollupSince: "2027-01-01T20:05:00.000Z", at: "", createdAt: "" }), `x 3 since ${fmtTime("2027-01-01T20:05:00.000Z")}`);
+  assert.equal(pauseStripCopy("2027-01-01T20:45:00.000Z"), `Cleaning: alerts paused until ${fmtTime("2027-01-01T20:45:00.000Z")}`);
+  assert.equal(
+    actionFeedback("normal", { type: "restless", cameraName: "Stall 1" }, { quietUntil: "2027-01-01T21:15:00.000Z" }),
+    `Quiet on Stall 1 restless until ${fmtTime("2027-01-01T21:15:00.000Z")}`,
+  );
+  assert.equal(
+    actionFeedback("cleaning", { type: "restless", cameraName: "Stall 2" }, { pausedUntil: "2027-01-01T20:45:00.000Z" }),
+    `Stall 2 paused until ${fmtTime("2027-01-01T20:45:00.000Z")}`,
+  );
+  assert.equal(clearAllCopy(2, 1), "2 cleared, 1 serious alerts still need you");
+  assert.equal(cameraPauseFrom({ cameraId: "c1", pausedUntil: "2027-01-01T20:45:00.000Z", pausedBy: "u1" })?.pausedUntil, "2027-01-01T20:45:00.000Z");
+  assert.equal(cameraPauseFrom({}), null);
+  assert.equal(alertActionFrom({ eventId: "e1", action: "real", acknowledged: true })?.action, "real");
+  assert.deepEqual(clearAllFrom({ cleared: ["a"], skippedCritical: ["b"], cameraId: null }), { cleared: ["a"], skippedCritical: ["b"], cameraId: null });
+});
+
+test("alert control UI hides new buttons on a 404 and keeps I've got it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const banner = readFileSync(new URL("../src/barn-watch/ActiveAlertBanner.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/pages/BarnWatch.tsx", import.meta.url), "utf8");
+  const api = readFileSync(new URL("../src/barn-watch/api.ts", import.meta.url), "utf8");
+  assert.match(banner, /I've got it/);
+  assert.match(banner, /alertControls \?/);
+  assert.match(page, /barnWatchAlertControlsAvailable/);
+  assert.match(api, /status === 404/);
+  assert.match(api, /\/api\/barn-watch\//);
 });
 
 test("hls xhrSetup opens the tokenized proxy URL with a 2-arg call", () => {

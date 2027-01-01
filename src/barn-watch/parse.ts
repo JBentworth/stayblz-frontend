@@ -24,6 +24,8 @@ import type {
   WatchFeedbackResult,
   FalseAlarmReason,
   CameraTraining,
+  WatchAlertAction,
+  WatchSuppressedReason,
 } from "./types";
 
 const STATUSES = new Set<CameraStatus>(["live", "offline", "test"]);
@@ -62,6 +64,8 @@ export function camerasFrom(body: unknown): BarnCamera[] | null {
       playbackPath: text(bag.playbackPath),
       mainPlaybackPath: text(bag.mainPlaybackPath),
       snapshotPath: text(bag.snapshotPath),
+      pausedUntil: text(bag.pausedUntil) || null,
+      pausedBy: text(bag.pausedBy) || null,
     });
   }
   return cameras;
@@ -191,6 +195,16 @@ function reasonFrom(value: unknown): FalseAlarmReason {
   return reason === "chores" || reason === "person" || reason === "animal" || reason === "lighting" || reason === "other" ? reason : "";
 }
 
+function alertActionFrom(value: unknown): WatchAlertAction {
+  const action = text(value);
+  return action === "cleaning" || action === "normal" || action === "real" || action === "clear_all" ? action : "";
+}
+
+function suppressedReasonFrom(value: unknown): WatchSuppressedReason {
+  const reason = text(value);
+  return reason === "paused" || reason === "quieted" || reason === "rolled_up" || reason === "watch_mode" ? reason : "";
+}
+
 export function formatBarnTime(iso: string, timeZone = "America/Denver"): string {
   const date = new Date(iso);
   if (!iso || Number.isNaN(date.getTime())) return "";
@@ -256,6 +270,14 @@ function eventFrom(row: unknown): WatchEvent | null {
     hasSnapshot: bag.hasSnapshot === true || Boolean(text(bag.snapshotPath) || text(bag.snapshotUrl)),
     feedback: feedbackFrom(bag.feedback) || feedbackFrom(bag.label),
     feedbackReason: reasonFrom(bag.feedbackReason) || reasonFrom(bag.reason),
+    action: alertActionFrom(bag.action) || alertActionFrom(bag.alertAction),
+    actionBy: text(bag.actionBy) || text(bag.alertActionBy),
+    actionAt: text(bag.actionAt) || text(bag.alertActionAt),
+    suppressedReason: suppressedReasonFrom(bag.suppressedReason),
+    rollupCount: Number.isFinite(Number(bag.rollupCount)) ? Math.max(1, Number(bag.rollupCount)) : 1,
+    rollupSince: text(bag.rollupSince),
+    rollupParentId: text(bag.rollupParentId),
+    rollupLabel: text(bag.rollupLabel),
   };
 }
 

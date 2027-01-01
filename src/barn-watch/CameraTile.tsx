@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { API_BASE } from "../api";
+import { API_BASE, ApiError } from "../api";
 import CameraPlayer from "./CameraPlayer";
+import CameraPauseControl from "./CameraPauseControl";
 import SettingsCog from "./SettingsCog";
+import { resumeCamera } from "./api";
+import { isPauseLive, pauseStripCopy } from "./alertCopy";
 import { modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
 import { badgeClass, playbackBadge, type PlaybackHealth } from "./recover";
@@ -16,11 +19,13 @@ export default function CameraTile({
   canStream,
   modeState,
   canManage,
+  alertControls,
   onOpen,
   onSettings,
   onHistory,
   onRetryMode,
   onVisibleChange,
+  onCameraPause,
 }: {
   barnId: string;
   camera: BarnCamera;
@@ -29,19 +34,24 @@ export default function CameraTile({
   canStream: boolean;
   modeState: CameraModeState;
   canManage: boolean;
+  alertControls: boolean;
   onOpen: () => void;
   onSettings: () => void;
   onHistory: () => void;
   onRetryMode: () => void;
   onVisibleChange: (cameraId: string, visible: boolean) => void;
+  onCameraPause: (cameraId: string, pausedUntil: string | null, pausedBy: string | null) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [forcePlay, setForcePlay] = useState(false);
   const [shot, setShot] = useState(0);
   const [health, setHealth] = useState<PlaybackHealth>("idle");
+  const [resumeBusy, setResumeBusy] = useState(false);
+  const [resumeError, setResumeError] = useState("");
   const stream = visible && !thumbnails && camera.status !== "offline" && (canStream || forcePlay);
   const badge = playbackBadge(camera, stream ? health : camera.status === "live" ? "reconnecting" : "idle");
+  const alertsPaused = alertControls && isPauseLive(camera.pausedUntil);
 
   useEffect(() => {
     const node = root.current;
@@ -67,6 +77,19 @@ export default function CameraTile({
   }, [thumbnails, visible]);
 
   const paused = visible && !thumbnails && camera.status !== "offline" && !canStream && !forcePlay;
+
+  const resume = async () => {
+    setResumeBusy(true);
+    setResumeError("");
+    try {
+      const saved = await resumeCamera(barnId, camera.id);
+      onCameraPause(camera.id, saved.pausedUntil, saved.pausedBy);
+    } catch (caught) {
+      setResumeError(caught instanceof ApiError ? caught.message : "Alerts could not be resumed.");
+    } finally {
+      setResumeBusy(false);
+    }
+  };
 
   return (
     <div
@@ -122,6 +145,19 @@ export default function CameraTile({
           <span className={`bw-badge ${badgeClass(badge)}`}>{badge}</span>
         </div>
       </button>
+      {alertsPaused && camera.pausedUntil ? (
+        <div className="bw-pause-strip" role="status">
+          <span>{pauseStripCopy(camera.pausedUntil)}</span>
+          <button type="button" className="bw-btn-quiet" disabled={resumeBusy} onClick={() => void resume()}>
+            Resume now
+          </button>
+        </div>
+      ) : null}
+      {resumeError ? (
+        <p className="bw-error-text" role="alert">
+          {resumeError}
+        </p>
+      ) : null}
       <div className="bw-tile-tools">
         {modeState.status === "error" ? (
           <button type="button" className="bw-btn-quiet" onClick={onRetryMode}>
@@ -131,6 +167,7 @@ export default function CameraTile({
         <button type="button" className="bw-btn-quiet" onClick={onHistory}>
           History
         </button>
+        <CameraPauseControl barnId={barnId} camera={camera} enabled={alertControls} onChange={onCameraPause} />
         {canManage ? (
           <button
             type="button"

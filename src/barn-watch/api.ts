@@ -36,6 +36,11 @@ import type {
   PairingCode,
   WatchDevice,
   WatchOnCall,
+  AlertActionResult,
+  ClearAllResult,
+  CameraPause,
+  PauseMinutes,
+  WatchAlertAction,
 } from "./types";
 
 function barnHeaders(barnId: string) {
@@ -177,6 +182,145 @@ export async function listWatchEvents(barnId: string, signal?: AbortSignal, acti
     if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return [];
     throw error;
   }
+}
+
+function asBag(body: unknown): Record<string, unknown> | null {
+  return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+}
+
+function textField(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function pauseMinutesOf(value: unknown): PauseMinutes | undefined {
+  return value === 15 || value === 30 || value === 60 ? value : undefined;
+}
+
+export function cameraPauseFrom(body: unknown): CameraPause | null {
+  const bag = asBag(body);
+  if (!bag) return null;
+  const cameraId = textField(bag.cameraId);
+  if (!cameraId) return null;
+  return {
+    cameraId,
+    pausedUntil: textField(bag.pausedUntil) || null,
+    pausedBy: textField(bag.pausedBy) || null,
+    minutes: pauseMinutesOf(bag.minutes),
+  };
+}
+
+export function alertActionFrom(body: unknown): AlertActionResult | null {
+  const bag = asBag(body);
+  if (!bag) return null;
+  const eventId = textField(bag.eventId);
+  const action = textField(bag.action);
+  if (!eventId || (action !== "cleaning" && action !== "normal" && action !== "real")) return null;
+  return {
+    eventId,
+    cameraId: textField(bag.cameraId),
+    type: textField(bag.type),
+    action,
+    actionBy: textField(bag.actionBy),
+    actionAt: textField(bag.actionAt),
+    acknowledged: bag.acknowledged !== false,
+    pausedUntil: textField(bag.pausedUntil) || null,
+    pausedBy: textField(bag.pausedBy) || null,
+    quietUntil: textField(bag.quietUntil) || null,
+    quietTapCount: Number.isFinite(Number(bag.quietTapCount)) ? Number(bag.quietTapCount) : 0,
+  };
+}
+
+export function clearAllFrom(body: unknown): ClearAllResult | null {
+  const bag = asBag(body);
+  if (!bag) return null;
+  const cleared = Array.isArray(bag.cleared) ? bag.cleared.map((id) => textField(id)).filter(Boolean) : null;
+  const skipped = Array.isArray(bag.skippedCritical) ? bag.skippedCritical.map((id) => textField(id)).filter(Boolean) : null;
+  if (!cleared || !skipped) return null;
+  return { cleared, skippedCritical: skipped, cameraId: textField(bag.cameraId) || null };
+}
+
+const alertControlAvailability = new Map<string, boolean>();
+
+export function resetAlertControlAvailability() {
+  alertControlAvailability.clear();
+}
+
+/** True only when GET pause answers with a camera pause payload. A 404 keeps today's I've got it. */
+export async function barnWatchAlertControlsAvailable(barnId: string, cameraId: string, signal?: AbortSignal): Promise<boolean> {
+  const cached = alertControlAvailability.get(barnId);
+  if (cached !== undefined) return cached;
+  try {
+    const pause = await getCameraPause(barnId, cameraId, signal);
+    const ok = !!pause;
+    alertControlAvailability.set(barnId, ok);
+    return ok;
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+      alertControlAvailability.set(barnId, false);
+      return false;
+    }
+    if (signal?.aborted) throw error;
+    return false;
+  }
+}
+
+export async function getCameraPause(barnId: string, cameraId: string, signal?: AbortSignal): Promise<CameraPause | null> {
+  try {
+    const body = await api.get<unknown>(
+      `/api/barn-watch/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/pause`,
+      { signal, headers: barnHeaders(barnId), cache: "no-store", background: true },
+    );
+    return cameraPauseFrom(body);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+    throw error;
+  }
+}
+
+export async function pauseCamera(barnId: string, cameraId: string, minutes: PauseMinutes = 30): Promise<CameraPause> {
+  const body = await api.post<unknown>(
+    `/api/barn-watch/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/pause`,
+    { minutes },
+    { headers: barnHeaders(barnId) },
+  );
+  const pause = cameraPauseFrom(body);
+  if (!pause) throw new ApiError(500, "The camera pause could not be read.");
+  return pause;
+}
+
+export async function resumeCamera(barnId: string, cameraId: string): Promise<CameraPause> {
+  const body = await api.delete<unknown>(
+    `/api/barn-watch/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/pause`,
+    { headers: barnHeaders(barnId) },
+  );
+  return cameraPauseFrom(body) ?? { cameraId, pausedUntil: null, pausedBy: null };
+}
+
+export async function sendAlertAction(
+  barnId: string,
+  eventId: string,
+  action: Exclude<WatchAlertAction, "" | "clear_all">,
+  pauseMinutes?: PauseMinutes,
+): Promise<AlertActionResult> {
+  const body = await api.post<unknown>(
+    `/api/barn-watch/${encodeURIComponent(barnId)}/alerts/${encodeURIComponent(eventId)}/action`,
+    action === "cleaning" ? { action, pauseMinutes: pauseMinutes ?? 30 } : { action },
+    { headers: barnHeaders(barnId) },
+  );
+  const saved = alertActionFrom(body);
+  if (!saved) throw new ApiError(500, "The alert action could not be read.");
+  return saved;
+}
+
+export async function clearWatchAlerts(barnId: string, cameraId?: string): Promise<ClearAllResult> {
+  const body = await api.post<unknown>(
+    `/api/barn-watch/${encodeURIComponent(barnId)}/alerts/clear-all`,
+    cameraId ? { cameraId } : {},
+    { headers: barnHeaders(barnId) },
+  );
+  const saved = clearAllFrom(body);
+  if (!saved) throw new ApiError(500, "Clear all could not be read.");
+  return saved;
 }
 
 export async function ackWatchEvent(barnId: string, eventId: string): Promise<{ acknowledged: boolean; eventId: string } | null> {

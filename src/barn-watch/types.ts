@@ -10,6 +10,8 @@ export type BarnCamera = {
   playbackPath: string;
   mainPlaybackPath: string;
   snapshotPath: string;
+  pausedUntil: string | null;
+  pausedBy: string | null;
 };
 
 export type CameraToken = {
@@ -61,6 +63,9 @@ export type WatchOnCall = {
 
 export type WatchFeedback = "" | "real" | "false_alarm" | "missed";
 export type FalseAlarmReason = "" | "chores" | "person" | "animal" | "lighting" | "other";
+export type WatchAlertAction = "" | "cleaning" | "normal" | "real" | "clear_all";
+export type WatchSuppressedReason = "" | "paused" | "quieted" | "rolled_up" | "watch_mode";
+export type PauseMinutes = 15 | 30 | 60;
 
 export type WatchEvent = {
   id: string;
@@ -80,6 +85,41 @@ export type WatchEvent = {
   hasSnapshot: boolean;
   feedback: WatchFeedback;
   feedbackReason: FalseAlarmReason;
+  action: WatchAlertAction;
+  actionBy: string;
+  actionAt: string;
+  suppressedReason: WatchSuppressedReason;
+  rollupCount: number;
+  rollupSince: string;
+  rollupParentId: string;
+  rollupLabel: string;
+};
+
+export type AlertActionResult = {
+  eventId: string;
+  cameraId: string;
+  type: string;
+  action: Exclude<WatchAlertAction, "" | "clear_all">;
+  actionBy: string;
+  actionAt: string;
+  acknowledged: boolean;
+  pausedUntil: string | null;
+  pausedBy: string | null;
+  quietUntil: string | null;
+  quietTapCount: number;
+};
+
+export type ClearAllResult = {
+  cleared: string[];
+  skippedCritical: string[];
+  cameraId: string | null;
+};
+
+export type CameraPause = {
+  cameraId: string;
+  pausedUntil: string | null;
+  pausedBy: string | null;
+  minutes?: PauseMinutes;
 };
 
 export type CameraTraining = {
