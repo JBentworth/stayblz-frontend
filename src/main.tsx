@@ -15,6 +15,7 @@ import PaymentMethodRequired from './components/billing/PaymentMethodRequired';
 import { registerServiceWorker } from './pwa';
 import { listenForInstall } from './install/installState';
 import { startViewportWatch } from './viewport';
+import { startTabbarPin } from './tabbarPin';
 import { stripUpdateCacheBustParam, watchDeployedBuild, watchStaleBuild } from './staleBuild';
 import { armAvatarLookups } from './components/account/avatars';
 import { afterShellIdle } from './shellIdle';
@@ -26,6 +27,8 @@ stripUpdateCacheBustParam();
 listenForInstall();
 // Phones: keep chat, sheets and the tab bar inside the visible area when the keyboard opens and closes.
 startViewportWatch();
+// iPhone: if Safari ever anchors the fixed tab bar to a scrolling box, move it back to the bottom.
+startTabbarPin();
 // After a release, a missing page file recovers once, then shows the reload screen if it is still missing.
 watchStaleBuild();
 // Open tabs keep preloaded page files; a later /sw.js check offers Reload when a new build is live.
