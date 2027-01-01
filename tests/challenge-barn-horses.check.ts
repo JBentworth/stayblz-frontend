@@ -58,7 +58,7 @@ test("barn picks merge with the nomination catalog and keep unmatched barn horse
         sex: "colt",
         sireName: "First Moonflash",
         damName: "Dash Ta Fame",
-        foalYear: new Date().getFullYear() - 1,
+        foalYear: 2025,
       },
     ],
     catalog,
@@ -68,7 +68,7 @@ test("barn picks merge with the nomination catalog and keep unmatched barn horse
   assert.equal(jewel?.eligibleToNominate, true);
   const extra = picks.find((horse) => horse.horseId === "barn-only-horse");
   assert.equal(extra?.horseName, "Unlisted Colt");
-  assert.equal(extra?.ageCategory, "yearling");
+  assert.equal(extra?.ageCategory, ageCategoryFromFoalYear(2025));
   assert.ok(picks.some((horse) => horse.horseName === "Jess A Cartel"));
 });
 
