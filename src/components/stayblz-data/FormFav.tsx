@@ -14,6 +14,7 @@ import {
   showMeetingsLoading,
 } from "./stayblzDataLoad";
 import { cachedRaceDetail, formFav, type IndexCode, type Meeting, type MeetingRace, type RaceDetail, type RaceWhere } from "./formfavApi";
+import { normalizeMeetingsPayload } from "./normalizeMeetings";
 import { useFeatureGate } from "../../features/flags";
 import { trackSlugFromName } from "../../nominations/trackMedia";
 import {
@@ -144,8 +145,8 @@ function meetingWord(count: number) {
   return count === 1 ? "meeting" : "meetings";
 }
 
-function meetingCountry(country: string | null | undefined) {
-  const value = (country ?? "").trim().toLowerCase();
+function meetingCountry(country: unknown) {
+  const value = (typeof country === "string" ? country : "").trim().toLowerCase();
   if (value === "usa" || value === "us") return "us";
   if (value === "can" || value === "ca") return "ca";
   return value;
@@ -165,9 +166,9 @@ function meetingPanelKey(meeting: Meeting) {
 function cachedMeetingCards(meetings: Meeting[]) {
   const details = new Map<string, RaceDetail>();
   for (const meeting of meetings) {
-    if (!meeting.slug) continue;
+    if (!meeting.slug || !Array.isArray(meeting.races)) continue;
     for (const race of meeting.races) {
-      if (race.number == null) continue;
+      if (!race || race.number == null) continue;
       const detail = cachedRaceDetail({
         date: meeting.date,
         code: meeting.raceCode,
@@ -271,7 +272,7 @@ function MeetingsView({
     formFav.prefetchRace(where);
     setHorse(null);
     setBriefOnOpen(briefing);
-    setRaceCard(meeting.races.map((item) => item.number).filter((n): n is number => n !== null));
+    setRaceCard((Array.isArray(meeting.races) ? meeting.races : []).map((item) => item.number).filter((n): n is number => n !== null));
     setRace(where);
     if (pushHistory) {
       pushedRaceRef.current = true;
@@ -299,7 +300,7 @@ function MeetingsView({
     [query, loadKey],
     MEETINGS_TIMEOUT_MS,
   );
-  const data = meetings.data;
+  const data = meetings.data ? normalizeMeetingsPayload(meetings.data) : null;
   const linkTrack = (params.get("track") ?? "").trim().toLowerCase();
   const linkRace = Number(params.get("race"));
   const linkDate = params.get("date");
@@ -313,8 +314,9 @@ function MeetingsView({
     });
     if (!meeting) return;
     if (linkDate && meeting.date !== linkDate) return;
-    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : meeting.races.find((item) => item.number != null)?.number;
-    const chosen = meeting.races.find((item) => item.number === raceNumber);
+    const races = Array.isArray(meeting.races) ? meeting.races : [];
+    const raceNumber = Number.isInteger(linkRace) && linkRace > 0 ? linkRace : races.find((item) => item.number != null)?.number;
+    const chosen = races.find((item) => item.number === raceNumber);
     if (chosen) openRace(meeting, chosen, false);
   }, [data, linkTrack, linkRace, linkDate]);
   useEffect(() => {
@@ -403,7 +405,7 @@ function MeetingsView({
       setRace(null);
     } else if (!prev && urlRace && openMeeting && !race) {
       const num = Number(urlRace);
-      const chosen = Number.isInteger(num) ? openMeeting.races.find((item) => item.number === num) : null;
+      const chosen = Number.isInteger(num) ? (Array.isArray(openMeeting.races) ? openMeeting.races : []).find((item) => item.number === num) : null;
       if (chosen) openRace(openMeeting, chosen, false);
     }
   }, [urlRace, openMeeting, race]);
@@ -630,6 +632,7 @@ function MeetingsView({
 }
 
 function textField(raw: MeetingRace, keys: string[]): string | null {
+  if (!raw || typeof raw !== "object") return null;
   const row = raw as MeetingRace & Record<string, unknown>;
   for (const key of keys) {
     const value = row[key];
@@ -648,10 +651,11 @@ function MeetingHead({
   open?: boolean;
 }) {
   const liveTv = useLiveBroadcasts();
+  const races = Array.isArray(meeting.races) ? meeting.races : [];
   const live = liveTv.forTrack(meeting.track ?? meeting.slug);
-  const first = clock(meeting.races.find((r) => r.startTime)?.startTime ?? null);
+  const first = clock(races.find((r) => r.startTime)?.startTime ?? null);
   const code = CODES.find((c) => c.value === meeting.raceCode)?.label;
-  const surfaces = [...new Set(meeting.races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
+  const surfaces = [...new Set(races.map((race) => textField(race, ["surface", "trackSurface", "track_surface"])).filter((value): value is string => !!value))];
   const title = meeting.track ?? meeting.slug;
   return (
     <div className={`sd-ff-meeting-head${open ? " is-open" : ""}${live ? " has-live" : ""}`}>
@@ -661,7 +665,7 @@ function MeetingHead({
             <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
             <strong className="sd-title">{title}</strong>
             <span className="sd-facts">
-              {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+              {races.length} {races.length === 1 ? "race" : "races"}
               {code && ` · ${code}`}
               {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
             </span>
@@ -672,7 +676,7 @@ function MeetingHead({
             <span className="sd-ff-kicker">{regionName(meeting.country)}</span>
             <strong className="sd-title">{title}</strong>
             <span className="sd-facts">
-              {meeting.races.length} {meeting.races.length === 1 ? "race" : "races"}
+              {races.length} {races.length === 1 ? "race" : "races"}
               {code && ` · ${code}`}
               {surfaces.length > 0 && ` · ${surfaces.join(" · ")}`}
             </span>
@@ -728,7 +732,7 @@ function MeetingRacePanel({
       <div className="sd-card sd-ff-meeting gx-glass">
         <MeetingHead meeting={meeting} open />
         <ul className="sd-ff-races" id={listId}>
-          {races.map((r) => (
+          {races.filter((r) => r && typeof r === "object").map((r) => (
             <RaceRow key={r.number} meeting={meeting} race={r} onRace={onRace} onPrefetch={onPrefetch} />
           ))}
         </ul>

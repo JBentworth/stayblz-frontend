@@ -5,6 +5,7 @@ import {
   STAYBLZ_DATA_MEETINGS_TIMEOUT_MS,
   STAYBLZ_DATA_STATUS_TIMEOUT_MS,
 } from "./stayblzDataLoad";
+import { normalizeMeetingsPayload } from "./normalizeMeetings";
 
 /** Stayblz Data → FormFav: form, results, predictions and stats served by /api/stayblz-data/formfav (signed in). */
 
@@ -454,10 +455,12 @@ export const formFav = {
       timeoutMs: STAYBLZ_DATA_STATUS_TIMEOUT_MS,
     }),
   meetings: (q: MeetingsQuery, signal?: AbortSignal, fresh = false) =>
-    api.get<Meetings>(
-      `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: q.countries.join(",") })}`,
-      { signal, timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, ...(fresh ? { cache: "reload" as const } : {}) },
-    ),
+    api
+      .get<unknown>(
+        `${base}/meetings?${qs({ from: q.from, to: q.to, race_codes: q.codes.join(","), timezones: q.zones.join(","), countries: q.countries.join(",") })}`,
+        { signal, timeoutMs: STAYBLZ_DATA_MEETINGS_TIMEOUT_MS, ...(fresh ? { cache: "reload" as const } : {}) },
+      )
+      .then(normalizeMeetingsPayload),
   race: (w: RaceWhere, signal?: AbortSignal) => {
     if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
     return withSignal(loadRaceDetail(w), signal);
