@@ -207,7 +207,7 @@ test("page context includes Mountain Time today and visible race lines", () => {
   assert.doesNotMatch(facts, /Dec 25/);
   const context = pageContextFromDocument("/dashboard", "");
   assert.equal(context.timeZone, "America/Denver");
-  assert.match(context.today, /2026/);
+  assert.match(context.today, /2027/);
   assert.match(context.today, /MST|MDT/);
 });
 

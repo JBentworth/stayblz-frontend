@@ -553,7 +553,7 @@ export default function Dashboard() {
                 {[
                   ["/stayblz-data", "Meetings", "Race cards, form and results"],
                   ["/stayblz-data?tab=horses", "Horses", "Every US & Canada horse A–Z"],
-                  ["/stayblz-data?tab=stats", "Jockeys & trainers", "30-day stats"],
+                  ["/stayblz-data?tab=stats", "Jockeys & trainers", "Last 30 days stats"],
                 ].map(([to, title, sub]) => (
                   <Link key={to} to={to} className="gd-tile">
                     <span>

@@ -1,6 +1,7 @@
 import { api, ApiError } from "../../api";
 import { community, horseImageUrl, horseMediaPicture, type Horse, type HorseDetail } from "../community/api";
 import { matchChoice } from "../../horses/publicProfile";
+import { racingAgeYears } from "../../share/racingAge";
 import { BREEDS, COLORS, GENDERS, TYPES } from "./options";
 import {
   catalogFromListing,
@@ -56,8 +57,8 @@ async function readJson(path: string, signal?: AbortSignal): Promise<unknown | n
 
 function ageFromYear(year: number | null): string {
   if (!year) return "";
-  const age = new Date().getFullYear() - year;
-  return age >= 0 && age <= 40 ? String(age) : "";
+  const age = racingAgeYears(year);
+  return age != null && age <= 40 ? String(age) : "";
 }
 
 function typeFromHorse(horse: Pick<Horse, "status" | "sex">): string {

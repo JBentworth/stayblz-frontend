@@ -123,7 +123,7 @@ test("pre-setup Barn Office card shows progress, tiles, and Ask Anna", async ({ 
   await expect(card.getByRole("link", { name: /Owner Statements/ })).toHaveAttribute("href", "/workspace/billing/statements");
   await expect(card.getByRole("link", { name: "Ask Anna" })).toHaveAttribute("href", "/workspace/billing?anna=1");
   await expect(card.getByRole("link", { name: "Open Office" })).toHaveAttribute("href", "/workspace/billing");
-  await expect(card.getByText("Collected (Month)")).toHaveCount(0);
+  await expect(card.getByText("Net to barn (Month)")).toHaveCount(0);
   await shot(page, "barn-office-card-setup-1280.png");
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -145,7 +145,7 @@ test("active barn switches the card to live KPI tiles", async ({ page }) => {
   const card = page.locator(".bo-card");
   await expect(card).toBeVisible();
   await expect(card.getByText("Live")).toBeVisible();
-  await expect(card.getByText("Collected (Month)")).toBeVisible();
+  await expect(card.getByText("Net to barn (Month)")).toBeVisible();
   await expect(card.getByText("$1,200.00")).toBeVisible();
   await expect(card.getByText("Open / Overdue")).toBeVisible();
   await expect(card.getByText("2 / 1")).toBeVisible();

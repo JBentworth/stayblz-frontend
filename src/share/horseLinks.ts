@@ -18,7 +18,7 @@
  * Dashboard rows use utm_campaign=dashboard_horse.
  */
 import { horseImageUrl, money, racingSexLabel } from "../components/community/api";
-import { zoneParts } from "../appTime";
+import { racingAgeYears } from "./racingAge";
 import { SHARE_ORIGIN, type ShareNetwork } from "./links";
 import { earningsLabel, parseCareerStats, parseHorsePhoto, parseStatsWindow, type HorseCareerStats, type HorsePhoto, type StatsWindow } from "./horseHistory";
 import { decodeHorseShareId, horseSharePagePath, isHorseShareId, parseRaceHorseShareId } from "./horseShareId";
@@ -151,7 +151,8 @@ export function horseInitials(name: string): string {
 
 function ageLabel(year: number | null | undefined): string {
   if (!year || year < 1900) return "";
-  const years = Math.max(0, zoneParts().year - year);
+  const years = racingAgeYears(year);
+  if (years == null) return "";
   return years === 1 ? "1 yr" : `${years} yrs`;
 }
 
@@ -316,7 +317,7 @@ export function previewFromHorse(input: HorseShareInput): HorseSharePreview {
   const code = input.formfav?.code === "harness" ? "harness" : input.formfav?.code === "gallops" ? "gallops" : null;
   const raceData = input.source === "formfav" || !!input.formfav;
   const years = input.foaledYear ?? null;
-  const sex = input.sex ? racingSexLabel(input.sex, years ? new Date().getFullYear() - years : null) : "";
+  const sex = input.sex ? racingSexLabel(input.sex, years ? racingAgeYears(years) : null) : "";
   const earnings = input.earningsCents == null ? null : money(input.earningsCents, true);
   const photo = input.photoUrl || (input.coverImageId ? horseImageUrl(input.coverImageId) : null);
   const shared = {
@@ -419,7 +420,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
   const years = num(horse.foaledYear);
   const sexRaw = text(horse.sex);
   const age = ageLabel(years) || text(horse.age);
-  const sex = text(horse.sexLabel) || (sexRaw ? racingSexLabel(sexRaw, years ? new Date().getFullYear() - years : null) : "");
+  const sex = text(horse.sexLabel) || (sexRaw ? racingSexLabel(sexRaw, years ? racingAgeYears(years) : null) : "");
   const fallback = isHorseProfilePath(profile)
     ? profile
     : raceData

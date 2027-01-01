@@ -2,6 +2,7 @@
 // src/lib/stallionGenetics.ts).
 import type { Pedigree, RaceRecord, StallionCard, StallionProfile } from "./types";
 import { fmtDate, fmtDay } from "../../appTime";
+import { racingAgeYears } from "../../share/racingAge";
 
 export type Option = { value: string; label: string };
 
@@ -151,7 +152,7 @@ export const amount = (value: number, currency: string) => money(value * 100, cu
 export const hands = (inches: number | null | undefined) => (inches ? `${Math.floor(inches / 4)}.${inches % 4} hh` : "");
 export const HEIGHTS: Option[] = Array.from({ length: 33 }, (_, i) => 48 + i).map((n) => ({ value: String(n), label: hands(n) }));
 
-export const ageOf = (foaled: number | null) => (foaled ? new Date().getFullYear() - foaled : null);
+export const ageOf = (foaled: number | null) => (foaled ? racingAgeYears(foaled) : null);
 
 /** "1 yr", "12 yrs", or nothing when the year is missing. */
 export function ageLabel(foaled: number | null) {

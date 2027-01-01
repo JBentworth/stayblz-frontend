@@ -1078,10 +1078,14 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
   .sd-race-modal .sd-result-table .sd-table td:nth-child(2) {
     white-space: nowrap;
   }
-  .sd-race-modal .sd-result-table .sd-table th:nth-child(4),
-  .sd-race-modal .sd-result-table .sd-table td:nth-child(4),
-  .sd-race-modal .sd-result-table .sd-table th:nth-child(5),
-  .sd-race-modal .sd-result-table .sd-table td:nth-child(5) {
+  .sd-race-modal .sd-result-table.has-margin.has-sp .sd-table th:nth-child(4),
+  .sd-race-modal .sd-result-table.has-margin.has-sp .sd-table td:nth-child(4),
+  .sd-race-modal .sd-result-table.has-margin.has-sp .sd-table th:nth-child(5),
+  .sd-race-modal .sd-result-table.has-margin.has-sp .sd-table td:nth-child(5),
+  .sd-race-modal .sd-result-table.has-margin:not(.has-sp) .sd-table th:nth-child(4),
+  .sd-race-modal .sd-result-table.has-margin:not(.has-sp) .sd-table td:nth-child(4),
+  .sd-race-modal .sd-result-table.has-sp:not(.has-margin) .sd-table th:nth-child(4),
+  .sd-race-modal .sd-result-table.has-sp:not(.has-margin) .sd-table td:nth-child(4) {
     display: none;
   }
   .sd-race-modal .sd-result-table .sd-table th:nth-child(3),

@@ -306,7 +306,7 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "2026 stakes" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "2027 stakes" })).toBeVisible();
   await expect(page.getByText("Trials: TBA")).toBeVisible();
-  await expect(page.getByText("Friday July 24, 2026")).toBeVisible();
+  await expect(page.getByText("Friday, July 24, 2026")).toBeVisible();
   await expect(page.getByText("Open to nominated horses, 3-year-olds and up.").first()).toBeVisible();
   await expect(page.getByText("Heritage Place Futurity")).toHaveCount(0);
   await page.getByRole("button", { name: "+1 more" }).click();
@@ -324,7 +324,7 @@ test("stakes stay split by breed and a stake is three taps", async ({ page }) =>
   await expect(page.getByText("Sustaining due in 12 days")).toBeVisible();
   await expect(page.getByText("3 & up · 440 yds")).toBeVisible();
   await expect(page.getByText("Trials: April 26, 2026")).toBeVisible();
-  await expect(page.getByText("Friday July 24, 2026")).toBeVisible();
+  await expect(page.getByText("Friday, July 24, 2026")).toBeVisible();
   await expect(page.getByText("Open to nominated horses, 3-year-olds and up.")).toBeVisible();
   await expect(page.getByText("Colt, Gelding")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Nominate & pay" })).toBeVisible();

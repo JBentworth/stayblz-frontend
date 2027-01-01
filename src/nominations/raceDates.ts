@@ -1,7 +1,7 @@
 import { fmtDay } from "../appTime";
 import { calendarDay } from "./format";
 
-const WEEKDAY_DATE = /\b(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s+(\d{4})\b/gi;
+const WEEKDAY_DATE = /\b(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s+(\d{4})\b/gi;
 const MONTH_DATE = /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s+(\d{4})\b/gi;
 const MONTHS: Record<string, string> = {
   january: "01",
@@ -28,6 +28,8 @@ function weekdayLabel(iso: string): string {
   return fmtDay(iso, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
+const REPEAT_WEEKDAY = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),\s+\1,/gi;
+
 /** Rewrite stored weekday text from the calendar date. July 18, 2026 is a Saturday. */
 export function datedRaceText(value: string): string {
   const text = value.replace(/\s+/g, " ").trim();
@@ -36,11 +38,21 @@ export function datedRaceText(value: string): string {
     const iso = isoFromParts(month, day, year);
     return iso ? weekdayLabel(iso) || match : match;
   });
-  if (withWeekday !== text) return withWeekday;
-  return text.replace(MONTH_DATE, (match, month: string, day: string, year: string) => {
-    const iso = isoFromParts(month, day, year);
-    return iso ? weekdayLabel(iso) || match : match;
-  });
+  const rewritten = /\b(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/i.test(withWeekday)
+    ? withWeekday
+    : withWeekday.replace(MONTH_DATE, (match, month: string, day: string, year: string) => {
+        const iso = isoFromParts(month, day, year);
+        return iso ? weekdayLabel(iso) || match : match;
+      });
+  return rewritten.replace(REPEAT_WEEKDAY, "$1,");
+}
+
+/** Stored TBA lines such as `Finals; TBA` become a plain Dates TBA. */
+export function raceDateOrTba(value: string): string {
+  const text = datedRaceText(value);
+  if (!text) return "";
+  if (/^(?:(?:trials?|finals?)\s*;\s*)?tba\.?$/i.test(text)) return "Dates TBA";
+  return text.replace(/\b(?:trials?|finals?)\s*;\s*tba\b/gi, "Dates TBA");
 }
 
 export type PaymentRow = {

@@ -228,7 +228,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     setRaces(null);
     setRaceTotal(null);
     setPageSize(0);
-    const filter: RaceFilter = { breed, q: qParam.trim(), state, track, horseId: horse || undefined, status: splitOn ? "all" : undefined };
+    const filter: RaceFilter = { breed, q: qParam.trim(), state, track, horseId: horse || undefined, status: splitOn ? windowView : undefined };
     (splitOn ? loadEveryPage(filter) : loadFirstPage(filter))
       .then((next) => {
         if (!live) return;
@@ -245,7 +245,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return () => {
       live = false;
     };
-  }, [breed, qParam, state, track, horse, attempt, splitOn]);
+  }, [breed, qParam, state, track, horse, attempt, splitOn, windowView]);
 
   const hasMore = !splitOn && races !== null && pageSize >= RACE_PAGE && (raceTotal == null || pageSize < raceTotal);
 
@@ -253,7 +253,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     if (!breed || loadingMore || !races) return;
     setLoadingMore(true);
     try {
-      const next = await loadRacePage({ breed, q: qParam.trim(), state, track, horseId: horse || undefined, status: splitOn ? "all" : undefined }, pageSize);
+      const next = await loadRacePage({ breed, q: qParam.trim(), state, track, horseId: horse || undefined, status: splitOn ? windowView : undefined }, pageSize);
       setRaces((current) => mergeRaces(current ?? [], next.races));
       setRaceTotal(next.total);
       setPageSize((current) => current + next.rawCount);

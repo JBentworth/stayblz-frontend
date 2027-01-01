@@ -94,7 +94,7 @@ const MARGIN_WORDS: Record<string, string> = {
 /** Chart margins such as `by no` or `-no` become nose, head, neck, or lengths. */
 export function formatRaceMargin(margin: string | null | undefined): string {
   const raw = (margin ?? "").trim();
-  if (!raw) return "";
+  if (!raw || /^[-\u2012\u2013\u2014\u2015]+$/.test(raw)) return "";
   const cleaned = raw.replace(/^by\s+/i, "").replace(/^-/, "").trim().toLowerCase();
   if (MARGIN_WORDS[cleaned]) return MARGIN_WORDS[cleaned];
   return raw;

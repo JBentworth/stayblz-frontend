@@ -41,9 +41,9 @@ export default function StableOverview({ data }: { data: StableOverviewData }) {
           </small>
         </div>
         <div className="bl-stat">
-          <span>Paid in the last 30 days</span>
+          <span>Net to barn, last 30 days</span>
           <strong>{money(invoices.paid30)}</strong>
-          <small>Card, bank and recorded payments</small>
+          <small>Invoice amounts from card, bank and recorded payments</small>
         </div>
         <div className="bl-stat">
           <span>Waiting to be billed</span>

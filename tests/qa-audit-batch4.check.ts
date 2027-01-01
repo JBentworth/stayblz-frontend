@@ -43,6 +43,8 @@ test("a race that has already run stays Past even when the API still says Upcomi
 test("stored weekday text is recomputed from the calendar date", () => {
   assert.equal(datedRaceText("Sunday July 18, 2026"), "Saturday, July 18, 2026");
   assert.equal(datedRaceText("Sunday August 2, 2026"), "Sunday, August 2, 2026");
+  assert.equal(datedRaceText("Friday, September 10, 2027"), "Friday, September 10, 2027");
+  assert.equal(datedRaceText("Friday, Friday, September 10, 2027"), "Friday, September 10, 2027");
 });
 
 test("payment schedule rows collapse duplicates", () => {

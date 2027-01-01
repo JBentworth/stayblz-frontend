@@ -8,6 +8,7 @@ import PaymentsNotice from "./PaymentsNotice";
 import { useStableBilling, type Client, type StableOverviewData } from "./stableBillingApi";
 import { followUpHref, followUpRows, isBrandNewBarn, needsFirstInvoice } from "./barnOfficeHome";
 import { bounds, dayOf, inSpan, isoDate, monthKeys, priorBounds, utahToday, type PeriodId } from "./financeMath";
+import { collectedInclFeeLabel, paymentNetCents, sumCardFees, sumNetPaid } from "./collectedTotals";
 import "./finance.css";
 
 const PERIODS: { id: PeriodId; label: string }[] = [
@@ -89,8 +90,10 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
   const today = isoDate(utahToday());
   const span = bounds(period, utahToday());
   const prior = priorBounds(period, utahToday());
-  const paidNow = sumPaid(payments, span.from, span.to);
-  const paidBefore = prior && payments ? sumPaid(payments, prior.from, prior.to) : null;
+  const paidNow = sumNetPaid(payments, span.from, span.to, dayOf, inSpan);
+  const paidBefore = prior && payments ? sumNetPaid(payments, prior.from, prior.to, dayOf, inSpan) : null;
+  const cardFeesNow = sumCardFees(payments, span.from, span.to, dayOf, inSpan);
+  const chargedNow = paidNow + cardFeesNow;
   const bankNow = bankTxns ? cashFlow(bankTxns, span.from, span.to) : null;
   const bankBefore = prior && bankTxns ? cashFlow(bankTxns, prior.from, prior.to) : null;
   const income = bankNow && bankNow.seen ? bankNow.inflow : paidNow;
@@ -246,9 +249,10 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
           <p>{draftCount ? "Not sent yet" : "No drafts waiting"}</p>
         </Link>
         <Link className="fd-kpi gx-glass" to="/workspace/billing/invoices?status=paid">
-          <h2>Collected</h2>
+          <h2>Net to barn</h2>
           <strong>{money(paidNow)}</strong>
           <p>{paidCount} paid invoice{paidCount === 1 ? "" : "s"} in this period</p>
+          {cardFeesNow > 0 ? <p>{collectedInclFeeLabel(cardFeesNow, money)} · {money(chargedNow)}</p> : null}
           {paidBefore != null ? <p>{deltaText(paidNow - paidBefore)} vs the previous period</p> : null}
         </Link>
       </section>
@@ -304,7 +308,7 @@ export default function FinanceDashboard({ data }: { data: StableOverviewData })
           {!bankOn || !linked ? (
             <p>{bankOn
               ? "Optional bookkeeping can bring cash balances and expenses into this profit view. Stayblz only reads balances and transactions. Sending money to the bank is on Payouts."
-              : "Optional expense tracking isn't on for this barn yet. Card, bank-transfer, and recorded cash or cheque payments still show in Collected. Sending money to the bank is on Payouts."}</p>
+              : "Optional expense tracking isn't on for this barn yet. Card, bank-transfer, and recorded cash or cheque payments still show in Net to barn. Sending money to the bank is on Payouts."}</p>
           ) : (
             <>
               {bankNow ? <p>In {money(bankNow.inflow)} · Out {money(bankNow.outflow)} this period</p> : null}
@@ -409,10 +413,6 @@ function Chart({ months }: { months: MonthBar[] }) {
   );
 }
 
-function sumPaid(payments: Payment[] | null, from: string | null, to: string) {
-  return (payments ?? []).filter((row) => row.status === "succeeded" && inSpan(dayOf(row.createdAt), from, to)).reduce((n, row) => n + row.amount, 0);
-}
-
 function cashFlow(rows: BankTxn[], from: string | null, to: string) {
   const picked = rows.filter((row) => inSpan(row.bookedOn, from, to));
   return {
@@ -438,7 +438,7 @@ function chartMonths(from: string | null, to: string, payments: Payment[], bank:
     }
     return {
       month,
-      income: payments.filter((row) => row.status === "succeeded" && dayOf(row.createdAt).startsWith(month)).reduce((n, row) => n + row.amount, 0),
+      income: payments.filter((row) => row.status === "succeeded" && dayOf(row.createdAt).startsWith(month)).reduce((n, row) => n + paymentNetCents(row), 0),
       expense: null,
     };
   }).filter((row) => row.income > 0 || (row.expense ?? 0) > 0);

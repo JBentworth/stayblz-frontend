@@ -2,12 +2,12 @@
  * View model for the signed-in community-style horse profile.
  * Figures come only from stored career, claim, share, or race rows. Missing values stay unknown.
  */
-import { fmtDay, zoneParts } from "../../appTime";
+import { fmtDay } from "../../appTime";
 import { displayBreed } from "../../displayBreed";
 import { breedLabels, money as racingMoney, ordinal, raceTypeLabels, surfaceLabels } from "../racing/format";
 import type { HistoryStart, Horse, Start, Stats, Workout } from "../racing/types";
 import { displayDistance, horseSexLabel, resolveBreed } from "../../share/horseDisplay";
-import { racingAgeText } from "../../share/racingAge";
+import { racingAgeText, racingAgeYears } from "../../share/racingAge";
 import { friendlySourceList } from "../../share/sourceLabel";
 import type { HorseCardFacts } from "../../share/horseCardFacts";
 import { formatPostTime } from "../../share/postTime";
@@ -402,7 +402,7 @@ export function viewFromRacingHorse(input: {
         : "—";
   const breed = breedLabels[horse.breed] || displayBreed(horse.breed);
   const sex = horseSexLabel(horse.sex) || horse.sex;
-  const ageYears = horse.foaled ? Math.max(0, zoneParts().year - horse.foaled) : null;
+  const ageYears = horse.foaled ? racingAgeYears(horse.foaled) : null;
   const age = horse.foaled && ageYears != null ? `${ageYears === 1 ? "1 yr" : `${ageYears} yrs`} (foaled ${horse.foaled})` : "";
   const name = horse.country ? `${horse.name} (${horse.country})` : horse.name;
   const pastRows = [

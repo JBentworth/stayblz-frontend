@@ -227,7 +227,7 @@ export function HorsesView({ params, set, onStats }: { params: URLSearchParams; 
             ? "The list fills in as the last 30 days are read. Try Refresh in a minute."
             : query.length >= 3
               ? entriesOn
-                ? "No upcoming entry or last-30-day start matched that name. Older horses are listed below."
+                ? "No upcoming entry or last 30 days start matched that name. Older horses are listed below."
                 : "Not in the last 30 days of US and Canada racing. Older horses are listed below."
               : "Try another name, code or country. Type 3 letters or more to search older horses too."
         }

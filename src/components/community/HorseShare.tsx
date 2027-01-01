@@ -21,6 +21,7 @@ import {
 } from "./api";
 import { Avatar, FollowButton, Icon, StatusBadge } from "./ui";
 import { careerView, honestStatLabels } from "../../horses/careerSummary";
+import { racingAgeYears } from "../../share/racingAge";
 import { horseCareerSummaryOn, useFeatures } from "../../features/flags";
 import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { usDistance } from "../stayblz-data/usDistance";
@@ -262,7 +263,7 @@ export function HorseInfo({ horse }: { horse: HorseDetail }) {
   const careerOn = horseCareerSummaryOn(flags);
   const career = careerView(horse, careerOn);
   const labels = honestStatLabels(career);
-  const age = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
+  const age = horse.foaledYear ? racingAgeYears(horse.foaledYear) : null;
   const s = horse.stats;
   const startsForRate = careerOn ? career.figures.starts : s.starts;
   const winsForRate = careerOn ? career.figures.wins : s.wins;

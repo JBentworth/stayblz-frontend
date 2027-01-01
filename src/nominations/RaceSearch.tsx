@@ -71,7 +71,7 @@ export default function RaceSearch() {
     setLoading(true);
     setError("");
     nominationsApi
-      .races({ q: qParam.trim() || undefined, state: state || undefined, track: track || undefined, status: splitOn ? "all" : undefined })
+      .races({ q: qParam.trim() || undefined, state: state || undefined, track: track || undefined, status: splitOn ? windowView : undefined })
       .then((next) => {
         if (!live) return;
         setBoard(next);
@@ -86,7 +86,7 @@ export default function RaceSearch() {
     return () => {
       live = false;
     };
-  }, [active, qParam, state, track, attempt, splitOn]);
+  }, [active, qParam, state, track, attempt, splitOn, windowView]);
 
   function setFilter(key: "state" | "track", value: string) {
     setParams((current) => writeParam(current, key, value), { replace: true });
@@ -104,17 +104,13 @@ export default function RaceSearch() {
   }
 
   const races = (board?.races ?? []).filter((race) => !splitOn || inStakeWindow(race, windowView));
-  const total = splitOn ? races.length : (board?.total ?? races.length);
-  const chipStates = splitOn
-    ? Object.entries(
-        (board?.races ?? [])
-          .filter((race) => inStakeWindow(race, windowView))
-          .reduce<Record<string, number>>((counts, race) => {
-            if (race.state) counts[race.state] = (counts[race.state] ?? 0) + 1;
-            return counts;
-          }, {}),
-      ).map(([code, count]) => ({ state: code, name: filters.states.find((item) => item.state === code)?.name || code, count }))
-    : filters.states;
+  const total = races.length;
+  const chipStates = Object.entries(
+    races.reduce<Record<string, number>>((counts, race) => {
+      if (race.state) counts[race.state] = (counts[race.state] ?? 0) + 1;
+      return counts;
+    }, {}),
+  ).map(([code, count]) => ({ state: code, name: filters.states.find((item) => item.state === code)?.name || code, count }));
   const named = describeFilters(qParam, state, track, filters);
   const trackOptions = [
     { value: "", label: "All tracks" },

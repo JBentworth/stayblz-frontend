@@ -4,6 +4,7 @@ import { community } from "../components/community/api";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type HubSeason, type HubSeasonStake } from "./api";
 import { dayLabel, moneyCents } from "./format";
+import { raceDateOrTba } from "./raceDates";
 import { displayHorseName } from "./horseName";
 import StakeResults from "./StakeResults";
 import StakeWindowToggle from "./StakeWindowToggle";
@@ -117,8 +118,8 @@ function Stake({ stake, userId, splitOn }: { stake: HubSeasonStake; userId: stri
       {late ? <p className="nom-late-pay">{late}</p> : null}
       {stake.notice ? <p className="nom-meta">{stake.notice}</p> : null}
       {estimate ? <p className="nom-meta">{estimate}</p> : null}
-      {stake.trialsText ? <p className="nom-meta">{stake.trialsText}</p> : null}
-      {stake.finalsText ? <p className="nom-meta">{stake.finalsText}</p> : null}
+      {stake.trialsText ? <p className="nom-meta">{raceDateOrTba(stake.trialsText)}</p> : null}
+      {stake.finalsText ? <p className="nom-meta">{raceDateOrTba(stake.finalsText)}</p> : null}
       {stake.deadlines.length ? (
         <ul className="nom-quiet-list">
           {stake.deadlines.map((deadline) => (

@@ -32,6 +32,7 @@ import {
   type Post,
   type Surface,
 } from "./api";
+import { racingAgeYears } from "../../share/racingAge";
 import { HorseShareBlock } from "./HorseShare";
 import ReportButton from "../safety/ReportButton";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
@@ -234,7 +235,7 @@ export function HorseCard({
   const careerOn = horseCareerSummaryOn(flags);
   const career = careerView(horse, careerOn);
   const labels = honestStatLabels(career);
-  const years = horse.foaledYear ? new Date().getFullYear() - horse.foaledYear : null;
+  const years = horse.foaledYear ? racingAgeYears(horse.foaledYear) : null;
   const age = years === null ? null : years === 1 ? "1 yr" : `${years} yrs`;
   const sex = horse.sex ? racingSexLabel(horse.sex, years) : "";
   const followed = isFollowedHorse(horse);

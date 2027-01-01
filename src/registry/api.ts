@@ -3,6 +3,8 @@
  * The backend serves it from the registry-filings routes on the care-network branch.
  */
 import { ApiError, api, apiUpload } from "../api";
+import { zoneParts } from "../appTime";
+import { racingAgeYears } from "../share/racingAge";
 
 export type RegistryDestination = {
   portal?: string | null;
@@ -112,9 +114,11 @@ export function filingEmail(email: string | null | undefined): string | null {
   return match ? match[0] : null;
 }
 
-export function ageMonths(foaledYear: number | null, now = new Date()): number | null {
+export function ageMonths(foaledYear: number | null, nowYear = zoneParts().year, nowMonth = zoneParts().month): number | null {
   if (!foaledYear) return null;
-  return (now.getFullYear() - foaledYear) * 12 + now.getMonth();
+  const years = racingAgeYears(foaledYear, nowYear);
+  if (years == null) return null;
+  return years * 12 + (nowMonth - 1);
 }
 
 export function feeHref(breed: string): string {

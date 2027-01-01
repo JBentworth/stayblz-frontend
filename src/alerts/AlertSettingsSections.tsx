@@ -12,6 +12,7 @@ import {
   type AlertPrefs,
 } from "./alertContract";
 import { alertsApi } from "./alertsApi";
+import { EMAIL_UNCONFIGURED_NOTE, emailSendingConfigured } from "./emailSending";
 import "./alert-settings.css";
 
 const ZONES = ["America/Denver", "America/Los_Angeles", "America/Chicago", "America/New_York", "UTC"];
@@ -45,7 +46,8 @@ export default function AlertSettingsSections({
   const [prefs, setPrefs] = useState<AlertPrefs | null>(null);
   const [levels, setLevels] = useState<Record<string, boolean>>({});
   const [localLevels, setLocalLevels] = useState<Record<string, boolean>>({});
-  const [emailOn, setEmailOn] = useState(true);
+  const [emailOn, setEmailOn] = useState(false);
+  const [emailReady, setEmailReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const appliedDefaults = useRef(false);
   const defaultsPending = useRef(alertDefaultsPending());
@@ -56,6 +58,9 @@ export default function AlertSettingsSections({
       .prefs(controller.signal)
       .then((body) => {
         const next = body.prefs ?? DEFAULT_PREFS;
+        if (emailSendingConfigured(body as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>)) {
+          setEmailReady(true);
+        }
         if (defaultsPending.current && next.liveRacing !== true) {
           setPrefs({ ...next, liveRacing: true });
           void alertsApi.savePrefs({ liveRacing: true }).catch(() => undefined);
@@ -65,9 +70,15 @@ export default function AlertSettingsSections({
       })
       .catch(() => setPrefs(DEFAULT_PREFS));
     api
-      .get<{ preferences?: { email_enabled?: boolean } }>("/api/my-racing/preferences", { signal: controller.signal })
+      .get<{ preferences?: { email_enabled?: boolean; email_configured?: boolean; emailConfigured?: boolean } }>("/api/my-racing/preferences", { signal: controller.signal })
       .then((body) => {
+        const configured = emailSendingConfigured(body as unknown as Record<string, unknown>, body.preferences as unknown as Record<string, unknown>);
+        if (configured) setEmailReady(true);
         const stored = body.preferences?.email_enabled;
+        if (!configured) {
+          setEmailOn(false);
+          return;
+        }
         if (defaultsPending.current) {
           setEmailOn(true);
           if (stored !== true) void api.patch("/api/my-racing/preferences", { email_enabled: true }).catch(() => undefined);
@@ -75,7 +86,7 @@ export default function AlertSettingsSections({
         }
         setEmailOn(stored !== false);
       })
-      .catch(() => setEmailOn(true));
+      .catch(() => setEmailOn(false));
     return () => controller.abort();
   }, []);
 
@@ -103,6 +114,7 @@ export default function AlertSettingsSections({
   if (!features.ready && !prefs) return <p role="status">Loading alert choices…</p>;
   if (features.ready && !flags.alertSettings) return null;
   if (!prefs) return <p role="status">Loading alert choices…</p>;
+  const emailConfigured = emailReady || emailSendingConfigured(flags as unknown as Record<string, unknown>);
 
   async function savePrefs(patch: Partial<AlertPrefs>) {
     setBusy(true);
@@ -139,6 +151,7 @@ export default function AlertSettingsSections({
   }
 
   async function toggleEmail(on: boolean) {
+    if (!emailReady && !emailSendingConfigured(flags as unknown as Record<string, unknown>)) return;
     setEmailOn(on);
     try {
       await api.patch("/api/my-racing/preferences", { email_enabled: on });
@@ -210,9 +223,9 @@ export default function AlertSettingsSections({
         <div className="as-row">
           <span>
             <strong>Email</strong>
-            <small>Email sending isn't configured yet. We'll save your choice for when email alerts start.</small>
+            <small>{emailConfigured ? "Email alerts go to the address on this account." : EMAIL_UNCONFIGURED_NOTE}</small>
           </span>
-          <Toggle label="Email" on={emailOn} disabled={busy} onChange={(next) => void toggleEmail(next)} />
+          <Toggle label="Email" on={emailConfigured && emailOn} disabled={busy || !emailConfigured} onChange={(next) => void toggleEmail(next)} />
         </div>
       </section>
 

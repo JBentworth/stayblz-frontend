@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { dateLabel } from "../racing/format";
 import { formatRaceMargin } from "./resultsFormat";
+import { hasMarginValue, hasStartingPrice, resultColumnFlags } from "./resultColumns";
 import { DetailShell, DetailState, useDetail } from "./detail";
 import { cachedRaceDetail, formFav, raceDetailKey, type Country, type IndexCode, type PersonRow, type RaceCode, type RaceWhere, type Zone } from "./formfavApi";
 import { arrowRaceStep, meetingRaceNumbers, raceNavState } from "./raceCardNav";
@@ -530,27 +531,33 @@ function RaceDialogBody({
                 <p className="sd-muted">
                   {label(data.results.status)} result{data.results.revised && " (revised)"}
                 </p>
-                <div className="sd-result-table">
-                  <Table
-                    head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
-                    rows={[...data.results.placings]
-                      .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
-                      .map((p) => ({
-                        key: `${p.number}-${p.name}`,
-                        scratched: p.scratched,
-                        cells: [
-                          p.scratched ? "SCR" : (p.position ?? "—"),
-                          <SaddleTowel program={p.number} />,
-                          <>
-                            {runner(p.name, p)}
-                            <RunnerClaimTag race={form} runner={runnerPrice(p)} />
-                          </>,
-                          formatRaceMargin(p.margin) || "—",
-                          p.startingPrice != null ? `$${Number(p.startingPrice).toFixed(2)}` : "—",
-                          person("jockey", p.jockey),
-                        ],
-                      }))}
-                  />
+                <div className={`sd-result-table${resultColumnFlags(data.results.placings).margin ? " has-margin" : ""}${resultColumnFlags(data.results.placings).startingPrice ? " has-sp" : ""}`}>
+                  {(() => {
+                    const columns = resultColumnFlags(data.results.placings);
+                    const head = ["Fin", "#", "Runner", ...(columns.margin ? ["Margin"] : []), ...(columns.startingPrice ? ["SP"] : []), "Jockey"];
+                    return (
+                      <Table
+                        head={head}
+                        rows={[...data.results.placings]
+                          .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
+                          .map((p) => ({
+                            key: `${p.number}-${p.name}`,
+                            scratched: p.scratched,
+                            cells: [
+                              p.scratched ? "SCR" : (p.position ?? "—"),
+                              <SaddleTowel program={p.number} />,
+                              <>
+                                {runner(p.name, p)}
+                                <RunnerClaimTag race={form} runner={runnerPrice(p)} />
+                              </>,
+                              ...(columns.margin ? [hasMarginValue(p.margin) ? formatRaceMargin(p.margin) : "—"] : []),
+                              ...(columns.startingPrice ? [hasStartingPrice(p.startingPrice) ? `$${Number(p.startingPrice).toFixed(2)}` : "—"] : []),
+                              person("jockey", p.jockey),
+                            ],
+                          }))}
+                      />
+                    );
+                  })()}
                 </div>
               </>
             ) : (
@@ -640,7 +647,7 @@ export function PersonStatsView({
           <h3>US &amp; Canada, last 30 days</h3>
           {historyCoversSameRides ? (
             <p className="sd-muted">
-              These last-30-days counts match Stayblz history from {dateLabel(data!.history!.firstRide!, "short")} to{" "}
+              These last 30 days counts match Stayblz history from {dateLabel(data!.history!.firstRide!, "short")} to{" "}
               {lastRide ? dateLabel(lastRide, "short") : "the latest saved ride"}.
             </p>
           ) : null}
