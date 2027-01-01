@@ -495,7 +495,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
 
       {horse.mine && flags.horsePapersCard1230 ? (
         <SectionBoundary label="Papers">
-          <HorsePapersCard horseId={horse.id} horseName={horse.name} />
+          <HorsePapersCard horseId={horse.id} horseName={horse.name} registryDocuments={paperCount} />
         </SectionBoundary>
       ) : null}
 

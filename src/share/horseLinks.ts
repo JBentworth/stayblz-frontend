@@ -18,6 +18,7 @@
  * Dashboard rows use utm_campaign=dashboard_horse.
  */
 import { horseImageUrl, money, racingSexLabel } from "../components/community/api";
+import { zoneParts } from "../appTime";
 import { SHARE_ORIGIN, type ShareNetwork } from "./links";
 import { earningsLabel, parseCareerStats, parseHorsePhoto, parseStatsWindow, type HorseCareerStats, type HorsePhoto, type StatsWindow } from "./horseHistory";
 import { decodeHorseShareId, horseSharePagePath, isHorseShareId, parseRaceHorseShareId } from "./horseShareId";
@@ -150,7 +151,7 @@ export function horseInitials(name: string): string {
 
 function ageLabel(year: number | null | undefined): string {
   if (!year || year < 1900) return "";
-  const years = Math.max(0, new Date().getFullYear() - year);
+  const years = Math.max(0, zoneParts().year - year);
   return years === 1 ? "1 yr" : `${years} yrs`;
 }
 
@@ -417,7 +418,7 @@ export function parseHorseSharePayload(id: string, body: unknown): HorseSharePre
   const photo = parseHorsePhoto(horse.photo ?? root.photo) || parseHorsePhoto({ url: text(horse.photoUrl) || (text(horse.coverImageId) ? horseImageUrl(text(horse.coverImageId)) : "") });
   const years = num(horse.foaledYear);
   const sexRaw = text(horse.sex);
-  const age = text(horse.age) || ageLabel(years);
+  const age = ageLabel(years) || text(horse.age);
   const sex = text(horse.sexLabel) || (sexRaw ? racingSexLabel(sexRaw, years ? new Date().getFullYear() - years : null) : "");
   const fallback = isHorseProfilePath(profile)
     ? profile

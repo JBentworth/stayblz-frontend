@@ -3,6 +3,7 @@ import { currentTrainerName, reconcileFamilySummary, resolveStoredCareerRecord }
 import type { HorseSharePreview } from "../share/horseLinks";
 import { resolvePedigreeHrefs, type PedigreeHrefs } from "../share/pedigreeLinks";
 import { PedigreeFactValue } from "../horses/HorsePedigreeLine";
+import { racingAgeFromFoaled } from "../share/racingAge";
 
 function dash(value: string | number | null | undefined) {
   if (value == null || value === "") return "Not on file";
@@ -183,7 +184,7 @@ export default function HorseProfileFacts({
         <Fact label="Sex" value={dash(profile.sex)} />
         <Fact label="Color" value={dash(profile.color)} />
         <Fact label="Foaled" value={dash(profile.foaled)} />
-        <Fact label="Age" value={dash(profile.age)} />
+        <Fact label="Age" value={dash(racingAgeFromFoaled(profile.foaled) ?? profile.age)} />
         <Fact label="Bred" value={dash([profile.stateBred, profile.country].filter(Boolean).join(", "))} />
         <Fact label="Breeder" value={dash(profile.breeder)} />
         <Fact label="Owner" value={dash(profile.owner)} />
