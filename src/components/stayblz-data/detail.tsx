@@ -55,6 +55,7 @@ export function DetailShell({
   children,
   toolbar,
   barRef,
+  className,
 }: {
   label: string;
   onClose: () => void;
@@ -63,9 +64,11 @@ export function DetailShell({
   toolbar?: ReactNode;
   /** SB-089: the sticky close bar, so the race dialog can find its own (portalled) modal to scroll it. */
   barRef?: RefObject<HTMLDivElement>;
+  /** Extra class on the dialog, e.g. the race sheet's phone layout. */
+  className?: string;
 }) {
   return (
-    <Modal label={label} onClose={onClose} className="sd-modal gx-layer hp-modal">
+    <Modal label={label} onClose={onClose} className={`sd-modal gx-layer hp-modal${className ? ` ${className}` : ""}`}>
       <div ref={barRef} className={toolbar ? "modal-close-bar has-toolbar" : "modal-close-bar"}>
         {toolbar}
         <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
