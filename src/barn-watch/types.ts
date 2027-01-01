@@ -91,6 +91,10 @@ export type CameraTraining = {
 };
 
 export type MonitorMode = "watch" | "foaling" | "security" | "vet_alert";
+export type CameraModeState =
+  | { status: "loading" }
+  | { status: "ready"; mode: MonitorMode }
+  | { status: "error"; message: string };
 export type MonitorSensitivity = "low" | "med" | "high";
 
 export type MonitorWindow = {

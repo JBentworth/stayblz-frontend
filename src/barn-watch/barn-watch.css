@@ -200,6 +200,12 @@
   color: var(--gx-text);
 }
 
+.bw-btn:disabled,
+.bw-btn-quiet:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (pointer: coarse) {
   .bw-btn,
   .bw-btn-quiet {
@@ -749,7 +755,12 @@
 .bw-tile-tools {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.bw-tile-tools .bw-btn-quiet {
+  white-space: nowrap;
 }
 
 .bw-gear {
@@ -788,6 +799,14 @@
 .bw-mode.is-vet_alert {
   background: var(--gx-danger);
   color: var(--gx-accent-ink);
+}
+
+.bw-mode.is-loading {
+  color: var(--gx-muted);
+}
+
+.bw-mode.is-error {
+  color: var(--gx-danger);
 }
 
 .bw-settings {

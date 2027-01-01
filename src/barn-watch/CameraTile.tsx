@@ -4,7 +4,7 @@ import CameraPlayer from "./CameraPlayer";
 import { cameraBadge, modeLabel } from "./parse";
 import { snapshotPath } from "./playback";
 import { SNAPSHOT_REFRESH_MS } from "./grid";
-import type { BarnCamera, MonitorMode } from "./types";
+import type { BarnCamera, CameraModeState } from "./types";
 
 export default function CameraTile({
   barnId,
@@ -12,11 +12,12 @@ export default function CameraTile({
   thumbnails,
   alarm,
   canStream,
-  mode,
+  modeState,
   canManage,
   onOpen,
   onSettings,
   onHistory,
+  onRetryMode,
   onVisibleChange,
 }: {
   barnId: string;
@@ -24,11 +25,12 @@ export default function CameraTile({
   thumbnails: boolean;
   alarm: boolean;
   canStream: boolean;
-  mode: MonitorMode;
+  modeState: CameraModeState;
   canManage: boolean;
   onOpen: () => void;
   onSettings: () => void;
   onHistory: () => void;
+  onRetryMode: () => void;
   onVisibleChange: (cameraId: string, visible: boolean) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -105,11 +107,24 @@ export default function CameraTile({
         </div>
         <div className="bw-tile-meta">
           <span>{camera.name}</span>
-          <span className={`bw-mode is-${mode}`}>{modeLabel(mode)}</span>
+          {modeState.status === "ready" ? (
+            <span className={`bw-mode is-${modeState.mode}`}>{modeLabel(modeState.mode)}</span>
+          ) : modeState.status === "error" ? (
+            <span className="bw-mode is-error">Couldn't load</span>
+          ) : (
+            <span className="bw-mode is-loading" role="status">
+              Loading…
+            </span>
+          )}
           <span className={`bw-badge ${badge === "LIVE" ? "is-live" : badge === "TEST FEED" ? "is-test" : "is-offline"}`}>{badge}</span>
         </div>
       </button>
       <div className="bw-tile-tools">
+        {modeState.status === "error" ? (
+          <button type="button" className="bw-btn-quiet" onClick={onRetryMode}>
+            Try again
+          </button>
+        ) : null}
         <button type="button" className="bw-btn-quiet" onClick={onHistory}>
           History
         </button>

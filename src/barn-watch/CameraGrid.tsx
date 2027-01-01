@@ -10,27 +10,29 @@ import {
   pageSlice,
   preferThumbnails,
 } from "./grid";
-import type { BarnCamera, GridLayout, MonitorMode } from "./types";
+import type { BarnCamera, CameraModeState, GridLayout } from "./types";
 
 export default function CameraGrid({
   barnId,
   cameras,
   alarmIds,
-  modes,
+  modeStates,
   canManage,
   onOpen,
   onSettings,
   onHistory,
+  onRetryMode,
   paused = false,
 }: {
   barnId: string;
   cameras: BarnCamera[];
   alarmIds: Set<string>;
-  modes: Record<string, MonitorMode>;
+  modeStates: Record<string, CameraModeState>;
   canManage: boolean;
   onOpen: (cameraId: string) => void;
   onSettings: (cameraId: string) => void;
   onHistory: (cameraId: string) => void;
+  onRetryMode: (cameraId: string) => void;
   paused?: boolean;
 }) {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
@@ -105,11 +107,12 @@ export default function CameraGrid({
             thumbnails={thumbnails}
             alarm={alarmIds.has(camera.id)}
             canStream={liveIds.includes(camera.id)}
-            mode={modes[camera.id] ?? "watch"}
+            modeState={modeStates[camera.id] ?? { status: "loading" }}
             canManage={canManage}
             onOpen={() => onOpen(camera.id)}
             onSettings={() => onSettings(camera.id)}
             onHistory={() => onHistory(camera.id)}
+            onRetryMode={() => onRetryMode(camera.id)}
             onVisibleChange={onVisibleChange}
           />
         ))}
