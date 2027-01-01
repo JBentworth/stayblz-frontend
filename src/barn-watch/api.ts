@@ -33,6 +33,9 @@ import type {
   PairingCode,
   WatchDevice,
   WatchOnCall,
+  MareWatch,
+  FoalingPickerMare,
+  MareSigns,
 } from "./types";
 
 function barnHeaders(barnId: string) {
@@ -256,6 +259,57 @@ export async function addDiscoveredCamera(
   input: { name: string; mode: MonitorMode; password?: string },
 ): Promise<void> {
   await api.post(`/api/barns/${encodeURIComponent(barnId)}/discovered-cameras/${encodeURIComponent(cameraId)}/add`, input, {
+    headers: barnHeaders(barnId),
+  });
+}
+
+export async function getWatchFoaling(barnId: string, signal?: AbortSignal): Promise<{ mares: MareWatch[]; cameras: { id: string; name: string; mode: string; mare: MareWatch | null }[] }> {
+  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-foaling`, {
+    signal,
+    headers: barnHeaders(barnId),
+    cache: "no-store",
+  });
+  const bag = body && typeof body === "object" ? (body as { mares?: MareWatch[]; cameras?: { id: string; name: string; mode: string; mare: MareWatch | null }[] }) : {};
+  return { mares: Array.isArray(bag.mares) ? bag.mares : [], cameras: Array.isArray(bag.cameras) ? bag.cameras : [] };
+}
+
+export async function listFoalingPicker(barnId: string, signal?: AbortSignal): Promise<FoalingPickerMare[]> {
+  const body = await api.get<{ mares?: FoalingPickerMare[] }>(`/api/barns/${encodeURIComponent(barnId)}/watch-mares/picker`, {
+    signal,
+    headers: barnHeaders(barnId),
+    cache: "no-store",
+  });
+  return Array.isArray(body.mares) ? body.mares : [];
+}
+
+export async function assignCameraMare(
+  barnId: string,
+  cameraId: string,
+  input: { memberHorseId?: string | null; pregnancyId?: string | null; mareName?: string; stallionName?: string; coverDate?: string; dueDate?: string; clear?: boolean },
+): Promise<MareWatch | null> {
+  const body = await api.put<{ mare: MareWatch | null }>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/mare`,
+    input,
+    { headers: barnHeaders(barnId) },
+  );
+  return body.mare ?? null;
+}
+
+export async function logFoalSigns(barnId: string, cameraId: string, signs: MareSigns): Promise<MareWatch | null> {
+  const body = await api.post<{ mare: MareWatch | null }>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/foal-signs`,
+    signs,
+    { headers: barnHeaders(barnId) },
+  );
+  return body.mare ?? null;
+}
+
+export async function markCameraFoaled(
+  barnId: string,
+  cameraId: string,
+  input: { foaledAt?: string; foalSex?: string; foalColor?: string; notes?: string; keepPostFoalingWatch?: boolean; leaveFoalingMode?: boolean },
+): Promise<{ mare: MareWatch | null; promptLeaveFoalingMode?: boolean }> {
+  return api.post(`/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/foaled`, input, {
     headers: barnHeaders(barnId),
   });
 }

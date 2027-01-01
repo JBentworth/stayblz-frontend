@@ -10,7 +10,7 @@ import {
   pageSlice,
   preferThumbnails,
 } from "./grid";
-import type { BarnCamera, GridLayout, MonitorMode } from "./types";
+import type { BarnCamera, GridLayout, MareWatch, MonitorMode } from "./types";
 
 export default function CameraGrid({
   barnId,
@@ -22,6 +22,9 @@ export default function CameraGrid({
   onSettings,
   onHistory,
   paused = false,
+  mares = {},
+  foalingListEmpty = false,
+  onAssign,
 }: {
   barnId: string;
   cameras: BarnCamera[];
@@ -32,6 +35,9 @@ export default function CameraGrid({
   onSettings: (cameraId: string) => void;
   onHistory: (cameraId: string) => void;
   paused?: boolean;
+  mares?: Record<string, MareWatch | null>;
+  foalingListEmpty?: boolean;
+  onAssign?: (cameraId: string) => void;
 }) {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
   const [layout, setLayout] = useState<GridLayout>(() => defaultGridLayout(typeof window === "undefined" ? 1280 : window.innerWidth));
@@ -111,6 +117,9 @@ export default function CameraGrid({
             onSettings={() => onSettings(camera.id)}
             onHistory={() => onHistory(camera.id)}
             onVisibleChange={onVisibleChange}
+            mare={mares[camera.id] ?? null}
+            foalingListEmpty={foalingListEmpty}
+            onAssign={onAssign ? () => onAssign(camera.id) : undefined}
           />
         ))}
       </div>

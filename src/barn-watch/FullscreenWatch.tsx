@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import CameraPlayer from "./CameraPlayer";
 import WatchSheet from "./WatchSheet";
-import type { BarnCamera } from "./types";
+import FoalingBar from "./FoalingBar";
+import type { BarnCamera, MareWatch } from "./types";
 
 export default function FullscreenWatch({
   barnId,
@@ -11,6 +12,12 @@ export default function FullscreenWatch({
   onChange,
   canManage,
   onSettings,
+  mare = null,
+  mode = "watch",
+  foalingListEmpty = false,
+  onAssign,
+  onLogSign,
+  onMarkFoaled,
 }: {
   barnId: string;
   cameras: BarnCamera[];
@@ -19,6 +26,12 @@ export default function FullscreenWatch({
   onChange: (cameraId: string) => void;
   canManage: boolean;
   onSettings: () => void;
+  mare?: MareWatch | null;
+  mode?: string;
+  foalingListEmpty?: boolean;
+  onAssign?: () => void;
+  onLogSign?: () => void;
+  onMarkFoaled?: () => void;
 }) {
   const index = Math.max(0, cameras.findIndex((camera) => camera.id === cameraId));
   const camera = cameras[index] ?? cameras[0];
@@ -79,6 +92,16 @@ export default function FullscreenWatch({
         }}
       >
         <CameraPlayer key={`${barnId}:${camera.id}:main`} barnId={barnId} camera={camera} quality="main" hideTitle />
+        <FoalingBar
+          mare={mare}
+          cameraName={camera.name}
+          mode={mode}
+          foalingListEmpty={foalingListEmpty}
+          canManage={canManage}
+          onAssign={onAssign}
+          onLogSign={onLogSign}
+          onMarkFoaled={onMarkFoaled}
+        />
       </div>
     </WatchSheet>
   );

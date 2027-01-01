@@ -2,18 +2,31 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api";
 import { listWatchEvents, sendWatchFeedback } from "./api";
 import WatchSheet from "./WatchSheet";
-import type { BarnCamera, WatchEvent, WatchFeedback } from "./types";
+import FoalingBar from "./FoalingBar";
+import type { BarnCamera, MareWatch, WatchEvent, WatchFeedback } from "./types";
 
 export default function AlertHistory({
   barnId,
   camera,
   canTrain,
   onClose,
+  mare = null,
+  mode = "watch",
+  foalingListEmpty = false,
+  onAssign,
+  onLogSign,
+  onMarkFoaled,
 }: {
   barnId: string;
   camera: BarnCamera;
   canTrain: boolean;
   onClose: () => void;
+  mare?: MareWatch | null;
+  mode?: string;
+  foalingListEmpty?: boolean;
+  onAssign?: () => void;
+  onLogSign?: () => void;
+  onMarkFoaled?: () => void;
 }) {
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const [error, setError] = useState("");
@@ -42,6 +55,16 @@ export default function AlertHistory({
 
   return (
     <WatchSheet kicker="Barn Watch" title={`Alert history · ${camera.name}`} onClose={onClose} testId="barn-watch-history">
+      <FoalingBar
+        mare={mare}
+        cameraName={camera.name}
+        mode={mode}
+        foalingListEmpty={foalingListEmpty}
+        canManage={canTrain}
+        onAssign={onAssign}
+        onLogSign={onLogSign}
+        onMarkFoaled={onMarkFoaled}
+      />
       <p className="bw-muted">Your feedback trains this camera.</p>
       {error ? (
         <p className="bw-error-text" role="alert">
