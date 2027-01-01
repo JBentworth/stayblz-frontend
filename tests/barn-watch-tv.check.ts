@@ -169,6 +169,12 @@ test("mute preference is remembered", () => {
   assert.equal(readMutedPreference(storage), false);
 });
 
+test("pairing claim secrets are not written to localStorage helpers", async () => {
+  const storage = await import("../src/barn-watch/tv/storage.ts");
+  assert.equal("writeStoredPairing" in storage, false);
+  assert.equal("readStoredPairing" in storage, false);
+});
+
 test("TV dashboard is read-only and has no acknowledge controls", () => {
   assert.deepEqual([...tvDashboardActions()], ["unlock-sound", "mute", "fullscreen"]);
   assert.equal(tvHasAcknowledgeControl(["Mute alarm", "Full screen", TV_ACK_COPY]), false);

@@ -1,6 +1,7 @@
-import type { TvStoredPairing, TvStoredSession } from "./types";
+import type { TvStoredSession } from "./types";
 
 export const TV_SESSION_KEY = "stayblz.barnWatchTv.session";
+/** Leftover key from an earlier draft. Pairing secrets stay in memory only. */
 export const TV_PAIRING_KEY = "stayblz.barnWatchTv.pairing";
 
 function readJson(key: string): unknown {
@@ -49,24 +50,7 @@ export function clearStoredSession() {
   remove(TV_SESSION_KEY);
 }
 
-export function readStoredPairing(): TvStoredPairing | null {
-  const bag = readJson(TV_PAIRING_KEY);
-  if (!bag || typeof bag !== "object") return null;
-  const row = bag as Record<string, unknown>;
-  if (typeof row.pairingId !== "string" || typeof row.claimSecret !== "string") return null;
-  return {
-    pairingId: row.pairingId,
-    claimSecret: row.claimSecret,
-    displayCode: typeof row.displayCode === "string" ? row.displayCode : "",
-    expiresAt: typeof row.expiresAt === "string" ? row.expiresAt : "",
-    interval: typeof row.interval === "number" ? row.interval : 3,
-  };
-}
-
-export function writeStoredPairing(pairing: TvStoredPairing) {
-  writeJson(TV_PAIRING_KEY, pairing);
-}
-
+/** Drop any previously saved pairing secret. The claim secret is never written to storage. */
 export function clearStoredPairing() {
   remove(TV_PAIRING_KEY);
 }

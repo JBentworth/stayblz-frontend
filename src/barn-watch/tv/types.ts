@@ -97,10 +97,3 @@ export type TvStoredSession = {
   expiresAt: string;
 };
 
-export type TvStoredPairing = {
-  pairingId: string;
-  claimSecret: string;
-  displayCode: string;
-  expiresAt: string;
-  interval: number;
-};

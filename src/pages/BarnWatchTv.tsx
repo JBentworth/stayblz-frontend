@@ -21,9 +21,7 @@ import { alarmAudioUnlocked, playAlarmBurst, unlockAlarmAudio } from "../barn-wa
 import {
   clearStoredPairing,
   clearStoredSession,
-  readStoredPairing,
   readStoredSession,
-  writeStoredPairing,
   writeStoredSession,
 } from "../barn-watch/tv/storage";
 import type { TvCamera, TvSnapshot } from "../barn-watch/tv/types";
@@ -141,13 +139,6 @@ export default function BarnWatchTv() {
     clearStoredPairing();
     try {
       const created = await createTvPairing();
-      writeStoredPairing({
-        pairingId: created.pairingId,
-        claimSecret: created.claimSecret,
-        displayCode: created.displayCode,
-        expiresAt: created.expiresAt,
-        interval: created.interval,
-      });
       dispatch({ type: "created", pairing: created });
     } catch (caught) {
       if (caught instanceof ApiError && (caught.status === 404 || caught.code === "route_not_found")) {
@@ -214,21 +205,7 @@ export default function BarnWatchTv() {
         if (ok) return;
         if (snapshotRef.current) return;
       }
-      const pending = readStoredPairing();
-      if (pending && Date.parse(pending.expiresAt) > Date.now()) {
-        dispatch({
-          type: "created",
-          pairing: {
-            pairingId: pending.pairingId,
-            code: pending.displayCode.replace("-", ""),
-            displayCode: pending.displayCode,
-            claimSecret: pending.claimSecret,
-            expiresAt: pending.expiresAt,
-            interval: pending.interval,
-          },
-        });
-        return;
-      }
+      clearStoredPairing();
       await beginPairing();
     };
     void boot();
