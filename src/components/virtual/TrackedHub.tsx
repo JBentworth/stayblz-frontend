@@ -134,7 +134,7 @@ function HorseFacts({ h }: { h: VirtualListHorse }) {
     return (
       <>
         <p className="vs-hub-meta">{[horseBreedLabel(h.breed, h.formfav?.code), h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</p>
-        {h.race ? (
+        {h.race && h.race.starts > 0 ? (
           <p className="vs-hub-stats">
             Last 30 days: {h.race.starts} start{h.race.starts === 1 ? "" : "s"} · {h.race.wins} win{h.race.wins === 1 ? "" : "s"} · {h.race.places} top 3
           </p>

@@ -11,7 +11,8 @@ import { useFeatures } from "../../features/flags";
 import AlertSettingsSections from "../../alerts/AlertSettingsSections";
 import { alertsApi } from "../../alerts/alertsApi";
 import { AlertHost, useTvAlertToggle } from "../../tv/tvAlerts";
-import PreferencesPanel from "../../components/my-racing/PreferencesPanel";
+import GrowthAlertRows from "../../notifications/GrowthAlertRows";
+import SmsAlertHint from "../../notifications/SmsAlertHint";
 import "../../notifications/notifications.css";
 import "../../alerts/alert-settings.css";
 import AccountHeader from "./AccountNav";
@@ -96,7 +97,11 @@ export default function AccountNotifications() {
         )}
         {!settings && !n.loadError && <p role="status">Loading your settings…</p>}
         <AlertSettingsSections onNotice={setNotice} onError={setError} />
-        <PreferencesPanel />
+        <SmsAlertHint />
+        <section className="panel account-profile acct-section" aria-labelledby="nt-growth">
+          <h2 id="nt-growth">Follow prompts and racing week</h2>
+          <GrowthAlertRows />
+        </section>
         {settings && (
           <>
             <section className="panel account-profile acct-section" aria-labelledby="nt-main">
@@ -276,17 +281,19 @@ export default function AccountNotifications() {
               </fieldset>
             </section>
 
-            <CategorySettings
-              categories={withGrowthCategories(n.categories).map((category) => {
-                const fromServer = n.categories.some((item) => item.key === category.key);
-                return !fromServer && picked[category.key] ? { ...category, level: picked[category.key] } : category;
-              })}
-              disabled={busy}
-              onChange={(key, level) => {
-                setPicked((current) => ({ ...current, [key]: level }));
-                void save({ categories: { [key]: level } });
-              }}
-            />
+            {!flags.alertSettings && (
+              <CategorySettings
+                categories={withGrowthCategories(n.categories).map((category) => {
+                  const fromServer = n.categories.some((item) => item.key === category.key);
+                  return !fromServer && picked[category.key] ? { ...category, level: picked[category.key] } : category;
+                })}
+                disabled={busy}
+                onChange={(key, level) => {
+                  setPicked((current) => ({ ...current, [key]: level }));
+                  void save({ categories: { [key]: level } });
+                }}
+              />
+            )}
 
             {!isInstalledApp() && (
               <section className="panel account-profile acct-section" aria-labelledby="nt-app">

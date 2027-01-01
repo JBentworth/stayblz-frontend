@@ -18,6 +18,7 @@ import AddToVirtualButton from "../virtual/AddToVirtualButton";
 import { OlderHorseDialog, OlderHorses, OlderPeople } from "./OlderResults";
 import type { OlderHorse } from "./formfavApi";
 import HorsePedigreeLine from "../../horses/HorsePedigreeLine";
+import { formatPersonName } from "../../share/personName";
 
 /**
  * Stayblz Data → Horses and Stats: A–Z lists, 20 per scroll, built on our server from FormFav's US/Canada race cards
@@ -379,7 +380,9 @@ function HorseCard({ horse, onOpen }: { horse: HorseRow; onOpen: () => void }) {
       <strong className="sd-title">{horse.name}</strong>
       <HorsePedigreeLine horse={horse} />
       <span className="sd-facts">
-        Last 30 days: {horse.starts} {horse.starts === 1 ? "start" : "starts"} · {horse.wins} {horse.wins === 1 ? "win" : "wins"} · {horse.places} top 3
+        {horse.starts > 0
+          ? `Last 30 days: ${horse.starts} ${horse.starts === 1 ? "start" : "starts"} · ${horse.wins} ${horse.wins === 1 ? "win" : "wins"} · ${horse.places} top 3`
+          : "No runs in the last 30 days"}
       </span>
       {last && (
         <span className="sd-facts">
@@ -494,7 +497,7 @@ function PersonCard({ person, onOpen }: { person: PersonRow; onOpen: () => void 
   return (
     <button type="button" className="sd-card gx-glass sd-ff-row" onClick={onOpen}>
       <span className="sd-track">{person.kind}</span>
-      <strong className="sd-title">{person.name}</strong>
+      <strong className="sd-title">{formatPersonName(person.name)}</strong>
       <span className="sd-facts">
         Last 30 days: {n(person.rides)} {person.kind === "jockey" ? (person.rides === 1 ? "ride" : "rides") : person.rides === 1 ? "runner" : "runners"} · {n(person.wins)}{" "}
         {person.wins === 1 ? "win" : "wins"} · {pct(person.winRate)} win
