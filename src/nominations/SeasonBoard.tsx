@@ -4,6 +4,7 @@ import { community } from "../components/community/api";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, type HubSeason, type HubSeasonStake } from "./api";
 import { dayLabel, moneyCents } from "./format";
+import { displayHorseName } from "./horseName";
 import StakeResults from "./StakeResults";
 import StakeWindowToggle from "./StakeWindowToggle";
 import { inStakeWindow, latePayBadge, ranLabel, raceHasRun, readStakeWindow, type StakeWindow } from "./stakeWindow";
@@ -25,7 +26,7 @@ function Reminder({ userId, raceId }: { userId: string; raceId: string }) {
     if (horses) return;
     try {
       const body = await community.personHorses(userId);
-      const rows = (body.horses ?? []).map((horse) => ({ id: horse.id, name: horse.name })).filter((horse) => horse.id);
+      const rows = (body.horses ?? []).map((horse) => ({ id: horse.id, name: displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear, color: horse.color, sex: horse.sex }) })).filter((horse) => horse.id);
       setHorses(rows);
       setHorseId(rows[0]?.id ?? "");
     } catch (reason) {

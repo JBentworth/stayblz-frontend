@@ -115,7 +115,7 @@ export function visibleMyHorses(
   return horses.filter((horse) => {
     if (!matchesMyHorseFilter(horse, filter)) return false;
     if (!q) return true;
-    return horse.name.toLowerCase().includes(q);
+    return [horse.name, horse.sire, horse.dam, horse.color, horse.sex].some((value) => (value ?? "").toLowerCase().includes(q));
   });
 }
 

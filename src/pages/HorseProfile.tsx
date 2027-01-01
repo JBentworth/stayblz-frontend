@@ -39,6 +39,7 @@ import AuctionHistory from "../components/auction/AuctionHistory";
 import SaleCatalogSection from "../components/auction/SaleCatalogSection";
 import HorseNominations from "../nominations/HorseNominations";
 import { displayBreed } from "../displayBreed";
+import { displayHorseName } from "../nominations/horseName";
 import AboutTheSire from "../components/horses/AboutTheSire";
 import RaceYearStrip from "../nominations/RaceYearStrip";
 import SuggestedRaces from "../nominations/SuggestedRaces";
@@ -380,7 +381,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
             </div>
           )}
           <div className="cm-horse-title">
-            <h1>{horse.name}</h1>
+            <h1>{displayHorseName(horse.name, { sire: horse.sire, dam: horse.dam, foalYear: horse.foaledYear, color: horse.color, sex: horse.sex })}</h1>
             <button type="button" className="cm-icon-btn" aria-label={`Share ${horse.name}`} onClick={() => setSharing(true)}>
               <Icon.Share />
             </button>

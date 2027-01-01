@@ -6,6 +6,7 @@ import { useLoad } from "../useLoad";
 import ClientDialog from "./ClientDialog";
 import { horsesOnClientPage, invoicesNeedLines } from "./invoiceClient";
 import { useStableBilling } from "./stableBillingApi";
+import { displayHorseName } from "../../../nominations/horseName";
 import { useFeatures } from "../../../features/flags";
 import { ApiError } from "../../../api";
 import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
@@ -184,7 +185,7 @@ export default function ClientDetail({ id }: { id: string }) {
                 {clientHorses.map((h) => (
                   <li key={h.horseId}>
                     <span className="bl-list-main">
-                      <strong>{h.name}</strong>
+                      <strong>{displayHorseName(h.name)}</strong>
                     </span>
                     <span className="bl-amount">{h.shareBps != null ? `${percent(h.shareBps)} share` : "Billed on an invoice"}</span>
                   </li>

@@ -782,7 +782,7 @@ function Reminders({ horses }: { horses: HorseCardModel[] }) {
               aria-pressed={ui.scope === horse.id}
               onClick={() => setUi((current) => ({ ...current, scope: horse.id }))}
             >
-              {horse.name}
+              {displayHorseName(horse.name, horse)}
             </button>
           ))}
         </div>

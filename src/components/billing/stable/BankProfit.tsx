@@ -9,6 +9,7 @@ import { api, apiRaw } from "../../../api";
 import { useWorkspace } from "../../../workspace";
 import GlassSelect from "../../stallions/GlassSelect";
 import "./bank.css";
+import { displayHorseName } from "../../../nominations/horseName";
 
 type Category = { id: string; label: string; kind: "income" | "expense" };
 type Account = { id: string; item_id: string; name: string; mask: string; subtype: string; current_cents: number | null; available_cents: number | null };
@@ -342,7 +343,7 @@ export default function BankProfit() {
         <h3>Profit per horse</h3>
         {(profit?.horses.length ?? 0) === 0 ? <p>No horse is tagged in this range yet.</p> : (
           <ul className="bn-break">
-            {profit?.horses.map((horse) => <li key={horse.id}><span>{horse.name}</span><span>{money(horse.netCents)}</span></li>)}
+            {profit?.horses.map((horse) => <li key={horse.id}><span>{displayHorseName(horse.name)}</span><span>{money(horse.netCents)}</span></li>)}
           </ul>
         )}
         <button

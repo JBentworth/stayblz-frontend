@@ -11,6 +11,7 @@ import ClientDialog from "./ClientDialog";
 import InviteClientModal from "./InviteClientModal";
 import { inviteWhen, memberChatId, memberProfilePath } from "./clientStayblz";
 import { useStableBilling, type Client, type HorseOwners, type StayblzInvite } from "./stableBillingApi";
+import { displayHorseName } from "../../../nominations/horseName";
 import QuickbooksImportLink from "./QuickbooksImportLink";
 
 /** Clients (owners you bill), what each owes, and who owns what share of each horse. */
@@ -190,7 +191,7 @@ export default function StableClients() {
             {horses.data.map((h) => (
               <li key={h.id}>
                 <span className="bl-list-main">
-                  <strong>{h.name}</strong>
+                  <strong>{displayHorseName(h.name)}</strong>
                   <small>{h.owners.length ? h.owners.map((o) => `${o.name} ${percent(o.shareBps)}`).join(" · ") : "No owners yet: its charges wait"}</small>
                 </span>
                 <span className={`bl-pill ${h.billedBps === 10000 ? "is-ok" : h.billedBps ? "is-warn" : "is-danger"}`}>{percent(h.billedBps)} billed</span>
@@ -245,8 +246,8 @@ function OwnersDialog({ horse, clients, onClose, onSaved }: { horse: HorseOwners
   const bps = rows.map((r) => Math.round(Number(r.share) * 100));
   const total = bps.reduce((n, b) => n + (Number.isFinite(b) ? b : 0), 0);
   return (
-    <Modal label={`Owners of ${horse.name}`} onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
-      <DialogHead kicker="OWNERSHIP" title={`Who owns ${horse.name}`} onClose={busy ? undefined : onClose} />
+    <Modal label={`Owners of ${displayHorseName(horse.name)}`} onClose={busy ? () => undefined : onClose} className="modal-wide gx-layer bl-dialog">
+      <DialogHead kicker="OWNERSHIP" title={`Who owns ${displayHorseName(horse.name)}`} onClose={busy ? undefined : onClose} />
       <form
         className="dlg bl-form"
         onSubmit={async (e) => {
@@ -382,7 +383,7 @@ function SplitRulesCard({ clients, horses }: { clients: Client[]; horses: HorseO
       <label className="bl-field">
         Horse
         <select value={horseId} onChange={(e) => setHorseId(e.target.value)}>
-          {horses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name}</option>)}
+          {horses.map((horse) => <option key={horse.id} value={horse.id}>{displayHorseName(horse.name)}</option>)}
         </select>
       </label>
       <label className="bl-field">

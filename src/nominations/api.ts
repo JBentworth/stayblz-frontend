@@ -595,7 +595,10 @@ function eligibleHorsesOf(raw: Record<string, unknown>): ScheduleHorse[] {
       id,
       name: displayHorseName(str(row.name) || str(pick(row, ["horseName", "horse_name"])), {
         damName: str(pick(row, ["damName", "dam_name", "dam"])),
+        sire: str(pick(row, ["sire", "sireName", "sire_name"])),
         foalYear: num(pick(row, ["foalYear", "foal_year"])),
+        color: str(pick(row, ["color"])),
+        sex: str(pick(row, ["sex"])),
         expectedFoal: row.expectedFoal === true || row.expected_foal === true,
       }),
       sire: str(pick(row, ["sire", "sireName", "sire_name"])),
@@ -701,7 +704,7 @@ function horseMark(value: unknown): HorseOnDeadline | null {
   const damName = str(pick(raw, ["damName", "dam_name", "dam"]));
   return {
     id,
-    name: displayHorseName(name, { damName, foalYear, expectedFoal }),
+    name: displayHorseName(name, { damName, sire: str(pick(raw, ["sire", "sireName", "sire_name"])), foalYear, expectedFoal, color: str(pick(raw, ["color"])), sex: str(pick(raw, ["sex"])) }),
     status: mark,
     expectedFoal,
     damName,

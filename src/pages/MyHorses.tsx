@@ -22,6 +22,7 @@ import {
 } from "../components/community/api";
 import { useFeatures } from "../features/flags";
 import { displayBreed } from "../displayBreed";
+import { displayHorseName } from "../nominations/horseName";
 import { care, PROVIDER_LABEL, ACCESS_LABEL } from "../care/api";
 import HorsePedigreeLine from "../horses/HorsePedigreeLine";
 import OwnerHandoffs from "../handoff/OwnerHandoffs";
@@ -249,7 +250,7 @@ export default function MyHorses() {
     .filter((h) => {
       const text = query.trim().toLowerCase();
       if (!text) return true;
-      return [h.name, h.sire, h.dam, h.trainer].some((value) => (value ?? "").toLowerCase().includes(text));
+      return [h.name, displayHorseName(h.name, { sire: h.sire, dam: h.dam, foalYear: h.foaledYear, color: h.color, sex: h.sex }), h.sire, h.dam, h.trainer, h.color, h.sex].some((value) => (value ?? "").toLowerCase().includes(text));
     })
     .slice()
     .sort((a, b) => {

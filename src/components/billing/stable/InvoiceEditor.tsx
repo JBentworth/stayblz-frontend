@@ -16,6 +16,7 @@ import SmsNotice, { SmsPayLink, smsBlock } from "./SmsNotice";
 import { usePaidFeature } from "../PaidFeature";
 import NoteDraft, { clearNoteDraft } from "../../../ai/NoteDraft";
 import { draftSendConfirmMessage } from "./invoiceEdit";
+import { displayHorseName } from "../../../nominations/horseName";
 
 type Row = { key: string; category: string; description: string; quantity: string; price: string; taxable: boolean; horseId: string; serviceOn: string; shareBps: number | null; chargeId: string | null };
 type Form = { clientId: string; dueOn: string; memo: string; taxRate: string; allowCard: boolean; allowBank: boolean; rows: Row[] };
@@ -338,7 +339,7 @@ export default function InvoiceEditor({ invoice, onSaved }: { invoice?: Invoice;
                     emptyLabel="No horses match"
                     options={pickerHorses.map((h) => ({
                       id: h.id,
-                      label: h.name,
+                      label: displayHorseName(h.name),
                       group: horsePickerGroup(h, form.clientId, billedIds),
                     }))}
                     onChange={(horseId) => setRow(r.key, { horseId })}
