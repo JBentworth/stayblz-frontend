@@ -35,18 +35,20 @@ const Arrow = () => (<svg {...I} width={14} height={14}><path d="M7 17 17 7M8 7h
 
 /** "part_owner" → "Part owner" for the preview card. */
 const pretty = (v: string) => (v ? v.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : "");
+const textOf = (value: unknown) => (typeof value === "string" ? value : "");
+const rolesOf = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 
 export default function Profile() {
   const { user, acceptUser } = useAuth();
   const p = user?.profile;
-  const [firstName, setFirstName] = useState(p?.firstName ?? "");
-  const [lastName, setLastName] = useState(p?.lastName ?? "");
-  const [country, setCountry] = useState(p?.country ?? "");
-  const [city, setCity] = useState(p?.city ?? "");
-  const [racingRole, setRacingRole] = useState(p?.racingRole ?? "");
-  const [communityRoles, setCommunityRoles] = useState<string[]>(p?.communityRoles ?? []);
-  const [organisation, setOrganisation] = useState(p?.organisation ?? "");
-  const [bio, setBio] = useState(p?.bio ?? "");
+  const [firstName, setFirstName] = useState(textOf(p?.firstName));
+  const [lastName, setLastName] = useState(textOf(p?.lastName));
+  const [country, setCountry] = useState(textOf(p?.country));
+  const [city, setCity] = useState(textOf(p?.city));
+  const [racingRole, setRacingRole] = useState(textOf(p?.racingRole));
+  const [communityRoles, setCommunityRoles] = useState<string[]>(rolesOf(p?.communityRoles));
+  const [organisation, setOrganisation] = useState(textOf(p?.organisation));
+  const [bio, setBio] = useState(textOf(p?.bio));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -106,14 +108,14 @@ export default function Profile() {
 
   /* ---------- Derived: unsaved changes, completeness, preview ---------- */
   const saved = {
-    firstName: p?.firstName ?? "",
-    lastName: p?.lastName ?? "",
-    country: p?.country ?? "",
-    city: p?.city ?? "",
-    racingRole: p?.racingRole ?? "",
-    communityRoles: p?.communityRoles ?? [],
-    organisation: p?.organisation ?? "",
-    bio: p?.bio ?? "",
+    firstName: textOf(p?.firstName),
+    lastName: textOf(p?.lastName),
+    country: textOf(p?.country),
+    city: textOf(p?.city),
+    racingRole: textOf(p?.racingRole),
+    communityRoles: rolesOf(p?.communityRoles),
+    organisation: textOf(p?.organisation),
+    bio: textOf(p?.bio),
   };
   const dirty =
     firstName !== saved.firstName ||
