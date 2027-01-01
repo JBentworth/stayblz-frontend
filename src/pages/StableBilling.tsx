@@ -8,6 +8,7 @@ import { useStableBilling, type StableOverviewData } from "../components/billing
 import ConnectReadinessCard from "../components/billing/stable/ConnectReadinessCard";
 import FinanceDashboard from "../components/billing/stable/FinanceDashboard";
 import StableInvoices from "../components/billing/stable/StableInvoices";
+import AgingReport from "../components/billing/stable/AgingReport";
 import InvoiceEditor from "../components/billing/stable/InvoiceEditor";
 import StableInvoiceDetail from "../components/billing/stable/StableInvoiceDetail";
 import StableCharges from "../components/billing/stable/StableCharges";
@@ -33,6 +34,7 @@ const SECTIONS = [
   // Clients second (user, 2026-12-01): it's what Barn office users open most.
   { to: "/workspace/billing/clients", label: "Clients", highlight: "clients" },
   { to: "/workspace/billing/invoices", label: "Invoices", highlight: "invoices" },
+  { to: "/workspace/billing/aging", label: "Aging", highlight: "aging" },
   { to: "/workspace/billing/charges", label: "Charges", highlight: "charges" },
   { to: "/workspace/billing/payouts", label: "Payouts", highlight: "payouts" },
   { to: "/workspace/billing/settings", label: "Settings", highlight: "settings" },
@@ -70,6 +72,7 @@ function StatementsRoute() {
 function barnOfficeTitle(pathname: string) {
   if (pathname.startsWith("/workspace/billing/invoices/new")) return "New invoice";
   if (/^\/workspace\/billing\/invoices\/.+/.test(pathname)) return "Invoice";
+  if (pathname.startsWith("/workspace/billing/aging")) return "Aging";
   if (pathname.startsWith("/workspace/billing/invoices")) return "Invoices";
   if (/^\/workspace\/billing\/clients\/.+/.test(pathname)) return "Client";
   if (pathname.startsWith("/workspace/billing/clients")) return "Clients";
@@ -86,6 +89,7 @@ function barnOfficeTitle(pathname: string) {
 function barnOfficeLead(pathname: string) {
   if (pathname.startsWith("/workspace/billing/invoices/new")) return "Make a bill for a client.";
   if (/^\/workspace\/billing\/invoices\/.+/.test(pathname)) return "Review this invoice, record a payment, or send it.";
+  if (pathname.startsWith("/workspace/billing/aging")) return "Open balances by how late they are.";
   if (pathname.startsWith("/workspace/billing/invoices")) return "Find a bill, send a draft, or record a payment.";
   if (pathname.startsWith("/workspace/billing/clients")) return "People you bill, and what they still owe.";
   if (pathname.startsWith("/workspace/billing/charges")) return "Work waiting to go on an invoice.";
@@ -202,6 +206,7 @@ export default function StableBilling() {
     pathname === "/workspace/billing" ||
     pathname === "/workspace/billing/" ||
     pathname === "/workspace/billing/invoices" ||
+    pathname === "/workspace/billing/aging" ||
     newInvoice;
   return (
     <div className={`bl-page${invoiceDetail ? " is-invoice-detail" : ""}${compactHead ? " is-compact-head" : ""}${pathname.startsWith("/workspace/billing/pnl") ? " is-pnl" : ""}`}>
@@ -277,6 +282,7 @@ export default function StableBilling() {
         />
         <Route path="import" element={<ImportRoute />} />
         <Route path="invoices" element={<StableInvoices />} />
+        <Route path="aging" element={<AgingReport />} />
         <Route path="invoices/new" element={<InvoiceEditor />} />
         <Route path="invoices/:id" element={<InvoiceRoute merchant={data?.merchant} merchantKnown={data != null} role={data?.role ?? active?.role} />} />
         <Route path="charges" element={<StableCharges />} />

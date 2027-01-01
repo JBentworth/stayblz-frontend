@@ -1621,6 +1621,120 @@ details.bl-card summary {
   border-radius: 14px;
   background: color-mix(in srgb, var(--gx-accent, #7c6bff) 14%, transparent);
 }
+.ag-wrap {
+  display: grid;
+  gap: var(--gx-gap, 14px);
+}
+.ag-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ag-head h2,
+.ag-wrap h2 {
+  margin: 0;
+}
+.ag-owed {
+  margin: 12px 0 0;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--gx-text);
+}
+.ag-buckets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+@media (min-width: 768px) {
+  .ag-buckets { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.ag-bucket {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--gx-field);
+  border: 1px solid var(--gx-border);
+}
+.ag-bucket span {
+  color: var(--gx-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.ag-bucket strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--gx-text);
+}
+.ag-bucket.is-late {
+  border-color: color-mix(in srgb, var(--gx-danger) 45%, var(--gx-border));
+}
+.ag-clients,
+.ag-invoices {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.ag-clients > li + li {
+  border-top: 1px solid var(--gx-border);
+}
+.ag-client {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ag-client-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ag-client-main small,
+.ag-invoices small {
+  color: var(--gx-muted);
+  font-size: 0.82rem;
+}
+.ag-client-amt,
+.ag-invoices span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ag-invoices {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0 0 4px 12px;
+}
+.ag-invoices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gx-field);
+}
+.ag-invoices a {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
 .col-list li,
 .col-activity li {
   display: flex;

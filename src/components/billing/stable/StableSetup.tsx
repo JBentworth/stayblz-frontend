@@ -473,8 +473,14 @@ export default function StableSetup({ role, onSaved }: { role: string; onSaved: 
         <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("payments")}>
           Payments (CSV)
         </button>
+        <button type="button" className="btn btn-quiet" onClick={() => void billing.exportXlsx("payments")}>
+          Payments (Excel)
+        </button>
         <button type="button" className="btn btn-quiet" onClick={() => void billing.exportCsv("invoices")}>
           Invoices (CSV)
+        </button>
+        <button type="button" className="btn btn-quiet" onClick={() => void billing.exportXlsx("invoices")}>
+          Invoices (Excel)
         </button>
       </div>
     </section>
