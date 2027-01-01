@@ -7,6 +7,8 @@ process.env.TZ = 'America/Denver';
 
 export default defineConfig({
   testDir: './tests',
+  // Prod smoke talks to a live base URL and must not start the local Vite server.
+  testIgnore: ['**/smoke/**'],
   // Keep local browser QA modest on the shared development PC.
   workers: 1,
   // Stayblz shows Utah (Mountain) time on every device; the browsers run on a Utah clock like the runner above.

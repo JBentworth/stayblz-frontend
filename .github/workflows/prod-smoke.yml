@@ -1,0 +1,60 @@
+# Logged-out production smoke. Runs after a successful Vercel Production deployment,
+# every 30 minutes, and when started by hand. Failures open or update a GitHub issue.
+# After a deployment failure this workflow also opens a revert PR and does not merge it.
+name: Prod smoke
+on:
+  deployment_status:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  deployments: read
+concurrency:
+  group: prod-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: >
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       (github.event.deployment.environment == 'Production' || github.event.deployment.environment == 'production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Prod smoke
+        id: smoke
+        env:
+          SMOKE_BASE_URL: https://stayblz-app.com
+        run: npm run test:smoke
+      - name: Upload screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-smoke-${{ github.run_id }}
+          path: |
+            test-results
+            playwright-report
+            smoke-results.json
+          if-no-files-found: ignore
+      - name: Open or update failure issue and revert PR
+        if: failure()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SMOKE_SHA: ${{ github.event.deployment.sha || github.sha }}
+          SMOKE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SMOKE_AFTER_DEPLOY: ${{ github.event_name == 'deployment_status' && '1' || '0' }}
+        run: node .github/scripts/prod-smoke-report.mjs
