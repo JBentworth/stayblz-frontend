@@ -26,6 +26,7 @@ import {
 import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
 import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
 import { kitForCameraCount } from "../src/barn-watch/kit.ts";
+import { hlsAuthConfig, hlsFatalNetworkRecovery } from "../src/barn-watch/hlsLoader.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
   const cameras = camerasFrom([
@@ -152,6 +153,43 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
   assert.deepEqual(watchOnCallFrom({ userIds: ["b", "a", "b"] }).userIds, ["b", "a"]);
   assert.deepEqual(moveId(["a", "b", "c"], "b", -1), ["b", "a", "c"]);
   assert.equal(watchEventsFrom([{ id: "e1", cameraId: "c1", cameraName: "Foaling stall", type: "foaling", severity: "high", createdAt: "2027-01-01T08:00:00.000Z" }])[0]?.message, "Foaling alarm in Foaling stall");
+});
+
+test("hls xhrSetup opens the tokenized proxy URL with a 2-arg call", () => {
+  const origin = "https://stayblz.test";
+  const playlist = "/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok-1";
+  const opened: { method: string; url: string; async: boolean }[] = [];
+  const xhr = {
+    open(method: string, url: string, asyncFlag: boolean) {
+      opened.push({ method, url, async: asyncFlag });
+    },
+    withCredentials: false,
+  } as unknown as XMLHttpRequest;
+  const config = hlsAuthConfig(() => "tok-1", origin, () => playlist);
+  config.xhrSetup(xhr, "https://stayblz.test/api/barns/b1/cameras/c1/hls/stream.m3u8");
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0]?.method, "GET");
+  assert.equal(opened[0]?.async, true);
+  assert.equal(opened[0]?.url, "https://stayblz.test/api/barns/b1/cameras/c1/hls/stream.m3u8?t=tok-1");
+  assert.equal(xhr.withCredentials, true);
+});
+
+test("hls fetchSetup rewrites playlist requests against a relative production playlist URL", async () => {
+  const origin = "https://stayblz.test";
+  const playlist = "/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok-2";
+  const context = { url: "https://stayblz.test/api/barns/b1/cameras/c1/hls/index.m3u8" };
+  const request = hlsAuthConfig(() => "tok-2", origin, () => playlist).fetchSetup(context, { credentials: "same-origin" });
+  assert.equal(request.url, "https://stayblz.test/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok-2");
+  assert.equal(context.url, request.url);
+  assert.equal(request.credentials, "include");
+});
+
+test("fatal manifest network errors reload the playlist instead of startLoad", () => {
+  assert.equal(hlsFatalNetworkRecovery("manifestLoadError", false), "reload-source");
+  assert.equal(hlsFatalNetworkRecovery("manifestLoadTimeOut", false), "reload-source");
+  assert.equal(hlsFatalNetworkRecovery("levelLoadError", true), "reload-source");
+  assert.equal(hlsFatalNetworkRecovery("fragLoadError", false), "reload-source");
+  assert.equal(hlsFatalNetworkRecovery("fragLoadError", true), "start-load");
 });
 
 test("reconnect uses exponential backoff and then stops", () => {
