@@ -3,17 +3,37 @@ import { requestCameraToken } from "./api";
 import type { CameraToken } from "./types";
 
 export const TOKEN_RATE_LIMIT_FALLBACK_MS = 30_000;
+/** Stay under the token endpoint's 30 requests per minute per user. */
+export const TOKEN_FETCH_BUDGET = 20;
+export const TOKEN_FETCH_WINDOW_MS = 60_000;
 
 type TokenFetcher = (barnId: string, cameraId: string, signal?: AbortSignal) => Promise<CameraToken>;
 
 let cooldownUntil = 0;
 let chain: Promise<void> = Promise.resolve();
 const inflight = new Map<string, Promise<CameraToken>>();
+const fetchTimes: number[] = [];
 
 export function resetTokenFetchGate(now = 0): void {
   cooldownUntil = now;
   chain = Promise.resolve();
   inflight.clear();
+  fetchTimes.length = 0;
+}
+
+function pruneFetchTimes(now: number): void {
+  while (fetchTimes.length && now - fetchTimes[0]! >= TOKEN_FETCH_WINDOW_MS) fetchTimes.shift();
+}
+
+export function tokenFetchBudgetWaitMs(now = Date.now()): number {
+  pruneFetchTimes(now);
+  if (fetchTimes.length < TOKEN_FETCH_BUDGET) return 0;
+  return Math.max(0, TOKEN_FETCH_WINDOW_MS - (now - fetchTimes[0]!));
+}
+
+export function tokenFetchesInWindow(now = Date.now()): number {
+  pruneFetchTimes(now);
+  return fetchTimes.length;
 }
 
 export function tokenGateCooldownRemainingMs(now = Date.now()): number {
@@ -58,8 +78,11 @@ export async function fetchCameraTokenGated(
 
   const run = chain.then(async () => {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    const wait = tokenGateCooldownRemainingMs();
+    const wait = Math.max(tokenGateCooldownRemainingMs(), tokenFetchBudgetWaitMs());
     if (wait > 0) await sleep(wait, signal);
+    const budgetWait = tokenFetchBudgetWaitMs();
+    if (budgetWait > 0) await sleep(budgetWait, signal);
+    fetchTimes.push(Date.now());
     try {
       return await fetcher(barnId, cameraId, signal);
     } catch (error) {

@@ -55,11 +55,28 @@ export function formatCountdown(totalSeconds: number): string {
 export const TOKEN_REFRESH_SKEW_MS = 60_000;
 export const TOKEN_REFRESH_FALLBACK_MS = 8 * 60_000;
 export const TOKEN_REFRESH_MIN_MS = 5_000;
+/** Spread scheduled refreshes across this window so tiles opened together do not refresh together. */
+export const TOKEN_REFRESH_JITTER_MS = 30_000;
 
-export function tokenRefreshDelayMs(expiresAt: string, now = Date.now(), skewMs = TOKEN_REFRESH_SKEW_MS): number {
+export function tokenRefreshDelayMs(
+  expiresAt: string,
+  now = Date.now(),
+  skewMs = TOKEN_REFRESH_SKEW_MS,
+  random: () => number = Math.random,
+): number {
   const expires = Date.parse(expiresAt);
-  if (!Number.isFinite(expires)) return TOKEN_REFRESH_FALLBACK_MS;
-  return Math.max(TOKEN_REFRESH_MIN_MS, expires - now - skewMs);
+  if (!Number.isFinite(expires)) {
+    return TOKEN_REFRESH_FALLBACK_MS + Math.floor(random() * TOKEN_REFRESH_JITTER_MS);
+  }
+  const earliest = Math.max(TOKEN_REFRESH_MIN_MS, expires - now - skewMs);
+  const latest = Math.max(earliest, expires - now - Math.max(TOKEN_REFRESH_MIN_MS, skewMs - TOKEN_REFRESH_JITTER_MS));
+  return Math.round(earliest + random() * (latest - earliest));
+}
+
+/** True while the playback token can still authorize the current stream. */
+export function tokenStillValid(expiresAt: string, now = Date.now()): boolean {
+  const expires = Date.parse(expiresAt);
+  return Number.isFinite(expires) && expires > now;
 }
 
 /**

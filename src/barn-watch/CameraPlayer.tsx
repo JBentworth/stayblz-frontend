@@ -16,8 +16,8 @@ import {
   reconnectDelayMs,
   shouldMintPlaybackToken,
   shouldResetBackoff,
-  tokenRefreshDelayMs,
 } from "./playback";
+import { nextRefreshDelayMs, runScheduledTokenRefresh } from "./tokenRefresh";
 import {
   badgeClass,
   feedInterrupted,
@@ -191,26 +191,38 @@ export default function CameraPlayer({
       window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(() => {
         void refreshToken();
-      }, tokenRefreshDelayMs(expiresAt));
+      }, nextRefreshDelayMs(expiresAt));
     };
 
     const refreshToken = async () => {
-      try {
-        const next = await fetchCameraTokenGated(barnId, camera.id, controller.signal);
-        if (stopped) return;
-        tokenRef.current = next.token;
-        expiresAtRef.current = next.expiresAt;
-        armRefresh(next.expiresAt);
-        const url = playlistUrl(next.token, next.playbackPath);
+      const result = await runScheduledTokenRefresh({
+        barnId,
+        cameraId: camera.id,
+        expiresAt: expiresAtRef.current,
+        signal: controller.signal,
+      });
+      if (stopped) return;
+      if (result.action === "refreshed") {
+        tokenRef.current = result.token.token;
+        expiresAtRef.current = result.token.expiresAt;
+        armRefresh(result.token.expiresAt);
+        const url = playlistUrl(result.token.token, result.token.playbackPath);
         currentPlaylist = url;
         // Healthy refresh keeps the current HLS session. Recovery remints and reloads.
         if (mode === "native") {
           element.src = url;
           void element.play().catch(() => undefined);
         }
-      } catch {
-        if (!stopped && !controller.signal.aborted) recover();
+        return;
       }
+      if (result.action === "retry") {
+        window.clearTimeout(refreshTimer);
+        refreshTimer = window.setTimeout(() => {
+          void refreshToken();
+        }, result.delayMs);
+        return;
+      }
+      recover();
     };
 
     const onPlaying = () => {

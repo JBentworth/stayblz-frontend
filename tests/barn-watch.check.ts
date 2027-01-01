@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import {
   cameraBadge,
   camerasFrom,
@@ -25,13 +25,16 @@ import {
   snapshotPath,
   tokenNeedsRefresh,
   tokenRefreshDelayMs,
+  tokenStillValid,
   formatCountdown,
 } from "../src/barn-watch/playback.ts";
+import { runScheduledTokenRefresh } from "../src/barn-watch/tokenRefresh.ts";
 import {
   fetchCameraTokenGated,
   noteTokenRateLimit,
   resetTokenFetchGate,
   tokenFetchesForFailingTiles,
+  tokenFetchesInWindow,
   tokenGateCooldownRemainingMs,
 } from "../src/barn-watch/tokenGate.ts";
 import { ApiError } from "../src/api.ts";
@@ -165,9 +168,13 @@ test("setup kit totals and pairing payloads parse", () => {
 test("token refresh runs before the 10 minute expiry", () => {
   const now = Date.parse("2027-01-01T03:00:00.000Z");
   const expires = "2027-01-01T03:10:00.000Z";
-  assert.equal(tokenRefreshDelayMs(expires, now), 9 * 60_000);
-  assert.equal(tokenRefreshDelayMs("not-a-date", now), 8 * 60_000);
-  assert.equal(tokenRefreshDelayMs("2027-01-01T03:00:10.000Z", now), 5_000);
+  assert.equal(tokenRefreshDelayMs(expires, now, undefined, () => 0), 9 * 60_000);
+  assert.equal(tokenRefreshDelayMs(expires, now, undefined, () => 1), 9 * 60_000 + 30_000);
+  assert.equal(tokenRefreshDelayMs("not-a-date", now, undefined, () => 0), 8 * 60_000);
+  assert.equal(tokenRefreshDelayMs("2027-01-01T03:00:10.000Z", now, undefined, () => 0), 5_000);
+  const first = tokenRefreshDelayMs(expires, now, undefined, () => 0.1);
+  const second = tokenRefreshDelayMs(expires, now, undefined, () => 0.9);
+  assert.notEqual(first, second);
 });
 
 test("watch invite lists, created invites, and alert prefs parse cleanly", () => {
@@ -325,6 +332,76 @@ test("token fetches for one camera are de-duplicated and 429 starts the shared c
     (error: unknown) => error instanceof ApiError && error.status === 429,
   );
   assert.ok(tokenGateCooldownRemainingMs() >= 11_000);
+  resetTokenFetchGate(0);
+});
+
+async function flushMicrotasks(): Promise<void> {
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+}
+
+test("16 tiles facing a 503 token endpoint stay at or under 20 fetches in any 60s window", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  resetTokenFetchGate(0);
+  const fetchAt: number[] = [];
+  const fetcher = async () => {
+    fetchAt.push(Date.now());
+    throw new ApiError(503, "restarting", "server_unavailable", 15);
+  };
+  const tiles = Array.from({ length: 16 }, (_, index) => {
+    const cameraId = `cam-${index}`;
+    return (async () => {
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        try {
+          await fetchCameraTokenGated("barn-1", cameraId, undefined, fetcher);
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, reconnectDelayMs(attempt + 1, () => 0.5)));
+        }
+      }
+    })();
+  });
+  for (let elapsed = 0; elapsed <= 90_000; elapsed += 250) {
+    mock.timers.tick(250);
+    await flushMicrotasks();
+    let maxInWindow = 0;
+    for (const start of fetchAt) {
+      const count = fetchAt.filter((at) => at >= start && at < start + 60_000).length;
+      if (count > maxInWindow) maxInWindow = count;
+    }
+    assert.ok(maxInWindow <= 20, `window starting ${fetchAt[0]} had ${maxInWindow} fetches`);
+    assert.ok(tokenFetchesInWindow(Date.now()) <= 20);
+  }
+  await Promise.race([Promise.allSettled(tiles), Promise.resolve()]);
+  mock.timers.reset();
+  resetTokenFetchGate(0);
+  assert.ok(fetchAt.length > 20, `expected retries after the first wave, got ${fetchAt.length}`);
+  assert.ok(fetchAt.some((at) => at >= 60_000), "expected the budget to release fetches after 60s");
+});
+
+test("a failed scheduled refresh with a valid token keeps the player from recovering", async () => {
+  resetTokenFetchGate(0);
+  const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
+  assert.equal(tokenStillValid(expiresAt), true);
+  const result = await runScheduledTokenRefresh({
+    barnId: "barn-1",
+    cameraId: "cam-1",
+    expiresAt,
+    random: () => 0.5,
+    fetcher: async () => {
+      throw new ApiError(429, "busy", "rate_limited", 12);
+    },
+  });
+  assert.equal(result.action, "retry");
+  if (result.action === "retry") assert.ok(result.delayMs >= 12_000);
+  resetTokenFetchGate(0);
+  const expired = await runScheduledTokenRefresh({
+    barnId: "barn-1",
+    cameraId: "cam-2",
+    expiresAt: new Date(Date.now() - 1_000).toISOString(),
+    fetcher: async () => {
+      throw new ApiError(503, "restarting");
+    },
+  });
+  assert.equal(expired.action, "recover");
   resetTokenFetchGate(0);
 });
 
