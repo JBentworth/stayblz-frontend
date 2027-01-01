@@ -7,7 +7,7 @@ function fold(value: string) {
 }
 
 function includes(hay: string | null | undefined, needle: string) {
-  return Boolean(hay && fold(hay).includes(needle));
+  return Boolean(typeof hay === "string" && hay && fold(hay).includes(needle));
 }
 
 function runnerText(raw: unknown): string[] {
@@ -18,12 +18,13 @@ function runnerText(raw: unknown): string[] {
 }
 
 export function raceKey(meeting: Meeting, race: MeetingRace) {
-  return `${meeting.date}|${meeting.slug}|${meeting.raceCode}|${race.number}`;
+  return `${meeting.date}|${meeting.slug}|${meeting.raceCode}|${race?.number ?? ""}`;
 }
 
 export function raceMatches(race: MeetingRace, query: string, detail?: RaceDetail | null) {
   const needle = fold(query);
   if (!needle) return true;
+  if (!race || typeof race !== "object") return false;
   if (includes(race.name, needle) || includes(race.raceClass, needle)) return true;
   const listed = (race as MeetingRace & { field?: unknown; entries?: unknown }).field ?? (race as MeetingRace & { entries?: unknown }).entries;
   if (Array.isArray(listed) && listed.some((runner) => runnerText(runner).some((value) => includes(value, needle)))) return true;
@@ -34,18 +35,19 @@ export function meetingMatches(meeting: Meeting, query: string, details?: Map<st
   const needle = fold(query);
   if (!needle) return true;
   if (includes(meeting.track, needle) || includes(meeting.slug, needle)) return true;
-  return meeting.races.some((race) => raceMatches(race, needle, details?.get(raceKey(meeting, race))));
+  return (Array.isArray(meeting.races) ? meeting.races : []).some((race) => raceMatches(race, needle, details?.get(raceKey(meeting, race))));
 }
 
 export function filterMeetingRaces(meeting: Meeting, query: string, details?: Map<string, RaceDetail>) {
   const needle = fold(query);
-  if (!needle || includes(meeting.track, needle) || includes(meeting.slug, needle)) return meeting.races;
-  return meeting.races.filter((race) => raceMatches(race, needle, details?.get(raceKey(meeting, race))));
+  const races = Array.isArray(meeting.races) ? meeting.races : [];
+  if (!needle || includes(meeting.track, needle) || includes(meeting.slug, needle)) return races;
+  return races.filter((race) => raceMatches(race, needle, details?.get(raceKey(meeting, race))));
 }
 
 /** Meetings with no races stay off the Entries list. */
 export function meetingHasRaces(meeting: Meeting) {
-  return meeting.races.length > 0;
+  return Array.isArray(meeting?.races) && meeting.races.length > 0;
 }
 
 export function titleCaseLabel(value: string) {
@@ -60,8 +62,8 @@ export function raceRowMeta(
   race: MeetingRace,
   parts: { clock?: string | null; distance?: string | null; surface?: string | null },
 ) {
-  const title = (race.name ?? "").trim().toLowerCase();
-  const raceClass = race.raceClass?.trim() ?? "";
+  const title = (typeof race.name === "string" ? race.name : "").trim().toLowerCase();
+  const raceClass = typeof race.raceClass === "string" ? race.raceClass.trim() : "";
   const classLabel = raceClass ? titleCaseLabel(raceClass) : "";
   const showClass = Boolean(classLabel) && !title.includes(raceClass.toLowerCase()) && classLabel.toLowerCase() !== title;
   return [parts.clock, parts.distance, parts.surface, showClass ? classLabel : null].filter(Boolean).join(" · ");

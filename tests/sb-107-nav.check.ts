@@ -15,4 +15,6 @@ test("context choices separate Personal, Business, and Partnerships", () => {
 test("casual members stay on Personal until they join a barn", () => {
   assert.equal(defaultContextId("fan", [], ""), "personal");
   assert.equal(defaultContextId("owner", [barn], ""), barn.id);
+  // A saved role that is not text must not crash the signed-in shell.
+  assert.equal(defaultContextId(7 as unknown as string, [barn], ""), barn.id);
 });
