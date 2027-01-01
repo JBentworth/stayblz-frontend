@@ -1219,6 +1219,17 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
 @media (max-width: 900px) {
   body:has(.ai-orb) .gx-main {
     padding-bottom: calc(var(--gx-tabbar-space, 82px) + 92px);
+    padding-right: 76px;
+  }
+  body:has(.ai-orb) .gx-main.is-app {
+    padding-right: 0;
+  }
+  /* The phone catalog sheet is fitted to the viewport. Extra right inset
+     wraps the sold line into the tools bar. Barn Office already keeps its
+     own right clearance on .bl-page. */
+  body:has(.ai-orb) .gx-main:has(.sc-page),
+  body:has(.ai-orb) .gx-main:has(.bl-page) {
+    padding-right: 12px;
   }
   body:has(.ai-orb) .bl-page {
     padding-bottom: calc(176px + env(safe-area-inset-bottom, 0px));
@@ -1235,9 +1246,9 @@ body:has(.ai-orb-drawer) .ai-orb-bubble { display: none; }
 }
 @media (max-width: 720px) {
   .ai-orb.ai-ask {
-    width: 56px;
-    min-width: 56px;
-    height: 56px;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
     right: max(10px, env(safe-area-inset-right, 0px));
     bottom: calc(var(--gx-tabbar-bottom, 8px) + var(--gx-tabbar-h, 66px) + 16px);
   }
