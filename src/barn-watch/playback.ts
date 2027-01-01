@@ -1,0 +1,46 @@
+/** Keep `?t=` on playlist and segment URLs. Relative HLS paths resolve against `base`. */
+export function attachPlaybackToken(url: string, token: string, base = "http://stayblz.local"): string {
+  if (!token) return url;
+  try {
+    const next = new URL(url, base);
+    next.searchParams.set("t", token);
+    if (/^https?:\/\//i.test(url)) return next.toString();
+    return `${next.pathname}${next.search}${next.hash}`;
+  } catch {
+    const join = url.includes("?") ? "&" : "?";
+    return `${url}${join}t=${encodeURIComponent(token)}`;
+  }
+}
+
+export function hlsPlaylistPath(barnId: string, cameraId: string, playbackPath = ""): string {
+  const given = playbackPath.trim();
+  if (given.startsWith("/")) return given.split("?")[0] ?? given;
+  return `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/hls/index.m3u8`;
+}
+
+/** Refresh this long before `expiresAt`. Tokens last about 10 minutes. */
+export const TOKEN_REFRESH_SKEW_MS = 60_000;
+export const TOKEN_REFRESH_FALLBACK_MS = 8 * 60_000;
+export const TOKEN_REFRESH_MIN_MS = 5_000;
+
+export function tokenRefreshDelayMs(expiresAt: string, now = Date.now(), skewMs = TOKEN_REFRESH_SKEW_MS): number {
+  const expires = Date.parse(expiresAt);
+  if (!Number.isFinite(expires)) return TOKEN_REFRESH_FALLBACK_MS;
+  return Math.max(TOKEN_REFRESH_MIN_MS, expires - now - skewMs);
+}
+
+export const RECONNECT_BASE_MS = 1_000;
+export const RECONNECT_MAX_MS = 15_000;
+export const RECONNECT_LIMIT = 4;
+
+/** attempt is 1 for the first retry. */
+export function reconnectDelayMs(attempt: number, base = RECONNECT_BASE_MS, max = RECONNECT_MAX_MS): number {
+  const n = Math.max(1, Math.floor(attempt));
+  return Math.min(max, base * 2 ** (n - 1));
+}
+
+export function shouldGiveUpReconnect(attempt: number, limit = RECONNECT_LIMIT): boolean {
+  return attempt >= limit;
+}
+
+export const OFFLINE_MESSAGE = "Camera offline. Check the barn device.";

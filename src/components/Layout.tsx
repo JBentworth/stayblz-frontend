@@ -39,6 +39,7 @@ import { VERSION_LABEL, VERSION_TITLE } from "../version";
 import { isNavActive } from "./navActive";
 import { LiveTvNavMark } from "./tv/LiveTvPill";
 import { useLiveBroadcasts } from "../tv/useLiveBroadcasts";
+import { useBarnWatchNav } from "../barn-watch/useBarnWatchNav";
 import "./updates/updates.css";
 import BottomBarCustomizer from "./BottomBarCustomizer";
 import {
@@ -407,6 +408,7 @@ function LayoutFrame() {
   const choices = contextChoices(stables);
   const currentContext = resolveContext(choices, contextId, stables);
   const barnContext = currentContext.kind !== "personal" && !!stable;
+  const showBarnWatch = useBarnWatchNav(stable?.id, barnContext);
   const tabChoices = useMemo(
     () =>
       allowedTabs({
@@ -469,6 +471,7 @@ function LayoutFrame() {
       const extras: typeof items = [];
       if (barnContext && showBarnOffice) extras.push({ to: "/workspace/billing", label: "Barn office", icon: <SubscriptionIcon /> });
       if (barnContext && featureFlags.reproduction) extras.push({ to: "/workspace/reproduction", label: "Reproduction", icon: <ReproIcon /> });
+      if (barnContext && showBarnWatch) extras.push({ to: "/workspace/barn-watch", label: "Barn Watch", icon: <TvIcon /> });
       if (barnContext) extras.push({ to: "/team-messages", label: "Chat", icon: <MessagesIcon /> });
       if (barnContext) extras.push({ to: "/stables", label: "Barn team", icon: <StableIcon /> });
       if (featureFlags.nominationsCalendar) extras.push({ to: "/nominations", label: "Nominations", icon: <NomIcon /> });
@@ -621,7 +624,7 @@ function LayoutFrame() {
     if (!at.height) return;
     if (at.top < view.top) box.scrollTop -= view.top - at.top + 12;
     else if (at.bottom > view.bottom) box.scrollTop += at.bottom - view.bottom + 12;
-  }, [path, search, collapsed, featureFlags.nominationsCalendar, showBarnOffice]);
+  }, [path, search, collapsed, featureFlags.nominationsCalendar, showBarnOffice, showBarnWatch]);
   const suggestions = useQuickSearch(query, suggestOpen);
   function pickSuggestion(item: Suggestion) {
     setSuggestOpen(false);
@@ -1152,7 +1155,7 @@ function LayoutFrame() {
           key={
             ["/workspace", "/inventory", "/tracker", "/team-messages"].includes(
               pageKey(path),
-            )
+            ) || path.startsWith("/workspace/barn-watch")
               ? (stable?.id ?? "no-stable")
               : "personal"
           }
