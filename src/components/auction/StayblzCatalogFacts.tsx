@@ -7,6 +7,7 @@ import { useFeatureGate } from "../../features/flags";
 import { useReproApi } from "../../reproduction/api";
 import { expectedFoalingFrom, formatDay } from "../../reproduction/dates";
 import { useWorkspace } from "../../workspace";
+import { catalogSourceCompany, formatCatalogSaleName, fullConsignor } from "./catalogDisplay";
 import type { StayblzBuiltPage } from "./saleCatalog";
 
 function asOfSource(value: string | undefined) {
@@ -31,20 +32,21 @@ function showDay(value: string) {
 export function StayblzCatalogFacts({ built }: { built: StayblzBuiltPage }) {
   const sale = built.sales[0];
   const hip = sale?.hip || built.breedingStatus?.hip || "";
-  const company = built.breedingStatus?.source?.split(",")[0] || "Fasig-Tipton";
+  const company = catalogSourceCompany(built);
   const official = built.breedingStatus?.officialUrl || built.officialCatalogUrl || sale?.sourceUrl || built.header.source?.sourceUrl || built.sections.find((section) => section.source?.sourceUrl)?.source.sourceUrl || "";
   const sire = built.bracket.find((row) => row.role === "sire")?.name || built.header.sire || profileName(built.profiles?.sire);
   const dam = built.bracket.find((row) => row.role === "dam")?.name || built.header.dam || profileName(built.profiles?.dam);
   const sireHref = profileHref(built.profiles?.sire);
   const damHref = profileHref(built.profiles?.dam);
+  const consignor = sale?.consignor ? fullConsignor(sale.consignor, built) : "";
   const facts = [
     hip ? ["Hip", hip] : null,
-    sale?.sale ? ["Sale", sale.sale] : null,
+    sale?.sale ? ["Sale", formatCatalogSaleName(sale.sale)] : null,
     [built.header.color, built.header.sex].filter(Boolean).join(" ") ? ["Horse", [built.header.color, built.header.sex].filter(Boolean).join(" ")] : null,
     built.header.foaled ? ["Foaled", built.header.foaled] : null,
     sire ? ["Sire", sire] : null,
     dam ? ["Dam", dam] : null,
-    sale?.consignor ? ["Consignor", sale.consignor] : null,
+    consignor ? ["Consignor", consignor] : null,
     sale?.price ? ["Sale price", sale.price] : null,
     sale?.buyer ? ["Buyer", sale.buyer] : null,
   ].filter((row): row is [string, string] => !!row);
@@ -82,7 +84,7 @@ export function StayblzCatalogFacts({ built }: { built: StayblzBuiltPage }) {
         </dl>
         {built.note ? <p className="sc-fact-note">{built.note.replace(/\s*\b\d{4}-\d{2}-\d{2}T[0-9:.Z+-]*/g, " ").replace(/\s+/g, " ").trim()}</p> : null}
         {built.sales.slice(1).map((row) => (
-          <p key={`${row.sale}-${row.hip}`} className="sc-fact-note">{[row.sale, row.hip ? `Hip ${row.hip}` : "", row.price, row.buyer].filter(Boolean).join(" · ")}</p>
+          <p key={`${row.sale}-${row.hip}`} className="sc-fact-note">{[formatCatalogSaleName(row.sale), row.hip ? `Hip ${row.hip}` : "", row.price, row.buyer].filter(Boolean).join(" · ")}</p>
         ))}
       </section>
 
@@ -148,7 +150,7 @@ function BreedingStatus({ built }: { built: StayblzBuiltPage }) {
         </div>
       ) : null}
       <p className="sc-fact-note">
-        Source: {breeding.source || "Fasig-Tipton"}
+        Source: {breeding.source || catalogSourceCompany(built) || "Sale catalog"}
         {breeding.asOf ? ` · as of ${showDay(breeding.asOf)}` : ""}
         {breeding.officialUrl ? <> · <a className="sc-hit" href={breeding.officialUrl} target="_blank" rel="noreferrer">Official catalog</a></> : null}
       </p>
@@ -239,7 +241,7 @@ function AddToFoalingList({ built }: { built: StayblzBuiltPage }) {
 function SourceCredit({ company, hip, official, sale }: { company: string; hip: string; official: string; sale: string }) {
   return (
     <p className="sc-source-credit">
-      Source: {company}{hip ? `, Hip ${hip}` : ""}{sale ? ` · ${sale}` : ""}
+      {company ? <>Source: {company}{hip ? `, Hip ${hip}` : ""}{sale ? ` · ${formatCatalogSaleName(sale)}` : ""}</> : <>Source: sale catalog{hip ? `, Hip ${hip}` : ""}{sale ? ` · ${formatCatalogSaleName(sale)}` : ""}</>}
       {official ? <> · <a className="sc-hit" href={official} target="_blank" rel="noreferrer">Official catalog</a></> : null}
     </p>
   );

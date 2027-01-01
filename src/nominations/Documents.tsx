@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, nominationsApi, type NomDocument } from "./api";
 import { fmtDay } from "../appTime";
+import { siteName } from "./format";
 
 function kindLabel(kind: string): string {
   if (kind === "nomination_form" || kind === "official_form") return "Official form";
@@ -46,9 +47,10 @@ function DocRow({ doc, onDelete }: { doc: NomDocument; onDelete?: () => void }) 
   );
 }
 
-export function RacePaperwork({ raceId }: { raceId: string }) {
+export function RacePaperwork({ raceId, formUrl = "" }: { raceId: string; formUrl?: string }) {
   const [docs, setDocs] = useState<NomDocument[] | null>(null);
   const [error, setError] = useState("");
+  const official = formUrl.trim();
 
   useEffect(() => {
     let live = true;
@@ -69,7 +71,12 @@ export function RacePaperwork({ raceId }: { raceId: string }) {
     <section className="nom-card gx-glass" aria-labelledby="nom-paperwork">
       <h2 id="nom-paperwork">Paperwork</h2>
       {error ? <p className="nom-error" role="alert">{error}</p> : null}
-      {docs && !docs.length ? <p className="nom-lead">No official forms are saved for this race yet.</p> : null}
+      {docs && !docs.length && official ? (
+        <p className="nom-lead">
+          <a className="nom-link" href={official} target="_blank" rel="noreferrer">Official form · {siteName(official)}</a>
+        </p>
+      ) : null}
+      {docs && !docs.length && !official ? <p className="nom-lead">No official forms are saved for this race yet.</p> : null}
       <ul className="nom-docs">
         {(docs ?? []).map((doc) => (
           <DocRow key={doc.id} doc={doc} />

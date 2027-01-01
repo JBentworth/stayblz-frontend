@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { dateLabel } from "../racing/format";
 import { formatRaceMargin } from "./resultsFormat";
 import { DetailShell, DetailState, useDetail } from "./detail";
@@ -193,6 +194,8 @@ export function RaceDialog({
     // Show the new race from its header and runners.
     const modal = barRef.current?.closest(".modal");
     if (modal) modal.scrollTop = 0;
+    const body = modal?.querySelector(".sd-modal-body");
+    if (body) body.scrollTop = 0;
   };
   const navRef = useRef({ nav, goTo });
   navRef.current = { nav, goTo };
@@ -381,7 +384,7 @@ function RaceDialogBody({
     );
   };
   return (
-    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef}>
+    <DetailShell label={form ? `${form.track} race ${form.raceNumber}` : "Race"} onClose={onClose} toolbar={toolbar} barRef={barRef} className="sd-race-modal">
       {nested ? (
         <>
           <button type="button" className="sd-glass-pill" onClick={() => setNested(null)}>
@@ -433,6 +436,12 @@ function RaceDialogBody({
               >
                 Track bias
               </button>
+              <Link
+                className="sd-glass-pill"
+                to={`/pps/by-track?track=${encodeURIComponent(form.track || where.track)}&date=${encodeURIComponent(where.date)}`}
+              >
+                Past performances
+              </Link>
             </p>
           </header>
 
@@ -521,26 +530,28 @@ function RaceDialogBody({
                 <p className="sd-muted">
                   {label(data.results.status)} result{data.results.revised && " (revised)"}
                 </p>
-                <Table
-                  head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
-                  rows={[...data.results.placings]
-                    .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
-                    .map((p) => ({
-                      key: `${p.number}-${p.name}`,
-                      scratched: p.scratched,
-                      cells: [
-                        p.scratched ? "SCR" : (p.position ?? "—"),
-                        <SaddleTowel program={p.number} />,
-                        <>
-                          {runner(p.name, p)}
-                          <RunnerClaimTag race={form} runner={runnerPrice(p)} />
-                        </>,
-                        formatRaceMargin(p.margin) || "—",
-                        p.startingPrice != null ? `$${Number(p.startingPrice).toFixed(2)}` : "—",
-                        person("jockey", p.jockey),
-                      ],
-                    }))}
-                />
+                <div className="sd-result-table">
+                  <Table
+                    head={["Fin", "#", "Runner", "Margin", "SP", "Jockey"]}
+                    rows={[...data.results.placings]
+                      .sort((a, b) => (a.scratched ? 1 : 0) - (b.scratched ? 1 : 0) || (a.position ?? 99) - (b.position ?? 99))
+                      .map((p) => ({
+                        key: `${p.number}-${p.name}`,
+                        scratched: p.scratched,
+                        cells: [
+                          p.scratched ? "SCR" : (p.position ?? "—"),
+                          <SaddleTowel program={p.number} />,
+                          <>
+                            {runner(p.name, p)}
+                            <RunnerClaimTag race={form} runner={runnerPrice(p)} />
+                          </>,
+                          formatRaceMargin(p.margin) || "—",
+                          p.startingPrice != null ? `$${Number(p.startingPrice).toFixed(2)}` : "—",
+                          person("jockey", p.jockey),
+                        ],
+                      }))}
+                  />
+                </div>
               </>
             ) : (
               <p className="sd-muted">No result yet.</p>

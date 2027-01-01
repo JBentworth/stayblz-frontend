@@ -6,6 +6,8 @@ export type StatusCheck = {
   database: "ok" | "slow" | "down" | null;
   ok: boolean | null;
   side: ServerSide;
+  stallionsState?: string | null;
+  claimGameState?: string | null;
 };
 
 const ERROR_DEGRADED = 5;
@@ -35,13 +37,17 @@ export function statusHeadline(check: StatusCheck): { tone: "good" | "warn" | "b
   const typical = check.side.typicalMs;
   const erroring = errors != null && errors >= ERROR_DEGRADED;
   const latent = (slowTail != null && slowTail >= SLOW_TAIL_MS) || (typical != null && typical > SLOW_TYPICAL_MS);
-  if (erroring || latent || (check.database != null && check.database !== "ok") || check.server === "slow") {
+  const stallionsDown = check.stallionsState === "failing";
+  const claimGameDown = check.claimGameState === "failing";
+  if (erroring || latent || (check.database != null && check.database !== "ok") || check.server === "slow" || stallionsDown || claimGameDown) {
     const bits: string[] = [];
     if (erroring) bits.push(`${errors}% of recent requests failed on our side`);
     if (latent && slowTail != null) bits.push(`the slowest 1 in 20 answers took ${(slowTail / 1000).toFixed(1)} s`);
     else if (latent && typical != null) bits.push(`typical answers took ${(typical / 1000).toFixed(1)} s`);
     if (check.database === "slow") bits.push("the database is slow");
     if (check.server === "slow") bits.push("this check was slower than usual");
+    if (stallionsDown) bits.push("Stallions is not answering");
+    if (claimGameDown) bits.push("Claim Game is not answering");
     return {
       tone: "warn",
       title: "Service degraded",

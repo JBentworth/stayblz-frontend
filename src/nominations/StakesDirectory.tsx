@@ -64,7 +64,7 @@ function belongs(race: RaceSummary, breed: BreedChoice): boolean {
 
 const RACE_PAGE = 100;
 
-type RaceFilter = { breed: BreedChoice; q: string; state: string; track: string; status?: "all" | "upcoming" | "past" };
+type RaceFilter = { breed: BreedChoice; q: string; state: string; track: string; horseId?: string; status?: "all" | "upcoming" | "past" };
 
 function mergeRaces(current: RaceSummary[], next: RaceSummary[]): RaceSummary[] {
   const seen = new Set(current.map((race) => race.id).filter(Boolean));
@@ -78,6 +78,7 @@ async function loadRacePage(filter: RaceFilter, offset: number): Promise<{ races
     q: filter.q || undefined,
     state: filter.state || undefined,
     track: filter.track || undefined,
+    horseId: filter.horseId || undefined,
     limit: RACE_PAGE,
     offset,
     status: filter.status,
@@ -125,7 +126,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
   const qParam = params.get("q") ?? "";
   const state = (params.get("state") ?? "").toUpperCase();
   const track = params.get("track") ?? "";
-  const horse = params.get("horse") ?? "";
+  const horse = params.get("horseId") || params.get("horse") || "";
   const onlyFits = params.get("fits") === "1" || Boolean(horse);
   const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
   const [breed, setBreed] = useState<BreedChoice | null>(() => {
@@ -160,6 +161,29 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
       localStorage.setItem(BREED_KEY, urlBreed);
       return;
     }
+    if (horse) {
+      let live = true;
+      community
+        .me()
+        .then(async (mine) => {
+          if (!mine.person) return "";
+          const body = await community.personHorses(mine.person.id);
+          const match = (body.horses ?? []).find((row) => row.id === horse);
+          return match?.breed || "";
+        })
+        .then((value) => {
+          if (!live) return;
+          const next = horseBreed(value);
+          if (!next) return;
+          setBreed(next);
+          localStorage.setItem(BREED_KEY, next);
+          setParams((current) => write(current, { breed: next }), { replace: true });
+        })
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+    }
     const stored = localStorage.getItem(BREED_KEY);
     if (isBreed(stored)) {
       setBreed(stored);
@@ -189,7 +213,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return () => {
       live = false;
     };
-  }, [urlBreed, setParams]);
+  }, [urlBreed, horse, setParams]);
 
   useEffect(() => {
     if (draft.trim() === qParam.trim()) return;
@@ -226,7 +250,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     setRaces(null);
     setRaceTotal(null);
     setPageSize(0);
-    const filter: RaceFilter = { breed, q: qParam.trim(), state, track, status: splitOn ? "all" : undefined };
+    const filter: RaceFilter = { breed, q: qParam.trim(), state, track, horseId: horse || undefined, status: splitOn ? "all" : undefined };
     (splitOn ? loadEveryPage(filter) : loadFirstPage(filter))
       .then((next) => {
         if (!live) return;
@@ -243,7 +267,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     return () => {
       live = false;
     };
-  }, [breed, qParam, state, track, attempt, splitOn]);
+  }, [breed, qParam, state, track, horse, attempt, splitOn]);
 
   const hasMore = !splitOn && races !== null && pageSize >= RACE_PAGE && (raceTotal == null || pageSize < raceTotal);
 
@@ -251,7 +275,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     if (!breed || loadingMore || !races) return;
     setLoadingMore(true);
     try {
-      const next = await loadRacePage({ breed, q: qParam.trim(), state, track, status: splitOn ? "all" : undefined }, pageSize);
+      const next = await loadRacePage({ breed, q: qParam.trim(), state, track, horseId: horse || undefined, status: splitOn ? "all" : undefined }, pageSize);
       setRaces((current) => mergeRaces(current ?? [], next.races));
       setRaceTotal(next.total);
       setPageSize((current) => current + next.rawCount);
@@ -293,7 +317,7 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
     const rows = windowed.filter((race) => {
       if (state && race.state !== state) return false;
       if (track && race.trackSlug !== track && race.trackId !== track) return false;
-      if (onlyFits && race.payable !== false && !fits[race.id]) return false;
+      if (onlyFits && Object.keys(fits).length > 0 && race.payable !== false && !fits[race.id]) return false;
       return true;
     });
     return rows.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || (a.nextDueOn || "9999").localeCompare(b.nextDueOn || "9999") || a.name.localeCompare(b.name));
@@ -525,7 +549,26 @@ export default function StakesDirectory({ fits = {} }: { fits?: Record<string, n
           </button>
         </div>
       )}
-      {!open &&
+      {!open && horse && shown.length > 0 ? (
+        <ol className="nom-list">
+          {shown.map((race) => (
+            <li key={race.id} className="nom-card gx-glass nom-stake-card">
+              <Link to={`/nominations/races/${race.id}`}>
+                <TrackHero
+                  slug={race.trackSlug}
+                  name={race.trackName || "Track"}
+                  state={race.state}
+                  seed={race.id}
+                  overlay={{ purse: heroOverlay(dreamFromSummary(race), splitOn).purse, purseLabel: heroOverlay(dreamFromSummary(race), splitOn).purseLabel, grade: race.grade, due: heroOverlay(dreamFromSummary(race), splitOn).due }}
+                />
+              </Link>
+              {fits[race.id] ? <span className="nom-fit">Fits your horses · {fits[race.id]}</span> : null}
+              <StakeDream race={dreamFromSummary(race)} compact shop onHero />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {!open && !(horse && shown.length > 0) &&
         groups.map(([code, items]) => (
           <section key={code || "unmapped"} className="nom-state-group" aria-label={STATE_NAMES[code] || "Tracks"}>
             {code ? <h2>{STATE_NAMES[code] || code}</h2> : null}

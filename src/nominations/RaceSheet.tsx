@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useFeatures } from "../features/flags";
 import { ApiError, nominationsApi, scheduleHorses, type RaceDetail, type ScheduleItem } from "./api";
-import { isPaid, siteName, todayIso } from "./format";
+import { isPaid, todayIso } from "./format";
 import { RacePaperwork, YourCopies } from "./Documents";
 import RaceTimeline from "./RaceTimeline";
 import DeadlineReminders from "./DeadlineReminders";
@@ -119,8 +119,6 @@ export default function RaceSheet() {
       </div>
     );
 
-  const formHost = race?.formUrl ? siteName(race.formUrl) : "";
-
   return (
     <div className="nom">
       <header className="nom-head">
@@ -146,12 +144,7 @@ export default function RaceSheet() {
           <RaceTimeline raceId={raceId} deadlines={race.deadlines} />
           <VerifyNote />
           <SourceLine label={race.sourceLabel} url={race.sourceUrl} verifiedOn={race.lastVerifiedOn} line={race.sourceLine} />
-          {formHost && race.payable !== false && !race.closedLabel ? (
-            <a className="nom-link" href={race.formUrl} target="_blank" rel="noreferrer">
-              Nomination form · {formHost}
-            </a>
-          ) : null}
-          <RacePaperwork raceId={raceId} />
+          <RacePaperwork raceId={raceId} formUrl={race.formUrl} />
           {mine.flatMap((item) =>
             scheduleHorses(item)
               .filter((horse) => {
@@ -171,7 +164,7 @@ export default function RaceSheet() {
               <li key={deadline.id || deadline.label} className="nom-card gx-glass">
                 <DeadlineFacts
                   {...deadline}
-                  formUrl={race.payable === false || race.closedLabel ? undefined : deadline.formUrl}
+                  formUrl={undefined}
                 />
                 {race.seedOnly || race.payable === false || race.closedLabel || (deadline.dueOn != null && deadline.dueOn < todayIso()) ? null : (
                 <div className="nom-pay-row">

@@ -135,6 +135,7 @@ export default function useRacingOverview(options?: { background?: boolean }) {
         const response = await api.get<unknown>("/api/public/racing-overview", {
           signal: requestController.signal,
           background,
+          cache: manual ? "reload" : undefined,
         });
         if (!validOverview(response))
           throw new Error("Racing data could not be loaded.");

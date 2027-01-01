@@ -159,7 +159,8 @@ test("live catalog pages render the generated sheet, sales history, and the phon
         if (facts.year) await expect(page.getByText(facts.year, { exact: false }).first()).toBeVisible();
         await expect(page.getByRole("heading", { name: "Sales history" })).toHaveCount(0);
         await expect(page.getByText("didn't open")).toHaveCount(0);
-        await expect(page.getByRole("link", { name: "All auctions" })).toHaveAttribute("href", "/auctions");
+        await expect(page.getByRole("link", { name: "All auctions" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
         if (width === 390) {
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow).toBeLessThanOrEqual(1);

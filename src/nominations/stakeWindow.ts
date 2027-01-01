@@ -171,10 +171,10 @@ function datesNotAnnounced(race: StakeLike): boolean {
  * A backend `statusBucket` wins when it is upcoming or past.
  */
 export function stakeWindow(race: StakeLike, today = todayIso()): StakeWindow {
+  if (raceHasRun(race, today)) return "past";
   const stated = statedWindow(race);
   if (stated) return stated;
   if (race.placeholder) return "upcoming";
-  if (raceHasRun(race, today)) return "past";
   if (latePayOffer(race, today)) return "upcoming";
   if (hasOpenPayment(race, today)) return "upcoming";
   if (datesNotAnnounced(race)) return "upcoming";

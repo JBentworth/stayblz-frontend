@@ -88,7 +88,8 @@ export interface BreedingRequestResult {
 }
 
 export const stallionsApi = {
-  search: (query: string, signal?: AbortSignal) => api.get<SearchResult>(`${PUBLIC}${query ? `?${query}` : ""}`, { signal }),
+  search: (query: string, signal?: AbortSignal) =>
+    api.get<SearchResult>(`${PUBLIC}${query ? `?${query}` : ""}`, { signal, timeoutMs: 20_000, cache: "no-store" }),
   profile: (id: string, opts: { view?: boolean; signal?: AbortSignal } = {}) =>
     api.get<{ stallion: StallionProfile }>(`${PUBLIC}/${id}${opts.view ? "?view=1" : ""}`, { signal: opts.signal }).then((d) => d.stallion),
   compare: (ids: string[], signal?: AbortSignal) =>

@@ -82,6 +82,7 @@ type HorseCardModel = {
   name: string;
   races: RaceRow[];
   eligible: number;
+  breed?: string;
   sire?: string;
   dam?: string;
   damSire?: string;
@@ -148,6 +149,7 @@ function horseCards(items: ScheduleItem[]): HorseCardModel[] {
     if (item.grouped) {
       for (const horse of item.eligibleHorses) {
         const card = slot(horse.id, horse.name);
+        if (!card.breed && item.breed) card.breed = item.breed;
         if (horse.status === "eligible") {
           card.eligible += 1;
           continue;
@@ -179,7 +181,8 @@ function horseCards(items: ScheduleItem[]): HorseCardModel[] {
       continue;
     }
     if (!item.horseId) continue;
-    slot(item.horseId, horseLabel(item));
+    const card = slot(item.horseId, horseLabel(item));
+    if (!card.breed && item.breed) card.breed = item.breed;
     const key = `${item.horseId}:${item.raceId}:${item.eventKind}`;
     seen.set(key, {
       raceId: item.raceId,
@@ -414,6 +417,7 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
   const [rows, setRows] = useState<ScheduleItem[] | null>(initial);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [eligibleCounts, setEligibleCounts] = useState<Record<string, number>>({});
   const chips = new Set((params.get("chip") ?? "").split(",").filter(Boolean));
   const windowView: StakeWindow = splitOn ? readStakeWindow(params.get("when")) : "upcoming";
 
@@ -451,10 +455,37 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
     return horseCards(rows ?? [])
       .map((card) => ({
         ...card,
+        eligible: eligibleCounts[card.id] ?? card.eligible,
         races: card.races.filter((race) => matchesChip(race, chips) && (!splitOn || rowWindow(race) === windowView)),
       }))
       .filter((card) => card.races.length || (!chips.size && card.eligible > 0 && (!splitOn || windowView === "upcoming")));
-  }, [rows, params, splitOn, windowView]);
+  }, [rows, params, splitOn, windowView, eligibleCounts]);
+
+  useEffect(() => {
+    const ids = horseCards(rows ?? []).map((card) => card.id);
+    if (!ids.length) return;
+    let live = true;
+    void Promise.all(
+      ids.map(async (id) => {
+        try {
+          const next = await nominationsApi.suggestions(id);
+          return [id, next.eligibleCount] as const;
+        } catch {
+          return [id, null] as const;
+        }
+      }),
+    ).then((pairs) => {
+      if (!live) return;
+      const next: Record<string, number> = {};
+      for (const [id, count] of pairs) {
+        if (count != null) next[id] = count;
+      }
+      setEligibleCounts(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [rows]);
 
   return (
     <div className="nom-panel">
@@ -502,7 +533,7 @@ function Mine({ initial, onLoaded }: { initial: ScheduleItem[] | null; onLoaded:
                 ))}
               </ul>
               {card.eligible > 0 ? (
-                <Link className="nom-link" to={`/nominations?tab=shop&horse=${card.id}`}>
+                <Link className="nom-link" to={`/nominations?tab=shop&horse=${encodeURIComponent(card.id)}&horseId=${encodeURIComponent(card.id)}${card.breed === "thoroughbred" || card.breed === "quarter_horse" ? `&breed=${card.breed}` : ""}`}>
                   Eligible races ({card.eligible})
                 </Link>
               ) : null}
