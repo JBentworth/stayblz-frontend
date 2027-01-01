@@ -4,6 +4,7 @@
   display: grid;
   gap: var(--gx-gap, 14px);
   min-width: 0;
+  width: 100%;
   max-width: 1180px;
   padding-bottom: calc(var(--gx-tabbar-space, 0px) + 24px);
 }
@@ -16,6 +17,8 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  max-width: 100%;
 }
 .bl-head h1 {
   margin: 2px 0 4px;
@@ -406,6 +409,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--gx-text);
   white-space: nowrap;
+  min-width: 4.5rem;
+  text-align: right;
+}
+.bl-list > li > .btn {
+  min-width: 9.5rem;
+  justify-content: center;
 }
 .bl-table-wrap {
   overflow-x: auto;

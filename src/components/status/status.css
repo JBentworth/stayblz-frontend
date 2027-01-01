@@ -208,7 +208,10 @@ html.kb-open .net-notice {
 }
 html:has(.net-notice) .gx-main,
 html:has(.net-notice) .gx-public {
-  padding-top: 48px;
+  padding-top: 56px;
+}
+html:has(.net-notice) .gx-page {
+  scroll-margin-top: 56px;
 }
 .net-notice.is-offline,
 .net-notice.is-down {

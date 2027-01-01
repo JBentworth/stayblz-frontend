@@ -7,6 +7,7 @@ import {
   DELETED_ITEMS,
   KEPT_ITEMS,
   deletionErrorMessage,
+  DELETION_PREVIEW_TIMEOUT_MS,
   horseKeepReason,
   readDeletionPreview,
   type DeletionPreview,
@@ -38,6 +39,7 @@ export default function DeleteAccount({ compact = false }: { compact?: boolean }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [needRecentSignIn, setNeedRecentSignIn] = useState(false);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
 
   const needsPassword = !user?.passwordSetupRequired;
   const superadmin = (user?.platformRole ?? user?.role) === "superadmin";
@@ -45,9 +47,10 @@ export default function DeleteAccount({ compact = false }: { compact?: boolean }
   useEffect(() => {
     if (!flags.accountDeletion) return;
     let live = true;
+    setPreview(null);
     setLoadError("");
     api
-      .get<unknown>("/api/me/deletion")
+      .get<unknown>("/api/me/deletion", { timeoutMs: DELETION_PREVIEW_TIMEOUT_MS, cache: "no-store" })
       .then((body) => {
         if (!live) return;
         const next = readDeletionPreview(body);
@@ -60,12 +63,17 @@ export default function DeleteAccount({ compact = false }: { compact?: boolean }
       .catch((caught) => {
         if (!live) return;
         const code = caught instanceof ApiError ? caught.code : undefined;
-        setLoadError(deletionErrorMessage(code, caught instanceof Error ? caught.message : "The deletion preview could not be loaded."));
+        const timedOut = code === "timeout";
+        setLoadError(
+          timedOut
+            ? "The deletion preview took too long. Nothing was deleted."
+            : deletionErrorMessage(code, caught instanceof Error ? caught.message : "The deletion preview could not be loaded."),
+        );
       });
     return () => {
       live = false;
     };
-  }, [flags.accountDeletion]);
+  }, [flags.accountDeletion, previewAttempt]);
 
   if (!flags.accountDeletion) return null;
 
@@ -128,10 +136,13 @@ export default function DeleteAccount({ compact = false }: { compact?: boolean }
       )}
       {loadError && (
         <p className="form-error" role="alert">
-          {loadError}
+          {loadError}{" "}
+          <button type="button" className="btn btn-quiet" onClick={() => setPreviewAttempt((n) => n + 1)}>
+            Try again
+          </button>
         </p>
       )}
-      {!preview && !loadError && <p>Loading what deletion will change…</p>}
+      {!preview && !loadError && <p role="status">Loading what deletion will change…</p>}
       {preview && (
         <>
           <div className="del-preview">

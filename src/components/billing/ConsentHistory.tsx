@@ -1,49 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../api";
-import { dateText, money } from "./billingApi";
+import { consentDetailLine, type ProfileConsent } from "./consentCopy";
 
-export interface ProfileConsent {
-  id?: string;
-  kind?: string;
-  type?: string;
-  featureKey?: string;
-  mandateType?: string;
-  title?: string;
-  barn?: string;
-  stableName?: string;
-  amountCents?: number | null;
-  priceSummary?: string;
-  termsVersion?: string;
-  mandateVersion?: string;
-  acceptedAt?: string | null;
-  createdAt?: string | null;
-  status?: string;
-  revoked?: boolean;
-  revokedAt?: string | null;
-}
+export type { ProfileConsent };
 
 function kindLabel(row: ProfileConsent) {
   return row.title || row.featureKey || row.mandateType || row.kind || row.type || "Authorization";
-}
-
-function barnLabel(row: ProfileConsent) {
-  return row.stableName || row.barn || "Stayblz";
-}
-
-function amountLabel(row: ProfileConsent) {
-  if (typeof row.priceSummary === "string" && row.priceSummary) return row.priceSummary;
-  if (typeof row.amountCents === "number") return money(row.amountCents);
-  return row.termsVersion || row.mandateVersion || "—";
-}
-
-function statusLabel(row: ProfileConsent) {
-  if (row.revoked === true || row.revokedAt || row.status === "revoked") return "Revoked";
-  if (row.status) return row.status;
-  return "Saved";
-}
-
-function whenLabel(row: ProfileConsent) {
-  return dateText(row.acceptedAt || row.createdAt || null) || "—";
 }
 
 function consentRows(body: { consents?: ProfileConsent[]; items?: ProfileConsent[] } | ProfileConsent[]): ProfileConsent[] {
@@ -97,10 +59,7 @@ export default function ConsentHistory() {
             <li key={row.id ?? `${kindLabel(row)}-${index}`}>
               <span className="bl-list-main">
                 <strong>{kindLabel(row)}</strong>
-                <small>
-                  {barnLabel(row)} · {amountLabel(row)}
-                  {row.termsVersion || row.mandateVersion ? ` · ${row.termsVersion || row.mandateVersion}` : ""} · {whenLabel(row)} · {statusLabel(row)}
-                </small>
+                <small>{consentDetailLine(row)}</small>
               </span>
             </li>
           ))}

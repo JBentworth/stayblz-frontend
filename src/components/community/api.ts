@@ -134,6 +134,17 @@ export type Horse = {
   coOwners?: number;
   /** Owners only (My horses list and profile): co-owners' changes waiting for approval. */
   pendingChanges?: number;
+  /** True when this row is a Virtual Stable follow, not a horse the member owns. */
+  following?: boolean;
+  /** Public page for a follow, such as /h/gallops|Chiringo or /h/<virtualId>. */
+  profilePath?: string | null;
+  /** Virtual Stable row mixed into the My horses list. */
+  virtual?: boolean;
+  virtualHorseId?: string | null;
+  communityHorseId?: string | null;
+  racingHorseId?: string | null;
+  /** `owner` for a community horse. Follows use the Virtual Stable source, such as `formfav`. */
+  source?: string | null;
   /** Linked by the owner to a race-data horse (US/Canada race cards): details and records update from it. */
   raceData?: {
     name: string;
@@ -344,14 +355,23 @@ const q = (params: Record<string, string | number | null | undefined>) => {
 
 export const community = {
   me: (opts?: { cache?: RequestCache; background?: boolean }) =>
-    api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts),
+    api.get<{ settings: Settings; person: Person | null }>(`${BASE}/me`, opts).then((body) => ({
+      ...body,
+      person: body.person ? withListedEarnings(body.person) : null,
+    })),
   search: (text: string, signal?: AbortSignal) => api.get<SearchResults>(`${BASE}/search${q({ q: text })}`, { signal }),
   saveSettings: (changes: Partial<Settings>) => api.patch<{ settings: Settings }>(`${BASE}/me/settings`, changes),
 
   /** Members directory: pages of 15, placeholder accounts already hidden by the server. */
   people: (opts: { q?: string; sort?: string; page: number }, signal?: AbortSignal) =>
-    api.get<{ people: Person[]; page: number; hasNext: boolean }>(`${BASE}/people${q(opts)}`, { signal }),
-  person: (id: string) => api.get<{ person: Person }>(`${BASE}/people/${id}`),
+    api.get<{ people: Person[]; page: number; hasNext: boolean }>(`${BASE}/people${q(opts)}`, { signal }).then((body) => ({
+      ...body,
+      people: (body.people ?? []).map((person) => withListedEarnings(person)),
+    })),
+  person: (id: string, signal?: AbortSignal) =>
+    api.get<{ person: Person }>(`${BASE}/people/${id}`, { signal }).then((body) => ({
+      person: body.person ? withListedEarnings(body.person) : body.person,
+    })),
   personHorses: (id: string, opts?: { cache?: RequestCache }) =>
     api.get<{ horses: Horse[]; restricted: boolean }>(`${BASE}/people/${id}/horses`, opts),
   personPosts: (id: string, before?: string | null) => api.get<FeedPage>(`${BASE}/people/${id}/posts${q({ before })}`),
@@ -578,6 +598,25 @@ export const money = (cents: number | null | undefined, compact = false) =>
         maximumFractionDigits: compact && cents >= 100_000_00 ? 1 : 0,
         notation: compact && cents >= 100_000_00 ? "compact" : "standard",
       }).format(cents / 100);
+
+/** Directory, profile, and Top earners all read earnings as whole cents. */
+export function listedEarningsCents(person: { earningsCents?: unknown; earnings_cents?: unknown } | null | undefined): number | null {
+  if (!person) return null;
+  const raw = person.earningsCents ?? person.earnings_cents;
+  if (raw === null || raw === undefined || raw === "") return null;
+  const value = typeof raw === "number" ? raw : Number(raw);
+  return Number.isFinite(value) ? Math.round(value) : null;
+}
+
+/** Top earners skip hidden, empty, and amounts that would display as $0. */
+export function isTopEarner(cents: number | null | undefined) {
+  if (cents == null || cents < 100) return false;
+  return money(cents, true) !== "$0";
+}
+
+function withListedEarnings<T extends { earningsCents?: unknown; earnings_cents?: unknown }>(person: T): T & { earningsCents: number | null } {
+  return { ...person, earningsCents: listedEarningsCents(person) };
+}
 
 export function ageYearsLabel(age: number | null) {
   if (age === null) return "";

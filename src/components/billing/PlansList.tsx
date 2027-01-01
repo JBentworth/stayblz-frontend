@@ -73,12 +73,22 @@ export default function PlansList({ data, onSubscribe }: { data: Overview; onSub
               <li key={p.id}>
                 <span className="bl-list-main">
                   <strong>{p.name}</strong>
-                  <small>{p.description}</small>
+                  <small>
+                    {p.description}
+                    {p.effect === "stallion_feature"
+                      ? " Open My stallions, pick a published stallion, then use Feature this stallion on his page."
+                      : ""}
+                  </small>
                 </span>
                 <span className="bl-amount">{money(p.amount)}</span>
                 {p.effect === "marketplace_feature" && (
                   <Link className="btn btn-quiet" to="/marketplace?mine=1">
                     Choose a listing
+                  </Link>
+                )}
+                {p.effect === "stallion_feature" && (
+                  <Link className="btn btn-quiet" to="/stallions/manage">
+                    Choose a stallion
                   </Link>
                 )}
               </li>

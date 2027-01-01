@@ -920,8 +920,12 @@
   color: var(--gx-muted, var(--ink-soft));
 }
 .nt-cat-link {
+  display: block;
   font-size: 13.5px;
   width: fit-content;
+}
+.nt-cat-note {
+  display: block;
 }
 @media (pointer: coarse) {
   .nt-cat-link { padding-block: 12px; margin-block: -12px; }

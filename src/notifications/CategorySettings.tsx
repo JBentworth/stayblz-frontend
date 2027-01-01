@@ -1,5 +1,9 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ALERT_CATEGORIES } from "../alerts/alertContract";
 import { useFeatures } from "../features/flags";
+import { smsRouteMissing } from "./smsAlerts";
+import { smsAlertsApi } from "./smsAlertsApi";
 import type { AlertLevel, NotificationCategory } from "./notifyApi";
 
 /**
@@ -22,6 +26,19 @@ const MORE: Record<string, { to: string; text: string }> = {
   security: { to: "/account/security", text: "Open Account security" },
 };
 
+/** What to send already covers these keys (or the matching week-summary key). */
+const WHAT_TO_SEND_KEYS = new Set<string>([
+  ...ALERT_CATEGORIES.map((category) => category.key),
+  "week_summary",
+]);
+
+/** Same-looking labels that mean different alerts. */
+const DISTINCT_LABELS: Record<string, { label: string; description?: string }> = {
+  racing: { label: "Horses you follow", description: "Entries, scratches, results and workouts for horses and people you follow." },
+  follows: { label: "New followers", description: "Someone followed your horse, your profile, or your farm." },
+  live_racing: { label: "Stayblz TV live", description: "Stayblz TV going live, and a followed horse close to post." },
+};
+
 export default function CategorySettings({
   categories,
   disabled,
@@ -32,7 +49,31 @@ export default function CategorySettings({
   onChange: (key: string, level: AlertLevel) => void;
 }) {
   const flags = useFeatures();
-  const rows = categories.filter((c) => !c.ownSwitches);
+  const [smsControlVisible, setSmsControlVisible] = useState(false);
+  useEffect(() => {
+    if (!flags.sms) {
+      setSmsControlVisible(false);
+      return;
+    }
+    const controller = new AbortController();
+    smsAlertsApi
+      .get(controller.signal)
+      .then(() => {
+        if (!controller.signal.aborted) setSmsControlVisible(true);
+      })
+      .catch((reason) => {
+        if (controller.signal.aborted) return;
+        setSmsControlVisible(!smsRouteMissing(reason));
+      });
+    return () => controller.abort();
+  }, [flags.sms]);
+  const rows = categories
+    .filter((c) => !c.ownSwitches)
+    .filter((c) => !(flags.alertSettings && WHAT_TO_SEND_KEYS.has(c.key)))
+    .map((c) => {
+      const distinct = DISTINCT_LABELS[c.key];
+      return distinct ? { ...c, label: distinct.label, description: distinct.description ?? c.description } : c;
+    });
   if (!rows.length) return null;
   return (
     <section className="panel account-profile acct-section" aria-labelledby="nt-cats">
@@ -55,8 +96,8 @@ export default function CategorySettings({
                     {more.text}
                   </Link>
                 )}
-                {flags.sms && (c.key === "racing" || c.key === "tune_in") && (
-                  <small>These can also arrive by text when Text message is on.</small>
+                {smsControlVisible && (c.key === "racing" || c.key === "tune_in") && (
+                  <small className="nt-cat-note">These can also arrive by text when Text message is on.</small>
                 )}
               </div>
               {locked ? (
