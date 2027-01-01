@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api";
 import ActiveAlertBanner from "../barn-watch/ActiveAlertBanner";
-import CameraPlayer from "../barn-watch/CameraPlayer";
+import AlertHistory from "../barn-watch/AlertHistory";
+import CameraGrid from "../barn-watch/CameraGrid";
+import CameraSettings from "../barn-watch/CameraSettings";
+import DevicePill from "../barn-watch/DevicePill";
+import FullscreenWatch from "../barn-watch/FullscreenWatch";
+import SetupBarnWatch from "../barn-watch/SetupBarnWatch";
 import WatchAlertsPanel from "../barn-watch/WatchAlertsPanel";
 import WhoCanWatch from "../barn-watch/WhoCanWatch";
-import { listBarnCameras } from "../barn-watch/api";
-import { cameraBadge } from "../barn-watch/parse";
-import type { BarnCamera } from "../barn-watch/types";
+import { getCameraMonitoring, listBarnCameras } from "../barn-watch/api";
+import { alarmCameraIds, camerasForGrid } from "../barn-watch/grid";
+import type { BarnCamera, MonitorMode, WatchEvent } from "../barn-watch/types";
 import { StayblzLoading } from "../components/StartupLoader";
 import { useWorkspace } from "../workspace";
 import "../barn-watch/barn-watch.css";
@@ -16,6 +21,7 @@ import "../components/stable-glass.css";
 export default function BarnWatch() {
   const { cameraId } = useParams();
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const { active, stables, select } = useWorkspace();
   const invitedBarn = params.get("barn") ?? "";
   const barnId = invitedBarn || active?.id || "";
@@ -24,7 +30,15 @@ export default function BarnWatch() {
   const [error, setError] = useState("");
   const [unavailable, setUnavailable] = useState(false);
   const [reload, setReload] = useState(0);
+  const [events, setEvents] = useState<WatchEvent[]>([]);
   const owner = barn?.role === "owner";
+  const canManage = barn?.role === "owner" || barn?.role === "manager";
+  const onEvents = useCallback((rows: WatchEvent[]) => setEvents(rows), []);
+  const [modes, setModes] = useState<Record<string, MonitorMode>>({});
+  const [settingsId, setSettingsId] = useState("");
+  const [historyId, setHistoryId] = useState("");
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupOffered, setSetupOffered] = useState(false);
 
   useEffect(() => {
     const previous = document.title;
@@ -59,8 +73,34 @@ export default function BarnWatch() {
     return () => controller.abort();
   }, [barnId, reload]);
 
+  useEffect(() => {
+    if (!barnId || !cameras?.length) return;
+    const controller = new AbortController();
+    void Promise.all(
+      cameras.map((camera) =>
+        getCameraMonitoring(barnId, camera.id, controller.signal)
+          .then((monitoring) => [camera.id, monitoring.mode] as const)
+          .catch(() => [camera.id, "watch"] as const),
+      ),
+    ).then((rows) => {
+      if (!controller.signal.aborted) setModes(Object.fromEntries(rows));
+    });
+    return () => controller.abort();
+  }, [barnId, cameras]);
+
+  useEffect(() => {
+    if (setupOffered || !canManage || !cameras || cameras.length > 0) return;
+    setSetupOpen(true);
+    setSetupOffered(true);
+  }, [cameras, canManage, setupOffered]);
+
   const camera = cameras?.find((row) => row.id === cameraId) ?? null;
+  const settingsCamera = cameras?.find((row) => row.id === settingsId) ?? null;
+  const historyCamera = cameras?.find((row) => row.id === (historyId || cameraId)) ?? null;
   const barnName = useMemo(() => barn?.name ?? "this barn", [barn?.name]);
+  const alarmIds = useMemo(() => alarmCameraIds(events, cameras ?? []), [cameras, events]);
+  const ordered = useMemo(() => camerasForGrid(cameras ?? [], alarmIds), [alarmIds, cameras]);
+  const barnQuery = invitedBarn ? `?barn=${encodeURIComponent(invitedBarn)}` : "";
 
   if (!barnId) {
     return (
@@ -82,9 +122,15 @@ export default function BarnWatch() {
         <p className="bw-kicker">My Barn</p>
         <h1>Barn Watch</h1>
         <p className="bw-lead">Live cameras for {barnName}.</p>
+        {!unavailable && barnId ? <DevicePill barnId={barnId} /> : null}
+        {canManage ? (
+          <button type="button" className="bw-btn-quiet" onClick={() => setSetupOpen(true)}>
+            Add cameras
+          </button>
+        ) : null}
       </header>
 
-      {!unavailable && barnId ? <ActiveAlertBanner barnId={barnId} /> : null}
+      {!unavailable && barnId ? <ActiveAlertBanner barnId={barnId} onEvents={onEvents} /> : null}
 
       {unavailable && (
         <section className="gx-glass bw-empty">
@@ -106,46 +152,66 @@ export default function BarnWatch() {
 
       {!unavailable && !error && cameras === null && <StayblzLoading label="Loading cameras…" />}
 
-      {!unavailable && !error && cameras && !cameraId && cameras.length === 0 && (
+      {!unavailable && !error && cameras && cameras.length === 0 && !setupOpen && (
         <section className="gx-glass bw-empty">
           <p>No cameras are set up for this barn yet.</p>
+          {canManage ? (
+            <button type="button" className="bw-btn" onClick={() => setSetupOpen(true)}>
+              Set up Barn Watch
+            </button>
+          ) : null}
         </section>
       )}
 
-      {!unavailable && !error && cameras && !cameraId && cameras.length > 0 && (
-        <div className="bw-grid">
-          {cameras.map((row) => {
-            const badge = cameraBadge(row);
-            return (
-              <Link key={row.id} className="gx-glass bw-card" to={`/workspace/barn-watch/${encodeURIComponent(row.id)}`}>
-                <div className="bw-card-top">
-                  <h2>{row.name}</h2>
-                  <span className={`bw-badge ${badge === "LIVE" ? "is-live" : badge === "TEST FEED" ? "is-test" : "is-offline"}`}>{badge}</span>
-                </div>
-                <div className="bw-preview">{row.status === "offline" ? "Offline" : "Open camera"}</div>
-              </Link>
-            );
-          })}
-        </div>
+      {!unavailable && !error && setupOpen && canManage ? (
+        <SetupBarnWatch
+          barnId={barnId}
+          onClose={() => setSetupOpen(false)}
+          onDone={() => {
+            setSetupOpen(false);
+            setReload((n) => n + 1);
+          }}
+        />
+      ) : null}
+
+      {!unavailable && !error && cameras && cameras.length > 0 && (
+        <CameraGrid
+          barnId={barnId}
+          cameras={cameras}
+          alarmIds={alarmIds}
+          modes={modes}
+          canManage={!!canManage}
+          paused={!!cameraId}
+          onOpen={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
+          onSettings={setSettingsId}
+          onHistory={setHistoryId}
+        />
       )}
 
       {!unavailable && !error && cameras && cameraId && !camera && (
         <section className="gx-glass bw-empty">
           <p>That camera isn't on this barn.</p>
-          <Link className="bw-btn-quiet bw-back" to="/workspace/barn-watch">
+          <Link className="bw-btn-quiet bw-back" to={`/workspace/barn-watch${barnQuery}`}>
             All cameras
           </Link>
         </section>
       )}
 
-      {!unavailable && !error && camera && barnId && (
-        <>
-          <Link className="bw-btn-quiet bw-back" to="/workspace/barn-watch">
-            All cameras
-          </Link>
-          <CameraPlayer key={`${barnId}:${camera.id}`} barnId={barnId} camera={camera} />
-        </>
+      {!unavailable && !error && camera && barnId && cameras && (
+        <FullscreenWatch
+          barnId={barnId}
+          cameras={ordered}
+          cameraId={camera.id}
+          onClose={() => navigate(`/workspace/barn-watch${barnQuery}`)}
+          onChange={(id) => navigate(`/workspace/barn-watch/${encodeURIComponent(id)}${barnQuery}`)}
+          canManage={!!canManage}
+          onSettings={() => setSettingsId(camera.id)}
+        />
       )}
+
+      {!unavailable && !error && historyCamera && barnId ? (
+        <AlertHistory barnId={barnId} camera={historyCamera} canTrain={!!canManage} />
+      ) : null}
 
       {!unavailable && !error && cameras && (
         <>
@@ -153,6 +219,15 @@ export default function BarnWatch() {
           {owner ? <WhoCanWatch barnId={barnId} /> : null}
         </>
       )}
+
+      {settingsCamera && canManage ? (
+        <CameraSettings
+          barnId={barnId}
+          camera={settingsCamera}
+          onClose={() => setSettingsId("")}
+          onSaved={(next) => setModes((current) => ({ ...current, [settingsCamera.id]: next.mode }))}
+        />
+      ) : null}
     </div>
   );
 }

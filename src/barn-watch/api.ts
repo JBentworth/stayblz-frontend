@@ -8,6 +8,10 @@ import {
   watchInviteCreatedFrom,
   watchInvitePreviewFrom,
   watchInvitesFrom,
+  discoveredCamerasFrom,
+  monitoringFrom,
+  pairingCodeFrom,
+  watchDevicesFrom,
   watchOnCallFrom,
 } from "./parse";
 import type {
@@ -18,6 +22,11 @@ import type {
   WatchInviteCreated,
   WatchInviteList,
   WatchInvitePreview,
+  CameraMonitoring,
+  DiscoveredCamera,
+  MonitorMode,
+  PairingCode,
+  WatchDevice,
   WatchOnCall,
 } from "./types";
 
@@ -170,6 +179,71 @@ export async function ackWatchEvent(barnId: string, eventId: string): Promise<Wa
     { headers: barnHeaders(barnId) },
   );
   return watchEventFrom(body);
+}
+
+export async function getCameraMonitoring(barnId: string, cameraId: string, signal?: AbortSignal): Promise<CameraMonitoring> {
+  try {
+    const body = await api.get<unknown>(
+      `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/monitoring`,
+      { signal, headers: barnHeaders(barnId), cache: "no-store" },
+    );
+    return monitoringFrom(body);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return monitoringFrom({});
+    throw error;
+  }
+}
+
+export async function saveCameraMonitoring(barnId: string, cameraId: string, monitoring: CameraMonitoring): Promise<CameraMonitoring> {
+  const body = await api.put<unknown>(
+    `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/monitoring`,
+    monitoring,
+    { headers: barnHeaders(barnId) },
+  );
+  return monitoringFrom(body ?? monitoring);
+}
+
+export async function sendWatchFeedback(barnId: string, eventId: string, label: "real" | "false_alarm"): Promise<void> {
+  await api.post(`/api/barns/${encodeURIComponent(barnId)}/watch-events/${encodeURIComponent(eventId)}/feedback`, { label }, {
+    headers: barnHeaders(barnId),
+  });
+}
+
+export async function requestPairingCode(barnId: string): Promise<PairingCode> {
+  const body = await api.post<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-devices/pairing-code`, {}, {
+    headers: barnHeaders(barnId),
+  });
+  const parsed = pairingCodeFrom(body);
+  if (!parsed) throw new ApiError(500, "The pairing code could not be read.");
+  return parsed;
+}
+
+export async function listWatchDevices(barnId: string, signal?: AbortSignal): Promise<WatchDevice[]> {
+  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/watch-devices`, {
+    signal,
+    headers: barnHeaders(barnId),
+    cache: "no-store",
+  });
+  return watchDevicesFrom(body);
+}
+
+export async function listDiscoveredCameras(barnId: string, signal?: AbortSignal): Promise<DiscoveredCamera[]> {
+  const body = await api.get<unknown>(`/api/barns/${encodeURIComponent(barnId)}/discovered-cameras`, {
+    signal,
+    headers: barnHeaders(barnId),
+    cache: "no-store",
+  });
+  return discoveredCamerasFrom(body);
+}
+
+export async function addDiscoveredCamera(
+  barnId: string,
+  cameraId: string,
+  input: { name: string; mode: MonitorMode; password?: string },
+): Promise<void> {
+  await api.post(`/api/barns/${encodeURIComponent(barnId)}/discovered-cameras/${encodeURIComponent(cameraId)}/add`, input, {
+    headers: barnHeaders(barnId),
+  });
 }
 
 export function barnWatchLivePath(barnId: string, cameraId = ""): string {

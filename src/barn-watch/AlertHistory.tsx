@@ -1,0 +1,76 @@
+import { useEffect, useState } from "react";
+import { ApiError } from "../api";
+import { listWatchEvents, sendWatchFeedback } from "./api";
+import type { BarnCamera, WatchEvent } from "./types";
+
+export default function AlertHistory({
+  barnId,
+  camera,
+  canTrain,
+}: {
+  barnId: string;
+  camera: BarnCamera;
+  canTrain: boolean;
+}) {
+  const [events, setEvents] = useState<WatchEvent[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void listWatchEvents(barnId, controller.signal)
+      .then((rows) => {
+        if (controller.signal.aborted) return;
+        setEvents(rows.filter((row) => !row.cameraId || row.cameraId === camera.id || row.cameraName === camera.name));
+      })
+      .catch((caught) => {
+        if (!controller.signal.aborted) setError(caught instanceof ApiError ? caught.message : "Alert history could not be loaded.");
+      });
+    return () => controller.abort();
+  }, [barnId, camera.id, camera.name]);
+
+  const mark = async (event: WatchEvent, label: "real" | "false_alarm") => {
+    try {
+      await sendWatchFeedback(barnId, event.id, label);
+      setEvents((rows) => rows.map((row) => (row.id === event.id ? { ...row, feedback: label } : row)));
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Feedback could not be saved.");
+    }
+  };
+
+  return (
+    <section className="gx-glass bw-panel" data-testid="barn-watch-history" aria-labelledby="bw-history-title">
+      <h2 id="bw-history-title">Alert history · {camera.name}</h2>
+      <p className="bw-muted">Your feedback trains this camera.</p>
+      {error ? (
+        <p className="bw-error-text" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {events.length === 0 ? <p className="bw-muted">No alerts for this camera yet.</p> : null}
+      <ul className="bw-history">
+        {events.map((event) => (
+          <li key={event.id}>
+            {event.snapshotUrl ? <img src={event.snapshotUrl} alt="" /> : null}
+            {event.clipUrl ? (
+              <a className="bw-btn-quiet" href={event.clipUrl} target="_blank" rel="noreferrer">
+                Open clip
+              </a>
+            ) : null}
+            <strong>{event.message}</strong>
+            {event.feedback ? <span className="bw-muted">{event.feedback === "real" ? "Marked real" : "Marked false alarm"}</span> : null}
+            {canTrain && !event.feedback ? (
+              <div className="bw-actions">
+                <button type="button" className="bw-btn" onClick={() => void mark(event, "real")}>
+                  Real
+                </button>
+                <button type="button" className="bw-btn-quiet" onClick={() => void mark(event, "false_alarm")}>
+                  False alarm
+                </button>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

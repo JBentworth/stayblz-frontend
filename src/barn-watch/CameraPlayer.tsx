@@ -11,12 +11,25 @@ import {
   reconnectDelayMs,
   shouldGiveUpReconnect,
   tokenRefreshDelayMs,
+  withStreamQuality,
 } from "./playback";
-import type { BarnCamera } from "./types";
+import type { BarnCamera, StreamQuality } from "./types";
 
 type Phase = "connecting" | "playing" | "offline" | "error";
 
-export default function CameraPlayer({ barnId, camera }: { barnId: string; camera: BarnCamera }) {
+export default function CameraPlayer({
+  barnId,
+  camera,
+  quality = "main",
+  active = true,
+  compact = false,
+}: {
+  barnId: string;
+  camera: BarnCamera;
+  quality?: StreamQuality;
+  active?: boolean;
+  compact?: boolean;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tokenRef = useRef("");
@@ -37,6 +50,10 @@ export default function CameraPlayer({ barnId, camera }: { barnId: string; camer
       setPhase("offline");
       return;
     }
+    if (!active) {
+      setPhase("connecting");
+      return;
+    }
     const element = video.current;
     if (!element) return;
 
@@ -49,7 +66,8 @@ export default function CameraPlayer({ barnId, camera }: { barnId: string; camer
 
     const playlistUrl = (token: string) => {
       const path = hlsPlaylistPath(barnId, camera.id, camera.playbackPath);
-      return attachPlaybackToken(`${API_BASE}${path}`, token, window.location.origin);
+      const withQuality = withStreamQuality(`${API_BASE}${path}`, quality, window.location.origin);
+      return attachPlaybackToken(withQuality, token, window.location.origin);
     };
 
     const showOffline = () => {
@@ -169,7 +187,7 @@ export default function CameraPlayer({ barnId, camera }: { barnId: string; camer
       element.removeAttribute("src");
       element.load();
     };
-  }, [attempt, barnId, camera.id, camera.playbackPath, camera.status]);
+  }, [active, attempt, barnId, camera.id, camera.playbackPath, camera.status, quality]);
 
   const unmute = () => {
     const element = video.current;
@@ -187,25 +205,27 @@ export default function CameraPlayer({ barnId, camera }: { barnId: string; camer
   };
 
   return (
-    <div className="bw-watch">
-      <div className="bw-toolbar">
-        <h2>{camera.name}</h2>
-        <span className={`bw-badge ${badge === "LIVE" ? "is-live" : badge === "TEST FEED" ? "is-test" : "is-offline"}`}>{badge}</span>
-        <div className="bw-actions">
-          <button type="button" className="bw-btn-quiet" onClick={goFullscreen}>
-            Fullscreen
-          </button>
+    <div className={`bw-watch${compact ? " is-compact" : ""}`}>
+      {!compact && (
+        <div className="bw-toolbar">
+          <h2>{camera.name}</h2>
+          <span className={`bw-badge ${badge === "LIVE" ? "is-live" : badge === "TEST FEED" ? "is-test" : "is-offline"}`}>{badge}</span>
+          <div className="bw-actions">
+            <button type="button" className="bw-btn-quiet" onClick={goFullscreen}>
+              Fullscreen
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <div className="bw-stage" ref={stage}>
         <video
           ref={video}
           className="bw-video"
-          data-testid="barn-watch-player"
+          data-testid={compact ? "barn-watch-tile-player" : "barn-watch-player"}
           autoPlay
           muted
           playsInline
-          controls={phase === "playing"}
+          controls={!compact && phase === "playing"}
           aria-label={`${camera.name} live view`}
           onClick={() => {
             if (muted) unmute();
@@ -230,7 +250,7 @@ export default function CameraPlayer({ barnId, camera }: { barnId: string; camer
             <p>This browser can't play live video. Try an up-to-date Chrome, Edge, Firefox or Safari.</p>
           </div>
         )}
-        {phase === "playing" && muted && (
+        {phase === "playing" && muted && !compact && (
           <button type="button" className="bw-btn-quiet bw-unmute" onClick={unmute}>
             Tap for sound
           </button>

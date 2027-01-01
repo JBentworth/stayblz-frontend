@@ -16,8 +16,13 @@ import {
   hlsPlaylistPath,
   reconnectDelayMs,
   shouldGiveUpReconnect,
+  snapshotPath,
   tokenRefreshDelayMs,
+  withStreamQuality,
 } from "../src/barn-watch/playback.ts";
+import { camerasForGrid, defaultGridLayout, preferThumbnails } from "../src/barn-watch/grid.ts";
+import { discoveredCamerasFrom, modeLabel, monitoringFrom, pairingCodeFrom, watchDevicesFrom } from "../src/barn-watch/parse.ts";
+import { kitForCameraCount } from "../src/barn-watch/kit.ts";
 
 test("camerasFrom accepts the barn camera list and rejects a stub object", () => {
   const cameras = camerasFrom([
@@ -54,6 +59,43 @@ test("playback URLs keep the camera token on playlist and segment requests", () 
     "/api/barns/b1/cameras/c1/hls/seg0.ts?t=fresh",
   );
   assert.equal(hlsPlaylistPath("barn 1", "cam/1"), "/api/barns/barn%201/cameras/cam%2F1/hls/index.m3u8");
+  assert.equal(withStreamQuality("/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok", "sub"), "/api/barns/b1/cameras/c1/hls/index.m3u8?t=tok&q=sub");
+  assert.equal(snapshotPath("b1", "c1"), "/api/barns/b1/cameras/c1/snapshot.jpg");
+});
+
+test("grid defaults and alarm cameras move to the front", () => {
+  assert.equal(defaultGridLayout(390), 4);
+  assert.equal(defaultGridLayout(1440), 16);
+  assert.equal(preferThumbnails({ type: "cellular" }), true);
+  assert.equal(preferThumbnails({ saveData: true }), true);
+  assert.equal(preferThumbnails({ type: "wifi" }), false);
+  const ordered = camerasForGrid(
+    [
+      { id: "a", name: "Aisle", status: "live", isTest: false, playbackPath: "" },
+      { id: "b", name: "Foaling stall", status: "live", isTest: false, playbackPath: "" },
+    ],
+    new Set(["b"]),
+  );
+  assert.deepEqual(ordered.map((camera) => camera.id), ["b", "a"]);
+});
+
+test("camera monitoring defaults and mode labels", () => {
+  const parsed = monitoringFrom({ mode: "foaling", sensitivity: "high", schedule: { always: false, windows: [{ days: [1, 2], start: "22:00", end: "05:00" }] } });
+  assert.equal(parsed.mode, "foaling");
+  assert.equal(parsed.sensitivity, "high");
+  assert.equal(parsed.schedule.always, false);
+  assert.equal(modeLabel("vet_alert"), "Vet alert");
+  assert.equal(monitoringFrom({}).mode, "watch");
+});
+
+test("setup kit totals and pairing payloads parse", () => {
+  const four = kitForCameraCount(4);
+  assert.equal(four.lines[1]?.id, "switch-8");
+  assert.equal(Number(four.total.toFixed(2)), Number((84.99 * 4 + 119.99 + 299).toFixed(2)));
+  assert.equal(kitForCameraCount(9).lines[1]?.id, "switch-16");
+  assert.equal(pairingCodeFrom({ code: "ab12cd", expiresAt: "2027-01-01T04:00:00.000Z" })?.code, "AB12CD");
+  assert.equal(watchDevicesFrom({ devices: [{ id: "box-1", status: "online" }] })[0]?.status, "online");
+  assert.equal(discoveredCamerasFrom([{ id: "d1", needsCredentials: true }])[0]?.needsCredentials, true);
 });
 
 test("token refresh runs before the 10 minute expiry", () => {

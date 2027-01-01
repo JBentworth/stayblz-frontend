@@ -4,12 +4,20 @@ import type {
   CameraStatus,
   CameraToken,
   WatchAlerts,
+  CameraMonitoring,
+  MonitorMode,
+  MonitorSensitivity,
+  MonitorWindow,
+  MonitorZone,
   WatchEvent,
   WatchInvite,
   WatchInviteCreated,
   WatchInviteList,
   WatchInvitePreview,
   WatchOnCall,
+  DiscoveredCamera,
+  PairingCode,
+  WatchDevice,
   WatchViewer,
 } from "./types";
 
@@ -161,10 +169,116 @@ function eventFrom(row: unknown): WatchEvent | null {
   return {
     id,
     message: text(bag.message) || text(bag.title) || "Foaling alarm",
+    cameraId: text(bag.cameraId),
     cameraName: text(bag.cameraName) || text(bag.camera),
     acknowledged,
     acknowledgedBy,
+    clipUrl: text(bag.clipUrl),
+    snapshotUrl: text(bag.snapshotUrl),
+    feedback: text(bag.feedback) === "real" || text(bag.feedback) === "false_alarm" ? (text(bag.feedback) as "real" | "false_alarm") : "",
   };
+}
+
+const MODES = new Set<MonitorMode>(["watch", "foaling", "security", "vet_alert"]);
+const SENS = new Set<MonitorSensitivity>(["low", "med", "high"]);
+
+export const DEFAULT_MONITORING: CameraMonitoring = {
+  mode: "watch",
+  sensitivity: "med",
+  schedule: { always: true, windows: [] },
+  zones: [],
+  recipients: null,
+};
+
+function windowFrom(row: unknown): MonitorWindow | null {
+  const bag = asRecord(row);
+  if (!bag) return null;
+  const days = Array.isArray(bag.days) ? bag.days.map((day) => Number(day)).filter((day) => day >= 0 && day <= 6) : [];
+  const start = text(bag.start) || "22:00";
+  const end = text(bag.end) || "05:00";
+  return { days, start, end };
+}
+
+function zoneFrom(row: unknown): MonitorZone | null {
+  const bag = asRecord(row);
+  if (!bag) return null;
+  const type = text(bag.type) === "exclude" ? "exclude" : "include";
+  const points: [number, number][] = [];
+  if (Array.isArray(bag.points)) {
+    for (const point of bag.points) {
+      if (!Array.isArray(point) || point.length < 2) continue;
+      const x = Number(point[0]);
+      const y = Number(point[1]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      points.push([Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]);
+    }
+  }
+  return { type, points };
+}
+
+export function monitoringFrom(body: unknown): CameraMonitoring {
+  const bag = asRecord(body) ?? {};
+  const mode = text(bag.mode) as MonitorMode;
+  const sensitivity = text(bag.sensitivity) as MonitorSensitivity;
+  const schedule = asRecord(bag.schedule) ?? {};
+  const windows = Array.isArray(schedule.windows) ? schedule.windows.map(windowFrom).filter((row): row is MonitorWindow => !!row) : [];
+  const zones = Array.isArray(bag.zones) ? bag.zones.map(zoneFrom).filter((row): row is MonitorZone => !!row) : [];
+  const recipients = Array.isArray(bag.recipients) ? bag.recipients.map((id) => text(id)).filter(Boolean) : null;
+  return {
+    mode: MODES.has(mode) ? mode : "watch",
+    sensitivity: SENS.has(sensitivity) ? sensitivity : "med",
+    schedule: { always: schedule.always !== false && windows.length === 0 ? true : schedule.always === true, windows },
+    zones,
+    recipients: bag.recipients === null || bag.recipients === undefined ? null : recipients,
+  };
+}
+
+export function pairingCodeFrom(body: unknown): PairingCode | null {
+  const bag = asRecord(body);
+  if (!bag) return null;
+  const code = text(bag.code).toUpperCase();
+  if (code.length < 6) return null;
+  return { code: code.slice(0, 6), expiresAt: text(bag.expiresAt) };
+}
+
+export function watchDevicesFrom(body: unknown): WatchDevice[] {
+  const bag = asRecord(body);
+  const rows = Array.isArray(body) ? body : Array.isArray(bag?.devices) ? bag!.devices : [];
+  const devices: WatchDevice[] = [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    if (!item) continue;
+    const id = text(item.id) || text(item.deviceId);
+    if (!id) continue;
+    const status = text(item.status).toLowerCase() === "online" || item.online === true ? "online" : "offline";
+    devices.push({ id, name: text(item.name) || "Barn box", status });
+  }
+  return devices;
+}
+
+export function discoveredCamerasFrom(body: unknown): DiscoveredCamera[] {
+  const bag = asRecord(body);
+  const rows = Array.isArray(body) ? body : Array.isArray(bag?.cameras) ? bag!.cameras : [];
+  const cameras: DiscoveredCamera[] = [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    if (!item) continue;
+    const id = text(item.id);
+    if (!id) continue;
+    cameras.push({
+      id,
+      name: text(item.name) || "Camera",
+      needsCredentials: item.needsCredentials === true,
+    });
+  }
+  return cameras;
+}
+
+export function modeLabel(mode: MonitorMode): string {
+  if (mode === "foaling") return "Foaling";
+  if (mode === "security") return "Security";
+  if (mode === "vet_alert") return "Vet alert";
+  return "Just watch";
 }
 
 export function watchEventsFrom(body: unknown): WatchEvent[] {

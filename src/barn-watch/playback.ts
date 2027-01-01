@@ -18,6 +18,22 @@ export function hlsPlaylistPath(barnId: string, cameraId: string, playbackPath =
   return `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/hls/index.m3u8`;
 }
 
+export function withStreamQuality(url: string, quality: "sub" | "main", base = "http://stayblz.local"): string {
+  try {
+    const next = new URL(url, base);
+    next.searchParams.set("q", quality);
+    if (/^https?:\/\//i.test(url)) return next.toString();
+    return `${next.pathname}${next.search}${next.hash}`;
+  } catch {
+    const join = url.includes("?") ? "&" : "?";
+    return `${url}${join}q=${quality}`;
+  }
+}
+
+export function snapshotPath(barnId: string, cameraId: string): string {
+  return `/api/barns/${encodeURIComponent(barnId)}/cameras/${encodeURIComponent(cameraId)}/snapshot.jpg`;
+}
+
 /** Refresh this long before `expiresAt`. Tokens last about 10 minutes. */
 export const TOKEN_REFRESH_SKEW_MS = 60_000;
 export const TOKEN_REFRESH_FALLBACK_MS = 8 * 60_000;

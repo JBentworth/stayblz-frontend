@@ -3,7 +3,13 @@ import { ApiError } from "../api";
 import { ackWatchEvent, listWatchEvents } from "./api";
 import type { WatchEvent } from "./types";
 
-export default function ActiveAlertBanner({ barnId }: { barnId: string }) {
+export default function ActiveAlertBanner({
+  barnId,
+  onEvents,
+}: {
+  barnId: string;
+  onEvents?: (events: WatchEvent[]) => void;
+}) {
   const [events, setEvents] = useState<WatchEvent[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -13,7 +19,9 @@ export default function ActiveAlertBanner({ barnId }: { barnId: string }) {
     const load = () => {
       void listWatchEvents(barnId, controller.signal)
         .then((rows) => {
-          if (!controller.signal.aborted) setEvents(rows);
+          if (controller.signal.aborted) return;
+          setEvents(rows);
+          onEvents?.(rows);
         })
         .catch(() => undefined);
     };
@@ -23,7 +31,7 @@ export default function ActiveAlertBanner({ barnId }: { barnId: string }) {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [barnId]);
+  }, [barnId, onEvents]);
 
   const active = events.filter((row) => !row.acknowledged);
   const acked = events.filter((row) => row.acknowledged);
