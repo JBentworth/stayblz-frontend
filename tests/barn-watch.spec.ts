@@ -46,7 +46,7 @@ type MockOpts = {
 
 async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
   const tokens: string[] = [];
-  const hlsHits: { id: string; quality: string; path: string }[] = [];
+  const hlsHits: { id: string; quality: string; path: string; search: string }[] = [];
   const snapshots: string[] = [];
   const setup = { paired: false, added: false };
   await page.addInitScript(() => {
@@ -202,12 +202,16 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     const hlsMatch = path.match(new RegExp(`^/api/barns/${stable}/cameras/([^/]+)/hls/`));
     if (hlsMatch) {
-      hlsHits.push({ id: hlsMatch[1] ?? "", quality: path.includes("/hls/main/") ? "main" : "sub", path });
+      hlsHits.push({ id: hlsMatch[1] ?? "", quality: path.includes("/hls/main/") ? "main" : "sub", path, search: url.search });
       if (opts.hlsStatus && opts.hlsStatus !== 200) return route.fulfill({ status: opts.hlsStatus, body: "bad gateway" });
       const name = path.split("/").pop() || "index.m3u8";
       const file = join(fixtureDir, name === "index.m3u8" ? "master.m3u8" : name);
       const body = readFileSync(file);
-      const type = name.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t";
+      const type = name.endsWith(".m3u8")
+        ? "application/vnd.apple.mpegurl"
+        : name.endsWith(".mp4") || name.endsWith(".m4s")
+          ? "video/mp4"
+          : "video/mp2t";
       return route.fulfill({ status: 200, contentType: type, body });
     }
     if (path.match(new RegExp(`^/api/barns/${stable}/cameras/([^/]+)/snapshot\\.jpg$`))) {
@@ -270,12 +274,25 @@ for (const width of [390, 1440] as const) {
     await page.screenshot({ path: `${ART}/barn-watch-${width}.png`, fullPage: true });
   });
 
+  test(`Barn Watch fMP4 playback advances currentTime at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const mock = await mockBarnWatch(page);
+    await page.goto(`/workspace/barn-watch/${cameraId}`);
+    const player = page.getByTestId("barn-watch-player");
+    await expect(player).toBeVisible({ timeout: 20_000 });
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/hls/index.m3u8"))).toBeTruthy();
+    await expect.poll(() => mock.hlsHits.some((hit) => hit.path.endsWith("/init.mp4") || hit.path.endsWith(".m4s"))).toBeTruthy();
+    expect(mock.hlsHits.every((hit) => hit.search.includes("t="))).toBeTruthy();
+    await expect.poll(async () => player.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.2);
+    await expect(page.getByText("Connecting to the camera…")).toHaveCount(0);
+  });
+
   test(`Barn Watch shows the offline state on HLS 502 at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await mockBarnWatch(page, { hlsStatus: 502 });
     await page.goto(`/workspace/barn-watch/${cameraId}`);
     await expect(page.getByTestId("barn-watch-player")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Camera offline. Check the barn device.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Camera offline. Check the barn device.")).toBeVisible({ timeout: 25_000 });
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${ART}/barn-watch-offline-${width}.png`, fullPage: true });

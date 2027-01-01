@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import { API_BASE } from "../api";
 import { requestCameraToken } from "./api";
-import { hlsAuthConfig } from "./hlsLoader";
+import { hlsAuthConfig, hlsFatalNetworkRecovery } from "./hlsLoader";
 import { cameraBadge } from "./parse";
 import {
   OFFLINE_MESSAGE,
@@ -67,6 +67,7 @@ export default function CameraPlayer({
     let reconnectTimer = 0;
     let stableTimer = 0;
     let mediaRecoveries = 0;
+    let networkRecoveries = 0;
     let stopped = false;
     let mode: "hls" | "native" | "unsupported" | "" = "";
     if (!tokenRef.current) expiresAtRef.current = "";
@@ -74,7 +75,7 @@ export default function CameraPlayer({
     const playlistUrl = (token: string, tokenPath = "") => {
       const given = quality === "main" ? camera.mainPlaybackPath : camera.playbackPath || tokenPath;
       const path = hlsPlaylistPath(barnId, camera.id, given, quality === "main" && camera.hasMain ? "main" : "sub");
-      return attachPlaybackToken(`${API_BASE}${path}`, token, window.location.origin);
+      return new URL(attachPlaybackToken(`${API_BASE}${path}`, token, window.location.origin), window.location.origin).toString();
     };
     let currentPlaylist = "";
 
@@ -129,6 +130,7 @@ export default function CameraPlayer({
       stableTimer = window.setTimeout(() => {
         reconnectsRef.current = 0;
         mediaRecoveries = 0;
+        networkRecoveries = 0;
       }, 8000);
     };
     const onNativeError = () => scheduleReconnect();
@@ -186,21 +188,29 @@ export default function CameraPlayer({
       });
       hls.on(HlsPlayer.Events.ERROR, (_event, data) => {
         if (stopped) return;
+        console.warn("[barn-watch]", data.details, data);
         const status = data.response?.code;
         if ((status === 401 || status === 403) && tokenNeedsRefresh(expiresAtRef.current)) {
           void refreshToken();
           return;
         }
-        if (data.fatal && data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR && hls) {
-          hls.startLoad();
-          return;
+        const gateway = status === 502 || status === 503 || status === 504;
+        if (data.fatal && data.type === HlsPlayer.ErrorTypes.NETWORK_ERROR && hls && !gateway) {
+          networkRecoveries += 1;
+          if (networkRecoveries <= 3) {
+            if (hlsFatalNetworkRecovery(String(data.details ?? ""), Boolean(data.response)) === "reload-source" && currentPlaylist) {
+              hls.loadSource(currentPlaylist);
+              return;
+            }
+            hls.startLoad();
+            return;
+          }
         }
         if (data.fatal && data.type === HlsPlayer.ErrorTypes.MEDIA_ERROR && hls && mediaRecoveries < 2) {
           mediaRecoveries += 1;
           hls.recoverMediaError();
           return;
         }
-        const gateway = status === 502 || status === 503 || status === 504;
         if (!data.fatal && !gateway) return;
         hls?.destroy();
         hls = null;
