@@ -162,6 +162,12 @@ test("watch invite lists, created invites, and alert prefs parse cleanly", () =>
     email: true,
     call: true,
   });
+  assert.deepEqual(watchAlertsFrom({}), {
+    inApp: true,
+    sms: true,
+    email: true,
+    call: true,
+  });
   assert.deepEqual(watchOnCallFrom({ userIds: ["b", "a", "b"] }).userIds, ["b", "a"]);
   assert.deepEqual(moveId(["a", "b", "c"], "b", -1), ["b", "a", "c"]);
   assert.equal(watchEventsFrom([{ id: "e1", cameraId: "c1", cameraName: "Foaling stall", type: "foaling", severity: "high", createdAt: "2027-01-01T08:00:00.000Z" }])[0]?.message, "Foaling alarm in Foaling stall");
