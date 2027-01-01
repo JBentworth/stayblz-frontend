@@ -1,5 +1,6 @@
 import { api } from "../../api";
 import type { RacePurseFields } from "./raceMoney";
+import { normalizeRaceDetail } from "./raceDetailParse";
 import {
   STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
   STAYBLZ_DATA_MEETINGS_TIMEOUT_MS,
@@ -426,8 +427,9 @@ function loadRaceDetail(where: RaceWhere): Promise<RaceDetail> {
   const load = api
     .get<RaceDetail>(racePath(where), { timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS })
     .then((detail) => {
-      raceDetails.set(key, detail);
-      return detail;
+      const normalized = normalizeRaceDetail(detail);
+      raceDetails.set(key, normalized);
+      return normalized;
     })
     .finally(() => {
       if (raceLoads.get(key) === load) raceLoads.delete(key);
@@ -444,6 +446,34 @@ function withSignal<T>(load: Promise<T>, signal?: AbortSignal): Promise<T> {
     signal.addEventListener("abort", onAbort, { once: true });
     load.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
   });
+}
+
+const personStats = new Map<string, PersonStats>();
+const personLoads = new Map<string, Promise<PersonStats>>();
+
+function personKey(kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean) {
+  return `${kind}|${name.trim().toLowerCase()}|${code ?? ""}|${older ? 1 : 0}`;
+}
+
+function loadPersonStats(kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean): Promise<PersonStats> {
+  const key = personKey(kind, name, code, older);
+  const saved = personStats.get(key);
+  if (saved) return Promise.resolve(saved);
+  const pending = personLoads.get(key);
+  if (pending) return pending;
+  const load = api
+    .get<PersonStats>(`${base}/${kind}/${encodeURIComponent(name)}?${qs({ race_code: code, older: older ? 1 : undefined })}`, {
+      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
+    })
+    .then((stats) => {
+      personStats.set(key, stats);
+      return stats;
+    })
+    .finally(() => {
+      if (personLoads.get(key) === load) personLoads.delete(key);
+    });
+  personLoads.set(key, load);
+  return load;
 }
 
 export const formFav = {
@@ -468,11 +498,10 @@ export const formFav = {
       signal,
       timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
     }),
-  person: (kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean, signal?: AbortSignal) =>
-    api.get<PersonStats>(`${base}/${kind}/${encodeURIComponent(name)}?${qs({ race_code: code, older: older ? 1 : undefined })}`, {
-      signal,
-      timeoutMs: STAYBLZ_DATA_DETAIL_TIMEOUT_MS,
-    }),
+  person: (kind: "jockey" | "trainer", name: string, code?: RaceCode, older?: boolean, signal?: AbortSignal) => {
+    if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
+    return withSignal(loadPersonStats(kind, name, code, older), signal);
+  },
   olderHorses: (q: string, codes: IndexCode[], signal?: AbortSignal) =>
     api.get<{ query: string; records: OlderHorse[] }>(`${base}/older?${qs({ kind: "horse", q, codes: codes.join(",") })}`, {
       signal,

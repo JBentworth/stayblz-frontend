@@ -5,6 +5,8 @@
  */
 import { parsePedigreeLinks, type PedigreeLinks } from "./pedigreeLinks";
 import { displayDistance } from "./horseDisplay";
+import { zoneDateInput } from "../appTime";
+import { friendlySourceName } from "./sourceLabel";
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
 
@@ -714,7 +716,7 @@ function parseHistorySources(value: unknown): string[] {
   const seen = new Set<string>();
   const sources: string[] = [];
   for (const item of value) {
-    const source = text(item);
+    const source = friendlySourceName(text(item));
     if (!source || seen.has(source)) continue;
     seen.add(source);
     sources.push(source);
@@ -842,9 +844,14 @@ export function pastRaces(history: HorseHistory | null): HorseHistoryRace[] {
   return rows;
 }
 
+function stillOpen(date: string | null | undefined, today = zoneDateInput()): boolean {
+  const day = (date ?? "").slice(0, 10);
+  return !day || day >= today;
+}
+
 export function enteredRaces(history: HorseHistory | null): HorseHistoryRace[] {
   const finished = new Set(pastRaces(history).map(raceIdentity));
-  return (history?.races ?? []).filter((race) => race.status === "entered" && !finished.has(raceIdentity(race)));
+  return (history?.races ?? []).filter((race) => race.status === "entered" && !finished.has(raceIdentity(race)) && stillOpen(race.date));
 }
 
 export function openUpcoming(history: HorseHistory | null): HorseHistory["upcoming"] {
@@ -852,6 +859,7 @@ export function openUpcoming(history: HorseHistory | null): HorseHistory["upcomi
   if (!upcoming) return null;
   const finished = new Set(pastRaces(history).map(raceIdentity));
   if (finished.has(raceIdentity(upcoming))) return null;
+  if (!stillOpen(upcoming.date)) return null;
   return upcoming;
 }
 

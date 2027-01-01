@@ -20,6 +20,9 @@ import {
 import { horseSharePath, loadHorsePublicProfile, loadRaceCardFacts, type HorsePublicProfile } from "../../share/horseProfile";
 import { mergeFacts } from "../../share/horseCardFacts";
 import { displayDistance, displaySex, formatSales, registeredPedigreeName, resolveBreed } from "../../share/horseDisplay";
+import { racingAgeText } from "../../share/racingAge";
+import { formatPersonName } from "../../share/personName";
+import { zoneDateInput } from "../../appTime";
 import { RateSplit, pct } from "./formfavUi";
 import type { HorseDetail, HorseStart, IndexCode, RaceWhere } from "./formfavApi";
 import { Career } from "./CareerLookup";
@@ -168,11 +171,20 @@ export default function HorseProfileBody({
   const windowStarts = horse?.history ?? [];
   const jockeyNames = [...past.map((race) => race.jockey), ...windowStarts.map((start) => start.jockey ?? ""), jockey].filter(Boolean);
   const sex = displaySex(known(share?.sex) || known(claim?.sex) || known(facts.sex));
-  const identity = [sex, known(share?.age) || known(claim?.age) || known(facts.age), known(share?.color)]
+  const foaled = known(history?.profile?.foaled) || known(history?.foaled);
+  const identity = [sex, racingAgeText(foaled, known(share?.age) || known(claim?.age) || known(facts.age)), known(share?.color)]
     .filter(Boolean)
     .join(" · ");
-  const cardRaceOpen = Boolean(facts.raceNumber) && !raceHasResult(history, facts.raceDate, facts.track, facts.raceNumber);
-  const nextEntryOpen = Boolean(horse?.nextEntry) && !raceHasResult(history, horse?.nextEntry?.date, horse?.nextEntry?.track ?? horse?.nextEntry?.slug, horse?.nextEntry?.raceNumber ?? null);
+  const today = zoneDateInput();
+  const stillAhead = (date: string | null | undefined) => {
+    const day = (date ?? "").slice(0, 10);
+    return !day || day >= today;
+  };
+  const cardRaceOpen = Boolean(facts.raceNumber) && stillAhead(facts.raceDate) && !raceHasResult(history, facts.raceDate, facts.track, facts.raceNumber);
+  const nextEntryOpen =
+    Boolean(horse?.nextEntry) &&
+    stillAhead(horse?.nextEntry?.date) &&
+    !raceHasResult(history, horse?.nextEntry?.date, horse?.nextEntry?.track ?? horse?.nextEntry?.slug, horse?.nextEntry?.raceNumber ?? null);
   const statsKnown = [stats.starts, stats.wins, stats.places, stats.earnings].some((value) => value !== "Not on file");
   const pedigreeKnown = Boolean(sire || dam || damSire);
   const connectionsKnown = Boolean(owner || breeder || trainer || jockey);
@@ -195,7 +207,9 @@ export default function HorseProfileBody({
             </p>
           ) : (
             <p className="hp-facts">
-              Last 30 days in the US &amp; Canada: {countWord(horse.starts, "start", "starts")} · {countWord(horse.wins, "win", "wins")} · {horse.places} top 3
+              {horse.starts > 0
+                ? `Last 30 days in the US & Canada: ${countWord(horse.starts, "start", "starts")} · ${countWord(horse.wins, "win", "wins")} · ${horse.places} top 3`
+                : "No runs in the last 30 days"}
             </p>
           )
         ) : null}
@@ -340,7 +354,7 @@ export default function HorseProfileBody({
                 <p>{[finishLabel(race), distanceLabel(race.distance), displaySurfaceName(race.surface), race.raceClass].filter(Boolean).join(" · ")}</p>
                 {race.jockey || race.trainer ? (
                   <p>
-                    {race.jockey ? <span className="hp-nowrap">Jockey {fullerPersonName(race.jockey, jockeyNames)}</span> : null}
+                    {race.jockey ? <span className="hp-nowrap">Jockey {formatPersonName(fullerPersonName(race.jockey, jockeyNames))}</span> : null}
                     {race.jockey && race.trainer ? " · " : null}
                     {race.trainer ? <span className="hp-nowrap">Trainer {race.trainer}</span> : null}
                   </p>

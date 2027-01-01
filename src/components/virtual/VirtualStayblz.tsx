@@ -415,7 +415,7 @@ function RaceCardBody({ h }: { h: VirtualListHorse }) {
       <span className="vs-badge is-formfav">{SOURCE_LABELS.formfav}</span>
       <strong>{h.name}</strong>
       <small>{[horseBreedLabel(h.breed, h.formfav?.code), h.race?.trainer ?? h.trainer].filter(Boolean).join(" · ")}</small>
-      {h.race ? (
+      {h.race && h.race.starts > 0 ? (
         <small className="vs-card-stats">
           Last 30 days: {h.race.starts} start{h.race.starts === 1 ? "" : "s"} · {h.race.wins} win{h.race.wins === 1 ? "" : "s"} · {h.race.places} top 3
         </small>
