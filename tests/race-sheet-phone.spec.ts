@@ -85,7 +85,19 @@ function raceBody(number: number) {
       })),
     },
     predictions: null,
-    results: null,
+    results: {
+      status: "Final",
+      revised: false,
+      placings: RUNNERS.map((name, i) => ({
+        position: i + 1,
+        number: i + 1,
+        name,
+        jockey: "Gokhan Kocakaya",
+        margin: i === 0 ? null : "1",
+        startingPrice: 4.5,
+        scratched: false,
+      })),
+    },
   };
 }
 
@@ -155,6 +167,22 @@ async function expectTabsClearOfTable(dialog: Locator) {
   expect(gap!).toBeGreaterThanOrEqual(-1);
 }
 
+async function expectResultsTabScrollsToLastRunner(dialog: Locator) {
+  await dialog.getByRole("button", { name: "Result" }).click();
+  await expect(dialog.getByRole("button", { name: "Result" })).toHaveAttribute("aria-pressed", "true");
+  const last = dialog.getByRole("row", { name: /Sonoran Storm/ });
+  await dialog.locator(".sd-modal-body").evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+  });
+  await expect(last).toBeVisible();
+  const lastBox = await last.boundingBox();
+  const sheetBox = await dialog.boundingBox();
+  expect(lastBox && sheetBox).toBeTruthy();
+  expect(lastBox!.y).toBeGreaterThanOrEqual(sheetBox!.y - 1);
+  expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1);
+  await dialog.getByRole("button", { name: "Form" }).click();
+}
+
 async function expectLastRunnerReachable(dialog: Locator) {
   const last = dialog.getByRole("row", { name: /Sonoran Storm/ });
   await dialog.locator(".sd-modal-body").evaluate((body) => {
@@ -196,6 +224,7 @@ test("Race Detail sheet at 390px keeps tabs clear and scrolls by wheel and scrip
   await page.mouse.wheel(0, 900);
   await expect.poll(() => bodyScroll(dialog)).toBeGreaterThan(0);
   await expectLastRunnerReachable(dialog);
+  await expectResultsTabScrollsToLastRunner(dialog);
 
   const nav = dialog.getByTestId("race-nav");
   await expect(nav).toBeVisible();
@@ -272,6 +301,8 @@ for (const vp of [
     expect(sheetBox!.y + sheetBox!.height).toBeLessThanOrEqual(vp.height + 1);
     expect(lastBox!.y).toBeGreaterThanOrEqual(sheetBox!.y - 1);
     expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1);
+
+    if (vp.width === 1440) await expectResultsTabScrollsToLastRunner(dialog);
 
     await expect(dialog.getByTestId("race-nav")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
