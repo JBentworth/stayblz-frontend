@@ -440,9 +440,9 @@ test("Barn Watch keeps the chosen grid layout and Thumbnails after leaving", asy
 });
 
 for (const width of [390, 1440] as const) {
-  test(`Barn Watch grid of 12 cameras streams only visible tiles at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const rows = manyCameras(12);
+  test(`Barn Watch grid of 16 cameras streams only visible tiles at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    const rows = manyCameras(16);
     const mock = await mockBarnWatch(page, { camerasBody: rows });
     await page.goto("/workspace/barn-watch");
     await expect(page.getByTestId("barn-watch-grid")).toBeVisible({ timeout: 20_000 });
@@ -453,6 +453,18 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByRole("button", { name: "More cameras" })).toHaveCount(0);
     await expect(page.locator(".bw-tile-open").filter({ hasText: "Foaling stall" })).toBeVisible();
     await expect.poll(() => page.locator('.bw-tile[data-live="true"]').count()).toBeGreaterThan(0);
+    await expect.poll(() => page.locator('.bw-tile[data-visible="false"]').count()).toBeGreaterThan(0);
+    await expect
+      .poll(async () => {
+        const offscreen = page.locator('.bw-tile[data-visible="false"]');
+        const count = await offscreen.count();
+        if (count === 0) return false;
+        for (let index = 0; index < count; index += 1) {
+          if ((await offscreen.nth(index).getAttribute("data-live")) === "true") return false;
+        }
+        return true;
+      }, { timeout: 12_000 })
+      .toBe(true);
     expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThan(rows.length);
     expect(await page.locator('.bw-tile[data-live="true"]').count()).toBeLessThanOrEqual(16);
     expect(mock.hlsHits.some((hit) => hit.quality === "sub")).toBeTruthy();
