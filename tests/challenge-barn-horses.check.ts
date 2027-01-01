@@ -58,7 +58,7 @@ test("barn picks merge with the nomination catalog and keep unmatched barn horse
         sex: "colt",
         sireName: "First Moonflash",
         damName: "Dash Ta Fame",
-        foalYear: 2025,
+        foalYear: new Date().getFullYear() - 1,
       },
     ],
     catalog,

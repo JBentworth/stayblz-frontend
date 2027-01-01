@@ -5,6 +5,8 @@ import {
   enteredRaces,
   finishField,
   logLabel,
+  startsLogNote,
+  careerStartCount,
   openUpcoming,
   fullerPersonName,
   pastRaces,
@@ -17,6 +19,7 @@ import {
   type HorseHistoryEntry,
   type HorseHistoryRace,
 } from "../../share/horseHistory";
+import { isTrackGoing } from "./conditionSplits";
 import { horseSharePath, loadHorsePublicProfile, loadRaceCardFacts, type HorsePublicProfile } from "../../share/horseProfile";
 import { mergeFacts } from "../../share/horseCardFacts";
 import { displayDistance, displaySex, formatSales, registeredPedigreeName, resolveBreed } from "../../share/horseDisplay";
@@ -221,6 +224,7 @@ export default function HorseProfileBody({
       ) : null}
       {careerSourceLabel(stats.source, past.length, stats.starts) ? <p className="hp-note">{careerSourceLabel(stats.source, past.length, stats.starts)}</p> : null}
       {logLabel(past.length) ? <p className="hp-note">{logLabel(past.length)}</p> : loading && !history ? <p className="hp-note">Checking stored races…</p> : null}
+      {history && startsLogNote(stats.starts, careerStartCount(history)) ? <p className="hp-note">{startsLogNote(stats.starts, careerStartCount(history))}</p> : null}
 
       {pedigreeKnown ? (
         <section className="hp-section" aria-labelledby="hp-pedigree">
@@ -470,7 +474,8 @@ function CareerRecord({
         <>
           {splitBlock("Distances", splits.distances) ?? <p className="hp-note">Not enough data.</p>}
           {splitBlock("Tracks", splits.tracks)}
-          {splitBlock("Track conditions", splits.conditions)}
+          {splitBlock("Track conditions", splits.conditions.filter((row) => isTrackGoing(row.label)))}
+          {splitBlock("Race conditions", splits.conditions.filter((row) => !isTrackGoing(row.label)))}
           {splitBlock("Jockeys", splits.jockeys)}
         </>
       ) : null}
