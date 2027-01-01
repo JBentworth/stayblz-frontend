@@ -3,6 +3,8 @@ import {
   camerasFrom,
   tokenFrom,
   watchAlertsFrom,
+  watchTestAlertResultsFrom,
+  type WatchTestChannelResult,
   watchEventFrom,
   watchEventsFrom,
   watchInviteCreatedFrom,
@@ -120,6 +122,31 @@ export async function saveWatchAlerts(barnId: string, alerts: WatchAlerts): Prom
     headers: barnHeaders(barnId),
   });
   return watchAlertsFrom(body ?? alerts);
+}
+
+function testAlertPath(barnId: string, query: string) {
+  return `/api/barns/${encodeURIComponent(barnId)}/watch-test-alert${query}`;
+}
+
+/** Owner-only TEST. Uses the all-channel mode when the API has it, otherwise the older test plus a call to the owner. */
+export async function sendWatchTestAlert(barnId: string): Promise<WatchTestChannelResult> {
+  const headers = barnHeaders(barnId);
+  try {
+    const body = await api.post<unknown>(testAlertPath(barnId, "?channels=push,sms,call"), {}, { headers });
+    const bag = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    if (bag.channels && typeof bag.channels === "object") return watchTestAlertResultsFrom(body);
+    const callBody = await api.post<unknown>(testAlertPath(barnId, "?channel=call&to=me"), {}, { headers });
+    const fallback = watchTestAlertResultsFrom(body);
+    const call = watchTestAlertResultsFrom(callBody);
+    return { ...fallback, call: call.call };
+  } catch (caught) {
+    if (!(caught instanceof ApiError) || (caught.status !== 400 && caught.status !== 404)) throw caught;
+    const body = await api.post<unknown>(testAlertPath(barnId, ""), {}, { headers });
+    const callBody = await api.post<unknown>(testAlertPath(barnId, "?channel=call&to=me"), {}, { headers });
+    const fallback = watchTestAlertResultsFrom(body);
+    const call = watchTestAlertResultsFrom(callBody);
+    return { ...fallback, call: call.call };
+  }
 }
 
 export async function previewWatchInvite(token: string, signal?: AbortSignal): Promise<WatchInvitePreview> {

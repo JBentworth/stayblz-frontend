@@ -58,7 +58,7 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     const path = url.pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
     if (path === "/api/auth/session" || path === "/api/auth/me") return json({ user: member, passSeconds: 3600 });
-    if (path === "/api/features") return json({ barnAssistant: true, reproduction: true, barnWatch: opts.barnWatch !== false, barnWatchCalls: true });
+    if (path === "/api/features") return json({ barnAssistant: true, reproduction: true, barnWatch: opts.barnWatch !== false, barnWatchCalls: true, sms: true });
     if (path === "/api/workspaces") return json({ stables: [{ id: stable, name: "Supreme Q Racing", role: "owner" }] });
     if (path === "/api/workspaces/my-invitations") return json({ invitations: [] });
     if (path === "/api/feed") return json({ posts: [] });
@@ -129,7 +129,22 @@ async function mockBarnWatch(page: Page, opts: MockOpts = {}) {
     }
     if (path === `/api/barns/${stable}/watch-alerts/me`) {
       if (route.request().method() === "PUT") return json(route.request().postDataJSON());
-      return json({ inApp: true, sms: false, email: false, call: false });
+      return json({ inApp: true, sms: true, email: true, call: true });
+    }
+    if (path === `/api/barns/${stable}/watch-test-alert` && route.request().method() === "POST") {
+      if (url.searchParams.get("channels") === "push,sms,call") {
+        return json({
+          eventId: "event-test",
+          test: true,
+          to: "me",
+          channels: {
+            push: { delivered: true, inApp: true, devices: 1, status: "sent" },
+            sms: { delivered: true, id: "msg-test", status: "sent" },
+            call: { placed: true, reason: null, callControlId: "cc-test" },
+          },
+        }, 201);
+      }
+      return json({ eventId: "event-test", test: true, placed: url.searchParams.get("channel") === "call" }, 201);
     }
     if (path === `/api/barns/${stable}/watch-oncall`) {
       if (route.request().method() === "PUT") return json(route.request().postDataJSON());
@@ -335,8 +350,13 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByRole("tab", { name: "Cameras" })).toBeVisible({ timeout: 20_000 });
     await page.getByRole("tab", { name: "Alerts" }).click();
     await expect(page.getByRole("heading", { name: "Alerts" })).toBeVisible();
-    await expect(page.getByText("Text, email, and phone call alerts need the barn's messaging set up.")).toBeVisible();
-    await expect(page.getByLabel("Phone call")).toBeVisible();
+    await expect(page.getByText("Text alerts are available on Stayblz. Phone call alerts are available.")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /Phone call/ })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /In-app/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /^Text/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Email/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Phone call/ })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Send test alert" })).toBeVisible();
     await page.getByRole("tab", { name: "People" }).click();
     await expect(page.getByRole("heading", { name: "Who can watch" })).toBeVisible();
     await expect(page.locator(".bw-people").getByText("Sam Watcher")).toBeVisible();
@@ -349,8 +369,15 @@ for (const width of [390, 1440] as const) {
     await expect(page.getByText("Text and email aren't set up for this barn. Copy the link and send it yourself.")).toBeVisible();
     await expect(page.getByLabel("Invite link")).toHaveValue(/barn-watch\/invite\/inviteTok2/);
     await page.getByRole("tab", { name: "Alerts" }).click();
-    await page.getByRole("checkbox", { name: "Text" }).check();
-    await page.getByRole("checkbox", { name: "Phone call" }).check();
+    await page.getByRole("button", { name: "Send test alert" }).click();
+    await expect(page.getByText("This sends a TEST alert to you by push, text and phone call.")).toBeVisible();
+    await page.getByRole("button", { name: "Send test alert" }).last().click();
+    await expect(page.getByText("Push sent")).toBeVisible();
+    await expect(page.getByText("Text sent")).toBeVisible();
+    await expect(page.getByText("Calling you now")).toBeVisible();
+    await page.screenshot({ path: `${ART}/barn-watch-alerts-${width}.png`, fullPage: true });
+    await page.getByRole("checkbox", { name: /^Text/ }).uncheck();
+    await page.getByRole("checkbox", { name: /Phone call/ }).uncheck();
     await page.getByRole("tab", { name: "People" }).click();
     await page.getByRole("button", { name: "Down" }).first().click();
     await expect(page.locator(".bw-oncall li").first()).toContainText("Riley Night");

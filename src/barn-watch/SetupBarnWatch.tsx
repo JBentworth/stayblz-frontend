@@ -248,6 +248,7 @@ export default function SetupBarnWatch({
 
       {step === 3 && (
         <div className="bw-setup-body" data-testid="barn-watch-setup-add">
+          <p className="bw-muted">In-app, text, email, and phone call alerts start on. You can turn any of them off on the Alerts tab.</p>
           {found.length === 0 ? <p className="bw-muted">No new cameras found yet. You can finish and add them later.</p> : null}
           {found.map((camera) => {
             const draft = drafts[camera.id] ?? { name: camera.name, mode: "foaling" as MonitorMode, password: "" };
