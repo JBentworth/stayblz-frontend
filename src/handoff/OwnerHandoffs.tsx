@@ -118,7 +118,7 @@ export default function OwnerHandoffs({ horseId }: { horseId?: string | null }) 
                     const order = ["sent", "pending", "accepted", "returned"];
                     const at = order.indexOf(h.display.key);
                     const idx = order.indexOf(k);
-                    const label = k === "accepted" ? (h.recipientRole === "breeding_farm" ? "At breeding farm" : "Accepted") : k === "pending" ? "Pending" : k === "sent" ? "Sent" : "Returned";
+                    const label = k === "accepted" ? (h.recipientRole === "breeding_farm" ? "At breeding farm" : "Accepted") : k === "pending" ? "Pending" : k === "sent" ? "Link sent" : "Returned";
                     return <li key={k} className={at >= idx && at >= 0 ? "is-done" : ""}>{label}</li>;
                   })}
                 </ol>
