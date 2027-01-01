@@ -134,6 +134,17 @@ export type Horse = {
   coOwners?: number;
   /** Owners only (My horses list and profile): co-owners' changes waiting for approval. */
   pendingChanges?: number;
+  /** True when this row is a Virtual Stable follow, not a horse the member owns. */
+  following?: boolean;
+  /** Public page for a follow, such as /h/gallops|Chiringo or /h/<virtualId>. */
+  profilePath?: string | null;
+  /** Virtual Stable row mixed into the My horses list. */
+  virtual?: boolean;
+  virtualHorseId?: string | null;
+  communityHorseId?: string | null;
+  racingHorseId?: string | null;
+  /** `owner` for a community horse. Follows use the Virtual Stable source, such as `formfav`. */
+  source?: string | null;
   /** Linked by the owner to a race-data horse (US/Canada race cards): details and records update from it. */
   raceData?: {
     name: string;

@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 
 const SendHorseSheet = lazy(() => import("../handoff/SendHorseSheet"));
 const OwnerHandoffs = lazy(() => import("../handoff/OwnerHandoffs"));
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import HorseShareSheet from "../share/HorseShareSheet";
 import { previewFromHorse } from "../share/horseLinks";
 import { CommunityFollowPrompt } from "../components/racing/FollowPrompt";
@@ -53,6 +53,7 @@ import {
   shareStarts,
 } from "../horses/careerSummary";
 import { isBroodmare, parseHorsePageFacts } from "../horses/horsePageFacts";
+import { followedHorsePath, isFollowedHorse, isVirtualHorseId } from "../horses/followedHorse";
 import {
   CareerByYear,
   CareerRecordCard,
@@ -98,6 +99,7 @@ export type BarnContext = {
 /** /community/horses/:id — one horse's profile: photos, details, race history and posts. */
 export default function HorseProfile({ profileId, barn }: { profileId?: string; barn?: BarnContext } = {}) {
   const { id: routeId = "" } = useParams();
+  const navigate = useNavigate();
   const [profileParams] = useSearchParams();
   const publicView = profileParams.get("view") === "public";
   const id = profileId || routeId;
@@ -144,13 +146,25 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
           setError("This horse isn't available.");
           return;
         }
+        if (isFollowedHorse(nextHorse)) {
+          navigate(followedHorsePath(nextHorse), { replace: true });
+          return;
+        }
         setHorse(nextHorse);
         const images = Array.isArray(nextHorse.images) ? nextHorse.images : [];
         const cover = images.findIndex((i) => i.id === nextHorse.coverImageId);
         setBrokenPhoto(null);
         setActive(cover > 0 ? cover : 0);
       })
-      .catch((e) => live && setError(errorText(e, "This horse isn't available.")));
+      .catch((e) => {
+        if (!live) return;
+        const status = e && typeof e === "object" && "status" in e ? Number((e as { status?: number }).status) : 0;
+        if (status === 404 && isVirtualHorseId(id)) {
+          navigate(`/h/${encodeURIComponent(id)}`, { replace: true });
+          return;
+        }
+        setError(errorText(e, "This horse isn't available."));
+      });
     community
       .horsePosts(id)
       .then((r) => {
@@ -162,7 +176,7 @@ export default function HorseProfile({ profileId, barn }: { profileId?: string; 
     return () => {
       live = false;
     };
-  }, [id, reload]);
+  }, [id, navigate, reload]);
 
   useEffect(() => {
     if (!careerOn || !horse) return;
