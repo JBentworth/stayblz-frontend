@@ -980,6 +980,9 @@ html[data-theme="dark"] .sd-sex-pill.is-female,
 }
 .sd-race-modal .cm-seg {
   display: flex;
+  flex: none;
+  position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 44px;
   overflow-x: auto;

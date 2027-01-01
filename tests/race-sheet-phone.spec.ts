@@ -1,42 +1,35 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
-// Race Detail sheet on a phone: the runner list must scroll to the last horse,
-// and the Form / Predictions / Result / Briefing tabs must stay readable.
-const today = () => {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+// Race Detail sheet: tabs stay fully visible above the runner table, and the
+// sheet scrolls with the mouse wheel and by script over both the header and the list.
+const MEETING_DATE = "2026-12-31";
+const MEETING_KEY = "2026-12-31-gallops-us-belmont-park";
+const RACE_URL = `/stayblz-data?meeting=${MEETING_KEY}&race=2`;
 
 const RUNNERS = [
-  "Alpha Runner",
-  "Bravo Runner",
-  "Charlie Runner",
-  "Delta Runner",
-  "Echo Runner",
-  "Foxtrot Runner",
-  "Golf Runner",
-  "Hotel Runner",
-  "India Runner",
-  "Juliet Runner",
-  "Kilo Runner",
-  "Lima Runner",
-  "Mike Runner",
-  "November Runner",
-  "Last Runner Fifteen",
+  "Girvinite",
+  "Angelic Angel",
+  "Time To Celebrate",
+  "Job",
+  "Fifth Runner",
+  "Sixth Runner",
+  "Lake Martin",
+  "Derby Comm",
+  "Ninth Runner",
+  "Sonoran Storm",
 ];
 
 const meetingRace = (number: number) => ({
   number,
-  name: number === 8 ? "Belmont Claiming" : `Belmont Race ${number}`,
+  name: number === 2 ? "Maiden Special Weight" : `Belmont Race ${number}`,
   distance: "6f",
-  raceClass: "CLAIMING",
+  raceClass: "MAIDEN SPECIAL WEIGHT",
   abandoned: false,
-  startTime: `${today()}T20:09:00Z`,
+  startTime: `${MEETING_DATE}T17:10:00Z`,
   timezone: "America/Denver",
-  runners: 15,
-  purse: 30000,
+  runners: RUNNERS.length,
+  purse: 85000,
 });
 
 function meetingsBody(url: URL) {
@@ -61,35 +54,34 @@ function meetingsBody(url: URL) {
 function raceBody(number: number) {
   return {
     saved: true,
-    savedAt: "2026-12-31T21:40:00Z",
+    savedAt: "2026-12-29T21:02:00Z",
     form: {
-      date: today(),
+      date: MEETING_DATE,
       track: "Belmont Park",
       raceNumber: number,
       raceName: meetingRace(number).name,
       distance: "6f",
-      raceClass: "CLAIMING",
-      conditions: "Open | 4 Year Olds And Up",
+      raceClass: "MAIDEN SPECIAL WEIGHT",
+      conditions: "Open | 2 Year Olds",
       abandoned: false,
-      startTime: `${today()}T20:09:00Z`,
+      startTime: `${MEETING_DATE}T17:10:00Z`,
       timezone: "America/Denver",
-      prizeMoney: "30000",
-      purse: 30000,
-      claim: 10000,
-      numberOfRunners: 15,
+      prizeMoney: "85000",
+      purse: 85000,
+      numberOfRunners: RUNNERS.length,
       runners: RUNNERS.map((name, i) => ({
         number: i + 1,
         name,
-        jockey: "J Rider",
-        trainer: "T Handler",
+        jockey: "Gokhan Kocakaya",
+        trainer: "Chetram Bhigroo",
         weight: 122,
         barrier: i + 1,
-        age: 4,
-        sex: "Gelding",
-        sire: "Sire",
-        dam: "Dam",
+        age: 2,
+        sex: "Colt",
+        sire: "Girvin",
+        dam: "Lady Pamela",
         scratched: false,
-        badges: [{ label: "Fighter" }],
+        badges: [],
       })),
     },
     predictions: null,
@@ -109,66 +101,96 @@ async function mock(page: Page) {
     if (!path.startsWith("/api/stayblz-data/formfav")) return route.fulfill({ status: 403, json: { error: "Private workspace" } });
     if (path.endsWith("/status")) return route.fulfill({ json: { enabled: true } });
     if (path.endsWith("/meetings")) return route.fulfill({ json: meetingsBody(url) });
-    if (path.endsWith("/race")) return route.fulfill({ json: raceBody(Number(url.searchParams.get("race") ?? "1")) });
+    if (path.endsWith("/race")) return route.fulfill({ json: raceBody(Number(url.searchParams.get("race") ?? "2")) });
     return route.fulfill({ status: 404, json: { error: "Not found." } });
   });
 }
 
-async function openRace(page: Page) {
-  await page.goto("/stayblz-data");
-  await page.getByRole("button", { name: /Belmont Park/ }).first().click();
-  await page.getByRole("button", { name: /R8 Belmont Claiming/ }).click();
+async function openRaceFromUrl(page: Page) {
+  await page.goto(RACE_URL);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Belmont Claiming" })).toBeVisible();
-  await expect(dialog.getByRole("row", { name: /Alpha Runner/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Maiden Special Weight" })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /Girvinite/ })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`meeting=${MEETING_KEY}.*race=2|race=2.*meeting=${MEETING_KEY}`));
   return dialog;
 }
 
-test("Race Detail sheet at 390px scrolls to the last of 15 runners", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await mock(page);
-  const dialog = await openRace(page);
+async function bodyScroll(dialog: Locator) {
+  return dialog.locator(".sd-modal-body").evaluate((body) => body.scrollTop);
+}
 
-  const tabs = dialog.getByRole("navigation", { name: "Race views" });
-  await expect(tabs.getByRole("button", { name: "Form" })).toBeVisible();
-  await expect(tabs.getByRole("button", { name: "Predictions" })).toBeVisible();
-  await expect(tabs.getByRole("button", { name: "Result" })).toBeVisible();
-  await expect(tabs.getByRole("button", { name: "Briefing" })).toBeVisible();
-  const tabBox = await tabs.boundingBox();
-  expect(tabBox?.height ?? 0).toBeGreaterThanOrEqual(40);
-
-  const last = dialog.getByRole("row", { name: /Last Runner Fifteen/ });
-  await expect(last).toBeAttached();
-
-  const scrolled = await dialog.evaluate((node) => {
-    const body = node.querySelector<HTMLElement>(".sd-modal-body");
-    const table = node.querySelector<HTMLElement>(".sd-eq");
-    if (!body || !table) return { bodyCanScroll: false, tableClipped: true, bodyScroll: 0 };
-    const tableClipped = table.scrollHeight > table.clientHeight + 2;
-    body.scrollTop = body.scrollHeight;
-    return {
-      bodyCanScroll: body.scrollHeight > body.clientHeight + 8,
-      tableClipped,
-      bodyScroll: body.scrollTop,
-    };
-  });
-  expect(scrolled.tableClipped, "runner list is not a clipped inner box").toBe(false);
-  expect(scrolled.bodyCanScroll, "sheet body can scroll").toBe(true);
-  expect(scrolled.bodyScroll).toBeGreaterThan(0);
-
+async function resetBody(dialog: Locator) {
   await dialog.locator(".sd-modal-body").evaluate((body) => {
     body.scrollTop = 0;
   });
-  await dialog.locator(".sd-modal-body").hover();
-  await page.mouse.wheel(0, 4800);
-  await expect.poll(async () => dialog.locator(".sd-modal-body").evaluate((body) => body.scrollTop)).toBeGreaterThan(0);
-  await last.scrollIntoViewIfNeeded();
+}
+
+async function expectTabsClearOfTable(dialog: Locator) {
+  const tabs = dialog.getByRole("navigation", { name: "Race views" });
+  for (const name of ["Form", "Predictions", "Result", "Briefing"]) {
+    const button = tabs.getByRole("button", { name });
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
+    const hit = await button.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const mid = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      const lower = document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 3);
+      return {
+        mid: !!mid && (node === mid || node.contains(mid)),
+        lower: !!lower && (node === lower || node.contains(lower)),
+      };
+    });
+    expect(hit.mid, `${name} tab center is not covered`).toBe(true);
+    expect(hit.lower, `${name} tab is not half covered by the runner table`).toBe(true);
+  }
+  const tabBox = await tabs.boundingBox();
+  const tableBox = await dialog.locator(".sd-eq").boundingBox();
+  expect(tabBox && tableBox).toBeTruthy();
+  expect(tabBox!.y + tabBox!.height).toBeLessThanOrEqual(tableBox!.y + 1);
+}
+
+async function expectLastRunnerReachable(dialog: Locator) {
+  const last = dialog.getByRole("row", { name: /Sonoran Storm/ });
+  await dialog.locator(".sd-modal-body").evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+  });
   await expect(last).toBeVisible();
   const lastBox = await last.boundingBox();
   const sheetBox = await dialog.boundingBox();
   expect(lastBox && sheetBox).toBeTruthy();
   expect(lastBox!.y).toBeGreaterThanOrEqual(sheetBox!.y - 1);
   expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(sheetBox!.y + sheetBox!.height + 1);
+}
+
+test("Race Detail sheet at 390px keeps tabs clear and scrolls by wheel and script", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mock(page);
+  const dialog = await openRaceFromUrl(page);
+  await expectTabsClearOfTable(dialog);
+
+  const body = dialog.locator(".sd-modal-body");
+  const tableClipped = await dialog.locator(".sd-eq").evaluate((table) => table.scrollHeight > table.clientHeight + 2);
+  expect(tableClipped, "runner list is not a clipped inner box").toBe(false);
+  expect(await body.evaluate((node) => node.scrollHeight > node.clientHeight + 8), "sheet body can scroll").toBe(true);
+
+  await resetBody(dialog);
+  await body.evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+  });
+  expect(await bodyScroll(dialog)).toBeGreaterThan(0);
+  await expectLastRunnerReachable(dialog);
+
+  await resetBody(dialog);
+  await dialog.getByRole("heading", { name: "Maiden Special Weight" }).hover();
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => bodyScroll(dialog)).toBeGreaterThan(0);
+
+  await resetBody(dialog);
+  await dialog.getByRole("row", { name: /Girvinite/ }).hover();
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => bodyScroll(dialog)).toBeGreaterThan(0);
+  await expectLastRunnerReachable(dialog);
 
   const nav = dialog.getByTestId("race-nav");
   await expect(nav).toBeVisible();
@@ -182,22 +204,16 @@ test("Race Detail sheet at 390px scrolls to the last of 15 runners", async ({ pa
 
   await mkdir("/opt/cursor/artifacts", { recursive: true });
   await page.screenshot({ path: "/opt/cursor/artifacts/race-sheet-after-bottom-390.png" });
-  await dialog.locator(".sd-modal-body").evaluate((body) => {
-    body.scrollTop = 0;
-  });
+  await resetBody(dialog);
+  await expectTabsClearOfTable(dialog);
   await page.screenshot({ path: "/opt/cursor/artifacts/race-sheet-after-top-390.png" });
 });
 
 test("Race Detail sheet at 1280px still shows every runner by scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mock(page);
-  const dialog = await openRace(page);
-  await expect(dialog.getByRole("button", { name: "Form" })).toBeVisible();
-  const last = dialog.getByRole("row", { name: /Last Runner Fifteen/ });
-  await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeVisible();
+  const dialog = await openRaceFromUrl(page);
+  await expectTabsClearOfTable(dialog);
+  await expectLastRunnerReachable(dialog);
   await expect(dialog.getByTestId("race-nav")).toBeVisible();
-  const tabs = dialog.getByRole("navigation", { name: "Race views" });
-  const tabBox = await tabs.boundingBox();
-  expect(tabBox?.height ?? 0).toBeGreaterThanOrEqual(40);
 });

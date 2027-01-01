@@ -401,7 +401,8 @@ function MeetingsView({
     if (prev && !urlRace) {
       pushedRaceRef.current = false;
       setRace(null);
-    } else if (!prev && urlRace && openMeeting && !race) {
+    } else if (urlRace && openMeeting && !race) {
+      // A fresh load of ?meeting=…&race=2 must open that race, not only a later click.
       const num = Number(urlRace);
       const chosen = Number.isInteger(num) ? openMeeting.races.find((item) => item.number === num) : null;
       if (chosen) openRace(openMeeting, chosen, false);
