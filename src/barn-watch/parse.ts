@@ -156,9 +156,9 @@ export function watchAlertsFrom(body: unknown): WatchAlerts {
   const bag = asRecord(body) ?? {};
   return {
     inApp: bag.inApp !== false,
-    sms: bag.sms === true,
-    email: bag.email === true,
-    call: bag.call === true,
+    sms: bag.sms !== false,
+    email: bag.email !== false,
+    call: bag.call !== false,
   };
 }
 
