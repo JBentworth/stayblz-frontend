@@ -60,7 +60,7 @@ function hipFacts(body: unknown): { title: string; hip: string; saleName: string
 async function live(path: string): Promise<unknown | null> {
   try {
     const response = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(8000) });
-    if (response.status === 404) return null;
+    if (response.status === 404 || response.status === 502 || response.status === 503) return null;
     if (!response.ok) throw new Error(`${path} ${response.status}`);
     return response.json();
   } catch (error) {
